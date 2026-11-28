@@ -337,6 +337,40 @@ test('handles extension-root-relative and query-suffixed HTML script paths', () 
   } finally { f.cleanup(); }
 });
 
+test('censuses generated source and runtime-injected script mechanisms', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "eval('self.evalSource = true');",
+      "new Function('return true');",
+      "setTimeout('self.timerSource = true', 0);",
+      "chrome.scripting.executeScript({ target: { tabId: 1 }, func: () => true });",
+      "chrome.scripting.executeScript({ target: { tabId: 1 }, code: 'self.injected = true' });",
+      "const script = document.createElement('script');",
+      "script.textContent = 'self.domSource = true';",
+      "document.documentElement.appendChild(script);"
+    ].join('\\n'));
+
+    const result = discover(f.root);
+    const apis = result.dynamicSites.map(item => item.api);
+    for (const api of [
+      'eval-source-execution',
+      'function-constructor-source',
+      'string-timer-source-execution',
+      'executeScript.function-source',
+      'executeScript.code-source',
+      'dom-script-text-source',
+      'dom-script-node-insertion'
+    ]) assert.ok(apis.includes(api), api);
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('retains parse failures as explicit uncertainty and unaccounted source inventory', () => {
   const f = fixture();
   try {
