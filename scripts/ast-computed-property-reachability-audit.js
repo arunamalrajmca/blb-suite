@@ -811,8 +811,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'Identifier') {
         const functionKey = bindings.get(initializer.callee);
-        const fn = functions.get(functionKey) ||
-          [...functions.values()].find(candidate => candidate.id?.name === initializer.callee.name);
+        const namedFunctions = [...functions.values()].filter(candidate =>
+          candidate.id?.name === initializer.callee.name);
+        const fn = functions.get(functionKey) || (namedFunctions.length === 1 ? namedFunctions[0] : null);
         if (!fn) return null;
         const returned = new Set();
         visit(fn.body, child => {
