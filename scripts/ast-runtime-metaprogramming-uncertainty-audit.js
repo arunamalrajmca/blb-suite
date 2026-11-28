@@ -57,26 +57,53 @@ function unresolvedReferences(ast) {
   }
   return unresolved;
 }
-function bindingWrites(ast, identifier) {
+function bindingReferences(ast, identifier) {
   const manager = eslintScope.analyze(structuredClone(ast), {
     ecmaVersion: 2022,
     sourceType: ast.sourceType || 'script',
     optimistic: false,
     ignoreEval: false
   });
-  const writes = [];
   for (const scope of manager.scopes) {
     for (const variable of scope.variables || []) {
       const ownsDeclaration = variable.identifiers?.some(item => item.start === identifier.start) ||
         variable.defs?.some(definition => definition.name?.start === identifier.start);
-      if (!ownsDeclaration) continue;
-      for (const reference of variable.references || []) {
-        if (!reference.isWrite() || reference.identifier.start === identifier.start) continue;
-        writes.push(reference.identifier);
-      }
+      if (ownsDeclaration) return variable.references || [];
     }
   }
-  return writes;
+  return [];
+}
+function bindingWrites(ast, identifier) {
+  return bindingReferences(ast, identifier)
+    .filter(reference => reference.isWrite() && reference.identifier.start !== identifier.start)
+    .map(reference => reference.identifier);
+}
+function reportCodeGenerationAliasUse(file, ast, identifier, name, add) {
+  const references = bindingReferences(ast, identifier);
+  const writes = references.filter(reference =>
+    reference.isWrite() && reference.identifier.start !== identifier.start
+  );
+  for (const reference of writes) {
+    add(file, reference.identifier, 'dynamic-code-generation-alias-reassignment',
+      'binding ' + name + ' is written after its code-generation alias initializer; later identity is unresolved',
+      'unresolved-alias-identity');
+  }
+  const callCallees = new Set();
+  visit(ast, node => {
+    if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
+      callCallees.add(node.callee.start + ':' + node.callee.end);
+    }
+    if (node.type === 'NewExpression' && node.callee?.type === 'Identifier') {
+      callCallees.add(node.callee.start + ':' + node.callee.end);
+    }
+  });
+  for (const reference of references) {
+    if (!reference.isRead() || !callCallees.has(reference.identifier.start + ':' + reference.identifier.end)) continue;
+    add(file, reference.identifier, 'dynamic-code-generation-alias-invocation',
+      'binding ' + name + ' is used as a call/new callee; original code-generation API identity is unresolved' +
+        (writes.length ? ' because the binding is reassigned' : ''),
+      'unresolved-alias-identity');
+  }
 }
 function bindingPatternHasName(pattern, name) {
   if (!pattern) return false;
@@ -489,11 +516,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           add(file, node, 'dynamic-code-generation-alias',
             'binding ' + node.id.name + ' copies a global code-generation API; invocation is not proven',
             'unresolved-alias-identity');
-          for (const write of bindingWrites(ast, node.id)) {
-            add(file, write, 'dynamic-code-generation-alias-reassignment',
-              'binding ' + node.id.name + ' is written after its code-generation alias initializer; later identity is unresolved',
-              'unresolved-alias-identity');
-          }
+          reportCodeGenerationAliasUse(file, ast, node.id, node.id.name, add);
         }
       }
       if (node.type === 'VariableDeclarator' && node.id.type === 'ObjectPattern' &&
@@ -507,6 +530,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             add(file, property, 'dynamic-code-generation-alias',
               'destructured global code-generation property ' + key + ' may be retained under a local binding',
               'unresolved-alias-identity');
+            const aliasIdentifier = property.value?.type === 'Identifier' ? property.value :
+              property.value?.type === 'AssignmentPattern' && property.value.left?.type === 'Identifier'
+                ? property.value.left : null;
+            if (aliasIdentifier) reportCodeGenerationAliasUse(file, ast, aliasIdentifier, aliasIdentifier.name, add);
           }
         }
       }
