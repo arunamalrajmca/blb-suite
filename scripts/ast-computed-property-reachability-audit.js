@@ -455,6 +455,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
         } else if (declaration.type === 'ClassDeclaration' && declaration.id) {
           const key = bindings.get(declaration.id);
           if (key) exported.set('default', { key });
+        } else if (declaration.type === 'FunctionDeclaration') {
+          const key = declaration.id ? bindings.get(declaration.id) : 'default-function@' + declaration.start;
+          if (key) {
+            functions.set(key, declaration);
+            exported.set('default', { key });
+          }
+        } else if (['FunctionExpression', 'ArrowFunctionExpression'].includes(declaration.type)) {
+          const key = 'default-function@' + declaration.start;
+          functions.set(key, declaration);
+          exported.set('default', { key });
         }
       } else if (statement.type === 'ExportAllDeclaration' && statement.source) {
         const target = resolveModuleFile(file, statement.source.value, fileSet);
