@@ -832,8 +832,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression') {
         const root = rootIdentifier(node.callee);
         const rootName = root?.name;
-        const reflectNamespace = rootName === 'Reflect' &&
-          (!bindings.get(root) || reflectiveAliases.has(bindings.get(root)));
+        const reflectNamespace = rootName === 'Reflect' && !bindings.get(root) ||
+          reflectiveAliases.has(bindings.get(root));
         const objectNamespace = rootName === 'Object' && !bindings.get(root);
         const method = staticMemberProperty(node.callee);
         const calledPrototypeMethod = method === 'call' &&
