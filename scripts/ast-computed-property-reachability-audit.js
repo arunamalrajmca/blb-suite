@@ -829,19 +829,32 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return alias ? resolveOwnerProperties(alias, seen) : null;
     };
     visit(ast, (node, parent) => {
-      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
-          node.callee.object?.type === 'Identifier' &&
-          (node.callee.object.name === 'Reflect' && !bindings.get(node.callee.object) ||
-            reflectiveAliases.has(bindings.get(node.callee.object)))) {
+      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression') {
+        const root = rootIdentifier(node.callee);
+        const rootName = root?.name;
+        const reflectNamespace = rootName === 'Reflect' &&
+          (!bindings.get(root) || reflectiveAliases.has(bindings.get(root)));
+        const objectNamespace = rootName === 'Object' && !bindings.get(root);
         const method = staticMemberProperty(node.callee);
+        const calledPrototypeMethod = method === 'call' &&
+          node.callee.object?.type === 'MemberExpression' &&
+          ['hasOwnProperty', 'propertyIsEnumerable'].includes(staticMemberProperty(node.callee.object)) &&
+          staticMemberProperty(node.callee.object.object) === 'prototype' &&
+          rootIdentifier(node.callee.object)?.name === 'Object' &&
+          !bindings.get(rootIdentifier(node.callee.object));
         const roles = new Map([
           ['get', 'reflective-read'], ['set', 'reflective-write'],
           ['has', 'reflective-has'], ['deleteProperty', 'reflective-delete'],
           ['getOwnPropertyDescriptor', 'reflective-descriptor-read'],
-          ['defineProperty', 'reflective-descriptor-write']
+          ['defineProperty', 'reflective-descriptor-write'],
+          ['hasOwn', 'reflective-has']
         ]);
-        const role = roles.get(method);
-        const receiverNode = node.arguments[0], keyNode = node.arguments[1];
+        const role = reflectNamespace ? roles.get(method) :
+          objectNamespace && method === 'getOwnPropertyDescriptor' ? 'reflective-descriptor-read' :
+          objectNamespace && method === 'defineProperty' ? 'reflective-descriptor-write' :
+          objectNamespace && method === 'hasOwn' || calledPrototypeMethod ? 'reflective-has' : null;
+        const receiverNode = calledPrototypeMethod ? node.arguments[0] : node.arguments[0];
+        const keyNode = node.arguments[1];
         if (role && receiverNode && keyNode) {
           const keys = valuesOf(keyNode, env, bindings);
           if (!keys?.size) {
