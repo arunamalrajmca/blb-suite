@@ -3595,3 +3595,41 @@ test('resolves repeated global callback property names when each write is unique
   assert.equal(result.uncertainty.filter(item =>
     item.kind === 'unresolved-external-callback-owner').length, 0);
 });
+
+
+test('distinguishes statically owned Promise queue callbacks from opaque queue and custom-thenable forwarding', () => {
+  const knownOwner = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const queue = Promise.resolve();',
+      'function enqueue(operation) { return queue.then(operation, operation); }',
+      'function work() { return true; }',
+      'enqueue(work);'
+    ].join('\n')
+  });
+  const knownRegistrations = knownOwner.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'queue.then');
+  assert.equal(knownRegistrations.length, 2);
+  assert.ok(knownRegistrations.every(item =>
+    item.certainty.startsWith('resolved-') &&
+    item.callbackTargets.length === 1 &&
+    /::work@/.test(item.callbackTargets[0])));
+
+  
+
+  const opaqueBoundaries = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const queue = Promise.resolve();',
+      'function enqueue(operation) { queue.then(operation, operation); }',
+      'const gate = Promise.resolve();',
+      'const trackedLock = { catch: (...args) => gate.catch(...args) };',
+      'function waitForGate(callback) { trackedLock.catch(callback); }'
+    ].join('\n')
+  });
+  const unresolved = opaqueBoundaries.uncertainty.filter(item =>
+    item.kind === 'unresolved-external-callback-owner');
+  assert.ok(unresolved.some(item => item.expression === 'queue.then'));
+  assert.ok(unresolved.some(item => item.expression === 'gate.catch'));
+});
