@@ -330,6 +330,49 @@ function discover(root) {
       if (node.type === 'CatchClause' && node.param?.type === 'Identifier') identifiers.push(node.param.name);
       for (const name of identifiers) declarationCounts.set(name, (declarationCounts.get(name) || 0) + 1);
     });
+    const functionValueNames = new Set();
+    visit(ast, node => {
+      if (node.type === 'FunctionDeclaration' && node.id?.type === 'Identifier' &&
+          declarationCounts.get(node.id.name) === 1) functionValueNames.add(node.id.name);
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.init?.type) &&
+          declarationCounts.get(node.id.name) === 1) functionValueNames.add(node.id.name);
+    });
+    const literalStringBindings = new Map();
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
+        const value = literal(node.init);
+        if (value !== null && declarationCounts.get(node.id.name) === 1) literalStringBindings.set(node.id.name, value);
+      }
+    });
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      visit(ast, node => {
+        const left = node.type === 'VariableDeclarator' && node.id?.type === 'Identifier'
+          ? node.id : node.type === 'AssignmentExpression' && node.left?.type === 'Identifier' ? node.left : null;
+        const right = node.type === 'VariableDeclarator' ? node.init :
+          node.type === 'AssignmentExpression' ? node.right : null;
+        if (!left || declarationCounts.get(left.name) !== 1) return;
+        if (right?.type === 'Identifier' && functionValueNames.has(right.name) && !functionValueNames.has(left.name)) {
+          functionValueNames.add(left.name);
+          changed = true;
+        }
+        if (right?.type === 'Identifier' && literalStringBindings.has(right.name)) {
+          const value = literalStringBindings.get(right.name);
+          if (literalStringBindings.get(left.name) !== value) {
+            literalStringBindings.set(left.name, value);
+            changed = true;
+          }
+        } else if (node.type === 'AssignmentExpression' && right?.type !== 'Identifier') {
+          literalStringBindings.delete(left.name);
+        }
+      });
+      if (!changed) break;
+    }
+    const literalStringValue = node => {
+      const direct = literal(node);
+      return direct !== null ? direct : node?.type === 'Identifier' ? literalStringBindings.get(node.name) ?? null : null;
+    };
     const loopLiteralArrays = new Map();
     visit(ast, node => {
       if (node.type !== 'ForOfStatement' || node.left.type !== 'VariableDeclaration' ||
@@ -484,20 +527,8 @@ function discover(root) {
         }
         if ((['setTimeout', 'setInterval'].includes(callee) ||
              node.callee.type === 'Identifier' && timerSourceAliases.has(node.callee.name)) &&
-            (literal(node.arguments[0]) !== null ||
-             node.arguments[0]?.type === 'TemplateLiteral' && node.arguments[0].expressions.length === 0)) {
+            literalStringValue(node.arguments[0]) !== null) {
           dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'string-timer-source-execution', certainty: 'runtime-generated-source' });
-        }
-        if (callee === 'chrome.scripting.executeScript' || callee === 'browser.scripting.executeScript') {
-          const options = [...node.arguments].reverse().find(argument => argument.type === 'ObjectExpression');
-          const func = property(options, 'func');
-          const code = property(options, 'code');
-          if (func && ['FunctionExpression', 'ArrowFunctionExpression'].includes(func.type)) {
-            dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'executeScript.function-source', certainty: 'runtime-injected-function-source' });
-          }
-          if (literal(code) !== null) {
-            dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'executeScript.code-source', certainty: 'runtime-generated-source' });
-          }
         }
         if (node.callee.type === 'MemberExpression' && node.callee.property.name === 'appendChild' &&
             node.arguments[0]?.type === 'Identifier' && scriptElementBindings.has(node.arguments[0].name)) {
@@ -629,6 +660,15 @@ function discover(root) {
           let options = [...node.arguments].reverse().find(argument =>
             argument.type === 'ObjectExpression' || (argument.type === 'Identifier' && literalObjects.has(argument.name)));
           if (options?.type === 'Identifier') options = literalObjects.get(options.name) || null;
+          const func = property(options, 'func');
+          const code = property(options, 'code');
+          if (func && (['FunctionExpression', 'ArrowFunctionExpression'].includes(func.type) ||
+              func.type === 'Identifier' && functionValueNames.has(func.name))) {
+            dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'executeScript.function-source', certainty: 'runtime-injected-function-source' });
+          }
+          if (literalStringValue(code) !== null) {
+            dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'executeScript.code-source', certainty: 'runtime-generated-source' });
+          }
           let values = staticArray(property(options, 'files'));
           const singleFile = literal(property(options, 'file'));
           if (!values && singleFile !== null) values = [singleFile];
@@ -637,6 +677,16 @@ function discover(root) {
             if (target && !visited.has(target)) queue.push(target);
           }
           else dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'executeScript', certainty: 'injected-function-or-dynamic-files' });
+        }
+        if (method === 'addModule' && /(?:audioWorklet|paintWorklet|layoutWorklet|worklet)\.addModule$/.test(calleePath)) {
+          const request = literalStringValue(node.arguments[0]);
+          const target = request !== null
+            ? addRequest(request, path.dirname(file), normalize(root, file), 'runtime-worklet-module') : null;
+          dynamicSites.push({
+            file: normalize(root, file), line: node.loc.start.line, api: 'worklet.addModule',
+            target: request, certainty: target ? 'resolved-worklet-module' : 'runtime-worklet-module-target'
+          });
+          if (target && !visited.has(target)) queue.push(target);
         }
         if (method === 'register' && /(?:^|\.)serviceWorker\.register$/.test(calleePath)) {
           dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'serviceWorker.register', target: literal(node.arguments[0]), certainty: 'runtime-document-base-or-dynamic-target' });
@@ -671,7 +721,7 @@ function discover(root) {
                 if (request !== null) {
                   const target = addRequest(request, extension, normalize(root, file), 'runtime-userScripts-' + key);
                   if (target && !visited.has(target) && key === 'js') queue.push(target);
-                } else if (literal(property(script, 'code')) !== null) {
+                } else if (literalStringValue(property(script, 'code')) !== null) {
                   dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'userScripts.inline-code', certainty: 'runtime-generated-script-code' });
                 }
               }
