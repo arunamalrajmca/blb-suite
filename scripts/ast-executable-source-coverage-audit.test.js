@@ -346,8 +346,11 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
     }));
     f.write('extension/background.js', [
       "eval('self.evalSource = true');",
+      "const compile = eval; compile('self.aliasEval = true');",
       "new Function('return true');",
+      "const build = Function; build('return true');",
       "setTimeout('self.timerSource = true', 0);",
+      "const schedule = setTimeout; schedule('self.aliasTimer = true', 0);",
       "chrome.scripting.executeScript({ target: { tabId: 1 }, func: () => true });",
       "chrome.scripting.executeScript({ target: { tabId: 1 }, code: 'self.injected = true' });",
       "const script = document.createElement('script');",
