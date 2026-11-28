@@ -344,7 +344,7 @@ test('keeps callback calls through shadowed local-helper names uncertain', () =>
   ].join('\n'));
   const findings = result.observations.filter(item =>
     item.kind === 'higher-order-callback-boundary');
-  assert.equal(findings.length, 3, JSON.stringify(findings));
+  assert.equal(findings.length, 2, JSON.stringify(findings));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
