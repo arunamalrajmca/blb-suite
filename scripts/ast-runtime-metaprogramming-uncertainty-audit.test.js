@@ -340,11 +340,12 @@ test('keeps callback calls through shadowed local-helper names uncertain', () =>
     'function invoke(callback) { callback(); }',
     'function outer(invoke) { invoke(() => run()); }',
     'function outerDestructured({ invoke }) { invoke(() => run()); }',
+    'const wrapped = function invoke(callback) { invoke(() => run()); };',
     'invoke(() => run());'
   ].join('\n'));
   const findings = result.observations.filter(item =>
     item.kind === 'higher-order-callback-boundary');
-  assert.equal(findings.length, 2, JSON.stringify(findings));
+  assert.equal(findings.length, 3, JSON.stringify(findings));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
