@@ -319,27 +319,6 @@ function discover(root) {
         timerSourceAliases.add(left.name);
       } else if (node.type === 'AssignmentExpression') timerSourceAliases.delete(left.name);
     });
-    for (let pass = 0; pass < 4; pass++) {
-      let changed = false;
-      visit(ast, node => {
-        const left = node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
-          ? node.id : node.type === 'AssignmentExpression' && node.left.type === 'Identifier'
-            ? node.left : null;
-        const right = node.type === 'VariableDeclarator' ? node.init :
-          node.type === 'AssignmentExpression' ? node.right : null;
-        if (!left || right?.type !== 'Identifier') return;
-        if (generatedSourceAliases.has(right.name) &&
-            generatedSourceAliases.get(left.name) !== generatedSourceAliases.get(right.name)) {
-          generatedSourceAliases.set(left.name, generatedSourceAliases.get(right.name));
-          changed = true;
-        }
-        if (timerSourceAliases.has(right.name) && !timerSourceAliases.has(left.name)) {
-          timerSourceAliases.add(left.name);
-          changed = true;
-        }
-      });
-      if (!changed) break;
-    }
     const declarationCounts = new Map();
     visit(ast, node => {
       const identifiers = [];
