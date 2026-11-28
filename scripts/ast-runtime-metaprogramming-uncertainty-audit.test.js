@@ -502,8 +502,16 @@ test('tracks assignment-initialized code-generation, Reflect, descriptor, and co
 
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
-    'function local(eval, globalThis) { const compile = eval; const Builder = globalThis.Function; }'
+    'function local(eval, globalThis, Reflect, Object) {',
+    '  const compile = eval; const Builder = globalThis.Function;',
+    '  let assignedCompile; assignedCompile = eval;',
+    '  let assignedBuilder; assignedBuilder = globalThis.Function;',
+    '  let reflection; reflection = Reflect;',
+    '  let define; define = Object.defineProperty;',
+    '}'
   ].join('\n'));
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias').length, 0);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias').length, 0);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 0);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
