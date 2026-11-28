@@ -625,7 +625,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' &&
-          !['ArrowFunctionExpression', 'FunctionExpression'].includes(node.init?.type)) {
+          !(node.id.type === 'Identifier' &&
+            ['ArrowFunctionExpression', 'FunctionExpression'].includes(node.init?.type))) {
         visitBindingIdentifiers(node.id, markAmbiguousFunctionName);
       }
       if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
