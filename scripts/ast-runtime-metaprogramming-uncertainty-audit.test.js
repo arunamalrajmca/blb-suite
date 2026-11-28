@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { analyze } = require('./ast-runtime-metaprogramming-uncertainty-audit');
+const { analyze, walk } = require('./ast-runtime-metaprogramming-uncertainty-audit');
+const { discover } = require('./ast-executable-source-coverage-audit');
 
 function run(source) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-audit-'));
@@ -54,6 +55,25 @@ test('surfaces dynamic code generation, dynamic imports, and dynamic scope', () 
   assert.ok(has(result, 'dynamic-code-generation'));
   assert.ok(has(result, 'dynamic-module-loading'));
   assert.ok(has(result, 'dynamic-scope'));
+});
+
+test('reconciles extension executable JavaScript inventory with the metaprogramming scan', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-source-census-'));
+  const extension = path.join(root, 'extension');
+  fs.mkdirSync(extension, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(extension, 'content.js'), 'globalThis.eval(source);');
+    fs.writeFileSync(path.join(extension, 'page.html'),
+      '<script>window.Function("return 1");</script><script src="content.js"></script>');
+    const executable = discover(root);
+    const scanned = new Set(walk(root).map(file => path.relative(root, file).split(path.sep).join('/')));
+    const missing = executable.entries
+      .map(item => item.file)
+      .filter(file => !scanned.has(file));
+    assert.deepEqual(missing, []);
+    assert.ok(executable.dynamicSites.some(site => site.api === 'html-inline-script'));
+    assert.equal(executable.summary.javascriptFiles, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test('keeps the census explicitly observational and never emits dead-code claims', () => {
