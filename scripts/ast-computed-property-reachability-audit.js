@@ -113,6 +113,13 @@ function memberPath(node) {
   if (node && node.type === 'Identifier') parts.unshift(node.name);
   return parts.join('.');
 }
+function staticMemberProperty(node) {
+  if (!node || node.type !== 'MemberExpression') return null;
+  if (!node.computed && node.property.type === 'Identifier') return node.property.name;
+  if (node.computed && node.property.type === 'Literal' &&
+      ['string', 'number'].includes(typeof node.property.value)) return String(node.property.value);
+  return null;
+}
 function rootIdentifier(node) {
   while (node && node.type === 'MemberExpression') node = node.object;
   return node?.type === 'Identifier' ? node : null;
@@ -458,12 +465,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
         } else if (declaration.type === 'FunctionDeclaration') {
           const key = declaration.id ? bindings.get(declaration.id) : 'default-function@' + declaration.start;
           if (key) {
-            functions.set(key, declaration);
+            record.functions.set(key, declaration);
             exported.set('default', { key });
           }
         } else if (['FunctionExpression', 'ArrowFunctionExpression'].includes(declaration.type)) {
           const key = 'default-function@' + declaration.start;
-          functions.set(key, declaration);
+          record.functions.set(key, declaration);
           exported.set('default', { key });
         }
       } else if (statement.type === 'ExportAllDeclaration' && statement.source) {
