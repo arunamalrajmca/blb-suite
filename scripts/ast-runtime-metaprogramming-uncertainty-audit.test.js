@@ -81,14 +81,21 @@ test('reconciles extension executable JavaScript inventory with the metaprogramm
       if (!['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) throw error;
     }
     fs.writeFileSync(path.join(extension, 'page.html'),
-      '<script>window.Function("return 1");</script><script src="content.js"></script>');
+      '<script>window.Function("return 1");</script><script src="content.js"></script>' +
+      '<button onclick="run()"></button><a href="javascript:run()"></a><iframe srcdoc="run()"></iframe>');
     const executable = discover(root);
+    const metaprogramming = analyze(root);
     const scanned = new Set(walk(root).map(file => path.relative(root, file).split(path.sep).join('/')));
     const missing = executable.entries
       .map(item => item.file)
       .filter(file => !scanned.has(file));
     assert.deepEqual(missing, []);
-    assert.ok(executable.dynamicSites.some(site => site.api === 'html-inline-script'));
+    for (const api of ['html-inline-script', 'html-inline-event-handler', 'html-javascript-url', 'html-srcdoc']) {
+      assert.ok(executable.dynamicSites.some(site => site.api === api), 'missing executable-source category: ' + api);
+    }
+    assert.ok(metaprogramming.observations.some(item =>
+      item.kind === 'dynamic-code-generation' && item.file === 'extension/content.js'));
+    assert.equal(metaprogramming.parseErrors.length, 0, JSON.stringify(metaprogramming.parseErrors));
     if (externalSymlinkSupported) assert.ok(executable.dynamicSites.some(site =>
       site.api === 'extension-source-symlink' && site.certainty === 'symlink-outside-extension-root'));
     assert.equal(executable.summary.javascriptFiles, 2 + Number(internalSymlinkSupported));
