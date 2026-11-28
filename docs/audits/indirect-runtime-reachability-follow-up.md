@@ -237,3 +237,16 @@ Triggered the full deterministic HARD-GATE suite using the repository's `ci-run-
 - [x] The focused browser-concurrency PR workflow had already passed its retired content-bundle listener-race regression and checkpoint-recovery validator tests.
 - [x] Deep full-inventory concurrency stages remain manual-dispatch-only and were not run. This is recorded as a limitation, not a pass or failure; no extension production behavior changed.
 - [x] No version bump, release, or production extension change was introduced.
+
+
+## Follow-up callback-owner boundary review
+
+This follow-up re-inspected the remaining Promise queue and custom-thenable samples after #1098. The goal is to distinguish a known callback passed through a local wrapper from a callback value whose caller is outside the statically analyzed source.
+
+- [x] In the ScriptTagger destination-manager fixtures, the queue is initialized with Promise.resolve() and chained with queue.then(operation, operation); the recovery assignment is queue = result.catch(() => {}). The queue itself is a native Promise in the fixture, but operation crosses the vm.runInNewContext extraction boundary and the audit source does not establish its owner at that callsite. Keep those two handler-owner observations unresolved.
+- [x] In the overlapping-activation lifecycle fixture, trackedLock is an intentionally custom thenable whose then and catch forward to a native gate Promise. The catch(...args) forwarding call has a spread argument list; it does not prove the callback value or its owner. Keep that forwarding observation unresolved rather than treating the wrapper object as a native Promise.
+- [x] Add a focused analyzer regression that proves a callback passed through a same-module Promise queue helper resolves when the callsite names a known function, while opaque queue parameters and spread-forwarded custom-thenable handlers remain unresolved.
+- [x] Re-inspect the replaced-tab race wrapper: chrome.tabs.sendMessage is temporarily wrapped to count and gate calls, then invokes the saved native API with original.apply(chrome.tabs, args). The rest-argument array can contain optional API arguments; this test wrapper does not establish a fixed callback slot. Preserve the apply exclusion and do not infer callback ownership from the array.
+- [x] No production change is justified by these test-harness-only observations. No generic then/catch receiver rule or dynamic apply argument inference was added.
+
+The remaining uncertainty is intentional: statically known Promise callback callsites are resolvable, while the VM-crossing operation parameter, custom thenable spread-forwarding, and dynamic API argument list remain unresolved. This is a narrower evidence statement, not a claim that all callback owners are statically known.
