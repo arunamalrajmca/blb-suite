@@ -447,6 +447,20 @@ function visitBindingIdentifiers(pattern, callback) {
     }
   }
 }
+function hasLexicalBindingNamed(ast, name) {
+  let found = false;
+  visit(ast, node => {
+    if (node.type === 'VariableDeclarator' && bindingPatternHasName(node.id, name)) found = true;
+    if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
+      if (node.id?.name === name || (node.params || []).some(parameter => bindingPatternHasName(parameter, name))) found = true;
+    }
+    if (['ClassDeclaration', 'ClassExpression'].includes(node.type) && node.id?.name === name) found = true;
+    if (node.type === 'CatchClause' && bindingPatternHasName(node.param, name)) found = true;
+    if (node.type === 'ImportDeclaration' &&
+        (node.specifiers || []).some(specifier => specifier.local?.name === name)) found = true;
+  });
+  return found;
+}
 function functionDeclaresName(fn, name) {
   if (fn.params.some(parameter => bindingPatternHasName(parameter, name))) return true;
   let declared = false;
