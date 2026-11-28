@@ -63,7 +63,9 @@ test('reconciles extension executable JavaScript inventory with the metaprogramm
   const extension = path.join(root, 'extension');
   fs.mkdirSync(extension, { recursive: true });
   try {
-    fs.writeFileSync(path.join(extension, 'content.js'), 'globalThis.eval(source);');
+    fs.writeFileSync(path.join(extension, 'content.js'),
+      "globalThis.eval(source); fetchPackagedJsonAssignment('payload.js');");
+    fs.writeFileSync(path.join(extension, 'payload.js'), 'const PAYLOAD = [];');
     fs.writeFileSync(path.join(extension, 'linked-target.js'), 'Reflect.get(target, key);');
     let internalSymlinkSupported = false, externalSymlinkSupported = false;
     try {
@@ -96,10 +98,13 @@ test('reconciles extension executable JavaScript inventory with the metaprogramm
     }
     assert.ok(metaprogramming.observations.some(item =>
       item.kind === 'dynamic-code-generation' && item.file === 'extension/content.js'));
+    const packagedPayload = executable.entries.find(item => item.file === 'extension/payload.js');
+    assert.equal(packagedPayload.classification, 'packaged-data-resource');
+    assert.ok(scanned.has('extension/payload.js'), 'data resources remain in source inventory but are separately classified');
     assert.equal(metaprogramming.parseErrors.length, 0, JSON.stringify(metaprogramming.parseErrors));
     if (externalSymlinkSupported) assert.ok(executable.dynamicSites.some(site =>
       site.api === 'extension-source-symlink' && site.certainty === 'symlink-outside-extension-root'));
-    assert.equal(executable.summary.javascriptFiles, 2 + Number(internalSymlinkSupported));
+    assert.equal(executable.summary.javascriptFiles, 3 + Number(internalSymlinkSupported));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
