@@ -329,14 +329,40 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Preserve receiver identity through local function return chains. A returned
     // local binding is an alias of the call result, not a new property owner.
     const returnedOwnerByFunction = new Map();
-    for (const [functionKey, fn] of functions) {
-      const returned = new Set();
-      visit(fn.body, child => {
-        if (child.type !== 'ReturnStatement' || child.argument?.type !== 'Identifier') return;
-        const key = bindings.get(child.argument);
-        if (key) returned.add(key);
-      });
-      if (returned.size === 1) returnedOwnerByFunction.set(functionKey, [...returned][0]);
+    for (let pass = 0; pass < 6; pass++) {
+      let changed = false;
+      for (const [functionKey, fn] of functions) {
+        const returned = new Set();
+        visit(fn.body, child => {
+          if (child.type !== 'ReturnStatement' || child.argument?.type !== 'Identifier') return;
+          let key = bindings.get(child.argument);
+          const seen = new Set();
+          while (key && !seen.has(key)) {
+            seen.add(key);
+            const initializer = definitions.get(key);
+            if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'Identifier') {
+              const calleeKey = bindings.get(initializer.callee);
+              const forwarded = returnedOwnerByFunction.get(calleeKey);
+              if (forwarded) { key = forwarded; continue; }
+            }
+            const alias = aliases.get(key);
+            if (alias) { key = alias; continue; }
+            break;
+          }
+          if (key) returned.add(key);
+        });
+        if (returned.size === 1) {
+          const owner = [...returned][0];
+          if (returnedOwnerByFunction.get(functionKey) !== owner) {
+            returnedOwnerByFunction.set(functionKey, owner);
+            changed = true;
+          }
+        } else if (returnedOwnerByFunction.has(functionKey)) {
+          returnedOwnerByFunction.delete(functionKey);
+          changed = true;
+        }
+      }
+      if (!changed) break;
     }
     for (const pass of [0, 1, 2, 3]) {
       let changed = false;
