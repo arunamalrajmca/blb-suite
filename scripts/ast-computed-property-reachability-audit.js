@@ -830,11 +830,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
     visit(ast, (node, parent) => {
       if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression') {
-        const root = rootIdentifier(node.callee);
-        const rootName = root?.name;
+        const calleeRoot = rootIdentifier(node.callee);
+        const rootName = calleeRoot?.name;
         const reflectNamespace = rootName === 'Reflect' && !bindings.get(root) ||
           reflectiveAliases.has(bindings.get(root));
-        const objectNamespace = rootName === 'Object' && !bindings.get(root);
+        const objectNamespace = rootName === 'Object' && !bindings.get(calleeRoot);
         const method = staticMemberProperty(node.callee);
         const calledPrototypeMethod = method === 'call' &&
           node.callee.object?.type === 'MemberExpression' &&
