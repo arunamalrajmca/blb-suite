@@ -221,6 +221,7 @@ test('records dynamic registration and injection sites as unresolved ownership b
     const result = discover(f.root);
     assert.deepEqual(result.dynamicSites.map(item => item.api), [
       'registerContentScripts',
+      'executeScript.function-source',
       'executeScript'
     ]);
     assert.ok(result.dynamicSites.every(item => item.line > 0));
@@ -270,6 +271,7 @@ test('recognizes computed literal dynamic script API properties', () => {
     const result = discover(f.root);
     assert.deepEqual(result.dynamicSites.map(item => item.api), [
       'registerContentScripts',
+      'executeScript.function-source',
       'executeScript'
     ]);
     assert.ok(result.dynamicSites.every(item => item.line > 0));
@@ -357,7 +359,7 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
       "const script = document.createElement('script');",
       "script.textContent = 'self.domSource = true';",
       "document.documentElement.appendChild(script);"
-    ].join('\\n'));
+    ].join('\n'));
 
     const result = discover(f.root);
     const apis = result.dynamicSites.map(item => item.api);
