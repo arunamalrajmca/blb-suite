@@ -456,9 +456,22 @@ function visitFunctionBody(node, fn, capturedName = null) {
   }
   descend(node, true);
 }
+const parentPositionCache = new WeakMap();
+function parentByPositionFor(ast) {
+  let parents = parentPositionCache.get(ast);
+  if (!parents) {
+    parents = new Map();
+    visit(ast, (node, parent) => {
+      if (node.type === 'Identifier') parents.set(node.start + ':' + node.end, parent);
+    });
+    parentPositionCache.set(ast, parents);
+  }
+  return parents;
+}
 function callbackParameterIsInvoked(ast, parameter) {
   const identifier = parameter?.type === 'AssignmentPattern' ? parameter.left : parameter;
   if (identifier?.type !== 'Identifier') return false;
+  const parents = parentByPositionFor(ast);
   const queue = [identifier], seen = new Set();
   while (queue.length) {
     const current = queue.shift();
@@ -470,21 +483,20 @@ function callbackParameterIsInvoked(ast, parameter) {
       reference.isWrite() && reference.identifier.start !== current.start
     );
     if (writes.length) continue;
-    const copies = aliasCopyTargets(ast, references);
-    for (const copy of copies) queue.push(copy.declaration);
-    const readPositions = new Set(references.filter(reference => reference.isRead())
-      .map(reference => reference.identifier.start + ':' + reference.identifier.end));
-    let invoked = false;
-    visit(ast, (node, parent) => {
-      if (node.type !== 'Identifier' || !readPositions.has(node.start + ':' + node.end)) return;
+    for (const copy of aliasCopyTargets(ast, references)) queue.push(copy.declaration);
+    for (const reference of references) {
+      if (!reference.isRead()) continue;
+      const position = reference.identifier.start + ':' + reference.identifier.end;
+      const parent = parents.get(position);
       if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
-          parent.callee?.start === node.start && parent.callee?.end === node.end) invoked = true;
+          parent.callee?.start === reference.identifier.start &&
+          parent.callee?.end === reference.identifier.end) return true;
       if (parent?.type === 'CallExpression' &&
-          parent.arguments.some(argument => argument.start === node.start && argument.end === node.end) &&
+          parent.arguments.some(argument => argument.start === reference.identifier.start &&
+            argument.end === reference.identifier.end) &&
           parent.callee?.type === 'MemberExpression' &&
-          ['then', 'catch', 'finally'].includes(staticMemberProperty(parent.callee))) invoked = true;
-    });
-    if (invoked) return true;
+          ['then', 'catch', 'finally'].includes(staticMemberProperty(parent.callee))) return true;
+    }
   }
   return false;
 }
