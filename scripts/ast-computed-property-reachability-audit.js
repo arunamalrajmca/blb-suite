@@ -761,7 +761,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
   for (const [file, record] of records) {
     const sourceText = fs.readFileSync(file, 'utf8');
-    const { ast, bindings, env, aliases, owners, definitions, arrays, storageMaps } = record;
+    const { ast, bindings, env, aliases, owners, definitions, functions, arrays, storageMaps } = record;
     const reflectiveAliases = new Set();
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
