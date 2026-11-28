@@ -326,7 +326,7 @@ test('records copied and destructured global code-generation aliases without cla
     'const Builder = globalThis.Function;',
     'const { eval: indirect, Function: Constructor } = window;',
     'compile = replacement;'
-  ].join('\\n'));
+  ].join('\n'));
   const aliases = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias');
   assert.equal(aliases.length, 4, JSON.stringify(aliases));
   assert.ok(aliases.every(item => item.certainty === 'unresolved-alias-identity'));
@@ -336,7 +336,7 @@ test('records copied and destructured global code-generation aliases without cla
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
     'function local(eval, globalThis) { const compile = eval; const Builder = globalThis.Function; }'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias').length, 0);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
