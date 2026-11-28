@@ -770,7 +770,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const method = staticMemberProperty(node.callee);
         const roles = new Map([
           ['get', 'reflective-read'], ['set', 'reflective-write'],
-          ['has', 'reflective-has'], ['deleteProperty', 'reflective-delete']
+          ['has', 'reflective-has'], ['deleteProperty', 'reflective-delete'],
+          ['getOwnPropertyDescriptor', 'reflective-descriptor-read'],
+          ['defineProperty', 'reflective-descriptor-write']
         ]);
         const role = roles.get(method);
         const receiverNode = node.arguments[0], keyNode = node.arguments[1];
