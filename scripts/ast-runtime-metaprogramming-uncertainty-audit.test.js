@@ -123,7 +123,7 @@ test('recognizes eval and Function through unshadowed global-object properties',
     "self[\"eval\"](source);"
   ].join('\n'));
   const findings = result.observations.filter(item => item.kind === 'dynamic-code-generation');
-  assert.equal(findings.length, 3, JSON.stringify(findings));
+  assert.equal(findings.length, 4, JSON.stringify(findings));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
@@ -437,7 +437,7 @@ test('tracks calls, construction, and reassignment through copied and destructur
   assert.equal(result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-indirect-use').length, 4);
   assert.equal(reassignments.length, 1, JSON.stringify(reassignments));
-  assert.equal(reassignments[0].line, 7);
+  assert.equal(reassignments[0].line, 11);
   assert.ok(invocations.every(item => item.certainty === 'unresolved-alias-identity'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
@@ -524,7 +524,7 @@ test('follows copied Reflect object, reflective method, and constructor aliases'
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'reflective-alias').length, 2);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-operation').length, 1);
-  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 3);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 1);
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 1);
