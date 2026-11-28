@@ -65,7 +65,8 @@ test('reconciles extension executable JavaScript inventory with the metaprogramm
     fs.writeFileSync(path.join(extension, 'content.js'), 'globalThis.eval(source);');
     fs.writeFileSync(path.join(extension, 'linked-target.js'), 'Reflect.get(target, key);');
     fs.symlinkSync('linked-target.js', path.join(extension, 'linked.js'));
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-external-source-'));
+    const outside = path.join(root, 'outside-extension');
+    fs.mkdirSync(outside);
     fs.writeFileSync(path.join(outside, 'external.js'), 'eval(source);');
     fs.symlinkSync(path.join(outside, 'external.js'), path.join(extension, 'external.js'));
     fs.writeFileSync(path.join(extension, 'page.html'),
