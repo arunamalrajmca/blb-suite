@@ -109,6 +109,27 @@ test('propagates exported object ownership and constant keys through named impor
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
 });
 
+test('propagates receiver ownership and unknown key arguments through imported dispatchers', () => {
+  const result = run({
+    'lib/dispatcher.js': 'export function dispatch(target, key) { target[key](); }',
+    'lib/facade.js': "export { dispatch as route } from './dispatcher.js';",
+    'main.js': [
+      "import { route } from './lib/facade.js';",
+      "const service = { start() {}, stop() {} };",
+      "const invoke = route;",
+      "invoke(service, 'start');",
+      "invoke(service, readFromStorage());"
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].file, 'lib/dispatcher.js');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].role, 'call');
+  assert.deepEqual(result.observations[0].keyValues, []);
+});
+
 test('propagates property ownership from a default-exported object', () => {
   const result = run({
     'lib/router.js': 'export default { open() {}, close() {} };',
