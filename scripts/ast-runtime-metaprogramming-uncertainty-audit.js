@@ -265,6 +265,24 @@ function bindingPatternHasName(pattern, name) {
   );
   return false;
 }
+function visitBindingIdentifiers(pattern, callback) {
+  if (!pattern) return;
+  if (pattern.type === 'Identifier') {
+    callback(pattern);
+    return;
+  }
+  if (pattern.type === 'RestElement') return visitBindingIdentifiers(pattern.argument, callback);
+  if (pattern.type === 'AssignmentPattern') return visitBindingIdentifiers(pattern.left, callback);
+  if (pattern.type === 'ArrayPattern') {
+    for (const item of pattern.elements) visitBindingIdentifiers(item, callback);
+    return;
+  }
+  if (pattern.type === 'ObjectPattern') {
+    for (const property of pattern.properties) {
+      visitBindingIdentifiers(property.type === 'RestElement' ? property.argument : property.value, callback);
+    }
+  }
+}
 function functionDeclaresName(fn, name) {
   if (fn.params.some(parameter => bindingPatternHasName(parameter, name))) return true;
   let declared = false;
@@ -606,16 +624,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     };
     visit(ast, node => {
-      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+      if (node.type === 'VariableDeclarator' &&
           !['ArrowFunctionExpression', 'FunctionExpression'].includes(node.init?.type)) {
-        markAmbiguousFunctionName(node.id);
+        visitBindingIdentifiers(node.id, markAmbiguousFunctionName);
       }
       if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
         for (const parameter of node.params || []) {
-          markAmbiguousFunctionName(parameter.type === 'AssignmentPattern' ? parameter.left : parameter);
+          visitBindingIdentifiers(parameter, markAmbiguousFunctionName);
         }
       }
-      if (node.type === 'CatchClause') markAmbiguousFunctionName(node.param);
+      if (node.type === 'CatchClause') visitBindingIdentifiers(node.param, markAmbiguousFunctionName);
       if (node.type === 'ImportDeclaration') {
         for (const specifier of node.specifiers || []) markAmbiguousFunctionName(specifier.local);
       }
