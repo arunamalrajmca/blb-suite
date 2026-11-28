@@ -130,6 +130,23 @@ test('propagates receiver ownership and unknown key arguments through imported d
   assert.deepEqual(result.observations[0].keyValues, []);
 });
 
+test('propagates constructor receiver candidates through an imported dispatcher', () => {
+  const result = run({
+    'lib/factory.js': 'export function construct(factory, key) { new factory[key](); }',
+    'main.js': [
+      "import { construct } from './lib/factory.js';",
+      'class Worker { start() {} stop() {} }',
+      'construct(Worker, readFactoryName());'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].file, 'lib/factory.js');
+  assert.equal(result.observations[0].role, 'construct');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+});
+
 test('propagates property ownership from a default-exported object', () => {
   const result = run({
     'lib/router.js': 'export default { open() {}, close() {} };',
