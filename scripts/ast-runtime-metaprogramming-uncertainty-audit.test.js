@@ -662,7 +662,7 @@ test('tracks nested constructor aliases and rest-destructuring uncertainty', () 
     'FactoryDynamic("return 2");',
     'const { ...reflectionCopy } = Reflect;',
     'const { ...globalCopy } = globalThis;'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 2);
