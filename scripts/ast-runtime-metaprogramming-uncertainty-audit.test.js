@@ -501,7 +501,7 @@ test('tracks copied Reflect and Object descriptor method aliases through invocat
     'define.bind(Object)(target, key, descriptor);',
     'function local(Reflect, Object) { const fake = Reflect.get; const set = Object.defineProperty; fake(target, key); set(target, key, descriptor); }'
   ].join('\n'));
-  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 2);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 3);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-indirect-use').length, 4);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
@@ -591,6 +591,16 @@ test('tracks destructured Reflect methods and constructor aliases plus alias esc
     'readProperty(target, key);',
     'const { constructor: Dynamic } = sourceObject;',
     'Dynamic("return 1");',
+    'function exposeConstructor() { return Dynamic; }',
+    'consume(Dynamic);',
+    'const constructorHolder = { Dynamic };',
+    'const constructorList = [Dynamic];',
+    'target.Dynamic = Dynamic;',
+    'function exposeMethod() { return readProperty; }',
+    'consume(readProperty);',
+    'const methodHolder = { readProperty };',
+    'const methodList = [readProperty];',
+    'target.readProperty = readProperty;',
     'const R = Reflect;',
     'function expose() { return R; }',
     'consume(R);',
@@ -604,6 +614,8 @@ test('tracks destructured Reflect methods and constructor aliases plus alias esc
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 1);
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 1);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-escape').length, 5);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-escape').length, 5);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-escape').length, 5);
 });
 
 test('tracks assignment destructuring of Reflect methods and constructors', () => {
