@@ -504,8 +504,14 @@ function discover(root) {
           dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'dom-script-node-insertion', certainty: 'runtime-injected-script-node' });
         }
       }
-      if (node.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'Function') {
-        dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'function-constructor-source', certainty: 'runtime-generated-source' });
+      if (node.type === 'NewExpression' && node.callee.type === 'Identifier' &&
+          (node.callee.name === 'Function' || generatedSourceAliases.has(node.callee.name))) {
+        const aliasKind = generatedSourceAliases.get(node.callee.name);
+        dynamicSites.push({
+          file: normalize(root, file), line: node.loc.start.line,
+          api: aliasKind === 'indirect-constructor-source' ? aliasKind : 'function-constructor-source',
+          certainty: aliasKind ? 'possible-aliased-runtime-generated-source' : 'possible-runtime-generated-source'
+        });
       }
       if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' &&
           node.left.object.type === 'Identifier' && scriptElementBindings.has(node.left.object.name) &&
