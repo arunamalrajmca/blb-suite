@@ -810,7 +810,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         return resolveOwnerProperties(bindings.get(initializer), seen);
       }
       if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'Identifier') {
-        const fn = functions.get(bindings.get(initializer.callee));
+        const functionKey = bindings.get(initializer.callee);
+        const fn = functions.get(functionKey) ||
+          [...functions.values()].find(candidate => candidate.id?.name === initializer.callee.name);
         if (!fn) return null;
         const returned = new Set();
         visit(fn.body, child => {
