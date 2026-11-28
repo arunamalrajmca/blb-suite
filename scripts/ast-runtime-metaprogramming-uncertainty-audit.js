@@ -105,6 +105,28 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add) {
       'unresolved-alias-identity');
   }
 }
+function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method, add) {
+  const references = bindingReferences(ast, identifier);
+  const writes = references.filter(reference =>
+    reference.isWrite() && reference.identifier.start !== identifier.start
+  );
+  add(file, identifier, 'reflective-method-alias',
+    'binding ' + name + ' copies ' + api + '.' + method + '; reflective behavior is retained under a local alias',
+    'unresolved-alias-identity');
+  const callCallees = new Set();
+  visit(ast, node => {
+    if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
+      callCallees.add(node.callee.start + ':' + node.callee.end);
+    }
+  });
+  for (const reference of references) {
+    if (!reference.isRead() || !callCallees.has(reference.identifier.start + ':' + reference.identifier.end)) continue;
+    add(file, reference.identifier, 'reflective-method-alias-invocation',
+      'binding ' + name + ' invokes the copied ' + api + '.' + method +
+        (writes.length ? ' after a possible reassignment' : ''),
+      'unresolved-alias-identity');
+  }
+}
 function reportIndirectConstructorAliasUse(file, ast, identifier, name, add) {
   const references = bindingReferences(ast, identifier);
   add(file, identifier, 'indirect-constructor-alias',
@@ -551,6 +573,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'binding ' + node.id.name + ' copies the unshadowed global Reflect object',
             'unresolved-alias-identity');
           reportReflectiveAliasUse(file, ast, node.id, node.id.name, add);
+        }
+        if (init?.type === 'MemberExpression' && init.object?.type === 'Identifier') {
+          const api = init.object.name;
+          const method = staticMemberProperty(init);
+          const globalApi = ['Reflect', 'Object'].includes(api) &&
+            unresolved.has(init.object.start + ':' + init.object.end);
+          const descriptorMethods = new Set([
+            'defineProperty', 'defineProperties', 'setPrototypeOf', 'assign', 'create',
+            'freeze', 'seal', 'preventExtensions'
+          ]);
+          if (globalApi && method && (api === 'Reflect' || descriptorMethods.has(method))) {
+            reportReflectiveMethodAliasUse(file, ast, node.id, node.id.name, api, method, add);
+          }
         }
         const directGlobalAlias = init?.type === 'Identifier' &&
           ['eval', 'Function'].includes(init.name) &&
