@@ -407,6 +407,21 @@ test('tracks Reflect aliases and indirect member-constructor invocation chains',
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('tracks copied Reflect and Object descriptor method aliases through invocation', () => {
+  const result = run([
+    'const get = Reflect.get;',
+    'get(target, key);',
+    'const apply = Reflect.apply;',
+    'apply(callback, receiver, args);',
+    'const define = Object.defineProperty;',
+    'define(target, key, descriptor);',
+    'function local(Reflect, Object) { const fake = Reflect.get; const set = Object.defineProperty; fake(target, key); set(target, key, descriptor); }'
+  ].join('\\n'));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 3);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
     'function local(eval, globalThis) { const compile = eval; const Builder = globalThis.Function; }'
