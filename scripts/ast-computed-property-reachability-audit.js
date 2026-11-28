@@ -296,6 +296,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         const values = valuesOf(node.right, env, bindings);
         if (isArrayProducer(node.right, bindings)) arrays.add(key);
+        else arrays.delete(key);
         if (values) unionInto(env, key, values);
         else {
           // Once a binding receives an unbounded runtime value, an earlier
@@ -319,6 +320,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             changed = true;
           }
           env.delete(alias);
+          arrays.delete(alias);
           continue;
         }
         changed = unionInto(env, alias, env.get(source)) || changed;
