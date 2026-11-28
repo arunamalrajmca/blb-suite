@@ -52,6 +52,19 @@ function visit(node, fn, parent = null) {
     else if (value && typeof value.type === 'string') visit(value, fn, node);
   }
 }
+function visitFunctionBody(fn, callback) {
+  const walk = (node, rootNode = false, parent = null) => {
+    if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
+    if (!rootNode && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) return;
+    callback(node, parent);
+    for (const [key, value] of Object.entries(node)) {
+      if (['loc', 'start', 'end', 'range'].includes(key)) continue;
+      if (Array.isArray(value)) value.forEach(child => walk(child, false, node));
+      else if (value && typeof value.type === 'string') walk(value, false, node);
+    }
+  };
+  walk(fn.body, true, fn);
+}
 function bindingsFor(ast) {
   const manager = eslintScope.analyze(ast, { ecmaVersion: 2022, sourceType: ast.sourceType || 'script', optimistic: false, ignoreEval: false });
   const result = new Map();
@@ -665,32 +678,45 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const targetRecord = records.get(resolved.file);
       const targetFunction = targetRecord?.functions.get(resolved.key);
       if (!targetRecord || !targetFunction) return;
-      // Carry object ownership through imported factory returns when the
-      // exported function returns one statically identified local binding.
+      // Carry ownership through imported factory returns only when every
+      // statically observed return branch has a known local owner.
       if (parent?.type === 'VariableDeclarator' && parent.init === call &&
           parent.id.type === 'Identifier') {
         const returnedBindings = new Set();
-        visit(targetFunction.body, child => {
-          if (child.type !== 'ReturnStatement' || child.argument?.type !== 'Identifier') return;
-          let key = targetRecord.bindings.get(child.argument);
-          const seen = new Set();
-          while (key && targetRecord.aliases.has(key) && !seen.has(key)) {
-            seen.add(key);
-            key = targetRecord.aliases.get(key);
-          }
-          if (key) returnedBindings.add(key);
+        const inlineProperties = [];
+        let unknownReturn = false;
+        visitFunctionBody(targetFunction, child => {
+          if (child.type !== 'ReturnStatement') return;
+          if (child.argument?.type === 'Identifier') {
+            let key = targetRecord.bindings.get(child.argument);
+            const seen = new Set();
+            while (key && targetRecord.aliases.has(key) && !seen.has(key)) {
+              seen.add(key);
+              key = targetRecord.aliases.get(key);
+            }
+            if (key) returnedBindings.add(key);
+            else unknownReturn = true;
+          } else if (child.argument?.type === 'ObjectExpression') {
+            for (const property of child.argument.properties) {
+              if (property.type !== 'SpreadElement') inlineProperties.push(String(property.key.name ?? property.key.value));
+            }
+          } else unknownReturn = true;
         });
         const targetKey = callerRecord.bindings.get(parent.id);
-        if (targetKey && returnedBindings.size === 1) {
-          const returnedKey = [...returnedBindings][0];
-          const properties = targetRecord.owners.get(returnedKey);
-          if (properties?.size) {
+        if (targetKey && !unknownReturn && (returnedBindings.size || inlineProperties.length)) {
+          const propertySets = [...returnedBindings].map(key => targetRecord.owners.get(key));
+          const allPropertiesKnown = propertySets.every(properties => properties?.size);
+          if (allPropertiesKnown || !returnedBindings.size) {
             if (!callerRecord.owners.has(targetKey)) callerRecord.owners.set(targetKey, new Set());
-            for (const property of properties) callerRecord.owners.get(targetKey).add(property);
+            for (const properties of propertySets) for (const property of properties) callerRecord.owners.get(targetKey).add(property);
+            for (const property of inlineProperties) callerRecord.owners.get(targetKey).add(property);
           }
-          if (targetRecord.arrays.has(returnedKey)) callerRecord.arrays.add(targetKey);
-          if (targetRecord.storageMaps.has(returnedKey)) {
-            callerRecord.storageMaps.set(targetKey, targetRecord.storageMaps.get(returnedKey));
+          if (returnedBindings.size && [...returnedBindings].every(key => targetRecord.arrays.has(key))) {
+            callerRecord.arrays.add(targetKey);
+          }
+          const storageFields = [...returnedBindings].map(key => targetRecord.storageMaps.get(key));
+          if (storageFields.length && storageFields.every(field => field && field === storageFields[0])) {
+            callerRecord.storageMaps.set(targetKey, storageFields[0]);
           }
         }
       }
