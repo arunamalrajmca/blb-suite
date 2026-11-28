@@ -298,12 +298,25 @@ function needsScopeAnalysis(ast) {
       needed = true;
     }
     if (node.type === 'VariableDeclarator' &&
-        ((node.init?.type === 'Identifier' && ['eval', 'Function'].includes(node.init.name)) ||
+        ((node.init?.type === 'Identifier' && ['eval', 'Function', 'Reflect', 'Object'].includes(node.init.name)) ||
          (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
           ['globalThis', 'window', 'self'].includes(node.init.object.name) &&
           ['eval', 'Function'].includes(staticMemberProperty(node.init))) ||
+         (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
+          (node.init.object.name === 'Reflect' ||
+           node.init.object.name === 'Object' && descriptorMethods.has(staticMemberProperty(node.init)))) ||
          (node.id?.type === 'ObjectPattern' && node.init?.type === 'Identifier' &&
           ['globalThis', 'window', 'self'].includes(node.init.name)))) {
+      needed = true;
+    }
+    if (node.type === 'AssignmentExpression' && node.right?.type === 'Identifier' &&
+        ['Reflect', 'Object'].includes(node.right.name)) {
+      needed = true;
+    }
+    if (node.type === 'AssignmentExpression' && node.right?.type === 'MemberExpression' &&
+        node.right.object?.type === 'Identifier' &&
+        (node.right.object.name === 'Reflect' ||
+         node.right.object.name === 'Object' && descriptorMethods.has(staticMemberProperty(node.right)))) {
       needed = true;
     }
     if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' &&
