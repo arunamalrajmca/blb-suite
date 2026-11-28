@@ -221,10 +221,10 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 - [x] Retain the custom `gate.catch(...args)` thenable contract as unresolved; the custom lock value is not itself proven to be a native Promise.
 - [x] Retain the Promise-like queue callback-container modeling question as unresolved even though the specific queue recovery uses a native Promise chain; no generic `.then/.catch()` ownership rule is justified.
 - [x] Preserve all reflection, dynamic-key, computed-property, and unknown-mutation uncertainty guardrails.
-- [x] No extension production behavior, version metadata, or release artifacts changed. PR remains draft and unmerged pending explicit merge authorization.
+- [x] No extension production behavior, version metadata, or release artifacts changed. PR #1098 was subsequently merged into `main` as commit `82330384e6580ae0d9701871ae977ad7925452be`.
 
 
-## Current-head validation follow-up — `8e80ca13da2bed35c6efd2a501081d6bd0357222`
+## Current-head validation follow-up — `1363c2d2886fd21b276461dd82545008af513c52`
 
 Triggered the full deterministic HARD-GATE suite using the repository's `ci-run-hard-gate` label. The PR head and base were unchanged.
 
@@ -237,3 +237,10 @@ Triggered the full deterministic HARD-GATE suite using the repository's `ci-run-
 - [x] The focused browser-concurrency PR workflow had already passed its retired content-bundle listener-race regression and checkpoint-recovery validator tests.
 - [x] Deep full-inventory concurrency stages remain manual-dispatch-only and were not run. This is recorded as a limitation, not a pass or failure; no extension production behavior changed.
 - [x] No version bump, release, or production extension change was introduced.
+
+
+## Merge outcome
+
+- [x] Callback-owner continuation PR [#1098](https://github.com/arunamalrajmca/blb-suite/pull/1098) was merged on 2026-11-28 as `82330384e6580ae0d9701871ae977ad7925452be`.
+- [x] The merge contains only the audit analyzer, its focused tests, and this audit documentation; no extension production files, manifest version, or release artifacts changed.
+- [x] Remaining callback-owner uncertainties are intentionally preserved: one custom thenable boundary and four Promise-like queue observations, plus the dynamic `chrome.tabs.sendMessage.apply` forwarding boundary.
