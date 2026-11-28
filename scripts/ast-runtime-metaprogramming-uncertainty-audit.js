@@ -64,15 +64,17 @@ function bindingWrites(ast, identifier) {
     optimistic: false,
     ignoreEval: false
   });
+  const writes = [];
   for (const scope of manager.scopes) {
-    for (const variable of scope.variables || []) {
+    for (const reference of scope.references || []) {
+      const variable = reference.resolved;
+      if (!variable || !reference.isWrite()) continue;
       if (!variable.defs?.some(definition => definition.name?.start === identifier.start)) continue;
-      return (variable.references || [])
-        .filter(reference => reference.isWrite() && reference.identifier.start !== identifier.start)
-        .map(reference => reference.identifier);
+      if (reference.identifier.start === identifier.start) continue;
+      writes.push(reference.identifier);
     }
   }
-  return [];
+  return writes;
 }
 function bindingPatternHasName(pattern, name) {
   if (!pattern) return false;
