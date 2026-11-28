@@ -898,9 +898,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (globalApi && method && (api === 'Reflect' || descriptorMethods.has(method))) {
             reportReflectiveMethodAliasUse(file, ast, declaration, node.left.name, api, method, add, node.left.start, unresolved);
           }
-          if (method === 'constructor') {
-            reportIndirectConstructorAliasUse(file, ast, declaration, node.left.name, add, node.left.start, unresolved);
-          }
+        }
+        if (declaration && right?.type === 'MemberExpression' &&
+            staticMemberProperty(right) === 'constructor') {
+          reportIndirectConstructorAliasUse(file, ast, declaration, node.left.name, add, node.left.start, unresolved);
+        }
         }
       }
       // Record aliases as provenance leads, not as proof that the alias is invoked.
