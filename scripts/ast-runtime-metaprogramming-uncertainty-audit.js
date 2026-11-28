@@ -87,11 +87,6 @@ function bindingReferences(ast, identifier) {
   }
   return [];
 }
-function bindingWrites(ast, identifier) {
-  return bindingReferences(ast, identifier)
-    .filter(reference => reference.isWrite() && reference.identifier.start !== identifier.start)
-    .map(reference => reference.identifier);
-}
 function reportCodeGenerationAliasUse(file, ast, identifier, name, add) {
   const references = bindingReferences(ast, identifier);
   const writes = references.filter(reference =>
@@ -102,21 +97,31 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add) {
       'binding ' + name + ' is written after its code-generation alias initializer; later identity is unresolved',
       'unresolved-alias-identity');
   }
-  const callCallees = new Set();
+  const callCallees = new Set(), indirectUses = new Set();
   visit(ast, node => {
-    if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
+    if ((node.type === 'CallExpression' || node.type === 'NewExpression') &&
+        node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
-    if (node.type === 'NewExpression' && node.callee?.type === 'Identifier') {
-      callCallees.add(node.callee.start + ':' + node.callee.end);
+    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+        node.callee.object?.type === 'Identifier' &&
+        ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee))) {
+      indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
     }
   });
   for (const reference of references) {
-    if (!reference.isRead() || !callCallees.has(reference.identifier.start + ':' + reference.identifier.end)) continue;
-    add(file, reference.identifier, 'dynamic-code-generation-alias-invocation',
-      'binding ' + name + ' is used as a call/new callee; original code-generation API identity is unresolved' +
-        (writes.length ? ' because the binding is reassigned' : ''),
-      'unresolved-alias-identity');
+    if (!reference.isRead()) continue;
+    const position = reference.identifier.start + ':' + reference.identifier.end;
+    if (callCallees.has(position)) {
+      add(file, reference.identifier, 'dynamic-code-generation-alias-invocation',
+        'binding ' + name + ' is used as a call/new callee; original code-generation API identity is unresolved' +
+          (writes.length ? ' because the binding is reassigned' : ''),
+        'unresolved-alias-identity');
+    } else if (indirectUses.has(position)) {
+      add(file, reference.identifier, 'dynamic-code-generation-alias-indirect-use',
+        'binding ' + name + ' is used through call/apply/bind; eventual execution and original API identity are unresolved',
+        'unresolved-alias-identity');
+    }
   }
 }
 function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method, add) {
@@ -127,18 +132,30 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
   add(file, identifier, 'reflective-method-alias',
     'binding ' + name + ' copies ' + api + '.' + method + '; reflective behavior is retained under a local alias',
     'unresolved-alias-identity');
-  const callCallees = new Set();
+  const callCallees = new Set(), indirectUses = new Set();
   visit(ast, node => {
     if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
+    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+        node.callee.object?.type === 'Identifier' &&
+        ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee))) {
+      indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
+    }
   });
   for (const reference of references) {
-    if (!reference.isRead() || !callCallees.has(reference.identifier.start + ':' + reference.identifier.end)) continue;
-    add(file, reference.identifier, 'reflective-method-alias-invocation',
-      'binding ' + name + ' invokes the copied ' + api + '.' + method +
-        (writes.length ? ' after a possible reassignment' : ''),
-      'unresolved-alias-identity');
+    if (!reference.isRead()) continue;
+    const position = reference.identifier.start + ':' + reference.identifier.end;
+    if (callCallees.has(position)) {
+      add(file, reference.identifier, 'reflective-method-alias-invocation',
+        'binding ' + name + ' invokes the copied ' + api + '.' + method +
+          (writes.length ? ' after a possible reassignment' : ''),
+        'unresolved-alias-identity');
+    } else if (indirectUses.has(position)) {
+      add(file, reference.identifier, 'reflective-method-alias-indirect-use',
+        'binding ' + name + ' is used through call/apply/bind for ' + api + '.' + method,
+        'unresolved-alias-identity');
+    }
   }
 }
 function reportIndirectConstructorAliasUse(file, ast, identifier, name, add) {
@@ -154,19 +171,31 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add) {
       'binding ' + name + ' is reassigned after capturing a member constructor; later identity is unresolved',
       'unresolved-alias-identity');
   }
-  const callCallees = new Set();
+  const callCallees = new Set(), indirectUses = new Set();
   visit(ast, node => {
     if ((node.type === 'CallExpression' || node.type === 'NewExpression') &&
         node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
+    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+        node.callee.object?.type === 'Identifier' &&
+        ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee))) {
+      indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
+    }
   });
   for (const reference of references) {
-    if (!reference.isRead() || !callCallees.has(reference.identifier.start + ':' + reference.identifier.end)) continue;
-    add(file, reference.identifier, 'indirect-constructor-alias-invocation',
-      'binding ' + name + ' is invoked or constructed after capturing a member constructor' +
-        (writes.length ? '; the alias binding is also reassigned' : ''),
-      'unresolved-alias-identity');
+    if (!reference.isRead()) continue;
+    const position = reference.identifier.start + ':' + reference.identifier.end;
+    if (callCallees.has(position)) {
+      add(file, reference.identifier, 'indirect-constructor-alias-invocation',
+        'binding ' + name + ' is invoked or constructed after capturing a member constructor' +
+          (writes.length ? '; the alias binding is also reassigned' : ''),
+        'unresolved-alias-identity');
+    } else if (indirectUses.has(position)) {
+      add(file, reference.identifier, 'indirect-constructor-alias-indirect-use',
+        'binding ' + name + ' is used through call/apply/bind after capturing a member constructor',
+        'unresolved-alias-identity');
+    }
   }
 }
 function reportReflectiveAliasUse(file, ast, identifier, name, add) {
