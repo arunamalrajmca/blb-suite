@@ -65,6 +65,15 @@ test('retains unknown keys but reports bounded receiver candidates without claim
   assert.equal(result.observations[0].role, 'call');
 });
 
+test('does not retain array-like receiver identity after an unknown reassignment', () => {
+  const result = run({
+    'main.js': "let values = [1, 2, 3]; values = loadRuntimeValue(); const index = getIndex(); values[index];"
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.notEqual(result.observations[0].receiverKind, 'array-like');
+});
+
 test('tracks class methods and prototype assignments as receiver candidates', () => {
   const result = run({
     'main.js': "class Worker { start() {} stop() {} } Worker.prototype.reset = function() {}; const key = getKey(); new Worker()[key]();"
