@@ -554,6 +554,15 @@ function needsScopeAnalysis(ast) {
       needed = true;
       return;
     }
+    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+        staticMemberProperty(node.callee) === 'then' &&
+        node.callee.object?.type === 'CallExpression' &&
+        node.callee.object.callee?.type === 'MemberExpression' &&
+        rootIdentifier(node.callee.object.callee)?.name === 'Promise' &&
+        staticMemberProperty(node.callee.object.callee) === 'resolve') {
+      needed = true;
+      return;
+    }
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression') {
       const root = rootIdentifier(node.callee);
       const property = node.callee.computed
