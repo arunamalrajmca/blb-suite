@@ -612,7 +612,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (!name || !fn) return;
       if (!localFunctionDefinitions.has(name)) localFunctionDefinitions.set(name, []);
-      localFunctionDefinitions.get(name).push({fn, parameterCount:fn.params.length, positions:new Set()});
+      const identifier = node.type === 'FunctionDeclaration' ? node.id : node.id;
+      localFunctionDefinitions.get(name).push({fn, identifier, parameterCount:fn.params.length, positions:new Set()});
     });
     const ambiguousLocalFunctionNames = new Set();
     for (const [name, definitions] of localFunctionDefinitions) {
@@ -640,6 +641,52 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'ClassDeclaration') markAmbiguousFunctionName(node.id);
     });
+    const localFunctionBindingKeys = new Map();
+    let localFunctionScopeAnalysisFailed = false;
+    if (ambiguousLocalFunctionNames.size) {
+      try {
+        const manager = eslintScope.analyze(structuredClone(ast), {
+          ecmaVersion: 2022,
+          sourceType: ast.sourceType || 'script',
+          optimistic: false,
+          ignoreEval: false
+        });
+        for (const scope of manager.scopes) {
+          for (const variable of scope.variables || []) {
+            const first = variable.identifiers?.[0] || variable.defs?.find(definition => definition.name)?.name;
+            if (!first) continue;
+            const key = variable.name + '@' + first.start + ':' + first.end;
+            for (const identifier of variable.identifiers || []) {
+              localFunctionBindingKeys.set(identifier.start + ':' + identifier.end, key);
+            }
+            for (const reference of variable.references || []) {
+              localFunctionBindingKeys.set(reference.identifier.start + ':' + reference.identifier.end, key);
+            }
+          }
+        }
+      } catch {
+        localFunctionScopeAnalysisFailed = true;
+      }
+    }
+    const functionBindingKey = identifier => {
+      if (!identifier) return null;
+      if (!ambiguousLocalFunctionNames.has(identifier.name)) return identifier.name;
+      if (localFunctionScopeAnalysisFailed) return null;
+      return localFunctionBindingKeys.get(identifier.start + ':' + identifier.end) || null;
+    };
+    if (ambiguousLocalFunctionNames.size) {
+      const byBinding = new Map();
+      for (const [name, definitions] of localFunctionDefinitions) {
+        for (const definition of definitions) {
+          const key = functionBindingKey(definition.identifier);
+          if (!key) continue;
+          if (!byBinding.has(key)) byBinding.set(key, []);
+          byBinding.get(key).push(definition);
+        }
+      }
+      localFunctionDefinitions.clear();
+      for (const [key, definitions] of byBinding) localFunctionDefinitions.set(key, definitions);
+    }
     for (const definitions of localFunctionDefinitions.values()) {
       for (const definition of definitions) {
         definition.fn.params.forEach((parameter, index) => {
@@ -681,8 +728,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
             let forwardedToKnownLocalContract = false;
             visitFunctionBody(definition.fn.body, child => {
               if (child.type !== 'CallExpression' || child.callee?.type !== 'Identifier') return;
-              const targetDefinitions = ambiguousLocalFunctionNames.has(child.callee.name)
-                ? [] : localFunctionDefinitions.get(child.callee.name) || [];
+              const targetKey = functionBindingKey(child.callee);
+              const targetDefinitions = targetKey ? localFunctionDefinitions.get(targetKey) || [] : [];
               const argumentIndex = child.arguments.findIndex(argument =>
                 argument.type === 'Identifier' && argument.name === parameterName
               );
@@ -699,9 +746,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
     }
-    const hasKnownLocalCallbackContract = (name, index) => {
-      if (ambiguousLocalFunctionNames.has(name)) return false;
-      const definitions = localFunctionDefinitions.get(name) || [];
+    const hasKnownLocalCallbackContract = (identifier, index) => {
+      const key = functionBindingKey(identifier);
+      const definitions = key ? localFunctionDefinitions.get(key) || [] : [];
       return definitions.length > 0 && definitions.every(definition =>
         definition.parameterCount > index && definition.positions.has(index)
       );
@@ -889,7 +936,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             !knownPlaywrightTestDeclaration && !knownGlobalCallbackAPI) {
           for (const [index, arg] of node.arguments.entries()) {
             if (['FunctionExpression', 'ArrowFunctionExpression'].includes(arg.type) &&
-                !hasKnownLocalCallbackContract(node.callee.name, index)) {
+                !hasKnownLocalCallbackContract(node.callee, index)) {
               add(file, arg, 'higher-order-callback-boundary', 'callback passed to ' + node.callee.name + ' argument[' + index + ']; callee contract is project-defined or external');
             }
           }
