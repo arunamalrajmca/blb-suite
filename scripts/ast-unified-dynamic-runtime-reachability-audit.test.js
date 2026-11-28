@@ -3605,7 +3605,7 @@ test('distinguishes statically owned Promise queue callbacks from opaque queue a
       'function enqueue(operation) { return queue.then(operation, operation); }',
       'function work() { return true; }',
       'enqueue(work);'
-    ].join('\\n')
+    ].join('\n')
   });
   const knownRegistrations = knownOwner.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' &&
@@ -3613,7 +3613,7 @@ test('distinguishes statically owned Promise queue callbacks from opaque queue a
   assert.equal(knownRegistrations.length, 2);
   assert.ok(knownRegistrations.every(item =>
     item.certainty === 'resolved-function-binding' &&
-    /scripts\\/main\\.js::work@/.test(item.callbackTarget)));
+    /scripts\/main\.js::work@/.test(item.callbackTarget)));
 
   const opaqueBoundaries = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
@@ -3623,7 +3623,7 @@ test('distinguishes statically owned Promise queue callbacks from opaque queue a
       'const gate = Promise.resolve();',
       'const trackedLock = { catch: (...args) => gate.catch(...args) };',
       'function waitForGate(callback) { trackedLock.catch(callback); }'
-    ].join('\\n')
+    ].join('\n')
   });
   const unresolved = opaqueBoundaries.uncertainty.filter(item =>
     item.kind === 'unresolved-external-callback-owner');
