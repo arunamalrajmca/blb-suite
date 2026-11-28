@@ -793,7 +793,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const unique = [...new Map(observations.map(item => [JSON.stringify(item), item])).values()];
   const byKind = {};
   for (const item of unique) byKind[item.kind] = (byKind[item.kind] || 0) + 1;
-  return { filesScanned: files.length, scopeAnalysisFiles, observations: unique, parseErrors, summary: { total: unique.length, byKind } };
+  return {
+    filesScanned: files.length,
+    sourceFiles: files.map(file => path.relative(root, file).split(path.sep).join('/')),
+    scopeAnalysisFiles,
+    observations: unique,
+    parseErrors,
+    summary: { total: unique.length, byKind }
+  };
 }
 function run(root) {
   const result = analyze(root);
