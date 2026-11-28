@@ -370,6 +370,23 @@ test('tracks calls, construction, and reassignment through copied and destructur
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('tracks Reflect aliases and indirect member-constructor invocation chains', () => {
+  const result = run([
+    'const R = Reflect;',
+    'R.get(target, key);',
+    'R[method](target, key);',
+    'const Dynamic = (function () {}).constructor;',
+    'Dynamic("return 1");',
+    'const AsyncDynamic = Object.getPrototypeOf(async function () {}).constructor;',
+    'new AsyncDynamic("return 1");'
+  ].join('\\n'));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-operation').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 2);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
     'function local(eval, globalThis) { const compile = eval; const Builder = globalThis.Function; }'
