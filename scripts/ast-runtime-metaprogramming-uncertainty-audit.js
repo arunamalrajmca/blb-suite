@@ -109,7 +109,10 @@ function reflectiveInvocationArgumentPositions(ast, unresolved) {
   });
   return positions;
 }
-function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initializerWriteStart = null, unresolved = new Set()) {
+function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initializerWriteStart = null, unresolved = new Set(), seenBindings = new Set()) {
+  const bindingMarker = identifier.start + ':' + identifier.end;
+  if (seenBindings.has(bindingMarker)) return;
+  seenBindings.add(bindingMarker);
   const references = bindingReferences(ast, identifier);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
@@ -132,6 +135,38 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
       indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
     }
   });
+  const readPositions = new Set(references.filter(reference => reference.isRead())
+    .map(reference => reference.identifier.start + ':' + reference.identifier.end));
+  const copiedPositions = new Set();
+  visit(ast, node => {
+    let source = null, target = null, targetNode = null, copyWriteStart = null;
+    if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+        node.init?.type === 'Identifier') {
+      source = node.init;
+      target = node.id;
+      targetNode = node.id;
+    } else if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier' &&
+        node.right?.type === 'Identifier') {
+      source = node.right;
+      target = node.left;
+      targetNode = node.left;
+      copyWriteStart = node.left.start;
+    }
+    if (!source || !target || !readPositions.has(source.start + ':' + source.end)) return;
+    copiedPositions.add(source.start + ':' + source.end);
+    const targetDeclaration = copyWriteStart === null ? target : bindingDeclarationIdentifier(ast, target);
+    if (!targetDeclaration) return;
+    add(file, targetNode, 'dynamic-code-generation-alias',
+      'binding ' + target.name + ' copies code-generation alias binding ' + name +
+        '; downstream identity remains unresolved',
+      'unresolved-alias-identity');
+    reportCodeGenerationAliasUse(file, ast, targetDeclaration, target.name, add,
+      copyWriteStart, unresolved, seenBindings);
+  });
+  const parentByPosition = new Map();
+  visit(ast, (node, parent) => {
+    if (node.type === 'Identifier') parentByPosition.set(node.start + ':' + node.end, parent);
+  });
   for (const reference of references) {
     if (!reference.isRead()) continue;
     const position = reference.identifier.start + ':' + reference.identifier.end;
@@ -142,8 +177,22 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
         'unresolved-alias-identity');
     } else if (indirectUses.has(position)) {
       add(file, reference.identifier, 'dynamic-code-generation-alias-indirect-use',
-        'binding ' + name + ' is used through call/apply/bind; eventual execution and original API identity are unresolved',
+        'binding ' + name + ' is used through call/apply/bind or Reflect.apply/construct; eventual execution and original API identity are unresolved',
         'unresolved-alias-identity');
+    } else if (!copiedPositions.has(position)) {
+      const parent = parentByPosition.get(position);
+      const escapes = parent?.type === 'ReturnStatement' ||
+        parent?.type === 'CallExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
+        parent?.type === 'NewExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
+        parent?.type === 'Property' && parent.value?.start === reference.identifier.start ||
+        parent?.type === 'ArrayExpression' && parent.elements?.some(element => element?.start === reference.identifier.start) ||
+        parent?.type === 'AssignmentExpression' && parent.right?.start === reference.identifier.start &&
+          parent.left?.type === 'MemberExpression';
+      if (escapes) {
+        add(file, reference.identifier, 'dynamic-code-generation-alias-escape',
+          'binding ' + name + ' escapes through a return, call argument, or container/property store; downstream invocation is unresolved',
+          'unresolved-alias-identity');
+      }
     }
   }
 }
