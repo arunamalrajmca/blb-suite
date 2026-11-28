@@ -280,3 +280,25 @@ this test's present allowlist would create a fragile special case. No analyzer
 rule or production change is justified. Revisit if the test starts incorporating
 external or runtime-generated source, or if the harness gains broader sandbox
 capabilities.
+
+
+## Dynamic-code generation audit continuation — global-object access
+
+Reviewed after PR #1101 on main `a10f76c86d41e05d0b4a21a4ccbaacd3505265f6`.
+
+- [x] Re-inspect the metaprogramming audit's dynamic-code-generation recognizer and its scope-aware handling of direct `eval(...)` and `Function(...)` calls.
+- [x] Add recognition for statically named `eval` and `Function` properties accessed through unshadowed `globalThis`, `window`, and `self`, including literal computed properties such as `window['Function']`.
+- [x] Require the global-object root identifier to be unresolved in the lexical scope analysis, so a locally shadowed `globalThis`, `window`, or `self` is not mislabeled as the host global.
+- [x] Add positive fixtures for dot and literal-computed property access and a negative fixture for a shadowed global-object parameter; correct the fixture's newline separator to exercise three separate statements.
+- [ ] Continue inventorying aliases copied from global code-generation APIs (for example, `const compile = eval`), reassigned aliases, destructured globals, reflective property access, and indirect constructor chains. Do not infer alias identity without binding and mutation evidence.
+- [ ] Compare the executable-source inventory with the metaprogramming census so every detected execution boundary has a documented classification and no parse failure silently drops a file.
+- [ ] Run focused analyzer tests, selected AST audits, and required current-head CI; distinguish skipped jobs from passes.
+
+**Current scope limitation:** this change detects direct calls through statically named global-object properties. It does not claim to resolve copied aliases, dynamic property names, reflective access, or arbitrary constructor chains. Those remain explicit follow-up audit targets; no production extension behavior or version metadata is changed.
+
+
+### Review-driven corrections for global-object access
+
+- [x] Ensure global-object `eval`/`Function` calls themselves trigger lexical shadow analysis, even when they are the only relevant construct in a file.
+- [x] Restrict detection to a direct property on the global-object identifier; nested paths such as `globalThis.plugin.eval()` are not the global eval API.
+- [x] Add regression tests for scope-analysis activation and nested-property false positives.
