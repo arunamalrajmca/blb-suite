@@ -796,6 +796,35 @@ function analyze(root = path.resolve(__dirname, '..')) {
       while (key && aliases.has(key) && !seen.has(key)) { seen.add(key); key = aliases.get(key); }
       return key;
     };
+    const resolveOwnerProperties = (binding, seen = new Set()) => {
+      if (!binding || seen.has(binding)) return null;
+      seen.add(binding);
+      const known = owners.get(binding);
+      if (known?.size) return known;
+      const initializer = definitions.get(binding);
+      if (initializer?.type === 'ObjectExpression') {
+        return new Set(initializer.properties.filter(property => property.type !== 'SpreadElement')
+          .map(property => String(property.key.name ?? property.key.value)));
+      }
+      if (initializer?.type === 'Identifier') {
+        return resolveOwnerProperties(bindings.get(initializer), seen);
+      }
+      if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'Identifier') {
+        const fn = functions.get(bindings.get(initializer.callee));
+        if (!fn) return null;
+        const returned = new Set();
+        visit(fn.body, child => {
+          if (child.type === 'ReturnStatement' && child.argument?.type === 'Identifier') {
+            const key = bindings.get(child.argument);
+            if (key) returned.add(key);
+          }
+        });
+        if (returned.size !== 1) return null;
+        return resolveOwnerProperties([...returned][0], seen);
+      }
+      const alias = aliases.get(binding);
+      return alias ? resolveOwnerProperties(alias, seen) : null;
+    };
     visit(ast, (node, parent) => {
       if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
           node.callee.object?.type === 'Identifier' &&
@@ -819,7 +848,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
               ? receiverNode.properties.filter(property => property.type !== 'SpreadElement').map(property =>
                   String(property.key.name ?? property.key.value))
               : [];
+            const resolvedProperties = receiver ? resolveOwnerProperties(receiver) : null;
             const known = receiver && owners.get(receiver) ? [...owners.get(receiver)].sort() :
+              resolvedProperties?.size ? [...resolvedProperties].sort() :
               inlineObjectProperties.length ? [...new Set(inlineObjectProperties)].sort() : [];
             const keyBinding = keyNode.type === 'Identifier' ? bindings.get(keyNode) : null;
             const keyDefinition = keyBinding && definitions.has(keyBinding)
@@ -855,7 +886,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const globalOwner = node.object.type === 'MemberExpression' && node.object.object.type === 'Identifier' &&
         node.object.object.name === 'globalThis' && !node.object.computed
         ? globalObjectProperties.get(node.object.property.name) : null;
+      const resolvedProperties = receiver ? resolveOwnerProperties(receiver) : null;
       const known = receiver && owners.get(receiver) ? [...owners.get(receiver)].sort() :
+        resolvedProperties?.size ? [...resolvedProperties].sort() :
         inlineObjectProperties.length ? [...new Set(inlineObjectProperties)].sort() :
         globalOwner ? [...globalOwner].sort() : [];
       const keyBinding = node.property.type === 'Identifier' ? bindings.get(node.property) : null;
