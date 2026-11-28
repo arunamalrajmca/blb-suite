@@ -541,16 +541,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
   // invalidates a previously finite parameter key rather than preserving stale
   // constants from a different call site.
   for (const [callerFile, callerRecord] of records) {
-    const importedFunctions = new Map();
+    const importedFunctions = new Map(), namespaceImports = new Map();
     visit(callerRecord.ast, node => {
       if (node.type !== 'ImportDeclaration') return;
       const targetFile = resolveModuleFile(callerFile, node.source.value, fileSet);
       if (!targetFile) return;
       for (const specifier of node.specifiers || []) {
-        if (specifier.type === 'ImportNamespaceSpecifier') continue;
+        const localKey = callerRecord.bindings.get(specifier.local);
+        if (specifier.type === 'ImportNamespaceSpecifier') {
+          if (localKey) namespaceImports.set(localKey, targetFile);
+          continue;
+        }
         const importedName = specifier.type === 'ImportDefaultSpecifier'
           ? 'default' : (specifier.imported.name || specifier.imported.value);
-        const localKey = callerRecord.bindings.get(specifier.local);
         const resolved = resolveExport(targetFile, importedName);
         if (localKey && resolved?.key) importedFunctions.set(localKey, resolved);
       }
@@ -565,18 +568,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const right = node.type === 'VariableDeclarator' ? node.init :
           node.type === 'AssignmentExpression' ? node.right : null;
         if (!left || right?.type !== 'Identifier') return;
-        const source = importedFunctions.get(callerRecord.bindings.get(right));
+        const sourceKey = callerRecord.bindings.get(right);
         const targetKey = callerRecord.bindings.get(left);
+        const source = importedFunctions.get(sourceKey);
+        const sourceNamespace = namespaceImports.get(sourceKey);
         if (source && targetKey && !importedFunctions.has(targetKey)) {
           importedFunctions.set(targetKey, source);
+          changed = true;
+        }
+        if (sourceNamespace && targetKey && !namespaceImports.has(targetKey)) {
+          namespaceImports.set(targetKey, sourceNamespace);
           changed = true;
         }
       });
       if (!changed) break;
     }
     visit(callerRecord.ast, call => {
-      if (call.type !== 'CallExpression' || call.callee.type !== 'Identifier') return;
-      const resolved = importedFunctions.get(callerRecord.bindings.get(call.callee));
+      if (call.type !== 'CallExpression') return;
+      let resolved = call.callee.type === 'Identifier'
+        ? importedFunctions.get(callerRecord.bindings.get(call.callee)) : null;
+      if (!resolved && call.callee.type === 'MemberExpression' &&
+          call.callee.object.type === 'Identifier') {
+        const namespaceFile = namespaceImports.get(callerRecord.bindings.get(call.callee.object));
+        const exportName = staticMemberProperty(call.callee);
+        if (namespaceFile && exportName !== null) resolved = resolveExport(namespaceFile, exportName);
+      }
       if (!resolved) return;
       const targetRecord = records.get(resolved.file);
       const targetFunction = targetRecord?.functions.get(resolved.key);
