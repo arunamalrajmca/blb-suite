@@ -131,14 +131,23 @@ function reportAliasEscapes(file, ast, references, aliasName, kind, add) {
       'unresolved-alias-identity');
   }
 }
-function destructuredAliasEntries(pattern) {
+function destructuredAliasEntries(pattern, propertyPath = []) {
   if (pattern?.type !== 'ObjectPattern') return [];
   const entries = [];
   for (const property of pattern.properties || []) {
+    if (property.type === 'RestElement') {
+      if (property.argument?.type === 'Identifier') {
+        entries.push({ key: null, identifier: property.argument, propertyPath, rest: true });
+      }
+      continue;
+    }
     if (property.type !== 'Property' || property.computed) continue;
     const key = property.key.name ?? property.key.value;
     const value = property.value?.type === 'AssignmentPattern' ? property.value.left : property.value;
-    if (typeof key === 'string' && value?.type === 'Identifier') entries.push({ key, identifier: value });
+    if (typeof key !== 'string') continue;
+    const nextPath = [...propertyPath, key];
+    if (value?.type === 'Identifier') entries.push({ key, identifier: value, propertyPath: nextPath, rest: false });
+    else if (value?.type === 'ObjectPattern') entries.push(...destructuredAliasEntries(value, nextPath));
   }
   return entries;
 }
@@ -1081,17 +1090,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
         node.type === 'AssignmentExpression' ? node.right : null;
       const destructuringPattern = node.type === 'VariableDeclarator' ? node.id :
         node.type === 'AssignmentExpression' ? node.left : null;
-      if (destructuringPattern?.type === 'ObjectPattern' && destructuringSource?.type === 'Identifier') {
-        const sourceName = destructuringSource.name;
-        const isGlobalObject = ['globalThis', 'window', 'self'].includes(sourceName) &&
+      if (destructuringPattern?.type === 'ObjectPattern') {
+        const sourceName = destructuringSource?.type === 'Identifier' ? destructuringSource.name : null;
+        const sourceIsUnshadowed = sourceName !== null &&
           unresolved.has(destructuringSource.start + ':' + destructuringSource.end);
-        const isReflect = sourceName === 'Reflect' &&
-          unresolved.has(destructuringSource.start + ':' + destructuringSource.end);
-        const isObject = sourceName === 'Object' &&
-          unresolved.has(destructuringSource.start + ':' + destructuringSource.end);
-        for (const { key, identifier: aliasIdentifier } of destructuredAliasEntries(destructuringPattern)) {
+        const isGlobalObject = sourceIsUnshadowed && ['globalThis', 'window', 'self'].includes(sourceName);
+        const isReflect = sourceIsUnshadowed && sourceName === 'Reflect';
+        const isObject = sourceIsUnshadowed && sourceName === 'Object';
+        for (const { key, identifier: aliasIdentifier, propertyPath = [], rest = false } of destructuredAliasEntries(destructuringPattern)) {
           const declaration = bindingDeclarationIdentifier(ast, aliasIdentifier) || aliasIdentifier;
-          if (isGlobalObject && ['eval', 'Function'].includes(key)) {
+          if (rest) {
+            if (isReflect || isObject) add(file, aliasIdentifier, 'reflective-rest-destructuring',
+              'object rest copies an unknown enumerable subset of the global ' + sourceName + ' namespace; it is not the namespace object itself',
+              'unresolved-alias-identity');
+            if (isGlobalObject) add(file, aliasIdentifier, 'dynamic-code-generation-rest-destructuring',
+              'object rest copies an unknown enumerable subset of the global object; generated-code API presence is unresolved',
+              'unresolved-alias-identity');
+            continue;
+          }
+          const topLevelProperty = propertyPath.length === 1;
+          if (isGlobalObject && topLevelProperty && ['eval', 'Function'].includes(key)) {
             add(file, aliasIdentifier, 'dynamic-code-generation-alias',
               'destructured global code-generation property ' + key + ' is retained under a local binding',
               'unresolved-alias-identity');
@@ -1102,7 +1120,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'defineProperty', 'defineProperties', 'setPrototypeOf', 'assign', 'create',
             'freeze', 'seal', 'preventExtensions'
           ]);
-          if ((isReflect || isObject && descriptorMethods.has(key)) &&
+          if (topLevelProperty && (isReflect || isObject && descriptorMethods.has(key)) &&
               (isReflect || descriptorMethods.has(key))) {
             reportReflectiveMethodAliasUse(file, ast, declaration, aliasIdentifier.name,
               sourceName, key, add,
