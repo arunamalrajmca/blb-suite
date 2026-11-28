@@ -1041,6 +1041,43 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         }
       }
+      if (destructuringPattern?.type === 'ArrayPattern' && destructuringSource?.type === 'ArrayExpression') {
+        destructuringPattern.elements.forEach((element, index) => {
+          const aliasIdentifier = element?.type === 'AssignmentPattern' ? element.left : element;
+          const sourceValue = destructuringSource.elements[index];
+          if (aliasIdentifier?.type !== 'Identifier' || !sourceValue) return;
+          const declaration = bindingDeclarationIdentifier(ast, aliasIdentifier) || aliasIdentifier;
+          if (sourceValue.type === 'MemberExpression' && sourceValue.object?.type === 'Identifier') {
+            const api = sourceValue.object.name;
+            const method = staticMemberProperty(sourceValue);
+            const globalApi = ['Reflect', 'Object'].includes(api) &&
+              unresolved.has(sourceValue.object.start + ':' + sourceValue.object.end);
+            const descriptorMethods = new Set([
+              'defineProperty', 'defineProperties', 'setPrototypeOf', 'assign', 'create',
+              'freeze', 'seal', 'preventExtensions'
+            ]);
+            if (globalApi && method && (api === 'Reflect' || descriptorMethods.has(method))) {
+              reportReflectiveMethodAliasUse(file, ast, declaration, aliasIdentifier.name,
+                api, method, add,
+                node.type === 'AssignmentExpression' ? aliasIdentifier.start : null,
+                unresolved, reportedReflectiveMethodAliases);
+            }
+            if (method === 'constructor') {
+              reportIndirectConstructorAliasUse(file, ast, declaration, aliasIdentifier.name, add,
+                node.type === 'AssignmentExpression' ? aliasIdentifier.start : null, unresolved);
+            }
+            if (['globalThis', 'window', 'self'].includes(api) &&
+                unresolved.has(sourceValue.object.start + ':' + sourceValue.object.end) &&
+                ['eval', 'Function'].includes(method)) {
+              add(file, aliasIdentifier, 'dynamic-code-generation-alias',
+                'array-destructured global code-generation property ' + method + ' is retained under a local binding',
+                'unresolved-alias-identity');
+              reportCodeGenerationAliasUse(file, ast, declaration, aliasIdentifier.name, add,
+                node.type === 'AssignmentExpression' ? aliasIdentifier.start : null, unresolved);
+            }
+          }
+        });
+      }
       if (node.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'Proxy' && unresolved.has(node.callee.start + ':' + node.callee.end)) {
         const traps = node.arguments[1]?.type === 'ObjectExpression'
           ? node.arguments[1].properties.filter(p => p.type === 'Property').map(p => p.key.name || p.key.value).filter(Boolean)
