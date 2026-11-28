@@ -596,6 +596,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!localFunctionDefinitions.has(name)) localFunctionDefinitions.set(name, []);
       localFunctionDefinitions.get(name).push({fn, parameterCount:fn.params.length, positions:new Set()});
     });
+    const ambiguousLocalFunctionNames = new Set();
+    for (const [name, definitions] of localFunctionDefinitions) {
+      if (definitions.length > 1) ambiguousLocalFunctionNames.add(name);
+    }
+    const markAmbiguousFunctionName = identifier => {
+      if (identifier?.type === 'Identifier' && localFunctionDefinitions.has(identifier.name)) {
+        ambiguousLocalFunctionNames.add(identifier.name);
+      }
+    };
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          !['ArrowFunctionExpression', 'FunctionExpression'].includes(node.init?.type)) {
+        markAmbiguousFunctionName(node.id);
+      }
+      if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
+        for (const parameter of node.params || []) {
+          markAmbiguousFunctionName(parameter.type === 'AssignmentPattern' ? parameter.left : parameter);
+        }
+      }
+      if (node.type === 'CatchClause') markAmbiguousFunctionName(node.param);
+      if (node.type === 'ImportDeclaration') {
+        for (const specifier of node.specifiers || []) markAmbiguousFunctionName(specifier.local);
+      }
+      if (node.type === 'ClassDeclaration') markAmbiguousFunctionName(node.id);
+    });
     for (const definitions of localFunctionDefinitions.values()) {
       for (const definition of definitions) {
         definition.fn.params.forEach((parameter, index) => {
@@ -637,7 +662,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
             let forwardedToKnownLocalContract = false;
             visitFunctionBody(definition.fn.body, child => {
               if (child.type !== 'CallExpression' || child.callee?.type !== 'Identifier') return;
-              const targetDefinitions = localFunctionDefinitions.get(child.callee.name) || [];
+              const targetDefinitions = ambiguousLocalFunctionNames.has(child.callee.name)
+                ? [] : localFunctionDefinitions.get(child.callee.name) || [];
               const argumentIndex = child.arguments.findIndex(argument =>
                 argument.type === 'Identifier' && argument.name === parameterName
               );
@@ -655,6 +681,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     }
     const hasKnownLocalCallbackContract = (name, index) => {
+      if (ambiguousLocalFunctionNames.has(name)) return false;
       const definitions = localFunctionDefinitions.get(name) || [];
       return definitions.length > 0 && definitions.every(definition =>
         definition.parameterCount > index && definition.positions.has(index)
