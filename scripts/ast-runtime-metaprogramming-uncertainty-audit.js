@@ -555,6 +555,19 @@ function needsScopeAnalysis(ast) {
         ['eval', 'Function'].includes(staticMemberProperty(node.callee))) {
       needed = true;
     }
+    if ((node.type === 'VariableDeclarator' && node.id?.type === 'ArrayPattern' &&
+          node.init?.type === 'ArrayExpression' ||
+         node.type === 'AssignmentExpression' && node.left?.type === 'ArrayPattern' &&
+          node.right?.type === 'ArrayExpression') &&
+        (node.type === 'VariableDeclarator' ? node.init : node.right).elements.some(element => {
+          const value = element?.type === 'AssignmentPattern' ? element.right : element;
+          return value?.type === 'MemberExpression' &&
+            (value.property?.name === 'constructor' ||
+             value.object?.type === 'Identifier' &&
+             ['Reflect', 'Object', 'globalThis', 'window', 'self'].includes(value.object.name));
+        })) {
+      needed = true;
+    }
     if (node.type === 'VariableDeclarator' &&
         ((node.init?.type === 'Identifier' && ['eval', 'Function', 'Reflect', 'Object'].includes(node.init.name)) ||
          (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
