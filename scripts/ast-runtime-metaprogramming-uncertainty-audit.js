@@ -483,7 +483,7 @@ function parentByPositionFor(ast) {
   }
   return parents;
 }
-function callbackParameterIsInvoked(ast, parameter) {
+function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
   const identifier = parameter?.type === 'AssignmentPattern' ? parameter.left : parameter;
   if (identifier?.type !== 'Identifier') return false;
   const parents = parentByPositionFor(ast);
@@ -920,7 +920,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         definition.fn.params.forEach((parameter, index) => {
           const parameterIdentifier = parameter.type === 'AssignmentPattern' ? parameter.left : parameter;
           if (parameterIdentifier?.type !== 'Identifier') return;
-          if (callbackParameterIsInvoked(ast, parameter)) definition.positions.add(index);
+          if (callbackParameterIsInvoked(ast, parameter, unresolved)) definition.positions.add(index);
         });
       }
     }
