@@ -796,6 +796,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
       while (key && aliases.has(key) && !seen.has(key)) { seen.add(key); key = aliases.get(key); }
       return key;
     };
+    const visitFunctionReturns = (fn, callback) => {
+      const walk = (node, rootNode = false) => {
+        if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
+        if (!rootNode && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) return;
+        callback(node);
+        for (const [key, value] of Object.entries(node)) {
+          if (['loc', 'start', 'end', 'range'].includes(key)) continue;
+          if (Array.isArray(value)) value.forEach(child => walk(child));
+          else if (value && typeof value.type === 'string') walk(value);
+        }
+      };
+      walk(fn.body, true);
+    };
     const resolveOwnerProperties = (binding, seen = new Set()) => {
       if (!binding || seen.has(binding)) return null;
       seen.add(binding);
@@ -831,7 +844,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           nextSeen.add(marker);
           const branches = [];
           let unknownBranch = false;
-          visitFunctionBody(fn.body, child => {
+          visitFunctionReturns(fn, child => {
             if (child.type !== 'ReturnStatement') return;
             const props = propertiesForExpression(child.argument, new Set(nextSeen));
             if (props?.size) branches.push(props);
