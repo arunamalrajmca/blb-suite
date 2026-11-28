@@ -60,7 +60,7 @@ test('retains unknown keys but reports bounded receiver candidates without claim
     'main.js': "const registry = { alpha() {}, beta() {} }; const key = readFromStorage(); registry[key]();"
   });
   assert.equal(result.observations.length, 1);
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
   assert.deepEqual(result.observations[0].candidateProperties, ['alpha', 'beta']);
   assert.equal(result.observations[0].role, 'call');
 });
@@ -105,7 +105,7 @@ test('propagates exported object ownership and constant keys through named impor
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1);
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
 });
 
@@ -124,7 +124,7 @@ test('propagates receiver ownership and unknown key arguments through imported d
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
   assert.equal(result.observations[0].file, 'lib/dispatcher.js');
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
   assert.equal(result.observations[0].role, 'call');
   assert.deepEqual(result.observations[0].keyValues, []);
@@ -145,7 +145,7 @@ test('propagates computed dispatch through namespace import aliases', () => {
   assert.equal(result.observations[0].file, 'lib/dispatcher.js');
   assert.equal(result.observations[0].role, 'call');
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
 });
 
 test('propagates constructor receiver candidates through an imported dispatcher', () => {
@@ -162,7 +162,7 @@ test('propagates constructor receiver candidates through an imported dispatcher'
   assert.equal(result.observations[0].file, 'lib/factory.js');
   assert.equal(result.observations[0].role, 'construct');
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
 });
 
 test('propagates computed dispatch arguments through a default-exported function', () => {
@@ -179,7 +179,7 @@ test('propagates computed dispatch arguments through a default-exported function
   assert.equal(result.observations[0].file, 'lib/dispatcher.js');
   assert.equal(result.observations[0].role, 'call');
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
 });
 
 test('propagates receiver ownership through local return and alias chains', () => {
@@ -194,7 +194,7 @@ test('propagates receiver ownership through local return and alias chains', () =
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1);
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
   assert.equal(result.observations[0].role, 'call');
 });
@@ -240,7 +240,7 @@ test('propagates receiver ownership through imported factory return bindings', (
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
 });
 
