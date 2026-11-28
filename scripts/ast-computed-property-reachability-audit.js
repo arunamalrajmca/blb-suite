@@ -151,7 +151,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   for (const file of files) {
     try {
       const ast = parse(file);
-      records.set(file, { ast, bindings: bindingsFor(ast), env: new Map(), invalidatedBindings: new Set(), owners: new Map(), aliases: new Map(), definitions: new Map(), arrays: new Set(), storageMaps: new Map(), storageResults: new Set() });
+      records.set(file, { ast, bindings: bindingsFor(ast), env: new Map(), invalidatedBindings: new Set(), owners: new Map(), aliases: new Map(), definitions: new Map(), functions: new Map(), arrays: new Set(), storageMaps: new Map(), storageResults: new Set() });
     } catch (error) { parseErrors.push({ file: rel(root, file), error: error.message }); }
   }
 
@@ -197,8 +197,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
 
   // First collect bounded constants, object/class owners, aliases, and local functions.
   for (const [file, record] of records) {
-    const { ast, bindings, env, invalidatedBindings, owners, aliases, definitions, arrays, storageMaps, storageResults } = record;
+    const { ast, bindings, env, invalidatedBindings, owners, aliases, definitions, functions, arrays, storageMaps, storageResults } = record;
     visit(ast, (node, parent) => {
+      if (node.type === 'FunctionDeclaration' && node.id) {
+        const functionKey = bindings.get(node.id);
+        if (functionKey) functions.set(functionKey, node);
+      }
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.init?.type)) {
+        const functionKey = bindings.get(node.id);
+        if (functionKey) functions.set(functionKey, node.init);
+      }
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         const key = bindings.get(node.id);
         if (key && node.init) {
@@ -515,6 +524,102 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
     }
     if (!changed) break;
+  }
+
+  // Carry receiver ownership and finite/unknown key arguments through
+  // statically imported exported functions. An unknown call argument
+  // invalidates a previously finite parameter key rather than preserving stale
+  // constants from a different call site.
+  for (const [callerFile, callerRecord] of records) {
+    const importedFunctions = new Map();
+    visit(callerRecord.ast, node => {
+      if (node.type !== 'ImportDeclaration') return;
+      const targetFile = resolveModuleFile(callerFile, node.source.value, fileSet);
+      if (!targetFile) return;
+      for (const specifier of node.specifiers || []) {
+        if (specifier.type === 'ImportNamespaceSpecifier') continue;
+        const importedName = specifier.type === 'ImportDefaultSpecifier'
+          ? 'default' : (specifier.imported.name || specifier.imported.value);
+        const localKey = callerRecord.bindings.get(specifier.local);
+        const resolved = resolveExport(targetFile, importedName);
+        if (localKey && resolved?.key) importedFunctions.set(localKey, resolved);
+      }
+    });
+    // Preserve direct local aliases of imported function bindings.
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      visit(callerRecord.ast, node => {
+        const left = node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
+          ? node.id : node.type === 'AssignmentExpression' && node.left.type === 'Identifier'
+            ? node.left : null;
+        const right = node.type === 'VariableDeclarator' ? node.init :
+          node.type === 'AssignmentExpression' ? node.right : null;
+        if (!left || right?.type !== 'Identifier') return;
+        const source = importedFunctions.get(callerRecord.bindings.get(right));
+        const targetKey = callerRecord.bindings.get(left);
+        if (source && targetKey && !importedFunctions.has(targetKey)) {
+          importedFunctions.set(targetKey, source);
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
+    visit(callerRecord.ast, call => {
+      if (call.type !== 'CallExpression' || call.callee.type !== 'Identifier') return;
+      const resolved = importedFunctions.get(callerRecord.bindings.get(call.callee));
+      if (!resolved) return;
+      const targetRecord = records.get(resolved.file);
+      const targetFunction = targetRecord?.functions.get(resolved.key);
+      if (!targetRecord || !targetFunction) return;
+      (targetFunction.params || []).forEach((parameter, index) => {
+        const param = parameter.type === 'AssignmentPattern' ? parameter.left : parameter;
+        if (param?.type !== 'Identifier') return;
+        const targetParamKey = targetRecord.bindings.get(param);
+        const argument = call.arguments[index];
+        if (!targetParamKey || !argument) return;
+        let usedAsComputedKey = false, usedAsReceiver = false;
+        visit(targetFunction.body, child => {
+          if (child.type !== 'MemberExpression' || !child.computed) return;
+          if (child.property.type === 'Identifier' &&
+              targetRecord.bindings.get(child.property) === targetParamKey) usedAsComputedKey = true;
+          if (child.object.type === 'Identifier' &&
+              targetRecord.bindings.get(child.object) === targetParamKey) usedAsReceiver = true;
+        });
+        if (usedAsComputedKey && !targetRecord.invalidatedBindings.has(targetParamKey)) {
+          const values = valuesOf(argument, callerRecord.env, callerRecord.bindings);
+          if (values) unionInto(targetRecord.env, targetParamKey, values);
+          else {
+            targetRecord.invalidatedBindings.add(targetParamKey);
+            targetRecord.env.delete(targetParamKey);
+          }
+        }
+        if (usedAsReceiver) {
+          let properties = null;
+          if (argument.type === 'Identifier') {
+            let sourceKey = callerRecord.bindings.get(argument);
+            const seen = new Set();
+            while (sourceKey && callerRecord.aliases.has(sourceKey) && !seen.has(sourceKey)) {
+              seen.add(sourceKey);
+              sourceKey = callerRecord.aliases.get(sourceKey);
+            }
+            properties = sourceKey ? callerRecord.owners.get(sourceKey) : null;
+          } else if (argument.type === 'ObjectExpression') {
+            properties = new Set();
+            for (const property of argument.properties) {
+              if (property.type === 'SpreadElement') continue;
+              const names = property.computed
+                ? valuesOf(property.key, callerRecord.env, callerRecord.bindings)
+                : new Set([String(property.key.name ?? property.key.value)]);
+              if (names) for (const name of names) properties.add(name);
+            }
+          }
+          if (properties?.size) {
+            if (!targetRecord.owners.has(targetParamKey)) targetRecord.owners.set(targetParamKey, new Set());
+            for (const property of properties) targetRecord.owners.get(targetParamKey).add(property);
+          }
+        }
+      });
+    });
   }
 
   const observations = [];
