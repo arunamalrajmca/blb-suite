@@ -367,6 +367,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
           continue;
         }
         changed = unionInto(env, alias, env.get(source)) || changed;
+        const sourceProperties = owners.get(source);
+        if (sourceProperties?.size) {
+          if (!owners.has(alias)) owners.set(alias, new Set());
+          const targetProperties = owners.get(alias);
+          const before = targetProperties.size;
+          for (const property of sourceProperties) targetProperties.add(property);
+          if (targetProperties.size !== before) changed = true;
+        }
         if (arrays.has(source)) arrays.add(alias);
         if (storageMaps.has(source) && !storageMaps.has(alias)) storageMaps.set(alias, storageMaps.get(source));
       }
