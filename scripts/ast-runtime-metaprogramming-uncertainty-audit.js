@@ -452,6 +452,45 @@ function visitFunctionBody(node, fn, capturedName = null) {
   }
   descend(node, true);
 }
+function callbackParameterIsInvoked(ast, parameter) {
+  const identifier = parameter?.type === 'AssignmentPattern' ? parameter.left : parameter;
+  if (identifier?.type !== 'Identifier') return false;
+  const queue = [identifier], seen = new Set();
+  while (queue.length) {
+    const current = queue.shift();
+    const marker = current.start + ':' + current.end;
+    if (seen.has(marker)) continue;
+    seen.add(marker);
+    const references = bindingReferences(ast, current);
+    const writes = references.filter(reference =>
+      reference.isWrite() && reference.identifier.start !== current.start
+    );
+    if (writes.length) continue;
+    const copies = aliasCopyTargets(ast, references);
+    for (const copy of copies) queue.push(copy.declaration);
+    const readPositions = new Set(references.filter(reference => reference.isRead())
+      .map(reference => reference.identifier.start + ':' + reference.identifier.end));
+    let invoked = false;
+    visit(ast, (node, parent) => {
+      if (node.type !== 'Identifier' || !readPositions.has(node.start + ':' + node.end)) return;
+      if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
+          parent.callee?.start === node.start && parent.callee?.end === node.end) invoked = true;
+      if (parent?.type === 'MemberExpression' && parent.object?.start === node.start &&
+          parent.object?.end === node.end && ['then', 'catch', 'finally'].includes(staticMemberProperty(parent))) {
+        const call = (() => {
+          let found = null;
+          visit(ast, candidate => {
+            if (candidate.type === 'CallExpression' && candidate.callee === parent) found = candidate;
+          });
+          return found;
+        })();
+        if (call?.arguments.some(argument => argument.start === node.start && argument.end === node.end)) invoked = true;
+      }
+    });
+    if (invoked) return true;
+  }
+  return false;
+}
 function needsScopeAnalysis(ast) {
   let needed = false;
   const descriptorMethods = new Set([
@@ -838,24 +877,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         definition.fn.params.forEach((parameter, index) => {
           const parameterIdentifier = parameter.type === 'AssignmentPattern' ? parameter.left : parameter;
           if (parameterIdentifier?.type !== 'Identifier') return;
-          const parameterName = parameterIdentifier.name;
-          let invokedOrForwarded = false;
-          let reassigned = false;
-          visitFunctionBody(definition.fn.body, child => {
-            if (child.type === 'AssignmentExpression' && child.left?.type === 'Identifier' &&
-                child.left.name === parameterName) reassigned = true;
-            if (child.type !== 'CallExpression') return;
-            if (child.callee?.type === 'Identifier' && child.callee.name === parameterName) {
-              invokedOrForwarded = true;
-              return;
-            }
-            if (child.callee?.type === 'MemberExpression' && !child.callee.computed &&
-                ['then', 'catch', 'finally'].includes(child.callee.property.name) &&
-                child.arguments.some(argument => argument.type === 'Identifier' && argument.name === parameterName)) {
-              invokedOrForwarded = true;
-            }
-          }, parameterName);
-          if (invokedOrForwarded && !reassigned) definition.positions.add(index);
+          if (callbackParameterIsInvoked(ast, parameter)) definition.positions.add(index);
         });
       }
     }
