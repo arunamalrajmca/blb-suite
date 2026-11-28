@@ -64,7 +64,7 @@ test('reconciles extension executable JavaScript inventory with the metaprogramm
   fs.mkdirSync(extension, { recursive: true });
   try {
     fs.writeFileSync(path.join(extension, 'content.js'),
-      "globalThis.eval(source); fetchPackagedJsonAssignment('payload.js');");
+      "globalThis.eval(source); fetchPackagedJsonAssignment('payload.js', 'const PAYLOAD = ', ';');");
     fs.writeFileSync(path.join(extension, 'payload.js'), 'const PAYLOAD = [];');
     fs.writeFileSync(path.join(extension, 'linked-target.js'), 'Reflect.get(target, key);');
     let internalSymlinkSupported = false, externalSymlinkSupported = false;
