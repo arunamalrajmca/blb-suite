@@ -339,7 +339,7 @@ test('tracks writes to the exact copied code-generation alias binding', () => {
     'function nested() { let compile = safeCompiler; compile = replacement; }',
     'compile = replacement;',
     'compile(source);'
-  ].join('\\n'));
+  ].join('\n'));
   const mutations = result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-reassignment');
   assert.equal(mutations.length, 1, JSON.stringify(mutations));
