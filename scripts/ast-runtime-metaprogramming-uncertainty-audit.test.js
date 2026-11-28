@@ -345,7 +345,7 @@ test('recognizes local helpers that invoke or Promise-forward callback parameter
 test('resolves callback ownership through exact local alias bindings', () => {
   const result = run([
     'function invoke(callback) { const alias = callback; alias(); }',
-    'function forward(callback) { const alias = callback; return pending.then(alias); }',
+    'function forward(callback) { const alias = callback; return Promise.resolve().then(alias); }',
     'function delegate(callback) { const alias = callback; externalRegistry.register(alias); }',
     'invoke(() => run());',
     'forward(() => run());',
