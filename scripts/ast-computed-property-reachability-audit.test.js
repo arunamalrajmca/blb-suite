@@ -315,6 +315,51 @@ test('unions imported factory ownership across statically known return branches'
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
 
+test('resolves multi-module factory return chains and unions known branches', () => {
+  const result = run({
+    'lib/factory.js': [
+      "import { createService } from './service.js';",
+      'export function makeService(flag) { return createService(flag); }'
+    ].join('\n'),
+    'lib/service.js': [
+      'export function createService(flag) {',
+      '  if (flag) { const openService = { open() {} }; return openService; }',
+      '  const closeService = { close() {} }; return closeService;',
+      '}'
+    ].join('\n'),
+    'main.js': [
+      "import { makeService } from './lib/factory.js';",
+      'const service = makeService(flag);',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+test('keeps cyclic cross-module factory returns unresolved', () => {
+  const result = run({
+    'lib/a.js': [
+      "import { makeB } from './b.js';",
+      'export function makeA() { return makeB(); }'
+    ].join('\n'),
+    'lib/b.js': [
+      "import { makeA } from './a.js';",
+      'export function makeB() { return makeA(); }'
+    ].join('\n'),
+    'main.js': [
+      "import { makeA } from './lib/a.js';",
+      'const service = makeA();',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].candidateCount, 0);
+  assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
+});
+
 test('propagates property ownership from a default-exported object', () => {
   const result = run({
     'lib/router.js': 'export default { open() {}, close() {} };',
