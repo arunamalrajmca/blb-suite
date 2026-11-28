@@ -506,6 +506,17 @@ function callbackParameterIsInvoked(ast, parameter) {
       if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
           parent.callee?.start === reference.identifier.start &&
           parent.callee?.end === reference.identifier.end) return true;
+      if (parent?.type === 'CallExpression' &&
+          parent.arguments.some(argument => argument.start === reference.identifier.start &&
+            argument.end === reference.identifier.end) &&
+          parent.callee?.type === 'MemberExpression' &&
+          staticMemberProperty(parent.callee) === 'then' &&
+          parent.callee.object?.type === 'CallExpression' &&
+          parent.callee.object.callee?.type === 'MemberExpression' &&
+          parent.callee.object.callee.object?.type === 'Identifier' &&
+          parent.callee.object.callee.object.name === 'Promise' &&
+          !unresolved.has(parent.callee.object.callee.object.start + ':' + parent.callee.object.callee.object.end) &&
+          staticMemberProperty(parent.callee.object.callee) === 'resolve') return true;
     }
   }
   return false;
