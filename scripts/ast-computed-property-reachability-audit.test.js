@@ -199,6 +199,22 @@ test('propagates receiver ownership through local return and alias chains', () =
   assert.equal(result.observations[0].role, 'call');
 });
 
+test('unions receiver properties across statically known local factory return branches', () => {
+  const result = run({
+    'main.js': [
+      'function createOpen() { const service = { open() {} }; return service; }',
+      'function createClose() { const service = { close() {} }; return service; }',
+      'function chooseService(flag) { if (flag) return createOpen(); return createClose(); }',
+      'const service = chooseService(flag);',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
 test('tracks dynamic keys through Object descriptor and ownership APIs', () => {
   const result = run({
     'main.js': [
