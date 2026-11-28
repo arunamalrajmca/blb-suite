@@ -205,15 +205,18 @@ test('tracks unknown computed keys passed to Reflect property operations', () =>
       'const service = { start() {}, stop() {} };',
       'const key = readRuntimeKey();',
       'Reflect.get(service, key);',
+      'const R = Reflect;',
+      'const R2 = R;',
+      'R2.get(service, key);',
       'Reflect.set(service, key, handler);',
       'Reflect.has(service, key);',
       'Reflect.deleteProperty(service, key);'
     ].join('\\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.length, 4);
+  assert.equal(result.observations.length, 5);
   assert.deepEqual(result.observations.map(item => item.role),
-    ['reflective-read', 'reflective-write', 'reflective-has', 'reflective-delete']);
+    ['reflective-read', 'reflective-read', 'reflective-write', 'reflective-has', 'reflective-delete']);
   assert.ok(result.observations.every(item => item.candidateProperties.includes('start') &&
     item.candidateProperties.includes('stop')));
 });
