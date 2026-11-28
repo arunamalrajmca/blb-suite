@@ -142,10 +142,11 @@ function destructuredAliasEntries(pattern) {
   }
   return entries;
 }
-function aliasCopyTargets(ast, references) {
-  const readPositions = new Set(references.filter(reference => reference.isRead())
-    .map(reference => reference.identifier.start + ':' + reference.identifier.end));
-  const copies = [];
+const aliasCopyIndexCache = new WeakMap();
+function aliasCopyIndex(ast) {
+  let index = aliasCopyIndexCache.get(ast);
+  if (index) return index;
+  index = new Map();
   visit(ast, node => {
     let source = null, target = null, targetNode = null, initializerWriteStart = null;
     if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
@@ -160,10 +161,24 @@ function aliasCopyTargets(ast, references) {
       targetNode = node.left;
       initializerWriteStart = node.left.start;
     }
-    if (!source || !target || !readPositions.has(source.start + ':' + source.end)) return;
+    if (!source || !target) return;
     const declaration = initializerWriteStart === null ? target : bindingDeclarationIdentifier(ast, target);
-    if (declaration) copies.push({ declaration, target, targetNode, initializerWriteStart });
+    if (!declaration) return;
+    const key = source.start + ':' + source.end;
+    if (!index.has(key)) index.set(key, []);
+    index.get(key).push({ declaration, target, targetNode, initializerWriteStart });
   });
+  aliasCopyIndexCache.set(ast, index);
+  return index;
+}
+function aliasCopyTargets(ast, references) {
+  const index = aliasCopyIndex(ast);
+  const readPositions = new Set(references.filter(reference => reference.isRead())
+    .map(reference => reference.identifier.start + ':' + reference.identifier.end));
+  const copies = [];
+  for (const position of readPositions) {
+    for (const copy of index.get(position) || []) copies.push(copy);
+  }
   return copies;
 }
 function reflectiveInvocationArgumentPositions(ast, unresolved) {
