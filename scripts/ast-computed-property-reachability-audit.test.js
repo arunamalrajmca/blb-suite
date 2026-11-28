@@ -147,6 +147,23 @@ test('propagates constructor receiver candidates through an imported dispatcher'
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
 });
 
+test('propagates computed dispatch arguments through a default-exported function', () => {
+  const result = run({
+    'lib/dispatcher.js': 'export default (target, key) => target[key]();',
+    'main.js': [
+      "import dispatch from './lib/dispatcher.js';",
+      'const service = { start() {}, stop() {} };',
+      'dispatch(service, readFromStorage());'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].file, 'lib/dispatcher.js');
+  assert.equal(result.observations[0].role, 'call');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+});
+
 test('propagates property ownership from a default-exported object', () => {
   const result = run({
     'lib/router.js': 'export default { open() {}, close() {} };',
