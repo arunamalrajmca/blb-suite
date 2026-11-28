@@ -97,6 +97,46 @@ function bindingDeclarationIdentifier(ast, identifier) {
   const variable = bindingVariable(ast, identifier);
   return variable?.identifiers?.[0] || variable?.defs?.find(definition => definition.name)?.name || null;
 }
+function reportAliasEscapes(file, ast, references, aliasName, kind, add) {
+  const readPositions = new Set(references.filter(reference => reference.isRead())
+    .map(reference => reference.identifier.start + ':' + reference.identifier.end));
+  const copiedPositions = new Set();
+  for (const copy of aliasCopyTargets(ast, references)) {
+    const source = copy.targetNode?.init || copy.targetNode;
+    if (source?.type === 'Identifier') copiedPositions.add(source.start + ':' + source.end);
+  }
+  const parents = new Map();
+  visit(ast, (node, parent) => {
+    if (node.type === 'Identifier') parents.set(node.start + ':' + node.end, parent);
+  });
+  for (const reference of references) {
+    if (!reference.isRead()) continue;
+    const position = reference.identifier.start + ':' + reference.identifier.end;
+    if (!readPositions.has(position) || copiedPositions.has(position)) continue;
+    const parent = parents.get(position);
+    const escapes = parent?.type === 'ReturnStatement' ||
+      parent?.type === 'CallExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
+      parent?.type === 'NewExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
+      parent?.type === 'Property' && parent.value?.start === reference.identifier.start ||
+      parent?.type === 'ArrayExpression' && parent.elements?.some(element => element?.start === reference.identifier.start) ||
+      parent?.type === 'AssignmentExpression' && parent.right?.start === reference.identifier.start &&
+        parent.left?.type === 'MemberExpression';
+    if (escapes) add(file, reference.identifier, kind,
+      'binding ' + aliasName + ' escapes through a return, argument, container, or property store; downstream use is unresolved',
+      'unresolved-alias-identity');
+  }
+}
+function destructuredAliasEntries(pattern) {
+  if (pattern?.type !== 'ObjectPattern') return [];
+  const entries = [];
+  for (const property of pattern.properties || []) {
+    if (property.type !== 'Property' || property.computed) continue;
+    const key = property.key.name ?? property.key.value;
+    const value = property.value?.type === 'AssignmentPattern' ? property.value.left : property.value;
+    if (typeof key === 'string' && value?.type === 'Identifier') entries.push({ key, identifier: value });
+  }
+  return entries;
+}
 function aliasCopyTargets(ast, references) {
   const readPositions = new Set(references.filter(reference => reference.isRead())
     .map(reference => reference.identifier.start + ':' + reference.identifier.end));
@@ -225,6 +265,7 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
   if (seenBindings.has(marker)) return;
   seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
+  reportAliasEscapes(file, ast, references, name, 'reflective-method-alias-escape', add);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
       reference.identifier.start !== initializerWriteStart
@@ -270,6 +311,7 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, ini
   if (seenBindings.has(marker)) return;
   seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
+  reportAliasEscapes(file, ast, references, name, 'indirect-constructor-alias-escape', add);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
       reference.identifier.start !== initializerWriteStart
@@ -320,6 +362,7 @@ function reportReflectiveAliasUse(file, ast, identifier, name, add, initializerW
   if (seenBindings.has(marker)) return;
   seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
+  reportAliasEscapes(file, ast, references, name, 'reflective-alias-escape', add);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
       reference.identifier.start !== initializerWriteStart
@@ -946,21 +989,41 @@ function analyze(root = path.resolve(__dirname, '..')) {
           reportCodeGenerationAliasUse(file, ast, node.id, node.id.name, add, null, unresolved);
         }
       }
-      if (node.type === 'VariableDeclarator' && node.id.type === 'ObjectPattern' &&
-          node.init?.type === 'Identifier' &&
-          ['globalThis', 'window', 'self'].includes(node.init.name) &&
-          unresolved.has(node.init.start + ':' + node.init.end)) {
-        for (const property of node.id.properties) {
-          if (property.type !== 'Property' || property.computed) continue;
-          const key = property.key.name || property.key.value;
-          if (['eval', 'Function'].includes(key)) {
-            add(file, property, 'dynamic-code-generation-alias',
-              'destructured global code-generation property ' + key + ' may be retained under a local binding',
+      const destructuringSource = node.type === 'VariableDeclarator' ? node.init :
+        node.type === 'AssignmentExpression' ? node.right : null;
+      const destructuringPattern = node.type === 'VariableDeclarator' ? node.id :
+        node.type === 'AssignmentExpression' ? node.left : null;
+      if (destructuringPattern?.type === 'ObjectPattern' && destructuringSource?.type === 'Identifier') {
+        const sourceName = destructuringSource.name;
+        const isGlobalObject = ['globalThis', 'window', 'self'].includes(sourceName) &&
+          unresolved.has(destructuringSource.start + ':' + destructuringSource.end);
+        const isReflect = sourceName === 'Reflect' &&
+          unresolved.has(destructuringSource.start + ':' + destructuringSource.end);
+        const isObject = sourceName === 'Object' &&
+          unresolved.has(destructuringSource.start + ':' + destructuringSource.end);
+        for (const { key, identifier: aliasIdentifier } of destructuredAliasEntries(destructuringPattern)) {
+          const declaration = bindingDeclarationIdentifier(ast, aliasIdentifier) || aliasIdentifier;
+          if (isGlobalObject && ['eval', 'Function'].includes(key)) {
+            add(file, aliasIdentifier, 'dynamic-code-generation-alias',
+              'destructured global code-generation property ' + key + ' is retained under a local binding',
               'unresolved-alias-identity');
-            const aliasIdentifier = property.value?.type === 'Identifier' ? property.value :
-              property.value?.type === 'AssignmentPattern' && property.value.left?.type === 'Identifier'
-                ? property.value.left : null;
-            if (aliasIdentifier) reportCodeGenerationAliasUse(file, ast, aliasIdentifier, aliasIdentifier.name, add, null, unresolved);
+            reportCodeGenerationAliasUse(file, ast, declaration, aliasIdentifier.name, add,
+              node.type === 'AssignmentExpression' ? aliasIdentifier.start : null, unresolved);
+          }
+          const descriptorMethods = new Set([
+            'defineProperty', 'defineProperties', 'setPrototypeOf', 'assign', 'create',
+            'freeze', 'seal', 'preventExtensions'
+          ]);
+          if ((isReflect || isObject && descriptorMethods.has(key)) &&
+              (isReflect || descriptorMethods.has(key))) {
+            reportReflectiveMethodAliasUse(file, ast, declaration, aliasIdentifier.name,
+              sourceName, key, add,
+              node.type === 'AssignmentExpression' ? aliasIdentifier.start : null,
+              unresolved, reportedReflectiveMethodAliases);
+          }
+          if (key === 'constructor') {
+            reportIndirectConstructorAliasUse(file, ast, declaration, aliasIdentifier.name, add,
+              node.type === 'AssignmentExpression' ? aliasIdentifier.start : null, unresolved);
           }
         }
       }
