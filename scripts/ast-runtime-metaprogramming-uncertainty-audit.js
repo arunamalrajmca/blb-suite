@@ -324,12 +324,14 @@ function needsScopeAnalysis(ast) {
       needed = true;
     }
     if (node.type === 'AssignmentExpression' && node.right?.type === 'Identifier' &&
-        ['Reflect', 'Object'].includes(node.right.name)) {
+        ['eval', 'Function', 'Reflect', 'Object'].includes(node.right.name)) {
       needed = true;
     }
     if (node.type === 'AssignmentExpression' && node.right?.type === 'MemberExpression' &&
         node.right.object?.type === 'Identifier' &&
-        (node.right.object.name === 'Reflect' ||
+        (['globalThis', 'window', 'self'].includes(node.right.object.name) &&
+          ['eval', 'Function'].includes(staticMemberProperty(node.right)) ||
+         node.right.object.name === 'Reflect' ||
          node.right.object.name === 'Object' && descriptorMethods.has(staticMemberProperty(node.right)))) {
       needed = true;
     }
@@ -648,6 +650,50 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
 
     visit(ast, (node, parent) => {
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
+        const declaration = bindingDeclarationIdentifier(ast, node.left);
+        const right = node.right;
+        if (declaration && right?.type === 'Identifier' &&
+            ['eval', 'Function'].includes(right.name) &&
+            unresolved.has(right.start + ':' + right.end)) {
+          add(file, node.left, 'dynamic-code-generation-alias',
+            'binding ' + node.left.name + ' is assigned a global code-generation API; invocation is not proven',
+            'unresolved-alias-identity');
+          reportCodeGenerationAliasUse(file, ast, declaration, node.left.name, add, node.left.start);
+        }
+        if (declaration && right?.type === 'MemberExpression' &&
+            right.object?.type === 'Identifier' &&
+            ['globalThis', 'window', 'self'].includes(right.object.name) &&
+            unresolved.has(right.object.start + ':' + right.object.end) &&
+            ['eval', 'Function'].includes(staticMemberProperty(right))) {
+          add(file, node.left, 'dynamic-code-generation-alias',
+            'binding ' + node.left.name + ' is assigned a global-object code-generation property; invocation is not proven',
+            'unresolved-alias-identity');
+          reportCodeGenerationAliasUse(file, ast, declaration, node.left.name, add, node.left.start);
+        }
+        if (declaration && right?.type === 'Identifier' && right.name === 'Reflect' &&
+            unresolved.has(right.start + ':' + right.end)) {
+          add(file, node.left, 'reflective-alias',
+            'binding ' + node.left.name + ' is assigned the unshadowed global Reflect object',
+            'unresolved-alias-identity');
+          reportReflectiveAliasUse(file, ast, declaration, node.left.name, add, node.left.start);
+        }
+        if (declaration && right?.type === 'MemberExpression' && right.object?.type === 'Identifier') {
+          const api = right.object.name, method = staticMemberProperty(right);
+          const globalApi = ['Reflect', 'Object'].includes(api) &&
+            unresolved.has(right.object.start + ':' + right.object.end);
+          const descriptorMethods = new Set([
+            'defineProperty', 'defineProperties', 'setPrototypeOf', 'assign', 'create',
+            'freeze', 'seal', 'preventExtensions'
+          ]);
+          if (globalApi && method && (api === 'Reflect' || descriptorMethods.has(method))) {
+            reportReflectiveMethodAliasUse(file, ast, declaration, node.left.name, api, method, add, node.left.start);
+          }
+          if (method === 'constructor') {
+            reportIndirectConstructorAliasUse(file, ast, declaration, node.left.name, add, node.left.start);
+          }
+        }
+      }
       // Record aliases as provenance leads, not as proof that the alias is invoked.
       // A later reassignment or escape can change identity; keep that boundary explicit.
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
