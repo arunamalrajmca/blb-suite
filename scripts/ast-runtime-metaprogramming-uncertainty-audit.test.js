@@ -64,11 +64,22 @@ test('reconciles extension executable JavaScript inventory with the metaprogramm
   try {
     fs.writeFileSync(path.join(extension, 'content.js'), 'globalThis.eval(source);');
     fs.writeFileSync(path.join(extension, 'linked-target.js'), 'Reflect.get(target, key);');
-    fs.symlinkSync('linked-target.js', path.join(extension, 'linked.js'));
+    let internalSymlinkSupported = false, externalSymlinkSupported = false;
+    try {
+      fs.symlinkSync('linked-target.js', path.join(extension, 'linked.js'));
+      internalSymlinkSupported = true;
+    } catch (error) {
+      if (!['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) throw error;
+    }
     const outside = path.join(root, 'outside-extension');
     fs.mkdirSync(outside);
     fs.writeFileSync(path.join(outside, 'external.js'), 'eval(source);');
-    fs.symlinkSync(path.join(outside, 'external.js'), path.join(extension, 'external.js'));
+    try {
+      fs.symlinkSync(path.join(outside, 'external.js'), path.join(extension, 'external.js'));
+      externalSymlinkSupported = true;
+    } catch (error) {
+      if (!['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) throw error;
+    }
     fs.writeFileSync(path.join(extension, 'page.html'),
       '<script>window.Function("return 1");</script><script src="content.js"></script>');
     const executable = discover(root);
@@ -78,9 +89,9 @@ test('reconciles extension executable JavaScript inventory with the metaprogramm
       .filter(file => !scanned.has(file));
     assert.deepEqual(missing, []);
     assert.ok(executable.dynamicSites.some(site => site.api === 'html-inline-script'));
-    assert.ok(executable.dynamicSites.some(site =>
+    if (externalSymlinkSupported) assert.ok(executable.dynamicSites.some(site =>
       site.api === 'extension-source-symlink' && site.certainty === 'symlink-outside-extension-root'));
-    assert.equal(executable.summary.javascriptFiles, 3);
+    assert.equal(executable.summary.javascriptFiles, 2 + Number(internalSymlinkSupported));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
