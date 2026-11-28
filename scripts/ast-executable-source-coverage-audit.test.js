@@ -349,6 +349,7 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
       "const compile = eval; compile('self.aliasEval = true');",
       "new Function('return true');",
       "const build = Function; build('return true');",
+      "const Dynamic = (function () {}).constructor; new Dynamic('return true');",
       "setTimeout('self.timerSource = true', 0);",
       "const schedule = setTimeout; schedule('self.aliasTimer = true', 0);",
       "chrome.scripting.executeScript({ target: { tabId: 1 }, func: () => true });",
@@ -363,6 +364,7 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
     for (const api of [
       'eval-source-execution',
       'function-constructor-source',
+      'indirect-constructor-source',
       'string-timer-source-execution',
       'executeScript.function-source',
       'executeScript.code-source',
