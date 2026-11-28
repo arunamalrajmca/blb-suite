@@ -66,12 +66,14 @@ function bindingWrites(ast, identifier) {
   });
   const writes = [];
   for (const scope of manager.scopes) {
-    for (const reference of scope.references || []) {
-      const variable = reference.resolved;
-      if (!variable || !reference.isWrite()) continue;
-      if (!variable.defs?.some(definition => definition.name?.start === identifier.start)) continue;
-      if (reference.identifier.start === identifier.start) continue;
-      writes.push(reference.identifier);
+    for (const variable of scope.variables || []) {
+      const ownsDeclaration = variable.identifiers?.some(item => item.start === identifier.start) ||
+        variable.defs?.some(definition => definition.name?.start === identifier.start);
+      if (!ownsDeclaration) continue;
+      for (const reference of variable.references || []) {
+        if (!reference.isWrite() || reference.identifier.start === identifier.start) continue;
+        writes.push(reference.identifier);
+      }
     }
   }
   return writes;
