@@ -342,6 +342,23 @@ test('recognizes local helpers that invoke or Promise-forward callback parameter
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('resolves callback ownership through exact local alias bindings', () => {
+  const result = run([
+    'function invoke(callback) { const alias = callback; alias(); }',
+    'function forward(callback) { const alias = callback; return pending.then(alias); }',
+    'function delegate(callback) { const alias = callback; externalRegistry.register(alias); }',
+    'invoke(() => run());',
+    'forward(() => run());',
+    'delegate(() => run());',
+    'schedule(() => run());'
+  ].join('\\n'));
+  const findings = result.observations.filter(item => item.kind === 'higher-order-callback-boundary');
+  assert.equal(findings.length, 2, JSON.stringify(findings));
+  assert.ok(findings.some(item => item.detail.includes('delegate')));
+  assert.ok(findings.some(item => item.detail.includes('schedule')));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('keeps callback calls through shadowed local-helper names uncertain', () => {
   const result = run([
     'function invoke(callback) { callback(); }',
