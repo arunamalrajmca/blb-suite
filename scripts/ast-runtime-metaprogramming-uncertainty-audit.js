@@ -71,7 +71,7 @@ function unresolvedReferences(ast) {
   }
   return unresolved;
 }
-function bindingReferences(ast, identifier) {
+function bindingVariable(ast, identifier) {
   const manager = eslintScope.analyze(structuredClone(ast), {
     ecmaVersion: 2022,
     sourceType: ast.sourceType || 'script',
@@ -82,15 +82,26 @@ function bindingReferences(ast, identifier) {
     for (const variable of scope.variables || []) {
       const ownsDeclaration = variable.identifiers?.some(item => item.start === identifier.start) ||
         variable.defs?.some(definition => definition.name?.start === identifier.start);
-      if (ownsDeclaration) return variable.references || [];
+      const ownsReference = variable.references?.some(reference =>
+        reference.identifier.start === identifier.start
+      );
+      if (ownsDeclaration || ownsReference) return variable;
     }
   }
-  return [];
+  return null;
 }
-function reportCodeGenerationAliasUse(file, ast, identifier, name, add) {
+function bindingReferences(ast, identifier) {
+  return bindingVariable(ast, identifier)?.references || [];
+}
+function bindingDeclarationIdentifier(ast, identifier) {
+  const variable = bindingVariable(ast, identifier);
+  return variable?.identifiers?.[0] || variable?.defs?.find(definition => definition.name)?.name || null;
+}
+function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initializerWriteStart = null) {
   const references = bindingReferences(ast, identifier);
   const writes = references.filter(reference =>
-    reference.isWrite() && reference.identifier.start !== identifier.start
+    reference.isWrite() && reference.identifier.start !== identifier.start &&
+      reference.identifier.start !== initializerWriteStart
   );
   for (const reference of writes) {
     add(file, reference.identifier, 'dynamic-code-generation-alias-reassignment',
@@ -124,10 +135,11 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add) {
     }
   }
 }
-function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method, add) {
+function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method, add, initializerWriteStart = null) {
   const references = bindingReferences(ast, identifier);
   const writes = references.filter(reference =>
-    reference.isWrite() && reference.identifier.start !== identifier.start
+    reference.isWrite() && reference.identifier.start !== identifier.start &&
+      reference.identifier.start !== initializerWriteStart
   );
   add(file, identifier, 'reflective-method-alias',
     'binding ' + name + ' copies ' + api + '.' + method + '; reflective behavior is retained under a local alias',
@@ -158,10 +170,11 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
     }
   }
 }
-function reportIndirectConstructorAliasUse(file, ast, identifier, name, add) {
+function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, initializerWriteStart = null) {
   const references = bindingReferences(ast, identifier);
   const writes = references.filter(reference =>
-    reference.isWrite() && reference.identifier.start !== identifier.start
+    reference.isWrite() && reference.identifier.start !== identifier.start &&
+      reference.identifier.start !== initializerWriteStart
   );
   add(file, identifier, 'indirect-constructor-alias',
     'binding ' + name + ' captures a member constructor; its constructor identity and generated-code semantics are unresolved',
@@ -198,10 +211,11 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add) {
     }
   }
 }
-function reportReflectiveAliasUse(file, ast, identifier, name, add) {
+function reportReflectiveAliasUse(file, ast, identifier, name, add, initializerWriteStart = null) {
   const references = bindingReferences(ast, identifier);
   const writes = references.filter(reference =>
-    reference.isWrite() && reference.identifier.start !== identifier.start
+    reference.isWrite() && reference.identifier.start !== identifier.start &&
+      reference.identifier.start !== initializerWriteStart
   );
   for (const reference of writes) {
     add(file, reference.identifier, 'reflective-alias-reassignment',
