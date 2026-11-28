@@ -221,6 +221,27 @@ test('tracks unknown computed keys passed to Reflect property operations', () =>
     item.candidateProperties.includes('stop')));
 });
 
+test('propagates receiver ownership through imported factory return bindings', () => {
+  const result = run({
+    'lib/factory.js': [
+      'export function makeService() {',
+      '  const service = { start() {}, stop() {} };',
+      '  return service;',
+      '}'
+    ].join('\\n'),
+    'main.js': [
+      "import { makeService } from './lib/factory.js';",
+      'const service = makeService();',
+      'const key = readRuntimeKey();',
+      'service[key]();'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+});
+
 test('propagates property ownership from a default-exported object', () => {
   const result = run({
     'lib/router.js': 'export default { open() {}, close() {} };',
