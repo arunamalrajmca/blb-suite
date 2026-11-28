@@ -208,7 +208,7 @@ test('tracks dynamic keys through Object descriptor and ownership APIs', () => {
       'Object.hasOwn(target, key);',
       'Object.prototype.hasOwnProperty.call(target, key);',
       'Object.prototype.propertyIsEnumerable.call(target, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.deepEqual(result.observations.map(item => item.role), [
