@@ -199,3 +199,26 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 - [x] Add the focused regression covering data-only forwarding and a shadowed `chrome` namespace.
 - [ ] Confirm the corrected unified audit tests and selected repository AST audit sections pass on the latest head.
 - [ ] Confirm the seven collector registrations in the current repository inventory resolve as expected.
+
+
+## Callback-owner continuation — validation results on `5b474ecda8fba9940301f66d5c3383995967a156`
+
+- [x] Focused unified runtime-reachability suite passed: **183 tests, 183 passed, 0 failed**.
+- [x] Selected computed-property audit passed: **15 tests, 15 passed, 0 failed**.
+- [x] Selected metaprogramming audit passed: **26 tests, 26 passed, 0 failed**.
+- [x] Selected repository-wide AST audit sections completed and recorded passed checkpoints; no selected AST section failed.
+- [x] Current inventory no longer reports `unresolved-external-callback-owner` observations in `tests/browser/source-page-collector-behavior.spec.js`. The seven previously identified global-property collector registrations are therefore resolved by the bounded resolver; the source file still has a separate unresolved dynamic-execution boundary, which is not a callback-owner finding.
+- [x] The unified audit inventory still reports one test-only unresolved callback-owner observation in `tests/browser/service-worker-lifecycle.spec.js` and four in `tests/browser/scripttagger-global-injection.spec.js`. These are the custom thenable and Promise-like queue boundaries already inspected; they remain intentionally unresolved rather than being guessed as native Promise contracts.
+- [x] The `.apply()` wrappers are no longer misclassified as direct callback registrations. The `getRegisteredContentScripts` wrappers forward data/options; the `sendMessage.apply` wrapper remains a dynamic argument-list forwarding boundary.
+- [x] Full Browser Concurrency Equivalence workflow's focused retired content-bundle listener-race regression passed, and checkpoint-recovery validator unit tests passed.
+- [x] Latest-main ancestry check passed.
+- [ ] Deep browser concurrency stages were skipped by workflow selection; they are not represented as passes.
+- [ ] HARD-GATE regression matrix and package validation were skipped by workflow selection; focused AST tests and selected audits passed, but this run does not claim full regression/package validation.
+
+### Remaining evidence-based boundaries
+
+- [x] Retain the dynamic `chrome.tabs.sendMessage.apply` argument-list as an unresolved forwarding boundary; no safe callback position can be inferred from the current dynamic array.
+- [x] Retain the custom `gate.catch(...args)` thenable contract as unresolved; the custom lock value is not itself proven to be a native Promise.
+- [x] Retain the Promise-like queue callback-container modeling question as unresolved even though the specific queue recovery uses a native Promise chain; no generic `.then/.catch()` ownership rule is justified.
+- [x] Preserve all reflection, dynamic-key, computed-property, and unknown-mutation uncertainty guardrails.
+- [x] No extension production behavior, version metadata, or release artifacts changed. PR remains draft and unmerged pending explicit merge authorization.
