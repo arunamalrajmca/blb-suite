@@ -483,6 +483,27 @@ test('tracks copied Reflect and Object descriptor method aliases through invocat
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('follows copied code-generation aliases and records downstream escape paths', () => {
+  const result = run([
+    'let compile = eval;',
+    'const copy = compile;',
+    'copy(source);',
+    'let second;',
+    'second = copy;',
+    'second.call(null, source);',
+    'function expose() { return second; }',
+    'function register() { registerExternal(second); }',
+    'const api = { run: second };',
+    'const list = [second];',
+    'holder.run = second;'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-indirect-use').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-escape').length, 5);
+});
+
 test('tracks assignment-initialized code-generation, Reflect, descriptor, and constructor aliases', () => {
   const result = run([
     'let compile;',
