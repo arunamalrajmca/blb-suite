@@ -617,7 +617,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       if (!changed) break;
     }
-    visit(callerRecord.ast, call => {
+    visit(callerRecord.ast, (call, parent) => {
       if (call.type !== 'CallExpression') return;
       let resolved = call.callee.type === 'Identifier'
         ? importedFunctions.get(callerRecord.bindings.get(call.callee)) : null;
@@ -631,6 +631,35 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const targetRecord = records.get(resolved.file);
       const targetFunction = targetRecord?.functions.get(resolved.key);
       if (!targetRecord || !targetFunction) return;
+      // Carry object ownership through imported factory returns when the
+      // exported function returns one statically identified local binding.
+      if (parent?.type === 'VariableDeclarator' && parent.init === call &&
+          parent.id.type === 'Identifier') {
+        const returnedBindings = new Set();
+        visit(targetFunction.body, child => {
+          if (child.type !== 'ReturnStatement' || child.argument?.type !== 'Identifier') return;
+          let key = targetRecord.bindings.get(child.argument);
+          const seen = new Set();
+          while (key && targetRecord.aliases.has(key) && !seen.has(key)) {
+            seen.add(key);
+            key = targetRecord.aliases.get(key);
+          }
+          if (key) returnedBindings.add(key);
+        });
+        const targetKey = callerRecord.bindings.get(parent.id);
+        if (targetKey && returnedBindings.size === 1) {
+          const returnedKey = [...returnedBindings][0];
+          const properties = targetRecord.owners.get(returnedKey);
+          if (properties?.size) {
+            if (!callerRecord.owners.has(targetKey)) callerRecord.owners.set(targetKey, new Set());
+            for (const property of properties) callerRecord.owners.get(targetKey).add(property);
+          }
+          if (targetRecord.arrays.has(returnedKey)) callerRecord.arrays.add(targetKey);
+          if (targetRecord.storageMaps.has(returnedKey)) {
+            callerRecord.storageMaps.set(targetKey, targetRecord.storageMaps.get(returnedKey));
+          }
+        }
+      }
       (targetFunction.params || []).forEach((parameter, index) => {
         const param = parameter.type === 'AssignmentPattern' ? parameter.left : parameter;
         if (param?.type !== 'Identifier') return;
