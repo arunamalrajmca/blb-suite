@@ -199,6 +199,23 @@ test('propagates receiver ownership through local return and alias chains', () =
   assert.equal(result.observations[0].role, 'call');
 });
 
+test('marks receiver aliases uncertain after escape to unknown calls', () => {
+  const result = run({
+    'main.js': [
+      'const target = { start() {}, stop() {} };',
+      'const alias = target;',
+      'consume(alias);',
+      'target[key]();',
+      'alias[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2);
+  assert.ok(result.observations.every(item => item.receiverEscaped === true));
+  assert.ok(result.observations.every(item => item.status === 'receiver-properties-escaped-key-unknown'));
+  assert.ok(result.observations.every(item => item.candidateCount === 0));
+});
+
 test('unions receiver properties across statically known local factory return branches', () => {
   const result = run({
     'main.js': [
