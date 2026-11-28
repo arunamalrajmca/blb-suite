@@ -130,6 +130,24 @@ test('propagates receiver ownership and unknown key arguments through imported d
   assert.deepEqual(result.observations[0].keyValues, []);
 });
 
+test('propagates computed dispatch through namespace import aliases', () => {
+  const result = run({
+    'lib/dispatcher.js': 'export function dispatch(target, key) { target[key](); }',
+    'main.js': [
+      "import * as api from './lib/dispatcher.js';",
+      'const routes = api;',
+      'const service = { start() {}, stop() {} };',
+      'routes.dispatch(service, readFromStorage());'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].file, 'lib/dispatcher.js');
+  assert.equal(result.observations[0].role, 'call');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+});
+
 test('propagates constructor receiver candidates through an imported dispatcher', () => {
   const result = run({
     'lib/factory.js': 'export function construct(factory, key) { new factory[key](); }',
