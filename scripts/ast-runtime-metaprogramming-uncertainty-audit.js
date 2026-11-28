@@ -506,11 +506,6 @@ function callbackParameterIsInvoked(ast, parameter) {
       if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
           parent.callee?.start === reference.identifier.start &&
           parent.callee?.end === reference.identifier.end) return true;
-      if (parent?.type === 'CallExpression' &&
-          parent.arguments.some(argument => argument.start === reference.identifier.start &&
-            argument.end === reference.identifier.end) &&
-          parent.callee?.type === 'MemberExpression' &&
-          ['then', 'catch', 'finally'].includes(staticMemberProperty(parent.callee))) return true;
     }
   }
   return false;
