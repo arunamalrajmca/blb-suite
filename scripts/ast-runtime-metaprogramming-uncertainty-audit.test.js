@@ -329,7 +329,7 @@ test('recognizes Node HTTP, child-process, stream, and process event contracts',
 test('recognizes local helpers that invoke or Promise-forward callback parameters', () => {
   const result = run([
     "function invoke(callback) { return callback('ready'); }",
-    "function forward(callback) { return pending.then(callback); }",
+    "function forward(callback) { return Promise.resolve().then(callback); }",
     "function delegate(callback) { externalRegistry.register(callback); }",
     "invoke(() => run());",
     "forward(() => run());",
