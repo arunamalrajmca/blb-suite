@@ -136,6 +136,15 @@ function rootIdentifier(node) {
   while (node && node.type === 'MemberExpression') node = node.object;
   return node?.type === 'Identifier' ? node : null;
 }
+function staticMemberProperty(node) {
+  if (!node || node.type !== 'MemberExpression') return null;
+  if (!node.computed && node.property.type === 'Identifier') return node.property.name;
+  if (node.computed && node.property.type === 'Literal' &&
+      (typeof node.property.value === 'string' || typeof node.property.value === 'number')) {
+    return String(node.property.value);
+  }
+  return null;
+}
 function memberName(node) {
   if (!node || node.type !== 'MemberExpression') return null;
   const property = node.computed
@@ -444,6 +453,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const calleeName = node.callee.type === 'Identifier' ? node.callee.name : null;
         if (calleeName === 'eval' && unresolved.has(node.callee.start + ':' + node.callee.end)) {
           add(file, node, 'dynamic-code-generation', 'eval may execute source that is invisible to static reachability analysis');
+        }
+        const codeGeneratorRoot = node.callee.type === 'MemberExpression'
+          ? rootIdentifier(node.callee) : null;
+        const codeGeneratorProperty = staticMemberProperty(node.callee);
+        if (codeGeneratorRoot && ['globalThis', 'window', 'self'].includes(codeGeneratorRoot.name) &&
+            unresolved.has(codeGeneratorRoot.start + ':' + codeGeneratorRoot.end) &&
+            ['eval', 'Function'].includes(codeGeneratorProperty)) {
+          add(file, node, 'dynamic-code-generation',
+            codeGeneratorProperty + ' accessed through an unshadowed global object may create executable code dynamically');
         }
         if ((calleeName === 'Function' && unresolved.has(node.callee.start + ':' + node.callee.end)) ||
             (node.callee.type === 'MemberExpression' && !node.callee.computed && node.callee.property.name === 'constructor')) {

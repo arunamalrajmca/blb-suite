@@ -64,6 +64,23 @@ test('keeps the census explicitly observational and never emits dead-code claims
 });
 
 
+test('recognizes eval and Function through unshadowed global-object properties', () => {
+  const result = run([
+    "globalThis.eval(source);",
+    "window['Function']('return value');",
+    "self[\"eval\"](source);"
+  ].join('\\n'));
+  const findings = result.observations.filter(item => item.kind === 'dynamic-code-generation');
+  assert.equal(findings.length, 3, JSON.stringify(findings));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not classify shadowed global-object properties as global code generation', () => {
+  const result = run("function execute(globalThis) { globalThis.eval(source); globalThis.Function('return 1'); }");
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('does not report shadowed Function, Proxy, Object, or Reflect as global metaprogramming', () => {
   const result = run("function invokeFunction(Function) { Function('return 1'); } function invokeProxy(Proxy) { new Proxy({}, {}); } function invokeObject(Object) { Object.assign({}, {}); } function invokeReflect(Reflect) { Reflect.get({}, 'x'); }");
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
