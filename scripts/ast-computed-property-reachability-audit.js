@@ -326,6 +326,33 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     });
 
+    // Preserve receiver identity through local function return chains. A returned
+    // local binding is an alias of the call result, not a new property owner.
+    const returnedOwnerByFunction = new Map();
+    for (const [functionKey, fn] of functions) {
+      const returned = new Set();
+      visit(fn.body, child => {
+        if (child.type !== 'ReturnStatement' || child.argument?.type !== 'Identifier') return;
+        const key = bindings.get(child.argument);
+        if (key) returned.add(key);
+      });
+      if (returned.size === 1) returnedOwnerByFunction.set(functionKey, [...returned][0]);
+    }
+    for (const pass of [0, 1, 2, 3]) {
+      let changed = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
+            node.init?.type !== 'CallExpression' || node.init.callee.type !== 'Identifier') return;
+        const targetKey = bindings.get(node.id), functionKey = bindings.get(node.init.callee);
+        const returnedKey = returnedOwnerByFunction.get(functionKey);
+        if (targetKey && returnedKey && !aliases.has(targetKey)) {
+          aliases.set(targetKey, returnedKey);
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
+
     // Iterate aliases and simple assignments to a fixed point (bounded by file size).
     for (let pass = 0; pass < 8; pass++) {
       let changed = false;
@@ -678,6 +705,49 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return key;
     };
     visit(ast, (node, parent) => {
+      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+          node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Reflect' &&
+          !bindings.get(node.callee.object)) {
+        const method = staticMemberProperty(node.callee);
+        const roles = new Map([
+          ['get', 'reflective-read'], ['set', 'reflective-write'],
+          ['has', 'reflective-has'], ['deleteProperty', 'reflective-delete']
+        ]);
+        const role = roles.get(method);
+        const receiverNode = node.arguments[0], keyNode = node.arguments[1];
+        if (role && receiverNode && keyNode) {
+          const keys = valuesOf(keyNode, env, bindings);
+          if (!keys?.size) {
+            const receiverBinding = receiverNode.type === 'Identifier' ? bindings.get(receiverNode) : null;
+            const receiver = receiverBinding ? canonicalOwner(receiverBinding) : null;
+            const inlineObjectProperties = receiverNode.type === 'ObjectExpression'
+              ? receiverNode.properties.filter(property => property.type !== 'SpreadElement').map(property =>
+                  String(property.key.name ?? property.key.value))
+              : [];
+            const known = receiver && owners.get(receiver) ? [...owners.get(receiver)].sort() :
+              inlineObjectProperties.length ? [...new Set(inlineObjectProperties)].sort() : [];
+            const keyBinding = keyNode.type === 'Identifier' ? bindings.get(keyNode) : null;
+            const keyDefinition = keyBinding && definitions.has(keyBinding)
+              ? sourceText.slice(definitions.get(keyBinding).start, definitions.get(keyBinding).end).slice(0, 180)
+              : keyBinding ? 'parameter-or-loop-binding' : '';
+            observations.push({
+              file: rel(root, file), line: node.loc.start.line,
+              expression: sourceText.slice(node.start, node.end).slice(0, 200),
+              propertyExpression: sourceText.slice(keyNode.start, keyNode.end).slice(0, 100),
+              receiverExpression: sourceText.slice(receiverNode.start, receiverNode.end).slice(0, 120),
+              receiverBinding, receiverKind: receiver && arrays.has(receiver) ? 'array-like' :
+                inlineObjectProperties.length || receiver && owners.has(receiver) ? 'object-like' : 'unknown',
+              storageField: receiver && storageMaps.has(receiver) ? storageMaps.get(receiver) : '',
+              keyBinding, keyDefinition, keyValues: [],
+              valueExpression: role === 'reflective-write' && node.arguments[2]
+                ? sourceText.slice(node.arguments[2].start, node.arguments[2].end).slice(0, 160) : '',
+              role, receiverKnown: Boolean(receiver && owners.has(receiver)),
+              candidateProperties: known, candidateCount: known.length,
+              status: known.length ? 'receiver-properties-known-key-unknown' : 'receiver-or-key-unknown'
+            });
+          }
+        }
+      }
       if (node.type !== 'MemberExpression' || !node.computed) return;
       const keys = valuesOf(node.property, env, bindings);
       if (keys && keys.size) return; // already statically bounded
