@@ -607,7 +607,7 @@ test('tracks destructured Reflect methods and constructor aliases plus alias esc
     'const holder = { reflection: R };',
     'const list = [R];',
     'target.reflection = R;'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 1);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 1);
@@ -626,7 +626,7 @@ test('tracks assignment destructuring of Reflect methods and constructors', () =
     'let Dynamic;',
     '({ constructor: Dynamic } = sourceObject);',
     'Dynamic("return 1");'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 1);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 1);
@@ -646,7 +646,7 @@ test('tracks array-destructured Reflect methods and constructor aliases', () => 
     'let DynamicAgain;',
     '[DynamicAgain] = [sourceObject.constructor];',
     'DynamicAgain("return 2");'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 2);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 2);
