@@ -699,6 +699,35 @@ function analyze(root = path.resolve(__dirname, '..')) {
   for (const [file, record] of records) {
     const sourceText = fs.readFileSync(file, 'utf8');
     const { ast, bindings, env, aliases, owners, definitions, arrays, storageMaps } = record;
+    const reflectiveAliases = new Set();
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          node.init?.type === 'Identifier' && node.init.name === 'Reflect' && !bindings.get(node.init)) {
+        const key = bindings.get(node.id);
+        if (key) reflectiveAliases.add(key);
+      }
+      if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier' &&
+          node.right?.type === 'Identifier' && node.right.name === 'Reflect' && !bindings.get(node.right)) {
+        const key = bindings.get(node.left);
+        if (key) reflectiveAliases.add(key);
+      }
+    });
+    for (let pass = 0; pass < 6; pass++) {
+      let changed = false;
+      visit(ast, node => {
+        const left = node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
+          ? node.id : node.type === 'AssignmentExpression' && node.left.type === 'Identifier'
+            ? node.left : null;
+        const right = node.type === 'VariableDeclarator' ? node.init :
+          node.type === 'AssignmentExpression' ? node.right : null;
+        if (!left || right?.type !== 'Identifier') return;
+        if (reflectiveAliases.has(bindings.get(right)) && !reflectiveAliases.has(bindings.get(left))) {
+          reflectiveAliases.add(bindings.get(left));
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
     const canonicalOwner = key => {
       const seen = new Set();
       while (key && aliases.has(key) && !seen.has(key)) { seen.add(key); key = aliases.get(key); }
@@ -706,8 +735,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
     visit(ast, (node, parent) => {
       if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
-          node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Reflect' &&
-          !bindings.get(node.callee.object)) {
+          node.callee.object?.type === 'Identifier' &&
+          (node.callee.object.name === 'Reflect' && !bindings.get(node.callee.object) ||
+            reflectiveAliases.has(bindings.get(node.callee.object)))) {
         const method = staticMemberProperty(node.callee);
         const roles = new Map([
           ['get', 'reflective-read'], ['set', 'reflective-write'],
