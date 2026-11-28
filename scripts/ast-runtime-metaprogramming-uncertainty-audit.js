@@ -515,7 +515,7 @@ function callbackParameterIsInvoked(ast, parameter) {
           parent.callee.object.callee?.type === 'MemberExpression' &&
           parent.callee.object.callee.object?.type === 'Identifier' &&
           parent.callee.object.callee.object.name === 'Promise' &&
-          !unresolved.has(parent.callee.object.callee.object.start + ':' + parent.callee.object.callee.object.end) &&
+          unresolved.has(parent.callee.object.callee.object.start + ':' + parent.callee.object.callee.object.end) &&
           staticMemberProperty(parent.callee.object.callee) === 'resolve') return true;
     }
   }
