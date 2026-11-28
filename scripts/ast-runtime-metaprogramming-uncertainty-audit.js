@@ -639,7 +639,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'ImportDeclaration') {
         for (const specifier of node.specifiers || []) markAmbiguousFunctionName(specifier.local);
       }
-      if (node.type === 'ClassDeclaration') markAmbiguousFunctionName(node.id);
+      if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression' ||
+          node.type === 'FunctionExpression') markAmbiguousFunctionName(node.id);
     });
     const localFunctionBindingKeys = new Map();
     let localFunctionScopeAnalysisFailed = false;
