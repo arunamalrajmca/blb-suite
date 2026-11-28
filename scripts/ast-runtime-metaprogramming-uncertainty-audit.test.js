@@ -348,6 +348,28 @@ test('tracks writes to the exact copied code-generation alias binding', () => {
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('tracks calls, construction, and reassignment through copied and destructured code-generation aliases', () => {
+  const result = run([
+    'let compile = eval;',
+    'compile(source);',
+    'let Builder = globalThis.Function;',
+    'new Builder("return 1");',
+    'let { eval: indirect } = window;',
+    'indirect(source);',
+    'indirect = safeEvaluator;',
+    'indirect(source);'
+  ].join('\\n'));
+  const invocations = result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation');
+  const reassignments = result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-reassignment');
+  assert.equal(invocations.length, 4, JSON.stringify(invocations));
+  assert.equal(reassignments.length, 1, JSON.stringify(reassignments));
+  assert.equal(reassignments[0].line, 7);
+  assert.ok(invocations.every(item => item.certainty === 'unresolved-alias-identity'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
     'function local(eval, globalThis) { const compile = eval; const Builder = globalThis.Function; }'
