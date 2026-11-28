@@ -568,6 +568,43 @@ test('tracks assignment-initialized code-generation, Reflect, descriptor, and co
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('tracks destructured Reflect methods and constructor aliases plus alias escapes', () => {
+  const result = run([
+    'const { get: readProperty } = Reflect;',
+    'readProperty(target, key);',
+    'const { constructor: Dynamic } = sourceObject;',
+    'Dynamic("return 1");',
+    'const R = Reflect;',
+    'function expose() { return R; }',
+    'consume(R);',
+    'const holder = { reflection: R };',
+    'const list = [R];',
+    'target.reflection = R;'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-escape').length, 5);
+});
+
+test('tracks assignment destructuring of Reflect methods and constructors', () => {
+  const result = run([
+    'let readProperty;',
+    '({ get: readProperty } = Reflect);',
+    'readProperty(target, key);',
+    'let Dynamic;',
+    '({ constructor: Dynamic } = sourceObject);',
+    'Dynamic("return 1");'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 1);
+});
+
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
     'function local(eval, globalThis, Reflect, Object) {',
