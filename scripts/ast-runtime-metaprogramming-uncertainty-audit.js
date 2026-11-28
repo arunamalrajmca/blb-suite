@@ -903,7 +903,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
             staticMemberProperty(right) === 'constructor') {
           reportIndirectConstructorAliasUse(file, ast, declaration, node.left.name, add, node.left.start, unresolved);
         }
-        }
       }
       // Record aliases as provenance leads, not as proof that the alias is invoked.
       // A later reassignment or escape can change identity; keep that boundary explicit.
