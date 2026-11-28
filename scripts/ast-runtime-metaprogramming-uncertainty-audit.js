@@ -97,6 +97,30 @@ function bindingDeclarationIdentifier(ast, identifier) {
   const variable = bindingVariable(ast, identifier);
   return variable?.identifiers?.[0] || variable?.defs?.find(definition => definition.name)?.name || null;
 }
+function aliasCopyTargets(ast, references) {
+  const readPositions = new Set(references.filter(reference => reference.isRead())
+    .map(reference => reference.identifier.start + ':' + reference.identifier.end));
+  const copies = [];
+  visit(ast, node => {
+    let source = null, target = null, targetNode = null, initializerWriteStart = null;
+    if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+        node.init?.type === 'Identifier') {
+      source = node.init;
+      target = node.id;
+      targetNode = node.id;
+    } else if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier' &&
+        node.right?.type === 'Identifier') {
+      source = node.right;
+      target = node.left;
+      targetNode = node.left;
+      initializerWriteStart = node.left.start;
+    }
+    if (!source || !target || !readPositions.has(source.start + ':' + source.end)) return;
+    const declaration = initializerWriteStart === null ? target : bindingDeclarationIdentifier(ast, target);
+    if (declaration) copies.push({ declaration, target, targetNode, initializerWriteStart });
+  });
+  return copies;
+}
 function reflectiveInvocationArgumentPositions(ast, unresolved) {
   const positions = new Set();
   visit(ast, node => {
@@ -196,12 +220,22 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
     }
   }
 }
-function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method, add, initializerWriteStart = null, unresolved = new Set()) {
+function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method, add, initializerWriteStart = null, unresolved = new Set(), seenBindings = new Set()) {
+  const marker = identifier.start + ':' + identifier.end;
+  if (seenBindings.has(marker)) return;
+  seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
       reference.identifier.start !== initializerWriteStart
   );
+  for (const copy of aliasCopyTargets(ast, references)) {
+    add(file, copy.targetNode, 'reflective-method-alias',
+      'binding ' + copy.target.name + ' copies reflective method alias binding ' + name,
+      'unresolved-alias-identity');
+    reportReflectiveMethodAliasUse(file, ast, copy.declaration, copy.target.name, api, method,
+      add, copy.initializerWriteStart, unresolved, seenBindings);
+  }
   add(file, identifier, 'reflective-method-alias',
     'binding ' + name + ' copies ' + api + '.' + method + '; reflective behavior is retained under a local alias',
     'unresolved-alias-identity');
@@ -231,12 +265,22 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
     }
   }
 }
-function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, initializerWriteStart = null, unresolved = new Set()) {
+function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, initializerWriteStart = null, unresolved = new Set(), seenBindings = new Set()) {
+  const marker = identifier.start + ':' + identifier.end;
+  if (seenBindings.has(marker)) return;
+  seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
       reference.identifier.start !== initializerWriteStart
   );
+  for (const copy of aliasCopyTargets(ast, references)) {
+    add(file, copy.targetNode, 'indirect-constructor-alias',
+      'binding ' + copy.target.name + ' copies indirect constructor alias binding ' + name,
+      'unresolved-alias-identity');
+    reportIndirectConstructorAliasUse(file, ast, copy.declaration, copy.target.name, add,
+      copy.initializerWriteStart, unresolved, seenBindings);
+  }
   add(file, identifier, 'indirect-constructor-alias',
     'binding ' + name + ' captures a member constructor; its constructor identity and generated-code semantics are unresolved',
     'unresolved-alias-identity');
@@ -272,12 +316,22 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, ini
     }
   }
 }
-function reportReflectiveAliasUse(file, ast, identifier, name, add, initializerWriteStart = null) {
+function reportReflectiveAliasUse(file, ast, identifier, name, add, initializerWriteStart = null, seenBindings = new Set()) {
+  const marker = identifier.start + ':' + identifier.end;
+  if (seenBindings.has(marker)) return;
+  seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
       reference.identifier.start !== initializerWriteStart
   );
+  for (const copy of aliasCopyTargets(ast, references)) {
+    add(file, copy.targetNode, 'reflective-alias',
+      'binding ' + copy.target.name + ' copies Reflect alias binding ' + name,
+      'unresolved-alias-identity');
+    reportReflectiveAliasUse(file, ast, copy.declaration, copy.target.name, add,
+      copy.initializerWriteStart, seenBindings);
+  }
   for (const reference of writes) {
     add(file, reference.identifier, 'reflective-alias-reassignment',
       'binding ' + name + ' is reassigned after copying the global Reflect object; later reflective identity is unresolved',
