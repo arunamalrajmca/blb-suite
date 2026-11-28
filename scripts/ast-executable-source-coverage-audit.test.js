@@ -372,7 +372,7 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
       'executeScript.code-source',
       'dom-script-text-source',
       'dom-script-node-insertion'
-    ]) assert.ok(apis.includes(api), api);
+    ]) assert.ok(apis.includes(api), api + ': ' + JSON.stringify(apis));
   } finally {
     f.cleanup();
   }
