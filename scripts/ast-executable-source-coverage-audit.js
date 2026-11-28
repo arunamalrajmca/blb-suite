@@ -353,9 +353,10 @@ function discover(root) {
         const right = node.type === 'VariableDeclarator' ? node.init :
           node.type === 'AssignmentExpression' ? node.right : null;
         if (!left || declarationCounts.get(left.name) !== 1) return;
-        if (right?.type === 'Identifier' && functionValueNames.has(right.name) && !functionValueNames.has(left.name)) {
-          functionValueNames.add(left.name);
-          changed = true;
+        if (right?.type === 'Identifier' && functionValueNames.has(right.name)) {
+          if (!functionValueNames.has(left.name)) { functionValueNames.add(left.name); changed = true; }
+        } else if (node.type === 'AssignmentExpression') {
+          functionValueNames.delete(left.name);
         }
         if (right?.type === 'Identifier' && literalStringBindings.has(right.name)) {
           const value = literalStringBindings.get(right.name);
@@ -363,7 +364,7 @@ function discover(root) {
             literalStringBindings.set(left.name, value);
             changed = true;
           }
-        } else if (node.type === 'AssignmentExpression' && right?.type !== 'Identifier') {
+        } else if (node.type === 'AssignmentExpression') {
           literalStringBindings.delete(left.name);
         }
       });
