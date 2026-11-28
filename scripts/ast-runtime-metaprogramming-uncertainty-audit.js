@@ -71,13 +71,18 @@ function unresolvedReferences(ast) {
   }
   return unresolved;
 }
+const bindingManagerCache = new WeakMap();
 function bindingVariable(ast, identifier) {
-  const manager = eslintScope.analyze(structuredClone(ast), {
-    ecmaVersion: 2022,
-    sourceType: ast.sourceType || 'script',
-    optimistic: false,
-    ignoreEval: false
-  });
+  let manager = bindingManagerCache.get(ast);
+  if (!manager) {
+    manager = eslintScope.analyze(structuredClone(ast), {
+      ecmaVersion: 2022,
+      sourceType: ast.sourceType || 'script',
+      optimistic: false,
+      ignoreEval: false
+    });
+    bindingManagerCache.set(ast, manager);
+  }
   for (const scope of manager.scopes) {
     for (const variable of scope.variables || []) {
       const ownsDeclaration = variable.identifiers?.some(item => item.start === identifier.start) ||
