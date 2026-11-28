@@ -654,6 +654,22 @@ test('tracks array-destructured Reflect methods and constructor aliases', () => 
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 2);
 });
 
+test('tracks nested constructor aliases and rest-destructuring uncertainty', () => {
+  const result = run([
+    'const { nested: { constructor: NestedDynamic } } = sourceObject;',
+    'NestedDynamic("return 1");',
+    'const { constructor: FactoryDynamic } = getConstructorSource();',
+    'FactoryDynamic("return 2");',
+    'const { ...reflectionCopy } = Reflect;',
+    'const { ...globalCopy } = globalThis;'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-rest-destructuring').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-rest-destructuring').length, 1);
+});
+
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
     'function local(eval, globalThis, Reflect, Object) {',
