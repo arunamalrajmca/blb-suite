@@ -801,29 +801,51 @@ function analyze(root = path.resolve(__dirname, '..')) {
       seen.add(binding);
       const known = owners.get(binding);
       if (known?.size) return known;
+      const propertiesForExpression = (expression, branchSeen) => {
+        if (!expression) return null;
+        if (expression.type === 'Identifier') {
+          return resolveOwnerProperties(bindings.get(expression), new Set(branchSeen));
+        }
+        if (expression.type === 'ObjectExpression') {
+          return new Set(expression.properties.filter(property => property.type !== 'SpreadElement')
+            .map(property => String(property.key.name ?? property.key.value)));
+        }
+        if (expression.type === 'ConditionalExpression' || expression.type === 'LogicalExpression') {
+          const left = propertiesForExpression(expression.consequent || expression.left, new Set(branchSeen));
+          const right = propertiesForExpression(expression.alternate || expression.right, new Set(branchSeen));
+          if (!left?.size || !right?.size) return null;
+          return new Set([...left, ...right]);
+        }
+        if (expression.type === 'SequenceExpression') {
+          return propertiesForExpression(expression.expressions.at(-1), branchSeen);
+        }
+        if (expression.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
+          const functionKey = bindings.get(expression.callee);
+          const namedFunctions = [...functions.values()].filter(candidate =>
+            candidate.id?.name === expression.callee.name);
+          const fn = functions.get(functionKey) || (namedFunctions.length === 1 ? namedFunctions[0] : null);
+          if (!fn) return null;
+          const marker = 'function:' + (functionKey || expression.callee.name);
+          if (branchSeen.has(marker)) return null;
+          const nextSeen = new Set(branchSeen);
+          nextSeen.add(marker);
+          const branches = [];
+          let unknownBranch = false;
+          visitFunctionBody(fn.body, child => {
+            if (child.type !== 'ReturnStatement') return;
+            const props = propertiesForExpression(child.argument, new Set(nextSeen));
+            if (props?.size) branches.push(props);
+            else unknownBranch = true;
+          });
+          if (!branches.length || unknownBranch) return null;
+          return new Set(branches.flatMap(properties => [...properties]));
+        }
+        return null;
+      };
       const initializer = definitions.get(binding);
-      if (initializer?.type === 'ObjectExpression') {
-        return new Set(initializer.properties.filter(property => property.type !== 'SpreadElement')
-          .map(property => String(property.key.name ?? property.key.value)));
-      }
-      if (initializer?.type === 'Identifier') {
-        return resolveOwnerProperties(bindings.get(initializer), seen);
-      }
-      if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'Identifier') {
-        const functionKey = bindings.get(initializer.callee);
-        const namedFunctions = [...functions.values()].filter(candidate =>
-          candidate.id?.name === initializer.callee.name);
-        const fn = functions.get(functionKey) || (namedFunctions.length === 1 ? namedFunctions[0] : null);
-        if (!fn) return null;
-        const returned = new Set();
-        visit(fn.body, child => {
-          if (child.type === 'ReturnStatement' && child.argument?.type === 'Identifier') {
-            const key = bindings.get(child.argument);
-            if (key) returned.add(key);
-          }
-        });
-        if (returned.size !== 1) return null;
-        return resolveOwnerProperties([...returned][0], seen);
+      if (initializer) {
+        const properties = propertiesForExpression(initializer, seen);
+        if (properties?.size) return properties;
       }
       const alias = aliases.get(binding);
       return alias ? resolveOwnerProperties(alias, seen) : null;
