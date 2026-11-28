@@ -295,3 +295,10 @@ Reviewed after PR #1101 on main `a10f76c86d41e05d0b4a21a4ccbaacd3505265f6`.
 - [ ] Run focused analyzer tests, selected AST audits, and required current-head CI; distinguish skipped jobs from passes.
 
 **Current scope limitation:** this change detects direct calls through statically named global-object properties. It does not claim to resolve copied aliases, dynamic property names, reflective access, or arbitrary constructor chains. Those remain explicit follow-up audit targets; no production extension behavior or version metadata is changed.
+
+
+### Review-driven corrections for global-object access
+
+- [x] Ensure global-object `eval`/`Function` calls themselves trigger lexical shadow analysis, even when they are the only relevant construct in a file.
+- [x] Restrict detection to a direct property on the global-object identifier; nested paths such as `globalThis.plugin.eval()` are not the global eval API.
+- [x] Add regression tests for scope-analysis activation and nested-property false positives.

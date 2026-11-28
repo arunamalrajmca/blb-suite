@@ -75,6 +75,19 @@ test('recognizes eval and Function through unshadowed global-object properties',
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('runs scope analysis for files containing only global-object code-generation calls', () => {
+  const result = run("globalThis.eval(source); window['Function']('return 1');");
+  assert.equal(result.scopeAnalysisFiles, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 2);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not mistake nested eval properties for direct global code-generation APIs', () => {
+  const result = run("globalThis.plugin.eval(source); globalThis.tools.Function('return 1');");
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('does not classify shadowed global-object properties as global code generation', () => {
   const result = run("function execute(globalThis) { globalThis.eval(source); globalThis.Function('return 1'); }");
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0);
