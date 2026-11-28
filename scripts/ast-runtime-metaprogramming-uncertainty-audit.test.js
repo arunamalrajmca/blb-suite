@@ -398,8 +398,10 @@ test('tracks calls, construction, and reassignment through copied and destructur
   const result = run([
     'let compile = eval;',
     'compile(source);',
+    'compile.call(null, source);',
     'let Builder = globalThis.Function;',
     'new Builder("return 1");',
+    'Builder.apply(null, ["return 1"]);',
     'let { eval: indirect } = window;',
     'indirect(source);',
     'indirect = safeEvaluator;',
@@ -410,6 +412,8 @@ test('tracks calls, construction, and reassignment through copied and destructur
   const reassignments = result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-reassignment');
   assert.equal(invocations.length, 4, JSON.stringify(invocations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use').length, 2);
   assert.equal(reassignments.length, 1, JSON.stringify(reassignments));
   assert.equal(reassignments[0].line, 7);
   assert.ok(invocations.every(item => item.certainty === 'unresolved-alias-identity'));
@@ -425,6 +429,7 @@ test('tracks Reflect aliases and indirect member-constructor invocation chains',
     'R.apply(callback, receiver, args);',
     'let Dynamic = (function () {}).constructor;',
     'Dynamic("return 1");',
+    'Dynamic.call(null, "return 1");',
     'Dynamic = safeConstructor;',
     'Dynamic("return 1");',
     'const AsyncDynamic = Object.getPrototypeOf(async function () {}).constructor;',
@@ -435,6 +440,7 @@ test('tracks Reflect aliases and indirect member-constructor invocation chains',
   assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-reassignment').length, 1);
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-indirect-use').length, 1);
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-reassignment').length, 1);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
@@ -443,14 +449,18 @@ test('tracks copied Reflect and Object descriptor method aliases through invocat
   const result = run([
     'const get = Reflect.get;',
     'get(target, key);',
+    'get.call(Reflect, target, key);',
     'const apply = Reflect.apply;',
     'apply(callback, receiver, args);',
+    'apply.apply(Reflect, [callback, receiver, args]);',
     'const define = Object.defineProperty;',
     'define(target, key, descriptor);',
+    'define.bind(Object)(target, key, descriptor);',
     'function local(Reflect, Object) { const fake = Reflect.get; const set = Object.defineProperty; fake(target, key); set(target, key, descriptor); }'
   ].join('\n'));
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 3);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-indirect-use').length, 3);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
