@@ -250,3 +250,33 @@ This follow-up re-inspected the remaining Promise queue and custom-thenable samp
 - [x] No production change is justified by these test-harness-only observations. No generic then/catch receiver rule or dynamic apply argument inference was added.
 
 The remaining uncertainty is intentional: statically known Promise callback callsites are resolvable, while the VM-crossing operation parameter, custom thenable spread-forwarding, and dynamic API argument list remain unresolved. This is a narrower evidence statement, not a claim that all callback owners are statically known.
+
+## Source-page collector test-harness VM boundary — reviewed after #1100
+
+The remaining `unresolved-dynamic-execution` observation in
+`tests/browser/source-page-collector-behavior.spec.js` is the
+`vm.runInNewContext` call in the startup-registration cleanup test.
+
+- The executed text is assembled from `helperMatch[0]`, extracted by a fixed,
+  anchored regular expression from one of three literal module names:
+  `source-page-collector.js`, `kings-bible-collector.js`, or
+  `webster-collector.js`.
+- Each file path is resolved beneath the repository's `extension/` directory.
+  No page content, browser message, URL parameter, user input, or network
+  response contributes to the executed source.
+- The VM sandbox exposes only a small test double for `document`,
+  `setTimeout`, and `clearTimeout`; it does not inject Node's `require`,
+  `process`, filesystem, or network clients.
+- The VM is used to execute the actual startup helper definitions so the test
+  can assert that cleanup removes pending DOM-ready listeners and retry timers.
+  This is test-only execution of repository-owned source, not an extension
+  runtime path or a production dynamic-code sink.
+- A one-second VM execution timeout now bounds accidental synchronous hangs.
+
+**Disposition:** retain the analyzer's conservative `unresolved-dynamic-execution`
+classification. The current analyzer cannot prove the provenance and contents
+of the interpolated source string, and suppressing the finding based only on
+this test's present allowlist would create a fragile special case. No analyzer
+rule or production change is justified. Revisit if the test starts incorporating
+external or runtime-generated source, or if the harness gains broader sandbox
+capabilities.

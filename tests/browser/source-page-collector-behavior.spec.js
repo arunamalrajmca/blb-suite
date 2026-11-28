@@ -714,7 +714,7 @@ test('collector startup registrations are cancelled by reinjection cleanup', asy
       addStartupListener('DOMContentLoaded', onReady);
       scheduleStartupRetry(() => {}, 500);
       scheduleStartupRetry(() => {}, 1500);
-    `, sandbox, { filename: moduleName });
+    `, sandbox, { filename: moduleName, timeout: 1000 });
 
     expect(listeners.get('DOMContentLoaded')?.size, moduleName + ' pending DOM-ready listener')
       .toBe(1);
