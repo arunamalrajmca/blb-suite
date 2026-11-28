@@ -182,6 +182,42 @@ test('propagates computed dispatch arguments through a default-exported function
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
 });
 
+test('propagates receiver ownership through local return and alias chains', () => {
+  const result = run({
+    'main.js': [
+      'function createService() { const service = { start() {}, stop() {} }; return service; }',
+      'function forwardService() { const alias = createService(); return alias; }',
+      'const service = forwardService();',
+      'const key = readRuntimeKey();',
+      'service[key]();'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].role, 'call');
+});
+
+test('tracks unknown computed keys passed to Reflect property operations', () => {
+  const result = run({
+    'main.js': [
+      'const service = { start() {}, stop() {} };',
+      'const key = readRuntimeKey();',
+      'Reflect.get(service, key);',
+      'Reflect.set(service, key, handler);',
+      'Reflect.has(service, key);',
+      'Reflect.deleteProperty(service, key);'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 4);
+  assert.deepEqual(result.observations.map(item => item.role),
+    ['reflective-read', 'reflective-write', 'reflective-has', 'reflective-delete']);
+  assert.ok(result.observations.every(item => item.candidateProperties.includes('start') &&
+    item.candidateProperties.includes('stop')));
+});
+
 test('propagates property ownership from a default-exported object', () => {
   const result = run({
     'lib/router.js': 'export default { open() {}, close() {} };',
