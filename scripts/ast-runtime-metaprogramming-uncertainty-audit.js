@@ -13,12 +13,26 @@ const EXT = new Set(['.js', '.cjs', '.mjs']);
 const KNOWN_GLOBAL_CALLBACK_APIS = new Set(['setTimeout', 'setInterval', 'queueMicrotask', 'requestAnimationFrame', 'requestIdleCallback']);
 function walk(root) {
   const files = [];
+  const rootDirectory = fs.realpathSync(root);
   function visit(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (SKIP.has(entry.name)) continue;
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) visit(file);
       else if (entry.isFile() && EXT.has(path.extname(file))) files.push(file);
+      else if (entry.isSymbolicLink() && EXT.has(path.extname(file))) {
+        try {
+          const real = fs.realpathSync(file);
+          const stat = fs.statSync(real);
+          const relativeTarget = path.relative(rootDirectory, real);
+          const withinRoot = relativeTarget === '' ||
+            (!relativeTarget.startsWith('..' + path.sep) && relativeTarget !== '..' && !path.isAbsolute(relativeTarget));
+          const targetHasSkippedSegment = relativeTarget.split(path.sep).some(segment => SKIP.has(segment));
+          if (stat.isFile() && withinRoot && !targetHasSkippedSegment) files.push(file);
+        } catch {
+          // Broken and external symlinks remain outside this scanner's source inventory.
+        }
+      }
     }
   }
   visit(root);
