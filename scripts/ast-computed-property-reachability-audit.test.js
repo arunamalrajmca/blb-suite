@@ -40,7 +40,7 @@ test('invalidates stale finite property keys after an unknown reassignment', () 
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1);
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
   assert.equal(result.observations[0].role, 'call');
 });
