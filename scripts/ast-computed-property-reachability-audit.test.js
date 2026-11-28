@@ -34,6 +34,27 @@ test('propagates constant key aliases through local bindings', () => {
   assert.equal(result.observations.length, 0, 'constant aliases are bounded');
 });
 
+test('invalidates stale finite property keys after an unknown reassignment', () => {
+  const result = run({
+    'main.js': "const service = { start() {}, stop() {} }; let key = 'start'; key = readFromStorage(); service[key]();"
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].role, 'call');
+});
+
+test('invalidates aliases when their source key binding becomes unknown', () => {
+  const result = run({
+    'main.js': "const service = { start() {}, stop() {} }; let key = 'start'; const alias = key; key = readFromStorage(); service[alias]();"
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+});
+
 test('retains unknown keys but reports bounded receiver candidates without claiming a target', () => {
   const result = run({
     'main.js': "const registry = { alpha() {}, beta() {} }; const key = readFromStorage(); registry[key]();"
