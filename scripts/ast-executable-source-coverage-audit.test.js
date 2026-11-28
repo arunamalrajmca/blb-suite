@@ -339,6 +339,32 @@ test('handles extension-root-relative and query-suffixed HTML script paths', () 
   } finally { f.cleanup(); }
 });
 
+test('tracks string-timer aliases and invalidates stale generated-source aliases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }));
+    f.write('extension/background.js', [
+      'const source = "globalThis.timerGenerated = true";',
+      'const sourceAlias = source;',
+      'const schedule = setTimeout;',
+      'schedule(sourceAlias, 0);',
+      'let staleSource = source;',
+      'staleSource = runtimeValue;',
+      'schedule(staleSource, 0);',
+      'function injectedFunction() {}',
+      'let staleFunction = injectedFunction;',
+      'staleFunction = runtimeFunction;',
+      'chrome.scripting.executeScript({ target: { tabId: 1 }, func: staleFunction });'
+    ].join('\n'));
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
+    assert.equal(sites.filter(item => item.api === 'string-timer-source-execution').length, 1);
+    assert.equal(sites.filter(item => item.api === 'executeScript.function-source').length, 0);
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('tracks aliased executeScript function and string payloads plus Worklet module loads', () => {
   const f = fixture();
   try {
