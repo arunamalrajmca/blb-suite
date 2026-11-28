@@ -57,6 +57,23 @@ function unresolvedReferences(ast) {
   }
   return unresolved;
 }
+function bindingWrites(ast, identifier) {
+  const manager = eslintScope.analyze(structuredClone(ast), {
+    ecmaVersion: 2022,
+    sourceType: ast.sourceType || 'script',
+    optimistic: false,
+    ignoreEval: false
+  });
+  for (const scope of manager.scopes) {
+    for (const variable of scope.variables || []) {
+      if (!variable.defs?.some(definition => definition.name?.start === identifier.start)) continue;
+      return (variable.references || [])
+        .filter(reference => reference.isWrite() && reference.identifier.start !== identifier.start)
+        .map(reference => reference.identifier);
+    }
+  }
+  return [];
+}
 function bindingPatternHasName(pattern, name) {
   if (!pattern) return false;
   if (pattern.type === 'Identifier') return pattern.name === name;
@@ -466,8 +483,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
           ['eval', 'Function'].includes(staticMemberProperty(init));
         if (directGlobalAlias || propertyRoot) {
           add(file, node, 'dynamic-code-generation-alias',
-            'binding ' + node.id.name + ' copies a global code-generation API; invocation and subsequent mutation are not proven',
+            'binding ' + node.id.name + ' copies a global code-generation API; invocation is not proven',
             'unresolved-alias-identity');
+          for (const write of bindingWrites(ast, node.id)) {
+            add(file, write, 'dynamic-code-generation-alias-reassignment',
+              'binding ' + node.id.name + ' is written after its code-generation alias initializer; later identity is unresolved',
+              'unresolved-alias-identity');
+          }
         }
       }
       if (node.type === 'VariableDeclarator' && node.id.type === 'ObjectPattern' &&
