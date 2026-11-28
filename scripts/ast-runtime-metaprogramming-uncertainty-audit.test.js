@@ -123,7 +123,8 @@ test('recognizes eval and Function through unshadowed global-object properties',
     "self[\"eval\"](source);"
   ].join('\n'));
   const findings = result.observations.filter(item => item.kind === 'dynamic-code-generation');
-  assert.equal(findings.length, 4, JSON.stringify(findings));
+  assert.equal(findings.length, 3, JSON.stringify(findings));
+  assert.deepEqual(findings.map(item => item.line), [1, 2, 3]);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
@@ -351,7 +352,8 @@ test('keeps callback calls through shadowed local-helper names uncertain', () =>
   ].join('\n'));
   const findings = result.observations.filter(item =>
     item.kind === 'higher-order-callback-boundary');
-  assert.equal(findings.length, 3, JSON.stringify(findings));
+  assert.equal(findings.length, 4, JSON.stringify(findings));
+  assert.deepEqual(findings.map(item => item.line), [2, 3, 4, 5]);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
