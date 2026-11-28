@@ -816,6 +816,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             callerRecord.storageMaps.set(targetKey, storageFields[0]);
           }
         }
+        const resolvedReturnProperties = resolveFunctionReturnProperties(
+          targetRecord, resolved.file, targetFunction, new Set(), resolved.key);
+        if (targetKey && resolvedReturnProperties?.size) {
+          if (!callerRecord.owners.has(targetKey)) callerRecord.owners.set(targetKey, new Set());
+          for (const property of resolvedReturnProperties) callerRecord.owners.get(targetKey).add(property);
+        }
       }
       (targetFunction.params || []).forEach((parameter, index) => {
         const param = parameter.type === 'AssignmentPattern' ? parameter.left : parameter;
