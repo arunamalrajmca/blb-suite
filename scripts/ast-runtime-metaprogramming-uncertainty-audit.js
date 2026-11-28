@@ -143,9 +143,17 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
 }
 function reportIndirectConstructorAliasUse(file, ast, identifier, name, add) {
   const references = bindingReferences(ast, identifier);
+  const writes = references.filter(reference =>
+    reference.isWrite() && reference.identifier.start !== identifier.start
+  );
   add(file, identifier, 'indirect-constructor-alias',
     'binding ' + name + ' captures a member constructor; its constructor identity and generated-code semantics are unresolved',
     'unresolved-alias-identity');
+  for (const reference of writes) {
+    add(file, reference.identifier, 'indirect-constructor-alias-reassignment',
+      'binding ' + name + ' is reassigned after capturing a member constructor; later identity is unresolved',
+      'unresolved-alias-identity');
+  }
   const callCallees = new Set();
   visit(ast, node => {
     if ((node.type === 'CallExpression' || node.type === 'NewExpression') &&
@@ -156,12 +164,21 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add) {
   for (const reference of references) {
     if (!reference.isRead() || !callCallees.has(reference.identifier.start + ':' + reference.identifier.end)) continue;
     add(file, reference.identifier, 'indirect-constructor-alias-invocation',
-      'binding ' + name + ' is invoked or constructed after capturing a member constructor',
+      'binding ' + name + ' is invoked or constructed after capturing a member constructor' +
+        (writes.length ? '; the alias binding is also reassigned' : ''),
       'unresolved-alias-identity');
   }
 }
 function reportReflectiveAliasUse(file, ast, identifier, name, add) {
   const references = bindingReferences(ast, identifier);
+  const writes = references.filter(reference =>
+    reference.isWrite() && reference.identifier.start !== identifier.start
+  );
+  for (const reference of writes) {
+    add(file, reference.identifier, 'reflective-alias-reassignment',
+      'binding ' + name + ' is reassigned after copying the global Reflect object; later reflective identity is unresolved',
+      'unresolved-alias-identity');
+  }
   const memberCalls = new Map();
   visit(ast, node => {
     if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
@@ -175,7 +192,8 @@ function reportReflectiveAliasUse(file, ast, identifier, name, add) {
     const property = staticMemberProperty(member);
     add(file, reference.identifier, 'reflective-alias-operation',
       'binding ' + name + ' invokes Reflect' + (property ? '.' + property : ' through a computed property') +
-        '; property access or invocation may bypass ordinary static-use analysis',
+        '; property access or invocation may bypass ordinary static-use analysis' +
+        (writes.length ? '; the alias binding is also reassigned' : ''),
       'unresolved-alias-identity');
   }
 }
