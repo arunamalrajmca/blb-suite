@@ -515,7 +515,11 @@ function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
           parent.callee.object.callee?.type === 'MemberExpression' &&
           parent.callee.object.callee.object?.type === 'Identifier' &&
           parent.callee.object.callee.object.name === 'Promise' &&
-          unresolved.has(parent.callee.object.callee.object.start + ':' + parent.callee.object.callee.object.end) &&
+          (unresolved.has(parent.callee.object.callee.object.start + ':' + parent.callee.object.callee.object.end) ||
+            (() => {
+              const variable = bindingVariable(ast, parent.callee.object.callee.object);
+              return variable?.scope?.type === 'global' && !(variable.defs || []).length;
+            })()) &&
           staticMemberProperty(parent.callee.object.callee) === 'resolve') return true;
     }
   }
