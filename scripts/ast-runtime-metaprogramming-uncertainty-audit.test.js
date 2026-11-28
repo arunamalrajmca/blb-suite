@@ -358,7 +358,7 @@ test('tracks calls, construction, and reassignment through copied and destructur
     'indirect(source);',
     'indirect = safeEvaluator;',
     'indirect(source);'
-  ].join('\\n'));
+  ].join('\n'));
   const invocations = result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-invocation');
   const reassignments = result.observations.filter(item =>
