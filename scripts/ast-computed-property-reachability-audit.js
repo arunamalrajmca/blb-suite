@@ -863,6 +863,38 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const alias = aliases.get(binding);
       return alias ? resolveOwnerProperties(alias, seen) : null;
     };
+    const escapedOwners = new Set();
+    const nonEscapingReceiverApis = new Set([
+      'Object.keys', 'Object.values', 'Object.entries', 'Object.getOwnPropertyNames',
+      'Object.getOwnPropertySymbols', 'Object.getOwnPropertyDescriptor',
+      'Object.defineProperty', 'Object.defineProperties', 'Object.hasOwn',
+      'Object.assign', 'Object.freeze', 'Object.seal', 'Object.preventExtensions',
+      'Object.prototype.hasOwnProperty.call', 'Object.prototype.propertyIsEnumerable.call',
+      'Reflect.get', 'Reflect.set', 'Reflect.has', 'Reflect.deleteProperty',
+      'Reflect.getOwnPropertyDescriptor', 'Reflect.defineProperty', 'Reflect.ownKeys'
+    ]);
+    const markEscapedOwner = identifier => {
+      if (identifier?.type !== 'Identifier') return;
+      const key = bindings.get(identifier);
+      const owner = key ? canonicalOwner(key) : null;
+      if (owner && (owners.has(owner) || resolveOwnerProperties(owner)?.size)) escapedOwners.add(owner);
+    };
+    visit(ast, node => {
+      if (node.type === 'CallExpression' || node.type === 'NewExpression') {
+        const callee = node.callee.type === 'Identifier' ? node.callee.name : memberPath(node.callee);
+        const localFunction = node.callee.type === 'Identifier' && functions.has(bindings.get(node.callee));
+        if (!localFunction && !nonEscapingReceiverApis.has(callee)) {
+          for (const argument of node.arguments || []) {
+            if (argument.type === 'Identifier') markEscapedOwner(argument);
+          }
+        }
+      }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'MemberExpression' &&
+          node.right?.type === 'Identifier') {
+        const targetBinding = node.left.object?.type === 'Identifier' ? bindings.get(node.left.object) : null;
+        if (!targetBinding || !owners.has(canonicalOwner(targetBinding))) markEscapedOwner(node.right);
+      }
+    });
     visit(ast, (node, parent) => {
       if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression') {
         const calleeRoot = rootIdentifier(node.callee);
@@ -899,8 +931,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
               ? receiverNode.properties.filter(property => property.type !== 'SpreadElement').map(property =>
                   String(property.key.name ?? property.key.value))
               : [];
-            const resolvedProperties = receiver ? resolveOwnerProperties(receiver) : null;
-            const known = receiver && owners.get(receiver) ? [...owners.get(receiver)].sort() :
+            const receiverEscaped = Boolean(receiver && escapedOwners.has(receiver));
+            const resolvedProperties = receiver && !receiverEscaped ? resolveOwnerProperties(receiver) : null;
+            const known = receiverEscaped ? [] :
+              receiver && owners.get(receiver) ? [...owners.get(receiver)].sort() :
               resolvedProperties?.size ? [...resolvedProperties].sort() :
               inlineObjectProperties.length ? [...new Set(inlineObjectProperties)].sort() : [];
             const keyBinding = keyNode.type === 'Identifier' ? bindings.get(keyNode) : null;
@@ -912,15 +946,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
               expression: sourceText.slice(node.start, node.end).slice(0, 200),
               propertyExpression: sourceText.slice(keyNode.start, keyNode.end).slice(0, 100),
               receiverExpression: sourceText.slice(receiverNode.start, receiverNode.end).slice(0, 120),
-              receiverBinding, receiverKind: receiver && arrays.has(receiver) ? 'array-like' :
+              receiverBinding, receiverKind: receiverEscaped ? 'escaped-object-like' : receiver && arrays.has(receiver) ? 'array-like' :
                 inlineObjectProperties.length || receiver && owners.has(receiver) ? 'object-like' : 'unknown',
               storageField: receiver && storageMaps.has(receiver) ? storageMaps.get(receiver) : '',
               keyBinding, keyDefinition, keyValues: [],
               valueExpression: role === 'reflective-write' && node.arguments[2]
                 ? sourceText.slice(node.arguments[2].start, node.arguments[2].end).slice(0, 160) : '',
-              role, receiverKnown: Boolean(receiver && owners.has(receiver)),
+              role, receiverKnown: Boolean(!receiverEscaped && receiver && (owners.has(receiver) || resolvedProperties?.size)), receiverEscaped,
               candidateProperties: known, candidateCount: known.length,
-              status: known.length ? 'receiver-properties-known-key-unknown' : 'receiver-or-key-unknown'
+              status: receiverEscaped ? 'receiver-properties-escaped-key-unknown' : known.length ? 'receiver-properties-known-key-unknown' : 'receiver-or-key-unknown'
             });
           }
         }
@@ -937,8 +971,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const globalOwner = node.object.type === 'MemberExpression' && node.object.object.type === 'Identifier' &&
         node.object.object.name === 'globalThis' && !node.object.computed
         ? globalObjectProperties.get(node.object.property.name) : null;
-      const resolvedProperties = receiver ? resolveOwnerProperties(receiver) : null;
-      const known = receiver && owners.get(receiver) ? [...owners.get(receiver)].sort() :
+      const receiverEscaped = Boolean(receiver && escapedOwners.has(receiver));
+      const resolvedProperties = receiver && !receiverEscaped ? resolveOwnerProperties(receiver) : null;
+      const known = receiverEscaped ? [] :
+        receiver && owners.get(receiver) ? [...owners.get(receiver)].sort() :
         resolvedProperties?.size ? [...resolvedProperties].sort() :
         inlineObjectProperties.length ? [...new Set(inlineObjectProperties)].sort() :
         globalOwner ? [...globalOwner].sort() : [];
@@ -946,7 +982,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const keyDefinition = keyBinding && definitions.has(keyBinding)
         ? sourceText.slice(definitions.get(keyBinding).start, definitions.get(keyBinding).end).slice(0, 180)
         : keyBinding ? 'parameter-or-loop-binding' : '';
-      const receiverKind = receiver && storageMaps.has(receiver) ? 'storage-backed-container' :
+      const receiverKind = receiverEscaped ? 'escaped-object-like' : receiver && storageMaps.has(receiver) ? 'storage-backed-container' :
         receiver && arrays.has(receiver) || node.object.type === 'MemberExpression' && node.object.property.name === 'verses'
           ? 'array-like' :
         inlineObjectProperties.length || globalOwner || receiver && owners.has(receiver) ? 'object-like' :
@@ -965,9 +1001,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         receiverBinding, receiverKind, storageField, keyBinding, keyDefinition, keyValues: keys ? [...keys] : [],
         valueExpression: parent?.type === 'AssignmentExpression' && parent.left === node
           ? sourceText.slice(parent.right.start, parent.right.end).slice(0, 160) : '',
-        role, receiverKnown: Boolean(receiver && owners.has(receiver)),
+        role, receiverKnown: Boolean(!receiverEscaped && receiver && (owners.has(receiver) || resolvedProperties?.size)), receiverEscaped,
         candidateProperties: known, candidateCount: known.length,
-        status: known.length ? 'receiver-properties-known-key-unknown' : 'receiver-or-key-unknown'
+        status: receiverEscaped ? 'receiver-properties-escaped-key-unknown' : known.length ? 'receiver-properties-known-key-unknown' : 'receiver-or-key-unknown'
       });
     });
   }
