@@ -128,6 +128,15 @@ function needsScopeAnalysis(ast) {
         ['eval', 'Function'].includes(staticMemberProperty(node.callee))) {
       needed = true;
     }
+    if (node.type === 'VariableDeclarator' &&
+        ((node.init?.type === 'Identifier' && ['eval', 'Function'].includes(node.init.name)) ||
+         (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
+          ['globalThis', 'window', 'self'].includes(node.init.object.name) &&
+          ['eval', 'Function'].includes(staticMemberProperty(node.init))) ||
+         (node.id?.type === 'ObjectPattern' && node.init?.type === 'Identifier' &&
+          ['globalThis', 'window', 'self'].includes(node.init.name)))) {
+      needed = true;
+    }
     if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' &&
         node.left.object.type === 'Identifier' && node.left.object.name === 'Object') {
       const property = node.left.computed
@@ -443,6 +452,38 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
 
     visit(ast, (node, parent) => {
+      // Record aliases as provenance leads, not as proof that the alias is invoked.
+      // A later reassignment or escape can change identity; keep that boundary explicit.
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+        const init = node.init;
+        const directGlobalAlias = init?.type === 'Identifier' &&
+          ['eval', 'Function'].includes(init.name) &&
+          unresolved.has(init.start + ':' + init.end);
+        const propertyRoot = init?.type === 'MemberExpression' &&
+          init.object?.type === 'Identifier' &&
+          ['globalThis', 'window', 'self'].includes(init.object.name) &&
+          unresolved.has(init.object.start + ':' + init.object.end) &&
+          ['eval', 'Function'].includes(staticMemberProperty(init));
+        if (directGlobalAlias || propertyRoot) {
+          add(file, node, 'dynamic-code-generation-alias',
+            'binding ' + node.id.name + ' copies a global code-generation API; invocation and subsequent mutation are not proven',
+            'unresolved-alias-identity');
+        }
+      }
+      if (node.type === 'VariableDeclarator' && node.id.type === 'ObjectPattern' &&
+          node.init?.type === 'Identifier' &&
+          ['globalThis', 'window', 'self'].includes(node.init.name) &&
+          unresolved.has(node.init.start + ':' + node.init.end)) {
+        for (const property of node.id.properties) {
+          if (property.type !== 'Property' || property.computed) continue;
+          const key = property.key.name || property.key.value;
+          if (['eval', 'Function'].includes(key)) {
+            add(file, property, 'dynamic-code-generation-alias',
+              'destructured global code-generation property ' + key + ' may be retained under a local binding',
+              'unresolved-alias-identity');
+          }
+        }
+      }
       if (node.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'Proxy' && unresolved.has(node.callee.start + ':' + node.callee.end)) {
         const traps = node.arguments[1]?.type === 'ObjectExpression'
           ? node.arguments[1].properties.filter(p => p.type === 'Property').map(p => p.key.name || p.key.value).filter(Boolean)

@@ -302,3 +302,17 @@ Reviewed after PR #1101 on main `a10f76c86d41e05d0b4a21a4ccbaacd3505265f6`.
 - [x] Ensure global-object `eval`/`Function` calls themselves trigger lexical shadow analysis, even when they are the only relevant construct in a file.
 - [x] Restrict detection to a direct property on the global-object identifier; nested paths such as `globalThis.plugin.eval()` are not the global eval API.
 - [x] Add regression tests for scope-analysis activation and nested-property false positives.
+
+
+## Dynamic-code generation alias and executable-source census — continuation after #1102
+
+- [x] Record direct copied aliases from unshadowed `eval` and statically named `globalThis/window/self` `Function` properties as provenance leads.
+- [x] Record statically named destructured `eval` and `Function` properties from an unshadowed global object.
+- [x] Keep alias observations explicitly unresolved: an alias finding does not prove invocation, stable identity, or absence of reassignment.
+- [x] Add positive tests for copied and destructured aliases and negative tests for shadowed roots.
+- [ ] Trace alias reads, writes, reassignment, parameter passing, and invocation with binding-identity evidence before promoting any alias to an executable sink.
+- [ ] Inventory reflective/dynamic property access and indirect constructor chains; retain uncertainty for computed keys, reflection, and ambiguous receiver identity.
+- [ ] Reconcile executable-source coverage results with metaprogramming observations by file and location; account for parse failures and out-of-inventory sources explicitly.
+- [ ] Run focused analyzer tests, fingerprint-selected AST audits, and required current-head CI. Skipped or manual-only stages must remain separately identified.
+
+**Disposition:** This increment adds a conservative alias-provenance observation only. It does not infer that aliases are called, does not resolve reassignment, and does not suppress reflection or dynamic-key uncertainty. No extension production source, manifest, version metadata, or release artifact is changed.
