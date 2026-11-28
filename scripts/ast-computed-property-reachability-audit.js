@@ -151,7 +151,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   for (const file of files) {
     try {
       const ast = parse(file);
-      records.set(file, { ast, bindings: bindingsFor(ast), env: new Map(), owners: new Map(), aliases: new Map(), definitions: new Map(), arrays: new Set(), storageMaps: new Map(), storageResults: new Set() });
+      records.set(file, { ast, bindings: bindingsFor(ast), env: new Map(), invalidatedBindings: new Set(), owners: new Map(), aliases: new Map(), definitions: new Map(), arrays: new Set(), storageMaps: new Map(), storageResults: new Set() });
     } catch (error) { parseErrors.push({ file: rel(root, file), error: error.message }); }
   }
 
@@ -197,7 +197,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
 
   // First collect bounded constants, object/class owners, aliases, and local functions.
   for (const [file, record] of records) {
-    const { ast, bindings, env, owners, aliases, definitions, arrays, storageMaps, storageResults } = record;
+    const { ast, bindings, env, invalidatedBindings, owners, aliases, definitions, arrays, storageMaps, storageResults } = record;
     visit(ast, (node, parent) => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         const key = bindings.get(node.id);
@@ -289,10 +289,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (key) owners.set(key, new Set(node.body.body.filter(item => item.key && !item.computed).map(item => String(item.key.name ?? item.key.value))));
       }
       if (node.type === 'AssignmentExpression' && node.operator === '=' && node.left.type === 'Identifier') {
-        const key = bindings.get(node.left), values = valuesOf(node.right, env, bindings);
-        if (key && isArrayProducer(node.right, bindings)) arrays.add(key);
-        if (key && values) unionInto(env, key, values);
-        if (key && node.right.type === 'Identifier') {
+        const key = bindings.get(node.left);
+        if (!key || invalidatedBindings.has(key)) {
+          if (key) env.delete(key);
+          return;
+        }
+        const values = valuesOf(node.right, env, bindings);
+        if (isArrayProducer(node.right, bindings)) arrays.add(key);
+        if (values) unionInto(env, key, values);
+        else {
+          // Once a binding receives an unbounded runtime value, an earlier
+          // finite key set is no longer a safe description of its identity.
+          invalidatedBindings.add(key);
+          env.delete(key);
+        }
+        if (node.right.type === 'Identifier') {
           const source = bindings.get(node.right); if (source) aliases.set(key, source);
         }
       }
@@ -302,14 +313,32 @@ function analyze(root = path.resolve(__dirname, '..')) {
     for (let pass = 0; pass < 8; pass++) {
       let changed = false;
       for (const [alias, source] of aliases) {
+        if (invalidatedBindings.has(alias) || invalidatedBindings.has(source)) {
+          if (!invalidatedBindings.has(alias)) {
+            invalidatedBindings.add(alias);
+            changed = true;
+          }
+          env.delete(alias);
+          continue;
+        }
         changed = unionInto(env, alias, env.get(source)) || changed;
         if (arrays.has(source)) arrays.add(alias);
         if (storageMaps.has(source) && !storageMaps.has(alias)) storageMaps.set(alias, storageMaps.get(source));
       }
       visit(ast, node => {
         if (node.type === 'AssignmentExpression' && node.operator === '=' && node.left.type === 'Identifier') {
-          const key = bindings.get(node.left), values = valuesOf(node.right, env, bindings);
-          if (key && values) changed = unionInto(env, key, values) || changed;
+          const key = bindings.get(node.left);
+          if (!key || invalidatedBindings.has(key)) {
+            if (key) env.delete(key);
+            return;
+          }
+          const values = valuesOf(node.right, env, bindings);
+          if (values) changed = unionInto(env, key, values) || changed;
+          else {
+            invalidatedBindings.add(key);
+            env.delete(key);
+            changed = true;
+          }
         }
       });
       if (!changed) break;
