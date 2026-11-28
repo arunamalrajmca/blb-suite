@@ -199,6 +199,25 @@ test('propagates receiver ownership through local return and alias chains', () =
   assert.equal(result.observations[0].role, 'call');
 });
 
+test('tracks dynamic keys through Object descriptor and ownership APIs', () => {
+  const result = run({
+    'main.js': [
+      'const target = { first: 1, second: 2 };',
+      'Object.getOwnPropertyDescriptor(target, key);',
+      'Object.defineProperty(target, key, { value: 3 });',
+      'Object.hasOwn(target, key);',
+      'Object.prototype.hasOwnProperty.call(target, key);',
+      'Object.prototype.propertyIsEnumerable.call(target, key);'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.deepEqual(result.observations.map(item => item.role), [
+    'reflective-descriptor-read', 'reflective-descriptor-write',
+    'reflective-has', 'reflective-has', 'reflective-has'
+  ]);
+  assert.ok(result.observations.every(item => item.status === 'receiver-properties-known-key-unknown'));
+});
+
 test('tracks unknown computed keys passed to Reflect property operations', () => {
   const result = run({
     'main.js': [
