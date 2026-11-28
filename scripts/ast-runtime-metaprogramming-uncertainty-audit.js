@@ -877,6 +877,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (calleeName === 'eval' && unresolved.has(node.callee.start + ':' + node.callee.end)) {
           add(file, node, 'dynamic-code-generation', 'eval may execute source that is invisible to static reachability analysis');
         }
+        if (['setTimeout', 'setInterval'].includes(calleeName) &&
+            unresolved.has(node.callee.start + ':' + node.callee.end)) {
+          const callbackSource = node.arguments[0];
+          if (callbackSource?.type === 'Literal' && typeof callbackSource.value === 'string' ||
+              callbackSource?.type === 'TemplateLiteral' && callbackSource.expressions.length === 0) {
+            add(file, node, 'string-timer-execution',
+              calleeName + ' receives source text instead of a callable callback; the string may execute dynamically');
+          }
+        }
         const codeGeneratorRoot = node.callee.type === 'MemberExpression' &&
           node.callee.object.type === 'Identifier' &&
           ['globalThis', 'window', 'self'].includes(node.callee.object.name)
