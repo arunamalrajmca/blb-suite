@@ -497,7 +497,7 @@ function discover(root) {
         const generatedAliasKind = node.callee.type === 'Identifier'
           ? generatedSourceAliases.get(node.callee.name) : null;
         if (callee === 'eval' || generatedAliasKind === 'eval-source-execution') {
-          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'eval-source-execution', certainty: generatedAliasKind ? 'aliased-runtime-generated-source' : 'runtime-generated-source' });
+          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'eval-source-execution', certainty: generatedAliasKind ? 'possible-aliased-runtime-generated-source' : 'possible-runtime-generated-source' });
         }
         if (callee === 'Function' || callee.endsWith('.constructor') && node.callee.type === 'MemberExpression' ||
             ['function-constructor-source', 'indirect-constructor-source'].includes(generatedAliasKind)) {
