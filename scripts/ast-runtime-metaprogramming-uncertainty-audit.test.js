@@ -335,6 +335,18 @@ test('recognizes local helpers that invoke or Promise-forward callback parameter
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('keeps callback calls through shadowed local-helper names uncertain', () => {
+  const result = run([
+    'function invoke(callback) { callback(); }',
+    'function outer(invoke) { invoke(() => run()); }',
+    'invoke(() => run());'
+  ].join('\n'));
+  const findings = result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary');
+  assert.equal(findings.length, 2, JSON.stringify(findings));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('keeps reassigned callback parameters conservative in local helpers', () => {
   const result = run("function invoke(callback) { callback = replacement; callback(); } invoke(() => run());");
   assert.equal(result.observations.filter(item => item.kind === 'higher-order-callback-boundary').length, 1);
