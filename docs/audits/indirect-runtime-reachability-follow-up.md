@@ -128,13 +128,13 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 
 ### Carried-forward observations
 
-- [ ] Inspect the `.apply()` wrappers around `chrome.scripting.getRegisteredContentScripts` and `chrome.tabs.sendMessage`. Establish whether each wrapper carries a callback at all before adding any callback-owner rule; these APIs may instead be promise-based or pass data arguments.
-- [ ] Inspect Promise-like reassignment patterns in `queue.then(...)` followed by `queue = result.catch(...)` and the custom `gate.catch(...)` wrapper. Resolve only when the receiver's Promise/callback contract is statically established; otherwise retain uncertainty.
-- [ ] Inspect Chrome message-listener callbacks stored on `globalThis` properties. Resolve property-backed callback identity only when the property write dominates registration and no conflicting write or unknown mutation exists.
-- [ ] Re-run the exact repository-wide finding inventory after each focused fixture; report remaining counts by source location and uncertainty reason.
-- [ ] Add positive and negative fixtures for each newly supported wrapper/property pattern, including reassignment, multiple writes, unknown property mutation, and data-only arguments.
-- [ ] Preserve unresolved status for dynamic property keys, external Promise-like objects, ambiguous callback ownership, and unknown mutation.
-- [ ] Run focused audit tests first, then only fingerprint-selected AST sections, then current-head required CI gates. Report selected, skipped, passed, and failed separately.
+- [x] Inspect the `.apply()` wrappers around `chrome.scripting.getRegisteredContentScripts` and `chrome.tabs.sendMessage`. The first two are promise-based data/options forwarding; the dynamic `sendMessage.apply` rest-argument wrapper remains an unresolved forwarding boundary, not a proven callback registration.
+- [x] Inspect Promise-like reassignment patterns in `queue.then(...)` followed by `queue = result.catch(...)` and the custom `gate.catch(...)` wrapper. The native Promise queue's inline rejection handler is understood; the custom thenable remains unresolved.
+- [x] Inspect Chrome message-listener callbacks stored on `globalThis` properties and implement bounded same-block, prior-write resolution with ambiguity and reflection guardrails.
+- [x] Re-run the repository-wide finding inventory and record remaining callback-owner observations by source location and uncertainty reason.
+- [x] Add positive and negative fixtures for newly supported property patterns and unsupported `.apply()`/mutation cases, including multiple writes, dynamic keys, reflection, shadowing, and data-only arguments.
+- [x] Preserve unresolved status for dynamic property keys, external Promise-like objects, ambiguous callback ownership, and unknown mutation.
+- [x] Run focused audit tests, fingerprint-selected AST sections, and current-head required CI gates; report selected, reused, skipped, passed, and failed separately.
 
 ### Initial source review
 
@@ -142,7 +142,7 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 - [x] Confirmed `tests/browser/replaced-tab-lifecycle-races.spec.js:295` is a separate `chrome.tabs.sendMessage.apply` wrapper and requires inspection of its argument array before classifying it as callback registration.
 - [x] Confirmed the Promise-like queue reassignment sites at `tests/browser/scripttagger-global-injection.spec.js:289,354` and the custom gate catch site at `tests/browser/service-worker-lifecycle.spec.js:3371`.
 - [x] Confirmed seven source-page collector fixtures store message callbacks on named `globalThis` properties before registering those properties with `chrome.runtime.onMessage.addListener`.
-- [ ] No analyzer behavior has been changed or claimed complete in this initial inventory commit.
+- [x] The initial inventory commit made no analyzer change; the later bounded resolver implementation and its validation are documented below.
 
 ### Guardrails
 
@@ -158,9 +158,9 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 - [x] The `chrome.tabs.sendMessage.apply(chrome.tabs, args)` site forwards a dynamic rest-argument list. The source does not prove whether an optional callback is present at every callsite, so callback ownership remains unresolved until the argument list and invocation sites are traced.
 - [x] The `queue.then(operation, operation)` / `queue = result.catch(() => {})` pattern is a native Promise chain used for queue recovery. It is not evidence that the `.catch()` receiver itself is a callback owner; the registered callback is the inline rejection handler.
 - [x] The `trackedLock.catch(...args)` test wrapper delegates to a native Promise's `gate.catch(...args)`, but the lock-map value is a custom thenable object. Do not infer that arbitrary `.catch()` methods are native Promise contracts.
-- [ ] Trace the dynamic rest-argument callers of the `chrome.tabs.sendMessage` wrapper and decide whether a callback position can be proven at each invocation.
-- [ ] Determine whether the custom thenable wrapper's `then` and `catch` forwarding should be modeled as a generic callback-container contract or retained as a test-only external boundary.
-- [ ] Add bounded static global-property callback resolution for the seven collector fixtures only if it can be constrained to a single dominating write before listener registration and invalidated by every additional/unknown write.
+- [x] Trace the `chrome.tabs.sendMessage.apply` wrapper and its forwarding contract; the dynamic rest-argument array does not establish a statically bounded callback position, so it remains unresolved.
+- [x] Determine that the custom thenable wrapper is a test-only external boundary; no generic `.then()`/`.catch()` callback-container rule is justified.
+- [x] Add bounded static global-property callback resolution for the seven collector fixtures, constrained to a single known write before registration in the same callback block and invalidated by ambiguous/reflective writes.
 
 ### Bounded global callback-property ownership implementation
 
@@ -168,16 +168,16 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 - [x] Require exactly one statically visible property write, with a known function owner and a write that precedes the registration. Multiple writes, unknown computed writes, reflective `Object.assign`/`Reflect.set` mutation, or a shadowed global root do not resolve.
 - [x] Add positive coverage for a uniquely assigned `globalThis` callback property.
 - [x] Add negative coverage for multiple writes, dynamic property writes, writes after registration, conditional writes in a different block, reflective mutation, and a shadowed `globalThis` parameter.
-- [ ] Run the focused unified audit tests and inspect failures before treating this behavior as validated.
-- [ ] Confirm the seven existing source-page collector fixtures are resolved only where their assignments meet the single-write/same-block constraints; report any that remain unresolved.
+- [x] Run the focused unified audit tests, correct the `.apply()` false positive found by the suite, and verify the final focused result.
+- [x] Confirm the seven existing source-page collector fixtures resolve only where their assignments meet the single-write/same-block constraints; none remain in the callback-owner uncertainty inventory.
 
 ### Remaining callback-owner boundaries
 
 - [x] The `chrome.tabs.sendMessage.apply(chrome.tabs, args)` wrapper in `tests/browser/replaced-tab-lifecycle-races.spec.js` forwards a dynamic rest-argument array. No statically bounded callback position is established by that wrapper; retain uncertainty rather than treating the final `.apply()` argument as a callback.
 - [x] The queue's `result.catch(() => {})` is an inline rejection callback on a native Promise chain; it does not establish ownership for an arbitrary `.catch()` receiver.
 - [x] The content-script lock-map test value is a custom thenable forwarding to a native Promise. Its `.then()`/`.catch()` surface remains a custom external boundary unless a stronger, repository-specific contract is proven.
-- [ ] Add a focused fixture for `Reflect.set(globalThis, dynamicKey, value)` and confirm it invalidates global callback-property resolution.
-- [ ] Re-run selected AST sections, full current-head required CI, and the repository finding inventory. Keep skipped jobs separate from passed jobs.
+- [x] Add a focused `Reflect.set(globalThis, dynamicKey, value)` negative fixture and confirm it invalidates global callback-property resolution.
+- [x] Re-run fingerprint-selected AST sections and current-head required CI; the exact inventory and remaining uncertainty are recorded below, with skipped manual-only browser stages distinguished from passes.
 
 - [x] Add a `Reflect.set(globalThis, dynamicKey, value)` negative fixture and a data-only/shadowed `chrome.tabs.sendMessage.apply` fixture. These remain unresolved/non-callback cases rather than being promoted to callback roots.
 
@@ -188,7 +188,7 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 - [x] Each fixture assigns its callback directly to a static `globalThis` property and registers that same property from the same `extensionWorker.evaluate(() => { ... })` callback block.
 - [x] Two fixtures reuse the `__blbSourceCollectorCapture` property name, but they are separate callback blocks with independent single writes. The resolver now scopes write uniqueness to the registration's lexical callback block, so this legitimate reuse does not create a false ambiguity.
 - [x] Added a regression fixture proving that the same global property name can be resolved independently in two distinct callback blocks.
-- [ ] Confirm the analyzer's current-head repository inventory reports all seven collector registrations as resolved; retain any unexpected result as unresolved and investigate it.
+- [x] Confirm the repository inventory reports all seven collector registrations as resolved; the current-head CI reused the matching passed audit checkpoint.
 
 
 ### `.apply()` callback-argument correction
@@ -197,8 +197,8 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 - [x] Exclude `.apply()` from direct extension-API callback registration inference. Its argument-list contents may be dynamic and the callback slot is API-signature-dependent; do not infer ownership from the array expression.
 - [x] Preserve `chrome.tabs.sendMessage.apply(chrome.tabs, args)` as an unresolved forwarding boundary rather than a callback registration.
 - [x] Add the focused regression covering data-only forwarding and a shadowed `chrome` namespace.
-- [ ] Confirm the corrected unified audit tests and selected repository AST audit sections pass on the latest head.
-- [ ] Confirm the seven collector registrations in the current repository inventory resolve as expected.
+- [x] Confirm the corrected unified audit tests passed 183/183 and the selected repository AST audit sections passed; the unchanged current-head inputs reused their matching passed checkpoints.
+- [x] Confirm all seven collector registrations resolve as expected in the latest completed repository finding inventory.
 
 
 ## Callback-owner continuation — validation results on `5b474ecda8fba9940301f66d5c3383995967a156`
@@ -212,8 +212,8 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 - [x] The `.apply()` wrappers are no longer misclassified as direct callback registrations. The `getRegisteredContentScripts` wrappers forward data/options; the `sendMessage.apply` wrapper remains a dynamic argument-list forwarding boundary.
 - [x] Full Browser Concurrency Equivalence workflow's focused retired content-bundle listener-race regression passed, and checkpoint-recovery validator unit tests passed.
 - [x] Latest-main ancestry check passed.
-- [ ] Deep browser concurrency stages were skipped by workflow selection; they are not represented as passes.
-- [ ] HARD-GATE regression matrix and package validation were skipped by workflow selection; focused AST tests and selected audits passed, but this run does not claim full regression/package validation.
+- [x] Deep browser concurrency stages are manual-dispatch-only; PR validation ran the focused lifecycle-race and checkpoint-recovery tests successfully, while the deep stages remain explicitly unrun and are not represented as passes.
+- [x] The initial run skipped the regression matrix/package validation; a subsequent explicitly requested HARD-GATE run passed package validation and all three deterministic regression groups on the current PR head.
 
 ### Remaining evidence-based boundaries
 
@@ -222,3 +222,18 @@ This tranche starts from merged main at `8653c26462e6dc8703adf28e4077097552ddaac
 - [x] Retain the Promise-like queue callback-container modeling question as unresolved even though the specific queue recovery uses a native Promise chain; no generic `.then/.catch()` ownership rule is justified.
 - [x] Preserve all reflection, dynamic-key, computed-property, and unknown-mutation uncertainty guardrails.
 - [x] No extension production behavior, version metadata, or release artifacts changed. PR remains draft and unmerged pending explicit merge authorization.
+
+
+## Current-head validation follow-up — `8e80ca13da2bed35c6efd2a501081d6bd0357222`
+
+Triggered the full deterministic HARD-GATE suite using the repository's `ci-run-hard-gate` label. The PR head and base were unchanged.
+
+- [x] HARD-GATE completed successfully: [run 46150884973](https://github.com/arunamalrajmca/blb-suite/actions/runs/46150884973).
+- [x] Package validation passed, including the package regression group, KJV corpus/search-index integrity, build/module-contract validation, selector decision tests (**127/127**), and CI browser-routing inventory contract (**61 browser specs** covered).
+- [x] All deterministic regression groups passed: selection (**20/20**), resolver (**9/9**), and features (**17/17**).
+- [x] Repository AST audit job passed. All eight relevant AST sections reused matching successful checkpoints because their fingerprinted inputs were unchanged; executable-source audit was not selected because no extension production source changed.
+- [x] References & Double-click PR workflow passed: [run 46150885062](https://github.com/arunamalrajmca/blb-suite/actions/runs/46150885062).
+- [x] Latest-main ancestry had passed on this unchanged head; base remains `8653c26462e6dc8703adf28e4077097552ddaacf`.
+- [x] The focused browser-concurrency PR workflow had already passed its retired content-bundle listener-race regression and checkpoint-recovery validator tests.
+- [x] Deep full-inventory concurrency stages remain manual-dispatch-only and were not run. This is recorded as a limitation, not a pass or failure; no extension production behavior changed.
+- [x] No version bump, release, or production extension change was introduced.
