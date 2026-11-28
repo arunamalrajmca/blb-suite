@@ -69,7 +69,7 @@ test('recognizes eval and Function through unshadowed global-object properties',
     "globalThis.eval(source);",
     "window['Function']('return value');",
     "self[\"eval\"](source);"
-  ].join('\\n'));
+  ].join('\n'));
   const findings = result.observations.filter(item => item.kind === 'dynamic-code-generation');
   assert.equal(findings.length, 3, JSON.stringify(findings));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
