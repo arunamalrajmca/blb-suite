@@ -475,17 +475,10 @@ function callbackParameterIsInvoked(ast, parameter) {
       if (node.type !== 'Identifier' || !readPositions.has(node.start + ':' + node.end)) return;
       if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
           parent.callee?.start === node.start && parent.callee?.end === node.end) invoked = true;
-      if (parent?.type === 'MemberExpression' && parent.object?.start === node.start &&
-          parent.object?.end === node.end && ['then', 'catch', 'finally'].includes(staticMemberProperty(parent))) {
-        const call = (() => {
-          let found = null;
-          visit(ast, candidate => {
-            if (candidate.type === 'CallExpression' && candidate.callee === parent) found = candidate;
-          });
-          return found;
-        })();
-        if (call?.arguments.some(argument => argument.start === node.start && argument.end === node.end)) invoked = true;
-      }
+      if (parent?.type === 'CallExpression' &&
+          parent.arguments.some(argument => argument.start === node.start && argument.end === node.end) &&
+          parent.callee?.type === 'MemberExpression' &&
+          ['then', 'catch', 'finally'].includes(staticMemberProperty(parent.callee))) invoked = true;
     });
     if (invoked) return true;
   }
