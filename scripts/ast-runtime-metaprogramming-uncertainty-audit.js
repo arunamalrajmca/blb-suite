@@ -858,6 +858,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       );
     };
 
+    const reportedReflectiveMethodAliases = new Set();
     visit(ast, (node, parent) => {
       if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
         const declaration = bindingDeclarationIdentifier(ast, node.left);
@@ -896,7 +897,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'freeze', 'seal', 'preventExtensions'
           ]);
           if (globalApi && method && (api === 'Reflect' || descriptorMethods.has(method))) {
-            reportReflectiveMethodAliasUse(file, ast, declaration, node.left.name, api, method, add, node.left.start, unresolved);
+            reportReflectiveMethodAliasUse(file, ast, declaration, node.left.name, api, method, add, node.left.start, unresolved, reportedReflectiveMethodAliases);
           }
         }
         if (declaration && right?.type === 'MemberExpression' &&
@@ -928,7 +929,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'freeze', 'seal', 'preventExtensions'
           ]);
           if (globalApi && method && (api === 'Reflect' || descriptorMethods.has(method))) {
-            reportReflectiveMethodAliasUse(file, ast, node.id, node.id.name, api, method, add, null, unresolved);
+            reportReflectiveMethodAliasUse(file, ast, node.id, node.id.name, api, method, add, null, unresolved, reportedReflectiveMethodAliases);
           }
         }
         const directGlobalAlias = init?.type === 'Identifier' &&
