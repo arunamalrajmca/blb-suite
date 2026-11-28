@@ -416,7 +416,7 @@ test('tracks copied Reflect and Object descriptor method aliases through invocat
     'const define = Object.defineProperty;',
     'define(target, key, descriptor);',
     'function local(Reflect, Object) { const fake = Reflect.get; const set = Object.defineProperty; fake(target, key); set(target, key, descriptor); }'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 3);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 3);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
