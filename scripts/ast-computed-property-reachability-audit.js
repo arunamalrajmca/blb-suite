@@ -664,6 +664,103 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       if (!changed) break;
     }
+    const resolveImportedFunction = (record, file, callee) => {
+      if (callee?.type === 'Identifier') {
+        const localKey = record.bindings.get(callee);
+        if (record === callerRecord) {
+          const known = importedFunctions.get(localKey);
+          if (known) return known;
+        }
+        let key = localKey;
+        const seen = new Set();
+        while (key && record.aliases.has(key) && !seen.has(key)) {
+          seen.add(key);
+          key = record.aliases.get(key);
+        }
+        for (const declaration of record.ast.body || []) {
+          if (declaration.type !== 'ImportDeclaration') continue;
+          const targetFile = resolveModuleFile(file, declaration.source.value, fileSet);
+          if (!targetFile) continue;
+          for (const specifier of declaration.specifiers || []) {
+            if (specifier.type === 'ImportNamespaceSpecifier' ||
+                record.bindings.get(specifier.local) !== key) continue;
+            const importedName = specifier.type === 'ImportDefaultSpecifier'
+              ? 'default' : (specifier.imported.name || specifier.imported.value);
+            const resolved = resolveExport(targetFile, importedName);
+            if (resolved?.key) return resolved;
+          }
+        }
+      }
+      if (callee?.type === 'MemberExpression' && callee.object?.type === 'Identifier') {
+        const namespaceKey = record.bindings.get(callee.object);
+        const exportName = staticMemberProperty(callee);
+        for (const declaration of record.ast.body || []) {
+          if (declaration.type !== 'ImportDeclaration' || exportName === null) continue;
+          const specifier = (declaration.specifiers || []).find(item =>
+            item.type === 'ImportNamespaceSpecifier' && record.bindings.get(item.local) === namespaceKey);
+          if (!specifier) continue;
+          const targetFile = resolveModuleFile(file, declaration.source.value, fileSet);
+          const resolved = targetFile ? resolveExport(targetFile, exportName) : null;
+          if (resolved?.key) return resolved;
+        }
+      }
+      return null;
+    };
+    const resolveFunctionReturnProperties = (record, file, fn, seen = new Set(), keyHint = null) => {
+      const marker = file + '::' + (keyHint || fn.id?.name || 'anonymous');
+      if (seen.has(marker)) return null;
+      const nextSeen = new Set(seen);
+      nextSeen.add(marker);
+      const propertiesForExpression = expression => {
+        if (!expression) return null;
+        if (expression.type === 'Identifier') {
+          let key = record.bindings.get(expression);
+          const aliasesSeen = new Set();
+          while (key && record.aliases.has(key) && !aliasesSeen.has(key)) {
+            aliasesSeen.add(key);
+            key = record.aliases.get(key);
+          }
+          if (!key) return null;
+          const known = record.owners.get(key);
+          if (known?.size) return known;
+          const initializer = record.definitions.get(key);
+          return initializer ? propertiesForExpression(initializer) : null;
+        }
+        if (expression.type === 'ObjectExpression') {
+          return new Set(expression.properties.filter(property => property.type !== 'SpreadElement')
+            .map(property => String(property.key.name ?? property.key.value)));
+        }
+        if (expression.type === 'ConditionalExpression' || expression.type === 'LogicalExpression') {
+          const left = propertiesForExpression(expression.consequent || expression.left);
+          const right = propertiesForExpression(expression.alternate || expression.right);
+          if (!left?.size || !right?.size) return null;
+          return new Set([...left, ...right]);
+        }
+        if (expression.type === 'CallExpression') {
+          const localKey = expression.callee.type === 'Identifier' ? record.bindings.get(expression.callee) : null;
+          const localFunction = localKey ? record.functions.get(localKey) : null;
+          if (localFunction) return resolveFunctionReturnProperties(record, file, localFunction, nextSeen, localKey);
+          const imported = resolveImportedFunction(record, file, expression.callee);
+          if (!imported) return null;
+          const target = records.get(imported.file);
+          const targetFunction = target?.functions.get(imported.key);
+          return target && targetFunction
+            ? resolveFunctionReturnProperties(target, imported.file, targetFunction, nextSeen, imported.key)
+            : null;
+        }
+        return null;
+      };
+      const branches = [];
+      let unknownBranch = false;
+      visitFunctionBody(fn, child => {
+        if (child.type !== 'ReturnStatement') return;
+        const properties = propertiesForExpression(child.argument);
+        if (properties?.size) branches.push(properties);
+        else unknownBranch = true;
+      });
+      if (!branches.length || unknownBranch) return null;
+      return new Set(branches.flatMap(properties => [...properties]));
+    };
     visit(callerRecord.ast, (call, parent) => {
       if (call.type !== 'CallExpression') return;
       let resolved = call.callee.type === 'Identifier'
