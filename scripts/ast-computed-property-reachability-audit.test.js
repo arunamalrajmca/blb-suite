@@ -190,7 +190,7 @@ test('propagates receiver ownership through local return and alias chains', () =
       'const service = forwardService();',
       'const key = readRuntimeKey();',
       'service[key]();'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1);
@@ -213,7 +213,7 @@ test('tracks unknown computed keys passed to Reflect property operations', () =>
       'Reflect.deleteProperty(service, key);',
       'Reflect.getOwnPropertyDescriptor(service, key);',
       'Reflect.defineProperty(service, key, { value: handler });'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 7);
@@ -230,13 +230,13 @@ test('propagates receiver ownership through imported factory return bindings', (
       '  const service = { start() {}, stop() {} };',
       '  return service;',
       '}'
-    ].join('\\n'),
+    ].join('\n'),
     'main.js': [
       "import { makeService } from './lib/factory.js';",
       'const service = makeService();',
       'const key = readRuntimeKey();',
       'service[key]();'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
