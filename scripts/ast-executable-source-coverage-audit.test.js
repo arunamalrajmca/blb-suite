@@ -339,6 +339,31 @@ test('handles extension-root-relative and query-suffixed HTML script paths', () 
   } finally { f.cleanup(); }
 });
 
+test('tracks aliased executeScript function and string payloads plus Worklet module loads', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }));
+    f.write('extension/worklet.js', 'registerProcessor("processor", class extends AudioWorkletProcessor {});');
+    f.write('extension/background.js', [
+      'function injectedFunction() { globalThis.injected = true; }',
+      'const code = "globalThis.generated = true";',
+      'const codeAlias = code;',
+      'const execute = chrome.scripting.executeScript;',
+      'execute({ target: { tabId: 1 }, func: injectedFunction, code: codeAlias });',
+      'const moduleUrl = "./worklet.js";',
+      'audioContext.audioWorklet.addModule(moduleUrl);'
+    ].join('\n'));
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
+    assert.ok(sites.some(item => item.api === 'executeScript.function-source'));
+    assert.ok(sites.some(item => item.api === 'executeScript.code-source'));
+    assert.ok(sites.some(item => item.api === 'worklet.addModule' && item.certainty === 'resolved-worklet-module'));
+    assert.ok(result.entries.some(item => item.file === 'extension/worklet.js'));
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('censuses generated source and runtime-injected script mechanisms', () => {
   const f = fixture();
   try {
