@@ -210,13 +210,15 @@ test('tracks unknown computed keys passed to Reflect property operations', () =>
       'R2.get(service, key);',
       'Reflect.set(service, key, handler);',
       'Reflect.has(service, key);',
-      'Reflect.deleteProperty(service, key);'
+      'Reflect.deleteProperty(service, key);',
+      'Reflect.getOwnPropertyDescriptor(service, key);',
+      'Reflect.defineProperty(service, key, { value: handler });'
     ].join('\\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.length, 5);
+  assert.equal(result.observations.length, 7);
   assert.deepEqual(result.observations.map(item => item.role),
-    ['reflective-read', 'reflective-read', 'reflective-write', 'reflective-has', 'reflective-delete']);
+    ['reflective-read', 'reflective-read', 'reflective-write', 'reflective-has', 'reflective-delete', 'reflective-descriptor-read', 'reflective-descriptor-write']);
   assert.ok(result.observations.every(item => item.candidateProperties.includes('start') &&
     item.candidateProperties.includes('stop')));
 });
