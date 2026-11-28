@@ -296,6 +296,25 @@ test('propagates receiver ownership through imported factory return bindings', (
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
 });
 
+test('unions imported factory ownership across statically known return branches', () => {
+  const result = run({
+    'lib/factory.js': [
+      'export function makeService(flag) {',
+      '  if (flag) { const openService = { open() {} }; return openService; }',
+      '  const closeService = { close() {} }; return closeService;',
+      '}'
+    ].join('\n'),
+    'main.js': [
+      "import { makeService } from './lib/factory.js';",
+      'const service = makeService(flag);',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
 test('propagates property ownership from a default-exported object', () => {
   const result = run({
     'lib/router.js': 'export default { open() {}, close() {} };',
