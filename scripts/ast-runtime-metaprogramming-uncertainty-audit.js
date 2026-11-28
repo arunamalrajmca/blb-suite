@@ -275,9 +275,8 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, ini
       reference.identifier.start !== initializerWriteStart
   );
   for (const copy of aliasCopyTargets(ast, references)) {
-    add(file, copy.targetNode, 'indirect-constructor-alias',
-      'binding ' + copy.target.name + ' copies indirect constructor alias binding ' + name,
-      'unresolved-alias-identity');
+    // The recursive call records the copied binding itself. Do not add it
+    // here as well, or every copied constructor alias is counted twice.
     reportIndirectConstructorAliasUse(file, ast, copy.declaration, copy.target.name, add,
       copy.initializerWriteStart, unresolved, seenBindings);
   }
