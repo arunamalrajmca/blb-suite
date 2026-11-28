@@ -271,9 +271,8 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
       reference.identifier.start !== initializerWriteStart
   );
   for (const copy of aliasCopyTargets(ast, references)) {
-    add(file, copy.targetNode, 'reflective-method-alias',
-      'binding ' + copy.target.name + ' copies reflective method alias binding ' + name,
-      'unresolved-alias-identity');
+    // The recursive call records the copied binding itself; avoid emitting
+    // a second observation for the same lexical alias declaration.
     reportReflectiveMethodAliasUse(file, ast, copy.declaration, copy.target.name, api, method,
       add, copy.initializerWriteStart, unresolved, seenBindings);
   }
