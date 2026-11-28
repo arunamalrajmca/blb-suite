@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { analyze, walk } = require('./ast-runtime-metaprogramming-uncertainty-audit');
+const { analyze } = require('./ast-runtime-metaprogramming-uncertainty-audit');
 const { discover } = require('./ast-executable-source-coverage-audit');
 
 function run(source) {
@@ -85,7 +85,7 @@ test('reconciles extension executable JavaScript inventory with the metaprogramm
       '<button onclick="run()"></button><a href="javascript:run()"></a><iframe srcdoc="run()"></iframe>');
     const executable = discover(root);
     const metaprogramming = analyze(root);
-    const scanned = new Set(walk(root).map(file => path.relative(root, file).split(path.sep).join('/')));
+    const scanned = new Set(metaprogramming.sourceFiles);
     const missing = executable.entries
       .map(item => item.file)
       .filter(file => !scanned.has(file));
