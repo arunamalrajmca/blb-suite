@@ -883,7 +883,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'CallExpression' || node.type === 'NewExpression') {
         const callee = node.callee.type === 'Identifier' ? node.callee.name : memberPath(node.callee);
         const localFunction = node.callee.type === 'Identifier' && functions.has(bindings.get(node.callee));
-        if (!localFunction && !nonEscapingReceiverApis.has(callee)) {
+        const calleeRoot = rootIdentifier(node.callee);
+        const reflectiveMethod = ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys'];
+        const copiedReflectCall = calleeRoot && reflectiveAliases.has(bindings.get(calleeRoot)) &&
+          reflectiveMethod.includes(staticMemberProperty(node.callee));
+        if (!localFunction && !nonEscapingReceiverApis.has(callee) && !copiedReflectCall) {
           for (const argument of node.arguments || []) {
             if (argument.type === 'Identifier') markEscapedOwner(argument);
           }
