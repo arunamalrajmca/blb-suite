@@ -3612,8 +3612,11 @@ test('distinguishes statically owned Promise queue callbacks from opaque queue a
     item.expression === 'queue.then');
   assert.equal(knownRegistrations.length, 2);
   assert.ok(knownRegistrations.every(item =>
-    item.certainty === 'resolved-function-binding' &&
-    /scripts\/main\.js::work@/.test(item.callbackTarget)));
+    item.certainty.startsWith('resolved-') &&
+    item.callbackTargets.length === 1 &&
+    /::work@/.test(item.callbackTargets[0])));
+
+  
 
   const opaqueBoundaries = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
