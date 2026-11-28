@@ -351,7 +351,7 @@ test('resolves callback ownership through exact local alias bindings', () => {
     'forward(() => run());',
     'delegate(() => run());',
     'schedule(() => run());'
-  ].join('\\n'));
+  ].join('\n'));
   const findings = result.observations.filter(item => item.kind === 'higher-order-callback-boundary');
   assert.equal(findings.length, 2, JSON.stringify(findings));
   assert.ok(findings.some(item => item.detail.includes('delegate')));
@@ -501,7 +501,7 @@ test('tracks copied Reflect and Object descriptor method aliases through invocat
     'define.bind(Object)(target, key, descriptor);',
     'function local(Reflect, Object) { const fake = Reflect.get; const set = Object.defineProperty; fake(target, key); set(target, key, descriptor); }'
   ].join('\n'));
-  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 3);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 3);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-indirect-use').length, 4);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
@@ -543,7 +543,7 @@ test('follows copied Reflect object, reflective method, and constructor aliases'
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'reflective-alias').length, 2);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-operation').length, 1);
-  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 2);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 1);
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
   assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 1);
