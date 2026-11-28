@@ -284,6 +284,13 @@ function discover(root) {
     // Resolve simple for-of loader loops when their iterable is a statically
     // declared literal filename array. Restrict propagation to a uniquely
     // declared loop variable so shadowed bindings remain conservative.
+    const scriptElementBindings = new Set();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
+          node.init?.type !== 'CallExpression' || expressionPath(node.init.callee) !== 'document.createElement' ||
+          literal(node.init.arguments[0])?.toLowerCase() !== 'script') return;
+      scriptElementBindings.add(node.id.name);
+    });
     const declarationCounts = new Map();
     visit(ast, node => {
       const identifiers = [];
@@ -436,6 +443,43 @@ function discover(root) {
       }
     }
     visit(ast, (node, parent) => {
+      if (node.type === 'CallExpression') {
+        const callee = node.callee.type === 'Identifier' ? node.callee.name : expressionPath(node.callee);
+        if (callee === 'eval') {
+          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'eval-source-execution', certainty: 'runtime-generated-source' });
+        }
+        if (callee === 'Function' || callee.endsWith('.constructor') && node.callee.type === 'MemberExpression') {
+          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'function-constructor-source', certainty: 'runtime-generated-source' });
+        }
+        if (['setTimeout', 'setInterval'].includes(callee) &&
+            (literal(node.arguments[0]) !== null ||
+             node.arguments[0]?.type === 'TemplateLiteral' && node.arguments[0].expressions.length === 0)) {
+          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'string-timer-source-execution', certainty: 'runtime-generated-source' });
+        }
+        if (callee === 'chrome.scripting.executeScript' || callee === 'browser.scripting.executeScript') {
+          const options = [...node.arguments].reverse().find(argument => argument.type === 'ObjectExpression');
+          const func = property(options, 'func');
+          const code = property(options, 'code');
+          if (func && ['FunctionExpression', 'ArrowFunctionExpression'].includes(func.type)) {
+            dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'executeScript.function-source', certainty: 'runtime-injected-function-source' });
+          }
+          if (literal(code) !== null) {
+            dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'executeScript.code-source', certainty: 'runtime-generated-source' });
+          }
+        }
+        if (node.callee.type === 'MemberExpression' && node.callee.property.name === 'appendChild' &&
+            node.arguments[0]?.type === 'Identifier' && scriptElementBindings.has(node.arguments[0].name)) {
+          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'dom-script-node-insertion', certainty: 'runtime-injected-script-node' });
+        }
+      }
+      if (node.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'Function') {
+        dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'function-constructor-source', certainty: 'runtime-generated-source' });
+      }
+      if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' &&
+          node.left.object.type === 'Identifier' && scriptElementBindings.has(node.left.object.name) &&
+          ['text', 'textContent', 'innerHTML'].includes(node.left.computed ? literal(node.left.property) : node.left.property.name)) {
+        dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'dom-script-text-source', certainty: 'runtime-generated-source' });
+      }
       if (node.type === 'ImportDeclaration' || node.type === 'ExportAllDeclaration' ||
           (node.type === 'ExportNamedDeclaration' && node.source)) {
         const request = node.source.value;
