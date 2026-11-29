@@ -37,12 +37,6 @@ test('accounts for manifest worker, content scripts, HTML scripts, and static wo
     f.write('extension/popup.html', '<script src="popup.js"></script>');
     f.write('extension/popup.js', 'window.popupReady = true;');
 
-    f.write('extension/shadowed-url-loader.js', [
-      "function loadWithShadowedUrl(URL) {",
-      "  const shadowedUrl = new URL('./shadowed-url.js', import.meta.url);",
-      "  import(shadowedUrl);",
-      "}"
-    ].join('\\n'));
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
     for (const file of [
@@ -334,10 +328,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(destructuredUrl);",
       "const shadowableUrl = new URL('./shadowed-binding.js', import.meta.url);",
       "function loadShadowedBinding(shadowableUrl) { import(shadowableUrl); }",
-      "function loadWithShadowedUrl(URL) {"
-      "  const shadowedUrl = new URL('./shadowed-url.js', import.meta.url);",
-      "  import(shadowedUrl);",
-      "}",
+
       "let reassignedSpecifier = './stale.js';",
       "reassignedSpecifier = getModuleName();",
       "import(reassignedSpecifier);",
@@ -346,6 +337,12 @@ test('follows literal and immutable string-alias dynamic imports while retaining
     for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
+    f.write('extension/shadowed-url-loader.js', [
+      "function loadWithShadowedUrl(URL) {",
+      "  const shadowedUrl = new URL('./shadowed-url.js', import.meta.url);",
+      "  import(shadowedUrl);",
+      "}"
+    ].join('\\n'));
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
     for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js']) {
