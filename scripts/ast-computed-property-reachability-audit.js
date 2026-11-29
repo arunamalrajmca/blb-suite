@@ -740,6 +740,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
     if (!changed) break;
   }
 
+  // Re-run destructuring after statically exported object definitions are paired.
+  // Opaque imports and cyclic alias-return paths remain uncertain.
+  for (const record of records.values()) {
+    const context = {
+      env: record.env, bindings: record.bindings, invalidatedBindings: record.invalidatedBindings,
+      owners: record.owners, aliases: record.aliases, arrays: record.arrays, storageMaps: record.storageMaps
+    };
+    visit(record.ast, node => {
+      let pattern = null, source = null;
+      if (node.type === 'VariableDeclarator' && node.id.type !== 'Identifier' &&
+          node.init?.type === 'Identifier') {
+        pattern = node.id;
+        source = node.init;
+      } else if (node.type === 'AssignmentExpression' && node.operator === '=' &&
+          node.left.type !== 'Identifier' && node.right?.type === 'Identifier') {
+        pattern = node.left;
+        source = node.right;
+      }
+      if (!pattern || !source) return;
+      const sourceKey = record.bindings.get(source);
+      const definition = sourceKey ? record.definitions.get(sourceKey) : null;
+      if (definition?.type === 'ObjectExpression') bindDestructuredPattern(pattern, definition, context);
+    });
+  }
+
   // Carry receiver ownership and finite/unknown key arguments through
   // statically imported exported functions. An unknown call argument
   // invalidates a previously finite parameter key rather than preserving stale
