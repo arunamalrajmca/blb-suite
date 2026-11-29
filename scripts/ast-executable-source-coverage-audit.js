@@ -966,7 +966,52 @@ function discover(root) {
         if (target && !visited.has(target)) queue.push(target);
       }
     }
+    const globalObjectRootForExpression = expression => {
+      if (expression?.type !== 'Identifier') return null;
+      const rootName = globalObjectAliases.get(expression.name);
+      if (!rootName || declarationCounts.has(rootName)) return null;
+      if (['globalThis', 'window', 'self'].includes(expression.name)) return rootName;
+      return declarationCounts.get(expression.name) === 1 ? rootName : null;
+    };
     visit(ast, (node, parent) => {
+      if (node.type === 'NewExpression' && node.callee.type === 'Identifier' &&
+          node.callee.name === 'Proxy' && !declarationCounts.has('Proxy')) {
+        const rootName = globalObjectRootForExpression(node.arguments[0]);
+        if (rootName) dynamicSites.push({
+          file: normalize(root, file), line: node.loc.start.line, api: 'global-object-proxy',
+          target: rootName, certainty: 'global-loader-property-access-may-be-trapped'
+        });
+      }
+      if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression') {
+        const rootName = globalObjectRootForExpression(node.left.object);
+        const key = node.left.computed ? literal(node.left.property) :
+          node.left.property.type === 'Identifier' ? node.left.property.name : null;
+        if (rootName && (key === 'importScripts' || key === null)) dynamicSites.push({
+          file: normalize(root, file), line: node.loc.start.line, api: 'global-loader-property-assignment',
+          target: rootName + (key ? '.' + key : '.[dynamic]'),
+          certainty: key === 'importScripts' ? 'global-loader-property-reassigned' : 'dynamic-global-property-reassignment'
+        });
+      }
+      if (node.type === 'CallExpression') {
+        const apiPath = expressionPath(node.callee);
+        const isObjectMutation = ['Object.defineProperty', 'Object.defineProperties',
+          'Object.assign', 'Object.setPrototypeOf'].includes(apiPath) && !declarationCounts.has('Object');
+        const isReflectMutation = ['Reflect.defineProperty', 'Reflect.set',
+          'Reflect.setPrototypeOf'].includes(apiPath) && !declarationCounts.has('Reflect');
+        if (isObjectMutation || isReflectMutation) {
+          const rootName = globalObjectRootForExpression(node.arguments[0]);
+          if (rootName) {
+            const key = ['Object.defineProperty', 'Reflect.defineProperty', 'Reflect.set'].includes(apiPath)
+              ? literal(node.arguments[1]) : null;
+            dynamicSites.push({
+              file: normalize(root, file), line: node.loc.start.line, api: 'global-loader-property-mutation',
+              target: rootName + (key ? '.' + key : key === null ? '.[dynamic-or-bulk]' : ''),
+              certainty: key === 'importScripts' ? 'global-loader-property-may-be-mutated' :
+                'global-object-property-or-prototype-may-be-mutated'
+            });
+          }
+        }
+      }
       if (node.type === 'CallExpression') {
         const callee = node.callee.type === 'Identifier' ? node.callee.name : expressionPath(node.callee);
         const generatedAliasKind = node.callee.type === 'Identifier'
