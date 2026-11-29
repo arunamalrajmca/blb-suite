@@ -11,6 +11,11 @@ const SKIP = new Set(['.git', 'node_modules', 'coverage', 'test-results', 'playw
 const EXT = new Set(['.js', '.cjs', '.mjs']);
 // Standard global APIs with specified callback execution semantics.
 const KNOWN_GLOBAL_CALLBACK_APIS = new Set(['setTimeout', 'setInterval', 'queueMicrotask', 'requestAnimationFrame', 'requestIdleCallback']);
+const EXTERNAL_INVOCATION_METHODS = new Set([
+  'invoke', 'dispatch', 'execute', 'run', 'trigger', 'emit',
+  'forward', 'handle', 'call', 'apply', 'next', 'complete',
+  'resolve', 'reject', 'then', 'catch', 'finally'
+]);
 function walk(root) {
   const files = [];
   const rootDirectory = fs.realpathSync(root);
@@ -1268,12 +1273,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         // Generic host-supplied invocation methods may call, return, or forward
         // callback values under contracts that cannot be inferred statically.
         // Preserve these as uncertainty, including dynamically selected methods.
-        const externalInvocationMethods = new Set([
-          'invoke', 'dispatch', 'execute', 'run', 'trigger', 'emit',
-          'forward', 'handle', 'call', 'apply', 'next', 'complete',
-          'resolve', 'reject'
-        ]);
-        const externalInvocationMethod = method && externalInvocationMethods.has(method) &&
+        const externalInvocationMethod = method && EXTERNAL_INVOCATION_METHODS.has(method) &&
           !knownCDPSessionEventListener && !knownPlaywrightEventListener &&
           !knownNodeEventListener && !knownMutationObserverObserve;
         const unresolvedComputedInvocation = node.callee.computed &&
