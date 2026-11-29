@@ -662,7 +662,7 @@ test('invalidates destructured object-rest receiver ownership after an unknown e
 });
 
 
-test('keeps imported-object destructuring assignments uncertain when property ownership is not paired', () => {
+test('resolves imported-object destructuring assignments when property identity is statically paired', () => {
   const result = run({
     'lib/registry.js': [
       'export const registry = { service: { open() {}, close() {} } };'
@@ -676,9 +676,9 @@ test('keeps imported-object destructuring assignments uncertain when property ow
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
-  assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
-  assert.equal(result.observations[0].candidateCount, 0,
-    'imported property-value ownership must not be guessed');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open'],
+    'only statically paired imported property values should contribute receiver candidates');
 });
 
 
