@@ -308,7 +308,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "const importPrefix = './composed-';",
       "const importSuffix = 'concat.js';",
       "import(importPrefix + importSuffix);",
-      "import(`${importPrefix}${importSuffix.replace}`);",
+      "import(`${importPrefix}${importSuffix}`);",
       "const conditionalSpecifier = flag ? './same-conditional.js' : './same-conditional.js';",
       "import(conditionalSpecifier);",
       "import(flag ? './conditional-a.js' : './conditional-b.js');",
