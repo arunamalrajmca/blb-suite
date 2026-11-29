@@ -439,10 +439,18 @@ test('censuses Blob source and object-URL worker injection', () => {
     f.write('extension/background.js', [
       "const sourceBlob = new Blob(['self.blobWorker = true'], { type: 'text/javascript' });",
       "const workerUrl = URL.createObjectURL(sourceBlob);",
-      "new Worker(workerUrl);",
+      "const workerUrlAlias = workerUrl; new Worker(workerUrl); new Worker(workerUrlAlias);",
       "URL.createObjectURL(new Blob([generatedSource]));",
       "const BlobFactory = Blob; const makeObjectURL = URL.createObjectURL;",
-      "makeObjectURL(new BlobFactory(['alias source']));"
+      "const makeObjectURLAgain = makeObjectURL;",
+      "makeObjectURL(new BlobFactory(['alias source']));",
+      "new Worker(makeObjectURLAgain(new BlobFactory(['direct alias worker'])));",
+      "const GlobalBlob = globalThis.Blob; const makeGlobalURL = window.URL.createObjectURL;",
+      "const globalBlob = new GlobalBlob(['global-object alias source']);",
+      "const globalWorkerUrl = makeGlobalURL(globalBlob); new Worker(globalWorkerUrl);",
+      "globalThis.URL.createObjectURL(new globalThis.Blob(['direct global source']));",
+      "const constructBlob = Reflect.construct; constructBlob(Blob, [['reflect construct source']]);",
+      "const applyURL = Reflect.apply; applyURL(URL.createObjectURL, URL, [new Blob(['reflect apply source'])]);"
     ].join('\n'));
     const result = discover(f.root);
     const apis = result.dynamicSites.map(item => item.api);
@@ -452,6 +460,71 @@ test('censuses Blob source and object-URL worker injection', () => {
       item.certainty === 'statically-known-blob-source'));
     assert.ok(result.dynamicSites.some(item => item.api === 'blob-object-url' &&
       item.certainty === 'object-url-source-provenance-uncertain'));
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-for-inline-blob-source').length, 5,
+      'direct and aliased createObjectURL calls with Blob constructors should both be identified');
+    assert.equal(result.dynamicSites.filter(item => item.api === 'Worker' &&
+      item.certainty === 'worker-source-from-blob-object-url').length, 4,
+      'workers using stored aliases and direct object-URL expressions should retain source provenance');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('does not classify shadowed Blob and URL names as global source-generation APIs', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'function local(Blob, URL, globalThis, Reflect) {',
+      "  const payload = new Blob(['local data']);",
+      "  Reflect.construct(Blob, [['shadowed reflect']]);",
+      "  Reflect.apply(URL.createObjectURL, URL, [new Blob(['shadowed reflect url'])]);",
+      '  URL.createObjectURL(payload);',
+      "  new globalThis.Blob(['shadowed global object']);",
+      "  globalThis.URL.createObjectURL(new globalThis.Blob(['shadowed URL']));",
+      '  const BlobFactory = Blob;',
+      '  const makeObjectURL = URL.createObjectURL;',
+      "  new BlobFactory(['also local']);",
+      '  makeObjectURL(payload);',
+      '}'
+    ].join('\\n'));
+    const result = discover(f.root);
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-generated-source').length, 0);
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url').length, 0);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('resolves literal worker scripts and identifies data-URL generated source', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "new Worker('./worker.js');",
+      "const WorkerFactory = Worker; new WorkerFactory('./worker-alias.js');",
+      "let StaleWorker = Worker; StaleWorker = unknownWorker; new StaleWorker('./worker-stale.js');",
+      "new SharedWorker('data:text/javascript,globalThis.workerData = true');"
+    ].join('\\n'));
+    f.write('extension/worker.js', 'self.workerLoaded = true;');
+    f.write('extension/worker-alias.js', 'self.aliasWorkerLoaded = true;');
+    f.write('extension/worker-stale.js', 'self.staleWorkerLoaded = true;');
+    const result = discover(f.root);
+    const worker = result.entries.find(item => item.file === 'extension/worker.js');
+    const aliasWorker = result.entries.find(item => item.file === 'extension/worker-alias.js');
+    assert.equal(worker.classification, 'statically-rooted-or-imported');
+    assert.equal(aliasWorker.classification, 'statically-rooted-or-imported');
+    assert.notEqual(result.entries.find(item => item.file === 'extension/worker-stale.js').classification,
+      'statically-rooted-or-imported', 'unknown reassignment must invalidate the constructor alias');
+    assert.ok(result.dynamicSites.some(item => item.api === 'SharedWorker' &&
+      item.certainty === 'worker-data-url-generated-source'));
   } finally {
     f.cleanup();
   }

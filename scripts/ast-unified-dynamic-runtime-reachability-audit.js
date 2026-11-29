@@ -2454,6 +2454,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
           callbackRecord(callback, pathName || method, node.loc.start.line,
             pathName || sourceText.slice(callee.start, callee.end).slice(0, 160));
         }
+        const hasSpreadCallbackArgument = node.arguments.some(argument => argument?.type === 'SpreadElement');
+        const spreadCallbackContract = isObserver || isPromiseExecutor || isNativeTaskScheduler ||
+          isNativeNodeScheduler || method === 'then' || callbackApis.has(method) ||
+          isExtensionApi && !isExtensionApiRemoval;
+        if (hasSpreadCallbackArgument && spreadCallbackContract) {
+          const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
+          const certainty = 'unresolved-spread-callback-owner';
+          sites.push({ file: rel(root, file), line: node.loc.start.line,
+            kind: 'external-callback-registration', expression,
+            callback: '[spread callback argument]', callbackTarget: null, callbackTargets: [],
+            certainty, resolved: null, affectedRoots: [] });
+          uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
+            kind: 'unresolved-external-callback-owner', certainty, expression,
+            registrationApi: pathName || method, affectedRoots: [] });
+        }
       }
       // DOM-style and browser event property assignments are callback roots too.
       if (node.type === 'AssignmentExpression' && node.operator === '=' &&

@@ -3633,3 +3633,28 @@ test('distinguishes statically owned Promise queue callbacks from opaque queue a
   assert.ok(unresolved.some(item => item.expression === 'queue.then'));
   assert.ok(unresolved.some(item => item.expression === 'gate.catch'));
 });
+
+
+test('preserves unresolved callback owners across opaque thenable and extension-API rest/spread forwarding', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const gate = Promise.resolve();',
+      'const opaqueThenable = { then: (...handlers) => gate.then(...handlers) };',
+      'function forwardThenable(...handlers) { opaqueThenable.then(...handlers); }',
+      'function registerMessage(...handlers) { chrome.runtime.onMessage.addListener(...handlers); }',
+      'function work() { return true; }',
+      'forwardThenable(work);',
+      'registerMessage(work);'
+    ].join('\\n')
+  });
+  const spreadRegistrations = result.dynamicSites.filter(item =>
+    item.certainty === 'unresolved-spread-callback-owner');
+  assert.ok(spreadRegistrations.some(item => item.expression === 'opaqueThenable.then'),
+    JSON.stringify(spreadRegistrations));
+  assert.ok(spreadRegistrations.some(item => item.expression === 'chrome.runtime.onMessage.addListener'),
+    JSON.stringify(spreadRegistrations));
+  assert.ok(result.uncertainty.some(item => item.kind === 'unresolved-external-callback-owner' &&
+    item.certainty === 'unresolved-spread-callback-owner' && item.expression === 'opaqueThenable.then'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});

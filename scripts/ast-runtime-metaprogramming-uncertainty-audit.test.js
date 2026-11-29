@@ -173,9 +173,20 @@ test('does not classify Playwright test declaration callbacks as unknown higher-
   const file = path.join(root, 'tests', 'browser', 'omnibox-dictionary-routing.spec.js');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   try {
-    fs.writeFileSync(file, "const { test } = require('./fixtures'); test('routes', async () => {});");
+    fs.writeFileSync(file, [
+      "const { test, expect } = require('./fixtures');",
+      "",
+      "test('the registered omnibox handler routes a single-word dict prefix to Webster', async ({",
+      "  page, extensionWorker",
+      "}) => {",
+      "  await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});",
+      "  expect(await extensionWorker.evaluate(() => chrome.omnibox.onInputEntered.hasListeners())).toBe(true);",
+      "});"
+    ].join('\\n'));
     const result = analyze(root);
-    assert.equal(result.observations.filter(item => item.kind === 'higher-order-callback-boundary').length, 0);
+    const boundaries = result.observations.filter(item => item.kind === 'higher-order-callback-boundary');
+    assert.equal(boundaries.length, 0, JSON.stringify(boundaries));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

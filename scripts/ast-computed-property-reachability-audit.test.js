@@ -459,3 +459,76 @@ test('continues to recognize unshadowed built-in array producers', () => {
   assert.equal(result.observations.length, 3);
   assert.ok(result.observations.every(item => item.receiverKind === 'array-like'));
 });
+
+
+test('tracks copied Reflect method aliases and indirect call/apply receiver-key arguments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const read = Reflect.get; const readAlias = read;',
+      'const write = Reflect.set; const has = Reflect.has;',
+      'const remove = Reflect.deleteProperty;',
+      'const descriptor = Reflect.getOwnPropertyDescriptor;',
+      'const key = readRuntimeKey();',
+      'read(service, key);',
+      'readAlias.call(null, service, key);',
+      'readAlias.apply(null, [service, key]);',
+      'write(service, key, 1);',
+      'has(service, key);',
+      'remove(service, key);',
+      'descriptor(service, key);'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 7, JSON.stringify(result.observations));
+  assert.deepEqual(result.observations.map(item => item.role), [
+    'reflective-read', 'reflective-read', 'reflective-read', 'reflective-write',
+    'reflective-has', 'reflective-delete', 'reflective-descriptor-read'
+  ]);
+  for (const observation of result.observations) {
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+    assert.equal(observation.receiverEscaped, false);
+  }
+});
+
+
+test('retains computed Reflect method uncertainty with receiver ownership and dynamic key provenance', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const reflection = Reflect;',
+      'const method = readReflectMethod();',
+      'const key = readPropertyKey();',
+      'reflection[method](service, key);'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  const observation = result.observations[0];
+  assert.equal(observation.role, 'reflective-dynamic-method');
+  assert.equal(observation.receiverEscaped, false);
+  assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  assert.deepEqual(observation.keyValues, []);
+  assert.equal(observation.status, 'receiver-properties-known-reflective-method-unknown');
+});
+
+
+test('tracks Reflect.get values used directly as call and construct targets', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'Reflect.get(service, key)();',
+      'new (Reflect.get(service, key))();'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  assert.deepEqual(result.observations.map(item => item.role), [
+    'reflective-call-result', 'reflective-construct-result'
+  ]);
+  for (const observation of result.observations) {
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+    assert.equal(observation.receiverEscaped, false);
+  }
+});
