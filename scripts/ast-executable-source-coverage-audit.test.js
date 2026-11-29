@@ -1140,7 +1140,7 @@ test('traces bound global-object importScripts aliases with a proven global rece
       "loadScripts('bound-global.js');",
       'const loadSelfScripts = self.importScripts.bind(self);',
       "loadSelfScripts('bound-self.js');"
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['bound-global.js', 'bound-self.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
@@ -1172,7 +1172,7 @@ test('traces literal targets passed through global-object importScripts call and
       "Reflect.apply(globalThis.importScripts, globalThis, ['reflect-apply-target.js']);",
       'const applyLoader = Reflect.apply;',
       "applyLoader(self.importScripts, self, ['reflect-alias-target.js']);"
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['call-target.js', 'apply-target.js', 'reflect-apply-target.js', 'reflect-alias-target.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
@@ -1202,7 +1202,7 @@ test('retains uncertainty when a proven loader alias is reassigned before reflec
       'let loadScripts = globalThis.importScripts;',
       'loadScripts = chooseLoader();',
       "loadScripts.call(self, 'unknown-target.js');"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/unknown-target.js', 'self.loaded = true;');
 
     const result = discover(f.root);
@@ -1229,7 +1229,7 @@ test('traces computed-literal global importScripts paths and aliases', () => {
       "loadScripts('computed-alias.js');",
       "const boundScripts = self['importScripts']['bind'](self);",
       "boundScripts('computed-bound.js');"
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['computed-direct.js', 'computed-alias.js', 'computed-bound.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
@@ -1256,7 +1256,7 @@ test('traces loader filenames destructured from a static array', () => {
     f.write('extension/background.js', [
       "const [firstFile, secondFile, ...remainingFiles] = ['destructured-a.js', 'destructured-b.js', 'destructured-c.js'];",
       'importScripts(firstFile, secondFile, ...remainingFiles);'
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['destructured-a.js', 'destructured-b.js', 'destructured-c.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
@@ -1285,13 +1285,13 @@ test('traces importScripts extracted through object destructuring from a global 
     f.write('extension/background.js', [
       'const { importScripts: loadScripts } = globalThis;',
       "loadScripts('object-destructured.js', 'shadow-object.js');"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/object-destructured.js', 'self.loaded = true;');
     f.write('extension/shadow-object.js', [
       'const globalThis = { importScripts() {} };',
       'const { importScripts: fakeLoad } = globalThis;',
       "fakeLoad('not-a-loader-root.js');"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/not-a-loader-root.js', 'self.loaded = true;');
 
     const result = discover(f.root);
@@ -1320,7 +1320,7 @@ test('traces statically known Set iterables used as loader filename sources', ()
       'importScripts(setFirst, ...setRest);',
       "const arrayFromSet = Array.from(new Set(['array-from-a.js', 'array-from-b.js']));",
       'importScripts(...arrayFromSet);'
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['set-a.js', 'set-b.js', 'set-inline.js',
       'set-destructured-a.js', 'set-destructured-b.js', 'array-from-a.js', 'array-from-b.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
@@ -1350,7 +1350,7 @@ test('retains uncertainty for reassigned loader aliases passed to Reflect.apply'
       'let loader = globalThis.importScripts;',
       'loader = chooseLoader();',
       "Reflect.apply(loader, self, ['unknown-reflect-target.js']);"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/unknown-reflect-target.js', 'self.loaded = true;');
 
     const result = discover(f.root);
@@ -1375,7 +1375,7 @@ test('does not treat a shadowed Reflect.apply as a native reflective loader', ()
       'const Reflect = { apply() {} };',
       'const applyAlias = Reflect.apply;',
       "applyAlias(globalThis.importScripts, self, ['not-reflect-loader.js']);"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/not-reflect-loader.js', 'self.loaded = true;');
 
     const result = discover(f.root);
