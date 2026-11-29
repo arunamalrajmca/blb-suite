@@ -383,17 +383,17 @@ test('traces dynamic imports from directly exported and imported string constant
       "const exportedSpecifier = './cross-module-export.js';",
       "const aliasedSpecifier = './cross-module-alias.js';",
       'export { exportedSpecifier, aliasedSpecifier as renamedSpecifier };'
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/barrel.js', [
       "export { exportedSpecifier as relayedSpecifier } from './specifiers.js';"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/background.js', [
       "import { exportedSpecifier as importedSpecifier, renamedSpecifier } from './specifiers.js';",
       'import(importedSpecifier);',
       'import(renamedSpecifier);',
       "import { relayedSpecifier } from './barrel.js';",
       'import(relayedSpecifier);'
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['cross-module-export.js', 'cross-module-alias.js', 'cross-module-reexport.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
