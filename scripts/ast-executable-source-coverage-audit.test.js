@@ -372,7 +372,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
   } finally { f.cleanup(); }
 });
 
-test('traces dynamic imports from directly exported and imported string constants while retaining re-export uncertainty', () => {
+test('traces dynamic imports from directly exported and imported string constants through named re-exports', () => {
   const f = fixture();
   try {
     f.write('extension/manifest.json', JSON.stringify({
@@ -405,8 +405,8 @@ test('traces dynamic imports from directly exported and imported string constant
       assert.ok(byFile.get('extension/' + name).roots.some(root => root.kind === 'static-dynamic-import'), name);
     }
     assert.equal(byFile.get('extension/cross-module-reexport.js').classification, 'unaccounted-for');
-    assert.ok(result.dynamicSites.some(item => item.file === 'extension/background.js' &&
-      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target' && item.target === null),
+    assert.ok(!result.dynamicSites.some(item => item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target'),
     JSON.stringify(result.dynamicSites));
   } finally {
     f.cleanup();
