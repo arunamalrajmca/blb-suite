@@ -295,9 +295,11 @@ function discover(root) {
       const targetPath = target?.type === 'MemberExpression' ? expressionPath(target) : '';
       const globalObjectImportScripts = ['globalThis.importScripts', 'window.importScripts', 'self.importScripts']
         .includes(targetPath) && isUnshadowedGlobalLoaderApi(targetPath);
+      const isGlobalObjectImportScripts = ['globalThis.importScripts', 'window.importScripts', 'self.importScripts']
+        .includes(targetPath) && isUnshadowedGlobalLoaderApi(targetPath);
       const isImportScripts = target?.type === 'Identifier' &&
         (target.name === 'importScripts' || loaderAliases.get(target.name) === 'importScripts') ||
-        globalObjectImportScripts;
+        isGlobalObjectImportScripts;
       if (!isImportScripts) return null;
       const receiver = expression.arguments[0];
       const receiverRoot = receiver?.type === 'Identifier' ?
@@ -492,7 +494,7 @@ function discover(root) {
           }
         }
       if (node.type === 'VariableDeclarator' && node.id.type === 'ArrayPattern') {
-        const values = staticArray(node.init);
+        const values = staticIterableValues(node.init);
         if (values) {
           node.id.elements.forEach((element, index) => {
             if (element?.type === 'Identifier' && declarationCounts.get(element.name) === 1 &&
