@@ -1296,7 +1296,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (method && !knownCDPSessionEventListener && !knownPlaywrightEventListener && !knownNodeEventListener && !knownMutationObserverObserve &&
             /^(?:on|once|subscribe|register|use|tap|pipe|watch|observe|intercept|provide|configure|setHandler|addHook)$/.test(method)) {
           for (const [index, arg] of node.arguments.entries()) {
-            if (['FunctionExpression', 'ArrowFunctionExpression', 'Identifier', 'MemberExpression', 'SpreadElement'].includes(arg.type)) {
+            if ((['FunctionExpression', 'ArrowFunctionExpression', 'Identifier', 'MemberExpression'].includes(arg.type) || arg.type === 'SpreadElement' && arg.argument?.type === 'Identifier')) {
               add(file, arg, 'callback-contract', method + ' argument[' + index + '] has a callback-like or spread-forwarded position; framework/runtime contract may be external');
             }
           }
@@ -1323,7 +1323,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             (typeof node.callee.property.value === 'string' || typeof node.callee.property.value === 'number'));
         if (externalInvocationMethod || unresolvedComputedInvocation) {
           for (const [index, arg] of node.arguments.entries()) {
-            if (['FunctionExpression', 'ArrowFunctionExpression', 'Identifier', 'MemberExpression', 'SpreadElement'].includes(arg.type)) {
+            if ((['FunctionExpression', 'ArrowFunctionExpression', 'Identifier', 'MemberExpression'].includes(arg.type) || arg.type === 'SpreadElement' && arg.argument?.type === 'Identifier')) {
               add(file, arg, 'callback-contract',
                 (method || '[computed method]') + ' argument[' + index +
                 '] crosses an external or dynamically selected invocation boundary; callback ownership/forwarding is unresolved');
@@ -1338,7 +1338,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node.callee.type === 'Identifier' && !['require', 'import', 'test'].includes(node.callee.name) &&
             !knownPlaywrightTestDeclaration && !knownGlobalCallbackAPI) {
           for (const [index, arg] of node.arguments.entries()) {
-            if ((['FunctionExpression', 'ArrowFunctionExpression'].includes(arg.type) || arg.type === 'SpreadElement') &&
+            if ((['FunctionExpression', 'ArrowFunctionExpression'].includes(arg.type) || arg.type === 'SpreadElement' && arg.argument?.type === 'Identifier') &&
                 !hasKnownLocalCallbackContract(node.callee, index)) {
               add(file, arg, 'higher-order-callback-boundary',
                 (arg.type === 'SpreadElement' ? 'spread callback values passed to ' : 'callback passed to ') +
