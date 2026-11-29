@@ -1083,6 +1083,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (!targetBinding || !owners.has(canonicalOwner(targetBinding))) markEscapedOwner(node.right);
       }
     });
+    const parentByNode = new Map();
+    visit(ast, (node, parent) => { if (parent) parentByNode.set(node, parent); });
     visit(ast, (node, parent) => {
       if (node.type === 'CallExpression' &&
           (node.callee?.type === 'MemberExpression' || node.callee?.type === 'Identifier')) {
@@ -1246,8 +1248,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
       if (node.type !== 'MemberExpression' || !node.computed) return;
-      if (parent?.type === 'CallExpression') {
-        const targetCallee = parent.callee;
+      const targetCall = parent?.type === 'CallExpression' ? parent :
+        parent?.type === 'ArrayExpression' && parentByNode.get(parent)?.type === 'CallExpression'
+          ? parentByNode.get(parent) : null;
+      if (targetCall) {
+        const targetCallee = targetCall.callee;
         const targetMethod = targetCallee.type === 'MemberExpression' ? staticMemberProperty(targetCallee)
           : reflectiveMethodAliases.get(bindings.get(targetCallee));
         const aliasMethod = targetCallee.type === 'MemberExpression' && targetCallee.object?.type === 'Identifier'
@@ -1257,9 +1262,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           reflectiveAliases.has(bindings.get(targetRoot)) ||
           targetCallee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(targetCallee)) ||
           aliasMethod && ['call', 'apply'].includes(targetMethod);
-        const targetArgument = aliasMethod && targetMethod === 'call' ? parent.arguments[1] :
-          aliasMethod && targetMethod === 'apply' && parent.arguments[1]?.type === 'ArrayExpression'
-            ? parent.arguments[1].elements[0] : parent.arguments[0];
+        const targetArgument = aliasMethod && targetMethod === 'call' ? targetCall.arguments[1] :
+          aliasMethod && targetMethod === 'apply' && targetCall.arguments[1]?.type === 'ArrayExpression'
+            ? targetCall.arguments[1].elements[0] : targetCall.arguments[0];
         const invokedTargetMethod = aliasMethod && ['call', 'apply'].includes(targetMethod)
           ? aliasMethod : targetMethod;
         if (targetArgument === node && targetNamespace && ['apply', 'construct'].includes(invokedTargetMethod)) return;
