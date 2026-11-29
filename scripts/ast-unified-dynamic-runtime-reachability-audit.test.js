@@ -3633,3 +3633,190 @@ test('distinguishes statically owned Promise queue callbacks from opaque queue a
   assert.ok(unresolved.some(item => item.expression === 'queue.then'));
   assert.ok(unresolved.some(item => item.expression === 'gate.catch'));
 });
+
+
+test('preserves unresolved callback owners across opaque thenable and extension-API rest/spread forwarding', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const gate = Promise.resolve();',
+      'const opaqueThenable = { then: (...handlers) => gate.then(...handlers) };',
+      'function forwardThenable(...handlers) { opaqueThenable.then(...handlers); }',
+      'function registerMessage(...handlers) { chrome.runtime.onMessage.addListener(...handlers); }',
+      'function work() { return true; }',
+      'forwardThenable(work);',
+      'registerMessage(work);'
+    ].join('\n')
+  });
+  const spreadRegistrations = result.dynamicSites.filter(item =>
+    item.certainty === 'unresolved-spread-callback-owner');
+  assert.ok(spreadRegistrations.some(item => item.expression === 'opaqueThenable.then'),
+    JSON.stringify(spreadRegistrations));
+  assert.ok(spreadRegistrations.some(item => item.expression === 'chrome.runtime.onMessage.addListener'),
+    JSON.stringify(spreadRegistrations));
+  assert.ok(result.uncertainty.some(item => item.kind === 'unresolved-external-callback-owner' &&
+    item.certainty === 'unresolved-spread-callback-owner' && item.expression === 'opaqueThenable.then'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('traces extension callback owners through direct and aliased Reflect.apply call/apply paths', () => {
+  const result = run({
+    'scripts/main.js': [
+      'function onMessage(message) { return true; }',
+      'function onQuery(result) { return result; }',
+      'Reflect.apply(chrome.runtime.onMessage.addListener, null, [onMessage]);',
+      'const apply = Reflect.apply;',
+      'apply(chrome.runtime.onMessage.addListener, null, [onMessage]);',
+      'apply.call(Reflect, chrome.runtime.onMessage.addListener, null, [onMessage]);',
+      'apply.apply(Reflect, [chrome.runtime.onMessage.addListener, null, [onMessage]]);',
+      'Reflect.apply(chrome.tabs.query, null, [{}, onQuery]);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' &&
+    ['chrome.runtime.onMessage.addListener', 'chrome.tabs.query'].includes(item.expression));
+  assert.ok(registrations.filter(item => item.expression === 'chrome.runtime.onMessage.addListener').length >= 4,
+    JSON.stringify(registrations));
+  assert.ok(registrations.some(item => item.expression === 'chrome.tabs.query'),
+    JSON.stringify(registrations));
+  assert.ok(registrations.some(item => item.callbackTarget), JSON.stringify(registrations));
+});
+
+
+test('resolves bound callback owners passed through extension callback APIs', () => {
+  const result = run({
+    'scripts/main.js': [
+      'function onQuery(result) { return result; }',
+      'chrome.tabs.query({}, onQuery.bind(null));',
+      'const boundQueryAlias = onQuery.bind(null);',
+      'chrome.tabs.query({}, boundQueryAlias);',
+      'chrome.runtime.onMessage.addListener(onMessage.bind(null));',
+      'function onMessage(message, sender, sendResponse) { sendResponse(true); }'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' &&
+    ['chrome.tabs.query', 'chrome.runtime.onMessage.addListener'].includes(item.expression));
+  assert.equal(registrations.length, 2, JSON.stringify(registrations));
+  assert.ok(registrations.every(item => item.callbackTarget || item.callbackTargets.length),
+    JSON.stringify(registrations));
+});
+
+
+test('retains callback-owner uncertainty across multi-layer rest/spread forwarding wrappers', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function registerAtBoundary(...callbacks) { chrome.runtime.onMessage.addListener(...callbacks); }',
+      'function forwardOne(...callbacks) { forwardTwo(...callbacks); }',
+      'function forwardTwo(...callbacks) { registerAtBoundary(...callbacks); }',
+      'function work() { return true; }',
+      'forwardOne(work);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.dynamicSites.some(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener' &&
+    item.certainty === 'unresolved-spread-callback-owner'), JSON.stringify(result.dynamicSites));
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.certainty === 'unresolved-spread-callback-owner'), JSON.stringify(result.uncertainty));
+});
+
+
+test('resolves bound callbacks returned by imported registration factories', () => {
+  const result = run({
+    'package.json': JSON.stringify({ type: 'module', scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "import { makeHandler } from './handlers.js';",
+      'chrome.runtime.onMessage.addListener(makeHandler());'
+    ].join('\n'),
+    'scripts/handlers.js': [
+      'function onMessage(message) { return message; }',
+      'export function makeHandler() { return onMessage.bind(null); }'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registration = result.dynamicSites.find(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener');
+  assert.ok(registration, JSON.stringify(result.dynamicSites));
+  assert.equal(registration.certainty, 'resolved-factory-return', JSON.stringify(registration));
+  assert.ok(registration.callbackTarget.startsWith('scripts/handlers.js::onMessage@'),
+    registration.callbackTarget);
+});
+
+
+test('traces callback ownership through inline bound Reflect.apply registration', () => {
+  const result = run({
+    'scripts/main.js': [
+      'function onMessage(message) { return true; }',
+      'Reflect.apply.bind(Reflect)(chrome.runtime.onMessage.addListener, null, [onMessage]);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registration = result.dynamicSites.find(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener');
+  assert.ok(registration, JSON.stringify(result.dynamicSites));
+  assert.ok(registration.callbackTarget, JSON.stringify(registration));
+});
+
+
+test('traces callback ownership through a bound Reflect.apply alias', () => {
+  const result = run({
+    'scripts/main.js': [
+      'function onMessage(message) { return true; }',
+      'const boundApply = Reflect.apply.bind(Reflect);',
+      'boundApply(chrome.runtime.onMessage.addListener, null, [onMessage]);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registration = result.dynamicSites.find(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener');
+  assert.ok(registration, JSON.stringify(result.dynamicSites));
+  assert.ok(registration.callbackTarget, JSON.stringify(registration));
+});
+
+
+test('keeps callback ownership uncertain when a supplied invoker returns a registration callback', () => {
+  const result = run({
+    'scripts/main.js': [
+      'eventBus.on("message", suppliedInvoker.apply(null, [getCallback()]));'
+    ].join('\n')
+  });
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.registrationApi.includes('eventBus.on')), JSON.stringify(result.uncertainty));
+});
+
+
+test('keeps callbacks returned through opaque custom-thenable factories unresolved at registration', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function getForwardedHandler(thenable, callback) {',
+      '  return thenable.then(callback);',
+      '}',
+      'function register(thenable, callback) {',
+      '  chrome.runtime.onMessage.addListener(getForwardedHandler(thenable, callback));',
+      '}',
+      'function work(message) { return message; }',
+      'register(opaqueThenable, work);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registration = result.dynamicSites.find(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener');
+  assert.ok(registration, JSON.stringify(result.dynamicSites));
+  assert.notEqual(registration.certainty, 'resolved-factory-return', JSON.stringify(registration));
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.registrationApi === 'chrome.runtime.onMessage.addListener'), JSON.stringify(result.uncertainty));
+});

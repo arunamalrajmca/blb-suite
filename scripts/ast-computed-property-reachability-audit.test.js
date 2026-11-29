@@ -459,3 +459,358 @@ test('continues to recognize unshadowed built-in array producers', () => {
   assert.equal(result.observations.length, 3);
   assert.ok(result.observations.every(item => item.receiverKind === 'array-like'));
 });
+
+
+test('tracks copied Reflect method aliases and indirect call/apply receiver-key arguments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const read = Reflect.get; const readAlias = read;',
+      'const write = Reflect.set; const has = Reflect.has;',
+      'const remove = Reflect.deleteProperty;',
+      'const descriptor = Reflect.getOwnPropertyDescriptor;',
+      'const key = readRuntimeKey();',
+      'read(service, key);',
+      'readAlias.call(null, service, key);',
+      'readAlias.apply(null, [service, key]);',
+      'write(service, key, 1);',
+      'has(service, key);',
+      'remove(service, key);',
+      'descriptor(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 7, JSON.stringify(result.observations));
+  assert.deepEqual(result.observations.map(item => item.role), [
+    'reflective-read', 'reflective-read', 'reflective-read', 'reflective-write',
+    'reflective-has', 'reflective-delete', 'reflective-descriptor-read'
+  ]);
+  for (const observation of result.observations) {
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+    assert.equal(observation.receiverEscaped, false);
+  }
+});
+
+
+test('retains computed Reflect method uncertainty with receiver ownership and dynamic key provenance', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const reflection = Reflect;',
+      'const method = readReflectMethod();',
+      'const key = readPropertyKey();',
+      'reflection[method](service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  const observation = result.observations[0];
+  assert.equal(observation.role, 'reflective-dynamic-method');
+  assert.equal(observation.receiverEscaped, false);
+  assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  assert.deepEqual(observation.keyValues, []);
+  assert.equal(observation.status, 'receiver-properties-known-reflective-method-unknown');
+});
+
+
+test('tracks Reflect.get values used directly as call and construct targets', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'Reflect.get(service, key)();',
+      'new (Reflect.get(service, key))();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  assert.deepEqual(result.observations.map(item => item.role), [
+    'reflective-call-result', 'reflective-construct-result'
+  ]);
+  for (const observation of result.observations) {
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+    assert.equal(observation.receiverEscaped, false);
+  }
+});
+
+
+test('tracks computed call and construct targets through Reflect.apply and Reflect.construct aliases', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'Reflect.apply(service[key], null, []);',
+      'Reflect.construct(service[key], []);',
+      'const apply = Reflect.apply; const construct = Reflect.construct;',
+      'apply(service[key], null, []);',
+      'construct(service[key], []);',
+      'apply.call(Reflect, service[key], null, []);',
+      'apply.apply(Reflect, [service[key], null, []]);',
+      'construct.call(Reflect, service[key], []);',
+      'construct.apply(Reflect, [service[key], []]);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 8, JSON.stringify(result.observations));
+  assert.deepEqual(result.observations.map(item => item.role), [
+    'reflective-call-target', 'reflective-construct-target',
+    'reflective-call-target', 'reflective-construct-target',
+    'reflective-call-target', 'reflective-call-target',
+    'reflective-construct-target', 'reflective-construct-target'
+  ]);
+  for (const observation of result.observations) {
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+    assert.equal(observation.receiverEscaped, false);
+  }
+});
+
+
+test('propagates finite keys and receiver properties through nested object and array destructuring', () => {
+  const result = run({
+    'main.js': [
+      "const { config: { key: objectKey } } = { config: { key: 'open' } };",
+      "const [arrayKey] = ['close'];",
+      "const { service } = { service: { open() {}, close() {} } };",
+      'service[objectKey]();',
+      'service[arrayKey]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, 'statically bounded destructured keys are resolved');
+});
+
+test('tracks object-rest receiver property ownership but leaves array-rest identity uncertain', () => {
+  const result = run({
+    'main.js': [
+      "const { omit, ...service } = { omit: 0, open() {}, close() {} };",
+      "const [first, ...remaining] = ['open', 'close'];",
+      'service[first]();',
+      'service[remaining[0]]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('keeps destructured receiver alias-return paths uncertain when pairing is incomplete', () => {
+  const result = run({
+    'main.js': [
+      'function makeService(flag) {',
+      "  const { service } = { service: flag ? { open() {} } : { close() {} } };",
+      '  const alias = service;',
+      '  return alias;',
+      '}',
+      'const service = makeService(runtimeFlag);',
+      'service[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
+  assert.equal(result.observations[0].candidateCount, 0,
+    'incomplete destructured alias-return pairing must not claim candidate properties');
+});
+
+
+test('propagates computed-key and receiver provenance through destructuring assignments', () => {
+  const result = run({
+    'main.js': [
+      'let key, service;',
+      "({ key } = { key: 'open' });",
+      '({ service } = { service: { open() {}, close() {} } });',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, 'assignment destructuring resolves the finite key and receiver');
+});
+
+
+test('propagates destructured exported receiver ownership through imported bindings', () => {
+  const result = run({
+    'lib/service.js': [
+      'export const { service } = { service: { open() {}, close() {} } };'
+    ].join('\n'),
+    'main.js': [
+      "import { service } from './lib/service.js';",
+      'service[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('invalidates destructured object-rest receiver ownership after an unknown escape', () => {
+  const result = run({
+    'main.js': [
+      "const { omit, ...service } = { omit: 0, open() {}, close() {} };",
+      'consume(service);',
+      'service[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-escaped-key-unknown');
+  assert.equal(result.observations[0].candidateCount, 0);
+});
+
+
+test('resolves imported-object destructuring assignments when property identity is statically paired', () => {
+  const result = run({
+    'lib/registry.js': [
+      'export const registry = { service: { open() {}, close() {} } };'
+    ].join('\n'),
+    'main.js': [
+      "import { registry } from './lib/registry.js';",
+      'let service;',
+      '({ service } = registry);',
+      'service[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open'],
+    'only statically paired imported property values should contribute receiver candidates');
+});
+
+
+test('pairs statically exported nested object rest destructuring with imported receiver ownership', () => {
+  const result = run({
+    'lib/registry.js': [
+      'export const registry = { service: { open() {}, close() {} } };'
+    ].join('\n'),
+    'main.js': [
+      "import { registry } from './lib/registry.js';",
+      'const { service: { ...serviceMethods } } = registry;',
+      'serviceMethods[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('pairs imported nested object rest assignment with exported receiver ownership', () => {
+  const result = run({
+    'lib/registry.js': [
+      'export const registry = { service: { open() {}, close() {} } };'
+    ].join('\n'),
+    'main.js': [
+      "import { registry } from './lib/registry.js';",
+      'let serviceMethods;',
+      '({ service: { ...serviceMethods } } = registry);',
+      'serviceMethods[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('traces inline bound Reflect.get and Reflect.apply computed targets', () => {
+  const result = run({
+    'main.js': [
+      'const methods = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'Reflect.get.bind(Reflect)(methods, key);',
+      'Reflect.apply.bind(Reflect)(methods[key], null, []);',
+      'Reflect.construct.bind(Reflect)(methods[key], []);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 5, JSON.stringify(result.observations));
+  const read = result.observations.find(item => item.role === 'reflective-read');
+  const call = result.observations.find(item => item.role === 'reflective-call-target');
+  const construct = result.observations.find(item => item.role === 'reflective-construct-target');
+  assert.deepEqual(read.candidateProperties, ['close', 'open']);
+  assert.deepEqual(call.candidateProperties, ['close', 'open']);
+  assert.deepEqual(construct.candidateProperties, ['close', 'open']);
+});
+
+
+test('unions statically paired receiver properties across imported multi-branch factory returns', () => {
+  const result = run({
+    'lib/factory.js': [
+      'const first = { open() {}, close() {} };',
+      'const second = { open() {}, close() {} };',
+      'export function makeService(flag) { if (flag) return first; return second; }'
+    ].join('\n'),
+    'main.js': [
+      "import { makeService } from './lib/factory.js';",
+      'const service = makeService(readFlag());',
+      'service[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('traces bound Reflect method aliases through computed receiver and call targets', () => {
+  const result = run({
+    'main.js': [
+      'const methods = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const boundGet = Reflect.get.bind(Reflect);',
+      'const boundApply = Reflect.apply.bind(Reflect);',
+      'boundGet(methods, key);',
+      'boundApply(methods[key], null, []);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const reads = result.observations.filter(item => item.role === 'reflective-read');
+  const calls = result.observations.filter(item => item.role === 'reflective-call-target');
+  assert.equal(reads.length, 1, JSON.stringify(result.observations));
+  assert.equal(calls.length, 1, JSON.stringify(result.observations));
+  assert.deepEqual(reads[0].candidateProperties, ['close', 'open']);
+  assert.deepEqual(calls[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('keeps escaped array-rest receiver identity unknown after an opaque call', () => {
+  const result = run({
+    'main.js': [
+      "const [first, ...services] = [{ open() {} }, { close() {} }];",
+      'consume(services);',
+      'services[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
+  assert.equal(result.observations[0].candidateCount, 0);
+  assert.equal(result.observations[0].candidateCount, 0,
+    'array-rest ownership must not be inferred from unpaired elements after escape');
+});
+
+
+test('invalidates nested object-rest ownership after destructuring assignment and alias escape', () => {
+  const result = run({
+    'main.js': [
+      'let service;',
+      '({ omitted, ...service } = { omitted: 0, open() {}, close() {} });',
+      'const alias = service;',
+      'consume(alias);',
+      'service[key]();',
+      'alias[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  assert.ok(result.observations.every(item => item.receiverEscaped === true));
+  assert.ok(result.observations.every(item => item.status === 'receiver-properties-escaped-key-unknown'));
+  assert.ok(result.observations.every(item => item.candidateCount === 0));
+});

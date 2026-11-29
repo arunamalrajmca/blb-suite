@@ -113,6 +113,96 @@ function valuesOf(node, env, bindings, depth = 0) {
   }
   return null;
 }
+function bindDestructuredPattern(pattern, source, context, depth = 0) {
+  if (!pattern || depth > 8) return;
+  const { env, bindings, invalidatedBindings, owners, aliases, arrays, storageMaps } = context;
+  if (pattern.type === 'AssignmentPattern') {
+    bindDestructuredPattern(pattern.left, source || pattern.right, context, depth + 1);
+    return;
+  }
+  if (pattern.type === 'Identifier') {
+    const key = bindings.get(pattern);
+    if (!key) return;
+    if (!source || source.type === 'RestElement') {
+      invalidatedBindings.add(key); env.delete(key); aliases.delete(key); owners.delete(key); arrays.delete(key); storageMaps.delete(key);
+      return;
+    }
+    const values = valuesOf(source, env, bindings);
+    if (values) unionInto(env, key, values);
+    else env.delete(key);
+    if (source.type === 'Identifier') {
+      const sourceKey = bindings.get(source);
+      if (sourceKey) {
+        aliases.set(key, sourceKey);
+        if (arrays.has(sourceKey)) arrays.add(key);
+        if (storageMaps.has(sourceKey)) storageMaps.set(key, storageMaps.get(sourceKey));
+      }
+    } else if (source.type === 'ObjectExpression') {
+      const props = new Set();
+      for (const property of source.properties) {
+        if (property.type === 'SpreadElement') continue;
+        const names = property.computed ? valuesOf(property.key, env, bindings)
+          : new Set([String(property.key.name ?? property.key.value)]);
+        if (names) for (const name of names) props.add(name);
+      }
+      owners.set(key, props);
+    } else if (source.type === 'ArrayExpression') arrays.add(key);
+    return;
+  }
+  if (pattern.type === 'ObjectPattern') {
+    if (source?.type !== 'ObjectExpression') {
+      for (const property of pattern.properties || []) {
+        if (property.type === 'RestElement') bindDestructuredPattern(property.argument, null, context, depth + 1);
+        else bindDestructuredPattern(property.value, null, context, depth + 1);
+      }
+      return;
+    }
+    const used = new Set();
+    for (const property of pattern.properties || []) {
+      if (property.type === 'RestElement') {
+        const restProps = new Set();
+        for (const sourceProperty of source.properties) {
+          if (sourceProperty.type === 'SpreadElement') continue;
+          const names = sourceProperty.computed ? valuesOf(sourceProperty.key, env, bindings)
+            : new Set([String(sourceProperty.key.name ?? sourceProperty.key.value)]);
+          if (names && ![...names].some(name => used.has(name))) for (const name of names) restProps.add(name);
+        }
+        const target = property.argument;
+        if (target.type === 'Identifier') {
+          const key = bindings.get(target);
+          if (key) { owners.set(key, restProps); invalidatedBindings.delete(key); }
+        } else bindDestructuredPattern(target, null, context, depth + 1);
+        continue;
+      }
+      const names = property.computed ? valuesOf(property.key, env, bindings)
+        : new Set([String(property.key.name ?? property.key.value)]);
+      const name = names && names.size === 1 ? [...names][0] : null;
+      if (name !== null) used.add(name);
+      const sourceProperty = name === null ? null : source.properties.find(item => item.type !== 'SpreadElement' &&
+        (item.computed ? valuesOf(item.key, env, bindings)?.has(name) :
+          String(item.key.name ?? item.key.value) === name));
+      bindDestructuredPattern(property.value, sourceProperty?.value || null, context, depth + 1);
+    }
+    return;
+  }
+  if (pattern.type === 'ArrayPattern') {
+    if (source?.type !== 'ArrayExpression') {
+      for (const element of pattern.elements || []) if (element) bindDestructuredPattern(element, null, context, depth + 1);
+      return;
+    }
+    for (let index = 0; index < (pattern.elements || []).length; index++) {
+      const element = pattern.elements[index];
+      if (!element) continue;
+      if (element.type === 'RestElement') {
+        const target = element.argument;
+        if (target.type === 'Identifier') {
+          const key = bindings.get(target);
+          if (key) { invalidatedBindings.add(key); env.delete(key); aliases.delete(key); owners.delete(key); arrays.delete(key); }
+        } else bindDestructuredPattern(target, null, context, depth + 1);
+      } else bindDestructuredPattern(element, source.elements[index] || null, context, depth + 1);
+    }
+  }
+}
 function unwrap(node) {
   while (node && ['AwaitExpression','ChainExpression','ParenthesizedExpression'].includes(node.type)) node = node.argument || node.expression;
   return node;
@@ -164,6 +254,21 @@ function isNumericIndexExpression(node) {
       node.right.type === 'Literal' && typeof node.right.value === 'number';
   }
   return false;
+}
+function patternBoundIdentifiers(pattern, output = []) {
+  if (!pattern) return output;
+  if (pattern.type === 'Identifier') output.push(pattern);
+  else if (pattern.type === 'RestElement') patternBoundIdentifiers(pattern.argument, output);
+  else if (pattern.type === 'AssignmentPattern') patternBoundIdentifiers(pattern.left, output);
+  else if (pattern.type === 'ArrayPattern') {
+    for (const element of pattern.elements || []) patternBoundIdentifiers(element, output);
+  } else if (pattern.type === 'ObjectPattern') {
+    for (const property of pattern.properties || []) {
+      if (property.type === 'RestElement') patternBoundIdentifiers(property.argument, output);
+      else patternBoundIdentifiers(property.value, output);
+    }
+  }
+  return output;
 }
 function analyze(root = path.resolve(__dirname, '..')) {
   root = path.resolve(root);
@@ -276,6 +381,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
             owners.set(key, props);
           }
         }
+      }
+      if (node.type === 'VariableDeclarator' && node.id.type !== 'Identifier' && node.init) {
+        bindDestructuredPattern(node.id, node.init, {
+          env, bindings, invalidatedBindings, owners, aliases, arrays, storageMaps
+        });
+      }
+      if (node.type === 'AssignmentExpression' && node.operator === '=' &&
+          node.left.type !== 'Identifier' && node.right) {
+        bindDestructuredPattern(node.left, node.right, {
+          env, bindings, invalidatedBindings, owners, aliases, arrays, storageMaps
+        });
       }
       if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression') {
         const receiverKey = node.left.object.type === 'Identifier' ? bindings.get(node.left.object) : null;
@@ -498,9 +614,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const declaration = statement.declaration;
         if (declaration && declaration.type === 'VariableDeclaration') {
           for (const item of declaration.declarations || []) {
-            if (item.id.type !== 'Identifier') continue;
-            const key = bindings.get(item.id);
-            if (key) exported.set(item.id.name, { key });
+            for (const identifier of patternBoundIdentifiers(item.id)) {
+              const key = bindings.get(identifier);
+              if (key) exported.set(identifier.name, { key });
+            }
           }
         } else if (declaration && ['FunctionDeclaration', 'ClassDeclaration'].includes(declaration.type) && declaration.id) {
           const key = bindings.get(declaration.id);
@@ -596,6 +713,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             const sourceRecord = records.get(resolved.file);
             if (sourceRecord) {
               changed = unionInto(env, localKey, sourceRecord.env.get(resolved.key)) || changed;
+              const sourceDefinition = sourceRecord.definitions.get(resolved.key);
+              if (sourceDefinition?.type === 'ObjectExpression' &&
+                  record.definitions.get(localKey) !== sourceDefinition) {
+                record.definitions.set(localKey, sourceDefinition);
+                changed = true;
+              }
               const props = sourceRecord.owners.get(resolved.key);
               if (props && props.size) {
                 if (!owners.has(localKey)) owners.set(localKey, new Set());
@@ -615,6 +738,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
     }
     if (!changed) break;
+  }
+
+  // Re-run destructuring after statically exported object definitions are paired.
+  // Opaque imports and cyclic alias-return paths remain uncertain.
+  for (const record of records.values()) {
+    const context = {
+      env: record.env, bindings: record.bindings, invalidatedBindings: record.invalidatedBindings,
+      owners: record.owners, aliases: record.aliases, arrays: record.arrays, storageMaps: record.storageMaps
+    };
+    visit(record.ast, node => {
+      let pattern = null, source = null;
+      if (node.type === 'VariableDeclarator' && node.id.type !== 'Identifier' &&
+          node.init?.type === 'Identifier') {
+        pattern = node.id;
+        source = node.init;
+      } else if (node.type === 'AssignmentExpression' && node.operator === '=' &&
+          node.left.type !== 'Identifier' && node.right?.type === 'Identifier') {
+        pattern = node.left;
+        source = node.right;
+      }
+      if (!pattern || !source) return;
+      const sourceKey = record.bindings.get(source);
+      const definition = sourceKey ? record.definitions.get(sourceKey) : null;
+      if (definition?.type === 'ObjectExpression') bindDestructuredPattern(pattern, definition, context);
+    });
   }
 
   // Carry receiver ownership and finite/unknown key arguments through
@@ -920,6 +1068,49 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       if (!changed) break;
     }
+    const reflectiveMethodNames = new Set(['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'hasOwn', 'apply', 'construct']);
+    const reflectiveMethodAliases = new Map();
+    const invalidatedReflectiveMethodAliases = new Set();
+    const directReflectiveMethod = expression => {
+      if (expression?.type !== 'MemberExpression' || expression.object?.type !== 'Identifier' ||
+          expression.object.name !== 'Reflect' || bindings.get(expression.object)) return null;
+      const method = staticMemberProperty(expression);
+      return reflectiveMethodNames.has(method) ? method : null;
+    };
+    visit(ast, node => {
+      const left = node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
+        ? node.id : node.type === 'AssignmentExpression' && node.left.type === 'Identifier' ? node.left : null;
+      const right = node.type === 'VariableDeclarator' ? node.init :
+        node.type === 'AssignmentExpression' ? node.right : null;
+      if (!left) return;
+      const target = bindings.get(left);
+      const directMethod = directReflectiveMethod(right);
+      const copiedMethod = right?.type === 'Identifier' ? reflectiveMethodAliases.get(bindings.get(right)) : null;
+      if (directMethod || copiedMethod) {
+        reflectiveMethodAliases.set(target, directMethod || copiedMethod);
+        invalidatedReflectiveMethodAliases.delete(target);
+      } else if (node.type === 'AssignmentExpression') {
+        reflectiveMethodAliases.delete(target);
+        invalidatedReflectiveMethodAliases.add(target);
+      } else {
+        reflectiveMethodAliases.delete(target);
+      }
+    });
+    for (let pass = 0; pass < 6; pass++) {
+      let changed = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' || node.init?.type !== 'Identifier') return;
+        const target = bindings.get(node.id), source = bindings.get(node.init);
+        if (!target || !source || invalidatedReflectiveMethodAliases.has(target) ||
+            invalidatedReflectiveMethodAliases.has(source)) return;
+        const method = reflectiveMethodAliases.get(source);
+        if (method && reflectiveMethodAliases.get(target) !== method) {
+          reflectiveMethodAliases.set(target, method);
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
     const canonicalOwner = key => {
       const seen = new Set();
       while (key && aliases.has(key) && !seen.has(key)) { seen.add(key); key = aliases.get(key); }
@@ -992,6 +1183,42 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const alias = aliases.get(binding);
       return alias ? resolveOwnerProperties(alias, seen) : null;
     };
+    const boundReflectMethodAliases = new Map();
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
+        const initializer = node.init;
+        let method = null;
+        if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'MemberExpression' &&
+            staticMemberProperty(initializer.callee) === 'bind' &&
+            initializer.callee.object?.type === 'MemberExpression') {
+          const target = initializer.callee.object;
+          const root = rootIdentifier(target);
+          if ((root?.name === 'Reflect' && !bindings.get(root)) ||
+              reflectiveAliases.has(bindings.get(root))) method = staticMemberProperty(target);
+        } else if (initializer?.type === 'Identifier') {
+          method = boundReflectMethodAliases.get(bindings.get(initializer)) || null;
+        }
+        if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'apply', 'construct'].includes(method)) {
+          boundReflectMethodAliases.set(bindings.get(node.id), method);
+        }
+      }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
+        boundReflectMethodAliases.delete(bindings.get(node.left));
+      }
+    });
+    const boundReflectMethodInvocation = callee => {
+      if (callee?.type === 'Identifier') return boundReflectMethodAliases.get(bindings.get(callee)) || null;
+      if (callee?.type !== 'CallExpression' || callee.callee?.type !== 'MemberExpression' ||
+          staticMemberProperty(callee.callee) !== 'bind') return null;
+      const target = callee.callee.object;
+      if (target?.type === 'MemberExpression') {
+        const root = rootIdentifier(target);
+        if ((root?.name === 'Reflect' && !bindings.get(root)) ||
+            reflectiveAliases.has(bindings.get(root))) return staticMemberProperty(target);
+      }
+      if (target?.type === 'Identifier') return reflectiveMethodAliases.get(bindings.get(target)) || null;
+      return null;
+    };
     const escapedOwners = new Set();
     const nonEscapingReceiverApis = new Set([
       'Object.keys', 'Object.values', 'Object.entries', 'Object.getOwnPropertyNames',
@@ -1000,7 +1227,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       'Object.assign', 'Object.freeze', 'Object.seal', 'Object.preventExtensions',
       'Object.prototype.hasOwnProperty.call', 'Object.prototype.propertyIsEnumerable.call',
       'Reflect.get', 'Reflect.set', 'Reflect.has', 'Reflect.deleteProperty',
-      'Reflect.getOwnPropertyDescriptor', 'Reflect.defineProperty', 'Reflect.ownKeys'
+      'Reflect.getOwnPropertyDescriptor', 'Reflect.defineProperty', 'Reflect.ownKeys',
+      'Reflect.apply', 'Reflect.construct'
     ]);
     const markEscapedOwner = identifier => {
       if (identifier?.type !== 'Identifier') return;
@@ -1016,7 +1244,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const reflectiveMethod = ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys'];
         const copiedReflectCall = calleeRoot && reflectiveAliases.has(bindings.get(calleeRoot)) &&
           reflectiveMethod.includes(staticMemberProperty(node.callee));
-        if (!localFunction && !nonEscapingReceiverApis.has(callee) && !copiedReflectCall) {
+        const aliasedReflectiveMethodCall = node.callee.type === 'Identifier' &&
+          reflectiveMethodAliases.has(bindings.get(node.callee));
+        const aliasedReflectiveMethodCallApply = node.callee.type === 'MemberExpression' &&
+          node.callee.object?.type === 'Identifier' &&
+          reflectiveMethodAliases.has(bindings.get(node.callee.object)) &&
+          ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee));
+        const boundReflectiveCall = (node.callee.type === 'CallExpression' || node.callee.type === 'Identifier') &&
+          boundReflectMethodInvocation(node.callee) !== null;
+        const computedReflectiveCall = node.callee.type === 'MemberExpression' && node.callee.computed &&
+          staticMemberProperty(node.callee) === null &&
+          (rootIdentifier(node.callee.object)?.name === 'Reflect' && !bindings.get(rootIdentifier(node.callee.object)) ||
+            reflectiveAliases.has(bindings.get(rootIdentifier(node.callee.object))));
+        if (!localFunction && !nonEscapingReceiverApis.has(callee) && !copiedReflectCall &&
+            !aliasedReflectiveMethodCall && !aliasedReflectiveMethodCallApply && !computedReflectiveCall &&
+            !boundReflectiveCall) {
           for (const argument of node.arguments || []) {
             if (argument.type === 'Identifier') markEscapedOwner(argument);
           }
@@ -1028,14 +1270,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (!targetBinding || !owners.has(canonicalOwner(targetBinding))) markEscapedOwner(node.right);
       }
     });
+    const parentByNode = new Map();
+    visit(ast, (node, parent) => { if (parent) parentByNode.set(node, parent); });
     visit(ast, (node, parent) => {
-      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression') {
-        const calleeRoot = rootIdentifier(node.callee);
+      if (node.type === 'CallExpression' &&
+          (node.callee?.type === 'MemberExpression' || node.callee?.type === 'Identifier' || node.callee?.type === 'CallExpression')) {
+        const calleeRoot = node.callee.type === 'MemberExpression' ? rootIdentifier(node.callee) : null;
         const rootName = calleeRoot?.name;
+        const aliasMethod = node.callee.type === 'Identifier'
+          ? reflectiveMethodAliases.get(bindings.get(node.callee)) || boundReflectMethodInvocation(node.callee)
+          : node.callee.type === 'CallExpression' ? boundReflectMethodInvocation(node.callee)
+            : node.callee.object?.type === 'Identifier'
+              ? reflectiveMethodAliases.get(bindings.get(node.callee.object)) : null;
+        const method = node.callee.type === 'MemberExpression' ? staticMemberProperty(node.callee) : aliasMethod;
+        const aliasInvocation = node.callee.type === 'MemberExpression' &&
+          node.callee.object?.type === 'Identifier' && aliasMethod && ['call', 'apply'].includes(method);
         const reflectNamespace = rootName === 'Reflect' && !bindings.get(calleeRoot) ||
-          reflectiveAliases.has(bindings.get(calleeRoot));
+          reflectiveAliases.has(bindings.get(calleeRoot)) ||
+          node.callee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(node.callee)) ||
+          node.callee.type === 'Identifier' && boundReflectMethodInvocation(node.callee) !== null ||
+          node.callee.type === 'CallExpression' && aliasMethod !== null || aliasInvocation;
         const objectNamespace = rootName === 'Object' && !bindings.get(calleeRoot);
-        const method = staticMemberProperty(node.callee);
         const calledPrototypeMethod = method === 'call' &&
           node.callee.object?.type === 'MemberExpression' &&
           ['hasOwnProperty', 'propertyIsEnumerable'].includes(staticMemberProperty(node.callee.object)) &&
@@ -1049,12 +1304,64 @@ function analyze(root = path.resolve(__dirname, '..')) {
           ['defineProperty', 'reflective-descriptor-write'],
           ['hasOwn', 'reflective-has']
         ]);
-        const role = reflectNamespace ? roles.get(method) :
+        const reflectiveResultInvocationRole = parent?.type === 'CallExpression' && parent.callee === node
+          ? 'reflective-call-result' : parent?.type === 'NewExpression' && parent.callee === node
+            ? 'reflective-construct-result' : null;
+        const reflectiveInvocationArguments = aliasInvocation
+          ? method === 'call' ? node.arguments.slice(1) : node.arguments[1]?.type === 'ArrayExpression'
+            ? node.arguments[1].elements : []
+          : node.arguments;
+        const invokedReflectiveMethod = aliasInvocation ? aliasMethod : method;
+        const reflectiveTargetRole = reflectNamespace && invokedReflectiveMethod === 'apply' ? 'reflective-call-target' :
+          reflectNamespace && invokedReflectiveMethod === 'construct' ? 'reflective-construct-target' : null;
+        const reflectiveTargetNode = reflectiveInvocationArguments[0];
+        if (reflectiveTargetRole && reflectiveTargetNode?.type === 'MemberExpression' && reflectiveTargetNode.computed) {
+          const targetKeys = valuesOf(reflectiveTargetNode.property, env, bindings);
+          if (!targetKeys?.size) {
+            const targetReceiver = reflectiveTargetNode.object;
+            const targetBinding = targetReceiver.type === 'Identifier' ? bindings.get(targetReceiver) : null;
+            const targetOwner = targetBinding ? canonicalOwner(targetBinding) : null;
+            const inlineTargetProperties = targetReceiver.type === 'ObjectExpression'
+              ? targetReceiver.properties.filter(property => property.type !== 'SpreadElement').map(property =>
+                  String(property.key.name ?? property.key.value)) : [];
+            const targetEscaped = Boolean(targetOwner && escapedOwners.has(targetOwner));
+            const targetResolved = targetOwner && !targetEscaped ? resolveOwnerProperties(targetOwner) : null;
+            const targetKnown = targetEscaped ? [] : targetOwner && owners.has(targetOwner)
+              ? [...owners.get(targetOwner)].sort() : targetResolved?.size ? [...targetResolved].sort()
+                : inlineTargetProperties.length ? [...new Set(inlineTargetProperties)].sort() : [];
+            const targetKeyBinding = reflectiveTargetNode.property.type === 'Identifier'
+              ? bindings.get(reflectiveTargetNode.property) : null;
+            const targetKeyDefinition = targetKeyBinding && definitions.has(targetKeyBinding)
+              ? sourceText.slice(definitions.get(targetKeyBinding).start, definitions.get(targetKeyBinding).end).slice(0, 180)
+              : targetKeyBinding ? 'parameter-or-loop-binding' : '';
+            observations.push({
+              file: rel(root, file), line: node.loc.start.line,
+              expression: sourceText.slice(node.start, node.end).slice(0, 200),
+              propertyExpression: sourceText.slice(reflectiveTargetNode.property.start, reflectiveTargetNode.property.end).slice(0, 100),
+              receiverExpression: sourceText.slice(targetReceiver.start, targetReceiver.end).slice(0, 120),
+              receiverBinding: targetBinding, receiverKind: targetEscaped ? 'escaped-object-like' :
+                inlineTargetProperties.length || targetOwner && owners.has(targetOwner) ? 'object-like' : 'unknown',
+              storageField: targetOwner && storageMaps.has(targetOwner) ? storageMaps.get(targetOwner) : '',
+              keyBinding: targetKeyBinding, keyDefinition: targetKeyDefinition,
+              keyValues: targetKeys ? [...targetKeys] : [], valueExpression: '', role: reflectiveTargetRole,
+              receiverKnown: Boolean(!targetEscaped && targetOwner && (owners.has(targetOwner) || targetResolved?.size)),
+              receiverEscaped: targetEscaped, candidateProperties: targetKnown, candidateCount: targetKnown.length,
+              status: targetEscaped ? 'receiver-properties-escaped-reflective-target-key-unknown' :
+                targetKnown.length ? 'receiver-properties-known-reflective-target-key-unknown' : 'receiver-or-reflective-target-unknown'
+            });
+          }
+        }
+        const role = reflectiveResultInvocationRole || (aliasInvocation ? roles.get(aliasMethod) : reflectNamespace ? roles.get(method) :
           objectNamespace && method === 'getOwnPropertyDescriptor' ? 'reflective-descriptor-read' :
           objectNamespace && method === 'defineProperty' ? 'reflective-descriptor-write' :
-          objectNamespace && method === 'hasOwn' || calledPrototypeMethod ? 'reflective-has' : null;
-        const receiverNode = calledPrototypeMethod ? node.arguments[0] : node.arguments[0];
-        const keyNode = node.arguments[1];
+          objectNamespace && method === 'hasOwn' || calledPrototypeMethod ? 'reflective-has' : null);
+        const aliasArguments = aliasInvocation
+          ? method === 'call' ? node.arguments.slice(1) : node.arguments[1]?.type === 'ArrayExpression'
+            ? node.arguments[1].elements : []
+          : node.arguments;
+        const receiverNode = aliasArguments[0];
+        const keyNode = aliasArguments[1];
+        const reflectiveValueNode = aliasArguments[2];
         if (role && receiverNode && keyNode) {
           const keys = valuesOf(keyNode, env, bindings);
           if (!keys?.size) {
@@ -1083,8 +1390,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
                 inlineObjectProperties.length || receiver && owners.has(receiver) ? 'object-like' : 'unknown',
               storageField: receiver && storageMaps.has(receiver) ? storageMaps.get(receiver) : '',
               keyBinding, keyDefinition, keyValues: [],
-              valueExpression: role === 'reflective-write' && node.arguments[2]
-                ? sourceText.slice(node.arguments[2].start, node.arguments[2].end).slice(0, 160) : '',
+              valueExpression: role === 'reflective-write' && reflectiveValueNode
+                ? sourceText.slice(reflectiveValueNode.start, reflectiveValueNode.end).slice(0, 160) : '',
               role, receiverKnown: Boolean(!receiverEscaped && receiver && (owners.has(receiver) || resolvedProperties?.size)), receiverEscaped,
               candidateProperties: known, candidateCount: known.length,
               status: receiverEscaped ? 'receiver-properties-escaped-key-unknown' : known.length ? 'receiver-properties-known-key-unknown' : 'receiver-or-key-unknown'
@@ -1092,7 +1399,68 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         }
       }
+      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' && node.callee.computed &&
+          staticMemberProperty(node.callee) === null) {
+        const reflectRoot = rootIdentifier(node.callee.object);
+        const reflectNamespace = reflectRoot?.name === 'Reflect' && !bindings.get(reflectRoot) ||
+          reflectiveAliases.has(bindings.get(reflectRoot));
+        const receiverNode = node.arguments[0], keyNode = node.arguments[1];
+        if (reflectNamespace && receiverNode && keyNode) {
+          const receiverBinding = receiverNode.type === 'Identifier' ? bindings.get(receiverNode) : null;
+          const receiver = receiverBinding ? canonicalOwner(receiverBinding) : null;
+          const inlineObjectProperties = receiverNode.type === 'ObjectExpression'
+            ? receiverNode.properties.filter(property => property.type !== 'SpreadElement').map(property =>
+                String(property.key.name ?? property.key.value)) : [];
+          const receiverEscaped = Boolean(receiver && escapedOwners.has(receiver));
+          const resolvedProperties = receiver && !receiverEscaped ? resolveOwnerProperties(receiver) : null;
+          const known = receiverEscaped ? [] : receiver && owners.get(receiver) ? [...owners.get(receiver)].sort() :
+            resolvedProperties?.size ? [...resolvedProperties].sort() :
+            inlineObjectProperties.length ? [...new Set(inlineObjectProperties)].sort() : [];
+          const keyValues = valuesOf(keyNode, env, bindings);
+          observations.push({
+            file: rel(root, file), line: node.loc.start.line,
+            expression: sourceText.slice(node.start, node.end).slice(0, 200),
+            reflectiveMethodExpression: sourceText.slice(node.callee.property.start, node.callee.property.end).slice(0, 100),
+            propertyExpression: sourceText.slice(keyNode.start, keyNode.end).slice(0, 100),
+            receiverExpression: sourceText.slice(receiverNode.start, receiverNode.end).slice(0, 120),
+            receiverBinding, receiverKind: receiverEscaped ? 'escaped-object-like' :
+              inlineObjectProperties.length || receiver && owners.has(receiver) ? 'object-like' : 'unknown',
+            storageField: receiver && storageMaps.has(receiver) ? storageMaps.get(receiver) : '',
+            keyBinding: keyNode.type === 'Identifier' ? bindings.get(keyNode) : null,
+            keyDefinition: '', keyValues: keyValues ? [...keyValues] : [], valueExpression: '',
+            role: 'reflective-dynamic-method',
+            receiverKnown: Boolean(!receiverEscaped && receiver && (owners.has(receiver) || resolvedProperties?.size)),
+            receiverEscaped, candidateProperties: known, candidateCount: known.length,
+            status: receiverEscaped ? 'receiver-properties-escaped-reflective-method-unknown' :
+              known.length ? 'receiver-properties-known-reflective-method-unknown' : 'receiver-or-reflective-method-unknown'
+          });
+        }
+      }
       if (node.type !== 'MemberExpression' || !node.computed) return;
+      const targetCall = parent?.type === 'CallExpression' ? parent :
+        parent?.type === 'ArrayExpression' && parentByNode.get(parent)?.type === 'CallExpression'
+          ? parentByNode.get(parent) : null;
+      if (targetCall) {
+        const targetCallee = targetCall.callee;
+        const targetMethod = targetCallee.type === 'MemberExpression' ? staticMemberProperty(targetCallee)
+          : reflectiveMethodAliases.get(bindings.get(targetCallee));
+        const aliasMethod = targetCallee.type === 'MemberExpression' && targetCallee.object?.type === 'Identifier'
+          ? reflectiveMethodAliases.get(bindings.get(targetCallee.object)) : null;
+        const targetRoot = rootIdentifier(targetCallee);
+        const targetNamespace = targetRoot?.name === 'Reflect' && !bindings.get(targetRoot) ||
+          reflectiveAliases.has(bindings.get(targetRoot)) ||
+          targetCallee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(targetCallee)) ||
+          aliasMethod && ['call', 'apply'].includes(targetMethod);
+        const targetArgument = aliasMethod && targetMethod === 'call' ? targetCall.arguments[1] :
+          aliasMethod && targetMethod === 'apply' && targetCall.arguments[1]?.type === 'ArrayExpression'
+            ? targetCall.arguments[1].elements[0] : targetCall.arguments[0];
+        const invokedTargetMethod = aliasMethod && ['call', 'apply'].includes(targetMethod)
+          ? aliasMethod : targetMethod;
+        if (targetArgument === node && targetNamespace && ['apply', 'construct'].includes(invokedTargetMethod)) return;
+      }
+      if (parent?.type === 'CallExpression' && parent.callee === node && node.object?.type === 'Identifier' &&
+          (node.object.name === 'Reflect' && !bindings.get(node.object) ||
+            reflectiveAliases.has(bindings.get(node.object)))) return;
       const keys = valuesOf(node.property, env, bindings);
       if (keys && keys.size) return; // already statically bounded
       const receiverBinding = node.object.type === 'Identifier' ? bindings.get(node.object) : null;

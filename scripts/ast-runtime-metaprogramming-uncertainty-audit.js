@@ -11,6 +11,12 @@ const SKIP = new Set(['.git', 'node_modules', 'coverage', 'test-results', 'playw
 const EXT = new Set(['.js', '.cjs', '.mjs']);
 // Standard global APIs with specified callback execution semantics.
 const KNOWN_GLOBAL_CALLBACK_APIS = new Set(['setTimeout', 'setInterval', 'queueMicrotask', 'requestAnimationFrame', 'requestIdleCallback']);
+const EXTERNAL_INVOCATION_METHODS = new Set([
+  'invoke', 'dispatch', 'execute', 'run', 'trigger', 'emit',
+  'forward', 'handle', 'call', 'apply', 'next', 'complete',
+  'schedule', 'enqueue', 'defer', 'invokeLater', 'listen', 'addListener',
+  'attach', 'onComplete', 'onError'
+]);
 function walk(root) {
   const files = [];
   const rootDirectory = fs.realpathSync(root);
@@ -193,10 +199,20 @@ function aliasCopyTargets(ast, references) {
 function reflectiveInvocationArgumentPositions(ast, unresolved) {
   const positions = new Set();
   visit(ast, node => {
-    if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
-        node.callee.object?.type !== 'Identifier' || node.callee.object.name !== 'Reflect' ||
-        !unresolved.has(node.callee.object.start + ':' + node.callee.object.end) ||
-        !['apply', 'construct'].includes(staticMemberProperty(node.callee))) return;
+    if (node.type !== 'CallExpression') return;
+    const directReflectiveMethod = node.callee?.type === 'MemberExpression' &&
+      node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Reflect' &&
+      unresolved.has(node.callee.object.start + ':' + node.callee.object.end) &&
+      ['apply', 'construct'].includes(staticMemberProperty(node.callee));
+    const boundMethod = node.callee?.type === 'CallExpression' &&
+      node.callee.callee?.type === 'MemberExpression' &&
+      staticMemberProperty(node.callee.callee) === 'bind' ? node.callee.callee.object : null;
+    const boundReflectRoot = boundMethod?.type === 'MemberExpression' &&
+      boundMethod.object?.type === 'Identifier' ? boundMethod.object : null;
+    const boundReflectiveMethod = boundMethod?.type === 'MemberExpression' &&
+      boundReflectRoot?.name === 'Reflect' &&
+      ['apply', 'construct'].includes(staticMemberProperty(boundMethod));
+    if (!directReflectiveMethod && !boundReflectiveMethod) return;
     const target = node.arguments[0];
     if (target?.type === 'Identifier') positions.add(target.start + ':' + target.end);
   });
@@ -1252,6 +1268,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
           for (const [index, arg] of node.arguments.entries()) {
             if (['FunctionExpression', 'ArrowFunctionExpression'].includes(arg.type) || arg.type === 'Identifier' || arg.type === 'MemberExpression') {
               add(file, arg, 'callback-contract', method + ' argument[' + index + '] has a callback-like position; framework/runtime contract may be external');
+            }
+          }
+        }
+        // Generic host-supplied invocation methods may call, return, or forward
+        // callback values under contracts that cannot be inferred statically.
+        // Preserve these as uncertainty, including dynamically selected methods.
+        const externalInvocationMethod = method && EXTERNAL_INVOCATION_METHODS.has(method) &&
+          !knownCDPSessionEventListener && !knownPlaywrightEventListener &&
+          !knownNodeEventListener && !knownMutationObserverObserve;
+        const unresolvedComputedInvocation = node.callee.computed &&
+          !(node.callee.property.type === 'Literal' &&
+            (typeof node.callee.property.value === 'string' || typeof node.callee.property.value === 'number'));
+        if (externalInvocationMethod || unresolvedComputedInvocation) {
+          for (const [index, arg] of node.arguments.entries()) {
+            if (['FunctionExpression', 'ArrowFunctionExpression', 'Identifier', 'MemberExpression'].includes(arg.type)) {
+              add(file, arg, 'callback-contract',
+                (method || '[computed method]') + ' argument[' + index +
+                '] crosses an external or dynamically selected invocation boundary; callback ownership/forwarding is unresolved');
             }
           }
         }

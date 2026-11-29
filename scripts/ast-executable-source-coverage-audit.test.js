@@ -409,7 +409,13 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
       "chrome.scripting.executeScript({ target: { tabId: 1 }, code: 'self.injected = true' });",
       "const script = document.createElement('script');",
       "script.textContent = 'self.domSource = true';",
-      "document.documentElement.appendChild(script);"
+      "document.documentElement.appendChild(script);",
+      "const scriptAlias = script;",
+      "scriptAlias.textContent = 'self.aliasDomSource = true';",
+      "document.documentElement.appendChild(scriptAlias);",
+      "let staleAlias = script;",
+      "staleAlias = replacement;",
+      "document.documentElement.appendChild(staleAlias);"
     ].join('\n'));
 
     const result = discover(f.root);
@@ -424,6 +430,121 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
       'dom-script-text-source',
       'dom-script-node-insertion'
     ]) assert.ok(apis.includes(api), api + ': ' + JSON.stringify(apis));
+    assert.equal(apis.filter(api => api === 'dom-script-text-source').length, 2);
+    assert.equal(apis.filter(api => api === 'dom-script-node-insertion').length, 2);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('censuses Blob source and object-URL worker injection', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const sourceBlob = new Blob(['self.blobWorker = true'], { type: 'text/javascript' });",
+      "const workerUrl = URL.createObjectURL(sourceBlob);",
+      "const workerUrlAlias = workerUrl; new Worker(workerUrl); new Worker(workerUrlAlias);",
+      "URL.createObjectURL(new Blob([generatedSource]));",
+      "const BlobFactory = Blob; const makeObjectURL = URL.createObjectURL;",
+      "const makeObjectURLAgain = makeObjectURL;",
+      "makeObjectURL(new BlobFactory(['alias source']));",
+      "new Worker(makeObjectURLAgain(new BlobFactory(['direct alias worker'])));",
+      "const GlobalBlob = globalThis.Blob; const makeGlobalURL = window.URL.createObjectURL;",
+      "const globalBlob = new GlobalBlob(['global-object alias source']);",
+      "const globalWorkerUrl = makeGlobalURL(globalBlob); new Worker(globalWorkerUrl);",
+      "globalThis.URL.createObjectURL(new globalThis.Blob(['direct global source']));",
+      "const constructBlob = Reflect.construct; constructBlob(Blob, [['reflect construct source']]);",
+      "const applyURL = Reflect.apply; applyURL(URL.createObjectURL, URL, [new Blob(['reflect apply source'])]);",
+      "Reflect.construct.call(Reflect, Blob, [['reflect call construct source']]);",
+      "Reflect.construct.apply(Reflect, [Blob, [['reflect apply construct source']]]);",
+      "Reflect.apply.call(Reflect, URL.createObjectURL, URL, [new Blob(['reflect call url source'])]);",
+      "Reflect.apply.apply(Reflect, [URL.createObjectURL, URL, [new Blob(['reflect apply url source'])]]);",
+      "const boundConstructBlob = Reflect.construct.bind(Reflect); boundConstructBlob(Blob, [['bound reflect construct source']]);",
+      "const boundApplyURL = Reflect.apply.bind(Reflect); boundApplyURL(URL.createObjectURL, URL, [new Blob(['bound reflect apply source'])]);"
+    ].join('\n'));
+    const result = discover(f.root);
+    const apis = result.dynamicSites.map(item => item.api);
+    assert.ok(apis.includes('blob-generated-source'), JSON.stringify(result.dynamicSites));
+    assert.ok(apis.includes('blob-object-url'), JSON.stringify(result.dynamicSites));
+    assert.ok(result.dynamicSites.some(item => item.api === 'blob-generated-source' &&
+      item.certainty === 'statically-known-blob-source'));
+    assert.ok(result.dynamicSites.some(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-source-provenance-uncertain'));
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-for-inline-blob-source').length, 8,
+      'direct and aliased createObjectURL calls with Blob constructors should both be identified');
+    assert.equal(result.dynamicSites.filter(item => item.api === 'Worker' &&
+      item.certainty === 'worker-source-from-blob-object-url').length, 4,
+      'workers using stored aliases and direct object-URL expressions should retain source provenance');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('does not classify shadowed Blob and URL names as global source-generation APIs', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'function local(Blob, URL, globalThis, Reflect) {',
+      "  const payload = new Blob(['local data']);",
+      "  Reflect.construct(Blob, [['shadowed reflect']]);",
+      "  Reflect.apply(URL.createObjectURL, URL, [new Blob(['shadowed reflect url'])]);",
+      '  URL.createObjectURL(payload);',
+      "  new globalThis.Blob(['shadowed global object']);",
+      "  globalThis.URL.createObjectURL(new globalThis.Blob(['shadowed URL']));",
+      '  const BlobFactory = Blob;',
+      '  const makeObjectURL = URL.createObjectURL;',
+      "  new BlobFactory(['also local']);",
+      '  makeObjectURL(payload);',
+      '}'
+    ].join('\n'));
+    const result = discover(f.root);
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-generated-source').length, 0);
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url').length, 0);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('resolves explicit worker URL bases and keeps document-relative literals uncertain', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "new Worker(new URL('./worker.js', import.meta.url));",
+      "const WorkerFactory = Worker; new WorkerFactory(chrome.runtime.getURL('worker-alias.js'));",
+      "new Worker('./worker-literal.js');",
+      "let StaleWorker = Worker; StaleWorker = unknownWorker; new StaleWorker('./worker-stale.js');",
+      "new SharedWorker('data:text/javascript,globalThis.workerData = true');"
+    ].join('\n'));
+    f.write('extension/worker.js', 'self.workerLoaded = true;');
+    f.write('extension/worker-alias.js', 'self.aliasWorkerLoaded = true;');
+    f.write('extension/worker-literal.js', 'self.literalWorkerLoaded = true;');
+    f.write('extension/worker-stale.js', 'self.staleWorkerLoaded = true;');
+    const result = discover(f.root);
+    const worker = result.entries.find(item => item.file === 'extension/worker.js');
+    const aliasWorker = result.entries.find(item => item.file === 'extension/worker-alias.js');
+    assert.equal(worker.classification, 'statically-rooted-or-imported');
+    assert.equal(aliasWorker.classification, 'statically-rooted-or-imported');
+    assert.notEqual(result.entries.find(item => item.file === 'extension/worker-literal.js').classification,
+      'statically-rooted-or-imported', 'document-relative literal URLs do not establish extension-root provenance');
+    assert.ok(result.dynamicSites.some(item => item.api === 'Worker' &&
+      item.certainty === 'worker-script-literal-document-base-uncertain'));
+    assert.notEqual(result.entries.find(item => item.file === 'extension/worker-stale.js').classification,
+      'statically-rooted-or-imported', 'unknown reassignment must invalidate the constructor alias');
+    assert.ok(result.dynamicSites.some(item => item.api === 'SharedWorker' &&
+      item.certainty === 'worker-data-url-generated-source'));
   } finally {
     f.cleanup();
   }
@@ -573,4 +694,403 @@ test('follows aliases to importScripts and Chrome script injection APIs', () => 
     const rooted = new Set(result.entries.filter(item => item.roots.length).map(item => item.file));
     for (const file of ['worker-alias.js', 'injected-alias.js', 'registered-alias.js', 'worker-runtime-url.js']) assert.ok(rooted.has('extension/' + file), file);
   } finally { f.cleanup(); }
+});
+
+
+test('invalidates stale importScripts aliases while retaining proven loader roots', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const loadScripts = importScripts; loadScripts(\'./loaded.js\');',
+      'let staleLoader = importScripts; staleLoader = unknownLoader; staleLoader(\'./stale.js\');'
+    ].join('\n'));
+    f.write('extension/loaded.js', 'self.loaded = true;');
+    f.write('extension/stale.js', 'self.stale = true;');
+    const result = discover(f.root);
+    assert.equal(result.entries.find(item => item.file === 'extension/loaded.js').classification,
+      'statically-rooted-or-imported');
+    assert.notEqual(result.entries.find(item => item.file === 'extension/stale.js').classification,
+      'statically-rooted-or-imported', 'unknown loader reassignment must not preserve the old alias');
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('follows escaped and aliased worker URL values only with explicit extension bases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const pathAlias = './nested%20worker.js';",
+      "const extensionBase = chrome.runtime.getURL('/');",
+      "const workerUrl = new URL(pathAlias, extensionBase);",
+      "const copiedUrl = workerUrl;",
+      "const WorkerAlias = Worker;",
+      "new WorkerAlias(copiedUrl);"
+    ].join('\n'));
+    f.write('extension/nested worker.js', 'self.workerLoaded = true;');
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/nested worker.js');
+    assert.equal(entry.classification, 'statically-rooted-or-imported', JSON.stringify(entry));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('tracks bound eval and Function source aliases through copied bindings and invocation', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const boundEval = eval.bind(null);",
+      "const evalAlias = boundEval;",
+      "evalAlias('self.boundEvalSource = true');",
+      "const boundFunction = Function.bind(null, 'return true');",
+      "boundFunction();"
+    ].join('\n'));
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
+    assert.ok(sites.some(item => item.api === 'eval-source-execution' &&
+      item.certainty === 'possible-aliased-runtime-generated-source'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'function-constructor-source' &&
+      item.certainty === 'aliased-runtime-generated-source'), JSON.stringify(sites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('censuses global-object eval and Function calls without promoting shadowed roots', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "globalThis.eval('self.globalEvalSource = true');",
+      "window.Function('return true');",
+      "const host = globalThis; host.eval('self.aliasGlobalEvalSource = true');",
+      "host.Function('return true');",
+      "importScripts('shadowed-codegen.js');"
+    ].join('\n'));
+    f.write('extension/shadowed-codegen.js', [
+      'function shadowed(globalThis, window) {',
+      "  globalThis.eval('not-host-eval');",
+      "  window.Function('not-host-function');",
+      '}'
+    ].join('\n'));
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item =>
+      ['eval-source-execution', 'function-constructor-source'].includes(item.api));
+    assert.equal(sites.filter(item => item.file === 'extension/background.js' &&
+      item.certainty === 'global-object-runtime-generated-source').length, 4, JSON.stringify(sites));
+    assert.equal(sites.filter(item => item.file === 'extension/shadowed-codegen.js' &&
+      item.certainty === 'global-object-runtime-generated-source').length, 0, JSON.stringify(sites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('censuses inline bound Reflect constructor and apply source calls', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "Reflect.construct.bind(Reflect)(Blob, [['inline bound construct source']]);",
+      "Reflect.apply.bind(Reflect)(URL.createObjectURL, URL, [new Blob(['inline bound apply source'])]);"
+    ].join('\n'));
+    const result = discover(f.root);
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-generated-source' &&
+      item.certainty === 'reflective-Blob-construction-source').length, 1, JSON.stringify(result.dynamicSites));
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-for-inline-blob-source').length, 1, JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('tracks bound createObjectURL aliases and inline bound worker source calls', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const boundURL = URL.createObjectURL.bind(URL);",
+      "const sourceURL = boundURL(new Blob(['bound alias source']));",
+      'new Worker(sourceURL);',
+      "const inlineURL = URL.createObjectURL.bind(URL)(new Blob(['inline bound source']));",
+      'new Worker(inlineURL);',
+      "new Worker(URL.createObjectURL.bind(URL)(new Blob(['nested inline bound source'])));"
+    ].join('\n'));
+    const result = discover(f.root);
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-for-inline-blob-source').length, 3, JSON.stringify(result.dynamicSites));
+    assert.equal(result.dynamicSites.filter(item => item.api === 'Worker' &&
+      item.certainty === 'worker-source-from-blob-object-url').length, 3, JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('retains uncertain Blob provenance when an indirect source factory feeds object-URL workers', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'function makeBlob() { return new Blob([runtimePayload], { type: "text/javascript" }); }',
+      'const sourceBlob = makeBlob();',
+      'const sourceURL = URL.createObjectURL(sourceBlob);',
+      'new Worker(sourceURL);'
+    ].join('\n'));
+    const result = discover(f.root);
+    assert.ok(result.dynamicSites.some(item => item.api === 'blob-generated-source' &&
+      item.certainty === 'blob-source-alias-or-runtime-content'), JSON.stringify(result.dynamicSites));
+    assert.ok(result.dynamicSites.some(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-source-provenance-uncertain'), JSON.stringify(result.dynamicSites));
+    assert.ok(result.dynamicSites.some(item => item.api === 'Worker' &&
+      item.certainty === 'worker-source-from-blob-object-url'), JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('reconciles injected script, service-worker, and worklet entrypoint boundaries', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const script = document.createElement('script');",
+      "script.src = './injected-root.js';",
+      "document.documentElement.appendChild(script);",
+      "const secondScript = document.createElement('script');",
+      "secondScript.setAttribute('src', './set-attribute-root.js');",
+      "document.documentElement.appendChild(secondScript);",
+      "const moduleUrl = new URL('./worklet-root.js', import.meta.url);",
+      "audioContext.audioWorklet.addModule(moduleUrl);",
+      "navigator.serviceWorker.register('./page-service-worker.js');",
+      "navigator.serviceWorker.register(new URL('./explicit-page-service-worker.js', import.meta.url));"
+    ].join('\n'));
+    for (const name of ['injected-root.js', 'set-attribute-root.js', 'worklet-root.js']) {
+      f.write('extension/' + name, 'self.entrypointLoaded = true;');
+    }
+    f.write('extension/page-service-worker.js', 'self.serviceWorkerRoot = true;');
+    f.write('extension/explicit-page-service-worker.js', 'self.explicitServiceWorkerRoot = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['injected-root.js', 'set-attribute-root.js', 'worklet-root.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+    }
+    assert.ok(result.dynamicSites.some(item =>
+      item.api === 'serviceWorker.register' &&
+      item.certainty === 'runtime-document-base-or-dynamic-target'));
+    assert.equal(byFile.get('extension/page-service-worker.js').classification, 'unaccounted-for',
+      'document-relative service-worker registration must not be assigned an extension root');
+    assert.equal(byFile.get('extension/explicit-page-service-worker.js').classification, 'statically-rooted-or-imported');
+    assert.ok(result.dynamicSites.some(item => item.api === 'serviceWorker.register' &&
+      item.certainty === 'resolved-service-worker-target' && item.target === './explicit-page-service-worker.js'));
+    assert.equal(result.summary.unaccountedFor, 1);
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('reconciles manifest HTML pages, runtime worker roots, and packaged JavaScript data in one census', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' },
+      action: { default_popup: 'popup.html' },
+      options_ui: { page: 'options.html', open_in_tab: true },
+      devtools_page: 'devtools.html',
+      side_panel: { default_path: 'sidepanel.html' },
+      chrome_url_overrides: { newtab: 'newtab.html' },
+      content_scripts: [{ matches: ['https://example.test/*'], js: ['content.js'] }]
+    }));
+    f.write('extension/background.js', [
+      "importScripts('./workers/imported.js');",
+      "new Worker(chrome.runtime.getURL('workers/worker.js'));",
+      "navigator.serviceWorker.register(new URL('workers/service-worker.js', chrome.runtime.getURL('/')));",
+      "audioContext.audioWorklet.addModule(new URL('workers/worklet.js', chrome.runtime.getURL('/')));",
+      "async function fetchPackagedJsonAssignment(filename) { return fetch(chrome.runtime.getURL(filename)); }",
+      "const fallbackAssignments = { 'words.json.gz': ['data/words-fallback.js', 'const WORDS = ', ';'] };",
+      "async function loadWords() { return fetchPackagedJsonAssignment('data/words.js'); }"
+    ].join('\n'));
+    f.write('extension/content.js', 'globalThis.contentRoot = true;');
+    f.write('extension/workers/imported.js', 'globalThis.importedRoot = true;');
+    f.write('extension/workers/worker.js', 'self.workerRoot = true;');
+    f.write('extension/workers/service-worker.js', 'self.serviceWorkerRoot = true;');
+    f.write('extension/workers/worklet.js', 'registerProcessor("fixture", class extends AudioWorkletProcessor {});');
+    f.write('extension/data/words.js', 'const WORDS = [];');
+    f.write('extension/data/words-fallback.js', 'const WORDS = [];');
+    for (const [page, script] of [
+      ['popup.html', 'popup.js'],
+      ['options.html', 'options.js'],
+      ['devtools.html', 'devtools.js'],
+      ['sidepanel.html', 'sidepanel.js'],
+      ['newtab.html', 'newtab.js']
+    ]) {
+      f.write('extension/' + page, '<script src="' + script + '"></script>');
+      f.write('extension/' + script, 'globalThis.' + script.replace('.js', '') + ' = true;');
+    }
+
+    const result = discover(f.root);
+    assert.ok(result.summary.parsedFiles > 0);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const file of [
+      'extension/background.js', 'extension/content.js',
+      'extension/workers/imported.js', 'extension/workers/worker.js',
+      'extension/workers/service-worker.js', 'extension/workers/worklet.js',
+      'extension/popup.js', 'extension/options.js', 'extension/devtools.js',
+      'extension/sidepanel.js', 'extension/newtab.js'
+    ]) {
+      assert.equal(byFile.get(file).classification, 'statically-rooted-or-imported', file);
+    }
+    assert.equal(byFile.get('extension/data/words.js').classification, 'packaged-data-resource');
+    assert.equal(byFile.get('extension/data/words-fallback.js').classification, 'packaged-data-resource');
+    assert.equal(result.summary.unaccountedFor, 0, JSON.stringify(result.summary));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('invalidates copied worker URL provenance after unknown reassignment', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const extensionBase = chrome.runtime.getURL('/');",
+      "const originalUrl = new URL('./stale-worker.js', extensionBase);",
+      'let workerAlias = originalUrl;',
+      'workerAlias = runtimeWorkerUrl;',
+      'new Worker(workerAlias);',
+      "const safeUrl = new URL('./safe-worker.js', extensionBase);",
+      'new Worker(safeUrl);'
+    ].join('\n'));
+    f.write('extension/stale-worker.js', 'self.staleWorker = true;');
+    f.write('extension/safe-worker.js', 'self.safeWorker = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/stale-worker.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/safe-worker.js').classification, 'statically-rooted-or-imported');
+    assert.ok(result.dynamicSites.some(item =>
+      item.api === 'Worker' && item.certainty === 'worker-target-runtime-base-uncertain'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('invalidates reassigned runtime URL bases and executeScript loader aliases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const extensionBase = chrome.runtime.getURL('/');",
+      'let baseAlias = extensionBase;',
+      'baseAlias = document.baseURI;',
+      "const staleBaseUrl = new URL('./stale-base-worker.js', baseAlias);",
+      'new Worker(staleBaseUrl);',
+      "const safeBase = chrome.runtime.getURL('/');",
+      "const safeBaseUrl = new URL('./safe-base-worker.js', safeBase);",
+      'new Worker(safeBaseUrl);',
+      'const executeApi = chrome.scripting.executeScript;',
+      'let executeAlias = executeApi;',
+      "executeAlias({ target: { tabId: 1 }, files: ['known-injected.js'] });",
+      'executeAlias = unknownExecuteScript;',
+      "executeAlias({ target: { tabId: 1 }, files: ['stale-injected.js'] });"
+    ].join('\n'));
+    for (const file of [
+      'stale-base-worker.js', 'safe-base-worker.js',
+      'known-injected.js', 'stale-injected.js'
+    ]) f.write('extension/' + file, 'self.root = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/stale-base-worker.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/safe-base-worker.js').classification, 'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/known-injected.js').classification, 'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/stale-injected.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item =>
+      item.api === 'runtime-loader-alias' && item.expression === 'executeAlias' &&
+      item.certainty === 'reassigned-loader-alias-target'), JSON.stringify(result.dynamicSites));
+    assert.ok(result.dynamicSites.some(item =>
+      item.api === 'Worker' && item.certainty === 'worker-target-runtime-base-uncertain'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('keeps bound importScripts aliases and their targets visible in the source census', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const boundLoader = importScripts.bind(self);',
+      "boundLoader('bound-loaded.js');",
+      'const loaderReceiverAlias = self;',
+      'const aliasBoundLoader = importScripts.bind(loaderReceiverAlias);',
+      "aliasBoundLoader('alias-bound-loaded.js');",
+      'const unknownBoundLoader = importScripts.bind(unknownReceiver);',
+      "unknownBoundLoader('unknown-bound-target.js');"
+    ].join('\n'));
+    f.write('extension/bound-loaded.js', 'self.boundLoaded = true;');
+    f.write('extension/alias-bound-loaded.js', 'self.aliasBoundLoaded = true;');
+    f.write('extension/unknown-bound-target.js', 'self.unknownBound = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/bound-loaded.js').classification, 'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/alias-bound-loaded.js').classification, 'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/unknown-bound-target.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item =>
+      item.api === 'runtime-loader-alias' && item.certainty === 'bound-loader-target-uncertain'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
 });

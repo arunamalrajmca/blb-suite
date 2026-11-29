@@ -173,9 +173,20 @@ test('does not classify Playwright test declaration callbacks as unknown higher-
   const file = path.join(root, 'tests', 'browser', 'omnibox-dictionary-routing.spec.js');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   try {
-    fs.writeFileSync(file, "const { test } = require('./fixtures'); test('routes', async () => {});");
+    fs.writeFileSync(file, [
+      "const { test, expect } = require('./fixtures');",
+      "",
+      "test('the registered omnibox handler routes a single-word dict prefix to Webster', async ({",
+      "  page, extensionWorker",
+      "}) => {",
+      "  await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});",
+      "  expect(await extensionWorker.evaluate(() => chrome.omnibox.onInputEntered.hasListeners())).toBe(true);",
+      "});"
+    ].join('\n'));
     const result = analyze(root);
-    assert.equal(result.observations.filter(item => item.kind === 'higher-order-callback-boundary').length, 0);
+    const boundaries = result.observations.filter(item => item.kind === 'higher-order-callback-boundary');
+    assert.equal(boundaries.length, 0, JSON.stringify(boundaries));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -684,4 +695,62 @@ test('does not treat shadowed eval or global-object aliases as host code-generat
   assert.equal(result.observations.filter(item => item.kind === 'reflective-alias').length, 0);
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 0);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('tracks code-generation aliases through inline bound Reflect.apply and Reflect.construct', () => {
+  const result = run([
+    'let compile = eval;',
+    'let Builder = globalThis.Function;',
+    'Reflect.apply.bind(Reflect)(compile, null, [source]);',
+    'Reflect.construct.bind(Reflect)(Builder, ["return 1"]);'
+  ].join('\n'));
+  const indirectUses = result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use');
+  assert.equal(indirectUses.length, 2, JSON.stringify(result.observations));
+  assert.deepEqual(indirectUses.map(item => item.line), [3, 4]);
+  assert.ok(indirectUses.every(item => item.certainty === 'unresolved-alias-identity'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('retains callback uncertainty for external invocation methods and computed method dispatch', () => {
+  const result = run([
+    'function delegate(callback, contract, method) {',
+    '  contract.invoke(callback);',
+    '  contract.call(callback);',
+    '  contract[method](callback);',
+    '  return contract.then(callback);',
+    '}'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const boundaries = result.observations.filter(item => item.kind === 'callback-contract');
+  assert.ok(boundaries.some(item => item.detail.includes('invoke')), JSON.stringify(boundaries));
+  assert.ok(boundaries.some(item => item.detail.includes('call')), JSON.stringify(boundaries));
+  assert.ok(boundaries.some(item => item.detail.includes('[computed method]')), JSON.stringify(boundaries));
+  assert.equal(boundaries.some(item => item.detail.includes('then')), false, JSON.stringify(boundaries));
+});
+
+
+test('retains uncertainty for additional external scheduling and listener invocation contracts', () => {
+  const result = run([
+    'function register(callback, contract) {',
+    '  contract.schedule(callback);',
+    '  contract.enqueue(callback);',
+    '  contract.defer(callback);',
+    '  contract.invokeLater(callback);',
+    '  contract.listen(callback);',
+    '  contract.addListener(callback);',
+    '  contract.onComplete(callback);',
+    '  contract.onError(callback);',
+    '}'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const boundaries = result.observations.filter(item => item.kind === 'callback-contract');
+  for (const method of [
+    'schedule', 'enqueue', 'defer', 'invokeLater',
+    'listen', 'addListener', 'onComplete', 'onError'
+  ]) {
+    assert.ok(boundaries.some(item => item.detail.includes(method)), method + ': ' + JSON.stringify(boundaries));
+  }
 });
