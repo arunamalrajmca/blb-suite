@@ -491,7 +491,7 @@ test('does not classify shadowed Blob and URL names as global source-generation 
       "  new BlobFactory(['also local']);",
       '  makeObjectURL(payload);',
       '}'
-    ].join('\\n'));
+    ].join('\n'));
     const result = discover(f.root);
     assert.equal(result.dynamicSites.filter(item => item.api === 'blob-generated-source').length, 0);
     assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url').length, 0);
@@ -500,7 +500,7 @@ test('does not classify shadowed Blob and URL names as global source-generation 
   }
 });
 
-test('resolves literal worker scripts and identifies data-URL generated source', () => {
+test('resolves explicit worker URL bases and keeps document-relative literals uncertain', () => {
   const f = fixture();
   try {
     f.write('extension/manifest.json', JSON.stringify({
@@ -508,19 +508,25 @@ test('resolves literal worker scripts and identifies data-URL generated source',
       background: { service_worker: 'background.js' }
     }));
     f.write('extension/background.js', [
-      "new Worker('./worker.js');",
-      "const WorkerFactory = Worker; new WorkerFactory('./worker-alias.js');",
+      "new Worker(new URL('./worker.js', import.meta.url));",
+      "const WorkerFactory = Worker; new WorkerFactory(chrome.runtime.getURL('worker-alias.js'));",
+      "new Worker('./worker-literal.js');",
       "let StaleWorker = Worker; StaleWorker = unknownWorker; new StaleWorker('./worker-stale.js');",
       "new SharedWorker('data:text/javascript,globalThis.workerData = true');"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/worker.js', 'self.workerLoaded = true;');
     f.write('extension/worker-alias.js', 'self.aliasWorkerLoaded = true;');
+    f.write('extension/worker-literal.js', 'self.literalWorkerLoaded = true;');
     f.write('extension/worker-stale.js', 'self.staleWorkerLoaded = true;');
     const result = discover(f.root);
     const worker = result.entries.find(item => item.file === 'extension/worker.js');
     const aliasWorker = result.entries.find(item => item.file === 'extension/worker-alias.js');
     assert.equal(worker.classification, 'statically-rooted-or-imported');
     assert.equal(aliasWorker.classification, 'statically-rooted-or-imported');
+    assert.notEqual(result.entries.find(item => item.file === 'extension/worker-literal.js').classification,
+      'statically-rooted-or-imported', 'document-relative literal URLs do not establish extension-root provenance');
+    assert.ok(result.dynamicSites.some(item => item.api === 'Worker' &&
+      item.certainty === 'worker-script-literal-document-base-uncertain'));
     assert.notEqual(result.entries.find(item => item.file === 'extension/worker-stale.js').classification,
       'statically-rooted-or-imported', 'unknown reassignment must invalidate the constructor alias');
     assert.ok(result.dynamicSites.some(item => item.api === 'SharedWorker' &&

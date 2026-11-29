@@ -2455,9 +2455,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
             pathName || sourceText.slice(callee.start, callee.end).slice(0, 160));
         }
         const hasSpreadCallbackArgument = node.arguments.some(argument => argument?.type === 'SpreadElement');
+        const extensionCallbackPath = /^(?:chrome|browser)\.(?:tabs\.(?:query|get|update|create|sendMessage)|runtime\.(?:sendMessage|sendNativeMessage)|storage\.(?:local|sync|session)\.(?:get|set|remove|clear)|scripting\.executeScript|downloads\.download|windows\.(?:get|getAll|create|update))$/.test(pathName);
         const spreadCallbackContract = isObserver || isPromiseExecutor || isNativeTaskScheduler ||
-          isNativeNodeScheduler || method === 'then' || callbackApis.has(method) ||
-          isExtensionApi && !isExtensionApiRemoval;
+          isNativeNodeScheduler || method === 'then' || callbackApis.has(method) || extensionCallbackPath;
         if (hasSpreadCallbackArgument && spreadCallbackContract) {
           const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
           const certainty = 'unresolved-spread-callback-owner';

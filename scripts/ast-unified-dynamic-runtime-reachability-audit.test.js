@@ -3646,7 +3646,7 @@ test('preserves unresolved callback owners across opaque thenable and extension-
       'function work() { return true; }',
       'forwardThenable(work);',
       'registerMessage(work);'
-    ].join('\\n')
+    ].join('\n')
   });
   const spreadRegistrations = result.dynamicSites.filter(item =>
     item.certainty === 'unresolved-spread-callback-owner');

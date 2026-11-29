@@ -182,7 +182,7 @@ test('does not classify Playwright test declaration callbacks as unknown higher-
       "  await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});",
       "  expect(await extensionWorker.evaluate(() => chrome.omnibox.onInputEntered.hasListeners())).toBe(true);",
       "});"
-    ].join('\\n'));
+    ].join('\n'));
     const result = analyze(root);
     const boundaries = result.observations.filter(item => item.kind === 'higher-order-callback-boundary');
     assert.equal(boundaries.length, 0, JSON.stringify(boundaries));

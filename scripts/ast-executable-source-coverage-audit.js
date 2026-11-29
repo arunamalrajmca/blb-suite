@@ -769,8 +769,10 @@ function discover(root) {
           const literalRequest = literalStringValue(arg);
           if (literalRequest !== null) {
             request = literalRequest;
-            baseDirectory = path.dirname(file);
-            resolutionKind = 'worker-script-literal';
+            // A string Worker URL is resolved against the document/global base,
+            // not necessarily the source file containing this constructor.
+            // Keep the literal visible without inventing an extension root.
+            resolutionKind = 'worker-script-literal-document-base-uncertain';
           }
         }
         const target = request !== null && baseDirectory
@@ -791,7 +793,9 @@ function discover(root) {
           certainty: target ? 'resolved-worker-target' : objectUrlExpression || objectUrlAlias
             ? 'worker-source-from-blob-object-url' : dataUrlSource
               ? 'worker-data-url-generated-source' : blobUrlSource
-                ? 'worker-blob-url-source-provenance-uncertain' : 'worker-target-runtime-base-uncertain'
+                ? 'worker-blob-url-source-provenance-uncertain' :
+                  resolutionKind === 'worker-script-literal-document-base-uncertain'
+                    ? 'worker-script-literal-document-base-uncertain' : 'worker-target-runtime-base-uncertain'
         });
         if (target && !visited.has(target)) queue.push(target);
       }

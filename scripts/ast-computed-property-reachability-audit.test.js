@@ -477,7 +477,7 @@ test('tracks copied Reflect method aliases and indirect call/apply receiver-key 
       'has(service, key);',
       'remove(service, key);',
       'descriptor(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 7, JSON.stringify(result.observations));
@@ -500,7 +500,7 @@ test('retains computed Reflect method uncertainty with receiver ownership and dy
       'const method = readReflectMethod();',
       'const key = readPropertyKey();',
       'reflection[method](service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
@@ -520,7 +520,7 @@ test('tracks Reflect.get values used directly as call and construct targets', ()
       'const key = readPropertyKey();',
       'Reflect.get(service, key)();',
       'new (Reflect.get(service, key))();'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
