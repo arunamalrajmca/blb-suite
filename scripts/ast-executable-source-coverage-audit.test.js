@@ -313,14 +313,15 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(reassignedSpecifier);",
       "import(getModuleName());"
     ].join('\n'));
-    for (const name of ['lazy.js', 'direct.js', 'stale.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'stale.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
-    for (const name of ['lazy.js', 'direct.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js']) {
       assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported');
-      assert.ok(byFile.get('extension/' + name).roots.some(root => root.kind === 'static-dynamic-import'));
+      assert.ok(byFile.get('extension/' + name).roots.some(root =>
+        ['static-dynamic-import', 'static-dynamic-import-url'].includes(root.kind)));
     }
     assert.equal(byFile.get('extension/stale.js').classification, 'unaccounted-for');
     assert.equal(result.dynamicSites.filter(item =>
