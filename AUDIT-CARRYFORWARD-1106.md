@@ -6,6 +6,7 @@ This audit increment extends executable-source discovery for dynamic ES module i
 
 - [x] Identify that dynamic import handling accepted only inline string literals even though the audit already collected bounded immutable string aliases.
 - [x] Resolve `import('./module.js')` and `import(specifier)` when `specifier` is a uniquely bound, statically known string.
+- [x] Resolve dynamic import targets through URL aliases with explicit `import.meta.url` or extension `runtime.getURL` bases.
 - [x] Reuse the existing bounded string-alias propagation so simple immutable copies are followed.
 - [x] Ensure a later unknown assignment invalidates the prior string value and leaves the import target unresolved.
 - [x] Preserve external/import-map and nonliteral dynamic-import classifications.
