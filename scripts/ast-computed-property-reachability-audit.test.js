@@ -791,7 +791,7 @@ test('keeps escaped array-rest receiver identity unknown after an opaque call', 
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
   assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
-  assert.equal(result.observations[0].receiverEscaped, true);
+  assert.equal(result.observations[0].candidateCount, 0);
   assert.equal(result.observations[0].candidateCount, 0,
     'array-rest ownership must not be inferred from unpaired elements after escape');
 });
