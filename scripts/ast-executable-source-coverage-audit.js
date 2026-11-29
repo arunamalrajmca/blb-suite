@@ -1302,7 +1302,9 @@ function discover(root) {
           certainty: 'bound-loader-target-uncertain' });
       }
       if (node.type === 'ImportExpression') {
-        const request = literal(node.source);
+        // Reuse the bounded immutable-string provenance already collected for
+        // loader URLs. A later unknown assignment removes the binding proof.
+        const request = literalStringValue(node.source);
         if (request !== null && (request.startsWith('.') || request.startsWith('/'))) {
           const target = addRequest(request, path.dirname(file), normalize(root, file), 'static-dynamic-import');
           if (target && !visited.has(target)) queue.push(target);
