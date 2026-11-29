@@ -1364,6 +1364,29 @@ test('retains uncertainty for reassigned loader aliases passed to Reflect.apply'
   }
 });
 
+test('does not treat a shadowed Reflect.apply as a native reflective loader', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const Reflect = { apply() {} };',
+      'const applyAlias = Reflect.apply;',
+      "applyAlias(globalThis.importScripts, self, ['not-reflect-loader.js']);"
+    ].join('\\n'));
+    f.write('extension/not-reflect-loader.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/not-reflect-loader.js');
+    assert.equal(entry.classification, 'unaccounted-for');
+    assert.equal(result.dynamicSites.some(item => item.api === 'importScripts.reflect-apply'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('does not treat shadowed global-object importScripts paths as extension loaders', () => {
   const f = fixture();
   try {
