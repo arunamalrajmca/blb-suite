@@ -774,6 +774,8 @@ test('censuses global-object eval and Function calls without promoting shadowed 
     f.write('extension/background.js', [
       "globalThis.eval('self.globalEvalSource = true');",
       "window.Function('return true');",
+      "const host = globalThis; host.eval('self.aliasGlobalEvalSource = true');",
+      "host.Function('return true');",
       "importScripts('shadowed-codegen.js');"
     ].join('\n'));
     f.write('extension/shadowed-codegen.js', [
@@ -786,7 +788,7 @@ test('censuses global-object eval and Function calls without promoting shadowed 
     const sites = result.dynamicSites.filter(item =>
       ['eval-source-execution', 'function-constructor-source'].includes(item.api));
     assert.equal(sites.filter(item => item.file === 'extension/background.js' &&
-      item.certainty === 'global-object-runtime-generated-source').length, 2, JSON.stringify(sites));
+      item.certainty === 'global-object-runtime-generated-source').length, 4, JSON.stringify(sites));
     assert.equal(sites.filter(item => item.file === 'extension/shadowed-codegen.js' &&
       item.certainty === 'global-object-runtime-generated-source').length, 0, JSON.stringify(sites));
   } finally {
