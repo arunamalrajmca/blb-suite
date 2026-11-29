@@ -698,3 +698,22 @@ test('pairs statically exported nested object rest destructuring with imported r
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+
+test('pairs imported nested object rest assignment with exported receiver ownership', () => {
+  const result = run({
+    'lib/registry.js': [
+      'export const registry = { service: { open() {}, close() {} } };'
+    ].join('\n'),
+    'main.js': [
+      "import { registry } from './lib/registry.js';",
+      'let serviceMethods;',
+      '({ service: { ...serviceMethods } } = registry);',
+      'serviceMethods[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
