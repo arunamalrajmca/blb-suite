@@ -762,3 +762,34 @@ test('tracks bound eval and Function source aliases through copied bindings and 
     f.cleanup();
   }
 });
+
+
+test('censuses global-object eval and Function calls without promoting shadowed roots', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "globalThis.eval('self.globalEvalSource = true');",
+      "window.Function('return true');",
+      "importScripts('shadowed-codegen.js');"
+    ].join('\n'));
+    f.write('extension/shadowed-codegen.js', [
+      'function shadowed(globalThis, window) {',
+      "  globalThis.eval('not-host-eval');",
+      "  window.Function('not-host-function');",
+      '}'
+    ].join('\n'));
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item =>
+      ['eval-source-execution', 'function-constructor-source'].includes(item.api));
+    assert.equal(sites.filter(item => item.file === 'extension/background.js' &&
+      item.certainty === 'global-object-runtime-generated-source').length, 2, JSON.stringify(sites));
+    assert.equal(sites.filter(item => item.file === 'extension/shadowed-codegen.js' &&
+      item.certainty === 'global-object-runtime-generated-source').length, 0, JSON.stringify(sites));
+  } finally {
+    f.cleanup();
+  }
+});
