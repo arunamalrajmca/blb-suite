@@ -1252,15 +1252,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const rootName = calleeRoot?.name;
         const aliasMethod = node.callee.type === 'Identifier'
           ? reflectiveMethodAliases.get(bindings.get(node.callee))
-          : node.callee.object?.type === 'Identifier'
-            ? reflectiveMethodAliases.get(bindings.get(node.callee.object)) : null;
+          : node.callee.type === 'CallExpression' ? boundReflectMethodInvocation(node.callee)
+            : node.callee.object?.type === 'Identifier'
+              ? reflectiveMethodAliases.get(bindings.get(node.callee.object)) : null;
         const method = node.callee.type === 'MemberExpression' ? staticMemberProperty(node.callee) : aliasMethod;
         const aliasInvocation = node.callee.type === 'MemberExpression' &&
           node.callee.object?.type === 'Identifier' && aliasMethod && ['call', 'apply'].includes(method);
         const reflectNamespace = rootName === 'Reflect' && !bindings.get(calleeRoot) ||
           reflectiveAliases.has(bindings.get(calleeRoot)) ||
           node.callee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(node.callee)) ||
-          aliasInvocation;
+          node.callee.type === 'CallExpression' && aliasMethod !== null || aliasInvocation;
         const objectNamespace = rootName === 'Object' && !bindings.get(calleeRoot);
         const calledPrototypeMethod = method === 'call' &&
           node.callee.object?.type === 'MemberExpression' &&
