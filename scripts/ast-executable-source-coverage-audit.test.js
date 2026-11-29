@@ -1246,6 +1246,62 @@ test('traces literal targets passed through global-object importScripts call and
   }
 });
 
+test('retains uncertainty for loader aliases assigned through conditional branches', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'let loader = globalThis.importScripts;',
+      'if (shouldUseCustomLoader) loader = customLoader;',
+      "loader('conditional-branch-target.js');"
+    ].join('\n'));
+    f.write('extension/conditional-branch-target.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/conditional-branch-target.js');
+    assert.equal(entry.classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'loader' && item.certainty === 'reassigned-loader-alias-target'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('preserves a loader call before a closure write and marks later calls uncertain', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'let loader = globalThis.importScripts;',
+      "loader('before-closure-write.js');",
+      'function replaceLoader() { loader = customLoader; }',
+      "loader('after-closure-write.js');"
+    ].join('\n'));
+    f.write('extension/before-closure-write.js', 'self.loaded = true;');
+    f.write('extension/after-closure-write.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/before-closure-write.js').classification,
+      'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/after-closure-write.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'loader' && item.certainty === 'reassigned-loader-alias-target'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
 test('retains uncertainty when a proven loader alias is reassigned before reflective invocation', () => {
   const f = fixture();
   try {
