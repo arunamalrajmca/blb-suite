@@ -593,3 +593,22 @@ test('tracks object-rest receiver property ownership but leaves array-rest ident
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+
+test('preserves destructured receiver ownership through local alias-return chains', () => {
+  const result = run({
+    'main.js': [
+      'function makeService(flag) {',
+      "  const { service } = { service: flag ? { open() {} } : { close() {} } };",
+      '  const alias = service;',
+      '  return alias;',
+      '}',
+      'const service = makeService(runtimeFlag);',
+      'service[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
