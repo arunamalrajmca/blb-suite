@@ -1170,6 +1170,10 @@ function discover(root) {
       const importScriptsGlobalRoot = importScriptsPath.split('.')[0];
       const isGlobalObjectImportScripts = ['globalThis', 'window', 'self'].includes(importScriptsGlobalRoot) &&
         importScriptsPath === importScriptsGlobalRoot + '.importScripts' && !declarationCounts.has(importScriptsGlobalRoot);
+      if (node.type === 'CallExpression' && reflectedImportScriptsInfo?.uncertain) {
+        dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+          api: 'runtime-loader-reflective-access', certainty: 'dynamic-reflective-loader-target' });
+      }
       if (node.type === 'CallExpression' && (
           node.callee.type === 'Identifier' &&
             (node.callee.name === 'importScripts' || loaderAliases.get(node.callee.name) === 'importScripts') ||
