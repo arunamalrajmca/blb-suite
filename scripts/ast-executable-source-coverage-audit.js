@@ -875,10 +875,11 @@ function discover(root) {
     const loopLiteralArrays = new Map();
     visit(ast, node => {
       if (node.type !== 'ForOfStatement' || node.left.type !== 'VariableDeclaration' ||
-          node.left.declarations.length !== 1 || node.left.declarations[0].id.type !== 'Identifier' ||
-          node.right.type !== 'Identifier') return;
+          node.left.declarations.length !== 1 || node.left.declarations[0].id.type !== 'Identifier') return;
       const name = node.left.declarations[0].id.name;
-      const values = literalArrays.get(node.right.name);
+      const values = node.right.type === 'Identifier'
+        ? literalArrays.get(node.right.name) || staticIterableValues(node.right)
+        : staticIterableValues(node.right);
       if (values && declarationCounts.get(name) === 1) loopLiteralArrays.set(name, values);
     });
     // contentScriptFilesForTab returns alternative statically-known file lists
