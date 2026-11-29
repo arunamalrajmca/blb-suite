@@ -2454,6 +2454,47 @@ function analyze(root = path.resolve(__dirname, '..')) {
           callbackRecord(callback, pathName || method, node.loc.start.line,
             pathName || sourceText.slice(callee.start, callee.end).slice(0, 160));
         }
+        const reflectApplyTargetMethod = callee.type === 'MemberExpression' &&
+          callee.object?.type === 'Identifier' && callee.object.name === 'Reflect' && !bindings.get(callee.object)
+          ? 'apply' : callee.type === 'Identifier' ? reflectMethodBindings.get(bindings.get(callee)) : null;
+        const reflectApplyForwarderMethod = callee.type === 'MemberExpression' &&
+          callee.object?.type === 'Identifier' && reflectMethodBindings.get(bindings.get(callee.object)) === 'apply'
+          ? method : callee.type === 'MemberExpression' && memberPath(callee.object) === 'Reflect.apply' &&
+            callee.object.object?.type === 'Identifier' && !bindings.get(callee.object.object) ? method : null;
+        const isReflectApplyInvocation = reflectApplyTargetMethod === 'apply' ||
+          reflectApplyForwarderMethod && ['call', 'apply'].includes(reflectApplyForwarderMethod);
+        let reflectApplyArguments = node.arguments;
+        if (reflectApplyForwarderMethod === 'call') reflectApplyArguments = node.arguments.slice(1);
+        else if (reflectApplyForwarderMethod === 'apply') {
+          reflectApplyArguments = node.arguments[1]?.type === 'ArrayExpression'
+            ? node.arguments[1].elements : [];
+        }
+        if (isReflectApplyInvocation) {
+          const targetPath = reflectApplyArguments[0]?.type === 'MemberExpression'
+            ? memberPath(reflectApplyArguments[0]) : '';
+          const targetMethodName = targetPath.split('.').pop();
+          const targetIsCallbackApi = /^(?:chrome|browser)\./.test(targetPath) &&
+            (callbackApis.has(targetMethodName) ||
+              /^(?:chrome|browser)\.(?:tabs\.(?:query|get|update|create|sendMessage)|runtime\.(?:sendMessage|sendNativeMessage)|storage\.(?:local|sync|session)\.(?:get|set|remove|clear)|scripting\.executeScript|downloads\.download|windows\.(?:get|getAll|create|update))$/.test(targetPath));
+          if (targetIsCallbackApi) {
+            const callbackArgs = reflectApplyArguments[2];
+            const callback = callbackArgs?.type === 'ArrayExpression'
+              ? callbackArgs.elements[callbackArgs.elements.length - 1] : null;
+            if (callback && callback.type !== 'SpreadElement' && isCallbackCandidate(callback)) {
+              callbackRecord(callback, targetPath, node.loc.start.line, targetPath);
+            } else {
+              const certainty = callback?.type === 'SpreadElement'
+                ? 'unresolved-spread-callback-owner' : 'reflective-apply-callback-arguments-uncertain';
+              sites.push({ file: rel(root, file), line: node.loc.start.line,
+                kind: 'external-callback-registration', expression: targetPath,
+                callback: '[Reflect.apply callback argument]', callbackTarget: null, callbackTargets: [],
+                certainty, resolved: null, affectedRoots: [] });
+              uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
+                kind: 'unresolved-external-callback-owner', certainty,
+                expression: 'Reflect.apply -> ' + targetPath, registrationApi: targetPath, affectedRoots: [] });
+            }
+          }
+        }
         const hasSpreadCallbackArgument = node.arguments.some(argument => argument?.type === 'SpreadElement');
         const extensionCallbackPath = /^(?:chrome|browser)\.(?:tabs\.(?:query|get|update|create|sendMessage)|runtime\.(?:sendMessage|sendNativeMessage)|storage\.(?:local|sync|session)\.(?:get|set|remove|clear)|scripting\.executeScript|downloads\.download|windows\.(?:get|getAll|create|update))$/.test(pathName);
         const spreadCallbackContract = isObserver || isPromiseExecutor || isNativeTaskScheduler ||

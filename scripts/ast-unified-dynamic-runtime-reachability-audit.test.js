@@ -3658,3 +3658,28 @@ test('preserves unresolved callback owners across opaque thenable and extension-
     item.certainty === 'unresolved-spread-callback-owner' && item.expression === 'opaqueThenable.then'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces extension callback owners through direct and aliased Reflect.apply call/apply paths', () => {
+  const result = run({
+    'scripts/main.js': [
+      'function onMessage(message) { return true; }',
+      'function onQuery(result) { return result; }',
+      'Reflect.apply(chrome.runtime.onMessage.addListener, null, [onMessage]);',
+      'const apply = Reflect.apply;',
+      'apply(chrome.runtime.onMessage.addListener, null, [onMessage]);',
+      'apply.call(Reflect, chrome.runtime.onMessage.addListener, null, [onMessage]);',
+      'apply.apply(Reflect, [chrome.runtime.onMessage.addListener, null, [onMessage]]);',
+      'Reflect.apply(chrome.tabs.query, null, [{}, onQuery]);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' &&
+    ['chrome.runtime.onMessage.addListener', 'chrome.tabs.query'].includes(item.expression));
+  assert.ok(registrations.filter(item => item.expression === 'chrome.runtime.onMessage.addListener').length >= 4,
+    JSON.stringify(registrations));
+  assert.ok(registrations.some(item => item.expression === 'chrome.tabs.query'),
+    JSON.stringify(registrations));
+  assert.ok(registrations.some(item => item.callbackTarget), JSON.stringify(registrations));
+});
