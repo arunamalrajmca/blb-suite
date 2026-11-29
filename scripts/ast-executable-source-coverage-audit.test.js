@@ -1855,9 +1855,15 @@ test('traces dynamic imports through named re-export barrels and export-star cha
     f.write('extension/cycle-b.js', [
       "export * from './cycle-a.js';"
     ].join('\\n'));
-    f.write('extension/conflict-barrel.js', [
-      "export { conflictSpecifier } from './specifiers.js';",
+    f.write('extension/conflict-source-a.js', [
+      "export const conflictSpecifier = './reexport-conflict-a.js';"
+    ].join('\\n'));
+    f.write('extension/conflict-source-b.js', [
       "export const conflictSpecifier = './reexport-conflict-b.js';"
+    ].join('\\n'));
+    f.write('extension/conflict-barrel.js', [
+      "export * from './conflict-source-a.js';",
+      "export * from './conflict-source-b.js';"
     ].join('\\n'));
     f.write('extension/background.js', [
       "import { relayedSpecifier } from './named-barrel.js';",
