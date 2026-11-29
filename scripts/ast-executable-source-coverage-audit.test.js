@@ -709,3 +709,28 @@ test('invalidates stale importScripts aliases while retaining proven loader root
     f.cleanup();
   }
 });
+
+
+test('follows escaped and aliased worker URL values only with explicit extension bases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const pathAlias = './nested%20worker.js';",
+      "const extensionBase = chrome.runtime.getURL('/');",
+      "const workerUrl = new URL(pathAlias, extensionBase);",
+      "const copiedUrl = workerUrl;",
+      "const WorkerAlias = Worker;",
+      "new WorkerAlias(copiedUrl);"
+    ].join('\n'));
+    f.write('extension/nested worker.js', 'self.workerLoaded = true;');
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/nested worker.js');
+    assert.equal(entry.classification, 'statically-rooted-or-imported', JSON.stringify(entry));
+  } finally {
+    f.cleanup();
+  }
+});
