@@ -18,6 +18,7 @@ This checklist continues the conservative, cumulative reachability audit from me
 - [ ] Trace bound `globalThis.importScripts` and `self.importScripts` aliases with proven global receivers; focused regression added, execution pending on latest head.
 - [ ] Trace literal loader targets passed through unshadowed global-object `importScripts.call` and `.apply`; focused regressions added, execution pending.
 - [ ] Preserve uncertainty when a proven loader alias is reassigned before reflective `.call`/`.apply`; focused regression added, execution pending.
+- [ ] Cover computed-literal global loader access, aliasing, and binding paths; focused regression added, execution pending.
 - [ ] Inventory runtime code-generation and source-loading APIs not yet represented in the census (including indirect, bound, borrowed, and global-object access paths); add a regression for each concrete new mechanism.
 - [ ] Trace source strings and source-bearing values through arrays, iterators, generators, collection methods, destructuring, and callback-produced values where the flow is statically bounded.
 - [ ] Audit Proxy traps, prototype mutation, accessor/property descriptors, and reflective method borrowing for reachable loader/code-generation/callback-owner paths; retain explicit uncertainty for dynamic trap behavior.
