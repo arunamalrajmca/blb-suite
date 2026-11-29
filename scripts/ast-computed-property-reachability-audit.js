@@ -255,6 +255,21 @@ function isNumericIndexExpression(node) {
   }
   return false;
 }
+function patternBoundIdentifiers(pattern, output = []) {
+  if (!pattern) return output;
+  if (pattern.type === 'Identifier') output.push(pattern);
+  else if (pattern.type === 'RestElement') patternBoundIdentifiers(pattern.argument, output);
+  else if (pattern.type === 'AssignmentPattern') patternBoundIdentifiers(pattern.left, output);
+  else if (pattern.type === 'ArrayPattern') {
+    for (const element of pattern.elements || []) patternBoundIdentifiers(element, output);
+  } else if (pattern.type === 'ObjectPattern') {
+    for (const property of pattern.properties || []) {
+      if (property.type === 'RestElement') patternBoundIdentifiers(property.argument, output);
+      else patternBoundIdentifiers(property.value, output);
+    }
+  }
+  return output;
+}
 function analyze(root = path.resolve(__dirname, '..')) {
   root = path.resolve(root);
   const files = walk(root), records = new Map(), parseErrors = [];
@@ -599,9 +614,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const declaration = statement.declaration;
         if (declaration && declaration.type === 'VariableDeclaration') {
           for (const item of declaration.declarations || []) {
-            if (item.id.type !== 'Identifier') continue;
-            const key = bindings.get(item.id);
-            if (key) exported.set(item.id.name, { key });
+            for (const identifier of patternBoundIdentifiers(item.id)) {
+              const key = bindings.get(identifier);
+              if (key) exported.set(identifier.name, { key });
+            }
           }
         } else if (declaration && ['FunctionDeclaration', 'ClassDeclaration'].includes(declaration.type) && declaration.id) {
           const key = bindings.get(declaration.id);
