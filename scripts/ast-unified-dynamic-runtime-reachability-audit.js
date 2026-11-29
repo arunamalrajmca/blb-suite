@@ -1126,6 +1126,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return { file, key: 'function@' + expression.loc.start.line, node: expression };
     }
     if (expression.type !== 'CallExpression') return null;
+    if (expression.callee.type === 'MemberExpression' &&
+        expression.callee.property.type === 'Identifier' && expression.callee.property.name === 'bind' &&
+        expression.callee.object.type === 'Identifier') {
+      return resolveFunctionOwner(file, expression.callee.object);
+    }
     const target = resolveCallableOwner(file, expression.callee);
     if (!target) return null;
     const identity = target.file + '::' + target.key;
