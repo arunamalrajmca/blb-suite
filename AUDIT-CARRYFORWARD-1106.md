@@ -12,7 +12,8 @@ This audit increment extends executable-source discovery for dynamic ES module i
 - [x] Preserve external/import-map and nonliteral dynamic-import classifications.
 - [x] Follow immutable string-alias copies and `runtime.getURL`-based URL aliases used by dynamic imports.
 - [x] Reject URL-constructor alias proofs when `URL` is shadowed; retain the target as unresolved.
-- [ ] Run focused executable-source audit tests and required PR CI on the final head, including alias-copy, runtime URL-base, reassignment, and shadowed-`URL` cases.
+- [x] Invalidate string and URL alias proofs after destructuring assignments, `for-in`/`for-of` writes, and update expressions.
+- [ ] Run focused executable-source audit tests and required PR CI on the final head, including alias-copy, runtime URL-base, reassignment, shadowed-`URL`, destructuring, loop-write, and update-expression cases.
 - [ ] Review any newly exposed dynamic-import uncertainty and carry unresolved cases forward.
 
 ## Guardrails
