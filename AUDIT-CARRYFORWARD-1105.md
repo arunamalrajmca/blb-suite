@@ -14,7 +14,7 @@ This checklist continues the conservative, cumulative reachability audit from me
 
 ## New audit tasks for this pass
 
-- [x] Extend executable-source loader census to unshadowed `globalThis.importScripts`, `window.importScripts`, and `self.importScripts` calls and direct aliases; add regressions for all three paths and for lexical shadowing. Test execution is pending CI verification.
+- [x] Extend executable-source loader census to unshadowed `globalThis.importScripts`, `window.importScripts`, and `self.importScripts` calls and direct aliases; add regressions for all three direct paths and lexical shadowing. The direct-path and `globalThis` alias regressions passed the selected executable-source AST audit on final head `070fb8e5`; alias normalization was corrected after the first CI failure.
 - [ ] Inventory runtime code-generation and source-loading APIs not yet represented in the census (including indirect, bound, borrowed, and global-object access paths); add a regression for each concrete new mechanism.
 - [ ] Trace source strings and source-bearing values through arrays, iterators, generators, collection methods, destructuring, and callback-produced values where the flow is statically bounded.
 - [ ] Audit Proxy traps, prototype mutation, accessor/property descriptors, and reflective method borrowing for reachable loader/code-generation/callback-owner paths; retain explicit uncertainty for dynamic trap behavior.
