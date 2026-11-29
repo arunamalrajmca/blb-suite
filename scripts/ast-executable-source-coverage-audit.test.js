@@ -1038,7 +1038,7 @@ test('invalidates reassigned runtime URL bases and executeScript loader aliases'
       "executeAlias({ target: { tabId: 1 }, files: ['known-injected.js'] });",
       'executeAlias = unknownExecuteScript;',
       "executeAlias({ target: { tabId: 1 }, files: ['stale-injected.js'] });"
-    ].join('\\n'));
+    ].join('\n'));
     for (const file of [
       'stale-base-worker.js', 'safe-base-worker.js',
       'known-injected.js', 'stale-injected.js'
