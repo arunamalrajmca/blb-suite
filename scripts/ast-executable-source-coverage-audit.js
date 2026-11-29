@@ -925,9 +925,37 @@ function discover(root) {
       literalStringBindings.delete(name);
       workerUrlAliases.delete(name);
     }
-    const literalStringValue = node => {
+    const literalStringValue = (node, depth = 0) => {
+      if (!node || depth > 8) return null;
       const direct = literal(node);
-      return direct !== null ? direct : node?.type === 'Identifier' ? literalStringBindings.get(node.name) ?? null : null;
+      if (direct !== null) return direct;
+      if (node.type === 'Identifier') {
+        return declarationCounts.get(node.name) === 1
+          ? literalStringBindings.get(node.name) ?? null : null;
+      }
+      if (node.type === 'BinaryExpression' && node.operator === '+') {
+        const left = literalStringValue(node.left, depth + 1);
+        const right = literalStringValue(node.right, depth + 1);
+        return left !== null && right !== null ? left + right : null;
+      }
+      if (node.type === 'TemplateLiteral') {
+        let value = '';
+        for (let index = 0; index < node.quasis.length; index += 1) {
+          value += node.quasis[index].value.cooked ?? '';
+          if (index < node.expressions.length) {
+            const expression = literalStringValue(node.expressions[index], depth + 1);
+            if (expression === null) return null;
+            value += expression;
+          }
+        }
+        return value;
+      }
+      if (node.type === 'ConditionalExpression') {
+        const consequent = literalStringValue(node.consequent, depth + 1);
+        const alternate = literalStringValue(node.alternate, depth + 1);
+        return consequent !== null && consequent === alternate ? consequent : null;
+      }
+      return null;
     };
     const loopLiteralArrays = new Map();
     visit(ast, node => {
