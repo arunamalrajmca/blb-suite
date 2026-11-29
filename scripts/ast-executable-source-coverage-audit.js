@@ -224,6 +224,8 @@ function discover(root) {
     if (!ast) continue;
     const literalArrays = new Map(), literalArrayNodes = new Map(), literalObjects = new Map();
     const loaderAliases = new Map();
+    const blobConstructorAliases = new Set(['Blob']);
+    const objectUrlFunctionAliases = new Set();
     const expressionPath = node => {
       if (!node) return '';
       if (node.type === 'Identifier') return node.name;
@@ -256,6 +258,13 @@ function discover(root) {
       }
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         if (node.init?.type === 'Identifier' &&
+            (node.init.name === 'Blob' || blobConstructorAliases.has(node.init.name))) {
+          blobConstructorAliases.add(node.id.name);
+        }
+        if (node.init?.type === 'MemberExpression' && expressionPath(node.init) === 'URL.createObjectURL') {
+          objectUrlFunctionAliases.add(node.id.name);
+        }
+        if (node.init?.type === 'Identifier' &&
             (node.init.name === 'importScripts' || loaderAliases.has(node.init.name))) {
           loaderAliases.set(node.id.name, node.init.name === 'importScripts' ? 'importScripts' : loaderAliases.get(node.init.name));
         }
@@ -271,6 +280,17 @@ function discover(root) {
         if (node.init?.type === 'ObjectExpression') literalObjects.set(node.id.name, node.init);
       }
       if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
+        if (node.right.type === 'Identifier' &&
+            (node.right.name === 'Blob' || blobConstructorAliases.has(node.right.name))) {
+          blobConstructorAliases.add(node.left.name);
+        } else {
+          blobConstructorAliases.delete(node.left.name);
+        }
+        if (node.right.type === 'MemberExpression' && expressionPath(node.right) === 'URL.createObjectURL') {
+          objectUrlFunctionAliases.add(node.left.name);
+        } else {
+          objectUrlFunctionAliases.delete(node.left.name);
+        }
         if (node.right.type === 'Identifier' &&
             (node.right.name === 'importScripts' || loaderAliases.has(node.right.name))) {
           loaderAliases.set(node.left.name, node.right.name === 'importScripts' ? 'importScripts' : loaderAliases.get(node.right.name));
@@ -586,7 +606,7 @@ function discover(root) {
         } else dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'dynamic-import', target: request, certainty: request === null ? 'dynamic-module-target' : 'external-or-import-map' });
       }
       if (node.type === 'NewExpression' && node.callee.type === 'Identifier' &&
-          node.callee.name === 'Blob') {
+          blobConstructorAliases.has(node.callee.name)) {
         const parts = node.arguments[0]?.type === 'ArrayExpression' ? node.arguments[0].elements : [];
         const sourceParts = parts.map(part => literalStringValue(part));
         const knownSource = parts.length > 0 && sourceParts.every(value => value !== null);
@@ -596,7 +616,8 @@ function discover(root) {
         });
       }
       if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
-          expressionPath(node.callee) === 'URL.createObjectURL') {
+          (expressionPath(node.callee) === 'URL.createObjectURL' ||
+            node.callee.type === 'Identifier' && objectUrlFunctionAliases.has(node.callee.name))) {
         const blobArg = node.arguments[0];
         const isBlob = blobArg?.type === 'NewExpression' && blobArg.callee.type === 'Identifier' &&
           blobArg.callee.name === 'Blob';
