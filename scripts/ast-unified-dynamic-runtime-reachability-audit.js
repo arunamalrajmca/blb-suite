@@ -2497,6 +2497,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           ? method : callee.type === 'MemberExpression' && memberPath(callee.object) === 'Reflect.apply' &&
             callee.object.object?.type === 'Identifier' && !bindings.get(callee.object.object) ? method : null;
         const isReflectApplyInvocation = reflectApplyTargetMethod === 'apply' ||
+          reflectApplyBoundInvocation ||
           reflectApplyForwarderMethod && ['call', 'apply'].includes(reflectApplyForwarderMethod);
         let reflectApplyArguments = node.arguments;
         if (reflectApplyForwarderMethod === 'call') reflectApplyArguments = node.arguments.slice(1);
