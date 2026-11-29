@@ -3726,3 +3726,26 @@ test('retains callback-owner uncertainty across multi-layer rest/spread forwardi
     item.kind === 'unresolved-external-callback-owner' &&
     item.certainty === 'unresolved-spread-callback-owner'), JSON.stringify(result.uncertainty));
 });
+
+
+test('resolves bound callbacks returned by imported registration factories', () => {
+  const result = run({
+    'package.json': JSON.stringify({ type: 'module', scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "import { makeHandler } from './handlers.js';",
+      'chrome.runtime.onMessage.addListener(makeHandler());'
+    ].join('\n'),
+    'scripts/handlers.js': [
+      'function onMessage(message) { return message; }',
+      'export function makeHandler() { return onMessage.bind(null); }'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registration = result.dynamicSites.find(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener');
+  assert.ok(registration, JSON.stringify(result.dynamicSites));
+  assert.equal(registration.certainty, 'resolved-factory-return', JSON.stringify(registration));
+  assert.ok(registration.callbackTarget.startsWith('scripts/handlers.js::onMessage@'),
+    registration.callbackTarget);
+});
