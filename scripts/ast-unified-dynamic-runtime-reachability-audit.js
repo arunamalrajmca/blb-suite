@@ -1911,9 +1911,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         callbackName = callback.name;
         let callbackKey = bindings.get(callback);
         const seenCallbackAliases = new Set();
-        while (callbackKey && aliases.has(callbackKey) && !seenCallbackAliases.has(callbackKey)) {
+        const precomputedCallbackAliases = functionAliasesByFile.get(file);
+        while (callbackKey && !seenCallbackAliases.has(callbackKey) &&
+            (aliases.has(callbackKey) || precomputedCallbackAliases?.has(callbackKey))) {
           seenCallbackAliases.add(callbackKey);
-          callbackKey = aliases.get(callbackKey);
+          callbackKey = aliases.get(callbackKey) ?? precomputedCallbackAliases?.get(callbackKey);
         }
         let resolvedKey = callbackKey;
         let definition = callbackKey && functionDefs.get(file + '::' + callbackKey);
