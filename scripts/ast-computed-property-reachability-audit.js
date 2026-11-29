@@ -713,6 +713,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             const sourceRecord = records.get(resolved.file);
             if (sourceRecord) {
               changed = unionInto(env, localKey, sourceRecord.env.get(resolved.key)) || changed;
+              const sourceDefinition = sourceRecord.definitions.get(resolved.key);
+              if (sourceDefinition?.type === 'ObjectExpression' &&
+                  record.definitions.get(localKey) !== sourceDefinition) {
+                record.definitions.set(localKey, sourceDefinition);
+                changed = true;
+              }
               const props = sourceRecord.owners.get(resolved.key);
               if (props && props.size) {
                 if (!owners.has(localKey)) owners.set(localKey, new Set());
