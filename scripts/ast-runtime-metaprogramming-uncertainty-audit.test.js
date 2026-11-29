@@ -705,10 +705,10 @@ test('tracks code-generation aliases through inline bound Reflect.apply and Refl
     'Reflect.apply.bind(Reflect)(compile, null, [source]);',
     'Reflect.construct.bind(Reflect)(Builder, ["return 1"]);'
   ].join('\n'));
-  const invocations = result.observations.filter(item =>
-    item.kind === 'dynamic-code-generation-alias-invocation');
-  assert.equal(invocations.length, 2, JSON.stringify(result.observations));
-  assert.deepEqual(invocations.map(item => item.line), [3, 4]);
-  assert.ok(invocations.every(item => item.certainty === 'unresolved-alias-identity'));
+  const indirectUses = result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use');
+  assert.equal(indirectUses.length, 2, JSON.stringify(result.observations));
+  assert.deepEqual(indirectUses.map(item => item.line), [3, 4]);
+  assert.ok(indirectUses.every(item => item.certainty === 'unresolved-alias-identity'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
