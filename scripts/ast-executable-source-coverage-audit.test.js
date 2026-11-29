@@ -1281,14 +1281,22 @@ test('traces importScripts extracted through object destructuring from a global 
     }));
     f.write('extension/background.js', [
       'const { importScripts: loadScripts } = globalThis;',
-      "loadScripts('object-destructured.js');"
+      "loadScripts('object-destructured.js', 'shadow-object.js');"
     ].join('\\n'));
     f.write('extension/object-destructured.js', 'self.loaded = true;');
+    f.write('extension/shadow-object.js', [
+      'const globalThis = { importScripts() {} };',
+      'const { importScripts: fakeLoad } = globalThis;',
+      "fakeLoad('not-a-loader-root.js');"
+    ].join('\\n'));
+    f.write('extension/not-a-loader-root.js', 'self.loaded = true;');
 
     const result = discover(f.root);
     const entry = result.entries.find(item => item.file === 'extension/object-destructured.js');
     assert.equal(entry.classification, 'statically-rooted-or-imported');
     assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'));
+    const shadowed = result.entries.find(item => item.file === 'extension/not-a-loader-root.js');
+    assert.equal(shadowed.classification, 'unaccounted-for');
   } finally {
     f.cleanup();
   }
