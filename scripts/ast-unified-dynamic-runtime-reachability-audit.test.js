@@ -3782,3 +3782,15 @@ test('traces callback ownership through a bound Reflect.apply alias', () => {
   assert.ok(registration, JSON.stringify(result.dynamicSites));
   assert.ok(registration.callbackTarget, JSON.stringify(registration));
 });
+
+
+test('keeps callback ownership uncertain when a supplied invoker returns a registration callback', () => {
+  const result = run({
+    'scripts/main.js': [
+      'eventBus.on("message", suppliedInvoker.apply(null, [getCallback()]));'
+    ].join('\n')
+  });
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.registrationApi.includes('eventBus.on')), JSON.stringify(result.uncertainty));
+});
