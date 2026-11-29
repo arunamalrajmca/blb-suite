@@ -995,6 +995,22 @@ function discover(root) {
             api: 'importScripts.' + method, certainty: 'dynamic-script-target' });
         }
       }
+      const reflectiveLoaderAliasName = node.type === 'CallExpression' &&
+        node.callee?.type === 'MemberExpression' &&
+        ['call', 'apply'].includes(node.callee.property?.type === 'Identifier'
+          ? node.callee.property.name : literal(node.callee.property)) &&
+        node.callee.object?.type === 'Identifier' ? node.callee.object.name : null;
+      if (reflectiveLoaderAliasName && !reflectiveImportScripts &&
+          invalidatedLoaderAliases.has(reflectiveLoaderAliasName)) {
+        dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+          api: 'runtime-loader-alias', expression: reflectiveLoaderAliasName,
+          certainty: 'reassigned-loader-alias-target' });
+      } else if (reflectiveLoaderAliasName && !reflectiveImportScripts &&
+          uncertainBoundLoaderAliases.has(reflectiveLoaderAliasName)) {
+        dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+          api: 'runtime-loader-alias', expression: reflectiveLoaderAliasName,
+          certainty: 'bound-loader-target-uncertain' });
+      }
       if (node.type === 'ImportExpression') {
         const request = literal(node.source);
         if (request !== null && (request.startsWith('.') || request.startsWith('/'))) {
