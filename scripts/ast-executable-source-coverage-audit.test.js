@@ -342,7 +342,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "  const shadowedUrl = new URL('./shadowed-url.js', import.meta.url);",
       "  import(shadowedUrl);",
       "}"
-    ].join('\\n'));
+    ].join('\n'));
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
     for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js']) {
