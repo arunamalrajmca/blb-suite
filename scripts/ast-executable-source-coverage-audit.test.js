@@ -412,7 +412,10 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
       "document.documentElement.appendChild(script);",
       "const scriptAlias = script;",
       "scriptAlias.textContent = 'self.aliasDomSource = true';",
-      "document.documentElement.appendChild(scriptAlias);"
+      "document.documentElement.appendChild(scriptAlias);",
+      "let staleAlias = script;",
+      "staleAlias = replacement;",
+      "document.documentElement.appendChild(staleAlias);"
     ].join('\n'));
 
     const result = discover(f.root);
