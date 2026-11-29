@@ -896,14 +896,14 @@ function discover(root) {
       });
       if (!changed) break;
     }
-    const collectPatternIdentifiers = (pattern, names) => {
+    const collectDynamicImportAliasPatternNames = (pattern, names) => {
       if (!pattern) return;
       if (pattern.type === 'Identifier') names.add(pattern.name);
-      else if (pattern.type === 'RestElement') collectPatternIdentifiers(pattern.argument, names);
-      else if (pattern.type === 'AssignmentPattern') collectPatternIdentifiers(pattern.left, names);
-      else if (pattern.type === 'ArrayPattern') pattern.elements.forEach(item => collectPatternIdentifiers(item, names));
+      else if (pattern.type === 'RestElement') collectDynamicImportAliasPatternNames(pattern.argument, names);
+      else if (pattern.type === 'AssignmentPattern') collectDynamicImportAliasPatternNames(pattern.left, names);
+      else if (pattern.type === 'ArrayPattern') pattern.elements.forEach(item => collectDynamicImportAliasPatternNames(item, names));
       else if (pattern.type === 'ObjectPattern') pattern.properties.forEach(item =>
-        collectPatternIdentifiers(item.type === 'RestElement' ? item.argument : item.value, names));
+        collectDynamicImportAliasPatternNames(item.type === 'RestElement' ? item.argument : item.value, names));
     };
     // Complex writes are not part of the simple alias propagation above.
     // Invalidate both string and URL aliases rather than retaining stale roots.
@@ -911,14 +911,14 @@ function discover(root) {
     visit(ast, node => {
       if (node.type === 'AssignmentExpression' &&
           !['Identifier', 'MemberExpression'].includes(node.left?.type)) {
-        collectPatternIdentifiers(node.left, invalidatedImportAliasNames);
+        collectDynamicImportAliasPatternNames(node.left, invalidatedImportAliasNames);
       }
       if ((node.type === 'ForInStatement' || node.type === 'ForOfStatement') &&
           node.left?.type !== 'VariableDeclaration') {
-        collectPatternIdentifiers(node.left, invalidatedImportAliasNames);
+        collectDynamicImportAliasPatternNames(node.left, invalidatedImportAliasNames);
       }
       if (node.type === 'UpdateExpression') {
-        collectPatternIdentifiers(node.argument, invalidatedImportAliasNames);
+        collectDynamicImportAliasPatternNames(node.argument, invalidatedImportAliasNames);
       }
     });
     for (const name of invalidatedImportAliasNames) {
