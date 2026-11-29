@@ -290,8 +290,12 @@ function discover(root) {
       const receiver = expression.arguments[0];
       const receiverRoot = receiver?.type === 'Identifier' ?
         (globalObjectAliases.get(receiver.name) || receiver.name) : null;
+      const receiverIsDirectGlobal = receiver?.type === 'Identifier' &&
+        ['self', 'globalThis'].includes(receiver.name) && !declarationCounts.has(receiver.name);
+      const receiverIsUniqueGlobalAlias = receiver?.type === 'Identifier' &&
+        !['self', 'globalThis'].includes(receiver.name) && declarationCounts.get(receiver.name) === 1;
       const safeReceiver = receiverRoot && ['self', 'globalThis'].includes(receiverRoot) &&
-        declarationCounts.get(receiver.name) === 1 && !declarationCounts.has(receiverRoot);
+        (receiverIsDirectGlobal || receiverIsUniqueGlobalAlias) && !declarationCounts.has(receiverRoot);
       return safeReceiver ? { api: 'importScripts', uncertain: false } : { api: null, uncertain: true };
     };
 
