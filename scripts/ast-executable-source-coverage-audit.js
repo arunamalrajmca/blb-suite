@@ -314,6 +314,8 @@ function discover(root) {
     };
 
     const declarationCounts = new Map();
+    const importedLoaderAliases = new Set();
+    const importedNamespaceAliases = new Set();
     const staticGeneratorValues = new Map();
     const staticSetValues = node => node?.type === 'NewExpression' &&
       node.callee?.type === 'Identifier' && node.callee.name === 'Set' &&
@@ -348,6 +350,20 @@ function discover(root) {
       }
     };
     visit(ast, node => {
+      if (node.type === 'ImportDeclaration') {
+        for (const specifier of node.specifiers) {
+          if (specifier.type === 'ImportNamespaceSpecifier') {
+            importedNamespaceAliases.add(specifier.local.name);
+          } else {
+            const importedName = specifier.type === 'ImportDefaultSpecifier'
+              ? specifier.local.name : specifier.imported?.name || specifier.imported?.value;
+            if (/^(?:importScripts|loadScripts?|executeScript|registerScripts?|injectScripts?)$/i.test(importedName || '') ||
+                /^(?:importScripts|loadScripts?|executeScript|registerScripts?|injectScripts?)$/i.test(specifier.local.name)) {
+              importedLoaderAliases.add(specifier.local.name);
+            }
+          }
+        }
+      }
       const identifiers = [];
       if (node.type === 'VariableDeclarator') collectPatternIdentifiers(node.id, identifiers);
       if (['FunctionDeclaration', 'FunctionExpression', 'ClassDeclaration', 'ClassExpression'].includes(node.type) && node.id) identifiers.push(node.id.name);
@@ -1004,6 +1020,19 @@ function discover(root) {
       return declarationCounts.get(expression.name) === 1 ? rootName : null;
     };
     visit(ast, (node, parent) => {
+      if (node.type === 'CallExpression') {
+        const importedAlias = node.callee.type === 'Identifier' &&
+          importedLoaderAliases.has(node.callee.name) ? node.callee.name :
+          node.callee.type === 'MemberExpression' && node.callee.object?.type === 'Identifier' &&
+            importedNamespaceAliases.has(node.callee.object.name) &&
+            /^(?:importScripts|loadScripts?|executeScript|registerScripts?|injectScripts?)$/i.test(
+              node.callee.computed ? literal(node.callee.property) || '' : node.callee.property.name || '')
+            ? expressionPath(node.callee) : null;
+        if (importedAlias) dynamicSites.push({
+          file: normalize(root, file), line: node.loc.start.line, api: 'runtime-loader-import-alias',
+          expression: importedAlias, certainty: 'cross-module-loader-identity-unresolved'
+        });
+      }
       if (node.type === 'NewExpression' && node.callee.type === 'Identifier' &&
           node.callee.name === 'Proxy' && !declarationCounts.has('Proxy')) {
         const rootName = globalObjectRootForExpression(node.arguments[0]);
