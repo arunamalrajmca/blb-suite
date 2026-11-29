@@ -280,6 +280,10 @@ function discover(root) {
       'chrome.runtime.getURL', 'browser.runtime.getURL',
       'navigator.serviceWorker.register'
     ]);
+    const isUnshadowedGlobalLoaderApi = api => {
+      const rootName = api.split('.')[0];
+      return !['globalThis', 'window', 'self'].includes(rootName) || !declarationCounts.has(rootName);
+    };
     const uncertainBoundLoaderAliases = new Set();
     const boundImportScriptsInfo = expression => {
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
@@ -425,7 +429,7 @@ function discover(root) {
         }
         if (node.init?.type === 'MemberExpression') {
           const api = expressionPath(node.init);
-          if (supportedLoaderApis.has(api)) loaderAliases.set(node.id.name, api);
+          if (supportedLoaderApis.has(api) && isUnshadowedGlobalLoaderApi(api)) loaderAliases.set(node.id.name, api);
         }
         if (node.init?.type === 'ArrayExpression') {
           literalArrayNodes.set(node.id.name, node.init);
@@ -536,7 +540,7 @@ function discover(root) {
         }
         if (node.right.type === 'MemberExpression') {
           const api = expressionPath(node.right);
-          if (supportedLoaderApis.has(api)) loaderAliases.set(node.left.name, api);
+          if (supportedLoaderApis.has(api) && isUnshadowedGlobalLoaderApi(api)) loaderAliases.set(node.left.name, api);
         }
       }
     });
