@@ -1587,9 +1587,9 @@ test('traces statically bounded generator iterables and preserves unknown yields
       'importScripts(...knownScripts());',
       'const [firstGeneratorFile, ...remainingGeneratorFiles] = knownScripts();',
       'importScripts(firstGeneratorFile, ...remainingGeneratorFiles);',
-      "for (const file of new Set(['set-loop-a.js', 'set-loop-b.js'])) importScripts(file);",
+      "for (const setFile of new Set(['set-loop-a.js', 'set-loop-b.js'])) importScripts(setFile);",
       "async function* asyncScripts() { yield 'async-generator.js'; }",
-      'async function loadAsyncScripts() { for await (const file of asyncScripts()) importScripts(file); }',
+      'async function loadAsyncScripts() { for await (const asyncFile of asyncScripts()) importScripts(asyncFile); }',
       'function* uncertainScripts() { yield runtimeSelectedScript; }',
       'importScripts(...uncertainScripts());'
     ].join('\n'));
