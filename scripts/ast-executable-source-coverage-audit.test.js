@@ -1272,6 +1272,28 @@ test('traces loader filenames destructured from a static array', () => {
   }
 });
 
+test('traces importScripts extracted through object destructuring from a global object', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const { importScripts: loadScripts } = globalThis;',
+      "loadScripts('object-destructured.js');"
+    ].join('\\n'));
+    f.write('extension/object-destructured.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/object-destructured.js');
+    assert.equal(entry.classification, 'statically-rooted-or-imported');
+    assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'));
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('does not treat shadowed global-object importScripts paths as extension loaders', () => {
   const f = fixture();
   try {
