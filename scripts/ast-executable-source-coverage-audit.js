@@ -270,6 +270,17 @@ function discover(root) {
       'chrome.runtime.getURL', 'browser.runtime.getURL',
       'navigator.serviceWorker.register'
     ]);
+    const declarationCounts = new Map();
+    visit(ast, node => {
+      const identifiers = [];
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') identifiers.push(node.id.name);
+      if (['FunctionDeclaration', 'FunctionExpression', 'ClassDeclaration', 'ClassExpression'].includes(node.type) && node.id) identifiers.push(node.id.name);
+      if (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
+        for (const parameter of node.params || []) if (parameter.type === 'Identifier') identifiers.push(parameter.name);
+      }
+      if (node.type === 'CatchClause' && node.param?.type === 'Identifier') identifiers.push(node.param.name);
+      for (const name of identifiers) declarationCounts.set(name, (declarationCounts.get(name) || 0) + 1);
+    });
     visit(ast, node => {
       if (node.type === 'CallExpression' && node.callee.type === 'Identifier' &&
           node.callee.name === 'fetchPackagedJsonAssignment') {
@@ -525,17 +536,6 @@ function discover(root) {
           (right.name === 'setTimeout' || right.name === 'setInterval' || timerSourceAliases.has(right.name))) {
         timerSourceAliases.add(left.name);
       } else if (node.type === 'AssignmentExpression') timerSourceAliases.delete(left.name);
-    });
-    const declarationCounts = new Map();
-    visit(ast, node => {
-      const identifiers = [];
-      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') identifiers.push(node.id.name);
-      if (['FunctionDeclaration', 'FunctionExpression', 'ClassDeclaration', 'ClassExpression'].includes(node.type) && node.id) identifiers.push(node.id.name);
-      if (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
-        for (const parameter of node.params || []) if (parameter.type === 'Identifier') identifiers.push(parameter.name);
-      }
-      if (node.type === 'CatchClause' && node.param?.type === 'Identifier') identifiers.push(node.param.name);
-      for (const name of identifiers) declarationCounts.set(name, (declarationCounts.get(name) || 0) + 1);
     });
     const functionValueNames = new Set();
     visit(ast, node => {
