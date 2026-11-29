@@ -1179,13 +1179,13 @@ test('traces literal targets passed through global-object importScripts call and
 
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
-    for (const name of ['call-target.js', 'apply-target.js']) {
+    for (const name of ['call-target.js', 'apply-target.js', 'reflect-apply-target.js', 'reflect-alias-target.js']) {
       const entry = byFile.get('extension/' + name);
       assert.equal(entry.classification, 'statically-rooted-or-imported', name);
       assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
     }
     assert.equal(result.dynamicSites.some(item => item.api === 'importScripts.call' ||
-      item.api === 'importScripts.apply'), false);
+      item.api === 'importScripts.apply' || item.api === 'importScripts.reflect-apply'), false);
   } finally {
     f.cleanup();
   }
@@ -1329,11 +1329,72 @@ test('traces statically known Set iterables used as loader filename sources', ()
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
     for (const name of ['set-a.js', 'set-b.js', 'set-inline.js',
-      'set-destructured-a.js', 'set-destructured-b.js']) {
+      'set-destructured-a.js', 'set-destructured-b.js', 'array-from-a.js', 'array-from-b.js']) {
       const entry = byFile.get('extension/' + name);
       assert.equal(entry.classification, 'statically-rooted-or-imported', name);
       assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
     }
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+
+test('preserves Reflect.apply loader identity before reassignment and uncertainty after it', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'let loader = globalThis.importScripts;',
+      "Reflect.apply(loader, self, ['before-reassignment.js']);",
+      'const applyAlias = Reflect.apply;',
+      "applyAlias(loader, self, ['before-alias-reassignment.js']);",
+      'loader = chooseLoader();',
+      "Reflect.apply(loader, self, ['after-reassignment.js']);",
+      "applyAlias(loader, self, ['after-alias-reassignment.js']);"
+    ].join('\\n'));
+    for (const name of ['before-reassignment.js', 'before-alias-reassignment.js',
+      'after-reassignment.js', 'after-alias-reassignment.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['before-reassignment.js', 'before-alias-reassignment.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+    }
+    for (const name of ['after-reassignment.js', 'after-alias-reassignment.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for', name);
+    }
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'loader' && item.certainty === 'reassigned-loader-alias-target'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('does not treat a shadowed Set constructor as a native static iterable', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const Set = class { constructor(values) { this.values = values; } };',
+      "const names = new Set(['shadowed-set.js']);",
+      'importScripts(...names);'
+    ].join('\\n'));
+    f.write('extension/shadowed-set.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/shadowed-set.js');
+    assert.equal(entry.classification, 'unaccounted-for');
   } finally {
     f.cleanup();
   }
