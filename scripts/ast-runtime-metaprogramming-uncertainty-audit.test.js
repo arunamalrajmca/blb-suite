@@ -212,6 +212,23 @@ test('does not classify specified Promise and DOM event callbacks as uncertain c
 });
 
 
+test('retains callback uncertainty through rest parameters and spread forwarding', () => {
+  const result = run([
+    'function delegate(...callbacks) { externalRegistry.register(...callbacks); }',
+    'function forward(callbacks) { externalRegistry.dispatch(...callbacks); }',
+    'delegate(onReady, onError);',
+    'forward(callbackList);',
+    'unknownConsumer(...maybeCallbacks);'
+  ].join('\n'));
+  const findings = result.observations.filter(item =>
+    item.kind === 'callback-contract' || item.kind === 'higher-order-callback-boundary');
+  assert.ok(findings.some(item => item.kind === 'callback-contract' &&
+    /spread-forwarded position/.test(item.detail)), JSON.stringify(findings));
+  assert.ok(findings.some(item => item.kind === 'higher-order-callback-boundary' &&
+    /spread callback values/.test(item.detail)), JSON.stringify(findings));
+});
+
+
 test('retains callback uncertainty for project-defined object and class thenables', () => {
   const result = run([
     'const objectThenable = { then(callback) { return callback(); } };',
