@@ -584,18 +584,27 @@ test('follows literal array and object aliases in importScripts and runtime regi
 test('records document.write, insertAdjacentHTML, and innerHTML script injection boundaries', () => {
   const f = fixture();
   try {
-    f.write('extension/manifest.json', JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }));
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3, action: { default_popup: 'popup.html' }
+    }));
+    f.write('extension/popup.html', '<script src="background.js"></script>');
     f.write('extension/background.js', [
       "document.write('<script src=\"legacy.js\"></script>');",
       "container.insertAdjacentHTML('beforeend', '<script src=\"another.js\"></script>');",
       "container.innerHTML = markup;"
     ].join('\n'));
+    f.write('extension/legacy.js', 'globalThis.legacyLoaded = true;');
+    f.write('extension/another.js', 'globalThis.anotherLoaded = true;');
     const result = discover(f.root);
     const injection = result.dynamicSites.filter(item => item.api.startsWith('dynamic-html-'));
     assert.equal(injection.length, 3);
     assert.ok(injection.some(item => item.targets.includes('legacy.js')));
     assert.ok(injection.some(item => item.targets.includes('another.js')));
     assert.ok(injection.some(item => item.certainty === 'dynamic-markup-or-script-target'));
+    assert.equal(result.entries.find(item => item.file === 'extension/legacy.js').classification,
+      'statically-rooted-or-imported');
+    assert.equal(result.entries.find(item => item.file === 'extension/another.js').classification,
+      'unaccounted-for');
   } finally { f.cleanup(); }
 });
 
