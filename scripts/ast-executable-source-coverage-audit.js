@@ -247,6 +247,21 @@ function discover(root) {
     const globalObjectUrlPaths = new Set(['URL.createObjectURL', 'globalThis.URL.createObjectURL',
       'window.URL.createObjectURL', 'self.URL.createObjectURL']);
     const globalRootForPath = value => value.split('.')[0];
+    const isBoundObjectUrlMethod = expression => {
+      if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
+          expression.callee.property?.type !== 'Identifier' || expression.callee.property.name !== 'bind') return false;
+      const target = expression.callee.object;
+      if (target?.type === 'MemberExpression') {
+        const api = expressionPath(target);
+        return globalObjectUrlPaths.has(api) && !declarationCounts.has(globalRootForPath(api));
+      }
+      return target?.type === 'Identifier' && objectUrlFunctionAliases.has(target.name) &&
+        declarationCounts.get(target.name) === 1 && !declarationCounts.has('URL') &&
+        !['globalThis', 'window', 'self'].some(name => declarationCounts.has(name));
+    };
+    const isBoundObjectUrlInvocation = expression =>
+      expression?.type === 'CallExpression' && isBoundObjectUrlMethod(expression.callee);
+
     const supportedLoaderApis = new Set([
       'importScripts', 'chrome.scripting.executeScript', 'browser.scripting.executeScript',
       'chrome.tabs.executeScript', 'browser.tabs.executeScript',
@@ -333,7 +348,8 @@ function discover(root) {
         }
         const objectUrlInitializer = node.init?.type === 'CallExpression' &&
           ((node.init.callee.type === 'MemberExpression' && globalObjectUrlPaths.has(expressionPath(node.init.callee))) ||
-            (node.init.callee.type === 'Identifier' && objectUrlFunctionAliases.has(node.init.callee.name))) ||
+            (node.init.callee.type === 'Identifier' && objectUrlFunctionAliases.has(node.init.callee.name)) ||
+            isBoundObjectUrlInvocation(node.init)) ||
           node.init?.type === 'Identifier' && objectUrlValueAliases.has(node.init.name);
         if (objectUrlInitializer) objectUrlValueAliases.add(node.id.name);
         else objectUrlValueAliases.delete(node.id.name);
@@ -345,7 +361,8 @@ function discover(root) {
           blobConstructorAliases.delete(node.id.name);
         }
         if ((node.init?.type === 'MemberExpression' && globalObjectUrlPaths.has(expressionPath(node.init))) ||
-            (node.init?.type === 'Identifier' && objectUrlFunctionAliases.has(node.init.name))) {
+            (node.init?.type === 'Identifier' && objectUrlFunctionAliases.has(node.init.name)) ||
+            isBoundObjectUrlMethod(node.init)) {
           objectUrlFunctionAliases.add(node.id.name);
         } else {
           objectUrlFunctionAliases.delete(node.id.name);
@@ -433,7 +450,8 @@ function discover(root) {
         }
         const objectUrlAssignment = node.right.type === 'CallExpression' &&
           ((node.right.callee.type === 'MemberExpression' && globalObjectUrlPaths.has(expressionPath(node.right.callee))) ||
-            (node.right.callee.type === 'Identifier' && objectUrlFunctionAliases.has(node.right.callee.name))) ||
+            (node.right.callee.type === 'Identifier' && objectUrlFunctionAliases.has(node.right.callee.name)) ||
+            isBoundObjectUrlInvocation(node.right)) ||
           node.right.type === 'Identifier' && objectUrlValueAliases.has(node.right.name);
         if (objectUrlAssignment) objectUrlValueAliases.add(node.left.name);
         else objectUrlValueAliases.delete(node.left.name);
@@ -445,7 +463,8 @@ function discover(root) {
           blobConstructorAliases.delete(node.left.name);
         }
         if ((node.right.type === 'MemberExpression' && globalObjectUrlPaths.has(expressionPath(node.right))) ||
-            (node.right.type === 'Identifier' && objectUrlFunctionAliases.has(node.right.name))) {
+            (node.right.type === 'Identifier' && objectUrlFunctionAliases.has(node.right.name)) ||
+            isBoundObjectUrlMethod(node.right)) {
           objectUrlFunctionAliases.add(node.left.name);
         } else {
           objectUrlFunctionAliases.delete(node.left.name);
