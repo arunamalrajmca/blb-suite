@@ -590,9 +590,8 @@ test('tracks object-rest receiver property ownership but leaves array-rest ident
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
-  assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
-  assert.equal(result.observations[0].candidateCount, 0,
-    'incomplete destructured alias-return pairing must not claim candidate properties');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
 
 
@@ -610,8 +609,9 @@ test('keeps destructured receiver alias-return paths uncertain when pairing is i
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
-  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+  assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
+  assert.equal(result.observations[0].candidateCount, 0,
+    'incomplete destructured alias-return pairing must not claim candidate properties');
 });
 
 
