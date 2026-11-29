@@ -223,6 +223,7 @@ function discover(root) {
     const ast = parsed.get(file);
     if (!ast) continue;
     const literalArrays = new Map(), literalArrayNodes = new Map(), literalObjects = new Map();
+    const stringAliases = new Map(), runtimeUrlBaseAliases = new Set();
     const loaderAliases = new Map();
     const blobConstructorAliases = new Set(['Blob']);
     const objectUrlFunctionAliases = new Set();
@@ -264,6 +265,19 @@ function discover(root) {
           if (entry.type !== 'Property' || entry.value?.type !== 'ArrayExpression') continue;
           addPackagedDataResource(literal(entry.value.elements[0]), normalize(root, file), 'packaged-data-text-fallback');
         }
+      }
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+        const stringValue = literal(node.init);
+        if (stringValue !== null) stringAliases.set(node.id.name, stringValue);
+        else if (node.init?.type === 'Identifier' && stringAliases.has(node.init.name)) stringAliases.set(node.id.name, stringAliases.get(node.init.name));
+        else stringAliases.delete(node.id.name);
+        const runtimeUrlCall = node.init?.type === 'CallExpression' &&
+          ((node.init.callee.type === 'MemberExpression' &&
+            ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(expressionPath(node.init.callee))) ||
+           (node.init.callee.type === 'Identifier' &&
+            ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(loaderAliases.get(node.init.callee.name))));
+        if (runtimeUrlCall || node.init?.type === 'Identifier' && runtimeUrlBaseAliases.has(node.init.name)) runtimeUrlBaseAliases.add(node.id.name);
+        else runtimeUrlBaseAliases.delete(node.id.name);
       }
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         const boundReflectMethod = node.init?.type === 'CallExpression' &&
@@ -321,6 +335,19 @@ function discover(root) {
           if (values) literalArrays.set(node.id.name, values);
         }
         if (node.init?.type === 'ObjectExpression') literalObjects.set(node.id.name, node.init);
+      }
+      if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
+        const stringValue = literal(node.right);
+        if (stringValue !== null) stringAliases.set(node.left.name, stringValue);
+        else if (node.right.type === 'Identifier' && stringAliases.has(node.right.name)) stringAliases.set(node.left.name, stringAliases.get(node.right.name));
+        else stringAliases.delete(node.left.name);
+        const runtimeUrlCall = node.right.type === 'CallExpression' &&
+          ((node.right.callee.type === 'MemberExpression' &&
+            ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(expressionPath(node.right.callee))) ||
+           (node.right.callee.type === 'Identifier' &&
+            ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(loaderAliases.get(node.right.callee.name))));
+        if (runtimeUrlCall || node.right.type === 'Identifier' && runtimeUrlBaseAliases.has(node.right.name)) runtimeUrlBaseAliases.add(node.left.name);
+        else runtimeUrlBaseAliases.delete(node.left.name);
       }
       if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
         const boundReflectMethod = node.right.type === 'CallExpression' &&
@@ -789,7 +816,8 @@ function discover(root) {
         const arg = node.arguments[0];
         let request = null, baseDirectory = null, resolutionKind = 'worker-script';
         if (arg?.type === 'NewExpression' && arg.callee.type === 'Identifier' && arg.callee.name === 'URL') {
-          request = literal(arg.arguments[0]);
+          request = literal(arg.arguments[0]) ??
+            (arg.arguments[0]?.type === 'Identifier' ? stringAliases.get(arg.arguments[0].name) ?? null : null);
           const base = arg.arguments[1];
           if (base?.type === 'MemberExpression' && base.object.type === 'MetaProperty') {
             baseDirectory = path.dirname(file);
@@ -801,6 +829,9 @@ function discover(root) {
                 ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(loaderAliases.get(base.callee.name))))) {
             baseDirectory = extension;
             resolutionKind = 'worker-script-runtime-url';
+          } else if (base?.type === 'Identifier' && runtimeUrlBaseAliases.has(base.name)) {
+            baseDirectory = extension;
+            resolutionKind = 'worker-script-runtime-url-alias';
           }
         } else if (arg?.type === 'CallExpression' && arg.callee.type === 'MemberExpression') {
           const api = (function memberName(value) {
