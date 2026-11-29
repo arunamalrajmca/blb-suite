@@ -3703,3 +3703,25 @@ test('resolves bound callback owners passed through extension callback APIs', ()
   assert.ok(registrations.every(item => item.callbackTarget || item.callbackTargets.length),
     JSON.stringify(registrations));
 });
+
+
+test('retains callback-owner uncertainty across multi-layer rest/spread forwarding wrappers', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function registerAtBoundary(...callbacks) { chrome.runtime.onMessage.addListener(...callbacks); }',
+      'function forwardOne(...callbacks) { forwardTwo(...callbacks); }',
+      'function forwardTwo(...callbacks) { registerAtBoundary(...callbacks); }',
+      'function work() { return true; }',
+      'forwardOne(work);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.dynamicSites.some(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener' &&
+    item.certainty === 'unresolved-spread-callback-owner'), JSON.stringify(result.dynamicSites));
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.certainty === 'unresolved-spread-callback-owner'), JSON.stringify(result.uncertainty));
+});
