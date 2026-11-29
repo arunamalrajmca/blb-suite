@@ -1525,16 +1525,19 @@ test('traces statically bounded generator iterables and preserves unknown yields
       'importScripts(...knownScripts());',
       'const [firstGeneratorFile, ...remainingGeneratorFiles] = knownScripts();',
       'importScripts(firstGeneratorFile, ...remainingGeneratorFiles);',
+      "for (const file of new Set(['set-loop-a.js', 'set-loop-b.js'])) importScripts(file);",
+      "async function* asyncScripts() { yield 'async-generator.js'; }",
+      'async function loadAsyncScripts() { for await (const file of asyncScripts()) importScripts(file); }',
       'function* uncertainScripts() { yield runtimeSelectedScript; }',
       'importScripts(...uncertainScripts());'
     ].join('\n'));
-    for (const name of ['generator-a.js', 'generator-b.js']) {
+    for (const name of ['generator-a.js', 'generator-b.js', 'set-loop-a.js', 'set-loop-b.js', 'async-generator.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
 
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
-    for (const name of ['generator-a.js', 'generator-b.js']) {
+    for (const name of ['generator-a.js', 'generator-b.js', 'set-loop-a.js', 'set-loop-b.js', 'async-generator.js']) {
       assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
       assert.ok(byFile.get('extension/' + name).roots.some(root => root.kind === 'static-importScripts'), name);
     }
