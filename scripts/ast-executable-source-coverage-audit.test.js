@@ -1826,3 +1826,66 @@ test('does not treat shadowed global-object importScripts paths as extension loa
     f.cleanup();
   }
 });
+
+
+test('traces dynamic imports through named re-export barrels and export-star chains while retaining cycles and ambiguity', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/specifiers.js', [
+      "export const directSpecifier = './reexport-direct.js';",
+      "export const starSpecifier = './reexport-star.js';",
+      "export const cycleSpecifier = './reexport-cycle.js';",
+      "export const conflictSpecifier = './reexport-conflict-a.js';"
+    ].join('\\n'));
+    f.write('extension/named-barrel.js', [
+      "export { directSpecifier as relayedSpecifier } from './specifiers.js';"
+    ].join('\\n'));
+    f.write('extension/star-barrel.js', [
+      "export * from './named-barrel.js';",
+      "export { starSpecifier } from './specifiers.js';"
+    ].join('\\n'));
+    f.write('extension/cycle-a.js', [
+      "export { cycleSpecifier } from './specifiers.js';",
+      "export * from './cycle-b.js';"
+    ].join('\\n'));
+    f.write('extension/cycle-b.js', [
+      "export * from './cycle-a.js';"
+    ].join('\\n'));
+    f.write('extension/conflict-barrel.js', [
+      "export { conflictSpecifier } from './specifiers.js';",
+      "export const conflictSpecifier = './reexport-conflict-b.js';"
+    ].join('\\n'));
+    f.write('extension/background.js', [
+      "import { relayedSpecifier } from './named-barrel.js';",
+      "import { starSpecifier } from './star-barrel.js';",
+      "import { cycleSpecifier } from './cycle-a.js';",
+      "import { conflictSpecifier } from './conflict-barrel.js';",
+      "import(relayedSpecifier);",
+      "import(starSpecifier);",
+      "import(cycleSpecifier);",
+      "import(conflictSpecifier);"
+    ].join('\\n'));
+    for (const name of ['reexport-direct.js', 'reexport-star.js',
+      'reexport-cycle.js', 'reexport-conflict-a.js', 'reexport-conflict-b.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['reexport-direct.js', 'reexport-star.js', 'reexport-cycle.js']) {
+      assert.equal(byFile.get('extension/' + name).classification,
+        'statically-rooted-or-imported', name);
+    }
+    for (const name of ['reexport-conflict-a.js', 'reexport-conflict-b.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for', name);
+    }
+    assert.ok(result.dynamicSites.some(item => item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target'));
+  } finally {
+    f.cleanup();
+  }
+});
