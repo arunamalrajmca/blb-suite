@@ -314,6 +314,7 @@ function discover(root) {
     };
 
     const declarationCounts = new Map();
+    const staticGeneratorValues = new Map();
     const staticSetValues = node => node?.type === 'NewExpression' &&
       node.callee?.type === 'Identifier' && node.callee.name === 'Set' &&
       !declarationCounts.has('Set') && node.arguments[0]?.type === 'ArrayExpression'
@@ -323,6 +324,10 @@ function discover(root) {
       if (arrayValues) return arrayValues;
       const setValues = staticSetValues(node);
       if (setValues) return setValues;
+      if (node?.type === 'CallExpression' && node.callee?.type === 'Identifier' &&
+          declarationCounts.get(node.callee.name) === 1 && staticGeneratorValues.has(node.callee.name)) {
+        return staticGeneratorValues.get(node.callee.name);
+      }
       if (node?.type === 'CallExpression' && expressionPath(node.callee) === 'Array.from' &&
           !declarationCounts.has('Array') && node.arguments.length === 1) {
         return staticIterableValues(node.arguments[0]);
@@ -351,6 +356,31 @@ function discover(root) {
       }
       if (node.type === 'CatchClause') collectPatternIdentifiers(node.param, identifiers);
       for (const name of identifiers) declarationCounts.set(name, (declarationCounts.get(name) || 0) + 1);
+    });
+    visit(ast, node => {
+      if (node.type !== 'FunctionDeclaration' || !node.generator || !node.id?.name ||
+          declarationCounts.get(node.id.name) !== 1) return;
+      const values = [];
+      let bounded = true;
+      const collectYields = (child, isRoot = false) => {
+        if (!child || !bounded) return;
+        if (!isRoot && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(child.type)) return;
+        if (child.type === 'YieldExpression') {
+          const value = child.delegate ? null : literal(child.argument);
+          if (value === null) bounded = false;
+          else values.push(value);
+          return;
+        }
+        for (const [key, value] of Object.entries(child)) {
+          if (['loc', 'start', 'end'].includes(key)) continue;
+          if (Array.isArray(value)) value.forEach(item => {
+            if (item && typeof item.type === 'string') collectYields(item);
+          });
+          else if (value && typeof value.type === 'string') collectYields(value);
+        }
+      };
+      collectYields(node.body, true);
+      if (bounded && values.length) staticGeneratorValues.set(node.id.name, values);
     });
     visit(ast, node => {
       if (node.type === 'CallExpression' && node.callee.type === 'Identifier' &&
@@ -1086,15 +1116,13 @@ function discover(root) {
             (node.callee.name === 'importScripts' || loaderAliases.get(node.callee.name) === 'importScripts') ||
           isGlobalObjectImportScripts)) {
         for (const arg of node.arguments) {
-          const requests = arg.type === 'SpreadElement' && arg.argument.type === 'ArrayExpression'
-            ? staticArray(arg.argument)
-            : arg.type === 'SpreadElement' && arg.argument.type === 'Identifier'
-              ? literalArrays.get(arg.argument.name) || loopLiteralArrays.get(arg.argument.name) || null
-              : arg.type === 'SpreadElement' && arg.argument.type === 'NewExpression'
-                ? staticIterableValues(arg.argument)
-                : arg.type === 'Identifier'
-                ? loopLiteralArrays.get(arg.name) || literalArrays.get(arg.name) || null
-                : (() => { const value = literal(arg); return value === null ? null : [value]; })();
+          const requests = arg.type === 'SpreadElement'
+            ? staticIterableValues(arg.argument) ||
+              (arg.argument.type === 'Identifier'
+                ? literalArrays.get(arg.argument.name) || loopLiteralArrays.get(arg.argument.name) || null : null)
+            : arg.type === 'Identifier'
+              ? loopLiteralArrays.get(arg.name) || literalArrays.get(arg.name) || null
+              : (() => { const value = literal(arg); return value === null ? null : [value]; })();
           if (requests) {
             for (const request of requests) {
               const target = addRequest(request, path.dirname(file), normalize(root, file), 'static-importScripts');
