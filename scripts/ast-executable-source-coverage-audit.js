@@ -279,6 +279,20 @@ function discover(root) {
       'chrome.runtime.getURL', 'browser.runtime.getURL',
       'navigator.serviceWorker.register'
     ]);
+    const uncertainBoundLoaderAliases = new Set();
+    const boundImportScriptsInfo = expression => {
+      if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
+          expression.callee.property?.type !== 'Identifier' || expression.callee.property.name !== 'bind') return null;
+      const target = expression.callee.object;
+      const isImportScripts = target?.type === 'Identifier' &&
+        (target.name === 'importScripts' || loaderAliases.get(target.name) === 'importScripts');
+      if (!isImportScripts) return null;
+      const receiver = expression.arguments[0];
+      const safeReceiver = receiver?.type === 'Identifier' &&
+        ['self', 'globalThis'].includes(receiver.name) && !declarationCounts.has(receiver.name);
+      return safeReceiver ? { api: 'importScripts', uncertain: false } : { api: null, uncertain: true };
+    };
+
     const declarationCounts = new Map();
     visit(ast, node => {
       const identifiers = [];
@@ -387,11 +401,20 @@ function discover(root) {
         } else {
           objectUrlFunctionAliases.delete(node.id.name);
         }
-        if (node.init?.type === 'Identifier' &&
+        const boundLoaderInfo = boundImportScriptsInfo(node.init);
+        if (boundLoaderInfo?.api) {
+          loaderAliases.set(node.id.name, boundLoaderInfo.api);
+          uncertainBoundLoaderAliases.delete(node.id.name);
+        } else if (boundLoaderInfo?.uncertain) {
+          loaderAliases.delete(node.id.name);
+          uncertainBoundLoaderAliases.add(node.id.name);
+        } else if (node.init?.type === 'Identifier' &&
             (node.init.name === 'importScripts' || loaderAliases.has(node.init.name))) {
           loaderAliases.set(node.id.name, node.init.name === 'importScripts' ? 'importScripts' : loaderAliases.get(node.init.name));
+          uncertainBoundLoaderAliases.delete(node.id.name);
         } else {
           loaderAliases.delete(node.id.name);
+          uncertainBoundLoaderAliases.delete(node.id.name);
         }
         if (node.init?.type === 'MemberExpression') {
           const api = expressionPath(node.init);
@@ -489,11 +512,20 @@ function discover(root) {
         } else {
           objectUrlFunctionAliases.delete(node.left.name);
         }
-        if (node.right.type === 'Identifier' &&
+        const boundLoaderInfo = boundImportScriptsInfo(node.right);
+        if (boundLoaderInfo?.api) {
+          loaderAliases.set(node.left.name, boundLoaderInfo.api);
+          uncertainBoundLoaderAliases.delete(node.left.name);
+        } else if (boundLoaderInfo?.uncertain) {
+          loaderAliases.delete(node.left.name);
+          uncertainBoundLoaderAliases.add(node.left.name);
+        } else if (node.right.type === 'Identifier' &&
             (node.right.name === 'importScripts' || loaderAliases.has(node.right.name))) {
           loaderAliases.set(node.left.name, node.right.name === 'importScripts' ? 'importScripts' : loaderAliases.get(node.right.name));
+          uncertainBoundLoaderAliases.delete(node.left.name);
         } else {
           loaderAliases.delete(node.left.name);
+          uncertainBoundLoaderAliases.delete(node.left.name);
         }
         if (node.right.type === 'MemberExpression') {
           const api = expressionPath(node.right);
@@ -524,6 +556,8 @@ function discover(root) {
         if (expression.name === 'importScripts') return 'importScripts';
         return activeLoaderAliases.get(expression.name) || null;
       }
+      const boundInfo = boundImportScriptsInfo(expression);
+      if (boundInfo?.api) return boundInfo.api;
       if (expression?.type === 'MemberExpression') {
         const api = expressionPath(expression);
         return supportedLoaderApis.has(api) ? api : null;
@@ -1099,7 +1133,8 @@ function discover(root) {
       if (node.type === 'CallExpression' && (node.callee.type === 'MemberExpression' ||
           (node.callee.type === 'Identifier' &&
             (loaderAliases.has(node.callee.name) || loaderAliasesAtCall.has(node.start) ||
-              invalidatedLoaderAliases.has(node.callee.name))))) {
+              invalidatedLoaderAliases.has(node.callee.name) ||
+              uncertainBoundLoaderAliases.has(node.callee.name))))) {
         const aliasAtCall = node.callee.type === 'Identifier' && loaderAliasesAtCall.has(node.start)
           ? loaderAliasesAtCall.get(node.start) : null;
         const calleePath = node.callee.type === 'Identifier'
@@ -1110,6 +1145,14 @@ function discover(root) {
             file: normalize(root, file), line: node.loc.start.line,
             api: 'runtime-loader-alias', expression: node.callee.name,
             certainty: 'reassigned-loader-alias-target'
+          });
+        }
+        if (node.callee.type === 'Identifier' && !calleePath &&
+            uncertainBoundLoaderAliases.has(node.callee.name)) {
+          dynamicSites.push({
+            file: normalize(root, file), line: node.loc.start.line,
+            api: 'runtime-loader-alias', expression: node.callee.name,
+            certainty: 'bound-loader-target-uncertain'
           });
         }
         // Resolve the terminal member directly as well as through the full
