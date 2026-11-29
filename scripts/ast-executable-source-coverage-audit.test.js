@@ -843,3 +843,29 @@ test('tracks bound createObjectURL aliases and inline bound worker source calls'
     f.cleanup();
   }
 });
+
+
+test('retains uncertain Blob provenance when an indirect source factory feeds object-URL workers', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'function makeBlob() { return new Blob([runtimePayload], { type: "text/javascript" }); }',
+      'const sourceBlob = makeBlob();',
+      'const sourceURL = URL.createObjectURL(sourceBlob);',
+      'new Worker(sourceURL);'
+    ].join('\n'));
+    const result = discover(f.root);
+    assert.ok(result.dynamicSites.some(item => item.api === 'blob-generated-source' &&
+      item.certainty === 'blob-source-alias-or-runtime-content'), JSON.stringify(result.dynamicSites));
+    assert.ok(result.dynamicSites.some(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-source-provenance-uncertain'), JSON.stringify(result.dynamicSites));
+    assert.ok(result.dynamicSites.some(item => item.api === 'Worker' &&
+      item.certainty === 'worker-source-from-blob-object-url'), JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
