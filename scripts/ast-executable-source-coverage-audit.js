@@ -831,7 +831,8 @@ function discover(root) {
               !declarationCounts.has(globalRootForPath(expressionPath(node.callee)))) ||
             (node.callee.type === 'Identifier' && objectUrlFunctionAliases.has(node.callee.name) &&
               !declarationCounts.has('URL') && !['globalThis', 'window', 'self'].some(name => declarationCounts.has(name)) &&
-              declarationCounts.get(node.callee.name) === 1))) {
+              declarationCounts.get(node.callee.name) === 1) ||
+            isBoundObjectUrlInvocation(node))) {
         const blobArg = node.arguments[0];
         const isBlob = blobArg?.type === 'NewExpression' &&
           ((blobArg.callee.type === 'Identifier' && blobConstructorAliases.has(blobArg.callee.name) &&
