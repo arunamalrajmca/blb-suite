@@ -1250,7 +1250,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           node.callee.object?.type === 'Identifier' &&
           reflectiveMethodAliases.has(bindings.get(node.callee.object)) &&
           ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee));
-        const boundReflectiveCall = node.callee.type === 'CallExpression' &&
+        const boundReflectiveCall = (node.callee.type === 'CallExpression' || node.callee.type === 'Identifier') &&
           boundReflectMethodInvocation(node.callee) !== null;
         const computedReflectiveCall = node.callee.type === 'MemberExpression' && node.callee.computed &&
           staticMemberProperty(node.callee) === null &&
@@ -1278,7 +1278,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const calleeRoot = node.callee.type === 'MemberExpression' ? rootIdentifier(node.callee) : null;
         const rootName = calleeRoot?.name;
         const aliasMethod = node.callee.type === 'Identifier'
-          ? reflectiveMethodAliases.get(bindings.get(node.callee))
+          ? reflectiveMethodAliases.get(bindings.get(node.callee)) || boundReflectMethodInvocation(node.callee)
           : node.callee.type === 'CallExpression' ? boundReflectMethodInvocation(node.callee)
             : node.callee.object?.type === 'Identifier'
               ? reflectiveMethodAliases.get(bindings.get(node.callee.object)) : null;
@@ -1288,6 +1288,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const reflectNamespace = rootName === 'Reflect' && !bindings.get(calleeRoot) ||
           reflectiveAliases.has(bindings.get(calleeRoot)) ||
           node.callee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(node.callee)) ||
+          node.callee.type === 'Identifier' && boundReflectMethodInvocation(node.callee) !== null ||
           node.callee.type === 'CallExpression' && aliasMethod !== null || aliasInvocation;
         const objectNamespace = rootName === 'Object' && !bindings.get(calleeRoot);
         const calledPrototypeMethod = method === 'call' &&
