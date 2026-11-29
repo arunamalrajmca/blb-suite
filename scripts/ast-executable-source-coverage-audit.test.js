@@ -1470,6 +1470,39 @@ test('does not treat a shadowed Set constructor as a native static iterable', ()
   }
 });
 
+test('traces statically bounded generator iterables and preserves unknown yields', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "function* knownScripts() { yield 'generator-a.js'; yield `generator-b.js`; }",
+      'importScripts(...knownScripts());',
+      'const [firstGeneratorFile, ...remainingGeneratorFiles] = knownScripts();',
+      'importScripts(firstGeneratorFile, ...remainingGeneratorFiles);',
+      'function* uncertainScripts() { yield runtimeSelectedScript; }',
+      'importScripts(...uncertainScripts());'
+    ].join('\n'));
+    for (const name of ['generator-a.js', 'generator-b.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['generator-a.js', 'generator-b.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+      assert.ok(byFile.get('extension/' + name).roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+    assert.ok(result.dynamicSites.some(item => item.api === 'importScripts' &&
+      item.certainty === 'dynamic-script-target'), JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
 test('retains uncertainty for reassigned loader aliases passed to Reflect.apply', () => {
   const f = fixture();
   try {
