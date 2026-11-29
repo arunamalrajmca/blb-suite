@@ -722,7 +722,7 @@ test('retains callback uncertainty for external invocation methods and computed 
     '  contract[method](callback);',
     '  return contract.then(callback);',
     '}'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const boundaries = result.observations.filter(item => item.kind === 'callback-contract');
   assert.ok(boundaries.some(item => item.detail.includes('invoke')), JSON.stringify(boundaries));

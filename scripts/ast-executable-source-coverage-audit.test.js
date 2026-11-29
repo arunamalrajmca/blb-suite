@@ -945,7 +945,7 @@ test('reconciles manifest HTML pages, runtime worker roots, and packaged JavaScr
       "async function fetchPackagedJsonAssignment(filename) { return fetch(chrome.runtime.getURL(filename)); }",
       "const fallbackAssignments = { 'words.json.gz': ['data/words-fallback.js', 'const WORDS = ', ';'] };",
       "async function loadWords() { return fetchPackagedJsonAssignment('data/words.js'); }"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/content.js', 'globalThis.contentRoot = true;');
     f.write('extension/workers/imported.js', 'globalThis.importedRoot = true;');
     f.write('extension/workers/worker.js', 'self.workerRoot = true;');

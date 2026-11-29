@@ -806,7 +806,7 @@ test('invalidates nested object-rest ownership after destructuring assignment an
       'consume(alias);',
       'service[key]();',
       'alias[key]();'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
