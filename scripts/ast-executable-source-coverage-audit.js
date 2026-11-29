@@ -749,15 +749,25 @@ function discover(root) {
       let kind = null;
       if (right.type === 'Identifier' && generatedSourceAliases.has(right.name)) {
         kind = generatedSourceAliases.get(right.name);
-      } else if (right.type === 'Identifier' && ['eval', 'Function'].includes(right.name)) {
+      } else if (right.type === 'Identifier' && ['eval', 'Function'].includes(right.name) &&
+          !declarationCounts.has(right.name)) {
         kind = right.name === 'eval' ? 'eval-source-execution' : 'function-constructor-source';
       } else if (right.type === 'CallExpression' && right.callee.type === 'MemberExpression' &&
-          right.callee.property.type === 'Identifier' && right.callee.property.name === 'bind' &&
-          right.callee.object.type === 'Identifier') {
-        const boundTarget = right.callee.object.name;
-        kind = generatedSourceAliases.get(boundTarget) ||
-          (boundTarget === 'eval' ? 'eval-source-execution' :
-            boundTarget === 'Function' ? 'function-constructor-source' : null);
+          (right.callee.computed ? literal(right.callee.property) : right.callee.property.name) === 'bind') {
+        const boundTarget = right.callee.object;
+        if (boundTarget.type === 'Identifier') {
+          kind = generatedSourceAliases.get(boundTarget.name) ||
+            (!declarationCounts.has(boundTarget.name) && boundTarget.name === 'eval'
+              ? 'eval-source-execution' : !declarationCounts.has(boundTarget.name) &&
+                boundTarget.name === 'Function' ? 'function-constructor-source' : null);
+        } else if (boundTarget.type === 'MemberExpression') {
+          const targetPath = expressionPath(boundTarget);
+          const [targetRoot, targetName] = targetPath.split('.');
+          if (['globalThis', 'window', 'self'].includes(targetRoot) &&
+              !declarationCounts.has(targetRoot) && ['eval', 'Function'].includes(targetName)) {
+            kind = targetName === 'eval' ? 'eval-source-execution' : 'function-constructor-source';
+          }
+        }
       } else if (right.type === 'MemberExpression' &&
           ['eval', 'Function', 'constructor'].includes(
             right.computed ? literal(right.property) : right.property.name)) {
