@@ -1226,9 +1226,10 @@ test('traces Reflect.get loader aliases and preserves dynamic-key uncertainty', 
       "reflectedLoader('reflect-get-alias.js');",
       "Reflect.get(self, 'importScripts')('reflect-get-direct.js');",
       'const uncertainReflectLoader = Reflect.get(globalThis, loaderPropertyKey);',
-      "uncertainReflectLoader('reflect-get-unknown.js');"
+      "uncertainReflectLoader('reflect-get-unknown.js');",
+      "Reflect.get(globalThis, dynamicLoaderKey)('reflect-get-direct-unknown.js');"
     ].join('\n'));
-    for (const name of ['reflect-get-alias.js', 'reflect-get-direct.js', 'reflect-get-unknown.js']) {
+    for (const name of ['reflect-get-alias.js', 'reflect-get-direct.js', 'reflect-get-unknown.js', 'reflect-get-direct-unknown.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
 
@@ -1238,6 +1239,9 @@ test('traces Reflect.get loader aliases and preserves dynamic-key uncertainty', 
       assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
     }
     assert.equal(byFile.get('extension/reflect-get-unknown.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/reflect-get-direct-unknown.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-reflective-access' &&
+      item.certainty === 'dynamic-reflective-loader-target'), JSON.stringify(result.dynamicSites));
     assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
       item.expression === 'uncertainReflectLoader' && item.certainty === 'bound-loader-target-uncertain'),
       JSON.stringify(result.dynamicSites));
