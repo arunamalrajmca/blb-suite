@@ -1356,7 +1356,7 @@ test('preserves Reflect.apply loader identity before reassignment and uncertaint
       'loader = chooseLoader();',
       "Reflect.apply(loader, self, ['after-reassignment.js']);",
       "applyAlias(loader, self, ['after-alias-reassignment.js']);"
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['before-reassignment.js', 'before-alias-reassignment.js',
       'after-reassignment.js', 'after-alias-reassignment.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
@@ -1389,7 +1389,7 @@ test('does not treat a shadowed Set constructor as a native static iterable', ()
       'const Set = class { constructor(values) { this.values = values; } };',
       "const names = new Set(['shadowed-set.js']);",
       'importScripts(...names);'
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/shadowed-set.js', 'self.loaded = true;');
 
     const result = discover(f.root);
