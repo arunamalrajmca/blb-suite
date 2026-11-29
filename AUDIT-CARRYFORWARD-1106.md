@@ -1,0 +1,20 @@
+# Cumulative audit continuation after PR #1106
+
+This audit increment extends executable-source discovery for dynamic ES module imports. It is intentionally conservative and does not claim that unresolved module targets are unused.
+
+## Scope
+
+- [x] Identify that dynamic import handling accepted only inline string literals even though the audit already collected bounded immutable string aliases.
+- [x] Resolve `import('./module.js')` and `import(specifier)` when `specifier` is a uniquely bound, statically known string.
+- [x] Reuse the existing bounded string-alias propagation so simple immutable copies are followed.
+- [x] Ensure a later unknown assignment invalidates the prior string value and leaves the import target unresolved.
+- [x] Preserve external/import-map and nonliteral dynamic-import classifications.
+- [ ] Run focused executable-source audit tests and required PR CI on the final head.
+- [ ] Review any newly exposed dynamic-import uncertainty and carry unresolved cases forward.
+
+## Guardrails
+
+- Audit tooling/tests only; no extension production behavior changes.
+- No version bump or release.
+- No automatic dead-code deletion or unsupported unused-code claims.
+- Keep the PR draft and unmerged until the focused tests and required CI are verified.
