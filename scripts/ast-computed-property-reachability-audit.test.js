@@ -532,3 +532,28 @@ test('tracks Reflect.get values used directly as call and construct targets', ()
     assert.equal(observation.receiverEscaped, false);
   }
 });
+
+
+test('tracks computed call and construct targets through Reflect.apply and Reflect.construct aliases', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'Reflect.apply(service[key], null, []);',
+      'Reflect.construct(service[key], []);',
+      'const apply = Reflect.apply; const construct = Reflect.construct;',
+      'apply(service[key], null, []);',
+      'construct(service[key], []);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 4, JSON.stringify(result.observations));
+  assert.deepEqual(result.observations.map(item => item.role), [
+    'reflective-call-target', 'reflective-construct-target',
+    'reflective-call-target', 'reflective-construct-target'
+  ]);
+  for (const observation of result.observations) {
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+    assert.equal(observation.receiverEscaped, false);
+  }
+});
