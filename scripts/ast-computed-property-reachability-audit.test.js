@@ -779,3 +779,20 @@ test('traces bound Reflect method aliases through computed receiver and call tar
   assert.deepEqual(reads[0].candidateProperties, ['close', 'open']);
   assert.deepEqual(calls[0].candidateProperties, ['close', 'open']);
 });
+
+
+test('keeps escaped array-rest receiver identity unknown after an opaque call', () => {
+  const result = run({
+    'main.js': [
+      "const [first, ...services] = [{ open() {} }, { close() {} }];",
+      'consume(services);',
+      'services[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
+  assert.equal(result.observations[0].receiverEscaped, true);
+  assert.equal(result.observations[0].candidateCount, 0,
+    'array-rest ownership must not be inferred from unpaired elements after escape');
+});
