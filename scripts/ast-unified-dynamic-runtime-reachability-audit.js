@@ -1901,6 +1901,23 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return null;
     };
+    const boundCallbackOwners = new Map();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' || !node.init) return;
+      const targetKey = bindings.get(node.id);
+      if (!targetKey) return;
+      if (node.init.type === 'CallExpression' && node.init.callee.type === 'MemberExpression' &&
+          node.init.callee.property.type === 'Identifier' && node.init.callee.property.name === 'bind' &&
+          node.init.callee.object.type === 'Identifier') {
+        const owner = resolveFunctionOwner(file, node.init.callee.object);
+        if (owner) boundCallbackOwners.set(targetKey, owner);
+        else boundCallbackOwners.delete(targetKey);
+      } else if (node.init.type === 'Identifier') {
+        const sourceKey = bindings.get(node.init);
+        if (sourceKey && boundCallbackOwners.has(sourceKey)) boundCallbackOwners.set(targetKey, boundCallbackOwners.get(sourceKey));
+        else boundCallbackOwners.delete(targetKey);
+      } else boundCallbackOwners.delete(targetKey);
+    });
     const callbackRecord = (callback, api, line, expression) => {
       // Chrome's runtime message listener contract supplies sendResponse as
       // its third callback parameter. Mark only that exact API contract; a
@@ -1919,6 +1936,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         let resolvedKey = callbackKey;
         let definition = callbackKey && functionDefs.get(file + '::' + callbackKey);
+        const boundOwner = callbackKey && boundCallbackOwners.get(callbackKey);
+        if (boundOwner) {
+          resolvedKey = boundOwner.key;
+          definition = boundOwner;
+        }
         if (definition?.assignmentNode) {
           const useBlock = nearestCallbackBlock(callback);
           const invalidatedBeforeUse = (definition.nullClearNodes || []).some(clearNode =>
