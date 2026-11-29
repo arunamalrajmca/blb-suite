@@ -833,13 +833,22 @@ function discover(root) {
         ((node.callee.object.type === 'MemberExpression' && expressionPath(node.callee.object) === 'Reflect.construct') ||
           (node.callee.object.type === 'Identifier' && reflectConstructAliases.has(node.callee.object.name) &&
             declarationCounts.get(node.callee.object.name) === 1)) ? reflectiveForwarderMethod : null;
+      const reflectConstructBoundCall = node.type === 'CallExpression' &&
+        node.callee.type === 'CallExpression' && node.callee.callee.type === 'MemberExpression' &&
+        node.callee.callee.property.type === 'Identifier' && node.callee.callee.property.name === 'bind' &&
+        ((node.callee.callee.object.type === 'MemberExpression' &&
+          expressionPath(node.callee.callee.object) === 'Reflect.construct') ||
+          (node.callee.callee.object.type === 'Identifier' &&
+            reflectConstructAliases.has(node.callee.callee.object.name) &&
+            declarationCounts.get(node.callee.callee.object.name) === 1));
       const reflectConstructArguments = reflectConstructForwarderMethod === 'call' ? node.arguments.slice(1) :
         reflectConstructForwarderMethod === 'apply' && node.arguments[1]?.type === 'ArrayExpression'
           ? node.arguments[1].elements : node.arguments;
       const isReflectConstructCall = node.type === 'CallExpression' &&
         ((node.callee.type === 'MemberExpression' && expressionPath(node.callee) === 'Reflect.construct') ||
           (node.callee.type === 'Identifier' && reflectConstructAliases.has(node.callee.name) &&
-            declarationCounts.get(node.callee.name) === 1) || reflectConstructForwarderMethod);
+            declarationCounts.get(node.callee.name) === 1) || reflectConstructForwarderMethod ||
+          reflectConstructBoundCall);
       if (isReflectConstructCall && !declarationCounts.has('Reflect')) {
         const target = reflectConstructArguments[0];
         const isBlobConstructor = target?.type === 'Identifier' && blobConstructorAliases.has(target.name) &&
@@ -862,13 +871,22 @@ function discover(root) {
         ((node.callee.object.type === 'MemberExpression' && expressionPath(node.callee.object) === 'Reflect.apply') ||
           (node.callee.object.type === 'Identifier' && reflectApplyAliases.has(node.callee.object.name) &&
             declarationCounts.get(node.callee.object.name) === 1)) ? reflectiveForwarderMethod : null;
+      const reflectApplyBoundCall = node.type === 'CallExpression' &&
+        node.callee.type === 'CallExpression' && node.callee.callee.type === 'MemberExpression' &&
+        node.callee.callee.property.type === 'Identifier' && node.callee.callee.property.name === 'bind' &&
+        ((node.callee.callee.object.type === 'MemberExpression' &&
+          expressionPath(node.callee.callee.object) === 'Reflect.apply') ||
+          (node.callee.callee.object.type === 'Identifier' &&
+            reflectApplyAliases.has(node.callee.callee.object.name) &&
+            declarationCounts.get(node.callee.callee.object.name) === 1));
       const reflectApplyArguments = reflectApplyForwarderMethod === 'call' ? node.arguments.slice(1) :
         reflectApplyForwarderMethod === 'apply' && node.arguments[1]?.type === 'ArrayExpression'
           ? node.arguments[1].elements : node.arguments;
       const isReflectApplyCall = node.type === 'CallExpression' &&
         ((node.callee.type === 'MemberExpression' && expressionPath(node.callee) === 'Reflect.apply') ||
           (node.callee.type === 'Identifier' && reflectApplyAliases.has(node.callee.name) &&
-            declarationCounts.get(node.callee.name) === 1) || reflectApplyForwarderMethod);
+            declarationCounts.get(node.callee.name) === 1) || reflectApplyForwarderMethod ||
+          reflectApplyBoundCall);
       if (isReflectApplyCall && !declarationCounts.has('Reflect')) {
         const target = reflectApplyArguments[0];
         const isCreateObjectURL = target?.type === 'MemberExpression' &&
