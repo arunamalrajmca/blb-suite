@@ -13,8 +13,7 @@ const EXT = new Set(['.js', '.cjs', '.mjs']);
 const KNOWN_GLOBAL_CALLBACK_APIS = new Set(['setTimeout', 'setInterval', 'queueMicrotask', 'requestAnimationFrame', 'requestIdleCallback']);
 const EXTERNAL_INVOCATION_METHODS = new Set([
   'invoke', 'dispatch', 'execute', 'run', 'trigger', 'emit',
-  'forward', 'handle', 'call', 'apply', 'next', 'complete',
-  'resolve', 'reject'
+  'forward', 'handle', 'call', 'apply', 'next', 'complete'
 ]);
 function walk(root) {
   const files = [];
