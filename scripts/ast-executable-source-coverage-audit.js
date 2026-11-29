@@ -90,6 +90,7 @@ function discover(root) {
   root = path.resolve(root);
   if (fs.existsSync(root)) root = fs.realpathSync(root);
   const extension = path.join(root, 'extension');
+  const backgroundEntryFiles = new Set();
   const symlinkPaths = [];
   const extensionFiles = walk(extension, () => true, [], symlinkPaths);
   const jsFiles = extensionFiles.filter(file => JS_EXTENSIONS.includes(path.extname(file).toLowerCase()));
@@ -144,8 +145,16 @@ function discover(root) {
       dynamicSites.push({ file: 'extension/manifest.json', line: null, api: 'manifest-parse', certainty: 'invalid-manifest', detail: error.message });
       manifest = {};
     }
-    if (manifest.background?.service_worker) addRequest(manifest.background.service_worker, extension, 'extension/manifest.json', 'manifest-service-worker');
-    for (const file of manifest.background?.scripts || []) addRequest(file, extension, 'extension/manifest.json', 'manifest-background-script');
+    if (manifest.background?.service_worker) {
+      const backgroundFile = localPath(extension, extension, manifest.background.service_worker);
+      if (backgroundFile) backgroundEntryFiles.add(backgroundFile);
+      addRequest(manifest.background.service_worker, extension, 'extension/manifest.json', 'manifest-service-worker');
+    }
+    for (const file of manifest.background?.scripts || []) {
+      const backgroundFile = localPath(extension, extension, file);
+      if (backgroundFile) backgroundEntryFiles.add(backgroundFile);
+      addRequest(file, extension, 'extension/manifest.json', 'manifest-background-script');
+    }
     for (const [index, entry] of (manifest.content_scripts || []).entries()) {
       for (const file of entry.js || []) addRequest(file, extension, 'extension/manifest.json', 'manifest-content-script-' + index);
     }
@@ -1107,6 +1116,8 @@ function discover(root) {
               baseDirectory = extension;
             }
           }
+          if (request !== null && baseDirectory === null && backgroundEntryFiles.has(file) &&
+              !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(request)) baseDirectory = path.dirname(file);
           const target = request !== null && baseDirectory
             ? addRequest(request, baseDirectory, normalize(root, file), 'runtime-worklet-module') : null;
           dynamicSites.push({
