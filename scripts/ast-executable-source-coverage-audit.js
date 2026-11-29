@@ -410,15 +410,15 @@ function discover(root) {
           node.init.callee.type === 'MemberExpression' && node.init.callee.property.type === 'Identifier' &&
           node.init.callee.property.name === 'bind' ? node.init.callee.object : null;
         const boundReflectApply = boundReflectMethod &&
-          (boundReflectMethod.type === 'MemberExpression' && expressionPath(boundReflectMethod) === 'Reflect.apply' ||
+          (boundReflectMethod.type === 'MemberExpression' && expressionPath(boundReflectMethod) === 'Reflect.apply' && !declarationCounts.has('Reflect') ||
             boundReflectMethod.type === 'Identifier' && reflectApplyAliases.has(boundReflectMethod.name));
         const boundReflectConstruct = boundReflectMethod &&
-          (boundReflectMethod.type === 'MemberExpression' && expressionPath(boundReflectMethod) === 'Reflect.construct' ||
+          (boundReflectMethod.type === 'MemberExpression' && expressionPath(boundReflectMethod) === 'Reflect.construct' && !declarationCounts.has('Reflect') ||
             boundReflectMethod.type === 'Identifier' && reflectConstructAliases.has(boundReflectMethod.name));
-        if ((node.init?.type === 'MemberExpression' && expressionPath(node.init) === 'Reflect.apply') ||
+        if ((node.init?.type === 'MemberExpression' && expressionPath(node.init) === 'Reflect.apply' && !declarationCounts.has('Reflect')) ||
             (node.init?.type === 'Identifier' && reflectApplyAliases.has(node.init.name)) || boundReflectApply) reflectApplyAliases.add(node.id.name);
         else reflectApplyAliases.delete(node.id.name);
-        if ((node.init?.type === 'MemberExpression' && expressionPath(node.init) === 'Reflect.construct') ||
+        if ((node.init?.type === 'MemberExpression' && expressionPath(node.init) === 'Reflect.construct' && !declarationCounts.has('Reflect')) ||
             (node.init?.type === 'Identifier' && reflectConstructAliases.has(node.init.name)) || boundReflectConstruct) reflectConstructAliases.add(node.id.name);
         else reflectConstructAliases.delete(node.id.name);
         if (node.init?.type === 'Identifier' && workerConstructorAliases.has(node.init.name)) {
@@ -557,10 +557,10 @@ function discover(root) {
         const boundReflectConstruct = boundReflectMethod &&
           (boundReflectMethod.type === 'MemberExpression' && expressionPath(boundReflectMethod) === 'Reflect.construct' ||
             boundReflectMethod.type === 'Identifier' && reflectConstructAliases.has(boundReflectMethod.name));
-        if ((node.right.type === 'MemberExpression' && expressionPath(node.right) === 'Reflect.apply') ||
+        if ((node.right.type === 'MemberExpression' && expressionPath(node.right) === 'Reflect.apply' && !declarationCounts.has('Reflect')) ||
             (node.right.type === 'Identifier' && reflectApplyAliases.has(node.right.name)) || boundReflectApply) reflectApplyAliases.add(node.left.name);
         else reflectApplyAliases.delete(node.left.name);
-        if ((node.right.type === 'MemberExpression' && expressionPath(node.right) === 'Reflect.construct') ||
+        if ((node.right.type === 'MemberExpression' && expressionPath(node.right) === 'Reflect.construct' && !declarationCounts.has('Reflect')) ||
             (node.right.type === 'Identifier' && reflectConstructAliases.has(node.right.name)) || boundReflectConstruct) reflectConstructAliases.add(node.left.name);
         else reflectConstructAliases.delete(node.left.name);
         if (node.right.type === 'Identifier' && workerConstructorAliases.has(node.right.name)) {
