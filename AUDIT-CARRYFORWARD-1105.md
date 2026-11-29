@@ -1,0 +1,41 @@
+# Cumulative audit carry-forward after PR #1105
+
+This checklist continues the conservative, cumulative reachability audit from merged PR #1105. It is a tracking plan for the next audit pass; unchecked items are unresolved and must not be interpreted as findings of dead code.
+
+## Carried forward from #1105
+
+- [ ] Continue deeper runtime-generated source and loader-alias tracing beyond statically bounded paths; add focused tests for concrete unhandled mechanisms and keep unresolved roots explicit.
+- [ ] Reconcile every discovered runtime-generated source, loader, injection, worker, service-worker, and worklet root against the executable-source census; report unmatched roots as unaccounted.
+- [ ] Preserve call-time alias identity across reassignment, branch joins, closures, module boundaries, and destructured aliases; test both proven and uncertain paths.
+- [ ] Continue bound-loader target analysis for direct globals, proven global aliases, shadowed roots, unknown receivers, and reassigned receivers.
+- [ ] Continue callback-owner tracing through opaque external invocation contracts, custom thenables, scheduling/listener APIs, returned callbacks, and rest/spread forwarding; retain uncertainty where contracts are opaque.
+- [ ] Continue computed-property and reflective provenance through dynamic keys, Reflect/Proxy paths, indirect call/construct, and alias-return chains; do not guess pairing for opaque or cyclic returns.
+- [ ] Re-run all focused audit suites and required final-head CI after each meaningful change; record skipped behavior/package groups as skipped, not passed.
+
+## New audit tasks for this pass
+
+- [ ] Inventory runtime code-generation and source-loading APIs not yet represented in the census (including indirect, bound, borrowed, and global-object access paths); add a regression for each concrete new mechanism.
+- [ ] Trace source strings and source-bearing values through arrays, iterators, generators, collection methods, destructuring, and callback-produced values where the flow is statically bounded.
+- [ ] Audit Proxy traps, prototype mutation, accessor/property descriptors, and reflective method borrowing for reachable loader/code-generation/callback-owner paths; retain explicit uncertainty for dynamic trap behavior.
+- [ ] Audit cross-module alias identity and re-export/reassignment paths for loader, code-generation, and callback registration values; distinguish proven identity from unresolved provenance.
+- [ ] Add mutation/escape invalidation checks for source values, loader targets, callback lists, and computed-key/receiver provenance after unknown calls or writes.
+- [ ] Compare the executable-source census with manifest and packaged artifacts again; identify newly introduced or unaccounted roots without treating absent static evidence as proof of absence.
+- [ ] Review audit diagnostics for false certainty and false positives: ensure shadowed names, unknown receivers, opaque callbacks, dynamic keys, and unpaired returns remain classified conservatively.
+- [ ] Update this checklist with any newly discovered concrete boundary before considering the audit pass complete.
+
+## Completion gates
+
+- [ ] Focused tests added for every new concrete mechanism and all carried-forward regressions pass.
+- [ ] Selected repository-wide AST audits pass at the final PR head; reuse compatible passed checkpoints where supported.
+- [ ] HARD-GATE passes at the final PR head.
+- [ ] Latest-main ancestry is verified.
+- [ ] References/Double-click and browser concurrency checks pass when selected by the audit workflow.
+- [ ] Any skipped focused behavior regression or package validation is explicitly reported as skipped, not passed.
+- [ ] Final census reconciliation and uncertainty review are documented.
+
+## Guardrails
+
+- Audit tooling/tests only unless a separately demonstrated production defect requires a production change.
+- No manifest/package version bump and no release.
+- No automatic dead-code deletion and no unsupported unused-code claims.
+- Keep the PR draft while checklist items remain; do not merge until the cumulative audit is complete.
