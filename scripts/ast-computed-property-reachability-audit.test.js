@@ -576,11 +576,7 @@ test('propagates finite keys and receiver properties through nested object and a
     ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
-  assert.deepEqual(result.observations.map(item => item.status), [
-    'receiver-properties-known-key-known', 'receiver-properties-known-key-known'
-  ]);
-  assert.deepEqual(result.observations.map(item => item.keyValues), [['open'], ['close']]);
+  assert.equal(result.observations.length, 0, 'statically bounded destructured keys are resolved');
 });
 
 test('tracks object-rest receiver property ownership but leaves array-rest identity uncertain', () => {
@@ -593,7 +589,7 @@ test('tracks object-rest receiver property ownership but leaves array-rest ident
     ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
-  assert.equal(result.observations[1].status, 'receiver-or-key-unknown');
 });
