@@ -34,14 +34,44 @@ test('propagates constant key aliases through local bindings', () => {
   assert.equal(result.observations.length, 0, 'constant aliases are bounded');
 });
 
+test('invalidates stale finite property keys after an unknown reassignment', () => {
+  const result = run({
+    'main.js': "const service = { start() {}, stop() {} }; let key = 'start'; key = readFromStorage(); service[key]();"
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].role, 'call');
+});
+
+test('invalidates aliases when their source key binding becomes unknown', () => {
+  const result = run({
+    'main.js': "const service = { start() {}, stop() {} }; let key = 'start'; const alias = key; key = readFromStorage(); service[alias]();"
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+});
+
 test('retains unknown keys but reports bounded receiver candidates without claiming a target', () => {
   const result = run({
     'main.js': "const registry = { alpha() {}, beta() {} }; const key = readFromStorage(); registry[key]();"
   });
   assert.equal(result.observations.length, 1);
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
   assert.deepEqual(result.observations[0].candidateProperties, ['alpha', 'beta']);
   assert.equal(result.observations[0].role, 'call');
+});
+
+test('does not retain array-like receiver identity after an unknown reassignment', () => {
+  const result = run({
+    'main.js': "let values = [1, 2, 3]; values = loadRuntimeValue(); const index = getIndex(); values[index];"
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.notEqual(result.observations[0].receiverKind, 'array-like');
 });
 
 test('tracks class methods and prototype assignments as receiver candidates', () => {
@@ -75,8 +105,259 @@ test('propagates exported object ownership and constant keys through named impor
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1);
-  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
   assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+});
+
+test('propagates receiver ownership and unknown key arguments through imported dispatchers', () => {
+  const result = run({
+    'lib/dispatcher.js': 'export function dispatch(target, key) { target[key](); }',
+    'lib/facade.js': "export { dispatch as route } from './dispatcher.js';",
+    'main.js': [
+      "import { route } from './lib/facade.js';",
+      "const service = { start() {}, stop() {} };",
+      "const invoke = route;",
+      "invoke(service, 'start');",
+      "invoke(service, readFromStorage());"
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].file, 'lib/dispatcher.js');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].role, 'call');
+  assert.deepEqual(result.observations[0].keyValues, []);
+});
+
+test('propagates computed dispatch through namespace import aliases', () => {
+  const result = run({
+    'lib/dispatcher.js': 'export function dispatch(target, key) { target[key](); }',
+    'main.js': [
+      "import * as api from './lib/dispatcher.js';",
+      'const routes = api;',
+      'const service = { start() {}, stop() {} };',
+      'routes.dispatch(service, readFromStorage());'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].file, 'lib/dispatcher.js');
+  assert.equal(result.observations[0].role, 'call');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+});
+
+test('propagates constructor receiver candidates through an imported dispatcher', () => {
+  const result = run({
+    'lib/factory.js': 'export function construct(factory, key) { new factory[key](); }',
+    'main.js': [
+      "import { construct } from './lib/factory.js';",
+      'class Worker { start() {} stop() {} }',
+      'construct(Worker, readFactoryName());'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].file, 'lib/factory.js');
+  assert.equal(result.observations[0].role, 'construct');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+});
+
+test('propagates computed dispatch arguments through a default-exported function', () => {
+  const result = run({
+    'lib/dispatcher.js': 'export default (target, key) => target[key]();',
+    'main.js': [
+      "import dispatch from './lib/dispatcher.js';",
+      'const service = { start() {}, stop() {} };',
+      'dispatch(service, readFromStorage());'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].file, 'lib/dispatcher.js');
+  assert.equal(result.observations[0].role, 'call');
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+});
+
+test('propagates receiver ownership through local return and alias chains', () => {
+  const result = run({
+    'main.js': [
+      'function createService() { const service = { start() {}, stop() {} }; return service; }',
+      'function forwardService() { const alias = createService(); return alias; }',
+      'const service = forwardService();',
+      'const key = readRuntimeKey();',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+  assert.equal(result.observations[0].role, 'call');
+});
+
+test('marks receiver aliases uncertain after escape to unknown calls', () => {
+  const result = run({
+    'main.js': [
+      'const target = { start() {}, stop() {} };',
+      'const alias = target;',
+      'consume(alias);',
+      'target[key]();',
+      'alias[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2);
+  assert.ok(result.observations.every(item => item.receiverEscaped === true));
+  assert.ok(result.observations.every(item => item.status === 'receiver-properties-escaped-key-unknown'));
+  assert.ok(result.observations.every(item => item.candidateCount === 0));
+});
+
+test('unions receiver properties across statically known local factory return branches', () => {
+  const result = run({
+    'main.js': [
+      'function createOpen() { const service = { open() {} }; return service; }',
+      'function createClose() { const service = { close() {} }; return service; }',
+      'function chooseService(flag) { if (flag) return createOpen(); return createClose(); }',
+      'const service = chooseService(flag);',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+test('tracks dynamic keys through Object descriptor and ownership APIs', () => {
+  const result = run({
+    'main.js': [
+      'const target = { first: 1, second: 2 };',
+      'Object.getOwnPropertyDescriptor(target, key);',
+      'Object.defineProperty(target, key, { value: 3 });',
+      'Object.hasOwn(target, key);',
+      'Object.prototype.hasOwnProperty.call(target, key);',
+      'Object.prototype.propertyIsEnumerable.call(target, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.deepEqual(result.observations.map(item => item.role), [
+    'reflective-descriptor-read', 'reflective-descriptor-write',
+    'reflective-has', 'reflective-has', 'reflective-has'
+  ]);
+  assert.ok(result.observations.every(item => item.status === 'receiver-properties-known-key-unknown'));
+});
+
+test('tracks unknown computed keys passed to Reflect property operations', () => {
+  const result = run({
+    'main.js': [
+      'const service = { start() {}, stop() {} };',
+      'const key = readRuntimeKey();',
+      'Reflect.get(service, key);',
+      'const R = Reflect;',
+      'const R2 = R;',
+      'R2.get(service, key);',
+      'Reflect.set(service, key, handler);',
+      'Reflect.has(service, key);',
+      'Reflect.deleteProperty(service, key);',
+      'Reflect.getOwnPropertyDescriptor(service, key);',
+      'Reflect.defineProperty(service, key, { value: handler });'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 7);
+  assert.deepEqual(result.observations.map(item => item.role),
+    ['reflective-read', 'reflective-read', 'reflective-write', 'reflective-has', 'reflective-delete', 'reflective-descriptor-read', 'reflective-descriptor-write']);
+  assert.ok(result.observations.every(item => item.candidateProperties.includes('start') &&
+    item.candidateProperties.includes('stop')));
+});
+
+test('propagates receiver ownership through imported factory return bindings', () => {
+  const result = run({
+    'lib/factory.js': [
+      'export function makeService() {',
+      '  const service = { start() {}, stop() {} };',
+      '  return service;',
+      '}'
+    ].join('\n'),
+    'main.js': [
+      "import { makeService } from './lib/factory.js';",
+      'const service = makeService();',
+      'const key = readRuntimeKey();',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown', JSON.stringify(result.observations[0]));
+  assert.deepEqual(result.observations[0].candidateProperties, ['start', 'stop']);
+});
+
+test('unions imported factory ownership across statically known return branches', () => {
+  const result = run({
+    'lib/factory.js': [
+      'export function makeService(flag) {',
+      '  if (flag) { const openService = { open() {} }; return openService; }',
+      '  const closeService = { close() {} }; return closeService;',
+      '}'
+    ].join('\n'),
+    'main.js': [
+      "import { makeService } from './lib/factory.js';",
+      'const service = makeService(flag);',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+test('resolves multi-module factory return chains and unions known branches', () => {
+  const result = run({
+    'lib/factory.js': [
+      "import { createService } from './service.js';",
+      'export function makeService(flag) { return createService(flag); }'
+    ].join('\n'),
+    'lib/service.js': [
+      'export function createService(flag) {',
+      '  if (flag) { const openService = { open() {} }; return openService; }',
+      '  const closeService = { close() {} }; return closeService;',
+      '}'
+    ].join('\n'),
+    'main.js': [
+      "import { makeService } from './lib/factory.js';",
+      'const service = makeService(flag);',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+test('keeps cyclic cross-module factory returns unresolved', () => {
+  const result = run({
+    'lib/a.js': [
+      "import { makeB } from './b.js';",
+      'export function makeA() { return makeB(); }'
+    ].join('\n'),
+    'lib/b.js': [
+      "import { makeA } from './a.js';",
+      'export function makeB() { return makeA(); }'
+    ].join('\n'),
+    'main.js': [
+      "import { makeA } from './lib/a.js';",
+      'const service = makeA();',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1);
+  assert.equal(result.observations[0].candidateCount, 0);
+  assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
 });
 
 test('propagates property ownership from a default-exported object', () => {

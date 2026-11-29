@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { analyze } = require('./ast-runtime-metaprogramming-uncertainty-audit');
+const { discover } = require('./ast-executable-source-coverage-audit');
 
 function run(source) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-audit-'));
@@ -49,11 +50,62 @@ test('keeps shadowed timer-like functions as unknown callback boundaries', () =>
   assert.equal(result.observations.filter(item => item.kind === 'higher-order-callback-boundary' && /setTimeout/.test(item.detail)).length, 1);
 });
 
-test('surfaces dynamic code generation, dynamic imports, and dynamic scope', () => {
-  const result = run("eval(source); const generated = Function('return value')(); import(runtimeModule); with (runtimeObject) { invoke(); }");
+test('surfaces dynamic code generation, string timers, dynamic imports, and dynamic scope', () => {
+  const result = run("eval(source); const generated = Function('return value')(); setTimeout('runGenerated()', 1); setInterval(`runAgain()`, 2); import(runtimeModule); with (runtimeObject) { invoke(); }");
   assert.ok(has(result, 'dynamic-code-generation'));
+  assert.equal(result.observations.filter(item => item.kind === 'string-timer-execution').length, 2);
   assert.ok(has(result, 'dynamic-module-loading'));
   assert.ok(has(result, 'dynamic-scope'));
+});
+
+test('reconciles extension executable JavaScript inventory with the metaprogramming scan', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-source-census-'));
+  const extension = path.join(root, 'extension');
+  fs.mkdirSync(extension, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(extension, 'content.js'),
+      "globalThis.eval(source); fetchPackagedJsonAssignment('payload.js', 'const PAYLOAD = ', ';');");
+    fs.writeFileSync(path.join(extension, 'payload.js'), 'const PAYLOAD = [];');
+    fs.writeFileSync(path.join(extension, 'linked-target.js'), 'Reflect.get(target, key);');
+    let internalSymlinkSupported = false, externalSymlinkSupported = false;
+    try {
+      fs.symlinkSync('linked-target.js', path.join(extension, 'linked.js'));
+      internalSymlinkSupported = true;
+    } catch (error) {
+      if (!['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) throw error;
+    }
+    const outside = path.join(root, 'outside-extension');
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, 'external.js'), 'eval(source);');
+    try {
+      fs.symlinkSync(path.join(outside, 'external.js'), path.join(extension, 'external.js'));
+      externalSymlinkSupported = true;
+    } catch (error) {
+      if (!['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) throw error;
+    }
+    fs.writeFileSync(path.join(extension, 'page.html'),
+      '<script>window.Function("return 1");</script><script src="content.js"></script>' +
+      '<button onclick="run()"></button><a href="javascript:run()"></a><iframe srcdoc="run()"></iframe>');
+    const executable = discover(root);
+    const metaprogramming = analyze(root);
+    const scanned = new Set(metaprogramming.sourceFiles);
+    const missing = executable.entries
+      .map(item => item.file)
+      .filter(file => !scanned.has(file));
+    assert.deepEqual(missing, []);
+    for (const api of ['html-inline-script', 'html-inline-event-handler', 'html-javascript-url', 'html-srcdoc']) {
+      assert.ok(executable.dynamicSites.some(site => site.api === api), 'missing executable-source category: ' + api);
+    }
+    assert.ok(metaprogramming.observations.some(item =>
+      item.kind === 'dynamic-code-generation' && item.file === 'extension/content.js'));
+    const packagedPayload = executable.entries.find(item => item.file === 'extension/payload.js');
+    assert.equal(packagedPayload.classification, 'packaged-data-resource');
+    assert.ok(scanned.has('extension/payload.js'), 'data resources remain in source inventory but are separately classified');
+    assert.equal(metaprogramming.parseErrors.length, 0, JSON.stringify(metaprogramming.parseErrors));
+    if (externalSymlinkSupported) assert.ok(executable.dynamicSites.some(site =>
+      site.api === 'extension-source-symlink' && site.certainty === 'symlink-outside-extension-root'));
+    assert.equal(executable.summary.javascriptFiles, 3 + Number(internalSymlinkSupported));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test('keeps the census explicitly observational and never emits dead-code claims', () => {
@@ -72,6 +124,7 @@ test('recognizes eval and Function through unshadowed global-object properties',
   ].join('\n'));
   const findings = result.observations.filter(item => item.kind === 'dynamic-code-generation');
   assert.equal(findings.length, 3, JSON.stringify(findings));
+  assert.deepEqual(findings.map(item => item.line), [1, 2, 3]);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
@@ -276,7 +329,7 @@ test('recognizes Node HTTP, child-process, stream, and process event contracts',
 test('recognizes local helpers that invoke or Promise-forward callback parameters', () => {
   const result = run([
     "function invoke(callback) { return callback('ready'); }",
-    "function forward(callback) { return pending.then(callback); }",
+    "function forward(callback) { return Promise.resolve().then(callback); }",
     "function delegate(callback) { externalRegistry.register(callback); }",
     "invoke(() => run());",
     "forward(() => run());",
@@ -286,6 +339,38 @@ test('recognizes local helpers that invoke or Promise-forward callback parameter
   const findings = result.observations.filter(item => item.kind === 'higher-order-callback-boundary');
   assert.equal(findings.length, 2, JSON.stringify(findings));
   assert.ok(findings.every(item => ['delegate', 'schedule'].some(name => item.detail.includes(name))));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('resolves callback ownership through exact local alias bindings', () => {
+  const result = run([
+    'function invoke(callback) { const alias = callback; alias(); }',
+    'function forward(callback) { const alias = callback; return Promise.resolve().then(alias); }',
+    'function delegate(callback) { const alias = callback; externalRegistry.register(alias); }',
+    'invoke(() => run());',
+    'forward(() => run());',
+    'delegate(() => run());',
+    'schedule(() => run());'
+  ].join('\n'));
+  const findings = result.observations.filter(item => item.kind === 'higher-order-callback-boundary');
+  assert.equal(findings.length, 2, JSON.stringify(findings));
+  assert.ok(findings.some(item => item.detail.includes('delegate')));
+  assert.ok(findings.some(item => item.detail.includes('schedule')));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('keeps callback calls through shadowed local-helper names uncertain', () => {
+  const result = run([
+    'function invoke(callback) { callback(); }',
+    'function outer(invoke) { invoke(() => run()); }',
+    'function outerDestructured({ invoke }) { invoke(() => run()); }',
+    'const wrapped = function invoke(callback) { invoke(() => run()); };',
+    'invoke(() => run());'
+  ].join('\n'));
+  const findings = result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary');
+  assert.equal(findings.length, 4, JSON.stringify(findings));
+  assert.deepEqual(findings.map(item => item.line), [2, 3, 4, 5]);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
@@ -333,10 +418,270 @@ test('records copied and destructured global code-generation aliases without cla
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('tracks writes to the exact copied code-generation alias binding', () => {
+  const result = run([
+    'let compile = eval;',
+    'function nested() { let compile = safeCompiler; compile = replacement; }',
+    'compile = replacement;',
+    'compile(source);'
+  ].join('\n'));
+  const mutations = result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-reassignment');
+  assert.equal(mutations.length, 1, JSON.stringify(mutations));
+  assert.equal(mutations[0].line, 3);
+  assert.equal(mutations[0].certainty, 'unresolved-alias-identity');
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('tracks calls, construction, and reassignment through copied and destructured code-generation aliases', () => {
+  const result = run([
+    'let compile = eval;',
+    'compile(source);',
+    'compile.call(null, source);',
+    'Reflect.apply(compile, null, [source]);',
+    'let Builder = globalThis.Function;',
+    'new Builder("return 1");',
+    'Builder.apply(null, ["return 1"]);',
+    'Reflect.construct(Builder, ["return 1"]);',
+    'let { eval: indirect } = window;',
+    'indirect(source);',
+    'indirect = safeEvaluator;',
+    'indirect(source);'
+  ].join('\n'));
+  const invocations = result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation');
+  const reassignments = result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-reassignment');
+  assert.equal(invocations.length, 4, JSON.stringify(invocations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use').length, 4);
+  assert.equal(reassignments.length, 1, JSON.stringify(reassignments));
+  assert.equal(reassignments[0].line, 11);
+  assert.ok(invocations.every(item => item.certainty === 'unresolved-alias-identity'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('tracks Reflect aliases and indirect member-constructor invocation chains', () => {
+  const result = run([
+    'let R = Reflect;',
+    'R.get(target, key);',
+    'R[method](target, key);',
+    'R = safeReflect;',
+    'R.apply(callback, receiver, args);',
+    'let Dynamic = (function () {}).constructor;',
+    'Dynamic("return 1");',
+    'Dynamic.call(null, "return 1");',
+    'Reflect.construct(Dynamic, ["return 1"]);',
+    'Dynamic = safeConstructor;',
+    'Dynamic("return 1");',
+    'const AsyncDynamic = Object.getPrototypeOf(async function () {}).constructor;',
+    'new AsyncDynamic("return 1");'
+  ].join('\n'));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-operation').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-reassignment').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-indirect-use').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-reassignment').length, 1);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('tracks copied Reflect and Object descriptor method aliases through invocation', () => {
+  const result = run([
+    'const get = Reflect.get;',
+    'get(target, key);',
+    'get.call(Reflect, target, key);',
+    'Reflect.apply(get, null, [target, key]);',
+    'const apply = Reflect.apply;',
+    'apply(callback, receiver, args);',
+    'apply.apply(Reflect, [callback, receiver, args]);',
+    'const define = Object.defineProperty;',
+    'define(target, key, descriptor);',
+    'define.bind(Object)(target, key, descriptor);',
+    'function local(Reflect, Object) { const fake = Reflect.get; const set = Object.defineProperty; fake(target, key); set(target, key, descriptor); }'
+  ].join('\n'));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-indirect-use').length, 4);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('follows copied code-generation aliases and records downstream escape paths', () => {
+  const result = run([
+    'let compile = eval;',
+    'const copy = compile;',
+    'copy(source);',
+    'let second;',
+    'second = copy;',
+    'second.call(null, source);',
+    'function expose() { return second; }',
+    'function register() { registerExternal(second); }',
+    'const api = { run: second };',
+    'const list = [second];',
+    'holder.run = second;'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias').length, 3);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-indirect-use').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-escape').length, 5);
+});
+
+test('follows copied Reflect object, reflective method, and constructor aliases', () => {
+  const result = run([
+    'const R = Reflect;',
+    'const R2 = R;',
+    'R2.get(target, key);',
+    'const get = Reflect.get;',
+    'const get2 = get;',
+    'get2(target, key);',
+    'const Dynamic = (function () {}).constructor;',
+    'const DynamicCopy = Dynamic;',
+    'DynamicCopy("return 1");'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-operation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 1);
+});
+
+test('tracks assignment-initialized code-generation, Reflect, descriptor, and constructor aliases', () => {
+  const result = run([
+    'let compile;',
+    'compile = eval;',
+    'compile(source);',
+    'compile = safeCompiler;',
+    'let reflection;',
+    'reflection = Reflect;',
+    'reflection.get(target, key);',
+    'reflection = safeObject;',
+    'let get;',
+    'get = Reflect.get;',
+    'get(target, key);',
+    'let define;',
+    'define = Object.defineProperty;',
+    'define(target, key, descriptor);',
+    'let Dynamic;',
+    'Dynamic = (function () {}).constructor;',
+    'Dynamic("return 1");',
+    'Dynamic = safeConstructor;',
+    'Dynamic("return 1");'
+  ].join('\n'));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-reassignment').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-reassignment').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-operation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-reassignment').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 2);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('tracks destructured Reflect methods and constructor aliases plus alias escapes', () => {
+  const result = run([
+    'const { get: readProperty } = Reflect;',
+    'readProperty(target, key);',
+    'const { constructor: Dynamic } = sourceObject;',
+    'Dynamic("return 1");',
+    'function exposeConstructor() { return Dynamic; }',
+    'consume(Dynamic);',
+    'const constructorHolder = { Dynamic };',
+    'const constructorList = [Dynamic];',
+    'target.Dynamic = Dynamic;',
+    'function exposeMethod() { return readProperty; }',
+    'consume(readProperty);',
+    'const methodHolder = { readProperty };',
+    'const methodList = [readProperty];',
+    'target.readProperty = readProperty;',
+    'const R = Reflect;',
+    'function expose() { return R; }',
+    'consume(R);',
+    'const holder = { reflection: R };',
+    'const list = [R];',
+    'target.reflection = R;'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias-escape').length, 5);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-escape').length, 5);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-escape').length, 5);
+});
+
+test('tracks assignment destructuring of Reflect methods and constructors', () => {
+  const result = run([
+    'let readProperty;',
+    '({ get: readProperty } = Reflect);',
+    'readProperty(target, key);',
+    'let Dynamic;',
+    '({ constructor: Dynamic } = sourceObject);',
+    'Dynamic("return 1");'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 1);
+});
+
+test('tracks array-destructured Reflect methods and constructor aliases', () => {
+  const result = run([
+    'const [readProperty] = [Reflect.get];',
+    'readProperty(target, key);',
+    'let readAgain;',
+    '[readAgain] = [Reflect.get];',
+    'readAgain(target, key);',
+    'const [Dynamic] = [sourceObject.constructor];',
+    'Dynamic("return 1");',
+    'let DynamicAgain;',
+    '[DynamicAgain] = [sourceObject.constructor];',
+    'DynamicAgain("return 2");'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias-invocation').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 2);
+});
+
+test('tracks nested constructor aliases and rest-destructuring uncertainty', () => {
+  const result = run([
+    'const { nested: { constructor: NestedDynamic } } = sourceObject;',
+    'NestedDynamic("return 1");',
+    'const { constructor: FactoryDynamic } = getConstructorSource();',
+    'FactoryDynamic("return 2");',
+    'const { ...reflectionCopy } = Reflect;',
+    'const { ...globalCopy } = globalThis;'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'indirect-constructor-alias-invocation').length, 2);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-rest-destructuring').length, 1);
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-rest-destructuring').length, 1);
+});
+
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
-    'function local(eval, globalThis) { const compile = eval; const Builder = globalThis.Function; }'
+    'function local(eval, globalThis, Reflect, Object) {',
+    '  const compile = eval; const Builder = globalThis.Function;',
+    '  let assignedCompile; assignedCompile = eval;',
+    '  let assignedBuilder; assignedBuilder = globalThis.Function;',
+    '  let reflection; reflection = Reflect;',
+    '  let define; define = Object.defineProperty;',
+    '}'
   ].join('\n'));
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias').length, 0);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-alias').length, 0);
+  assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 0);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });

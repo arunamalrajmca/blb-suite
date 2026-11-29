@@ -221,6 +221,7 @@ test('records dynamic registration and injection sites as unresolved ownership b
     const result = discover(f.root);
     assert.deepEqual(result.dynamicSites.map(item => item.api), [
       'registerContentScripts',
+      'executeScript.function-source',
       'executeScript'
     ]);
     assert.ok(result.dynamicSites.every(item => item.line > 0));
@@ -270,6 +271,7 @@ test('recognizes computed literal dynamic script API properties', () => {
     const result = discover(f.root);
     assert.deepEqual(result.dynamicSites.map(item => item.api), [
       'registerContentScripts',
+      'executeScript.function-source',
       'executeScript'
     ]);
     assert.ok(result.dynamicSites.every(item => item.line > 0));
@@ -335,6 +337,96 @@ test('handles extension-root-relative and query-suffixed HTML script paths', () 
     const popup = result.entries.find(item => item.file === 'extension/popup.js');
     assert.equal(popup.classification, 'statically-rooted-or-imported');
   } finally { f.cleanup(); }
+});
+
+test('tracks string-timer aliases and invalidates stale generated-source aliases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }));
+    f.write('extension/background.js', [
+      'const source = "globalThis.timerGenerated = true";',
+      'const sourceAlias = source;',
+      'const schedule = setTimeout;',
+      'schedule(sourceAlias, 0);',
+      'let staleSource = source;',
+      'staleSource = runtimeValue;',
+      'schedule(staleSource, 0);',
+      'function injectedFunction() {}',
+      'let staleFunction = injectedFunction;',
+      'staleFunction = runtimeFunction;',
+      'chrome.scripting.executeScript({ target: { tabId: 1 }, func: staleFunction });'
+    ].join('\n'));
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
+    assert.equal(sites.filter(item => item.api === 'string-timer-source-execution').length, 1);
+    assert.equal(sites.filter(item => item.api === 'executeScript.function-source').length, 0);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('tracks aliased executeScript function and string payloads plus Worklet module loads', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }));
+    f.write('extension/worklet.js', 'registerProcessor("processor", class extends AudioWorkletProcessor {});');
+    f.write('extension/background.js', [
+      'function injectedFunction() { globalThis.injected = true; }',
+      'const code = "globalThis.generated = true";',
+      'const codeAlias = code;',
+      'const execute = chrome.scripting.executeScript;',
+      'execute({ target: { tabId: 1 }, func: injectedFunction, code: codeAlias });',
+      'const moduleUrl = "./worklet.js";',
+      'audioContext.audioWorklet.addModule(moduleUrl);'
+    ].join('\n'));
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
+    assert.ok(sites.some(item => item.api === 'executeScript.function-source'));
+    assert.ok(sites.some(item => item.api === 'executeScript.code-source'));
+    assert.ok(sites.some(item => item.api === 'worklet.addModule' && item.certainty === 'resolved-worklet-module'));
+    assert.ok(result.entries.some(item => item.file === 'extension/worklet.js'));
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('censuses generated source and runtime-injected script mechanisms', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "eval('self.evalSource = true');",
+      "const compile = eval; compile('self.aliasEval = true');",
+      "new Function('return true');",
+      "const build = Function; build('return true');",
+      "const Dynamic = (function () {}).constructor; new Dynamic('return true');",
+      "setTimeout('self.timerSource = true', 0);",
+      "const schedule = setTimeout; schedule('self.aliasTimer = true', 0);",
+      "chrome.scripting.executeScript({ target: { tabId: 1 }, func: () => true });",
+      "chrome.scripting.executeScript({ target: { tabId: 1 }, code: 'self.injected = true' });",
+      "const script = document.createElement('script');",
+      "script.textContent = 'self.domSource = true';",
+      "document.documentElement.appendChild(script);"
+    ].join('\n'));
+
+    const result = discover(f.root);
+    const apis = result.dynamicSites.map(item => item.api);
+    for (const api of [
+      'eval-source-execution',
+      'function-constructor-source',
+      'indirect-constructor-source',
+      'string-timer-source-execution',
+      'executeScript.function-source',
+      'executeScript.code-source',
+      'dom-script-text-source',
+      'dom-script-node-insertion'
+    ]) assert.ok(apis.includes(api), api + ': ' + JSON.stringify(apis));
+  } finally {
+    f.cleanup();
+  }
 });
 
 test('retains parse failures as explicit uncertainty and unaccounted source inventory', () => {
