@@ -3765,3 +3765,20 @@ test('traces callback ownership through inline bound Reflect.apply registration'
   assert.ok(registration, JSON.stringify(result.dynamicSites));
   assert.ok(registration.callbackTarget, JSON.stringify(registration));
 });
+
+
+test('traces callback ownership through a bound Reflect.apply alias', () => {
+  const result = run({
+    'scripts/main.js': [
+      'function onMessage(message) { return true; }',
+      'const boundApply = Reflect.apply.bind(Reflect);',
+      'boundApply(chrome.runtime.onMessage.addListener, null, [onMessage]);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registration = result.dynamicSites.find(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener');
+  assert.ok(registration, JSON.stringify(result.dynamicSites));
+  assert.ok(registration.callbackTarget, JSON.stringify(registration));
+});
