@@ -1082,6 +1082,21 @@ function discover(root) {
         const alternate = dynamicImportSpecifierValue(node.alternate, depth + 1);
         return consequent !== null && consequent === alternate ? consequent : null;
       }
+      if (node.type === 'MemberExpression' && node.object?.type === 'ObjectExpression') {
+        const key = node.computed
+          ? dynamicImportSpecifierValue(node.property, depth + 1)
+          : node.property?.type === 'Identifier' ? node.property.name : null;
+        if (key === null) return null;
+        const matches = node.object.properties.filter(entry => {
+          if (entry.type !== 'Property' || entry.kind !== 'init' || entry.method) return false;
+          const propertyKey = entry.computed
+            ? dynamicImportSpecifierValue(entry.key, depth + 1)
+            : entry.key?.type === 'Identifier' ? entry.key.name : literal(entry.key);
+          return propertyKey === key;
+        });
+        if (matches.length !== 1) return null;
+        return dynamicImportSpecifierValue(matches[0].value, depth + 1);
+      }
       return null;
     };
     const loopLiteralArrays = new Map();
