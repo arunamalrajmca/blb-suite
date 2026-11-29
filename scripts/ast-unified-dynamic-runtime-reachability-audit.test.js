@@ -2799,7 +2799,7 @@ test('recognizes statically named event handlers installed through Reflect.set a
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' &&
     (item.expression === 'Reflect.set' || item.expression === 'Object.assign'));
-  assert.equal(registrations.length, 2, JSON.stringify(registrations));
+  assert.equal(registrations.length, 3, JSON.stringify(registrations));
   assert.ok(registrations.every(item => item.certainty === 'resolved-function-binding'));
   assert.ok(registrations.every(item => item.callbackTarget.endsWith('::onMessage@1:9')));
 });
@@ -3690,6 +3690,8 @@ test('resolves bound callback owners passed through extension callback APIs', ()
     'scripts/main.js': [
       'function onQuery(result) { return result; }',
       'chrome.tabs.query({}, onQuery.bind(null));',
+      'const boundQueryAlias = onQuery.bind(null);',
+      'chrome.tabs.query({}, boundQueryAlias);',
       'chrome.runtime.onMessage.addListener(onMessage.bind(null));',
       'function onMessage(message, sender, sendResponse) { sendResponse(true); }'
     ].join('\n')
