@@ -290,7 +290,7 @@ function discover(root) {
     const uncertainBoundLoaderAliases = new Set();
     const boundImportScriptsInfo = expression => {
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
-          expression.callee.property?.type !== 'Identifier' || expression.callee.property.name !== 'bind') return null;
+          (expression.callee.computed ? literal(expression.callee.property) : expression.callee.property?.name) !== 'bind') return null;
       const target = expression.callee.object;
       const targetPath = target?.type === 'MemberExpression' ? expressionPath(target) : '';
       const globalObjectImportScripts = ['globalThis.importScripts', 'window.importScripts', 'self.importScripts']
