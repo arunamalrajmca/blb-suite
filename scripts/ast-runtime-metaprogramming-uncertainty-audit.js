@@ -723,6 +723,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const nodeSpawnFactoryNames = new Set();
     const nodeEventEmitterNames = new Set();
     const nodeEventEmitterMemberPaths = new Set();
+    const customThenableClassNames = new Set();
+    const customThenableNames = new Set();
+    const reassignedThenableNames = new Set();
+    const propertyName = property => property?.computed
+      ? property.key?.type === 'Literal' ? String(property.key.value) : null
+      : property?.key?.type === 'Identifier' ? property.key.name
+        : property?.key?.type === 'Literal' ? String(property.key.value) : null;
+    const hasThenMethod = expression => expression?.type === 'ObjectExpression' &&
+      expression.properties.some(property => propertyName(property) === 'then' &&
+        (property.method || ['FunctionExpression', 'ArrowFunctionExpression'].includes(property.value?.type)));
     const staticMemberPath = expression => {
       if (expression?.type === 'Identifier') return expression.name;
       if (expression?.type === 'MemberExpression' && !expression.computed) {
@@ -738,6 +748,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
       unresolved.has(expression.callee.start + ':' + expression.callee.end);
     const isNullLiteral = expression =>
       expression?.type === 'Literal' && expression.value === null;
+    visit(ast, node => {
+      if (node.type === 'ClassDeclaration' && node.id?.name &&
+          node.body.body.some(method => propertyName(method) === 'then')) {
+        customThenableClassNames.add(node.id.name);
+      }
+    });
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+        if (hasThenMethod(node.init) ||
+            node.init?.type === 'NewExpression' && node.init.callee?.type === 'Identifier' &&
+              customThenableClassNames.has(node.init.callee.name)) customThenableNames.add(node.id.name);
+      }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
+        if (hasThenMethod(node.right) ||
+            node.right?.type === 'NewExpression' && node.right.callee?.type === 'Identifier' &&
+              customThenableClassNames.has(node.right.callee.name)) customThenableNames.add(node.left.name);
+        else reassignedThenableNames.add(node.left.name);
+      }
+    });
+    for (const name of reassignedThenableNames) customThenableNames.delete(name);
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         if (node.init?.type === 'AwaitExpression' &&
@@ -1274,6 +1304,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
         // Generic host-supplied invocation methods may call, return, or forward
         // callback values under contracts that cannot be inferred statically.
         // Preserve these as uncertainty, including dynamically selected methods.
+        const customThenableInvocation = method === 'then' &&
+          node.callee.object?.type === 'Identifier' &&
+          customThenableNames.has(node.callee.object.name);
+        if (customThenableInvocation) {
+          for (const [index, arg] of node.arguments.entries()) {
+            if (['FunctionExpression', 'ArrowFunctionExpression', 'Identifier', 'MemberExpression'].includes(arg.type)) {
+              add(file, arg, 'callback-contract',
+                'then argument[' + index + '] is supplied to a project-defined thenable; invocation/forwarding semantics are not the native Promise contract');
+            }
+          }
+        }
         const externalInvocationMethod = method && EXTERNAL_INVOCATION_METHODS.has(method) &&
           !knownCDPSessionEventListener && !knownPlaywrightEventListener &&
           !knownNodeEventListener && !knownMutationObserverObserve;
