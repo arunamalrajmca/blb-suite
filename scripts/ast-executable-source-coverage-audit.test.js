@@ -305,6 +305,14 @@ test('follows literal and immutable string-alias dynamic imports while retaining
     f.write('extension/background.js', [
       "const lazySpecifier = './lazy.js';",
       "const copiedSpecifier = lazySpecifier;",
+      "const importPrefix = './composed-';",
+      "const importSuffix = 'concat.js';",
+      "import(importPrefix + importSuffix);",
+      "import(`${importPrefix}${importSuffix}`);",
+      "import(`${importPrefix}${runtimeSelectedSpecifier}`);",
+      "import('./deep-' + ('a' + ('b' + ('c' + ('d' + ('e' + ('f' + ('g' + ('h' + '.js')))))))));",
+      "import(flag ? './same-conditional.js' : './same-conditional.js');",
+      "import(flag ? './conditional-a.js' : './conditional-b.js');",
       "const moduleUrl = new URL('./url-lazy.js', import.meta.url);",
       "const runtimeBase = chrome.runtime.getURL('/');",
       "const runtimeModuleUrl = new URL('runtime-lazy.js', runtimeBase);",
@@ -334,7 +342,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(reassignedSpecifier);",
       "import(getModuleName());"
     ].join('\n'));
-    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'composed-concat.js', 'same-conditional.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js', 'deep-abcdefgh.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
     f.write('extension/shadowed-url-loader.js', [
@@ -345,20 +353,64 @@ test('follows literal and immutable string-alias dynamic imports while retaining
     ].join('\n'));
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
-    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'composed-concat.js', 'same-conditional.js', 'url-lazy.js', 'runtime-lazy.js']) {
       assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported');
       assert.ok(byFile.get('extension/' + name).roots.some(root =>
         ['static-dynamic-import', 'static-dynamic-import-url'].includes(root.kind)));
     }
     assert.equal(byFile.get('extension/stale.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/deep-abcdefgh.js').classification, 'unaccounted-for');
+    assert.equal(result.dynamicSites.filter(item => item.api === 'dynamic-import' &&
+      item.certainty === 'dynamic-module-target').length, 11,
+    JSON.stringify(result.dynamicSites));
     assert.equal(byFile.get('extension/shadowed-url.js').classification, 'unaccounted-for');
     assert.equal(byFile.get('extension/shadowed-binding.js').classification, 'unaccounted-for');
     for (const name of ['stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js']) {
       assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for');
     }
-    assert.equal(result.dynamicSites.filter(item =>
-      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 8);
+
   } finally { f.cleanup(); }
+});
+
+test('traces dynamic imports from directly exported and imported string constants while retaining re-export uncertainty', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/specifiers.js', [
+      "const exportedSpecifier = './cross-module-export.js';",
+      "const aliasedSpecifier = './cross-module-alias.js';",
+      'export { exportedSpecifier, aliasedSpecifier as renamedSpecifier };'
+    ].join('\n'));
+    f.write('extension/barrel.js', [
+      "export { exportedSpecifier as relayedSpecifier } from './specifiers.js';"
+    ].join('\n'));
+    f.write('extension/background.js', [
+      "import { exportedSpecifier as importedSpecifier, renamedSpecifier } from './specifiers.js';",
+      'import(importedSpecifier);',
+      'import(renamedSpecifier);',
+      "import { relayedSpecifier } from './barrel.js';",
+      'import(relayedSpecifier);'
+    ].join('\n'));
+    for (const name of ['cross-module-export.js', 'cross-module-alias.js', 'cross-module-reexport.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['cross-module-export.js', 'cross-module-alias.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+      assert.ok(byFile.get('extension/' + name).roots.some(root => root.kind === 'static-dynamic-import'), name);
+    }
+    assert.equal(byFile.get('extension/cross-module-reexport.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item => item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target' && item.target === null),
+    JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
 });
 
 test('discovers runtime registered scripts, executeScript files, and Worker targets', () => {

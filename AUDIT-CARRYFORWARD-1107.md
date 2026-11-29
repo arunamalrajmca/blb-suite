@@ -1,0 +1,44 @@
+# Dynamic import census follow-through
+
+Continues the executable-source audit after merged PR #1107. This stage improves bounded static provenance for dynamic ES module import specifiers while preserving uncertainty whenever the target cannot be proven.
+
+## Current stage
+
+- [x] Carry forward from PR #1107 on latest `main` (merge commit `7a7b09fc9ac9089f767f8482339705ba3f7e27fa`).
+- [x] Identify the remaining expression-level gap: dynamic imports accepted literals and immutable identifier aliases, but not safely composed constant expressions.
+- [x] Resolve string concatenation when both operands are statically known strings.
+- [x] Resolve template literals when every interpolation is statically known.
+- [x] Resolve conditional expressions only when both result branches are the same statically known string.
+- [x] Bound recursive expression evaluation to prevent unbounded AST recursion.
+- [x] Preserve uncertainty for dynamic conditionals and unsupported expression forms.
+- [x] Add focused regression coverage for string concatenation, template interpolation, identical conditional branches, divergent conditional branches, and retained uncertainty for reassigned/shadowed aliases.
+- [x] Run the focused executable-source AST suite on final head `a35ecccfb4d711170b0f296f181ea4941fdd30ff`: 59 passed, 0 failed.
+- [x] Complete the selected References & Double-click browser batch on the final head. The generic verse-context gate initially failed, then its isolated rerun passed; the complete workflow concluded successfully. Group A feature batch passed. Selector-skipped jobs remain recorded as skipped, not passed.
+- [x] Required PR validation on the final head: HARD-GATE, repository AST audits, package validation, latest-main ancestry, and Full Browser Concurrency Equivalence passed.
+- [x] Add explicit focused cases for unknown template interpolation and recursion-depth overflow; both remain conservatively unresolved rather than becoming roots.
+- [x] Verify the expanded executable-source AST suite on the current implementation: 59 passed, 0 failed; repository AST audits passed.
+- [x] Verify current-head HARD-GATE (including package validation, feature/selection/resolver regressions), latest-main ancestry, and Full Browser Concurrency Equivalence.
+- [x] Complete References & Double-click: all 29 non-generic jobs passed; the generic verse-context gate's initial failure was isolated and rerun successfully. The rerun passed both verse-context tests; the overall workflow concluded successfully.
+- [ ] Review the full uncertainty inventory and reconcile every newly proven root against the executable-source census.
+
+## Unresolved dynamic-site carry-forward baseline
+
+- **55 unresolved dynamic sites** remain recorded in reachable modules from the preceding cross-module census. This is a count of unresolved call/import sites, not a count of files or proof of unused code.
+- Carry all 55 forward into the next audit stage. Recompute and reconcile the inventory after each new provenance improvement; do not drop, deduplicate, or mark a site resolved without evidence.
+- Preserve unresolved sites as uncertainty boundaries, including the related worker/blob/data-URL/script-loader and cross-module cases. No dead-code conclusion is permitted from this count.
+
+## Carried-forward investigations
+
+- [ ] Cross-module provenance for imported/exported string constants used as dynamic-import specifiers; preserve module-binding identity and re-export-barrel uncertainty.
+- [ ] Statically bounded object/config property provenance used to construct dynamic-import specifiers, including computed literal keys and shadowed receivers.
+- [ ] Dynamic import targets derived from supported URL APIs beyond the currently proven `new URL(..., import.meta.url/runtime.getURL)` paths.
+- [ ] Runtime-generated module maps, import maps, and environment-selected module targets: classify evidence without promoting unresolved targets to roots.
+- [ ] Reconcile dynamic-import uncertainty with worker, blob/data URL, script-loader, and cross-module census reports without double-counting or claiming dead code.
+
+## Guardrails
+
+- Audit tooling and tests only; no production extension behavior changes.
+- No version bump or release.
+- No automatic dead-code deletion or unsupported unused-code claims.
+- Treat all unresolved dynamic targets as uncertainty, never as proof of unused code.
+- Keep the PR draft and unmerged until final-head tests and required CI are verified.

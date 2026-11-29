@@ -223,6 +223,51 @@ function discover(root) {
     }
   }
 
+  // Resolve only direct, immutable string exports from statically imported
+  // modules. Re-export barrels and ambiguous bindings stay unresolved until a
+  // separate module-identity pass can prove their full provenance.
+  const moduleExportedStrings = new Map();
+  for (const [moduleFile, moduleAst] of parsed) {
+    const topLevelCounts = new Map();
+    const topLevelStrings = new Map();
+    const exportBindings = new Map();
+    for (const statement of moduleAst.body) {
+      const declaration = statement.type === 'ExportNamedDeclaration'
+        ? statement.declaration : statement;
+      if (declaration?.type === 'VariableDeclaration') {
+        for (const item of declaration.declarations) {
+          if (item.id?.type !== 'Identifier') continue;
+          const name = item.id.name;
+          topLevelCounts.set(name, (topLevelCounts.get(name) || 0) + 1);
+          if (declaration.kind === 'const') {
+            const value = literal(item.init);
+            if (value !== null) topLevelStrings.set(name, value);
+          }
+        }
+      }
+      if (statement.type !== 'ExportNamedDeclaration') continue;
+      if (statement.declaration?.type === 'VariableDeclaration') {
+        for (const item of statement.declaration.declarations) {
+          if (item.id?.type === 'Identifier') exportBindings.set(item.id.name, item.id.name);
+        }
+      }
+      if (!statement.source) {
+        for (const specifier of statement.specifiers || []) {
+          const localName = specifier.local?.name ?? specifier.local?.value;
+          const exportedName = specifier.exported?.name ?? specifier.exported?.value;
+          if (localName && exportedName) exportBindings.set(exportedName, localName);
+        }
+      }
+    }
+    const values = new Map();
+    for (const [exportedName, localName] of exportBindings) {
+      if (topLevelCounts.get(localName) === 1 && topLevelStrings.has(localName)) {
+        values.set(exportedName, topLevelStrings.get(localName));
+      }
+    }
+    moduleExportedStrings.set(moduleFile, values);
+  }
+
   const queue = [...roots.keys()];
   const visited = new Set();
   while (queue.length) {
@@ -366,8 +411,10 @@ function discover(root) {
       }
     };
     visit(ast, node => {
+      const identifiers = [];
       if (node.type === 'ImportDeclaration') {
         for (const specifier of node.specifiers) {
+          identifiers.push(specifier.local.name);
           if (specifier.type === 'ImportNamespaceSpecifier') {
             importedNamespaceAliases.add(specifier.local.name);
           } else {
@@ -380,7 +427,6 @@ function discover(root) {
           }
         }
       }
-      const identifiers = [];
       if (node.type === 'VariableDeclarator') collectPatternIdentifiers(node.id, identifiers);
       if (['FunctionDeclaration', 'FunctionExpression', 'ClassDeclaration', 'ClassExpression'].includes(node.type) && node.id) identifiers.push(node.id.name);
       if (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
@@ -865,6 +911,23 @@ function discover(root) {
           declarationCounts.get(node.id.name) === 1) functionValueNames.add(node.id.name);
     });
     const literalStringBindings = new Map();
+    for (const declaration of ast.body) {
+      if (declaration.type !== 'ImportDeclaration') continue;
+      const request = literal(declaration.source);
+      const importedFile = localPath(extension, path.dirname(file), request);
+      const exportedValues = importedFile ? moduleExportedStrings.get(importedFile) : null;
+      if (!exportedValues) continue;
+      for (const specifier of declaration.specifiers) {
+        if (specifier.type === 'ImportNamespaceSpecifier') continue;
+        const importedName = specifier.type === 'ImportDefaultSpecifier'
+          ? 'default' : specifier.imported?.name ?? specifier.imported?.value;
+        const localName = specifier.local.name;
+        const value = exportedValues.get(importedName);
+        if (typeof value === 'string' && declarationCounts.get(localName) === 1) {
+          literalStringBindings.set(localName, value);
+        }
+      }
+    }
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
         const value = literal(node.init);
@@ -928,6 +991,38 @@ function discover(root) {
     const literalStringValue = node => {
       const direct = literal(node);
       return direct !== null ? direct : node?.type === 'Identifier' ? literalStringBindings.get(node.name) ?? null : null;
+    };
+    const dynamicImportSpecifierValue = (node, depth = 0) => {
+      if (!node || depth > 8) return null;
+      const direct = literal(node);
+      if (direct !== null) return direct;
+      if (node.type === 'Identifier') {
+        return declarationCounts.get(node.name) === 1
+          ? literalStringBindings.get(node.name) ?? null : null;
+      }
+      if (node.type === 'BinaryExpression' && node.operator === '+') {
+        const left = dynamicImportSpecifierValue(node.left, depth + 1);
+        const right = dynamicImportSpecifierValue(node.right, depth + 1);
+        return left !== null && right !== null ? left + right : null;
+      }
+      if (node.type === 'TemplateLiteral') {
+        let value = '';
+        for (let index = 0; index < node.quasis.length; index += 1) {
+          value += node.quasis[index].value.cooked ?? '';
+          if (index < node.expressions.length) {
+            const expression = dynamicImportSpecifierValue(node.expressions[index], depth + 1);
+            if (expression === null) return null;
+            value += expression;
+          }
+        }
+        return value;
+      }
+      if (node.type === 'ConditionalExpression') {
+        const consequent = dynamicImportSpecifierValue(node.consequent, depth + 1);
+        const alternate = dynamicImportSpecifierValue(node.alternate, depth + 1);
+        return consequent !== null && consequent === alternate ? consequent : null;
+      }
+      return null;
     };
     const loopLiteralArrays = new Map();
     visit(ast, node => {
@@ -1333,7 +1428,7 @@ function discover(root) {
       if (node.type === 'ImportExpression') {
         // Reuse the bounded immutable-string provenance already collected for
         // loader URLs. A later unknown assignment removes the binding proof.
-        const request = literalStringValue(node.source);
+        const request = dynamicImportSpecifierValue(node.source);
         const urlInfo = node.source?.type === 'Identifier' && declarationCounts.get(node.source.name) === 1
           ? workerUrlAliases.get(node.source.name) : null;
         if (urlInfo) {
