@@ -563,3 +563,37 @@ test('tracks computed call and construct targets through Reflect.apply and Refle
     assert.equal(observation.receiverEscaped, false);
   }
 });
+
+
+test('propagates finite keys and receiver properties through nested object and array destructuring', () => {
+  const result = run({
+    'main.js': [
+      "const { config: { key: objectKey } } = { config: { key: 'open' } };",
+      "const [arrayKey] = ['close'];",
+      "const { service } = { service: { open() {}, close() {} } };",
+      'service[objectKey]();',
+      'service[arrayKey]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  assert.deepEqual(result.observations.map(item => item.status), [
+    'receiver-properties-known-key-known', 'receiver-properties-known-key-known'
+  ]);
+  assert.deepEqual(result.observations.map(item => item.keyValues), [['open'], ['close']]);
+});
+
+test('tracks object-rest receiver property ownership but leaves array-rest identity uncertain', () => {
+  const result = run({
+    'main.js': [
+      "const { omit, ...service } = { omit: 0, open() {}, close() {} };",
+      "const [first, ...remaining] = ['open', 'close'];",
+      'service[first]();',
+      'service[remaining[0]]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+  assert.equal(result.observations[1].status, 'receiver-or-key-unknown');
+});
