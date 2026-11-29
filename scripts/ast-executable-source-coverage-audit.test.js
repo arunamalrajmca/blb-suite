@@ -1339,6 +1339,31 @@ test('traces statically known Set iterables used as loader filename sources', ()
   }
 });
 
+test('retains uncertainty for reassigned loader aliases passed to Reflect.apply', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'let loader = globalThis.importScripts;',
+      'loader = chooseLoader();',
+      "Reflect.apply(loader, self, ['unknown-reflect-target.js']);"
+    ].join('\\n'));
+    f.write('extension/unknown-reflect-target.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'loader' && item.certainty === 'reassigned-loader-alias-target'),
+      JSON.stringify(result.dynamicSites));
+    const entry = result.entries.find(item => item.file === 'extension/unknown-reflect-target.js');
+    assert.equal(entry.classification, 'unaccounted-for');
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('does not treat shadowed global-object importScripts paths as extension loaders', () => {
   const f = fixture();
   try {
