@@ -307,11 +307,7 @@ function discover(root) {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         const sourceName = node.init?.type === 'Identifier' ? node.init.name : null;
         const sourceRoot = sourceName ? globalObjectAliases.get(sourceName) : null;
-        const sourceIsGlobalRoot = ['globalThis', 'window', 'self'].includes(sourceName) &&
-          !declarationCounts.has(sourceName);
-        const sourceIsAlias = sourceName && !['globalThis', 'window', 'self'].includes(sourceName) &&
-          declarationCounts.get(sourceName) === 1;
-        if (sourceRoot && (sourceIsGlobalRoot || sourceIsAlias)) globalObjectAliases.set(node.id.name, sourceRoot);
+        if (sourceRoot) globalObjectAliases.set(node.id.name, sourceRoot);
         else globalObjectAliases.delete(node.id.name);
       }
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
@@ -411,11 +407,7 @@ function discover(root) {
       if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
         const sourceName = node.right.type === 'Identifier' ? node.right.name : null;
         const sourceRoot = sourceName ? globalObjectAliases.get(sourceName) : null;
-        const sourceIsGlobalRoot = ['globalThis', 'window', 'self'].includes(sourceName) &&
-          !declarationCounts.has(sourceName);
-        const sourceIsAlias = sourceName && !['globalThis', 'window', 'self'].includes(sourceName) &&
-          declarationCounts.get(sourceName) === 1;
-        if (sourceRoot && (sourceIsGlobalRoot || sourceIsAlias)) globalObjectAliases.set(node.left.name, sourceRoot);
+        if (sourceRoot) globalObjectAliases.set(node.left.name, sourceRoot);
         else globalObjectAliases.delete(node.left.name);
       }
       if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
@@ -722,7 +714,8 @@ function discover(root) {
           !declarationCounts.has(globalCodeRoot);
         const aliasedGlobalCodeRoot = resolvedGlobalCodeRoot &&
           !['globalThis', 'window', 'self'].includes(globalCodeRoot) &&
-          declarationCounts.get(globalCodeRoot) === 1;
+          declarationCounts.get(globalCodeRoot) === 1 &&
+          !declarationCounts.has(resolvedGlobalCodeRoot);
         const unshadowedGlobalCodeRoot = directGlobalCodeRoot || aliasedGlobalCodeRoot;
         const normalizedGlobalCodePath = resolvedGlobalCodeRoot
           ? resolvedGlobalCodeRoot + globalCodePath.slice(globalCodeRoot.length) : globalCodePath;
