@@ -310,7 +310,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(importPrefix + importSuffix);",
       "import(`${importPrefix}${importSuffix}`);",
       "import(`${importPrefix}${runtimeSelectedSpecifier}`);",
-      "import('./deep-' + ('a' + ('b' + ('c' + ('d' + ('e' + ('f' + ('g' + '.js'))))))));",
+      "import('./deep-' + ('a' + ('b' + ('c' + ('d' + ('e' + ('f' + ('g' + ('h' + '.js')))))))));",
       "import(flag ? './same-conditional.js' : './same-conditional.js');",
       "import(flag ? './conditional-a.js' : './conditional-b.js');",
       "const moduleUrl = new URL('./url-lazy.js', import.meta.url);",
@@ -342,7 +342,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(reassignedSpecifier);",
       "import(getModuleName());"
     ].join('\n'));
-    for (const name of ['lazy.js', 'direct.js', 'composed-concat.js', 'same-conditional.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js', 'deep-abcdefg.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'composed-concat.js', 'same-conditional.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js', 'deep-abcdefgh.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
     f.write('extension/shadowed-url-loader.js', [
@@ -359,7 +359,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
         ['static-dynamic-import', 'static-dynamic-import-url'].includes(root.kind)));
     }
     assert.equal(byFile.get('extension/stale.js').classification, 'unaccounted-for');
-    assert.equal(byFile.get('extension/deep-abcdefg.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/deep-abcdefgh.js').classification, 'unaccounted-for');
     assert.equal(result.dynamicSites.filter(item => item.api === 'dynamic-import' &&
       item.certainty === 'dynamic-module-target').length, 11,
     JSON.stringify(result.dynamicSites));
