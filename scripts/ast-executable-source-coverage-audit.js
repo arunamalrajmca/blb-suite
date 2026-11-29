@@ -1094,7 +1094,40 @@ function discover(root) {
           if (target && !visited.has(target)) queue.push(target);
         }
         if (method === 'register' && /(?:^|\.)serviceWorker\.register$/.test(calleePath)) {
-          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'serviceWorker.register', target: literal(node.arguments[0]), certainty: 'runtime-document-base-or-dynamic-target' });
+          const argument = node.arguments[0];
+          let request = literal(argument), baseDirectory = null, resolutionKind = 'service-worker-document-base-uncertain';
+          if (argument?.type === 'Identifier' && workerUrlAliases.has(argument.name)) {
+            const resolvedUrl = workerUrlAliases.get(argument.name);
+            request = resolvedUrl.request;
+            baseDirectory = resolvedUrl.baseDirectory;
+            resolutionKind = resolvedUrl.resolutionKind;
+          } else if (argument?.type === 'NewExpression' && argument.callee.type === 'Identifier' && argument.callee.name === 'URL') {
+            request = literal(argument.arguments[0]) ??
+              (argument.arguments[0]?.type === 'Identifier' ? stringAliases.get(argument.arguments[0].name) ?? null : null);
+            const base = argument.arguments[1];
+            if (base?.type === 'MemberExpression' && base.object.type === 'MetaProperty') {
+              baseDirectory = path.dirname(file);
+              resolutionKind = 'service-worker-import-meta-url';
+            } else if (base?.type === 'CallExpression' &&
+                ((base.callee.type === 'MemberExpression' &&
+                  ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(expressionPath(base.callee))) ||
+                 (base.callee.type === 'Identifier' &&
+                  ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(loaderAliases.get(base.callee.name))))) {
+              baseDirectory = extension;
+              resolutionKind = 'service-worker-runtime-url';
+            } else if (base?.type === 'Identifier' && runtimeUrlBaseAliases.has(base.name)) {
+              baseDirectory = extension;
+              resolutionKind = 'service-worker-runtime-url-alias';
+            }
+          }
+          const target = request !== null && baseDirectory
+            ? addRequest(request, baseDirectory, normalize(root, file), 'runtime-service-worker-register') : null;
+          dynamicSites.push({
+            file: normalize(root, file), line: node.loc.start.line, api: 'serviceWorker.register',
+            target: request,
+            certainty: target ? 'resolved-service-worker-target' : 'runtime-document-base-or-dynamic-target',
+            resolutionKind: target ? resolutionKind : undefined
+          });
         }
         if (['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(calleePath)) {
           const request = literal(node.arguments[0]);
