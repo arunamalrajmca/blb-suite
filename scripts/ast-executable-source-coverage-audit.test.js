@@ -1257,15 +1257,17 @@ test('retains uncertainty for loader aliases assigned through conditional branch
       'let loader = globalThis.importScripts;',
       'if (shouldUseCustomLoader) loader = customLoader;',
       "loader('conditional-branch-target.js');",
+      "Reflect.apply(loader, self, ['conditional-reflect-target.js']);",
       'let branchOnlyLoader;',
       'if (shouldUseNativeLoader) branchOnlyLoader = globalThis.importScripts;',
       "branchOnlyLoader('branch-only-target.js');"
     ].join('\n'));
-    f.write('extension/conditional-branch-target.js', 'self.loaded = true;');
-    f.write('extension/branch-only-target.js', 'self.loaded = true;');
+    for (const name of ['conditional-branch-target.js', 'branch-only-target.js', 'conditional-reflect-target.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
 
     const result = discover(f.root);
-    for (const name of ['conditional-branch-target.js', 'branch-only-target.js']) {
+    for (const name of ['conditional-branch-target.js', 'branch-only-target.js', 'conditional-reflect-target.js']) {
       const entry = result.entries.find(item => item.file === 'extension/' + name);
       assert.equal(entry.classification, 'unaccounted-for', name);
     }
