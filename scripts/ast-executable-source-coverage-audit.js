@@ -292,8 +292,12 @@ function discover(root) {
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
           expression.callee.property?.type !== 'Identifier' || expression.callee.property.name !== 'bind') return null;
       const target = expression.callee.object;
+      const targetPath = target?.type === 'MemberExpression' ? expressionPath(target) : '';
+      const globalObjectImportScripts = ['globalThis.importScripts', 'window.importScripts', 'self.importScripts']
+        .includes(targetPath) && isUnshadowedGlobalLoaderApi(targetPath);
       const isImportScripts = target?.type === 'Identifier' &&
-        (target.name === 'importScripts' || loaderAliases.get(target.name) === 'importScripts');
+        (target.name === 'importScripts' || loaderAliases.get(target.name) === 'importScripts') ||
+        globalObjectImportScripts;
       if (!isImportScripts) return null;
       const receiver = expression.arguments[0];
       const receiverRoot = receiver?.type === 'Identifier' ?
