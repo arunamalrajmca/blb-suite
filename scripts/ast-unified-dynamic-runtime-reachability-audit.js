@@ -2632,9 +2632,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         }
       }
-      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
-          node.init && node.init.type === 'Identifier') {
-        const target = bindings.get(node.id), source = bindings.get(node.init);
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
+        const target = bindings.get(node.id);
+        let source = node.init.type === 'Identifier' ? bindings.get(node.init) : null;
+        if (!source && node.init.type === 'CallExpression' && node.init.callee.type === 'MemberExpression' &&
+            node.init.callee.property.type === 'Identifier' && node.init.callee.property.name === 'bind' &&
+            node.init.callee.object.type === 'Identifier') {
+          source = bindings.get(node.init.callee.object);
+        }
         if (target && source) {
           aliases.set(target, source);
           if (dynamicCallableBindings.has(source)) dynamicCallableBindings.set(target, dynamicCallableBindings.get(source));
