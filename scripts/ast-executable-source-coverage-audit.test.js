@@ -892,12 +892,14 @@ test('reconciles injected script, service-worker, and worklet entrypoint boundar
       "document.documentElement.appendChild(secondScript);",
       "const moduleUrl = new URL('./worklet-root.js', import.meta.url);",
       "audioContext.audioWorklet.addModule(moduleUrl);",
-      "navigator.serviceWorker.register('./page-service-worker.js');"
+      "navigator.serviceWorker.register('./page-service-worker.js');",
+      "navigator.serviceWorker.register(new URL('./explicit-page-service-worker.js', import.meta.url));"
     ].join('\n'));
     for (const name of ['injected-root.js', 'set-attribute-root.js', 'worklet-root.js']) {
       f.write('extension/' + name, 'self.entrypointLoaded = true;');
     }
     f.write('extension/page-service-worker.js', 'self.serviceWorkerRoot = true;');
+    f.write('extension/explicit-page-service-worker.js', 'self.explicitServiceWorkerRoot = true;');
 
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
@@ -909,6 +911,9 @@ test('reconciles injected script, service-worker, and worklet entrypoint boundar
       item.certainty === 'runtime-document-base-or-dynamic-target'));
     assert.equal(byFile.get('extension/page-service-worker.js').classification, 'unaccounted-for',
       'document-relative service-worker registration must not be assigned an extension root');
+    assert.equal(byFile.get('extension/explicit-page-service-worker.js').classification, 'statically-rooted-or-imported');
+    assert.ok(result.dynamicSites.some(item => item.api === 'serviceWorker.register' &&
+      item.certainty === 'resolved-service-worker-target' && item.target === './explicit-page-service-worker.js'));
     assert.equal(result.summary.unaccountedFor, 1);
   } finally {
     f.cleanup();
