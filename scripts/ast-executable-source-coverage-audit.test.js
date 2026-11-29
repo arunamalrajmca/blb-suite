@@ -940,8 +940,8 @@ test('reconciles manifest HTML pages, runtime worker roots, and packaged JavaScr
     f.write('extension/background.js', [
       "importScripts('./workers/imported.js');",
       "new Worker(chrome.runtime.getURL('workers/worker.js'));",
-      "navigator.serviceWorker.register(chrome.runtime.getURL('workers/service-worker.js'));",
-      "audioContext.audioWorklet.addModule(chrome.runtime.getURL('workers/worklet.js'));",
+      "navigator.serviceWorker.register(new URL('workers/service-worker.js', chrome.runtime.getURL('/')));",
+      "audioContext.audioWorklet.addModule(new URL('workers/worklet.js', chrome.runtime.getURL('/')));",
       "async function fetchPackagedJsonAssignment(filename) { return fetch(chrome.runtime.getURL(filename)); }",
       "const fallbackAssignments = { 'words.json.gz': ['data/words-fallback.js', 'const WORDS = ', ';'] };",
       "async function loadWords() { return fetchPackagedJsonAssignment('data/words.js'); }"
