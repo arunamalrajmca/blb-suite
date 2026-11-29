@@ -372,6 +372,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
           env, bindings, invalidatedBindings, owners, aliases, arrays, storageMaps
         });
       }
+      if (node.type === 'AssignmentExpression' && node.operator === '=' &&
+          node.left.type !== 'Identifier' && node.right) {
+        bindDestructuredPattern(node.left, node.right, {
+          env, bindings, invalidatedBindings, owners, aliases, arrays, storageMaps
+        });
+      }
       if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression') {
         const receiverKey = node.left.object.type === 'Identifier' ? bindings.get(node.left.object) : null;
         const propertyNames = node.left.computed
