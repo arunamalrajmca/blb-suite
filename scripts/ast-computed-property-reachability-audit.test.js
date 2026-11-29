@@ -725,13 +725,16 @@ test('traces inline bound Reflect.get and Reflect.apply computed targets', () =>
       'const methods = { open() {}, close() {} };',
       'const key = readPropertyKey();',
       'Reflect.get.bind(Reflect)(methods, key);',
-      'Reflect.apply.bind(Reflect)(methods[key], null, []);'
+      'Reflect.apply.bind(Reflect)(methods[key], null, []);',
+      'Reflect.construct.bind(Reflect)(methods[key], []);'
     ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.length, 3, JSON.stringify(result.observations));
+  assert.equal(result.observations.length, 5, JSON.stringify(result.observations));
   const read = result.observations.find(item => item.role === 'reflective-read');
   const call = result.observations.find(item => item.role === 'reflective-call-target');
+  const construct = result.observations.find(item => item.role === 'reflective-construct-target');
   assert.deepEqual(read.candidateProperties, ['close', 'open']);
   assert.deepEqual(call.candidateProperties, ['close', 'open']);
+  assert.deepEqual(construct.candidateProperties, ['close', 'open']);
 });
