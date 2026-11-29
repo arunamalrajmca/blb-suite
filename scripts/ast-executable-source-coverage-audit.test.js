@@ -1168,9 +1168,12 @@ test('traces literal targets passed through global-object importScripts call and
     }));
     f.write('extension/background.js', [
       "globalThis.importScripts.call(globalThis, 'call-target.js');",
-      "self.importScripts.apply(self, ['apply-target.js']);"
+      "self.importScripts.apply(self, ['apply-target.js']);",
+      "Reflect.apply(globalThis.importScripts, globalThis, ['reflect-apply-target.js']);",
+      'const applyLoader = Reflect.apply;',
+      "applyLoader(self.importScripts, self, ['reflect-alias-target.js']);"
     ].join('\\n'));
-    for (const name of ['call-target.js', 'apply-target.js']) {
+    for (const name of ['call-target.js', 'apply-target.js', 'reflect-apply-target.js', 'reflect-alias-target.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
 
