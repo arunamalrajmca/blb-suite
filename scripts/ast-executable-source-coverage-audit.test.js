@@ -584,18 +584,27 @@ test('follows literal array and object aliases in importScripts and runtime regi
 test('records document.write, insertAdjacentHTML, and innerHTML script injection boundaries', () => {
   const f = fixture();
   try {
-    f.write('extension/manifest.json', JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }));
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3, action: { default_popup: 'popup.html' }
+    }));
+    f.write('extension/popup.html', '<script src="background.js"></script>');
     f.write('extension/background.js', [
       "document.write('<script src=\"legacy.js\"></script>');",
       "container.insertAdjacentHTML('beforeend', '<script src=\"another.js\"></script>');",
       "container.innerHTML = markup;"
     ].join('\n'));
+    f.write('extension/legacy.js', 'globalThis.legacyLoaded = true;');
+    f.write('extension/another.js', 'globalThis.anotherLoaded = true;');
     const result = discover(f.root);
     const injection = result.dynamicSites.filter(item => item.api.startsWith('dynamic-html-'));
     assert.equal(injection.length, 3);
     assert.ok(injection.some(item => item.targets.includes('legacy.js')));
     assert.ok(injection.some(item => item.targets.includes('another.js')));
     assert.ok(injection.some(item => item.certainty === 'dynamic-markup-or-script-target'));
+    assert.equal(result.entries.find(item => item.file === 'extension/legacy.js').classification,
+      'statically-rooted-or-imported');
+    assert.equal(result.entries.find(item => item.file === 'extension/another.js').classification,
+      'unaccounted-for');
   } finally { f.cleanup(); }
 });
 
@@ -758,7 +767,14 @@ test('tracks bound eval and Function source aliases through copied bindings and 
       "const evalAlias = boundEval;",
       "evalAlias('self.boundEvalSource = true');",
       "const boundFunction = Function.bind(null, 'return true');",
-      "boundFunction();"
+      "boundFunction();",
+      "const computedBoundEval = eval['bind'](null);",
+      "computedBoundEval('self.computedBoundEvalSource = true');",
+      "const globalBoundFunction = globalThis.Function['bind'](null, 'return true');",
+      "globalBoundFunction();",
+      "const ShadowFunction = function () {};",
+      "const notNativeBoundFunction = ShadowFunction['bind'](null);",
+      "notNativeBoundFunction();"
     ].join('\n'));
     const result = discover(f.root);
     const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
@@ -766,6 +782,8 @@ test('tracks bound eval and Function source aliases through copied bindings and 
       item.certainty === 'possible-aliased-runtime-generated-source'), JSON.stringify(sites));
     assert.ok(sites.some(item => item.api === 'function-constructor-source' &&
       item.certainty === 'aliased-runtime-generated-source'), JSON.stringify(sites));
+    assert.equal(sites.filter(item => item.api === 'function-constructor-source').length, 2,
+      'only the two proven bound Function aliases should be reported');
   } finally {
     f.cleanup();
   }
@@ -1090,6 +1108,618 @@ test('keeps bound importScripts aliases and their targets visible in the source 
     assert.ok(result.dynamicSites.some(item =>
       item.api === 'runtime-loader-alias' && item.certainty === 'bound-loader-target-uncertain'),
       JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('follows importScripts invoked through unshadowed global-object paths and aliases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "globalThis.importScripts('global-this.js');",
+      "self.importScripts('self.js');",
+      "window.importScripts('window.js');",
+      'const loadScripts = globalThis.importScripts;',
+      "loadScripts('aliased.js');"
+    ].join('\n'));
+    for (const name of ['global-this.js', 'self.js', 'window.js', 'aliased.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['global-this.js', 'self.js', 'window.js', 'aliased.js']) {
+      const entry = byFile.get('extension/' + name);
+      assert.equal(entry.classification, 'statically-rooted-or-imported', name);
+      assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+    assert.equal(result.dynamicSites.some(item => item.api === 'importScripts' &&
+      item.certainty === 'dynamic-script-target'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('retains explicit uncertainty for imported loader aliases through re-export barrels', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'main.js', type: 'module' }
+    }));
+    f.write('extension/main.js', [
+      "import { loadScripts as runScripts } from './barrel.js';",
+      "import * as loaderModule from './barrel.js';",
+      "runScripts('named-import-target.js');",
+      "loaderModule.loadScripts('namespace-import-target.js');"
+    ].join('\n'));
+    f.write('extension/barrel.js', "export { loadScripts } from './loader.js';");
+    f.write('extension/loader.js', 'export const loadScripts = globalThis.importScripts;');
+    f.write('extension/named-import-target.js', 'self.loaded = true;');
+    f.write('extension/namespace-import-target.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const findings = result.dynamicSites.filter(item =>
+      item.file === 'extension/main.js' && item.api === 'runtime-loader-import-alias');
+    assert.ok(findings.some(item => item.expression === 'runScripts' &&
+      item.certainty === 'cross-module-loader-identity-unresolved'), JSON.stringify(findings));
+    assert.ok(findings.some(item => item.expression === 'loaderModule.loadScripts' &&
+      item.certainty === 'cross-module-loader-identity-unresolved'), JSON.stringify(findings));
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/named-import-target.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/namespace-import-target.js').classification, 'unaccounted-for');
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('traces bound global-object importScripts aliases with a proven global receiver', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const loadScripts = globalThis.importScripts.bind(globalThis);',
+      "loadScripts('bound-global.js');",
+      'const loadSelfScripts = self.importScripts.bind(self);',
+      "loadSelfScripts('bound-self.js');"
+    ].join('\n'));
+    for (const name of ['bound-global.js', 'bound-self.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['bound-global.js', 'bound-self.js']) {
+      const entry = byFile.get('extension/' + name);
+      assert.equal(entry.classification, 'statically-rooted-or-imported', name);
+      assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+    assert.equal(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.certainty === 'bound-loader-target-uncertain'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('traces Reflect.get loader aliases and preserves dynamic-key uncertainty', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const reflectedLoader = Reflect.get(globalThis, 'importScripts');",
+      "reflectedLoader('reflect-get-alias.js');",
+      "Reflect.get(self, 'importScripts')('reflect-get-direct.js');",
+      'const uncertainReflectLoader = Reflect.get(globalThis, loaderPropertyKey);',
+      "uncertainReflectLoader('reflect-get-unknown.js');",
+      "Reflect.get(globalThis, dynamicLoaderKey)('reflect-get-direct-unknown.js');"
+    ].join('\n'));
+    for (const name of ['reflect-get-alias.js', 'reflect-get-direct.js', 'reflect-get-unknown.js', 'reflect-get-direct-unknown.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['reflect-get-alias.js', 'reflect-get-direct.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+    }
+    assert.equal(byFile.get('extension/reflect-get-unknown.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/reflect-get-direct-unknown.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-reflective-access' &&
+      item.certainty === 'dynamic-reflective-loader-target'), JSON.stringify(result.dynamicSites));
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'uncertainReflectLoader' && item.certainty === 'bound-loader-target-uncertain'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('traces literal targets passed through global-object importScripts call and apply', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "globalThis.importScripts.call(globalThis, 'call-target.js');",
+      "self.importScripts.apply(self, ['apply-target.js']);",
+      "Reflect.apply(globalThis.importScripts, globalThis, ['reflect-apply-target.js']);",
+      'const applyLoader = Reflect.apply;',
+      "applyLoader(self.importScripts, self, ['reflect-alias-target.js']);"
+    ].join('\n'));
+    for (const name of ['call-target.js', 'apply-target.js', 'reflect-apply-target.js', 'reflect-alias-target.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['call-target.js', 'apply-target.js', 'reflect-apply-target.js', 'reflect-alias-target.js']) {
+      const entry = byFile.get('extension/' + name);
+      assert.equal(entry.classification, 'statically-rooted-or-imported', name);
+      assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+    assert.equal(result.dynamicSites.some(item => item.api === 'importScripts.call' ||
+      item.api === 'importScripts.apply' || item.api === 'importScripts.reflect-apply'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('retains uncertainty for loader aliases assigned through conditional branches', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'let loader = globalThis.importScripts;',
+      'if (shouldUseCustomLoader) loader = customLoader;',
+      "loader('conditional-branch-target.js');",
+      "Reflect.apply(loader, self, ['conditional-reflect-target.js']);",
+      'let branchOnlyLoader;',
+      'if (shouldUseNativeLoader) branchOnlyLoader = globalThis.importScripts;',
+      "branchOnlyLoader('branch-only-target.js');"
+    ].join('\n'));
+    for (const name of ['conditional-branch-target.js', 'branch-only-target.js', 'conditional-reflect-target.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    for (const name of ['conditional-branch-target.js', 'branch-only-target.js', 'conditional-reflect-target.js']) {
+      const entry = result.entries.find(item => item.file === 'extension/' + name);
+      assert.equal(entry.classification, 'unaccounted-for', name);
+    }
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'loader' && item.certainty === 'reassigned-loader-alias-target'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('preserves a loader call before a closure write and marks later calls uncertain', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'let loader = globalThis.importScripts;',
+      "loader('before-closure-write.js');",
+      'function replaceLoader() { loader = customLoader; }',
+      "loader('after-closure-write.js');"
+    ].join('\n'));
+    f.write('extension/before-closure-write.js', 'self.loaded = true;');
+    f.write('extension/after-closure-write.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/before-closure-write.js').classification,
+      'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/after-closure-write.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'loader' && item.certainty === 'reassigned-loader-alias-target'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('retains uncertainty when a proven loader alias is reassigned before reflective invocation', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'let loadScripts = globalThis.importScripts;',
+      'loadScripts = chooseLoader();',
+      "loadScripts.call(self, 'unknown-target.js');"
+    ].join('\n'));
+    f.write('extension/unknown-target.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'loadScripts' && item.certainty === 'reassigned-loader-alias-target'),
+      JSON.stringify(result.dynamicSites));
+    const entry = result.entries.find(item => item.file === 'extension/unknown-target.js');
+    assert.equal(entry.classification, 'unaccounted-for');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('traces computed-literal global importScripts paths and aliases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "globalThis['importScripts']('computed-direct.js');",
+      "const loadScripts = self['importScripts'];",
+      "loadScripts('computed-alias.js');",
+      "const boundScripts = self['importScripts']['bind'](self);",
+      "boundScripts('computed-bound.js');"
+    ].join('\n'));
+    for (const name of ['computed-direct.js', 'computed-alias.js', 'computed-bound.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['computed-direct.js', 'computed-alias.js', 'computed-bound.js']) {
+      const entry = byFile.get('extension/' + name);
+      assert.equal(entry.classification, 'statically-rooted-or-imported', name);
+      assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('traces loader filenames destructured from a static array', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const [firstFile, secondFile, ...remainingFiles] = ['destructured-a.js', 'destructured-b.js', 'destructured-c.js'];",
+      'importScripts(firstFile, secondFile, ...remainingFiles);'
+    ].join('\n'));
+    for (const name of ['destructured-a.js', 'destructured-b.js', 'destructured-c.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['destructured-a.js', 'destructured-b.js', 'destructured-c.js']) {
+      const entry = byFile.get('extension/' + name);
+      assert.equal(entry.classification, 'statically-rooted-or-imported', name);
+      assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+    assert.equal(result.dynamicSites.some(item => item.api === 'importScripts' &&
+      item.certainty === 'dynamic-script-target'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('traces importScripts extracted through object destructuring from a global object', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const { importScripts: loadScripts } = globalThis;',
+      "loadScripts('object-destructured.js', 'shadow-object.js');"
+    ].join('\n'));
+    f.write('extension/object-destructured.js', 'self.loaded = true;');
+    f.write('extension/shadow-object.js', [
+      'const globalThis = { importScripts() {} };',
+      'const { importScripts: fakeLoad } = globalThis;',
+      "fakeLoad('not-a-loader-root.js');"
+    ].join('\n'));
+    f.write('extension/not-a-loader-root.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/object-destructured.js');
+    assert.equal(entry.classification, 'statically-rooted-or-imported');
+    assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'));
+    const shadowed = result.entries.find(item => item.file === 'extension/not-a-loader-root.js');
+    assert.equal(shadowed.classification, 'unaccounted-for');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('traces statically known Set iterables used as loader filename sources', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const scriptFiles = new Set(['set-a.js', 'set-b.js']);",
+      'importScripts(...scriptFiles);',
+      "importScripts(...new Set(['set-inline.js']));",
+      "const [setFirst, ...setRest] = new Set(['set-destructured-a.js', 'set-destructured-b.js']);",
+      'importScripts(setFirst, ...setRest);',
+      "const arrayFromSet = Array.from(new Set(['array-from-a.js', 'array-from-b.js']));",
+      'importScripts(...arrayFromSet);'
+    ].join('\n'));
+    for (const name of ['set-a.js', 'set-b.js', 'set-inline.js',
+      'set-destructured-a.js', 'set-destructured-b.js', 'array-from-a.js', 'array-from-b.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['set-a.js', 'set-b.js', 'set-inline.js',
+      'set-destructured-a.js', 'set-destructured-b.js', 'array-from-a.js', 'array-from-b.js']) {
+      const entry = byFile.get('extension/' + name);
+      assert.equal(entry.classification, 'statically-rooted-or-imported', name);
+      assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+
+test('preserves Reflect.apply loader identity before reassignment and uncertainty after it', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'let loader = globalThis.importScripts;',
+      "Reflect.apply(loader, self, ['before-reassignment.js']);",
+      'const applyAlias = Reflect.apply;',
+      "applyAlias(loader, self, ['before-alias-reassignment.js']);",
+      'loader = chooseLoader();',
+      "Reflect.apply(loader, self, ['after-reassignment.js']);",
+      "applyAlias(loader, self, ['after-alias-reassignment.js']);"
+    ].join('\n'));
+    for (const name of ['before-reassignment.js', 'before-alias-reassignment.js',
+      'after-reassignment.js', 'after-alias-reassignment.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['before-reassignment.js', 'before-alias-reassignment.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+    }
+    for (const name of ['after-reassignment.js', 'after-alias-reassignment.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for', name);
+    }
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'loader' && item.certainty === 'reassigned-loader-alias-target'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('retains uncertainty for proxy and reflective mutation of global loader properties', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const host = globalThis;',
+      "Object.defineProperty(host, 'importScripts', { get() { return replacementLoader; } });",
+      "Reflect.set(host, dynamicLoaderKey, replacementLoader);",
+      'Object.setPrototypeOf(host, replacementPrototype);',
+      'const proxiedHost = new Proxy(host, { get(target, key) { return target[key]; } });',
+      'host[anotherDynamicKey] = replacementLoader;'
+    ].join('\n'));
+
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
+    assert.ok(sites.some(item => item.api === 'global-loader-property-mutation' &&
+      item.target === 'globalThis.importScripts' &&
+      item.certainty === 'global-loader-property-may-be-mutated'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'global-loader-property-mutation' &&
+      item.certainty === 'global-object-property-or-prototype-may-be-mutated'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'global-object-proxy' &&
+      item.certainty === 'global-loader-property-access-may-be-trapped'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'global-loader-property-assignment' &&
+      item.certainty === 'dynamic-global-property-reassignment'), JSON.stringify(sites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('does not classify shadowed Proxy and Reflect as native global mutation paths', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const Proxy = function () {};',
+      'const Reflect = { set() {} };',
+      'const host = {};',
+      'new Proxy(host, {});',
+      "Reflect.set(host, 'importScripts', replacementLoader);"
+    ].join('\n'));
+
+    const result = discover(f.root);
+    assert.equal(result.dynamicSites.some(item =>
+      ['global-object-proxy', 'global-loader-property-mutation'].includes(item.api)), false,
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('does not treat a shadowed Set constructor as a native static iterable', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const Set = class { constructor(values) { this.values = values; } };',
+      "const names = new Set(['shadowed-set.js']);",
+      'importScripts(...names);'
+    ].join('\n'));
+    f.write('extension/shadowed-set.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/shadowed-set.js');
+    assert.equal(entry.classification, 'unaccounted-for');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('traces statically bounded generator iterables and preserves unknown yields', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "function* knownScripts() { yield 'generator-a.js'; yield `generator-b.js`; }",
+      'importScripts(...knownScripts());',
+      'const [firstGeneratorFile, ...remainingGeneratorFiles] = knownScripts();',
+      'importScripts(firstGeneratorFile, ...remainingGeneratorFiles);',
+      "for (const setFile of new Set(['set-loop-a.js', 'set-loop-b.js'])) importScripts(setFile);",
+      "async function* asyncScripts() { yield 'async-generator.js'; }",
+      'async function loadAsyncScripts() { for await (const asyncFile of asyncScripts()) importScripts(asyncFile); }',
+      'function* uncertainScripts() { yield runtimeSelectedScript; }',
+      'importScripts(...uncertainScripts());'
+    ].join('\n'));
+    for (const name of ['generator-a.js', 'generator-b.js', 'set-loop-a.js', 'set-loop-b.js', 'async-generator.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['generator-a.js', 'generator-b.js', 'set-loop-a.js', 'set-loop-b.js', 'async-generator.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+      assert.ok(byFile.get('extension/' + name).roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+    assert.ok(result.dynamicSites.some(item => item.api === 'importScripts' &&
+      item.certainty === 'dynamic-script-target'), JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('retains uncertainty for reassigned loader aliases passed to Reflect.apply', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'let loader = globalThis.importScripts;',
+      'loader = chooseLoader();',
+      "Reflect.apply(loader, self, ['unknown-reflect-target.js']);"
+    ].join('\n'));
+    f.write('extension/unknown-reflect-target.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'loader' && item.certainty === 'reassigned-loader-alias-target'),
+      JSON.stringify(result.dynamicSites));
+    const entry = result.entries.find(item => item.file === 'extension/unknown-reflect-target.js');
+    assert.equal(entry.classification, 'unaccounted-for');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('does not treat a shadowed Reflect.apply as a native reflective loader', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const Reflect = { apply() {}, get() { return customGetter; } };',
+      'const applyAlias = Reflect.apply;',
+      "applyAlias(globalThis.importScripts, self, ['not-reflect-loader.js']);",
+      "const getAlias = Reflect.get;",
+      "const reflectedLoader = getAlias(globalThis, 'importScripts');",
+      "reflectedLoader('not-reflect-get-loader.js');"
+    ].join('\n'));
+    f.write('extension/not-reflect-loader.js', 'self.loaded = true;');
+    f.write('extension/not-reflect-get-loader.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    for (const name of ['not-reflect-loader.js', 'not-reflect-get-loader.js']) {
+      const entry = result.entries.find(item => item.file === 'extension/' + name);
+      assert.equal(entry.classification, 'unaccounted-for', name);
+    }
+    assert.equal(result.dynamicSites.some(item => item.api === 'importScripts.reflect-apply'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('does not treat shadowed global-object importScripts paths as extension loaders', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const self = { importScripts() {} };',
+      "self.importScripts('not-a-root.js');",
+      'const loadScripts = self.importScripts;',
+      "loadScripts('also-not-a-root.js');"
+    ].join('\n'));
+    f.write('extension/not-a-root.js', 'self.notRoot = true;');
+    f.write('extension/also-not-a-root.js', 'self.alsoNotRoot = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/not-a-root.js');
+    assert.equal(entry.classification, 'unaccounted-for');
   } finally {
     f.cleanup();
   }
