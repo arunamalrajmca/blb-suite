@@ -586,6 +586,27 @@ function discover(root) {
         } else dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'dynamic-import', target: request, certainty: request === null ? 'dynamic-module-target' : 'external-or-import-map' });
       }
       if (node.type === 'NewExpression' && node.callee.type === 'Identifier' &&
+          node.callee.name === 'Blob') {
+        const parts = node.arguments[0]?.type === 'ArrayExpression' ? node.arguments[0].elements : [];
+        const sourceParts = parts.map(part => literalStringValue(part));
+        const knownSource = parts.length > 0 && sourceParts.every(value => value !== null);
+        dynamicSites.push({
+          file: normalize(root, file), line: node.loc.start.line, api: 'blob-generated-source',
+          certainty: knownSource ? 'statically-known-blob-source' : 'blob-source-alias-or-runtime-content',
+          sourcePreview: knownSource ? sourceParts.join('').slice(0, 160) : undefined
+        });
+      }
+      if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
+          expressionPath(node.callee) === 'URL.createObjectURL') {
+        const blobArg = node.arguments[0];
+        const isBlob = blobArg?.type === 'NewExpression' && blobArg.callee.type === 'Identifier' &&
+          blobArg.callee.name === 'Blob';
+        dynamicSites.push({
+          file: normalize(root, file), line: node.loc.start.line, api: 'blob-object-url',
+          certainty: isBlob ? 'object-url-for-inline-blob-source' : 'object-url-source-provenance-uncertain'
+        });
+      }
+      if (node.type === 'NewExpression' && node.callee.type === 'Identifier' &&
           ['Worker', 'SharedWorker'].includes(node.callee.name)) {
         const arg = node.arguments[0];
         let request = null, baseDirectory = null, resolutionKind = 'worker-script';
