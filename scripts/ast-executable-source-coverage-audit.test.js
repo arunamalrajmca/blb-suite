@@ -1895,3 +1895,31 @@ test('traces dynamic imports through named re-export barrels and export-star cha
     f.cleanup();
   }
 });
+
+
+test('traces dynamic imports through static object-literal config properties and computed literal keys', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "import(({ worker: './config-property.js' }).worker);",
+      "import(({ ['computed-worker']: './computed-config-property.js' })['computed-worker']);"
+    ].join('\\n'));
+    f.write('extension/config-property.js', 'self.loaded = true;');
+    f.write('extension/computed-config-property.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['config-property.js', 'computed-config-property.js']) {
+      assert.equal(byFile.get('extension/' + name).classification,
+        'statically-rooted-or-imported', name);
+    }
+    assert.equal(result.dynamicSites.filter(item => item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import').length, 0);
+  } finally {
+    f.cleanup();
+  }
+});
