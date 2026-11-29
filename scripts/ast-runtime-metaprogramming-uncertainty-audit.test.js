@@ -696,3 +696,19 @@ test('does not treat shadowed eval or global-object aliases as host code-generat
   assert.equal(result.observations.filter(item => item.kind === 'reflective-method-alias').length, 0);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('tracks code-generation aliases through inline bound Reflect.apply and Reflect.construct', () => {
+  const result = run([
+    'let compile = eval;',
+    'let Builder = globalThis.Function;',
+    'Reflect.apply.bind(Reflect)(compile, null, [source]);',
+    'Reflect.construct.bind(Reflect)(Builder, ["return 1"]);'
+  ].join('\n'));
+  const invocations = result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation');
+  assert.equal(invocations.length, 2, JSON.stringify(result.observations));
+  assert.deepEqual(invocations.map(item => item.line), [3, 4]);
+  assert.ok(invocations.every(item => item.certainty === 'unresolved-alias-identity'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
