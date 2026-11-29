@@ -1116,9 +1116,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const reflectiveResultInvocationRole = parent?.type === 'CallExpression' && parent.callee === node
           ? 'reflective-call-result' : parent?.type === 'NewExpression' && parent.callee === node
             ? 'reflective-construct-result' : null;
-        const reflectiveTargetRole = reflectNamespace && method === 'apply' ? 'reflective-call-target' :
-          reflectNamespace && method === 'construct' ? 'reflective-construct-target' : null;
-        const reflectiveTargetNode = node.arguments[0];
+        const reflectiveInvocationArguments = aliasInvocation
+          ? method === 'call' ? node.arguments.slice(1) : node.arguments[1]?.type === 'ArrayExpression'
+            ? node.arguments[1].elements : []
+          : node.arguments;
+        const invokedReflectiveMethod = aliasInvocation ? aliasMethod : method;
+        const reflectiveTargetRole = reflectNamespace && invokedReflectiveMethod === 'apply' ? 'reflective-call-target' :
+          reflectNamespace && invokedReflectiveMethod === 'construct' ? 'reflective-construct-target' : null;
+        const reflectiveTargetNode = reflectiveInvocationArguments[0];
         if (reflectiveTargetRole && reflectiveTargetNode?.type === 'MemberExpression' && reflectiveTargetNode.computed) {
           const targetKeys = valuesOf(reflectiveTargetNode.property, env, bindings);
           if (!targetKeys?.size) {
@@ -1241,15 +1246,23 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
       if (node.type !== 'MemberExpression' || !node.computed) return;
-      if (parent?.type === 'CallExpression' && parent.arguments?.[0] === node) {
+      if (parent?.type === 'CallExpression') {
         const targetCallee = parent.callee;
         const targetMethod = targetCallee.type === 'MemberExpression' ? staticMemberProperty(targetCallee)
           : reflectiveMethodAliases.get(bindings.get(targetCallee));
+        const aliasMethod = targetCallee.type === 'MemberExpression' && targetCallee.object?.type === 'Identifier'
+          ? reflectiveMethodAliases.get(bindings.get(targetCallee.object)) : null;
         const targetRoot = rootIdentifier(targetCallee);
         const targetNamespace = targetRoot?.name === 'Reflect' && !bindings.get(targetRoot) ||
           reflectiveAliases.has(bindings.get(targetRoot)) ||
-          targetCallee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(targetCallee));
-        if (targetNamespace && ['apply', 'construct'].includes(targetMethod)) return;
+          targetCallee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(targetCallee)) ||
+          aliasMethod && ['call', 'apply'].includes(targetMethod);
+        const targetArgument = aliasMethod && targetMethod === 'call' ? parent.arguments[1] :
+          aliasMethod && targetMethod === 'apply' && parent.arguments[1]?.type === 'ArrayExpression'
+            ? parent.arguments[1].elements[0] : parent.arguments[0];
+        const invokedTargetMethod = aliasMethod && ['call', 'apply'].includes(targetMethod)
+          ? aliasMethod : targetMethod;
+        if (targetArgument === node && targetNamespace && ['apply', 'construct'].includes(invokedTargetMethod)) return;
       }
       if (parent?.type === 'CallExpression' && parent.callee === node && node.object?.type === 'Identifier' &&
           (node.object.name === 'Reflect' && !bindings.get(node.object) ||

@@ -543,14 +543,20 @@ test('tracks computed call and construct targets through Reflect.apply and Refle
       'Reflect.construct(service[key], []);',
       'const apply = Reflect.apply; const construct = Reflect.construct;',
       'apply(service[key], null, []);',
-      'construct(service[key], []);'
+      'construct(service[key], []);',
+      'apply.call(Reflect, service[key], null, []);',
+      'apply.apply(Reflect, [service[key], null, []]);',
+      'construct.call(Reflect, service[key], []);',
+      'construct.apply(Reflect, [service[key], []]);'
     ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.length, 4, JSON.stringify(result.observations));
+  assert.equal(result.observations.length, 8, JSON.stringify(result.observations));
   assert.deepEqual(result.observations.map(item => item.role), [
     'reflective-call-target', 'reflective-construct-target',
-    'reflective-call-target', 'reflective-construct-target'
+    'reflective-call-target', 'reflective-construct-target',
+    'reflective-call-target', 'reflective-call-target',
+    'reflective-construct-target', 'reflective-construct-target'
   ]);
   for (const observation of result.observations) {
     assert.deepEqual(observation.candidateProperties, ['close', 'open']);
