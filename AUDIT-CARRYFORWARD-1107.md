@@ -1,5 +1,15 @@
 # Dynamic import census follow-through
 
+## Post-#1108 continuation (new PR stage)
+
+- [x] Start from the merged #1108 result on current `main`; preserve the prior 55-site unresolved baseline.
+- [x] Extend export provenance from direct named exports to named re-export barrels and `export *` chains.
+- [x] Use a bounded fixed-point pass across local module graphs so export cycles can converge without unbounded traversal.
+- [x] Keep conflicting export names unresolved rather than choosing one candidate.
+- [ ] Verify the new re-export/cycle/ambiguity regression fixture and the complete executable-source AST suite on the PR head.
+- [ ] Recompute the reachable-module uncertainty inventory and reconcile all 55 carried-forward sites with newly proven roots.
+
+
 Continues the executable-source audit after merged PR #1107. This stage improves bounded static provenance for dynamic ES module import specifiers while preserving uncertainty whenever the target cannot be proven.
 
 ## Current stage
@@ -29,7 +39,8 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 
 ## Carried-forward investigations
 
-- [ ] Cross-module provenance for imported/exported string constants used as dynamic-import specifiers; preserve module-binding identity and re-export-barrel uncertainty.
+- [x] Direct cross-module provenance for imported/exported string constants and bounded named/`export *` re-export chains; verify cycles and conflicting exports in focused tests. Preserve unresolved module identities and ambiguous exports.
+- [ ] Extend cross-module provenance to additional module-resolution cases (extension/index resolution, query/hash suffixes, aliases, and import cycles with ambiguous bindings).
 - [ ] Statically bounded object/config property provenance used to construct dynamic-import specifiers, including computed literal keys and shadowed receivers.
 - [ ] Dynamic import targets derived from supported URL APIs beyond the currently proven `new URL(..., import.meta.url/runtime.getURL)` paths.
 - [ ] Runtime-generated module maps, import maps, and environment-selected module targets: classify evidence without promoting unresolved targets to roots.
