@@ -3808,7 +3808,7 @@ test('keeps callbacks returned through opaque custom-thenable factories unresolv
       '}',
       'function work(message) { return message; }',
       'register(opaqueThenable, work);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const registration = result.dynamicSites.find(item =>
