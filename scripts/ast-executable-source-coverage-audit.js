@@ -1084,9 +1084,31 @@ function discover(root) {
           else dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'executeScript', certainty: 'injected-function-or-dynamic-files' });
         }
         if (method === 'addModule' && /(?:audioWorklet|paintWorklet|layoutWorklet|worklet)\.addModule$/.test(calleePath)) {
-          const request = literalStringValue(node.arguments[0]);
-          const target = request !== null
-            ? addRequest(request, path.dirname(file), normalize(root, file), 'runtime-worklet-module') : null;
+          const argument = node.arguments[0];
+          let request = literalStringValue(argument), baseDirectory = null;
+          if (argument?.type === 'Identifier' && workerUrlAliases.has(argument.name)) {
+            const resolvedUrl = workerUrlAliases.get(argument.name);
+            request = resolvedUrl.request;
+            baseDirectory = resolvedUrl.baseDirectory;
+          } else if (argument?.type === 'NewExpression' && argument.callee.type === 'Identifier' &&
+              argument.callee.name === 'URL') {
+            request = literal(argument.arguments[0]) ??
+              (argument.arguments[0]?.type === 'Identifier' ? stringAliases.get(argument.arguments[0].name) ?? null : null);
+            const baseValue = argument.arguments[1];
+            if (baseValue?.type === 'MemberExpression' && baseValue.object.type === 'MetaProperty') {
+              baseDirectory = path.dirname(file);
+            } else if (baseValue?.type === 'CallExpression' &&
+                ((baseValue.callee.type === 'MemberExpression' &&
+                  ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(expressionPath(baseValue.callee))) ||
+                 (baseValue.callee.type === 'Identifier' &&
+                  ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(loaderAliases.get(baseValue.callee.name))))) {
+              baseDirectory = extension;
+            } else if (baseValue?.type === 'Identifier' && runtimeUrlBaseAliases.has(baseValue.name)) {
+              baseDirectory = extension;
+            }
+          }
+          const target = request !== null && baseDirectory
+            ? addRequest(request, baseDirectory, normalize(root, file), 'runtime-worklet-module') : null;
           dynamicSites.push({
             file: normalize(root, file), line: node.loc.start.line, api: 'worklet.addModule',
             target: request, certainty: target ? 'resolved-worklet-module' : 'runtime-worklet-module-target'
