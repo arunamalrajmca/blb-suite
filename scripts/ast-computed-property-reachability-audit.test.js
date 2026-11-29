@@ -738,3 +738,23 @@ test('traces inline bound Reflect.get and Reflect.apply computed targets', () =>
   assert.deepEqual(call.candidateProperties, ['close', 'open']);
   assert.deepEqual(construct.candidateProperties, ['close', 'open']);
 });
+
+
+test('unions statically paired receiver properties across imported multi-branch factory returns', () => {
+  const result = run({
+    'lib/factory.js': [
+      'const first = { open() {}, close() {} };',
+      'const second = { open() {}, close() {} };',
+      'export function makeService(flag) { if (flag) return first; return second; }'
+    ].join('\n'),
+    'main.js': [
+      "import { makeService } from './lib/factory.js';",
+      'const service = makeService(readFlag());',
+      'service[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
