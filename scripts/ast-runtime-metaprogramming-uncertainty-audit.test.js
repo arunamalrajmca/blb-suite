@@ -212,6 +212,22 @@ test('does not classify specified Promise and DOM event callbacks as uncertain c
 });
 
 
+test('retains callback uncertainty for project-defined object and class thenables', () => {
+  const result = run([
+    'const objectThenable = { then(callback) { return callback(); } };',
+    'objectThenable.then(onFulfilled);',
+    'class CustomThenable { then(callback) { return callback(); } }',
+    'const classThenable = new CustomThenable();',
+    'classThenable.then(onRejected);',
+    'promise.then(onNativeFulfilled).catch(onNativeRejected);'
+  ].join('\n'));
+  const findings = result.observations.filter(item => item.kind === 'callback-contract');
+  assert.ok(findings.some(item => /then argument\[0\].*project-defined thenable/.test(item.detail)), JSON.stringify(findings));
+  assert.equal(findings.filter(item => /project-defined thenable/.test(item.detail)).length, 2, JSON.stringify(findings));
+  assert.equal(findings.some(item => /onNativeFulfilled|onNativeRejected/.test(item.detail)), false, JSON.stringify(findings));
+});
+
+
 test('recognizes Playwright CDP session event listeners without suppressing generic .on contracts', () => {
   const result = run("async function observe(browser, events, listener) { const cdp = await browser.newBrowserCDPSession(); cdp.on('Target.targetDestroyed', listener); events.on('ready', listener); }");
   const findings = result.observations.filter(item => item.kind === 'callback-contract');
