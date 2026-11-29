@@ -680,3 +680,21 @@ test('keeps imported-object destructuring assignments uncertain when property ow
   assert.equal(result.observations[0].candidateCount, 0,
     'imported property-value ownership must not be guessed');
 });
+
+
+test('pairs statically exported nested object rest destructuring with imported receiver ownership', () => {
+  const result = run({
+    'lib/registry.js': [
+      'export const registry = { service: { open() {}, close() {}, ignored: 0 } };'
+    ].join('\n'),
+    'main.js': [
+      "import { registry } from './lib/registry.js';",
+      'const { service: { ...serviceMethods } } = registry;',
+      'serviceMethods[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
