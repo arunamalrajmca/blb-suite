@@ -1132,6 +1132,19 @@ function discover(root) {
             api: 'importScripts.reflect-apply', certainty: 'dynamic-script-target' });
         }
       }
+      if (reflectApplyLoaderCall && !reflectApplyLoaderApi &&
+          reflectApplyLoaderTarget?.type === 'Identifier' &&
+          invalidatedLoaderAliases.has(reflectApplyLoaderTarget.name)) {
+        dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+          api: 'runtime-loader-alias', expression: reflectApplyLoaderTarget.name,
+          certainty: 'reassigned-loader-alias-target' });
+      } else if (reflectApplyLoaderCall && !reflectApplyLoaderApi &&
+          reflectApplyLoaderTarget?.type === 'Identifier' &&
+          uncertainBoundLoaderAliases.has(reflectApplyLoaderTarget.name)) {
+        dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+          api: 'runtime-loader-alias', expression: reflectApplyLoaderTarget.name,
+          certainty: 'bound-loader-target-uncertain' });
+      }
       if (node.type === 'ImportExpression') {
         const request = literal(node.source);
         if (request !== null && (request.startsWith('.') || request.startsWith('/'))) {
