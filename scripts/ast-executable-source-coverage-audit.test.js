@@ -1033,8 +1033,8 @@ test('invalidates reassigned runtime URL bases and executeScript loader aliases'
       "const safeBase = chrome.runtime.getURL('/');",
       "const safeBaseUrl = new URL('./safe-base-worker.js', safeBase);",
       'new Worker(safeBaseUrl);',
-      'const executeScript = chrome.scripting.executeScript;',
-      'let executeAlias = executeScript;',
+      'const executeApi = chrome.scripting.executeScript;',
+      'let executeAlias = executeApi;',
       "executeAlias({ target: { tabId: 1 }, files: ['known-injected.js'] });",
       'executeAlias = unknownExecuteScript;',
       "executeAlias({ target: { tabId: 1 }, files: ['stale-injected.js'] });"
