@@ -887,8 +887,7 @@ test('reconciles injected script, service-worker, and worklet entrypoint boundar
       "document.documentElement.appendChild(secondScript);",
       "const moduleUrl = new URL('./worklet-root.js', import.meta.url);",
       "audioContext.audioWorklet.addModule(moduleUrl);",
-      "const registerWorker = navigator.serviceWorker.register;",
-      "registerWorker('./page-service-worker.js');"
+      "navigator.serviceWorker.register('./page-service-worker.js');"
     ].join('\n'));
     for (const name of ['injected-root.js', 'set-attribute-root.js', 'worklet-root.js']) {
       f.write('extension/' + name, 'self.entrypointLoaded = true;');
