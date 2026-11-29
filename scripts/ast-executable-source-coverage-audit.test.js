@@ -795,3 +795,25 @@ test('censuses global-object eval and Function calls without promoting shadowed 
     f.cleanup();
   }
 });
+
+
+test('censuses inline bound Reflect constructor and apply source calls', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "Reflect.construct.bind(Reflect)(Blob, [['inline bound construct source']]);",
+      "Reflect.apply.bind(Reflect)(URL.createObjectURL, URL, [new Blob(['inline bound apply source'])]);"
+    ].join('\n'));
+    const result = discover(f.root);
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-generated-source' &&
+      item.certainty === 'reflective-Blob-construction-source').length, 1, JSON.stringify(result.dynamicSites));
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-for-inline-blob-source').length, 1, JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
