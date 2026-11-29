@@ -1000,7 +1000,7 @@ test('invalidates copied worker URL provenance after unknown reassignment', () =
       'new Worker(workerAlias);',
       "const safeUrl = new URL('./safe-worker.js', extensionBase);",
       'new Worker(safeUrl);'
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/stale-worker.js', 'self.staleWorker = true;');
     f.write('extension/safe-worker.js', 'self.safeWorker = true;');
 
@@ -1009,7 +1009,7 @@ test('invalidates copied worker URL provenance after unknown reassignment', () =
     assert.equal(byFile.get('extension/stale-worker.js').classification, 'unaccounted-for');
     assert.equal(byFile.get('extension/safe-worker.js').classification, 'statically-rooted-or-imported');
     assert.ok(result.dynamicSites.some(item =>
-      item.api === 'Worker' && item.certainty === 'worker-script-url-uncertain'),
+      item.api === 'Worker' && item.certainty === 'worker-target-runtime-base-uncertain'),
       JSON.stringify(result.dynamicSites));
   } finally {
     f.cleanup();
