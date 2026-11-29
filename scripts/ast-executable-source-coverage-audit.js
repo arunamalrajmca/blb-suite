@@ -1482,7 +1482,8 @@ function discover(root) {
         const aliasAtCall = node.callee.type === 'Identifier' && loaderAliasesAtCall.has(node.start)
           ? loaderAliasesAtCall.get(node.start) : null;
         const calleePath = node.callee.type === 'Identifier'
-          ? aliasAtCall || loaderAliases.get(node.callee.name) || null : expressionPath(node.callee);
+          ? aliasAtCall || (invalidatedLoaderAliases.has(node.callee.name)
+            ? null : loaderAliases.get(node.callee.name) || null) : expressionPath(node.callee);
         if (node.callee.type === 'Identifier' && !calleePath &&
             invalidatedLoaderAliases.has(node.callee.name)) {
           dynamicSites.push({
