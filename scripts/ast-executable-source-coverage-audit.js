@@ -687,15 +687,17 @@ function discover(root) {
       const parentInitializer = parent?.type === 'VariableDeclarator' &&
         loaderParentByNode.get(parent)?.type === 'VariableDeclaration' &&
         loaderParentByNode.get(loaderParentByNode.get(parent))?.type === 'Program';
-      const callAliasName = call.callee.type === 'Identifier' ? call.callee.name :
-        call.callee.type === 'MemberExpression' &&
+      const callAliasName = call.callee.type === 'Identifier'
+        ? reflectApplyAliases.has(call.callee.name)
+          ? call.arguments[0]?.type === 'Identifier' ? call.arguments[0].name : null
+          : call.callee.name
+        : call.callee.type === 'MemberExpression' &&
           ['call', 'apply'].includes(call.callee.property?.type === 'Identifier'
             ? call.callee.property.name : literal(call.callee.property)) &&
           call.callee.object?.type === 'Identifier' ? call.callee.object.name :
         call.callee.type === 'MemberExpression' && expressionPath(call.callee) === 'Reflect.apply'
           ? call.arguments[0]?.type === 'Identifier' ? call.arguments[0].name : null : null;
-      if (call.callee.type === 'Identifier' && callAliasName &&
-          (parentStatement || parentInitializer) &&
+      if (callAliasName && (parentStatement || parentInitializer) &&
           declarationCounts.get(callAliasName) === 1) {
         const api = activeLoaderAliases.get(callAliasName);
         if (api) loaderAliasesAtCall.set(call.start, api);
@@ -1111,6 +1113,7 @@ function discover(root) {
       const reflectApplyLoaderTarget = node.arguments?.[0];
       const reflectApplyLoaderApi = reflectApplyLoaderTarget?.type === 'Identifier'
         ? reflectApplyLoaderTarget.name === 'importScripts' ||
+          loaderAliasesAtCall.get(node.start) === 'importScripts' ||
           loaderAliases.get(reflectApplyLoaderTarget.name) === 'importScripts'
           ? 'importScripts' : null
         : reflectApplyLoaderTarget?.type === 'MemberExpression' &&
