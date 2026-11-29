@@ -37,6 +37,12 @@ test('accounts for manifest worker, content scripts, HTML scripts, and static wo
     f.write('extension/popup.html', '<script src="popup.js"></script>');
     f.write('extension/popup.js', 'window.popupReady = true;');
 
+    f.write('extension/shadowed-url-loader.js', [
+      "function loadWithShadowedUrl(URL) {",
+      "  const shadowedUrl = new URL('./shadowed-url.js', import.meta.url);",
+      "  import(shadowedUrl);",
+      "}"
+    ].join('\\n'));
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
     for (const file of [
@@ -313,6 +319,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(copiedSpecifier);",
       "import(moduleUrl);",
       "import(runtimeModuleUrl);",
+      "import('./shadowed-url-loader.js');",
       "let destructuredSpecifier = './stale-destructured.js';",
       "[destructuredSpecifier] = getSpecifiers();",
       "import(destructuredSpecifier);",
@@ -336,7 +343,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(reassignedSpecifier);",
       "import(getModuleName());"
     ].join('\n'));
-    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
     const result = discover(f.root);
