@@ -3689,10 +3689,8 @@ test('resolves bound callback owners passed through extension callback APIs', ()
   const result = run({
     'scripts/main.js': [
       'function onQuery(result) { return result; }',
-      'const boundQuery = onQuery.bind(null);',
-      'chrome.tabs.query({}, boundQuery);',
-      'const boundMessage = onMessage.bind(null);',
-      'chrome.runtime.onMessage.addListener(boundMessage);',
+      'chrome.tabs.query({}, onQuery.bind(null));',
+      'chrome.runtime.onMessage.addListener(onMessage.bind(null));',
       'function onMessage(message, sender, sendResponse) { sendResponse(true); }'
     ].join('\n')
   });
