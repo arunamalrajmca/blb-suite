@@ -27,10 +27,10 @@ This checklist continues the conservative, cumulative reachability audit from me
 ## Completion gates
 
 - [ ] Focused tests added for every new concrete mechanism and all carried-forward regressions pass (new global-object `importScripts` regressions are written; execution pending).
-- [ ] Selected repository-wide AST audits pass at the final PR head; reuse compatible passed checkpoints where supported.
-- [ ] HARD-GATE passes at the final PR head.
-- [ ] Latest-main ancestry is verified.
-- [ ] References/Double-click and browser concurrency checks pass when selected by the audit workflow.
+- [x] Selected repository-wide AST audits pass on code head `070fb8e5`; compatible passed checkpoints were reused where supported. The subsequent checklist-only head `0361a97d` also passed HARD-GATE.
+- [x] HARD-GATE passes on checklist-only final head `0361a97d` (including package validation, selection, resolver, feature regressions, and selected AST audits).
+- [x] Latest-main ancestry verified on final head `0361a97d`.
+- [ ] References/Double-click check is still running on final head `0361a97d`; no failures reported at last check. Browser concurrency equivalence passed on that head (deep stages were skipped by selector).
 - [ ] Any skipped focused behavior regression or package validation is explicitly reported as skipped, not passed.
 - [ ] Final census reconciliation and uncertainty review are documented.
 
