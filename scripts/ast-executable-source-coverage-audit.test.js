@@ -454,7 +454,9 @@ test('censuses Blob source and object-URL worker injection', () => {
       "Reflect.construct.call(Reflect, Blob, [['reflect call construct source']]);",
       "Reflect.construct.apply(Reflect, [Blob, [['reflect apply construct source']]]);",
       "Reflect.apply.call(Reflect, URL.createObjectURL, URL, [new Blob(['reflect call url source'])]);",
-      "Reflect.apply.apply(Reflect, [URL.createObjectURL, URL, [new Blob(['reflect apply url source'])]]);"
+      "Reflect.apply.apply(Reflect, [URL.createObjectURL, URL, [new Blob(['reflect apply url source'])]]);",
+      "const boundConstructBlob = Reflect.construct.bind(Reflect); boundConstructBlob(Blob, [['bound reflect construct source']]);",
+      "const boundApplyURL = Reflect.apply.bind(Reflect); boundApplyURL(URL.createObjectURL, URL, [new Blob(['bound reflect apply source'])]);"
     ].join('\n'));
     const result = discover(f.root);
     const apis = result.dynamicSites.map(item => item.api);
@@ -465,7 +467,7 @@ test('censuses Blob source and object-URL worker injection', () => {
     assert.ok(result.dynamicSites.some(item => item.api === 'blob-object-url' &&
       item.certainty === 'object-url-source-provenance-uncertain'));
     assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url' &&
-      item.certainty === 'object-url-for-inline-blob-source').length, 7,
+      item.certainty === 'object-url-for-inline-blob-source').length, 8,
       'direct and aliased createObjectURL calls with Blob constructors should both be identified');
     assert.equal(result.dynamicSites.filter(item => item.api === 'Worker' &&
       item.certainty === 'worker-source-from-blob-object-url').length, 4,
