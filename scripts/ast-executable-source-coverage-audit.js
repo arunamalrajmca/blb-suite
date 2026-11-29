@@ -312,14 +312,27 @@ function discover(root) {
     };
 
     const declarationCounts = new Map();
+    const collectPatternIdentifiers = (pattern, identifiers) => {
+      if (!pattern) return;
+      if (pattern.type === 'Identifier') identifiers.push(pattern.name);
+      else if (pattern.type === 'RestElement') collectPatternIdentifiers(pattern.argument, identifiers);
+      else if (pattern.type === 'AssignmentPattern') collectPatternIdentifiers(pattern.left, identifiers);
+      else if (pattern.type === 'ArrayPattern') pattern.elements.forEach(item => collectPatternIdentifiers(item, identifiers));
+      else if (pattern.type === 'ObjectPattern') {
+        for (const item of pattern.properties) {
+          if (item.type === 'RestElement') collectPatternIdentifiers(item.argument, identifiers);
+          else collectPatternIdentifiers(item.value, identifiers);
+        }
+      }
+    };
     visit(ast, node => {
       const identifiers = [];
-      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') identifiers.push(node.id.name);
+      if (node.type === 'VariableDeclarator') collectPatternIdentifiers(node.id, identifiers);
       if (['FunctionDeclaration', 'FunctionExpression', 'ClassDeclaration', 'ClassExpression'].includes(node.type) && node.id) identifiers.push(node.id.name);
       if (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
-        for (const parameter of node.params || []) if (parameter.type === 'Identifier') identifiers.push(parameter.name);
+        for (const parameter of node.params || []) collectPatternIdentifiers(parameter, identifiers);
       }
-      if (node.type === 'CatchClause' && node.param?.type === 'Identifier') identifiers.push(node.param.name);
+      if (node.type === 'CatchClause') collectPatternIdentifiers(node.param, identifiers);
       for (const name of identifiers) declarationCounts.set(name, (declarationCounts.get(name) || 0) + 1);
     });
     visit(ast, node => {
