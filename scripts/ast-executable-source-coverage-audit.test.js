@@ -1390,6 +1390,64 @@ test('preserves Reflect.apply loader identity before reassignment and uncertaint
   }
 });
 
+test('retains uncertainty for proxy and reflective mutation of global loader properties', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const host = globalThis;',
+      "Object.defineProperty(host, 'importScripts', { get() { return replacementLoader; } });",
+      "Reflect.set(host, dynamicLoaderKey, replacementLoader);",
+      'Object.setPrototypeOf(host, replacementPrototype);',
+      'const proxiedHost = new Proxy(host, { get(target, key) { return target[key]; } });',
+      'host[anotherDynamicKey] = replacementLoader;'
+    ].join('\n'));
+
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
+    assert.ok(sites.some(item => item.api === 'global-loader-property-mutation' &&
+      item.target === 'globalThis.importScripts' &&
+      item.certainty === 'global-loader-property-may-be-mutated'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'global-loader-property-mutation' &&
+      item.certainty === 'global-object-property-or-prototype-may-be-mutated'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'global-object-proxy' &&
+      item.certainty === 'global-loader-property-access-may-be-trapped'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'global-loader-property-assignment' &&
+      item.certainty === 'dynamic-global-property-reassignment'), JSON.stringify(sites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('does not classify shadowed Proxy and Reflect as native global mutation paths', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const Proxy = function () {};',
+      'const Reflect = { set() {} };',
+      'const host = {};',
+      'new Proxy(host, {});',
+      "Reflect.set(host, 'importScripts', replacementLoader);"
+    ].join('\n'));
+
+    const result = discover(f.root);
+    assert.equal(result.dynamicSites.some(item =>
+      ['global-object-proxy', 'global-loader-property-mutation'].includes(item.api)), false,
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
 test('does not treat a shadowed Set constructor as a native static iterable', () => {
   const f = fixture();
   try {
