@@ -445,6 +445,19 @@ function discover(root) {
         }
         if (node.init?.type === 'ObjectExpression') literalObjects.set(node.id.name, node.init);
       }
+      if (node.type === 'VariableDeclarator' && node.id.type === 'ArrayPattern') {
+        const values = staticArray(node.init);
+        if (values) {
+          node.id.elements.forEach((element, index) => {
+            if (element?.type === 'Identifier' && declarationCounts.get(element.name) === 1 &&
+                index < values.length) literalArrays.set(element.name, [values[index]]);
+            else if (element?.type === 'RestElement' && element.argument.type === 'Identifier' &&
+                declarationCounts.get(element.argument.name) === 1) {
+              literalArrays.set(element.argument.name, values.slice(index));
+            }
+          });
+        }
+      }
       if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
         const stringValue = literal(node.right);
         if (stringValue !== null) stringAliases.set(node.left.name, stringValue);
