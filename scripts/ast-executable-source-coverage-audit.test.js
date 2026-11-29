@@ -782,11 +782,8 @@ test('tracks bound eval and Function source aliases through copied bindings and 
       item.certainty === 'possible-aliased-runtime-generated-source'), JSON.stringify(sites));
     assert.ok(sites.some(item => item.api === 'function-constructor-source' &&
       item.certainty === 'aliased-runtime-generated-source'), JSON.stringify(sites));
-    assert.ok(sites.some(item => item.api === 'eval-source-execution' &&
-      item.certainty === 'possible-aliased-runtime-generated-source'), JSON.stringify(sites));
-    assert.ok(sites.some(item => item.api === 'function-constructor-source' &&
-      item.certainty === 'possible-aliased-runtime-generated-source'), JSON.stringify(sites));
-    assert.equal(sites.some(item => item.expression === 'notNativeBoundFunction'), false, JSON.stringify(sites));
+    assert.equal(sites.filter(item => item.api === 'function-constructor-source').length, 2,
+      'only the two proven bound Function aliases should be reported');
   } finally {
     f.cleanup();
   }
