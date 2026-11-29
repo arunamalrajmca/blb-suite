@@ -732,7 +732,7 @@ function discover(root) {
           everLoaderAliases.add(event.name);
           invalidatedLoaderAliases.delete(event.name);
         } else {
-          if (activeLoaderAliases.has(event.name) || everLoaderAliases.has(event.name)) {
+          if (event.forceUnknown || activeLoaderAliases.has(event.name) || everLoaderAliases.has(event.name)) {
             invalidatedLoaderAliases.add(event.name);
           }
           activeLoaderAliases.delete(event.name);
