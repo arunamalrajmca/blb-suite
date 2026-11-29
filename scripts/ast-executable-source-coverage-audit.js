@@ -316,6 +316,17 @@ function discover(root) {
       node.callee?.type === 'Identifier' && node.callee.name === 'Set' &&
       !declarationCounts.has('Set') && node.arguments[0]?.type === 'ArrayExpression'
         ? staticArray(node.arguments[0]) : null;
+    const staticIterableValues = node => {
+      const arrayValues = staticArray(node);
+      if (arrayValues) return arrayValues;
+      const setValues = staticSetValues(node);
+      if (setValues) return setValues;
+      if (node?.type === 'CallExpression' && expressionPath(node.callee) === 'Array.from' &&
+          !declarationCounts.has('Array') && node.arguments.length === 1) {
+        return staticIterableValues(node.arguments[0]);
+      }
+      return null;
+    };
     const collectPatternIdentifiers = (pattern, identifiers) => {
       if (!pattern) return;
       if (pattern.type === 'Identifier') identifiers.push(pattern.name);
@@ -457,10 +468,10 @@ function discover(root) {
         }
         if (node.init?.type === 'ArrayExpression') {
           literalArrayNodes.set(node.id.name, node.init);
-          const values = staticArray(node.init) || staticSetValues(node.init);
+          const values = staticIterableValues(node.init);
           if (values) literalArrays.set(node.id.name, values);
         } else {
-          const setValues = staticSetValues(node.init);
+          const setValues = staticIterableValues(node.init);
           if (setValues) literalArrays.set(node.id.name, setValues);
         }
         if (node.init?.type === 'ObjectExpression') literalObjects.set(node.id.name, node.init);
@@ -1018,7 +1029,7 @@ function discover(root) {
             : arg.type === 'SpreadElement' && arg.argument.type === 'Identifier'
               ? literalArrays.get(arg.argument.name) || loopLiteralArrays.get(arg.argument.name) || null
               : arg.type === 'SpreadElement' && arg.argument.type === 'NewExpression'
-                ? staticSetValues(arg.argument)
+                ? staticIterableValues(arg.argument)
                 : arg.type === 'Identifier'
                 ? loopLiteralArrays.get(arg.name) || literalArrays.get(arg.name) || null
                 : (() => { const value = literal(arg); return value === null ? null : [value]; })();
