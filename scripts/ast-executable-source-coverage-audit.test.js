@@ -440,7 +440,9 @@ test('censuses Blob source and object-URL worker injection', () => {
       "const sourceBlob = new Blob(['self.blobWorker = true'], { type: 'text/javascript' });",
       "const workerUrl = URL.createObjectURL(sourceBlob);",
       "new Worker(workerUrl);",
-      "URL.createObjectURL(new Blob([generatedSource]));"
+      "URL.createObjectURL(new Blob([generatedSource]));",
+      "const BlobFactory = Blob; const makeObjectURL = URL.createObjectURL;",
+      "makeObjectURL(new BlobFactory(['alias source']));"
     ].join('\n'));
     const result = discover(f.root);
     const apis = result.dynamicSites.map(item => item.api);
