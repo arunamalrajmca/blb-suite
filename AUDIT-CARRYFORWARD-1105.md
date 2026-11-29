@@ -19,6 +19,7 @@ This checklist continues the conservative, cumulative reachability audit from me
 - [ ] Trace literal loader targets passed through unshadowed global-object `importScripts.call` and `.apply`; focused regressions added, execution pending.
 - [ ] Trace direct and aliased `Reflect.apply` loader targets with static argument arrays; focused regression pending.
 - [ ] Preserve uncertainty for reassigned loader aliases passed through `Reflect.apply`; focused regression pending.
+- [ ] Exclude shadowed `Reflect` objects from native `Reflect.apply`/`Reflect.construct` alias proofs; focused negative regression pending.
 - [ ] Preserve uncertainty when a proven loader alias is reassigned before reflective `.call`/`.apply`; focused regression added, execution pending. Alias-event processing now includes reflective call sites; verification pending.
 - [ ] Cover computed-literal global loader access, aliasing, and binding paths; focused regression added, execution pending.
 - [ ] Trace static loader filenames through array destructuring and rest bindings; focused regression added, execution pending.
