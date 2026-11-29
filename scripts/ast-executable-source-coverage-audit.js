@@ -620,7 +620,12 @@ function discover(root) {
       } else if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
         loaderAliasEvents.push({ position: node.end, name: node.left.name, expression: node.right, order: loaderAliasEvents.length });
       }
-      if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') loaderAliasCalls.push(node);
+      if (node.type === 'CallExpression' &&
+          (node.callee?.type === 'Identifier' ||
+            node.callee?.type === 'MemberExpression' &&
+            node.callee.object?.type === 'Identifier' &&
+            ['call', 'apply'].includes(node.callee.property?.type === 'Identifier'
+              ? node.callee.property.name : literal(node.callee.property)))) loaderAliasCalls.push(node);
     });
     loaderAliasEvents.sort((left, right) => left.position - right.position || left.order - right.order);
     loaderAliasCalls.sort((left, right) => left.start - right.start);
@@ -661,9 +666,15 @@ function discover(root) {
       const parentInitializer = parent?.type === 'VariableDeclarator' &&
         loaderParentByNode.get(parent)?.type === 'VariableDeclaration' &&
         loaderParentByNode.get(loaderParentByNode.get(parent))?.type === 'Program';
-      if ((parentStatement || parentInitializer) &&
-          declarationCounts.get(call.callee.name) === 1) {
-        const api = activeLoaderAliases.get(call.callee.name);
+      const callAliasName = call.callee.type === 'Identifier' ? call.callee.name :
+        call.callee.type === 'MemberExpression' &&
+          ['call', 'apply'].includes(call.callee.property?.type === 'Identifier'
+            ? call.callee.property.name : literal(call.callee.property)) &&
+          call.callee.object?.type === 'Identifier' ? call.callee.object.name : null;
+      if (call.callee.type === 'Identifier' && callAliasName &&
+          (parentStatement || parentInitializer) &&
+          declarationCounts.get(callAliasName) === 1) {
+        const api = activeLoaderAliases.get(callAliasName);
         if (api) loaderAliasesAtCall.set(call.start, api);
       }
     }
