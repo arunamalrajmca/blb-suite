@@ -728,5 +728,5 @@ test('retains callback uncertainty for external invocation methods and computed 
   assert.ok(boundaries.some(item => item.detail.includes('invoke')), JSON.stringify(boundaries));
   assert.ok(boundaries.some(item => item.detail.includes('call')), JSON.stringify(boundaries));
   assert.ok(boundaries.some(item => item.detail.includes('[computed method]')), JSON.stringify(boundaries));
-  assert.ok(boundaries.some(item => item.detail.includes('then')), JSON.stringify(boundaries));
+  assert.equal(boundaries.some(item => item.detail.includes('then')), false, JSON.stringify(boundaries));
 });

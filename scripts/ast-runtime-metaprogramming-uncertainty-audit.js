@@ -14,7 +14,7 @@ const KNOWN_GLOBAL_CALLBACK_APIS = new Set(['setTimeout', 'setInterval', 'queueM
 const EXTERNAL_INVOCATION_METHODS = new Set([
   'invoke', 'dispatch', 'execute', 'run', 'trigger', 'emit',
   'forward', 'handle', 'call', 'apply', 'next', 'complete',
-  'resolve', 'reject', 'then', 'catch', 'finally'
+  'resolve', 'reject'
 ]);
 function walk(root) {
   const files = [];
