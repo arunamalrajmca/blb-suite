@@ -298,16 +298,31 @@ test('follows statically named ES module imports from an HTML entry point', () =
 });
 
 
-test('follows static dynamic imports and reports nonliteral imports as uncertainty', () => {
+test('follows literal and immutable string-alias dynamic imports while retaining reassigned targets as uncertain', () => {
   const f = fixture();
   try {
     f.write('extension/manifest.json', JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }));
-    f.write('extension/background.js', "import('./lazy.js'); import(getModuleName());");
-    f.write('extension/lazy.js', 'self.lazyLoaded = true;');
+    f.write('extension/background.js', [
+      "const lazySpecifier = './lazy.js';",
+      "import('./direct.js');",
+      "import(lazySpecifier);",
+      "let reassignedSpecifier = './stale.js';",
+      "reassignedSpecifier = getModuleName();",
+      "import(reassignedSpecifier);",
+      "import(getModuleName());"
+    ].join('\\n'));
+    for (const name of ['lazy.js', 'direct.js', 'stale.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
     const result = discover(f.root);
-    const lazy = result.entries.find(item => item.file === 'extension/lazy.js');
-    assert.equal(lazy.classification, 'statically-rooted-or-imported');
-    assert.ok(result.dynamicSites.some(item => item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target'));
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['lazy.js', 'direct.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported');
+      assert.ok(byFile.get('extension/' + name).roots.some(root => root.kind === 'static-dynamic-import'));
+    }
+    assert.equal(byFile.get('extension/stale.js').classification, 'unaccounted-for');
+    assert.equal(result.dynamicSites.filter(item =>
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 2);
   } finally { f.cleanup(); }
 });
 
