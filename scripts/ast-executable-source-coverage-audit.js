@@ -593,7 +593,6 @@ function discover(root) {
         dynamicSites.push({
           file: normalize(root, file), line: node.loc.start.line, api: 'blob-generated-source',
           certainty: knownSource ? 'statically-known-blob-source' : 'blob-source-alias-or-runtime-content',
-          sourcePreview: knownSource ? sourceParts.join('').slice(0, 160) : undefined
         });
       }
       if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
