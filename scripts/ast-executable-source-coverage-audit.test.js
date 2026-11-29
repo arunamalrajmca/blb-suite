@@ -1128,6 +1128,37 @@ test('follows importScripts invoked through unshadowed global-object paths and a
   }
 });
 
+test('traces bound global-object importScripts aliases with a proven global receiver', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const loadScripts = globalThis.importScripts.bind(globalThis);',
+      "loadScripts('bound-global.js');",
+      'const loadSelfScripts = self.importScripts.bind(self);',
+      "loadSelfScripts('bound-self.js');"
+    ].join('\\n'));
+    for (const name of ['bound-global.js', 'bound-self.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['bound-global.js', 'bound-self.js']) {
+      const entry = byFile.get('extension/' + name);
+      assert.equal(entry.classification, 'statically-rooted-or-imported', name);
+      assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+    assert.equal(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.certainty === 'bound-loader-target-uncertain'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('does not treat shadowed global-object importScripts paths as extension loaders', () => {
   const f = fixture();
   try {
