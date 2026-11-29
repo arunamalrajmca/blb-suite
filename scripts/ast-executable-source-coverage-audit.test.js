@@ -1213,6 +1213,36 @@ test('retains uncertainty when a proven loader alias is reassigned before reflec
   }
 });
 
+test('traces computed-literal global importScripts paths and aliases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "globalThis['importScripts']('computed-direct.js');",
+      "const loadScripts = self['importScripts'];",
+      "loadScripts('computed-alias.js');",
+      "const boundScripts = self['importScripts']['bind'](self);",
+      "boundScripts('computed-bound.js');"
+    ].join('\\n'));
+    for (const name of ['computed-direct.js', 'computed-alias.js', 'computed-bound.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['computed-direct.js', 'computed-alias.js', 'computed-bound.js']) {
+      const entry = byFile.get('extension/' + name);
+      assert.equal(entry.classification, 'statically-rooted-or-imported', name);
+      assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('does not treat shadowed global-object importScripts paths as extension loaders', () => {
   const f = fixture();
   try {
