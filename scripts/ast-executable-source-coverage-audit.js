@@ -1098,6 +1098,37 @@ function discover(root) {
           api: 'runtime-loader-alias', expression: reflectiveLoaderAliasName,
           certainty: 'bound-loader-target-uncertain' });
       }
+      const reflectApplyLoaderCall = node.type === 'CallExpression' &&
+        ((node.callee?.type === 'MemberExpression' && expressionPath(node.callee) === 'Reflect.apply' &&
+          !declarationCounts.has('Reflect')) ||
+          (node.callee?.type === 'Identifier' && reflectApplyAliases.has(node.callee.name) &&
+            declarationCounts.get(node.callee.name) === 1));
+      const reflectApplyLoaderTarget = node.arguments?.[0];
+      const reflectApplyLoaderApi = reflectApplyLoaderTarget?.type === 'Identifier'
+        ? reflectApplyLoaderTarget.name === 'importScripts' ||
+          loaderAliases.get(reflectApplyLoaderTarget.name) === 'importScripts'
+          ? 'importScripts' : null
+        : reflectApplyLoaderTarget?.type === 'MemberExpression' &&
+          ['globalThis.importScripts', 'window.importScripts', 'self.importScripts']
+            .includes(expressionPath(reflectApplyLoaderTarget)) &&
+          isUnshadowedGlobalLoaderApi(expressionPath(reflectApplyLoaderTarget))
+          ? 'importScripts' : null;
+      if (reflectApplyLoaderCall && reflectApplyLoaderApi) {
+        const argsExpression = node.arguments[2];
+        const requests = argsExpression?.type === 'ArrayExpression'
+          ? staticArray(argsExpression)
+          : argsExpression?.type === 'Identifier'
+            ? literalArrays.get(argsExpression.name) || null : null;
+        if (requests) {
+          for (const request of requests) {
+            const target = addRequest(request, path.dirname(file), normalize(root, file), 'static-importScripts');
+            if (target && !visited.has(target)) queue.push(target);
+          }
+        } else {
+          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+            api: 'importScripts.reflect-apply', certainty: 'dynamic-script-target' });
+        }
+      }
       if (node.type === 'ImportExpression') {
         const request = literal(node.source);
         if (request !== null && (request.startsWith('.') || request.startsWith('/'))) {
