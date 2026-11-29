@@ -1214,6 +1214,39 @@ test('traces bound global-object importScripts aliases with a proven global rece
   }
 });
 
+test('traces Reflect.get loader aliases and preserves dynamic-key uncertainty', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const reflectedLoader = Reflect.get(globalThis, 'importScripts');",
+      "reflectedLoader('reflect-get-alias.js');",
+      "Reflect.get(self, 'importScripts')('reflect-get-direct.js');",
+      'const uncertainReflectLoader = Reflect.get(globalThis, loaderPropertyKey);',
+      "uncertainReflectLoader('reflect-get-unknown.js');"
+    ].join('\n'));
+    for (const name of ['reflect-get-alias.js', 'reflect-get-direct.js', 'reflect-get-unknown.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['reflect-get-alias.js', 'reflect-get-direct.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+    }
+    assert.equal(byFile.get('extension/reflect-get-unknown.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
+      item.expression === 'uncertainReflectLoader' && item.certainty === 'bound-loader-target-uncertain'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
 test('traces literal targets passed through global-object importScripts call and apply', () => {
   const f = fixture();
   try {
