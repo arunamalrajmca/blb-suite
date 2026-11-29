@@ -342,7 +342,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(reassignedSpecifier);",
       "import(getModuleName());"
     ].join('\n'));
-    for (const name of ['lazy.js', 'direct.js', 'composed-concat.js', 'same-conditional.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'composed-concat.js', 'same-conditional.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js', 'deep-abcdefg.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
     f.write('extension/shadowed-url-loader.js', [
