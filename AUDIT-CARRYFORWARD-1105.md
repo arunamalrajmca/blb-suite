@@ -21,7 +21,7 @@ This checklist continues the conservative, cumulative reachability audit from me
 - [ ] Cover computed-literal global loader access, aliasing, and binding paths; focused regression added, execution pending.
 - [ ] Trace static loader filenames through array destructuring and rest bindings; focused regression added, execution pending.
 - [ ] Count identifiers in nested destructuring patterns so unique-binding proofs and alias provenance are not lost; regression execution pending.
-- [ ] Trace `importScripts` extracted from global objects through object destructuring and preserve call-time alias identity; regression execution pending.
+- [ ] Trace `importScripts` extracted from global objects through object destructuring and preserve call-time alias identity; regression execution pending. Includes a shadowed-`globalThis` negative case.
 - [ ] Inventory runtime code-generation and source-loading APIs not yet represented in the census (including indirect, bound, borrowed, and global-object access paths); add a regression for each concrete new mechanism.
 - [ ] Trace source strings and source-bearing values through arrays, iterators, generators, collection methods, destructuring, and callback-produced values where the flow is statically bounded.
 - [ ] Audit Proxy traps, prototype mutation, accessor/property descriptors, and reflective method borrowing for reachable loader/code-generation/callback-owner paths; retain explicit uncertainty for dynamic trap behavior.
