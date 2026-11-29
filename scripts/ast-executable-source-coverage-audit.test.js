@@ -409,7 +409,10 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
       "chrome.scripting.executeScript({ target: { tabId: 1 }, code: 'self.injected = true' });",
       "const script = document.createElement('script');",
       "script.textContent = 'self.domSource = true';",
-      "document.documentElement.appendChild(script);"
+      "document.documentElement.appendChild(script);",
+      "const scriptAlias = script;",
+      "scriptAlias.textContent = 'self.aliasDomSource = true';",
+      "document.documentElement.appendChild(scriptAlias);"
     ].join('\n'));
 
     const result = discover(f.root);
@@ -424,6 +427,8 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
       'dom-script-text-source',
       'dom-script-node-insertion'
     ]) assert.ok(apis.includes(api), api + ': ' + JSON.stringify(apis));
+    assert.equal(apis.filter(api => api === 'dom-script-text-source').length, 2);
+    assert.equal(apis.filter(api => api === 'dom-script-node-insertion').length, 2);
   } finally {
     f.cleanup();
   }
