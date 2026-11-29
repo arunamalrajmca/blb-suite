@@ -730,3 +730,27 @@ test('retains callback uncertainty for external invocation methods and computed 
   assert.ok(boundaries.some(item => item.detail.includes('[computed method]')), JSON.stringify(boundaries));
   assert.equal(boundaries.some(item => item.detail.includes('then')), false, JSON.stringify(boundaries));
 });
+
+
+test('retains uncertainty for additional external scheduling and listener invocation contracts', () => {
+  const result = run([
+    'function register(callback, contract) {',
+    '  contract.schedule(callback);',
+    '  contract.enqueue(callback);',
+    '  contract.defer(callback);',
+    '  contract.invokeLater(callback);',
+    '  contract.listen(callback);',
+    '  contract.addListener(callback);',
+    '  contract.onComplete(callback);',
+    '  contract.onError(callback);',
+    '}'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const boundaries = result.observations.filter(item => item.kind === 'callback-contract');
+  for (const method of [
+    'schedule', 'enqueue', 'defer', 'invokeLater',
+    'listen', 'addListener', 'onComplete', 'onError'
+  ]) {
+    assert.ok(boundaries.some(item => item.detail.includes(method)), method + ': ' + JSON.stringify(boundaries));
+  }
+});
