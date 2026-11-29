@@ -764,12 +764,13 @@ function discover(root) {
         ? reflectApplyAliases.has(call.callee.name)
           ? call.arguments[0]?.type === 'Identifier' ? call.arguments[0].name : null
           : call.callee.name
+        : call.callee.type === 'MemberExpression' && expressionPath(call.callee) === 'Reflect.apply' &&
+          !declarationCounts.has('Reflect')
+          ? call.arguments[0]?.type === 'Identifier' ? call.arguments[0].name : null
         : call.callee.type === 'MemberExpression' &&
           ['call', 'apply'].includes(call.callee.property?.type === 'Identifier'
             ? call.callee.property.name : literal(call.callee.property)) &&
-          call.callee.object?.type === 'Identifier' ? call.callee.object.name :
-        call.callee.type === 'MemberExpression' && expressionPath(call.callee) === 'Reflect.apply'
-          ? call.arguments[0]?.type === 'Identifier' ? call.arguments[0].name : null : null;
+          call.callee.object?.type === 'Identifier' ? call.callee.object.name : null;
       if (callAliasName && (parentStatement || parentInitializer) &&
           declarationCounts.get(callAliasName) === 1) {
         const api = activeLoaderAliases.get(callAliasName);
@@ -1176,7 +1177,10 @@ function discover(root) {
       }
       if (node.type === 'CallExpression' && (
           node.callee.type === 'Identifier' &&
-            (node.callee.name === 'importScripts' || loaderAliases.get(node.callee.name) === 'importScripts') ||
+            (node.callee.name === 'importScripts' && !declarationCounts.has('importScripts') ||
+              loaderAliasesAtCall.get(node.start) === 'importScripts' ||
+              !invalidatedLoaderAliases.has(node.callee.name) &&
+                loaderAliases.get(node.callee.name) === 'importScripts') ||
           isGlobalObjectImportScripts || reflectedImportScriptsInfo?.api === 'importScripts')) {
         for (const arg of node.arguments) {
           const requests = arg.type === 'SpreadElement'
