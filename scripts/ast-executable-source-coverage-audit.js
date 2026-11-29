@@ -1334,7 +1334,7 @@ function discover(root) {
         // Reuse the bounded immutable-string provenance already collected for
         // loader URLs. A later unknown assignment removes the binding proof.
         const request = literalStringValue(node.source);
-        const urlInfo = node.source?.type === 'Identifier'
+        const urlInfo = node.source?.type === 'Identifier' && declarationCounts.get(node.source.name) === 1
           ? workerUrlAliases.get(node.source.name) : null;
         if (urlInfo) {
           const target = addRequest(urlInfo.request, urlInfo.baseDirectory,
