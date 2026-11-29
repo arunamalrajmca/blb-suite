@@ -522,7 +522,7 @@ function discover(root) {
       scriptAliasesChanged = false;
       for (const [alias, source] of scriptElementAliasCandidates) {
         if (!scriptElementBindings.has(alias) && !reassignedScriptElementNames.has(alias) &&
-            scriptElementBindings.has(source)) {
+            !reassignedScriptElementNames.has(source) && scriptElementBindings.has(source)) {
           scriptElementBindings.add(alias);
           scriptAliasesChanged = true;
         }
