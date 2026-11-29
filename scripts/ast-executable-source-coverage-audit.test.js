@@ -1683,15 +1683,21 @@ test('does not treat a shadowed Reflect.apply as a native reflective loader', ()
       background: { service_worker: 'background.js' }
     }));
     f.write('extension/background.js', [
-      'const Reflect = { apply() {} };',
+      'const Reflect = { apply() {}, get() { return customGetter; } };',
       'const applyAlias = Reflect.apply;',
-      "applyAlias(globalThis.importScripts, self, ['not-reflect-loader.js']);"
+      "applyAlias(globalThis.importScripts, self, ['not-reflect-loader.js']);",
+      "const getAlias = Reflect.get;",
+      "const reflectedLoader = getAlias(globalThis, 'importScripts');",
+      "reflectedLoader('not-reflect-get-loader.js');"
     ].join('\n'));
     f.write('extension/not-reflect-loader.js', 'self.loaded = true;');
+    f.write('extension/not-reflect-get-loader.js', 'self.loaded = true;');
 
     const result = discover(f.root);
-    const entry = result.entries.find(item => item.file === 'extension/not-reflect-loader.js');
-    assert.equal(entry.classification, 'unaccounted-for');
+    for (const name of ['not-reflect-loader.js', 'not-reflect-get-loader.js']) {
+      const entry = result.entries.find(item => item.file === 'extension/' + name);
+      assert.equal(entry.classification, 'unaccounted-for', name);
+    }
     assert.equal(result.dynamicSites.some(item => item.api === 'importScripts.reflect-apply'), false);
   } finally {
     f.cleanup();
