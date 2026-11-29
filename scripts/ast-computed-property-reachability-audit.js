@@ -1231,6 +1231,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (!targetBinding || !owners.has(canonicalOwner(targetBinding))) markEscapedOwner(node.right);
       }
     });
+    const boundReflectMethodInvocation = callee => {
+      if (callee?.type !== 'CallExpression' || callee.callee?.type !== 'MemberExpression' ||
+          staticMemberProperty(callee.callee) !== 'bind') return null;
+      const target = callee.callee.object;
+      if (target?.type === 'MemberExpression') {
+        const root = rootIdentifier(target);
+        if ((root?.name === 'Reflect' && !bindings.get(root)) ||
+            reflectiveAliases.has(bindings.get(root))) return staticMemberProperty(target);
+      }
+      if (target?.type === 'Identifier') return reflectiveMethodAliases.get(bindings.get(target)) || null;
+      return null;
+    };
     const parentByNode = new Map();
     visit(ast, (node, parent) => { if (parent) parentByNode.set(node, parent); });
     visit(ast, (node, parent) => {
