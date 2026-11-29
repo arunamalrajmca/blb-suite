@@ -983,3 +983,35 @@ test('reconciles manifest HTML pages, runtime worker roots, and packaged JavaScr
     f.cleanup();
   }
 });
+
+
+test('invalidates copied worker URL provenance after unknown reassignment', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const extensionBase = chrome.runtime.getURL('/');",
+      "const originalUrl = new URL('./stale-worker.js', extensionBase);",
+      'let workerAlias = originalUrl;',
+      'workerAlias = runtimeWorkerUrl;',
+      'new Worker(workerAlias);',
+      "const safeUrl = new URL('./safe-worker.js', extensionBase);",
+      'new Worker(safeUrl);'
+    ].join('\\n'));
+    f.write('extension/stale-worker.js', 'self.staleWorker = true;');
+    f.write('extension/safe-worker.js', 'self.safeWorker = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/stale-worker.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/safe-worker.js').classification, 'statically-rooted-or-imported');
+    assert.ok(result.dynamicSites.some(item =>
+      item.api === 'Worker' && item.certainty === 'worker-script-url-uncertain'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
