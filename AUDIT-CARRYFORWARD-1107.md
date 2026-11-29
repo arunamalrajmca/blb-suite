@@ -15,8 +15,11 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [x] Run the focused executable-source AST suite on final head `a35ecccfb4d711170b0f296f181ea4941fdd30ff`: 59 passed, 0 failed.
 - [x] Complete the selected References & Double-click browser batch on the final head. The generic verse-context gate initially failed, then its isolated rerun passed; the complete workflow concluded successfully. Group A feature batch passed. Selector-skipped jobs remain recorded as skipped, not passed.
 - [x] Required PR validation on the final head: HARD-GATE, repository AST audits, package validation, latest-main ancestry, and Full Browser Concurrency Equivalence passed.
-- [ ] Add explicit focused cases for unknown template interpolation and recursion-depth overflow; preserve these as conservative uncertainty cases until covered.
-- [ ] Review new uncertainty output and reconcile every newly proven root against the executable-source inventory.
+- [x] Add explicit focused cases for unknown template interpolation and recursion-depth overflow; both remain conservatively unresolved rather than becoming roots.
+- [x] Verify the expanded executable-source AST suite on the current implementation: 59 passed, 0 failed; repository AST audits passed.
+- [x] Verify current-head HARD-GATE (including package validation, feature/selection/resolver regressions), latest-main ancestry, and Full Browser Concurrency Equivalence.
+- [x] Complete References & Double-click: all 29 non-generic jobs passed; the generic verse-context gate's initial failure was isolated and rerun successfully. The rerun passed both verse-context tests; the overall workflow concluded successfully.
+- [ ] Review the full uncertainty inventory and reconcile every newly proven root against the executable-source census.
 
 ## Unresolved dynamic-site carry-forward baseline
 
