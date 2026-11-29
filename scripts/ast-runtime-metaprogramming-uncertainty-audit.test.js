@@ -712,3 +712,21 @@ test('tracks code-generation aliases through inline bound Reflect.apply and Refl
   assert.ok(indirectUses.every(item => item.certainty === 'unresolved-alias-identity'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('retains callback uncertainty for external invocation methods and computed method dispatch', () => {
+  const result = run([
+    'function delegate(callback, contract, method) {',
+    '  contract.invoke(callback);',
+    '  contract.call(callback);',
+    '  contract[method](callback);',
+    '  return contract.then(callback);',
+    '}'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const boundaries = result.observations.filter(item => item.kind === 'callback-contract');
+  assert.ok(boundaries.some(item => item.detail.includes('invoke')), JSON.stringify(boundaries));
+  assert.ok(boundaries.some(item => item.detail.includes('call')), JSON.stringify(boundaries));
+  assert.ok(boundaries.some(item => item.detail.includes('[computed method]')), JSON.stringify(boundaries));
+  assert.ok(boundaries.some(item => item.detail.includes('then')), JSON.stringify(boundaries));
+});

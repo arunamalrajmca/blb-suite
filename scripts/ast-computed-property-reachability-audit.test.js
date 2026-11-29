@@ -795,3 +795,22 @@ test('keeps escaped array-rest receiver identity unknown after an opaque call', 
   assert.equal(result.observations[0].candidateCount, 0,
     'array-rest ownership must not be inferred from unpaired elements after escape');
 });
+
+
+test('invalidates nested object-rest ownership after destructuring assignment and alias escape', () => {
+  const result = run({
+    'main.js': [
+      'let service;',
+      '({ omitted, ...service } = { omitted: 0, open() {}, close() {} });',
+      'const alias = service;',
+      'consume(alias);',
+      'service[key]();',
+      'alias[key]();'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  assert.ok(result.observations.every(item => item.receiverEscaped === true));
+  assert.ok(result.observations.every(item => item.status === 'receiver-properties-escaped-key-unknown'));
+  assert.ok(result.observations.every(item => item.candidateCount === 0));
+});

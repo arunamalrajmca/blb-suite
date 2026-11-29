@@ -1265,6 +1265,29 @@ function analyze(root = path.resolve(__dirname, '..')) {
             }
           }
         }
+        // Generic host-supplied invocation methods may call, return, or forward
+        // callback values under contracts that cannot be inferred statically.
+        // Preserve these as uncertainty, including dynamically selected methods.
+        const externalInvocationMethods = new Set([
+          'invoke', 'dispatch', 'execute', 'run', 'trigger', 'emit',
+          'forward', 'handle', 'call', 'apply', 'next', 'complete',
+          'resolve', 'reject'
+        ]);
+        const externalInvocationMethod = method && externalInvocationMethods.has(method) &&
+          !knownCDPSessionEventListener && !knownPlaywrightEventListener &&
+          !knownNodeEventListener && !knownMutationObserverObserve;
+        const unresolvedComputedInvocation = node.callee.computed &&
+          !(node.callee.property.type === 'Literal' &&
+            (typeof node.callee.property.value === 'string' || typeof node.callee.property.value === 'number'));
+        if (externalInvocationMethod || unresolvedComputedInvocation) {
+          for (const [index, arg] of node.arguments.entries()) {
+            if (['FunctionExpression', 'ArrowFunctionExpression', 'Identifier', 'MemberExpression'].includes(arg.type)) {
+              add(file, arg, 'callback-contract',
+                (method || '[computed method]') + ' argument[' + index +
+                '] crosses an external or dynamically selected invocation boundary; callback ownership/forwarding is unresolved');
+            }
+          }
+        }
         const knownPlaywrightTestDeclaration = node.callee.type === 'Identifier' &&
           node.callee.name === 'test' && relativeFile.startsWith('tests/browser/') &&
           /\.spec\.[cm]?js$/.test(relativeFile);
