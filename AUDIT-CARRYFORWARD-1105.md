@@ -17,7 +17,7 @@ This checklist continues the conservative, cumulative reachability audit from me
 - [x] Extend executable-source loader census to unshadowed `globalThis.importScripts`, `window.importScripts`, and `self.importScripts`; add direct-call tests for all three, a `globalThis.importScripts` alias test, and lexical-shadowing regression. These selected executable-source AST tests passed on code head `070fb8e5`.
 - [ ] Trace bound `globalThis.importScripts` and `self.importScripts` aliases with proven global receivers; focused regression added, execution pending on latest head.
 - [ ] Trace literal loader targets passed through unshadowed global-object `importScripts.call` and `.apply`; focused regressions added, execution pending.
-- [ ] Preserve uncertainty when a proven loader alias is reassigned before reflective `.call`/`.apply`; focused regression added, execution pending.
+- [ ] Preserve uncertainty when a proven loader alias is reassigned before reflective `.call`/`.apply`; focused regression added, execution pending. Alias-event processing now includes reflective call sites; verification pending.
 - [ ] Cover computed-literal global loader access, aliasing, and binding paths; focused regression added, execution pending.
 - [ ] Trace static loader filenames through array destructuring and rest bindings; focused regression added, execution pending.
 - [ ] Count identifiers in nested destructuring patterns so unique-binding proofs and alias provenance are not lost; regression execution pending.
