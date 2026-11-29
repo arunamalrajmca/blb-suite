@@ -2180,14 +2180,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         if (target && node.init.type === 'CallExpression' &&
             node.init.callee?.type === 'MemberExpression' &&
-            staticMemberProperty(node.init.callee) === 'bind') {
+            node.init.callee.property?.type === 'Identifier' && node.init.callee.property.name === 'bind') {
           const boundTarget = node.init.callee.object;
           if (boundTarget?.type === 'MemberExpression') {
             const root = boundTarget.object;
             const isReflectNamespace = root?.type === 'Identifier' &&
               ((root.name === 'Reflect' && !bindings.get(root)) ||
                 reflectNamespaceBindings.has(bindings.get(root)));
-            const method = staticMemberProperty(boundTarget);
+            const method = boundTarget.property?.type === 'Identifier' ? boundTarget.property.name :
+              boundTarget.property?.type === 'Literal' ? String(boundTarget.property.value) : null;
             if (isReflectNamespace && method) reflectMethodBindings.set(target, method);
           } else if (boundTarget?.type === 'Identifier') {
             const source = bindings.get(boundTarget);
