@@ -641,9 +641,10 @@ function discover(root) {
       if (node.type === 'CallExpression' &&
           (node.callee?.type === 'Identifier' ||
             node.callee?.type === 'MemberExpression' &&
-            node.callee.object?.type === 'Identifier' &&
-            ['call', 'apply'].includes(node.callee.property?.type === 'Identifier'
-              ? node.callee.property.name : literal(node.callee.property)))) loaderAliasCalls.push(node);
+            (node.callee.object?.type === 'Identifier' &&
+              ['call', 'apply'].includes(node.callee.property?.type === 'Identifier'
+                ? node.callee.property.name : literal(node.callee.property)) ||
+              expressionPath(node.callee) === 'Reflect.apply' && !declarationCounts.has('Reflect')))) loaderAliasCalls.push(node);
     });
     loaderAliasEvents.sort((left, right) => left.position - right.position || left.order - right.order);
     loaderAliasCalls.sort((left, right) => left.start - right.start);
@@ -688,7 +689,9 @@ function discover(root) {
         call.callee.type === 'MemberExpression' &&
           ['call', 'apply'].includes(call.callee.property?.type === 'Identifier'
             ? call.callee.property.name : literal(call.callee.property)) &&
-          call.callee.object?.type === 'Identifier' ? call.callee.object.name : null;
+          call.callee.object?.type === 'Identifier' ? call.callee.object.name :
+        call.callee.type === 'MemberExpression' && expressionPath(call.callee) === 'Reflect.apply'
+          ? call.arguments[0]?.type === 'Identifier' ? call.arguments[0].name : null : null;
       if (call.callee.type === 'Identifier' && callAliasName &&
           (parentStatement || parentInitializer) &&
           declarationCounts.get(callAliasName) === 1) {
