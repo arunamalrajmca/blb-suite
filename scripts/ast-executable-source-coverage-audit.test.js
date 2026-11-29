@@ -1015,3 +1015,45 @@ test('invalidates copied worker URL provenance after unknown reassignment', () =
     f.cleanup();
   }
 });
+
+
+test('invalidates reassigned runtime URL bases and executeScript loader aliases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const extensionBase = chrome.runtime.getURL('/');",
+      'let baseAlias = extensionBase;',
+      'baseAlias = document.baseURI;',
+      "const staleBaseUrl = new URL('./stale-base-worker.js', baseAlias);",
+      'new Worker(staleBaseUrl);',
+      "const safeBase = chrome.runtime.getURL('/');",
+      "const safeBaseUrl = new URL('./safe-base-worker.js', safeBase);",
+      'new Worker(safeBaseUrl);',
+      'const executeScript = chrome.scripting.executeScript;',
+      'let executeAlias = executeScript;',
+      "executeAlias({ target: { tabId: 1 }, files: ['known-injected.js'] });",
+      'executeAlias = unknownExecuteScript;',
+      "executeAlias({ target: { tabId: 1 }, files: ['stale-injected.js'] });"
+    ].join('\\n'));
+    for (const file of [
+      'stale-base-worker.js', 'safe-base-worker.js',
+      'known-injected.js', 'stale-injected.js'
+    ]) f.write('extension/' + file, 'self.root = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/stale-base-worker.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/safe-base-worker.js').classification, 'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/known-injected.js').classification, 'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/stale-injected.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item =>
+      item.api === 'Worker' && item.certainty === 'worker-target-runtime-base-uncertain'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
