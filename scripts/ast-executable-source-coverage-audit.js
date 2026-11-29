@@ -411,6 +411,7 @@ function discover(root) {
       }
     };
     visit(ast, node => {
+      const identifiers = [];
       if (node.type === 'ImportDeclaration') {
         for (const specifier of node.specifiers) {
           identifiers.push(specifier.local.name);
@@ -426,7 +427,6 @@ function discover(root) {
           }
         }
       }
-      const identifiers = [];
       if (node.type === 'VariableDeclarator') collectPatternIdentifiers(node.id, identifiers);
       if (['FunctionDeclaration', 'FunctionExpression', 'ClassDeclaration', 'ClassExpression'].includes(node.type) && node.id) identifiers.push(node.id.name);
       if (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
