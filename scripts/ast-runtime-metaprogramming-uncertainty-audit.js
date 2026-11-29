@@ -193,10 +193,21 @@ function aliasCopyTargets(ast, references) {
 function reflectiveInvocationArgumentPositions(ast, unresolved) {
   const positions = new Set();
   visit(ast, node => {
-    if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
-        node.callee.object?.type !== 'Identifier' || node.callee.object.name !== 'Reflect' ||
-        !unresolved.has(node.callee.object.start + ':' + node.callee.object.end) ||
-        !['apply', 'construct'].includes(staticMemberProperty(node.callee))) return;
+    if (node.type !== 'CallExpression') return;
+    const directReflectiveMethod = node.callee?.type === 'MemberExpression' &&
+      node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Reflect' &&
+      unresolved.has(node.callee.object.start + ':' + node.callee.object.end) &&
+      ['apply', 'construct'].includes(staticMemberProperty(node.callee));
+    const boundMethod = node.callee?.type === 'CallExpression' &&
+      node.callee.callee?.type === 'MemberExpression' &&
+      staticMemberProperty(node.callee.callee) === 'bind' ? node.callee.callee.object : null;
+    const boundReflectRoot = boundMethod?.type === 'MemberExpression' &&
+      boundMethod.object?.type === 'Identifier' ? boundMethod.object : null;
+    const boundReflectiveMethod = boundMethod?.type === 'MemberExpression' &&
+      boundReflectRoot?.name === 'Reflect' &&
+      unresolved.has(boundReflectRoot.start + ':' + boundReflectRoot.end) &&
+      ['apply', 'construct'].includes(staticMemberProperty(boundMethod));
+    if (!directReflectiveMethod && !boundReflectiveMethod) return;
     const target = node.arguments[0];
     if (target?.type === 'Identifier') positions.add(target.start + ':' + target.end);
   });
