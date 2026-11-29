@@ -681,3 +681,27 @@ test('follows aliases to importScripts and Chrome script injection APIs', () => 
     for (const file of ['worker-alias.js', 'injected-alias.js', 'registered-alias.js', 'worker-runtime-url.js']) assert.ok(rooted.has('extension/' + file), file);
   } finally { f.cleanup(); }
 });
+
+
+test('invalidates stale importScripts aliases while retaining proven loader roots', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const loadScripts = importScripts; loadScripts(\'./loaded.js\');',
+      'let staleLoader = importScripts; staleLoader = unknownLoader; staleLoader(\'./stale.js\');'
+    ].join('\n'));
+    f.write('extension/loaded.js', 'self.loaded = true;');
+    f.write('extension/stale.js', 'self.stale = true;');
+    const result = discover(f.root);
+    assert.equal(result.entries.find(item => item.file === 'extension/loaded.js').classification,
+      'statically-rooted-or-imported');
+    assert.notEqual(result.entries.find(item => item.file === 'extension/stale.js').classification,
+      'statically-rooted-or-imported', 'unknown loader reassignment must not preserve the old alias');
+  } finally {
+    f.cleanup();
+  }
+});

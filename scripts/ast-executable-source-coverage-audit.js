@@ -299,6 +299,8 @@ function discover(root) {
         if (node.init?.type === 'Identifier' &&
             (node.init.name === 'importScripts' || loaderAliases.has(node.init.name))) {
           loaderAliases.set(node.id.name, node.init.name === 'importScripts' ? 'importScripts' : loaderAliases.get(node.init.name));
+        } else {
+          loaderAliases.delete(node.id.name);
         }
         if (node.init?.type === 'MemberExpression') {
           const api = expressionPath(node.init);
@@ -345,6 +347,8 @@ function discover(root) {
         if (node.right.type === 'Identifier' &&
             (node.right.name === 'importScripts' || loaderAliases.has(node.right.name))) {
           loaderAliases.set(node.left.name, node.right.name === 'importScripts' ? 'importScripts' : loaderAliases.get(node.right.name));
+        } else {
+          loaderAliases.delete(node.left.name);
         }
         if (node.right.type === 'MemberExpression') {
           const api = expressionPath(node.right);
