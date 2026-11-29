@@ -690,7 +690,7 @@ function discover(root) {
             if (key === 'importScripts' && entry.value?.type === 'Identifier' &&
                 declarationCounts.get(entry.value.name) === 1) {
               loaderAliasEvents.push({ position: node.end, name: entry.value.name,
-                api: 'importScripts', order: loaderAliasEvents.length });
+                api: 'importScripts', forceUnknown: hasUnmodeledAliasControlFlow(node), order: loaderAliasEvents.length });
             }
           }
         }
