@@ -1236,9 +1236,10 @@ function discover(root) {
             declarationCounts.get(node.callee.name) === 1));
       const reflectApplyLoaderTarget = node.arguments?.[0];
       const reflectApplyLoaderApi = reflectApplyLoaderTarget?.type === 'Identifier'
-        ? reflectApplyLoaderTarget.name === 'importScripts' ||
+        ? (reflectApplyLoaderTarget.name === 'importScripts' && !declarationCounts.has('importScripts') ||
           loaderAliasesAtCall.get(node.start) === 'importScripts' ||
-          loaderAliases.get(reflectApplyLoaderTarget.name) === 'importScripts'
+          !invalidatedLoaderAliases.has(reflectApplyLoaderTarget.name) &&
+            loaderAliases.get(reflectApplyLoaderTarget.name) === 'importScripts')
           ? 'importScripts' : null
         : reflectApplyLoaderTarget?.type === 'MemberExpression' &&
           ['globalThis.importScripts', 'window.importScripts', 'self.importScripts']
