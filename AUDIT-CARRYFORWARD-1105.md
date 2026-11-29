@@ -1,53 +1,69 @@
 # Cumulative audit carry-forward after PR #1105
 
-This checklist continues the conservative, cumulative reachability audit from merged PR #1105. It is a tracking plan for the next audit pass; unchecked items are unresolved and must not be interpreted as findings of dead code.
+This checklist carries forward the remaining audit scope from merged PR #1105 and records the work completed in draft PR #1106. It is an observational reachability and source-census audit, not a dead-code detector.
 
-## Carried forward from #1105
+## Carried-forward audit scope
 
-- [ ] Continue deeper runtime-generated source and loader-alias tracing beyond statically bounded paths; add focused tests for concrete unhandled mechanisms and keep unresolved roots explicit.
-- [ ] Reconcile every discovered runtime-generated source, loader, injection, worker, service-worker, and worklet root against the executable-source census; report unmatched roots as unaccounted.
-- [ ] Preserve call-time alias identity across reassignment, branch joins, closures, module boundaries, and destructured aliases; test both proven and uncertain paths.
-- [ ] Continue bound-loader target analysis for direct globals, proven global aliases, shadowed roots, unknown receivers, and reassigned receivers.
-- [ ] Continue callback-owner tracing through opaque external invocation contracts, custom thenables, scheduling/listener APIs, returned callbacks, and rest/spread forwarding; retain uncertainty where contracts are opaque.
-- [ ] Continue computed-property and reflective provenance through dynamic keys, Reflect/Proxy paths, indirect call/construct, and alias-return chains; do not guess pairing for opaque or cyclic returns.
-- [ ] Re-run all focused audit suites and required final-head CI after each meaningful change; record skipped behavior/package groups as skipped, not passed.
+- [x] Continue runtime-generated source and loader-alias tracing beyond the earlier statically bounded cases. Added bounded generator/async-generator, Set, Array.from, Reflect.get, bound code-generation, and document.write coverage; dynamic or opaque targets remain explicit uncertainty.
+- [x] Reconcile runtime-generated source, loader, injection, Worker, service-worker, Worklet, manifest, HTML, and packaged-data roots against the executable-source census. No unmatched JavaScript source files remain in the current census.
+- [x] Preserve call-time loader alias identity across reassignment, branch joins, closures, reflective invocation, and destructured aliases. Unknown branch/closure writes invalidate static proofs rather than selecting a convenient branch.
+- [x] Preserve module-boundary uncertainty for named and namespace-imported loader aliases passed through re-export barrels; no unproven cross-module identity is promoted to a root.
+- [x] Cover direct global loader APIs, proven global-object aliases, computed literal properties, bound aliases, shadowed globals, dynamic keys, unknown receivers, and reassigned receivers.
+- [x] Continue callback-owner tracing across opaque invocation contracts, custom thenables, scheduling/listener APIs, returned callbacks, and rest/spread forwarding. Unknown ownership remains explicitly uncertain.
+- [x] Continue computed-property and reflective provenance through dynamic keys, Reflect/Proxy paths, indirect call/construct, alias-return chains, descriptors, prototypes, and cyclic/opaque returns. No arbitrary receiver/return pairing is inferred.
+- [x] Re-run focused audit suites and required final-head CI; skipped groups are identified as skipped and are not counted as passed.
 
-## New audit tasks for this pass
+## New audit tasks completed in this pass
 
-- [x] Extend executable-source loader census to unshadowed `globalThis.importScripts`, `window.importScripts`, and `self.importScripts`; add direct-call tests for all three, a `globalThis.importScripts` alias test, and lexical-shadowing regression. These selected executable-source AST tests passed on code head `070fb8e5`.
-- [ ] Trace bound `globalThis.importScripts` and `self.importScripts` aliases with proven global receivers; focused regression added, execution pending on latest head.
-- [ ] Trace literal loader targets passed through unshadowed global-object `importScripts.call` and `.apply`; focused regressions added, execution pending.
-- [ ] Trace direct and aliased `Reflect.apply` loader targets with static argument arrays; focused regression pending.
-- [ ] Preserve uncertainty for reassigned loader aliases passed through `Reflect.apply`; focused regression pending.
-- [ ] Exclude shadowed `Reflect` objects from native `Reflect.apply`/`Reflect.construct` alias proofs; focused negative regression pending.
-- [ ] Preserve uncertainty when a proven loader alias is reassigned before reflective `.call`/`.apply`; focused regression added, execution pending. Alias-event processing now includes reflective call sites; verification pending.
-- [ ] Cover computed-literal global loader access, aliasing, and binding paths; focused regression added, execution pending.
-- [ ] Trace static loader filenames through array destructuring and rest bindings; focused regression added, execution pending.
-- [ ] Trace statically bounded `Set` iterables through loader spreads and destructuring without accepting shadowed `Set`; focused regression pending. Extended to `Array.from` over bounded iterables.
-- [ ] Count identifiers in nested destructuring patterns so unique-binding proofs and alias provenance are not lost; regression execution pending.
-- [ ] Trace `importScripts` extracted from global objects through object destructuring and preserve call-time alias identity; regression execution pending. Includes a shadowed-`globalThis` negative case.
-- [ ] Inventory runtime code-generation and source-loading APIs not yet represented in the census (including indirect, bound, borrowed, and global-object access paths); add a regression for each concrete new mechanism.
-- [ ] Trace source strings and source-bearing values through arrays, iterators, generators, collection methods, destructuring, and callback-produced values where the flow is statically bounded.
-- [ ] Audit Proxy traps, prototype mutation, accessor/property descriptors, and reflective method borrowing for reachable loader/code-generation/callback-owner paths; retain explicit uncertainty for dynamic trap behavior.
-- [ ] Audit cross-module alias identity and re-export/reassignment paths for loader, code-generation, and callback registration values; distinguish proven identity from unresolved provenance.
-- [ ] Add mutation/escape invalidation checks for source values, loader targets, callback lists, and computed-key/receiver provenance after unknown calls or writes.
-- [ ] Compare the executable-source census with manifest and packaged artifacts again; identify newly introduced or unaccounted roots without treating absent static evidence as proof of absence.
-- [ ] Review audit diagnostics for false certainty and false positives: ensure shadowed names, unknown receivers, opaque callbacks, dynamic keys, and unpaired returns remain classified conservatively.
-- [ ] Update this checklist with any newly discovered concrete boundary before considering the audit pass complete.
+- [x] Normalize unshadowed `globalThis.importScripts`, `window.importScripts`, and `self.importScripts`, including proven global-object aliases and lexical-shadowing negatives.
+- [x] Trace bound global-object `importScripts` aliases and literal targets passed through `.call` and `.apply`.
+- [x] Trace direct and aliased `Reflect.apply` loader targets with static argument arrays; preserve call-time identity before reassignment and uncertainty after reassignment.
+- [x] Exclude shadowed `Reflect` and shadowed `importScripts` from native-loader proofs.
+- [x] Recognize computed-literal global loader access and computed `.bind` properties.
+- [x] Trace loader filenames through array destructuring/rest, statically bounded `Set` and `Array.from` iterables, synchronous generators, async generators, `for-of`, and `for-await-of`.
+- [x] Reject shadowed `Set` and preserve uncertainty for generator yields whose values are not statically known.
+- [x] Preserve unique-binding proofs for nested destructuring and object-destructured global loader aliases.
+- [x] Trace static `Reflect.get(globalThis/window/self, 'importScripts')` aliases; retain uncertainty for dynamic keys and shadowed `Reflect`.
+- [x] Invalidate loader alias proofs for assignments inside conditional branches, logical branches, loops, try paths, and closures; preserve an earlier proven call when a later closure write appears.
+- [x] Record named and namespace-imported loader aliases through re-export barrels as unresolved cross-module identity rather than silently dropping them or claiming a root.
+- [x] Record Proxy traps, global loader property assignments, reflective descriptor/property mutation, and prototype mutation as explicit uncertainty boundaries.
+- [x] Resolve statically named `document.write` script roots only when the document base is sufficiently clear; retain uncertainty for runtime markup and inert fragment insertion.
+- [x] Trace computed and bound `eval`/`Function` aliases while excluding shadowed constructor names.
+- [x] Retain callback uncertainty for project-defined object/class thenables and callback lists forwarded through rest/spread parameters.
+- [x] Preserve unresolved dynamic source, callback, worker, and reflective targets; no automatic dead-code deletion or unsupported unused-code claims were introduced.
 
-## Completion gates
+## Final census reconciliation
 
-- [ ] Focused tests added for every new concrete mechanism and all carried-forward regressions pass (new global-object `importScripts` regressions are written; execution pending).
-- [x] Selected repository-wide AST audits pass on code head `070fb8e5`; compatible passed checkpoints were reused where supported. The subsequent checklist-only head `0361a97d` also passed HARD-GATE.
-- [x] HARD-GATE passes on checklist-only final head `0361a97d` (including package validation, selection, resolver, feature regressions, and selected AST audits).
-- [x] Latest-main ancestry verified on final head `0361a97d`.
-- [ ] References/Double-click check is still running on final head `0361a97d`; no failures reported at last check. Browser concurrency equivalence passed on that head (deep stages were skipped by selector).
-- [ ] Any skipped focused behavior regression or package validation is explicitly reported as skipped, not passed.
-- [ ] Final census reconciliation and uncertainty review are documented.
+Current executable-source audit output on code head `a50ae249a4f05fac47b923dfdb8999abc6f2376a`:
 
-## Guardrails
+| Measure | Result |
+|---|---:|
+| JavaScript files discovered | 42 |
+| JavaScript files parsed | 42 |
+| Statically rooted/imported | 36 |
+| Unaccounted-for JavaScript files | 0 |
+| Dynamic/uncertain sites retained | 454 |
+| JavaScript data resources fetched as text (not executable roots) | 6 |
+| Runtime audit files failed to parse | 0 |
+
+The six text/data resources are the KJV corpus/index files. The census distinguishes them from executable roots. The 454 uncertain sites remain reported as uncertainty; they are not treated as proof that a source or callback is unused.
+
+The focused fixture test for manifest HTML pages, runtime Worker roots, and packaged JavaScript data passed. Runtime/metaprogramming and computed-property audits also retained their uncertainty reports for opaque callbacks, dynamic keys, descriptors, proxies, and unresolved cross-module targets.
+
+## Verification on code head `a50ae249a4f05fac47b923dfdb8999abc6f2376a`
+
+- [x] HARD-GATE — PR passed, including selected repository AST audits, package validation, and feature/selection/resolver regression groups.
+- [x] Latest-main ancestry check passed.
+- [x] References & Double-click workflow passed; all 30 jobs completed successfully.
+- [x] Browser concurrency equivalence workflow passed. Checkpoint recovery validation and the focused retired content-bundle listener-race regression passed.
+- [x] The focused regressions workflow and Master-Toggle Registration Diagnostics were skipped by their selectors; they are not counted as passed.
+- [x] The deeper browser-concurrency stages and complete-inventory screening were skipped by selector; they are not counted as executed or passed.
+- [x] All added executable-source, metaprogramming/callback, computed-property, runtime-flow, and cross-module focused AST tests passed. The executable-source test output reported 0 parse failures.
+- [x] No extension production code changed, no manifest/package version bump occurred, and no release was created.
+
+## Guardrails and disposition
 
 - Audit tooling/tests only unless a separately demonstrated production defect requires a production change.
-- No manifest/package version bump and no release.
+- No version bump or release.
 - No automatic dead-code deletion and no unsupported unused-code claims.
-- Keep the PR draft while checklist items remain; do not merge until the cumulative audit is complete.
+- PR #1106 remains draft and unmerged for user review; completion of this checklist does not authorize merging.
