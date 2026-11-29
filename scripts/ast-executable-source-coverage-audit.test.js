@@ -1140,6 +1140,40 @@ test('follows importScripts invoked through unshadowed global-object paths and a
   }
 });
 
+test('retains explicit uncertainty for imported loader aliases through re-export barrels', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'main.js', type: 'module' }
+    }));
+    f.write('extension/main.js', [
+      "import { loadScripts as runScripts } from './barrel.js';",
+      "import * as loaderModule from './barrel.js';",
+      "runScripts('named-import-target.js');",
+      "loaderModule.loadScripts('namespace-import-target.js');"
+    ].join('\n'));
+    f.write('extension/barrel.js', "export { loadScripts } from './loader.js';");
+    f.write('extension/loader.js', 'export const loadScripts = globalThis.importScripts;');
+    f.write('extension/named-import-target.js', 'self.loaded = true;');
+    f.write('extension/namespace-import-target.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const findings = result.dynamicSites.filter(item =>
+      item.file === 'extension/main.js' && item.api === 'runtime-loader-import-alias');
+    assert.ok(findings.some(item => item.expression === 'runScripts' &&
+      item.certainty === 'cross-module-loader-identity-unresolved'), JSON.stringify(findings));
+    assert.ok(findings.some(item => item.expression === 'loaderModule.loadScripts' &&
+      item.certainty === 'cross-module-loader-identity-unresolved'), JSON.stringify(findings));
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/named-import-target.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/namespace-import-target.js').classification, 'unaccounted-for');
+  } finally {
+    f.cleanup();
+  }
+});
+
+
 test('traces bound global-object importScripts aliases with a proven global receiver', () => {
   const f = fixture();
   try {
