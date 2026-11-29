@@ -372,6 +372,47 @@ test('follows literal and immutable string-alias dynamic imports while retaining
   } finally { f.cleanup(); }
 });
 
+test('traces dynamic imports from directly exported and imported string constants while retaining re-export uncertainty', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/specifiers.js', [
+      "const exportedSpecifier = './cross-module-export.js';",
+      "const aliasedSpecifier = './cross-module-alias.js';",
+      'export { exportedSpecifier, aliasedSpecifier as renamedSpecifier };'
+    ].join('\\n'));
+    f.write('extension/barrel.js', [
+      "export { exportedSpecifier as relayedSpecifier } from './specifiers.js';"
+    ].join('\\n'));
+    f.write('extension/background.js', [
+      "import { exportedSpecifier as importedSpecifier, renamedSpecifier } from './specifiers.js';",
+      'import(importedSpecifier);',
+      'import(renamedSpecifier);',
+      "import { relayedSpecifier } from './barrel.js';",
+      'import(relayedSpecifier);'
+    ].join('\\n'));
+    for (const name of ['cross-module-export.js', 'cross-module-alias.js', 'cross-module-reexport.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['cross-module-export.js', 'cross-module-alias.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+      assert.ok(byFile.get('extension/' + name).roots.some(root => root.kind === 'static-dynamic-import'), name);
+    }
+    assert.equal(byFile.get('extension/cross-module-reexport.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item => item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target' && item.target === null),
+    JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('discovers runtime registered scripts, executeScript files, and Worker targets', () => {
   const f = fixture();
   try {
