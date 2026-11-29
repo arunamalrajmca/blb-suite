@@ -451,6 +451,13 @@ function discover(root) {
           const api = expressionPath(node.init);
           if (supportedLoaderApis.has(api) && isUnshadowedGlobalLoaderApi(api)) loaderAliases.set(node.id.name, normalizeLoaderApi(api));
         }
+        if (node.init?.type === 'ArrayExpression') {
+          literalArrayNodes.set(node.id.name, node.init);
+          const values = staticArray(node.init);
+          if (values) literalArrays.set(node.id.name, values);
+        }
+        if (node.init?.type === 'ObjectExpression') literalObjects.set(node.id.name, node.init);
+      }
         if (node.id?.type === 'ObjectPattern' && node.init?.type === 'Identifier') {
           const sourceRoot = globalObjectAliases.get(node.init.name) || node.init.name;
           if (['globalThis', 'window', 'self'].includes(sourceRoot) && !declarationCounts.has(sourceRoot)) {
@@ -466,13 +473,6 @@ function discover(root) {
             }
           }
         }
-        if (node.init?.type === 'ArrayExpression') {
-          literalArrayNodes.set(node.id.name, node.init);
-          const values = staticArray(node.init);
-          if (values) literalArrays.set(node.id.name, values);
-        }
-        if (node.init?.type === 'ObjectExpression') literalObjects.set(node.id.name, node.init);
-      }
       if (node.type === 'VariableDeclarator' && node.id.type === 'ArrayPattern') {
         const values = staticArray(node.init);
         if (values) {
