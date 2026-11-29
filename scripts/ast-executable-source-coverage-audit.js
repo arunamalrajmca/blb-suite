@@ -925,7 +925,11 @@ function discover(root) {
       literalStringBindings.delete(name);
       workerUrlAliases.delete(name);
     }
-    const literalStringValue = (node, depth = 0) => {
+    const literalStringValue = node => {
+      const direct = literal(node);
+      return direct !== null ? direct : node?.type === 'Identifier' ? literalStringBindings.get(node.name) ?? null : null;
+    };
+    const dynamicImportSpecifierValue = (node, depth = 0) => {
       if (!node || depth > 8) return null;
       const direct = literal(node);
       if (direct !== null) return direct;
@@ -934,8 +938,8 @@ function discover(root) {
           ? literalStringBindings.get(node.name) ?? null : null;
       }
       if (node.type === 'BinaryExpression' && node.operator === '+') {
-        const left = literalStringValue(node.left, depth + 1);
-        const right = literalStringValue(node.right, depth + 1);
+        const left = dynamicImportSpecifierValue(node.left, depth + 1);
+        const right = dynamicImportSpecifierValue(node.right, depth + 1);
         return left !== null && right !== null ? left + right : null;
       }
       if (node.type === 'TemplateLiteral') {
@@ -943,7 +947,7 @@ function discover(root) {
         for (let index = 0; index < node.quasis.length; index += 1) {
           value += node.quasis[index].value.cooked ?? '';
           if (index < node.expressions.length) {
-            const expression = literalStringValue(node.expressions[index], depth + 1);
+            const expression = dynamicImportSpecifierValue(node.expressions[index], depth + 1);
             if (expression === null) return null;
             value += expression;
           }
@@ -951,8 +955,8 @@ function discover(root) {
         return value;
       }
       if (node.type === 'ConditionalExpression') {
-        const consequent = literalStringValue(node.consequent, depth + 1);
-        const alternate = literalStringValue(node.alternate, depth + 1);
+        const consequent = dynamicImportSpecifierValue(node.consequent, depth + 1);
+        const alternate = dynamicImportSpecifierValue(node.alternate, depth + 1);
         return consequent !== null && consequent === alternate ? consequent : null;
       }
       return null;
@@ -1361,7 +1365,7 @@ function discover(root) {
       if (node.type === 'ImportExpression') {
         // Reuse the bounded immutable-string provenance already collected for
         // loader URLs. A later unknown assignment removes the binding proof.
-        const request = literalStringValue(node.source);
+        const request = dynamicImportSpecifierValue(node.source);
         const urlInfo = node.source?.type === 'Identifier' && declarationCounts.get(node.source.name) === 1
           ? workerUrlAliases.get(node.source.name) : null;
         if (urlInfo) {
