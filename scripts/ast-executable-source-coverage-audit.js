@@ -664,10 +664,21 @@ function discover(root) {
     const loaderAliasEvents = [], loaderAliasCalls = [], loaderAliasesAtCall = new Map();
     const invalidatedLoaderAliases = new Set(), everLoaderAliases = new Set();
     const loaderParentByNode = new WeakMap();
+    const hasUnmodeledAliasControlFlow = node => {
+      let current = loaderParentByNode.get(node);
+      while (current) {
+        if (['IfStatement', 'ConditionalExpression', 'SwitchCase', 'TryStatement',
+          'LogicalExpression', 'ForStatement', 'ForInStatement', 'ForOfStatement',
+          'WhileStatement', 'DoWhileStatement', 'FunctionDeclaration',
+          'FunctionExpression', 'ArrowFunctionExpression'].includes(current.type)) return true;
+        current = loaderParentByNode.get(current);
+      }
+      return false;
+    };
     visit(ast, (node, parent) => {
       loaderParentByNode.set(node, parent);
       if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
-        loaderAliasEvents.push({ position: node.end, name: node.id.name, expression: node.init, order: loaderAliasEvents.length });
+        loaderAliasEvents.push({ position: node.end, name: node.id.name, expression: node.init, forceUnknown: hasUnmodeledAliasControlFlow(node), order: loaderAliasEvents.length });
       } else if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
           node.init?.type === 'Identifier') {
         const sourceRoot = globalObjectAliases.get(node.init.name) || node.init.name;
@@ -684,7 +695,7 @@ function discover(root) {
           }
         }
       } else if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
-        loaderAliasEvents.push({ position: node.end, name: node.left.name, expression: node.right, order: loaderAliasEvents.length });
+        loaderAliasEvents.push({ position: node.end, name: node.left.name, expression: node.right, forceUnknown: hasUnmodeledAliasControlFlow(node), order: loaderAliasEvents.length });
       }
       if (node.type === 'CallExpression' &&
           (node.callee?.type === 'Identifier' ||
@@ -715,7 +726,7 @@ function discover(root) {
       while (loaderEventIndex < loaderAliasEvents.length &&
           loaderAliasEvents[loaderEventIndex].position <= call.start) {
         const event = loaderAliasEvents[loaderEventIndex++];
-        const api = event.api || loaderApiForExpression(event.expression);
+        const api = event.forceUnknown ? null : event.api || loaderApiForExpression(event.expression);
         if (api) {
           activeLoaderAliases.set(event.name, api);
           everLoaderAliases.add(event.name);
