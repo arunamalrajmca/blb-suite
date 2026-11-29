@@ -692,11 +692,14 @@ function discover(root) {
           certainty: isBlob ? 'object-url-for-inline-blob-source' : 'object-url-source-provenance-uncertain'
         });
       }
+      const reflectiveForwarderMethod = node.callee?.type === 'MemberExpression'
+        ? node.callee.property?.type === 'Identifier' ? node.callee.property.name
+          : literalStringValue(node.callee.property) : null;
       const reflectConstructForwarderMethod = node.type === 'CallExpression' &&
-        node.callee.type === 'MemberExpression' && ['call', 'apply'].includes(staticMemberProperty(node.callee)) &&
+        node.callee.type === 'MemberExpression' && ['call', 'apply'].includes(reflectiveForwarderMethod) &&
         ((node.callee.object.type === 'MemberExpression' && expressionPath(node.callee.object) === 'Reflect.construct') ||
           (node.callee.object.type === 'Identifier' && reflectConstructAliases.has(node.callee.object.name) &&
-            declarationCounts.get(node.callee.object.name) === 1)) ? staticMemberProperty(node.callee) : null;
+            declarationCounts.get(node.callee.object.name) === 1)) ? reflectiveForwarderMethod : null;
       const reflectConstructArguments = reflectConstructForwarderMethod === 'call' ? node.arguments.slice(1) :
         reflectConstructForwarderMethod === 'apply' && node.arguments[1]?.type === 'ArrayExpression'
           ? node.arguments[1].elements : node.arguments;
@@ -722,10 +725,10 @@ function discover(root) {
         }
       }
       const reflectApplyForwarderMethod = node.type === 'CallExpression' &&
-        node.callee.type === 'MemberExpression' && ['call', 'apply'].includes(staticMemberProperty(node.callee)) &&
+        node.callee.type === 'MemberExpression' && ['call', 'apply'].includes(reflectiveForwarderMethod) &&
         ((node.callee.object.type === 'MemberExpression' && expressionPath(node.callee.object) === 'Reflect.apply') ||
           (node.callee.object.type === 'Identifier' && reflectApplyAliases.has(node.callee.object.name) &&
-            declarationCounts.get(node.callee.object.name) === 1)) ? staticMemberProperty(node.callee) : null;
+            declarationCounts.get(node.callee.object.name) === 1)) ? reflectiveForwarderMethod : null;
       const reflectApplyArguments = reflectApplyForwarderMethod === 'call' ? node.arguments.slice(1) :
         reflectApplyForwarderMethod === 'apply' && node.arguments[1]?.type === 'ArrayExpression'
           ? node.arguments[1].elements : node.arguments;
