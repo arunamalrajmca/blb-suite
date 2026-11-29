@@ -685,7 +685,7 @@ test('keeps imported-object destructuring assignments uncertain when property ow
 test('pairs statically exported nested object rest destructuring with imported receiver ownership', () => {
   const result = run({
     'lib/registry.js': [
-      'export const registry = { service: { open() {}, close() {}, ignored: 0 } };'
+      'export const registry = { service: { open() {}, close() {} } };'
     ].join('\n'),
     'main.js': [
       "import { registry } from './lib/registry.js';",
