@@ -298,16 +298,66 @@ test('follows statically named ES module imports from an HTML entry point', () =
 });
 
 
-test('follows static dynamic imports and reports nonliteral imports as uncertainty', () => {
+test('follows literal and immutable string-alias dynamic imports while retaining reassigned targets as uncertain', () => {
   const f = fixture();
   try {
     f.write('extension/manifest.json', JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }));
-    f.write('extension/background.js', "import('./lazy.js'); import(getModuleName());");
-    f.write('extension/lazy.js', 'self.lazyLoaded = true;');
+    f.write('extension/background.js', [
+      "const lazySpecifier = './lazy.js';",
+      "const copiedSpecifier = lazySpecifier;",
+      "const moduleUrl = new URL('./url-lazy.js', import.meta.url);",
+      "const runtimeBase = chrome.runtime.getURL('/');",
+      "const runtimeModuleUrl = new URL('runtime-lazy.js', runtimeBase);",
+      "import('./direct.js');",
+      "import(lazySpecifier);",
+      "import(copiedSpecifier);",
+      "import(moduleUrl);",
+      "import(runtimeModuleUrl);",
+      "import('./shadowed-url-loader.js');",
+      "let destructuredSpecifier = './stale-destructured.js';",
+      "[destructuredSpecifier] = getSpecifiers();",
+      "import(destructuredSpecifier);",
+      "let loopSpecifier = './stale-loop.js';",
+      "for (loopSpecifier of getSpecifiers()) {}",
+      "import(loopSpecifier);",
+      "let updatedSpecifier = './stale-updated.js';",
+      "updatedSpecifier++;",
+      "import(updatedSpecifier);",
+      "let destructuredUrl = new URL('./stale-url.js', import.meta.url);",
+      "[destructuredUrl] = getUrls();",
+      "import(destructuredUrl);",
+      "const shadowableUrl = new URL('./shadowed-binding.js', import.meta.url);",
+      "function loadShadowedBinding(shadowableUrl) { import(shadowableUrl); }",
+
+      "let reassignedSpecifier = './stale.js';",
+      "reassignedSpecifier = getModuleName();",
+      "import(reassignedSpecifier);",
+      "import(getModuleName());"
+    ].join('\n'));
+    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+    f.write('extension/shadowed-url-loader.js', [
+      "function loadWithShadowedUrl(URL) {",
+      "  const shadowedUrl = new URL('./shadowed-url.js', import.meta.url);",
+      "  import(shadowedUrl);",
+      "}"
+    ].join('\n'));
     const result = discover(f.root);
-    const lazy = result.entries.find(item => item.file === 'extension/lazy.js');
-    assert.equal(lazy.classification, 'statically-rooted-or-imported');
-    assert.ok(result.dynamicSites.some(item => item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target'));
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported');
+      assert.ok(byFile.get('extension/' + name).roots.some(root =>
+        ['static-dynamic-import', 'static-dynamic-import-url'].includes(root.kind)));
+    }
+    assert.equal(byFile.get('extension/stale.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/shadowed-url.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/shadowed-binding.js').classification, 'unaccounted-for');
+    for (const name of ['stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for');
+    }
+    assert.equal(result.dynamicSites.filter(item =>
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 8);
   } finally { f.cleanup(); }
 });
 

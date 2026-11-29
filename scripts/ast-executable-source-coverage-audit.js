@@ -438,7 +438,7 @@ function discover(root) {
             ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(loaderAliases.get(node.init.callee.name))));
         if (runtimeUrlCall || node.init?.type === 'Identifier' && runtimeUrlBaseAliases.has(node.init.name)) runtimeUrlBaseAliases.add(node.id.name);
         else runtimeUrlBaseAliases.delete(node.id.name);
-        if (node.init?.type === 'NewExpression' && node.init.callee.type === 'Identifier' && node.init.callee.name === 'URL') {
+        if (node.init?.type === 'NewExpression' && node.init.callee.type === 'Identifier' && node.init.callee.name === 'URL' && !declarationCounts.has('URL')) {
           const requestValue = literal(node.init.arguments[0]) ??
             (node.init.arguments[0]?.type === 'Identifier' ? stringAliases.get(node.init.arguments[0].name) ?? null : null);
           const baseValue = node.init.arguments[1];
@@ -580,7 +580,7 @@ function discover(root) {
             ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(loaderAliases.get(node.right.callee.name))));
         if (runtimeUrlCall || node.right.type === 'Identifier' && runtimeUrlBaseAliases.has(node.right.name)) runtimeUrlBaseAliases.add(node.left.name);
         else runtimeUrlBaseAliases.delete(node.left.name);
-        if (node.right.type === 'NewExpression' && node.right.callee.type === 'Identifier' && node.right.callee.name === 'URL') {
+        if (node.right.type === 'NewExpression' && node.right.callee.type === 'Identifier' && node.right.callee.name === 'URL' && !declarationCounts.has('URL')) {
           const requestValue = literal(node.right.arguments[0]) ??
             (node.right.arguments[0]?.type === 'Identifier' ? stringAliases.get(node.right.arguments[0].name) ?? null : null);
           const baseValue = node.right.arguments[1];
@@ -895,6 +895,35 @@ function discover(root) {
         }
       });
       if (!changed) break;
+    }
+    const collectDynamicImportAliasPatternNames = (pattern, names) => {
+      if (!pattern) return;
+      if (pattern.type === 'Identifier') names.add(pattern.name);
+      else if (pattern.type === 'RestElement') collectDynamicImportAliasPatternNames(pattern.argument, names);
+      else if (pattern.type === 'AssignmentPattern') collectDynamicImportAliasPatternNames(pattern.left, names);
+      else if (pattern.type === 'ArrayPattern') pattern.elements.forEach(item => collectDynamicImportAliasPatternNames(item, names));
+      else if (pattern.type === 'ObjectPattern') pattern.properties.forEach(item =>
+        collectDynamicImportAliasPatternNames(item.type === 'RestElement' ? item.argument : item.value, names));
+    };
+    // Complex writes are not part of the simple alias propagation above.
+    // Invalidate both string and URL aliases rather than retaining stale roots.
+    const invalidatedImportAliasNames = new Set();
+    visit(ast, node => {
+      if (node.type === 'AssignmentExpression' &&
+          !['Identifier', 'MemberExpression'].includes(node.left?.type)) {
+        collectDynamicImportAliasPatternNames(node.left, invalidatedImportAliasNames);
+      }
+      if ((node.type === 'ForInStatement' || node.type === 'ForOfStatement') &&
+          node.left?.type !== 'VariableDeclaration') {
+        collectDynamicImportAliasPatternNames(node.left, invalidatedImportAliasNames);
+      }
+      if (node.type === 'UpdateExpression') {
+        collectDynamicImportAliasPatternNames(node.argument, invalidatedImportAliasNames);
+      }
+    });
+    for (const name of invalidatedImportAliasNames) {
+      literalStringBindings.delete(name);
+      workerUrlAliases.delete(name);
     }
     const literalStringValue = node => {
       const direct = literal(node);
@@ -1302,8 +1331,16 @@ function discover(root) {
           certainty: 'bound-loader-target-uncertain' });
       }
       if (node.type === 'ImportExpression') {
-        const request = literal(node.source);
-        if (request !== null && (request.startsWith('.') || request.startsWith('/'))) {
+        // Reuse the bounded immutable-string provenance already collected for
+        // loader URLs. A later unknown assignment removes the binding proof.
+        const request = literalStringValue(node.source);
+        const urlInfo = node.source?.type === 'Identifier' && declarationCounts.get(node.source.name) === 1
+          ? workerUrlAliases.get(node.source.name) : null;
+        if (urlInfo) {
+          const target = addRequest(urlInfo.request, urlInfo.baseDirectory,
+            normalize(root, file), 'static-dynamic-import-url');
+          if (target && !visited.has(target)) queue.push(target);
+        } else if (request !== null && (request.startsWith('.') || request.startsWith('/'))) {
           const target = addRequest(request, path.dirname(file), normalize(root, file), 'static-dynamic-import');
           if (target && !visited.has(target)) queue.push(target);
         } else dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'dynamic-import', target: request, certainty: request === null ? 'dynamic-module-target' : 'external-or-import-map' });
