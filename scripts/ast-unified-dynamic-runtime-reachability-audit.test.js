@@ -3794,3 +3794,29 @@ test('keeps callback ownership uncertain when a supplied invoker returns a regis
     item.kind === 'unresolved-external-callback-owner' &&
     item.registrationApi.includes('eventBus.on')), JSON.stringify(result.uncertainty));
 });
+
+
+test('keeps callbacks returned through opaque custom-thenable factories unresolved at registration', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function getForwardedHandler(thenable, callback) {',
+      '  return thenable.then(callback);',
+      '}',
+      'function register(thenable, callback) {',
+      '  chrome.runtime.onMessage.addListener(getForwardedHandler(thenable, callback));',
+      '}',
+      'function work(message) { return message; }',
+      'register(opaqueThenable, work);'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registration = result.dynamicSites.find(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener');
+  assert.ok(registration, JSON.stringify(result.dynamicSites));
+  assert.notEqual(registration.certainty, 'resolved-factory-return', JSON.stringify(registration));
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.registrationApi === 'chrome.runtime.onMessage.addListener'), JSON.stringify(result.uncertainty));
+});
