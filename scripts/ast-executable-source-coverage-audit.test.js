@@ -1256,13 +1256,19 @@ test('retains uncertainty for loader aliases assigned through conditional branch
     f.write('extension/background.js', [
       'let loader = globalThis.importScripts;',
       'if (shouldUseCustomLoader) loader = customLoader;',
-      "loader('conditional-branch-target.js');"
+      "loader('conditional-branch-target.js');",
+      'let branchOnlyLoader;',
+      'if (shouldUseNativeLoader) branchOnlyLoader = globalThis.importScripts;',
+      "branchOnlyLoader('branch-only-target.js');"
     ].join('\n'));
     f.write('extension/conditional-branch-target.js', 'self.loaded = true;');
+    f.write('extension/branch-only-target.js', 'self.loaded = true;');
 
     const result = discover(f.root);
-    const entry = result.entries.find(item => item.file === 'extension/conditional-branch-target.js');
-    assert.equal(entry.classification, 'unaccounted-for');
+    for (const name of ['conditional-branch-target.js', 'branch-only-target.js']) {
+      const entry = result.entries.find(item => item.file === 'extension/' + name);
+      assert.equal(entry.classification, 'unaccounted-for', name);
+    }
     assert.ok(result.dynamicSites.some(item => item.api === 'runtime-loader-alias' &&
       item.expression === 'loader' && item.certainty === 'reassigned-loader-alias-target'),
       JSON.stringify(result.dynamicSites));
