@@ -660,3 +660,23 @@ test('invalidates destructured object-rest receiver ownership after an unknown e
   assert.equal(result.observations[0].receiverEscaped, true);
   assert.equal(result.observations[0].candidateCount, 0);
 });
+
+
+test('keeps imported-object destructuring assignments uncertain when property ownership is not paired', () => {
+  const result = run({
+    'lib/registry.js': [
+      'export const registry = { service: { open() {}, close() {} } };'
+    ].join('\n'),
+    'main.js': [
+      "import { registry } from './lib/registry.js';",
+      'let service;',
+      '({ service } = registry);',
+      'service[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-or-key-unknown');
+  assert.equal(result.observations[0].candidateCount, 0,
+    'imported property-value ownership must not be guessed');
+});
