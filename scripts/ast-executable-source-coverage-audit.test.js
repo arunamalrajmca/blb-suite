@@ -817,3 +817,29 @@ test('censuses inline bound Reflect constructor and apply source calls', () => {
     f.cleanup();
   }
 });
+
+
+test('tracks bound createObjectURL aliases and inline bound worker source calls', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const boundURL = URL.createObjectURL.bind(URL);",
+      "const sourceURL = boundURL(new Blob(['bound alias source']));",
+      'new Worker(sourceURL);',
+      "const inlineURL = URL.createObjectURL.bind(URL)(new Blob(['inline bound source']));",
+      'new Worker(inlineURL);',
+      "new Worker(URL.createObjectURL.bind(URL)(new Blob(['nested inline bound source'])));"
+    ].join('\n'));
+    const result = discover(f.root);
+    assert.equal(result.dynamicSites.filter(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-for-inline-blob-source').length, 3, JSON.stringify(result.dynamicSites));
+    assert.equal(result.dynamicSites.filter(item => item.api === 'Worker' &&
+      item.certainty === 'worker-source-from-blob-object-url').length, 3, JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
