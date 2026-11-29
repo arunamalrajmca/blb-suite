@@ -2178,6 +2178,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (objectMethod) objectMethodBindings.set(target, objectMethod);
           if (api === 'Proxy.revocable' || api.endsWith('.Proxy.revocable')) proxyRevocableBindings.add(target);
         }
+        if (target && node.init.type === 'CallExpression' &&
+            node.init.callee?.type === 'MemberExpression' &&
+            staticMemberProperty(node.init.callee) === 'bind') {
+          const boundTarget = node.init.callee.object;
+          if (boundTarget?.type === 'MemberExpression') {
+            const root = boundTarget.object;
+            const isReflectNamespace = root?.type === 'Identifier' &&
+              ((root.name === 'Reflect' && !bindings.get(root)) ||
+                reflectNamespaceBindings.has(bindings.get(root)));
+            const method = staticMemberProperty(boundTarget);
+            if (isReflectNamespace && method) reflectMethodBindings.set(target, method);
+          } else if (boundTarget?.type === 'Identifier') {
+            const source = bindings.get(boundTarget);
+            if (source && reflectMethodBindings.has(source)) {
+              reflectMethodBindings.set(target, reflectMethodBindings.get(source));
+            }
+          }
+        }
         if (node.id.type === 'ObjectPattern') {
           const namespace = runtimeMetaPath(node.init);
           if (['Reflect', 'globalThis.Reflect', 'window.Reflect', 'self.Reflect'].includes(namespace) ||
