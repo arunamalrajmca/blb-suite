@@ -1109,7 +1109,7 @@ test('follows importScripts invoked through unshadowed global-object paths and a
       "window.importScripts('window.js');",
       'const loadScripts = globalThis.importScripts;',
       "loadScripts('aliased.js');"
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['global-this.js', 'self.js', 'window.js', 'aliased.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
@@ -1138,7 +1138,7 @@ test('does not treat shadowed global-object importScripts paths as extension loa
     f.write('extension/background.js', [
       'const self = { importScripts() {} };',
       "self.importScripts('not-a-root.js');"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/not-a-root.js', 'self.notRoot = true;');
 
     const result = discover(f.root);
