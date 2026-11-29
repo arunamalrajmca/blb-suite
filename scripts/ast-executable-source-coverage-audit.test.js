@@ -1137,9 +1137,12 @@ test('does not treat shadowed global-object importScripts paths as extension loa
     }));
     f.write('extension/background.js', [
       'const self = { importScripts() {} };',
-      "self.importScripts('not-a-root.js');"
+      "self.importScripts('not-a-root.js');",
+      'const loadScripts = self.importScripts;',
+      "loadScripts('also-not-a-root.js');"
     ].join('\n'));
     f.write('extension/not-a-root.js', 'self.notRoot = true;');
+    f.write('extension/also-not-a-root.js', 'self.alsoNotRoot = true;');
 
     const result = discover(f.root);
     const entry = result.entries.find(item => item.file === 'extension/not-a-root.js');
