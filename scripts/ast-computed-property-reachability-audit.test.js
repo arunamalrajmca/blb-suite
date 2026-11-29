@@ -523,7 +523,7 @@ test('tracks Reflect.get values used directly as call and construct targets', ()
     ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.length, 3, JSON.stringify(result.observations));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
   assert.deepEqual(result.observations.map(item => item.role), [
     'reflective-call-result', 'reflective-construct-result'
   ]);
@@ -729,7 +729,7 @@ test('traces inline bound Reflect.get and Reflect.apply computed targets', () =>
     ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  assert.equal(result.observations.length, 3, JSON.stringify(result.observations));
   const read = result.observations.find(item => item.role === 'reflective-read');
   const call = result.observations.find(item => item.role === 'reflective-call-target');
   assert.deepEqual(read.candidateProperties, ['close', 'open']);
