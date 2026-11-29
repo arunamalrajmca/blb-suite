@@ -1094,3 +1094,57 @@ test('keeps bound importScripts aliases and their targets visible in the source 
     f.cleanup();
   }
 });
+
+
+test('follows importScripts invoked through unshadowed global-object paths and aliases', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "globalThis.importScripts('global-this.js');",
+      "self.importScripts('self.js');",
+      "window.importScripts('window.js');",
+      'const loadScripts = globalThis.importScripts;',
+      "loadScripts('aliased.js');"
+    ].join('\\n'));
+    for (const name of ['global-this.js', 'self.js', 'window.js', 'aliased.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['global-this.js', 'self.js', 'window.js', 'aliased.js']) {
+      const entry = byFile.get('extension/' + name);
+      assert.equal(entry.classification, 'statically-rooted-or-imported', name);
+      assert.ok(entry.roots.some(root => root.kind === 'static-importScripts'), name);
+    }
+    assert.equal(result.dynamicSites.some(item => item.api === 'importScripts' &&
+      item.certainty === 'dynamic-script-target'), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('does not treat shadowed global-object importScripts paths as extension loaders', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const self = { importScripts() {} };',
+      "self.importScripts('not-a-root.js');"
+    ].join('\\n'));
+    f.write('extension/not-a-root.js', 'self.notRoot = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item => item.file === 'extension/not-a-root.js');
+    assert.equal(entry.classification, 'unaccounted-for');
+  } finally {
+    f.cleanup();
+  }
+});
