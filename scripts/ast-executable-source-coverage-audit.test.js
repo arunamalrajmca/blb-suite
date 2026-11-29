@@ -869,3 +869,44 @@ test('retains uncertain Blob provenance when an indirect source factory feeds ob
     f.cleanup();
   }
 });
+
+
+test('reconciles injected script, service-worker, and worklet entrypoint boundaries', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const script = document.createElement('script');",
+      "script.src = './injected-root.js';",
+      "document.documentElement.appendChild(script);",
+      "const secondScript = document.createElement('script');",
+      "secondScript.setAttribute('src', './set-attribute-root.js');",
+      "document.documentElement.appendChild(secondScript);",
+      "const moduleUrl = new URL('./worklet-root.js', import.meta.url);",
+      "audioContext.audioWorklet.addModule(moduleUrl);",
+      "const registerWorker = navigator.serviceWorker.register;",
+      "registerWorker('./page-service-worker.js');"
+    ].join('\n'));
+    for (const name of ['injected-root.js', 'set-attribute-root.js', 'worklet-root.js']) {
+      f.write('extension/' + name, 'self.entrypointLoaded = true;');
+    }
+    f.write('extension/page-service-worker.js', 'self.serviceWorkerRoot = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['injected-root.js', 'set-attribute-root.js', 'worklet-root.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported', name);
+    }
+    assert.ok(result.dynamicSites.some(item =>
+      item.api === 'serviceWorker.register' &&
+      item.certainty === 'runtime-document-base-or-dynamic-target'));
+    assert.equal(byFile.get('extension/page-service-worker.js').classification, 'unaccounted-for',
+      'document-relative service-worker registration must not be assigned an extension root');
+    assert.equal(result.summary.unaccountedFor, 1);
+  } finally {
+    f.cleanup();
+  }
+});
