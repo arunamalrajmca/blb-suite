@@ -734,3 +734,29 @@ test('follows escaped and aliased worker URL values only with explicit extension
     f.cleanup();
   }
 });
+
+
+test('tracks bound eval and Function source aliases through copied bindings and invocation', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const boundEval = eval.bind(null);",
+      "const evalAlias = boundEval;",
+      "evalAlias('self.boundEvalSource = true');",
+      "const boundFunction = Function.bind(null, 'return true');",
+      "boundFunction();"
+    ].join('\n'));
+    const result = discover(f.root);
+    const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
+    assert.ok(sites.some(item => item.api === 'eval-source-execution' &&
+      item.certainty === 'possible-aliased-runtime-generated-source'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'function-constructor-source' &&
+      item.certainty === 'aliased-runtime-generated-source'), JSON.stringify(sites));
+  } finally {
+    f.cleanup();
+  }
+});
