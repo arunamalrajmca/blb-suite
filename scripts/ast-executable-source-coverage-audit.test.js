@@ -313,6 +313,18 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(copiedSpecifier);",
       "import(moduleUrl);",
       "import(runtimeModuleUrl);",
+      "let destructuredSpecifier = './stale-destructured.js';",
+      "[destructuredSpecifier] = getSpecifiers();",
+      "import(destructuredSpecifier);",
+      "let loopSpecifier = './stale-loop.js';",
+      "for (loopSpecifier of getSpecifiers()) {}",
+      "import(loopSpecifier);",
+      "let updatedSpecifier = './stale-updated.js';",
+      "updatedSpecifier++;",
+      "import(updatedSpecifier);",
+      "let destructuredUrl = new URL('./stale-url.js', import.meta.url);",
+      "[destructuredUrl] = getUrls();",
+      "import(destructuredUrl);",
       "function loadWithShadowedUrl(URL) {",
       "  const shadowedUrl = new URL('./shadowed-url.js', import.meta.url);",
       "  import(shadowedUrl);",
@@ -322,7 +334,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(reassignedSpecifier);",
       "import(getModuleName());"
     ].join('\n'));
-    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'stale.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
     const result = discover(f.root);
@@ -334,8 +346,11 @@ test('follows literal and immutable string-alias dynamic imports while retaining
     }
     assert.equal(byFile.get('extension/stale.js').classification, 'unaccounted-for');
     assert.equal(byFile.get('extension/shadowed-url.js').classification, 'unaccounted-for');
+    for (const name of ['stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for');
+    }
     assert.equal(result.dynamicSites.filter(item =>
-      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 3);
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 7);
   } finally { f.cleanup(); }
 });
 
