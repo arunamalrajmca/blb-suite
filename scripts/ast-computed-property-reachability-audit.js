@@ -113,6 +113,96 @@ function valuesOf(node, env, bindings, depth = 0) {
   }
   return null;
 }
+function bindDestructuredPattern(pattern, source, context, depth = 0) {
+  if (!pattern || depth > 8) return;
+  const { env, bindings, invalidatedBindings, owners, aliases, arrays, storageMaps } = context;
+  if (pattern.type === 'AssignmentPattern') {
+    bindDestructuredPattern(pattern.left, source || pattern.right, context, depth + 1);
+    return;
+  }
+  if (pattern.type === 'Identifier') {
+    const key = bindings.get(pattern);
+    if (!key) return;
+    if (!source || source.type === 'RestElement') {
+      invalidatedBindings.add(key); env.delete(key); aliases.delete(key); owners.delete(key); arrays.delete(key); storageMaps.delete(key);
+      return;
+    }
+    const values = valuesOf(source, env, bindings);
+    if (values) unionInto(env, key, values);
+    else env.delete(key);
+    if (source.type === 'Identifier') {
+      const sourceKey = bindings.get(source);
+      if (sourceKey) {
+        aliases.set(key, sourceKey);
+        if (arrays.has(sourceKey)) arrays.add(key);
+        if (storageMaps.has(sourceKey)) storageMaps.set(key, storageMaps.get(sourceKey));
+      }
+    } else if (source.type === 'ObjectExpression') {
+      const props = new Set();
+      for (const property of source.properties) {
+        if (property.type === 'SpreadElement') continue;
+        const names = property.computed ? valuesOf(property.key, env, bindings)
+          : new Set([String(property.key.name ?? property.key.value)]);
+        if (names) for (const name of names) props.add(name);
+      }
+      owners.set(key, props);
+    } else if (source.type === 'ArrayExpression') arrays.add(key);
+    return;
+  }
+  if (pattern.type === 'ObjectPattern') {
+    if (source?.type !== 'ObjectExpression') {
+      for (const property of pattern.properties || []) {
+        if (property.type === 'RestElement') bindDestructuredPattern(property.argument, null, context, depth + 1);
+        else bindDestructuredPattern(property.value, null, context, depth + 1);
+      }
+      return;
+    }
+    const used = new Set();
+    for (const property of pattern.properties || []) {
+      if (property.type === 'RestElement') {
+        const restProps = new Set();
+        for (const sourceProperty of source.properties) {
+          if (sourceProperty.type === 'SpreadElement') continue;
+          const names = sourceProperty.computed ? valuesOf(sourceProperty.key, env, bindings)
+            : new Set([String(sourceProperty.key.name ?? sourceProperty.key.value)]);
+          if (names && ![...names].some(name => used.has(name))) for (const name of names) restProps.add(name);
+        }
+        const target = property.argument;
+        if (target.type === 'Identifier') {
+          const key = bindings.get(target);
+          if (key) { owners.set(key, restProps); invalidatedBindings.delete(key); }
+        } else bindDestructuredPattern(target, null, context, depth + 1);
+        continue;
+      }
+      const names = property.computed ? valuesOf(property.key, env, bindings)
+        : new Set([String(property.key.name ?? property.key.value)]);
+      const name = names && names.size === 1 ? [...names][0] : null;
+      if (name !== null) used.add(name);
+      const sourceProperty = name === null ? null : source.properties.find(item => item.type !== 'SpreadElement' &&
+        (item.computed ? valuesOf(item.key, env, bindings)?.has(name) :
+          String(item.key.name ?? item.key.value) === name));
+      bindDestructuredPattern(property.value, sourceProperty?.value || null, context, depth + 1);
+    }
+    return;
+  }
+  if (pattern.type === 'ArrayPattern') {
+    if (source?.type !== 'ArrayExpression') {
+      for (const element of pattern.elements || []) if (element) bindDestructuredPattern(element, null, context, depth + 1);
+      return;
+    }
+    for (let index = 0; index < (pattern.elements || []).length; index++) {
+      const element = pattern.elements[index];
+      if (!element) continue;
+      if (element.type === 'RestElement') {
+        const target = element.argument;
+        if (target.type === 'Identifier') {
+          const key = bindings.get(target);
+          if (key) { invalidatedBindings.add(key); env.delete(key); aliases.delete(key); owners.delete(key); arrays.delete(key); }
+        } else bindDestructuredPattern(target, null, context, depth + 1);
+      } else bindDestructuredPattern(element, source.elements[index] || null, context, depth + 1);
+    }
+  }
+}
 function unwrap(node) {
   while (node && ['AwaitExpression','ChainExpression','ParenthesizedExpression'].includes(node.type)) node = node.argument || node.expression;
   return node;
@@ -276,6 +366,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
             owners.set(key, props);
           }
         }
+      }
+      if (node.type === 'VariableDeclarator' && node.id.type !== 'Identifier' && node.init) {
+        bindDestructuredPattern(node.id, node.init, {
+          env, bindings, invalidatedBindings, owners, aliases, arrays, storageMaps
+        });
       }
       if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression') {
         const receiverKey = node.left.object.type === 'Identifier' ? bindings.get(node.left.object) : null;
