@@ -1314,10 +1314,12 @@ test('traces statically known Set iterables used as loader filename sources', ()
       'importScripts(...scriptFiles);',
       "importScripts(...new Set(['set-inline.js']));",
       "const [setFirst, ...setRest] = new Set(['set-destructured-a.js', 'set-destructured-b.js']);",
-      'importScripts(setFirst, ...setRest);'
+      'importScripts(setFirst, ...setRest);',
+      "const arrayFromSet = Array.from(new Set(['array-from-a.js', 'array-from-b.js']));",
+      'importScripts(...arrayFromSet);'
     ].join('\\n'));
     for (const name of ['set-a.js', 'set-b.js', 'set-inline.js',
-      'set-destructured-a.js', 'set-destructured-b.js']) {
+      'set-destructured-a.js', 'set-destructured-b.js', 'array-from-a.js', 'array-from-b.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
 
