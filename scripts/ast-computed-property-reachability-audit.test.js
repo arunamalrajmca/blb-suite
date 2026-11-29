@@ -626,3 +626,20 @@ test('propagates computed-key and receiver provenance through destructuring assi
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, 'assignment destructuring resolves the finite key and receiver');
 });
+
+
+test('propagates destructured exported receiver ownership through imported bindings', () => {
+  const result = run({
+    'lib/service.js': [
+      'export const { service } = { service: { open() {}, close() {} } };'
+    ].join('\n'),
+    'main.js': [
+      "import { service } from './lib/service.js';",
+      'service[readPropertyKey()]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
