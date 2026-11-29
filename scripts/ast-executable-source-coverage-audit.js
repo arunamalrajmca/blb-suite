@@ -1663,6 +1663,13 @@ function discover(root) {
           const markup = node.arguments.map(literal).filter(value => value !== null).join(' ');
           const targets = [...markup.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi)]
             .map(match => match[1] || match[2] || match[3]);
+          const isDocumentWrite = ['write', 'writeln'].includes(method) &&
+            node.callee.object?.type === 'Identifier' && node.callee.object.name === 'document' &&
+            !declarationCounts.has('document');
+          if (isDocumentWrite) for (const request of targets) {
+            const target = addRequest(request, path.dirname(file), normalize(root, file), 'document-write-script');
+            if (target && !visited.has(target)) queue.push(target);
+          }
           dynamicSites.push({
             file: normalize(root, file), line: node.loc.start.line, api: 'dynamic-html-script-insertion',
             targets, certainty: targets.length ? 'static-script-path-with-runtime-base' : 'dynamic-markup-or-script-target'
