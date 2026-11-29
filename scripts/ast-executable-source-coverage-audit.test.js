@@ -335,7 +335,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
     assert.equal(byFile.get('extension/stale.js').classification, 'unaccounted-for');
     assert.equal(byFile.get('extension/shadowed-url.js').classification, 'unaccounted-for');
     assert.equal(result.dynamicSites.filter(item =>
-      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 2);
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 3);
   } finally { f.cleanup(); }
 });
 
