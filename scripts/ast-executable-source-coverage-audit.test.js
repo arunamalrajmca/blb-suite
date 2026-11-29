@@ -922,3 +922,64 @@ test('reconciles injected script, service-worker, and worklet entrypoint boundar
     f.cleanup();
   }
 });
+
+
+test('reconciles manifest HTML pages, runtime worker roots, and packaged JavaScript data in one census', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' },
+      action: { default_popup: 'popup.html' },
+      options_ui: { page: 'options.html', open_in_tab: true },
+      devtools_page: 'devtools.html',
+      side_panel: { default_path: 'sidepanel.html' },
+      chrome_url_overrides: { newtab: 'newtab.html' },
+      content_scripts: [{ matches: ['https://example.test/*'], js: ['content.js'] }]
+    }));
+    f.write('extension/background.js', [
+      "importScripts('./workers/imported.js');",
+      "new Worker(chrome.runtime.getURL('workers/worker.js'));",
+      "navigator.serviceWorker.register(chrome.runtime.getURL('workers/service-worker.js'));",
+      "audioContext.audioWorklet.addModule(chrome.runtime.getURL('workers/worklet.js'));",
+      "async function fetchPackagedJsonAssignment(filename) { return fetch(chrome.runtime.getURL(filename)); }",
+      "const fallbackAssignments = { 'words.json.gz': ['data/words-fallback.js', 'const WORDS = ', ';'] };",
+      "async function loadWords() { return fetchPackagedJsonAssignment('data/words.js'); }"
+    ].join('\\n'));
+    f.write('extension/content.js', 'globalThis.contentRoot = true;');
+    f.write('extension/workers/imported.js', 'globalThis.importedRoot = true;');
+    f.write('extension/workers/worker.js', 'self.workerRoot = true;');
+    f.write('extension/workers/service-worker.js', 'self.serviceWorkerRoot = true;');
+    f.write('extension/workers/worklet.js', 'registerProcessor("fixture", class extends AudioWorkletProcessor {});');
+    f.write('extension/data/words.js', 'const WORDS = [];');
+    f.write('extension/data/words-fallback.js', 'const WORDS = [];');
+    for (const [page, script] of [
+      ['popup.html', 'popup.js'],
+      ['options.html', 'options.js'],
+      ['devtools.html', 'devtools.js'],
+      ['sidepanel.html', 'sidepanel.js'],
+      ['newtab.html', 'newtab.js']
+    ]) {
+      f.write('extension/' + page, '<script src="' + script + '"></script>');
+      f.write('extension/' + script, 'globalThis.' + script.replace('.js', '') + ' = true;');
+    }
+
+    const result = discover(f.root);
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const file of [
+      'extension/background.js', 'extension/content.js',
+      'extension/workers/imported.js', 'extension/workers/worker.js',
+      'extension/workers/service-worker.js', 'extension/workers/worklet.js',
+      'extension/popup.js', 'extension/options.js', 'extension/devtools.js',
+      'extension/sidepanel.js', 'extension/newtab.js'
+    ]) {
+      assert.equal(byFile.get(file).classification, 'statically-rooted-or-imported', file);
+    }
+    assert.equal(byFile.get('extension/data/words.js').classification, 'packaged-data-resource');
+    assert.equal(byFile.get('extension/data/words-fallback.js').classification, 'packaged-data-resource');
+    assert.equal(result.summary.unaccountedFor, 0, JSON.stringify(result.summary));
+  } finally {
+    f.cleanup();
+  }
+});
