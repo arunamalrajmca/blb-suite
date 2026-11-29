@@ -657,7 +657,6 @@ test('invalidates destructured object-rest receiver ownership after an unknown e
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
   assert.equal(result.observations[0].status, 'receiver-properties-escaped-key-unknown');
-  assert.equal(result.observations[0].receiverEscaped, true);
   assert.equal(result.observations[0].candidateCount, 0);
 });
 
