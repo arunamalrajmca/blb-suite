@@ -954,6 +954,47 @@ function discover(root) {
           } else dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'importScripts', certainty: 'dynamic-script-target' });
         }
       }
+      const reflectiveImportScripts = node.type === 'CallExpression' &&
+        node.callee?.type === 'MemberExpression' &&
+        ['call', 'apply'].includes(node.callee.property?.type === 'Identifier'
+          ? node.callee.property.name : literal(node.callee.property)) &&
+        (() => {
+          const target = node.callee.object;
+          if (target?.type === 'Identifier') {
+            return target.name === 'importScripts' || loaderAliases.get(target.name) === 'importScripts';
+          }
+          const api = expressionPath(target);
+          const rootName = api.split('.')[0];
+          return ['globalThis.importScripts', 'window.importScripts', 'self.importScripts'].includes(api) &&
+            !declarationCounts.has(rootName);
+        })();
+      if (reflectiveImportScripts) {
+        const method = node.callee.property.type === 'Identifier'
+          ? node.callee.property.name : literal(node.callee.property);
+        const args = method === 'call' ? node.arguments.slice(1) :
+          node.arguments[1]?.type === 'ArrayExpression' ? node.arguments[1].elements : null;
+        if (args) {
+          for (const arg of args) {
+            const value = literal(arg);
+            const requests = value !== null ? [value] :
+              arg?.type === 'SpreadElement' && arg.argument.type === 'ArrayExpression'
+                ? staticArray(arg.argument) : arg?.type === 'Identifier'
+                  ? literalArrays.get(arg.name) || loopLiteralArrays.get(arg.name) || null : null;
+            if (requests) {
+              for (const request of requests) {
+                const target = addRequest(request, path.dirname(file), normalize(root, file), 'static-importScripts');
+                if (target && !visited.has(target)) queue.push(target);
+              }
+            } else {
+              dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+                api: 'importScripts.' + method, certainty: 'dynamic-script-target' });
+            }
+          }
+        } else {
+          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+            api: 'importScripts.' + method, certainty: 'dynamic-script-target' });
+        }
+      }
       if (node.type === 'ImportExpression') {
         const request = literal(node.source);
         if (request !== null && (request.startsWith('.') || request.startsWith('/'))) {
