@@ -1840,31 +1840,31 @@ test('traces dynamic imports through named re-export barrels and export-star cha
       "export const starSpecifier = './reexport-star.js';",
       "export const cycleSpecifier = './reexport-cycle.js';",
       "export const conflictSpecifier = './reexport-conflict-a.js';"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/named-barrel.js', [
       "export { directSpecifier as relayedSpecifier } from './specifiers.js';"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/star-barrel.js', [
       "export * from './named-barrel.js';",
       "export { starSpecifier } from './specifiers.js';"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/cycle-a.js', [
       "export { cycleSpecifier } from './specifiers.js';",
       "export * from './cycle-b.js';"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/cycle-b.js', [
       "export * from './cycle-a.js';"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/conflict-source-a.js', [
       "export const conflictSpecifier = './reexport-conflict-a.js';"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/conflict-source-b.js', [
       "export const conflictSpecifier = './reexport-conflict-b.js';"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/conflict-barrel.js', [
       "export * from './conflict-source-a.js';",
       "export * from './conflict-source-b.js';"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/background.js', [
       "import { relayedSpecifier } from './named-barrel.js';",
       "import { starSpecifier } from './star-barrel.js';",
@@ -1874,7 +1874,7 @@ test('traces dynamic imports through named re-export barrels and export-star cha
       "import(starSpecifier);",
       "import(cycleSpecifier);",
       "import(conflictSpecifier);"
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['reexport-direct.js', 'reexport-star.js',
       'reexport-cycle.js', 'reexport-conflict-a.js', 'reexport-conflict-b.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
