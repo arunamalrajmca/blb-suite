@@ -288,6 +288,22 @@ function discover(root) {
       ['globalThis.importScripts', 'window.importScripts', 'self.importScripts'].includes(api)
         ? 'importScripts' : api;
     const uncertainBoundLoaderAliases = new Set();
+    const reflectiveImportScriptsInfo = expression => {
+      if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
+          expressionPath(expression.callee) !== 'Reflect.get' || declarationCounts.has('Reflect')) return null;
+      const receiver = expression.arguments[0];
+      const receiverRoot = receiver?.type === 'Identifier'
+        ? globalObjectAliases.get(receiver.name) || receiver.name : null;
+      const safeReceiver = receiverRoot && ['globalThis', 'window', 'self'].includes(receiverRoot) &&
+        (['globalThis', 'window', 'self'].includes(receiver?.name) ? !declarationCounts.has(receiver.name) :
+          declarationCounts.get(receiver.name) === 1) && !declarationCounts.has(receiverRoot);
+      const key = literal(expression.arguments[1]);
+      if (key === 'importScripts' && safeReceiver) return { api: 'importScripts', uncertain: false };
+      if (key === null && safeReceiver || key === 'importScripts' && !safeReceiver) {
+        return { api: null, uncertain: true };
+      }
+      return null;
+    };
     const boundImportScriptsInfo = expression => {
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
           (expression.callee.computed ? literal(expression.callee.property) : expression.callee.property?.name) !== 'bind') return null;
@@ -495,7 +511,7 @@ function discover(root) {
         } else {
           objectUrlFunctionAliases.delete(node.id.name);
         }
-        const boundLoaderInfo = boundImportScriptsInfo(node.init);
+        const boundLoaderInfo = boundImportScriptsInfo(node.init) || reflectiveImportScriptsInfo(node.init);
         if (boundLoaderInfo?.api) {
           loaderAliases.set(node.id.name, boundLoaderInfo.api);
           uncertainBoundLoaderAliases.delete(node.id.name);
@@ -637,7 +653,7 @@ function discover(root) {
         } else {
           objectUrlFunctionAliases.delete(node.left.name);
         }
-        const boundLoaderInfo = boundImportScriptsInfo(node.right);
+        const boundLoaderInfo = boundImportScriptsInfo(node.right) || reflectiveImportScriptsInfo(node.right);
         if (boundLoaderInfo?.api) {
           loaderAliases.set(node.left.name, boundLoaderInfo.api);
           uncertainBoundLoaderAliases.delete(node.left.name);
@@ -713,7 +729,7 @@ function discover(root) {
         if (expression.name === 'importScripts') return 'importScripts';
         return activeLoaderAliases.get(expression.name) || null;
       }
-      const boundInfo = boundImportScriptsInfo(expression);
+      const boundInfo = boundImportScriptsInfo(expression) || reflectiveImportScriptsInfo(expression);
       if (boundInfo?.api) return boundInfo.api;
       if (expression?.type === 'MemberExpression') {
         const api = expressionPath(expression);
@@ -1148,6 +1164,8 @@ function discover(root) {
           if (target && !visited.has(target)) queue.push(target);
         }
       }
+      const reflectedImportScriptsInfo = node.type === 'CallExpression'
+        ? reflectiveImportScriptsInfo(node.callee) : null;
       const importScriptsPath = node.type === 'CallExpression' ? expressionPath(node.callee) : '';
       const importScriptsGlobalRoot = importScriptsPath.split('.')[0];
       const isGlobalObjectImportScripts = ['globalThis', 'window', 'self'].includes(importScriptsGlobalRoot) &&
@@ -1155,7 +1173,7 @@ function discover(root) {
       if (node.type === 'CallExpression' && (
           node.callee.type === 'Identifier' &&
             (node.callee.name === 'importScripts' || loaderAliases.get(node.callee.name) === 'importScripts') ||
-          isGlobalObjectImportScripts)) {
+          isGlobalObjectImportScripts || reflectedImportScriptsInfo?.api === 'importScripts')) {
         for (const arg of node.arguments) {
           const requests = arg.type === 'SpreadElement'
             ? staticIterableValues(arg.argument) ||
