@@ -309,6 +309,8 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "const importSuffix = 'concat.js';",
       "import(importPrefix + importSuffix);",
       "import(`${importPrefix}${importSuffix}`);",
+      "import(`${importPrefix}${runtimeSelectedSpecifier}`);",
+      "import('./deep-' + ('a' + ('b' + ('c' + ('d' + ('e' + ('f' + ('g' + '.js'))))))));",
       "import(flag ? './same-conditional.js' : './same-conditional.js');",
       "import(flag ? './conditional-a.js' : './conditional-b.js');",
       "const moduleUrl = new URL('./url-lazy.js', import.meta.url);",
@@ -357,13 +359,16 @@ test('follows literal and immutable string-alias dynamic imports while retaining
         ['static-dynamic-import', 'static-dynamic-import-url'].includes(root.kind)));
     }
     assert.equal(byFile.get('extension/stale.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/deep-abcdefg.js').classification, 'unaccounted-for');
+    assert.equal(result.dynamicSites.filter(item => item.api === 'dynamic-import' &&
+      item.certainty === 'dynamic-module-target').length, 11,
+    JSON.stringify(result.dynamicSites));
     assert.equal(byFile.get('extension/shadowed-url.js').classification, 'unaccounted-for');
     assert.equal(byFile.get('extension/shadowed-binding.js').classification, 'unaccounted-for');
     for (const name of ['stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js']) {
       assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for');
     }
-    assert.equal(result.dynamicSites.filter(item =>
-      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 9);
+
   } finally { f.cleanup(); }
 });
 
