@@ -1305,7 +1305,13 @@ function discover(root) {
         // Reuse the bounded immutable-string provenance already collected for
         // loader URLs. A later unknown assignment removes the binding proof.
         const request = literalStringValue(node.source);
-        if (request !== null && (request.startsWith('.') || request.startsWith('/'))) {
+        const urlInfo = node.source?.type === 'Identifier'
+          ? workerUrlAliases.get(node.source.name) : null;
+        if (urlInfo) {
+          const target = addRequest(urlInfo.request, urlInfo.baseDirectory,
+            normalize(root, file), 'static-dynamic-import-url');
+          if (target && !visited.has(target)) queue.push(target);
+        } else if (request !== null && (request.startsWith('.') || request.startsWith('/'))) {
           const target = addRequest(request, path.dirname(file), normalize(root, file), 'static-dynamic-import');
           if (target && !visited.has(target)) queue.push(target);
         } else dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'dynamic-import', target: request, certainty: request === null ? 'dynamic-module-target' : 'external-or-import-map' });
