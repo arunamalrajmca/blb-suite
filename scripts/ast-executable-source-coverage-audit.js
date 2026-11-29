@@ -312,6 +312,10 @@ function discover(root) {
     };
 
     const declarationCounts = new Map();
+    const staticSetValues = node => node?.type === 'NewExpression' &&
+      node.callee?.type === 'Identifier' && node.callee.name === 'Set' &&
+      !declarationCounts.has('Set') && node.arguments[0]?.type === 'ArrayExpression'
+        ? staticArray(node.arguments[0]) : null;
     const collectPatternIdentifiers = (pattern, identifiers) => {
       if (!pattern) return;
       if (pattern.type === 'Identifier') identifiers.push(pattern.name);
@@ -453,8 +457,11 @@ function discover(root) {
         }
         if (node.init?.type === 'ArrayExpression') {
           literalArrayNodes.set(node.id.name, node.init);
-          const values = staticArray(node.init);
+          const values = staticArray(node.init) || staticSetValues(node.init);
           if (values) literalArrays.set(node.id.name, values);
+        } else {
+          const setValues = staticSetValues(node.init);
+          if (setValues) literalArrays.set(node.id.name, setValues);
         }
         if (node.init?.type === 'ObjectExpression') literalObjects.set(node.id.name, node.init);
       }
@@ -1010,7 +1017,9 @@ function discover(root) {
             ? staticArray(arg.argument)
             : arg.type === 'SpreadElement' && arg.argument.type === 'Identifier'
               ? literalArrays.get(arg.argument.name) || loopLiteralArrays.get(arg.argument.name) || null
-              : arg.type === 'Identifier'
+              : arg.type === 'SpreadElement' && arg.argument.type === 'NewExpression'
+                ? staticSetValues(arg.argument)
+                : arg.type === 'Identifier'
                 ? loopLiteralArrays.get(arg.name) || literalArrays.get(arg.name) || null
                 : (() => { const value = literal(arg); return value === null ? null : [value]; })();
           if (requests) {
