@@ -506,9 +506,9 @@ function discover(root) {
     // but a later reassignment must not erase an earlier proven call.
     const loaderAliasEvents = [], loaderAliasCalls = [], loaderAliasesAtCall = new Map();
     const invalidatedLoaderAliases = new Set(), everLoaderAliases = new Set();
-    const parentByNode = new WeakMap();
+    const loaderParentByNode = new WeakMap();
     visit(ast, (node, parent) => {
-      parentByNode.set(node, parent);
+      loaderParentByNode.set(node, parent);
       if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
         loaderAliasEvents.push({ position: node.end, name: node.id.name, expression: node.init, order: loaderAliasEvents.length });
       } else if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
@@ -547,12 +547,12 @@ function discover(root) {
           activeLoaderAliases.delete(event.name);
         }
       }
-      const parent = parentByNode.get(call);
+      const parent = loaderParentByNode.get(call);
       const parentStatement = parent?.type === 'ExpressionStatement' &&
-        parentByNode.get(parent)?.type === 'Program';
+        loaderParentByNode.get(parent)?.type === 'Program';
       const parentInitializer = parent?.type === 'VariableDeclarator' &&
-        parentByNode.get(parent)?.type === 'VariableDeclaration' &&
-        parentByNode.get(parentByNode.get(parent))?.type === 'Program';
+        loaderParentByNode.get(parent)?.type === 'VariableDeclaration' &&
+        loaderParentByNode.get(loaderParentByNode.get(parent))?.type === 'Program';
       if ((parentStatement || parentInitializer) &&
           declarationCounts.get(call.callee.name) === 1) {
         const api = activeLoaderAliases.get(call.callee.name);
