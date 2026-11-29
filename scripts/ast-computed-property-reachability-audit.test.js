@@ -758,3 +758,24 @@ test('unions statically paired receiver properties across imported multi-branch 
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+
+test('traces bound Reflect method aliases through computed receiver and call targets', () => {
+  const result = run({
+    'main.js': [
+      'const methods = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const boundGet = Reflect.get.bind(Reflect);',
+      'const boundApply = Reflect.apply.bind(Reflect);',
+      'boundGet(methods, key);',
+      'boundApply(methods[key], null, []);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const reads = result.observations.filter(item => item.role === 'reflective-read');
+  const calls = result.observations.filter(item => item.role === 'reflective-call-target');
+  assert.equal(reads.length, 1, JSON.stringify(result.observations));
+  assert.equal(calls.length, 1, JSON.stringify(result.observations));
+  assert.deepEqual(reads[0].candidateProperties, ['close', 'open']);
+  assert.deepEqual(calls[0].candidateProperties, ['close', 'open']);
+});
