@@ -2493,7 +2493,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           callee.object?.type === 'Identifier' && callee.object.name === 'Reflect' && !bindings.get(callee.object)
           ? 'apply' : callee.type === 'Identifier' ? reflectMethodBindings.get(bindings.get(callee)) : null;
         const reflectApplyBoundInvocation = callee.type === 'CallExpression' &&
-          callee.callee.type === 'MemberExpression' && staticMemberProperty(callee.callee) === 'bind' &&
+          callee.callee.type === 'MemberExpression' && callee.callee.property?.type === 'Identifier' && callee.callee.property.name === 'bind' &&
           ((memberPath(callee.callee.object) === 'Reflect.apply' &&
             callee.callee.object.object?.type === 'Identifier' && !bindings.get(callee.callee.object.object)) ||
            (callee.callee.object.type === 'Identifier' &&
