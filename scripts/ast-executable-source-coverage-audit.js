@@ -438,7 +438,7 @@ function discover(root) {
             ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(loaderAliases.get(node.init.callee.name))));
         if (runtimeUrlCall || node.init?.type === 'Identifier' && runtimeUrlBaseAliases.has(node.init.name)) runtimeUrlBaseAliases.add(node.id.name);
         else runtimeUrlBaseAliases.delete(node.id.name);
-        if (node.init?.type === 'NewExpression' && node.init.callee.type === 'Identifier' && node.init.callee.name === 'URL') {
+        if (node.init?.type === 'NewExpression' && node.init.callee.type === 'Identifier' && node.init.callee.name === 'URL' && !declarationCounts.has('URL')) {
           const requestValue = literal(node.init.arguments[0]) ??
             (node.init.arguments[0]?.type === 'Identifier' ? stringAliases.get(node.init.arguments[0].name) ?? null : null);
           const baseValue = node.init.arguments[1];
@@ -580,7 +580,7 @@ function discover(root) {
             ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(loaderAliases.get(node.right.callee.name))));
         if (runtimeUrlCall || node.right.type === 'Identifier' && runtimeUrlBaseAliases.has(node.right.name)) runtimeUrlBaseAliases.add(node.left.name);
         else runtimeUrlBaseAliases.delete(node.left.name);
-        if (node.right.type === 'NewExpression' && node.right.callee.type === 'Identifier' && node.right.callee.name === 'URL') {
+        if (node.right.type === 'NewExpression' && node.right.callee.type === 'Identifier' && node.right.callee.name === 'URL' && !declarationCounts.has('URL')) {
           const requestValue = literal(node.right.arguments[0]) ??
             (node.right.arguments[0]?.type === 'Identifier' ? stringAliases.get(node.right.arguments[0].name) ?? null : null);
           const baseValue = node.right.arguments[1];
