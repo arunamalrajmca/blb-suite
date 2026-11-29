@@ -1060,3 +1060,32 @@ test('invalidates reassigned runtime URL bases and executeScript loader aliases'
     f.cleanup();
   }
 });
+
+
+test('keeps bound importScripts aliases and their targets visible in the source census', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      'const boundLoader = importScripts.bind(self);',
+      "boundLoader('bound-loaded.js');",
+      'const unknownBoundLoader = importScripts.bind(unknownReceiver);',
+      "unknownBoundLoader('unknown-bound-target.js');"
+    ].join('\n'));
+    f.write('extension/bound-loaded.js', 'self.boundLoaded = true;');
+    f.write('extension/unknown-bound-target.js', 'self.unknownBound = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    assert.equal(byFile.get('extension/bound-loaded.js').classification, 'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/unknown-bound-target.js').classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item =>
+      item.api === 'runtime-loader-alias' && item.certainty === 'bound-loader-target-uncertain'),
+      JSON.stringify(result.dynamicSites));
+  } finally {
+    f.cleanup();
+  }
+});
