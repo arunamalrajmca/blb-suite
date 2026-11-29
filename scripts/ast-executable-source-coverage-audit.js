@@ -987,7 +987,8 @@ function discover(root) {
               !declarationCounts.has(globalRootForPath(expressionPath(arg.callee)))) ||
             (arg.callee.type === 'Identifier' && objectUrlFunctionAliases.has(arg.callee.name) &&
               !declarationCounts.has('URL') && !['globalThis', 'window', 'self'].some(name => declarationCounts.has(name)) &&
-              declarationCounts.get(arg.callee.name) === 1));
+              declarationCounts.get(arg.callee.name) === 1) ||
+            isBoundObjectUrlInvocation(arg));
         const objectUrlAlias = arg?.type === 'Identifier' && objectUrlValueAliases.has(arg.name) &&
           !declarationCounts.has('URL') && declarationCounts.get(arg.name) === 1;
         const dataUrlSource = typeof request === 'string' &&
