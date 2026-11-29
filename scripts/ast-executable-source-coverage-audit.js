@@ -504,6 +504,30 @@ function discover(root) {
           literal(node.init.arguments[0])?.toLowerCase() !== 'script') return;
       scriptElementBindings.add(node.id.name);
     });
+    // Preserve script-element identity through immutable local copies, but
+    // invalidate aliases whose binding is assigned later. This keeps script
+    // insertion/text-source accounting from missing copied element handles.
+    const scriptElementAliasCandidates = new Map(), reassignedScriptElementNames = new Set();
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+          node.init?.type === 'Identifier' && declarationCounts.get(node.id.name) === 1) {
+        scriptElementAliasCandidates.set(node.id.name, node.init.name);
+      }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
+        reassignedScriptElementNames.add(node.left.name);
+      }
+    });
+    let scriptAliasesChanged = true;
+    while (scriptAliasesChanged) {
+      scriptAliasesChanged = false;
+      for (const [alias, source] of scriptElementAliasCandidates) {
+        if (!scriptElementBindings.has(alias) && !reassignedScriptElementNames.has(alias) &&
+            scriptElementBindings.has(source)) {
+          scriptElementBindings.add(alias);
+          scriptAliasesChanged = true;
+        }
+      }
+    }
     visit(ast, node => {
       const left = node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
         ? node.id : node.type === 'AssignmentExpression' && node.left.type === 'Identifier'
