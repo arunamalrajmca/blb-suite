@@ -717,3 +717,21 @@ test('pairs imported nested object rest assignment with exported receiver owners
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+
+test('traces inline bound Reflect.get and Reflect.apply computed targets', () => {
+  const result = run({
+    'main.js': [
+      'const methods = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'Reflect.get.bind(Reflect)(methods, key);',
+      'Reflect.apply.bind(Reflect)(methods[key], null, []);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  const read = result.observations.find(item => item.role === 'reflective-read');
+  const call = result.observations.find(item => item.role === 'reflective-call-target');
+  assert.deepEqual(read.candidateProperties, ['close', 'open']);
+  assert.deepEqual(call.candidateProperties, ['close', 'open']);
+});
