@@ -3683,3 +3683,23 @@ test('traces extension callback owners through direct and aliased Reflect.apply 
     JSON.stringify(registrations));
   assert.ok(registrations.some(item => item.callbackTarget), JSON.stringify(registrations));
 });
+
+
+test('resolves bound callback owners passed through extension callback APIs', () => {
+  const result = run({
+    'scripts/main.js': [
+      'function onQuery(result) { return result; }',
+      'const boundQuery = onQuery.bind(null);',
+      'chrome.tabs.query({}, boundQuery);',
+      'chrome.runtime.onMessage.addListener(onMessage.bind(null));',
+      'function onMessage(message, sender, sendResponse) { sendResponse(true); }'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' &&
+    ['chrome.tabs.query', 'chrome.runtime.onMessage.addListener'].includes(item.expression));
+  assert.equal(registrations.length, 2, JSON.stringify(registrations));
+  assert.ok(registrations.every(item => item.callbackTarget || item.callbackTargets.length),
+    JSON.stringify(registrations));
+});
