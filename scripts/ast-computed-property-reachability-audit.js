@@ -1247,7 +1247,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, (node, parent) => { if (parent) parentByNode.set(node, parent); });
     visit(ast, (node, parent) => {
       if (node.type === 'CallExpression' &&
-          (node.callee?.type === 'MemberExpression' || node.callee?.type === 'Identifier')) {
+          (node.callee?.type === 'MemberExpression' || node.callee?.type === 'Identifier' || node.callee?.type === 'CallExpression')) {
         const calleeRoot = node.callee.type === 'MemberExpression' ? rootIdentifier(node.callee) : null;
         const rootName = calleeRoot?.name;
         const aliasMethod = node.callee.type === 'Identifier'
