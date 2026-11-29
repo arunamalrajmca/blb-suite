@@ -501,7 +501,65 @@ function discover(root) {
         }
       }
     });
-    // Resolve simple for-of loader loops when their iterable is a statically
+        // Snapshot top-level loader alias identity at each call site. The existing
+    // inventory pass also retains a final alias map for nested/conditional code,
+    // but a later reassignment must not erase an earlier proven call.
+    const loaderAliasEvents = [], loaderAliasCalls = [], loaderAliasesAtCall = new Map();
+    const invalidatedLoaderAliases = new Set(), everLoaderAliases = new Set();
+    const parentByNode = new WeakMap();
+    visit(ast, (node, parent) => {
+      parentByNode.set(node, parent);
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
+        loaderAliasEvents.push({ position: node.end, name: node.id.name, expression: node.init, order: loaderAliasEvents.length });
+      } else if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
+        loaderAliasEvents.push({ position: node.end, name: node.left.name, expression: node.right, order: loaderAliasEvents.length });
+      }
+      if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') loaderAliasCalls.push(node);
+    });
+    loaderAliasEvents.sort((left, right) => left.position - right.position || left.order - right.order);
+    loaderAliasCalls.sort((left, right) => left.start - right.start);
+    const activeLoaderAliases = new Map();
+    const loaderApiForExpression = expression => {
+      if (expression?.type === 'Identifier') {
+        if (expression.name === 'importScripts') return 'importScripts';
+        return activeLoaderAliases.get(expression.name) || null;
+      }
+      if (expression?.type === 'MemberExpression') {
+        const api = expressionPath(expression);
+        return supportedLoaderApis.has(api) ? api : null;
+      }
+      return null;
+    };
+    let loaderEventIndex = 0;
+    for (const call of loaderAliasCalls) {
+      while (loaderEventIndex < loaderAliasEvents.length &&
+          loaderAliasEvents[loaderEventIndex].position <= call.start) {
+        const event = loaderAliasEvents[loaderEventIndex++];
+        const api = loaderApiForExpression(event.expression);
+        if (api) {
+          activeLoaderAliases.set(event.name, api);
+          everLoaderAliases.add(event.name);
+          invalidatedLoaderAliases.delete(event.name);
+        } else {
+          if (activeLoaderAliases.has(event.name) || everLoaderAliases.has(event.name)) {
+            invalidatedLoaderAliases.add(event.name);
+          }
+          activeLoaderAliases.delete(event.name);
+        }
+      }
+      const parent = parentByNode.get(call);
+      const parentStatement = parent?.type === 'ExpressionStatement' &&
+        parentByNode.get(parent)?.type === 'Program';
+      const parentInitializer = parent?.type === 'VariableDeclarator' &&
+        parentByNode.get(parent)?.type === 'VariableDeclaration' &&
+        parentByNode.get(parentByNode.get(parent))?.type === 'Program';
+      if ((parentStatement || parentInitializer) &&
+          declarationCounts.get(call.callee.name) === 1) {
+        const api = activeLoaderAliases.get(call.callee.name);
+        if (api) loaderAliasesAtCall.set(call.start, api);
+      }
+    }
+// Resolve simple for-of loader loops when their iterable is a statically
     // declared literal filename array. Restrict propagation to a uniquely
     // declared loop variable so shadowed bindings remain conservative.
     const scriptElementBindings = new Set();
@@ -1039,8 +1097,21 @@ function discover(root) {
         if (target && !visited.has(target)) queue.push(target);
       }
       if (node.type === 'CallExpression' && (node.callee.type === 'MemberExpression' ||
-          (node.callee.type === 'Identifier' && loaderAliases.has(node.callee.name)))) {
-        const calleePath = node.callee.type === 'Identifier' ? loaderAliases.get(node.callee.name) : expressionPath(node.callee);
+          (node.callee.type === 'Identifier' &&
+            (loaderAliases.has(node.callee.name) || loaderAliasesAtCall.has(node.start) ||
+              invalidatedLoaderAliases.has(node.callee.name))))) {
+        const aliasAtCall = node.callee.type === 'Identifier' && loaderAliasesAtCall.has(node.start)
+          ? loaderAliasesAtCall.get(node.start) : null;
+        const calleePath = node.callee.type === 'Identifier'
+          ? aliasAtCall || loaderAliases.get(node.callee.name) || null : expressionPath(node.callee);
+        if (node.callee.type === 'Identifier' && !calleePath &&
+            invalidatedLoaderAliases.has(node.callee.name)) {
+          dynamicSites.push({
+            file: normalize(root, file), line: node.loc.start.line,
+            api: 'runtime-loader-alias', expression: node.callee.name,
+            certainty: 'reassigned-loader-alias-target'
+          });
+        }
         // Resolve the terminal member directly as well as through the full
         // alias path. This keeps method classification reliable when a
         // computed/member-chain path is partially unresolved.
@@ -1048,7 +1119,7 @@ function discover(root) {
           ? (node.callee.computed ? literal(node.callee.property) :
             node.callee.property.type === 'Identifier' ? node.callee.property.name : null)
           : null;
-        const method = directMethod || calleePath.split('.').pop();
+        const method = directMethod || (calleePath ? calleePath.split('.').pop() : '');
         if (method === 'registerContentScripts') {
           let options = node.arguments[0];
           if (options?.type === 'Identifier') options = literalArrayNodes.get(options.name) || null;

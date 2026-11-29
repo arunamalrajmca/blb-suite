@@ -1051,6 +1051,9 @@ test('invalidates reassigned runtime URL bases and executeScript loader aliases'
     assert.equal(byFile.get('extension/known-injected.js').classification, 'statically-rooted-or-imported');
     assert.equal(byFile.get('extension/stale-injected.js').classification, 'unaccounted-for');
     assert.ok(result.dynamicSites.some(item =>
+      item.api === 'runtime-loader-alias' && item.expression === 'executeAlias' &&
+      item.certainty === 'reassigned-loader-alias-target'), JSON.stringify(result.dynamicSites));
+    assert.ok(result.dynamicSites.some(item =>
       item.api === 'Worker' && item.certainty === 'worker-target-runtime-base-uncertain'),
       JSON.stringify(result.dynamicSites));
   } finally {
