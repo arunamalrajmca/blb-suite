@@ -1183,7 +1183,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const alias = aliases.get(binding);
       return alias ? resolveOwnerProperties(alias, seen) : null;
     };
+    const boundReflectMethodAliases = new Map();
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
+        const initializer = node.init;
+        let method = null;
+        if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'MemberExpression' &&
+            staticMemberProperty(initializer.callee) === 'bind' &&
+            initializer.callee.object?.type === 'MemberExpression') {
+          const target = initializer.callee.object;
+          const root = rootIdentifier(target);
+          if ((root?.name === 'Reflect' && !bindings.get(root)) ||
+              reflectiveAliases.has(bindings.get(root))) method = staticMemberProperty(target);
+        } else if (initializer?.type === 'Identifier') {
+          method = boundReflectMethodAliases.get(bindings.get(initializer)) || null;
+        }
+        if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'apply', 'construct'].includes(method)) {
+          boundReflectMethodAliases.set(bindings.get(node.id), method);
+        }
+      }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
+        boundReflectMethodAliases.delete(bindings.get(node.left));
+      }
+    });
     const boundReflectMethodInvocation = callee => {
+      if (callee?.type === 'Identifier') return boundReflectMethodAliases.get(bindings.get(callee)) || null;
       if (callee?.type !== 'CallExpression' || callee.callee?.type !== 'MemberExpression' ||
           staticMemberProperty(callee.callee) !== 'bind') return null;
       const target = callee.callee.object;
