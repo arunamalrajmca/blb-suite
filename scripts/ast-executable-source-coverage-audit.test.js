@@ -325,7 +325,9 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "let destructuredUrl = new URL('./stale-url.js', import.meta.url);",
       "[destructuredUrl] = getUrls();",
       "import(destructuredUrl);",
-      "function loadWithShadowedUrl(URL) {",
+      "const shadowableUrl = new URL('./shadowed-binding.js', import.meta.url);",
+      "function loadShadowedBinding(shadowableUrl) { import(shadowableUrl); }",
+      "function loadWithShadowedUrl(URL) {"
       "  const shadowedUrl = new URL('./shadowed-url.js', import.meta.url);",
       "  import(shadowedUrl);",
       "}",
@@ -334,7 +336,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(reassignedSpecifier);",
       "import(getModuleName());"
     ].join('\n'));
-    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
     const result = discover(f.root);
@@ -346,11 +348,12 @@ test('follows literal and immutable string-alias dynamic imports while retaining
     }
     assert.equal(byFile.get('extension/stale.js').classification, 'unaccounted-for');
     assert.equal(byFile.get('extension/shadowed-url.js').classification, 'unaccounted-for');
+    assert.equal(byFile.get('extension/shadowed-binding.js').classification, 'unaccounted-for');
     for (const name of ['stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js']) {
       assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for');
     }
     assert.equal(result.dynamicSites.filter(item =>
-      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 7);
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 8);
   } finally { f.cleanup(); }
 });
 
