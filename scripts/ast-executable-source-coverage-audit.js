@@ -284,6 +284,9 @@ function discover(root) {
       const rootName = api.split('.')[0];
       return !['globalThis', 'window', 'self'].includes(rootName) || !declarationCounts.has(rootName);
     };
+    const normalizeLoaderApi = api =>
+      ['globalThis.importScripts', 'window.importScripts', 'self.importScripts'].includes(api)
+        ? 'importScripts' : api;
     const uncertainBoundLoaderAliases = new Set();
     const boundImportScriptsInfo = expression => {
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
@@ -429,7 +432,7 @@ function discover(root) {
         }
         if (node.init?.type === 'MemberExpression') {
           const api = expressionPath(node.init);
-          if (supportedLoaderApis.has(api) && isUnshadowedGlobalLoaderApi(api)) loaderAliases.set(node.id.name, api);
+          if (supportedLoaderApis.has(api) && isUnshadowedGlobalLoaderApi(api)) loaderAliases.set(node.id.name, normalizeLoaderApi(api));
         }
         if (node.init?.type === 'ArrayExpression') {
           literalArrayNodes.set(node.id.name, node.init);
@@ -540,7 +543,7 @@ function discover(root) {
         }
         if (node.right.type === 'MemberExpression') {
           const api = expressionPath(node.right);
-          if (supportedLoaderApis.has(api) && isUnshadowedGlobalLoaderApi(api)) loaderAliases.set(node.left.name, api);
+          if (supportedLoaderApis.has(api) && isUnshadowedGlobalLoaderApi(api)) loaderAliases.set(node.left.name, normalizeLoaderApi(api));
         }
       }
     });
@@ -571,7 +574,7 @@ function discover(root) {
       if (boundInfo?.api) return boundInfo.api;
       if (expression?.type === 'MemberExpression') {
         const api = expressionPath(expression);
-        return supportedLoaderApis.has(api) ? api : null;
+        return supportedLoaderApis.has(api) ? normalizeLoaderApi(api) : null;
       }
       return null;
     };
