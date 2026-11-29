@@ -6,7 +6,7 @@
 - [x] Extend export provenance from direct named exports to named re-export barrels and `export *` chains.
 - [x] Use a bounded fixed-point pass across local module graphs so export cycles can converge without unbounded traversal.
 - [x] Keep conflicting export names unresolved rather than choosing one candidate.
-- [ ] Verify the new re-export/cycle/ambiguity regression fixture and the complete executable-source AST suite on the PR head.
+- [x] Verify the new re-export/cycle/ambiguity regression fixture and the complete selected executable-source AST audits on PR head `d07ca9c5a78c3dfb675ff802cda030887f0735ef`; direct named re-export and the new barrel/cycle/ambiguity fixture passed, with zero parse errors in the relevant audit outputs.
 - [ ] Recompute the reachable-module uncertainty inventory and reconcile all 55 carried-forward sites with newly proven roots.
 
 
@@ -30,6 +30,15 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [x] Verify current-head HARD-GATE (including package validation, feature/selection/resolver regressions), latest-main ancestry, and Full Browser Concurrency Equivalence.
 - [x] Complete References & Double-click: all 29 non-generic jobs passed; the generic verse-context gate's initial failure was isolated and rerun successfully. The rerun passed both verse-context tests; the overall workflow concluded successfully.
 - [ ] Review the full uncertainty inventory and reconcile every newly proven root against the executable-source census.
+
+## Verified PR #1109 validation (head `d07ca9c5a78c3dfb675ff802cda030887f0735ef`)
+
+- [x] Repository AST audits: completed successfully; named re-export and export-star/cycle/ambiguity executable-source regression tests passed; relevant parser reports show zero parse errors.
+- [x] HARD-GATE: all 7 jobs completed successfully, including package validation and selected feature/resolver/selection regression jobs.
+- [x] References & Double-click: all 30 jobs completed successfully.
+- [x] Full Browser Concurrency Equivalence: completed successfully.
+- [x] Latest-main ancestry: completed successfully.
+- [x] Keep selector-skipped workflow jobs explicitly classified as skipped, not passed; no full manual AST run was selected by the selector.
 
 ## Unresolved dynamic-site carry-forward baseline
 
