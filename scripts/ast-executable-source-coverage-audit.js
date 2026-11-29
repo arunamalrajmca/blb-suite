@@ -231,6 +231,7 @@ function discover(root) {
     const workerConstructorAliases = new Map([['Worker', 'Worker'], ['SharedWorker', 'SharedWorker']]);
     const reflectApplyAliases = new Set();
     const reflectConstructAliases = new Set();
+    const globalObjectAliases = new Map([['globalThis', 'globalThis'], ['window', 'window'], ['self', 'self']]);
     const expressionPath = node => {
       if (!node) return '';
       if (node.type === 'Identifier') return node.name;
@@ -302,6 +303,16 @@ function discover(root) {
         } else if (node.init?.type === 'Identifier' && workerUrlAliases.has(node.init.name)) {
           workerUrlAliases.set(node.id.name, workerUrlAliases.get(node.init.name));
         } else workerUrlAliases.delete(node.id.name);
+      }
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+        const sourceName = node.init?.type === 'Identifier' ? node.init.name : null;
+        const sourceRoot = sourceName ? globalObjectAliases.get(sourceName) : null;
+        const sourceIsGlobalRoot = ['globalThis', 'window', 'self'].includes(sourceName) &&
+          !declarationCounts.has(sourceName);
+        const sourceIsAlias = sourceName && !['globalThis', 'window', 'self'].includes(sourceName) &&
+          declarationCounts.get(sourceName) === 1;
+        if (sourceRoot && (sourceIsGlobalRoot || sourceIsAlias)) globalObjectAliases.set(node.id.name, sourceRoot);
+        else globalObjectAliases.delete(node.id.name);
       }
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         const boundReflectMethod = node.init?.type === 'CallExpression' &&
@@ -396,6 +407,16 @@ function discover(root) {
         } else if (node.right.type === 'Identifier' && workerUrlAliases.has(node.right.name)) {
           workerUrlAliases.set(node.left.name, workerUrlAliases.get(node.right.name));
         } else workerUrlAliases.delete(node.left.name);
+      }
+      if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
+        const sourceName = node.right.type === 'Identifier' ? node.right.name : null;
+        const sourceRoot = sourceName ? globalObjectAliases.get(sourceName) : null;
+        const sourceIsGlobalRoot = ['globalThis', 'window', 'self'].includes(sourceName) &&
+          !declarationCounts.has(sourceName);
+        const sourceIsAlias = sourceName && !['globalThis', 'window', 'self'].includes(sourceName) &&
+          declarationCounts.get(sourceName) === 1;
+        if (sourceRoot && (sourceIsGlobalRoot || sourceIsAlias)) globalObjectAliases.set(node.left.name, sourceRoot);
+        else globalObjectAliases.delete(node.left.name);
       }
       if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
         const boundReflectMethod = node.right.type === 'CallExpression' &&
@@ -696,13 +717,20 @@ function discover(root) {
           ? generatedSourceAliases.get(node.callee.name) : null;
         const globalCodePath = expressionPath(node.callee);
         const globalCodeRoot = globalCodePath.split('.')[0];
-        const unshadowedGlobalCodeRoot = ['globalThis', 'window', 'self'].includes(globalCodeRoot) &&
+        const resolvedGlobalCodeRoot = globalObjectAliases.get(globalCodeRoot);
+        const directGlobalCodeRoot = ['globalThis', 'window', 'self'].includes(globalCodeRoot) &&
           !declarationCounts.has(globalCodeRoot);
-        if (unshadowedGlobalCodeRoot && /^(?:globalThis|window|self)\.eval$/.test(globalCodePath)) {
+        const aliasedGlobalCodeRoot = resolvedGlobalCodeRoot &&
+          !['globalThis', 'window', 'self'].includes(globalCodeRoot) &&
+          declarationCounts.get(globalCodeRoot) === 1;
+        const unshadowedGlobalCodeRoot = directGlobalCodeRoot || aliasedGlobalCodeRoot;
+        const normalizedGlobalCodePath = resolvedGlobalCodeRoot
+          ? resolvedGlobalCodeRoot + globalCodePath.slice(globalCodeRoot.length) : globalCodePath;
+        if (unshadowedGlobalCodeRoot && /^(?:globalThis|window|self)\.eval$/.test(normalizedGlobalCodePath)) {
           dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
             api: 'eval-source-execution', certainty: 'global-object-runtime-generated-source' });
         }
-        if (unshadowedGlobalCodeRoot && /^(?:globalThis|window|self)\.Function$/.test(globalCodePath)) {
+        if (unshadowedGlobalCodeRoot && /^(?:globalThis|window|self)\.Function$/.test(normalizedGlobalCodePath)) {
           dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
             api: 'function-constructor-source', certainty: 'global-object-runtime-generated-source' });
         }
