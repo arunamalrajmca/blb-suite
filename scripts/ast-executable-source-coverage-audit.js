@@ -272,7 +272,8 @@ function discover(root) {
       expression?.type === 'CallExpression' && isBoundObjectUrlMethod(expression.callee);
 
     const supportedLoaderApis = new Set([
-      'importScripts', 'chrome.scripting.executeScript', 'browser.scripting.executeScript',
+      'importScripts', 'globalThis.importScripts', 'window.importScripts', 'self.importScripts',
+      'chrome.scripting.executeScript', 'browser.scripting.executeScript',
       'chrome.tabs.executeScript', 'browser.tabs.executeScript',
       'chrome.scripting.registerContentScripts', 'browser.scripting.registerContentScripts',
       'chrome.userScripts.register', 'browser.userScripts.register',
@@ -918,8 +919,14 @@ function discover(root) {
           if (target && !visited.has(target)) queue.push(target);
         }
       }
-      if (node.type === 'CallExpression' && node.callee.type === 'Identifier' &&
-          (node.callee.name === 'importScripts' || loaderAliases.get(node.callee.name) === 'importScripts')) {
+      const importScriptsPath = node.type === 'CallExpression' ? expressionPath(node.callee) : '';
+      const importScriptsGlobalRoot = importScriptsPath.split('.')[0];
+      const isGlobalObjectImportScripts = ['globalThis', 'window', 'self'].includes(importScriptsGlobalRoot) &&
+        importScriptsPath === importScriptsGlobalRoot + '.importScripts' && !declarationCounts.has(importScriptsGlobalRoot);
+      if (node.type === 'CallExpression' && (
+          node.callee.type === 'Identifier' &&
+            (node.callee.name === 'importScripts' || loaderAliases.get(node.callee.name) === 'importScripts') ||
+          isGlobalObjectImportScripts)) {
         for (const arg of node.arguments) {
           const requests = arg.type === 'SpreadElement' && arg.argument.type === 'ArrayExpression'
             ? staticArray(arg.argument)
