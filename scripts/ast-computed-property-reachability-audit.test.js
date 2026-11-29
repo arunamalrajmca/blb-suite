@@ -612,3 +612,17 @@ test('preserves destructured receiver ownership through local alias-return chain
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+
+test('propagates computed-key and receiver provenance through destructuring assignments', () => {
+  const result = run({
+    'main.js': [
+      'let key, service;',
+      "({ key } = { key: 'open' });",
+      '({ service } = { service: { open() {}, close() {} } });',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, 'assignment destructuring resolves the finite key and receiver');
+});
