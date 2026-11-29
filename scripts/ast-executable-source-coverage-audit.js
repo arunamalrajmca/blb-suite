@@ -692,18 +692,27 @@ function discover(root) {
           certainty: isBlob ? 'object-url-for-inline-blob-source' : 'object-url-source-provenance-uncertain'
         });
       }
-      if (node.type === 'CallExpression' && !declarationCounts.has('Reflect') &&
-          ((node.callee.type === 'MemberExpression' && expressionPath(node.callee) === 'Reflect.construct') ||
-            (node.callee.type === 'Identifier' && reflectConstructAliases.has(node.callee.name) &&
-              declarationCounts.get(node.callee.name) === 1))) {
-        const target = node.arguments[0];
+      const reflectConstructForwarderMethod = node.type === 'CallExpression' &&
+        node.callee.type === 'MemberExpression' && ['call', 'apply'].includes(staticMemberProperty(node.callee)) &&
+        ((node.callee.object.type === 'MemberExpression' && expressionPath(node.callee.object) === 'Reflect.construct') ||
+          (node.callee.object.type === 'Identifier' && reflectConstructAliases.has(node.callee.object.name) &&
+            declarationCounts.get(node.callee.object.name) === 1)) ? staticMemberProperty(node.callee) : null;
+      const reflectConstructArguments = reflectConstructForwarderMethod === 'call' ? node.arguments.slice(1) :
+        reflectConstructForwarderMethod === 'apply' && node.arguments[1]?.type === 'ArrayExpression'
+          ? node.arguments[1].elements : node.arguments;
+      const isReflectConstructCall = node.type === 'CallExpression' &&
+        ((node.callee.type === 'MemberExpression' && expressionPath(node.callee) === 'Reflect.construct') ||
+          (node.callee.type === 'Identifier' && reflectConstructAliases.has(node.callee.name) &&
+            declarationCounts.get(node.callee.name) === 1) || reflectConstructForwarderMethod);
+      if (isReflectConstructCall && !declarationCounts.has('Reflect')) {
+        const target = reflectConstructArguments[0];
         const isBlobConstructor = target?.type === 'Identifier' && blobConstructorAliases.has(target.name) &&
           !declarationCounts.has('Blob') && !['globalThis', 'window', 'self'].some(name => declarationCounts.has(name)) &&
           (target.name === 'Blob' || declarationCounts.get(target.name) === 1) ||
           target?.type === 'MemberExpression' && globalBlobPaths.has(expressionPath(target)) &&
             !declarationCounts.has(globalRootForPath(expressionPath(target)));
         if (isBlobConstructor) {
-          const constructorArgs = node.arguments[1];
+          const constructorArgs = reflectConstructArguments[1];
           const blobParts = constructorArgs?.type === 'ArrayExpression' &&
             constructorArgs.elements[0]?.type === 'ArrayExpression' ? constructorArgs.elements[0].elements : [];
           const knownSource = blobParts.length > 0 && blobParts.every(part => literalStringValue(part) !== null);
@@ -712,11 +721,20 @@ function discover(root) {
               ? 'reflective-Blob-construction-source' : 'reflective-Blob-source-provenance-uncertain' });
         }
       }
-      if (node.type === 'CallExpression' && !declarationCounts.has('Reflect') &&
-          ((node.callee.type === 'MemberExpression' && expressionPath(node.callee) === 'Reflect.apply') ||
-            (node.callee.type === 'Identifier' && reflectApplyAliases.has(node.callee.name) &&
-              declarationCounts.get(node.callee.name) === 1))) {
-        const target = node.arguments[0];
+      const reflectApplyForwarderMethod = node.type === 'CallExpression' &&
+        node.callee.type === 'MemberExpression' && ['call', 'apply'].includes(staticMemberProperty(node.callee)) &&
+        ((node.callee.object.type === 'MemberExpression' && expressionPath(node.callee.object) === 'Reflect.apply') ||
+          (node.callee.object.type === 'Identifier' && reflectApplyAliases.has(node.callee.object.name) &&
+            declarationCounts.get(node.callee.object.name) === 1)) ? staticMemberProperty(node.callee) : null;
+      const reflectApplyArguments = reflectApplyForwarderMethod === 'call' ? node.arguments.slice(1) :
+        reflectApplyForwarderMethod === 'apply' && node.arguments[1]?.type === 'ArrayExpression'
+          ? node.arguments[1].elements : node.arguments;
+      const isReflectApplyCall = node.type === 'CallExpression' &&
+        ((node.callee.type === 'MemberExpression' && expressionPath(node.callee) === 'Reflect.apply') ||
+          (node.callee.type === 'Identifier' && reflectApplyAliases.has(node.callee.name) &&
+            declarationCounts.get(node.callee.name) === 1) || reflectApplyForwarderMethod);
+      if (isReflectApplyCall && !declarationCounts.has('Reflect')) {
+        const target = reflectApplyArguments[0];
         const isCreateObjectURL = target?.type === 'MemberExpression' &&
           globalObjectUrlPaths.has(expressionPath(target)) &&
           !declarationCounts.has(globalRootForPath(expressionPath(target))) ||
@@ -724,7 +742,7 @@ function discover(root) {
             !declarationCounts.has('URL') && !['globalThis', 'window', 'self'].some(name => declarationCounts.has(name)) &&
             declarationCounts.get(target.name) === 1;
         if (isCreateObjectURL) {
-          const applyArgs = node.arguments[2];
+          const applyArgs = reflectApplyArguments[2];
           const blobArg = applyArgs?.type === 'ArrayExpression' ? applyArgs.elements[0] : null;
           const isBlob = blobArg?.type === 'NewExpression' && blobArg.callee.type === 'Identifier' &&
             blobConstructorAliases.has(blobArg.callee.name) && !declarationCounts.has('Blob') &&
