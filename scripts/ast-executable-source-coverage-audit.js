@@ -1679,8 +1679,8 @@ function discover(root) {
           const isDocumentWrite = ['write', 'writeln'].includes(method) &&
             node.callee.object?.type === 'Identifier' && node.callee.object.name === 'document' &&
             !declarationCounts.has('document');
-          if (isDocumentWrite) for (const request of targets) {
-            const target = addRequest(request, path.dirname(file), normalize(root, file), 'document-write-script');
+          if (isDocumentWrite && path.dirname(file) === extension) for (const request of targets) {
+            const target = addRequest(request, extension, normalize(root, file), 'document-write-script');
             if (target && !visited.has(target)) queue.push(target);
           }
           dynamicSites.push({
