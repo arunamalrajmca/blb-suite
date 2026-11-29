@@ -3749,3 +3749,19 @@ test('resolves bound callbacks returned by imported registration factories', () 
   assert.ok(registration.callbackTarget.startsWith('scripts/handlers.js::onMessage@'),
     registration.callbackTarget);
 });
+
+
+test('traces callback ownership through inline bound Reflect.apply registration', () => {
+  const result = run({
+    'scripts/main.js': [
+      'function onMessage(message) { return true; }',
+      'Reflect.apply.bind(Reflect)(chrome.runtime.onMessage.addListener, null, [onMessage]);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const registration = result.dynamicSites.find(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener');
+  assert.ok(registration, JSON.stringify(result.dynamicSites));
+  assert.ok(registration.callbackTarget, JSON.stringify(registration));
+});
