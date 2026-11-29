@@ -305,6 +305,13 @@ test('follows literal and immutable string-alias dynamic imports while retaining
     f.write('extension/background.js', [
       "const lazySpecifier = './lazy.js';",
       "const copiedSpecifier = lazySpecifier;",
+      "const importPrefix = './composed-';",
+      "const importSuffix = 'concat.js';",
+      "import(importPrefix + importSuffix);",
+      "import(`${importPrefix}${importSuffix.replace}`);",
+      "const conditionalSpecifier = flag ? './same-conditional.js' : './same-conditional.js';",
+      "import(conditionalSpecifier);",
+      "import(flag ? './conditional-a.js' : './conditional-b.js');",
       "const moduleUrl = new URL('./url-lazy.js', import.meta.url);",
       "const runtimeBase = chrome.runtime.getURL('/');",
       "const runtimeModuleUrl = new URL('runtime-lazy.js', runtimeBase);",
@@ -334,7 +341,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "import(reassignedSpecifier);",
       "import(getModuleName());"
     ].join('\n'));
-    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'composed-concat.js', 'same-conditional.js', 'url-lazy.js', 'runtime-lazy.js', 'shadowed-url.js', 'shadowed-url-loader.js', 'stale.js', 'stale-destructured.js', 'stale-loop.js', 'stale-updated.js', 'stale-url.js', 'shadowed-binding.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
     f.write('extension/shadowed-url-loader.js', [
@@ -345,7 +352,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
     ].join('\n'));
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
-    for (const name of ['lazy.js', 'direct.js', 'url-lazy.js', 'runtime-lazy.js']) {
+    for (const name of ['lazy.js', 'direct.js', 'composed-concat.js', 'same-conditional.js', 'url-lazy.js', 'runtime-lazy.js']) {
       assert.equal(byFile.get('extension/' + name).classification, 'statically-rooted-or-imported');
       assert.ok(byFile.get('extension/' + name).roots.some(root =>
         ['static-dynamic-import', 'static-dynamic-import-url'].includes(root.kind)));
@@ -357,7 +364,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for');
     }
     assert.equal(result.dynamicSites.filter(item =>
-      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 8);
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target').length, 9);
   } finally { f.cleanup(); }
 });
 
