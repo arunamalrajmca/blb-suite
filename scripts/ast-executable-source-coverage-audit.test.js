@@ -758,7 +758,14 @@ test('tracks bound eval and Function source aliases through copied bindings and 
       "const evalAlias = boundEval;",
       "evalAlias('self.boundEvalSource = true');",
       "const boundFunction = Function.bind(null, 'return true');",
-      "boundFunction();"
+      "boundFunction();",
+      "const computedBoundEval = eval['bind'](null);",
+      "computedBoundEval('self.computedBoundEvalSource = true');",
+      "const globalBoundFunction = globalThis.Function['bind'](null, 'return true');",
+      "globalBoundFunction();",
+      "const ShadowFunction = function () {};",
+      "const notNativeBoundFunction = ShadowFunction['bind'](null);",
+      "notNativeBoundFunction();"
     ].join('\n'));
     const result = discover(f.root);
     const sites = result.dynamicSites.filter(item => item.file === 'extension/background.js');
@@ -766,6 +773,11 @@ test('tracks bound eval and Function source aliases through copied bindings and 
       item.certainty === 'possible-aliased-runtime-generated-source'), JSON.stringify(sites));
     assert.ok(sites.some(item => item.api === 'function-constructor-source' &&
       item.certainty === 'aliased-runtime-generated-source'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'eval-source-execution' &&
+      item.certainty === 'possible-aliased-runtime-generated-source'), JSON.stringify(sites));
+    assert.ok(sites.some(item => item.api === 'function-constructor-source' &&
+      item.certainty === 'possible-aliased-runtime-generated-source'), JSON.stringify(sites));
+    assert.equal(sites.some(item => item.expression === 'notNativeBoundFunction'), false, JSON.stringify(sites));
   } finally {
     f.cleanup();
   }
