@@ -288,8 +288,10 @@ function discover(root) {
         (target.name === 'importScripts' || loaderAliases.get(target.name) === 'importScripts');
       if (!isImportScripts) return null;
       const receiver = expression.arguments[0];
-      const safeReceiver = receiver?.type === 'Identifier' &&
-        ['self', 'globalThis'].includes(receiver.name) && !declarationCounts.has(receiver.name);
+      const receiverRoot = receiver?.type === 'Identifier' ?
+        (globalObjectAliases.get(receiver.name) || receiver.name) : null;
+      const safeReceiver = receiverRoot && ['self', 'globalThis'].includes(receiverRoot) &&
+        declarationCounts.get(receiver.name) === 1 && !declarationCounts.has(receiverRoot);
       return safeReceiver ? { api: 'importScripts', uncertain: false } : { api: null, uncertain: true };
     };
 

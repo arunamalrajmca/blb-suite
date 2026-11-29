@@ -1072,15 +1072,20 @@ test('keeps bound importScripts aliases and their targets visible in the source 
     f.write('extension/background.js', [
       'const boundLoader = importScripts.bind(self);',
       "boundLoader('bound-loaded.js');",
+      'const loaderReceiverAlias = self;',
+      'const aliasBoundLoader = importScripts.bind(loaderReceiverAlias);',
+      "aliasBoundLoader('alias-bound-loaded.js');",
       'const unknownBoundLoader = importScripts.bind(unknownReceiver);',
       "unknownBoundLoader('unknown-bound-target.js');"
     ].join('\n'));
     f.write('extension/bound-loaded.js', 'self.boundLoaded = true;');
+    f.write('extension/alias-bound-loaded.js', 'self.aliasBoundLoaded = true;');
     f.write('extension/unknown-bound-target.js', 'self.unknownBound = true;');
 
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
     assert.equal(byFile.get('extension/bound-loaded.js').classification, 'statically-rooted-or-imported');
+    assert.equal(byFile.get('extension/alias-bound-loaded.js').classification, 'statically-rooted-or-imported');
     assert.equal(byFile.get('extension/unknown-bound-target.js').classification, 'unaccounted-for');
     assert.ok(result.dynamicSites.some(item =>
       item.api === 'runtime-loader-alias' && item.certainty === 'bound-loader-target-uncertain'),
