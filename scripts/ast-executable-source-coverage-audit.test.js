@@ -310,7 +310,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
       "reassignedSpecifier = getModuleName();",
       "import(reassignedSpecifier);",
       "import(getModuleName());"
-    ].join('\\n'));
+    ].join('\n'));
     for (const name of ['lazy.js', 'direct.js', 'stale.js']) {
       f.write('extension/' + name, 'self.loaded = true;');
     }
