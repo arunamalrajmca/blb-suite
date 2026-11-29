@@ -380,6 +380,13 @@ function discover(root) {
         kind = generatedSourceAliases.get(right.name);
       } else if (right.type === 'Identifier' && ['eval', 'Function'].includes(right.name)) {
         kind = right.name === 'eval' ? 'eval-source-execution' : 'function-constructor-source';
+      } else if (right.type === 'CallExpression' && right.callee.type === 'MemberExpression' &&
+          right.callee.property.type === 'Identifier' && right.callee.property.name === 'bind' &&
+          right.callee.object.type === 'Identifier') {
+        const boundTarget = right.callee.object.name;
+        kind = generatedSourceAliases.get(boundTarget) ||
+          (boundTarget === 'eval' ? 'eval-source-execution' :
+            boundTarget === 'Function' ? 'function-constructor-source' : null);
       } else if (right.type === 'MemberExpression' &&
           ['eval', 'Function', 'constructor'].includes(
             right.computed ? literal(right.property) : right.property.name)) {
