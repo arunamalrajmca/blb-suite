@@ -304,8 +304,10 @@ test('follows literal and immutable string-alias dynamic imports while retaining
     f.write('extension/manifest.json', JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }));
     f.write('extension/background.js', [
       "const lazySpecifier = './lazy.js';",
+      "const moduleUrl = new URL('./url-lazy.js', import.meta.url);",
       "import('./direct.js');",
       "import(lazySpecifier);",
+      "import(moduleUrl);",
       "let reassignedSpecifier = './stale.js';",
       "reassignedSpecifier = getModuleName();",
       "import(reassignedSpecifier);",
