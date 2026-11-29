@@ -429,6 +429,32 @@ test('censuses generated source and runtime-injected script mechanisms', () => {
   }
 });
 
+test('censuses Blob source and object-URL worker injection', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "const sourceBlob = new Blob(['self.blobWorker = true'], { type: 'text/javascript' });",
+      "const workerUrl = URL.createObjectURL(sourceBlob);",
+      "new Worker(workerUrl);",
+      "URL.createObjectURL(new Blob([generatedSource]));"
+    ].join('\n'));
+    const result = discover(f.root);
+    const apis = result.dynamicSites.map(item => item.api);
+    assert.ok(apis.includes('blob-generated-source'), JSON.stringify(result.dynamicSites));
+    assert.ok(apis.includes('blob-object-url'), JSON.stringify(result.dynamicSites));
+    assert.ok(result.dynamicSites.some(item => item.api === 'blob-generated-source' &&
+      item.certainty === 'statically-known-blob-source'));
+    assert.ok(result.dynamicSites.some(item => item.api === 'blob-object-url' &&
+      item.certainty === 'object-url-source-provenance-uncertain'));
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('retains parse failures as explicit uncertainty and unaccounted source inventory', () => {
   const f = fixture();
   try {
