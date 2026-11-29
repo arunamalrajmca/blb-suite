@@ -451,6 +451,21 @@ function discover(root) {
           const api = expressionPath(node.init);
           if (supportedLoaderApis.has(api) && isUnshadowedGlobalLoaderApi(api)) loaderAliases.set(node.id.name, normalizeLoaderApi(api));
         }
+        if (node.id?.type === 'ObjectPattern' && node.init?.type === 'Identifier') {
+          const sourceRoot = globalObjectAliases.get(node.init.name) || node.init.name;
+          if (['globalThis', 'window', 'self'].includes(sourceRoot) && !declarationCounts.has(sourceRoot)) {
+            for (const entry of node.id.properties) {
+              if (entry.type !== 'Property') continue;
+              const key = entry.computed ? literal(entry.key) :
+                entry.key.type === 'Identifier' ? entry.key.name : literal(entry.key);
+              if (key === 'importScripts' && entry.value?.type === 'Identifier' &&
+                  declarationCounts.get(entry.value.name) === 1) {
+                loaderAliases.set(entry.value.name, 'importScripts');
+                uncertainBoundLoaderAliases.delete(entry.value.name);
+              }
+            }
+          }
+        }
         if (node.init?.type === 'ArrayExpression') {
           literalArrayNodes.set(node.id.name, node.init);
           const values = staticArray(node.init);
@@ -587,6 +602,21 @@ function discover(root) {
       loaderParentByNode.set(node, parent);
       if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
         loaderAliasEvents.push({ position: node.end, name: node.id.name, expression: node.init, order: loaderAliasEvents.length });
+      } else if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
+          node.init?.type === 'Identifier') {
+        const sourceRoot = globalObjectAliases.get(node.init.name) || node.init.name;
+        if (['globalThis', 'window', 'self'].includes(sourceRoot) && !declarationCounts.has(sourceRoot)) {
+          for (const entry of node.id.properties) {
+            if (entry.type !== 'Property') continue;
+            const key = entry.computed ? literal(entry.key) :
+              entry.key.type === 'Identifier' ? entry.key.name : literal(entry.key);
+            if (key === 'importScripts' && entry.value?.type === 'Identifier' &&
+                declarationCounts.get(entry.value.name) === 1) {
+              loaderAliasEvents.push({ position: node.end, name: entry.value.name,
+                api: 'importScripts', order: loaderAliasEvents.length });
+            }
+          }
+        }
       } else if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
         loaderAliasEvents.push({ position: node.end, name: node.left.name, expression: node.right, order: loaderAliasEvents.length });
       }
@@ -613,7 +643,7 @@ function discover(root) {
       while (loaderEventIndex < loaderAliasEvents.length &&
           loaderAliasEvents[loaderEventIndex].position <= call.start) {
         const event = loaderAliasEvents[loaderEventIndex++];
-        const api = loaderApiForExpression(event.expression);
+        const api = event.api || loaderApiForExpression(event.expression);
         if (api) {
           activeLoaderAliases.set(event.name, api);
           everLoaderAliases.add(event.name);
