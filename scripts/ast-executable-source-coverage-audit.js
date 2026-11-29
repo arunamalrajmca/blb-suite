@@ -694,6 +694,18 @@ function discover(root) {
         const callee = node.callee.type === 'Identifier' ? node.callee.name : expressionPath(node.callee);
         const generatedAliasKind = node.callee.type === 'Identifier'
           ? generatedSourceAliases.get(node.callee.name) : null;
+        const globalCodePath = expressionPath(node.callee);
+        const globalCodeRoot = globalCodePath.split('.')[0];
+        const unshadowedGlobalCodeRoot = ['globalThis', 'window', 'self'].includes(globalCodeRoot) &&
+          !declarationCounts.has(globalCodeRoot);
+        if (unshadowedGlobalCodeRoot && /^(?:globalThis|window|self)\.eval$/.test(globalCodePath)) {
+          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+            api: 'eval-source-execution', certainty: 'global-object-runtime-generated-source' });
+        }
+        if (unshadowedGlobalCodeRoot && /^(?:globalThis|window|self)\.Function$/.test(globalCodePath)) {
+          dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line,
+            api: 'function-constructor-source', certainty: 'global-object-runtime-generated-source' });
+        }
         if (callee === 'eval' || generatedAliasKind === 'eval-source-execution') {
           dynamicSites.push({ file: normalize(root, file), line: node.loc.start.line, api: 'eval-source-execution', certainty: generatedAliasKind ? 'possible-aliased-runtime-generated-source' : 'possible-runtime-generated-source' });
         }
