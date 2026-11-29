@@ -10,7 +10,9 @@ This audit increment extends executable-source discovery for dynamic ES module i
 - [x] Reuse the existing bounded string-alias propagation so simple immutable copies are followed.
 - [x] Ensure a later unknown assignment invalidates the prior string value and leaves the import target unresolved.
 - [x] Preserve external/import-map and nonliteral dynamic-import classifications.
-- [ ] Run focused executable-source audit tests and required PR CI on the final head.
+- [x] Follow immutable string-alias copies and `runtime.getURL`-based URL aliases used by dynamic imports.
+- [x] Reject URL-constructor alias proofs when `URL` is shadowed; retain the target as unresolved.
+- [ ] Run focused executable-source audit tests and required PR CI on the final head, including alias-copy, runtime URL-base, reassignment, and shadowed-`URL` cases.
 - [ ] Review any newly exposed dynamic-import uncertainty and carry unresolved cases forward.
 
 ## Guardrails
