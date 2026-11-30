@@ -3903,3 +3903,66 @@ test('keeps global-window helper computed keys uncertain when any caller supplie
     site.expression === 'callbacks[index]'
   ), true);
 });
+
+
+test('propagates finite arguments into Playwright page.evaluate callbacks', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'async function exercise(page) {',
+      '  await page.evaluate(index => callbacks[index](), 0);',
+      '  await page.evaluate(index => callbacks[index](), 1);',
+      '}'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['0', '1']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), false);
+});
+
+test('propagates finite args into chrome.scripting.executeScript callbacks', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'chrome.scripting.executeScript({ func: index => callbacks[index](), args: [0] });',
+      'chrome.scripting.executeScript({ func: index => callbacks[index](), args: [1] });'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['0', '1']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), false);
+});
+
+test('keeps browser callback computed keys uncertain when callback arguments are dynamic', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'async function exercise(page, dynamicIndex) {',
+      '  await page.evaluate(index => callbacks[index](), dynamicIndex);',
+      '}'
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  ), false);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), true);
+});
