@@ -998,6 +998,43 @@ test('keeps immutable importScripts aliases as unresolved message-driven loader 
   assert.equal(edge(result, 'importScripts', 'scripts/alias-worker.js', 'scripts/plugins/runtime.js'), false);
 });
 
+test('keeps mutable and reassigned importScripts aliases unresolved for message payloads', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const first = new Worker('./mutable-worker.js');",
+      "first.postMessage('./plugins/runtime.js');",
+      "const second = new Worker('./assigned-worker.js');",
+      "second.postMessage('./plugins/runtime.js');"
+    ].join(' '),
+    'scripts/mutable-worker.js': [
+      'let loadScripts = importScripts;',
+      'loadScripts = maybeReplace(loadScripts);',
+      'self.onmessage = event => loadScripts(event.data);'
+    ].join(' '),
+    'scripts/assigned-worker.js': [
+      'let loadScripts;',
+      'loadScripts = importScripts;',
+      'self.onmessage = event => loadScripts(event.data);'
+    ].join(' '),
+    'scripts/plugins/runtime.js': 'self.runtime = true;'
+  });
+  for (const file of ['scripts/mutable-worker.js', 'scripts/assigned-worker.js']) {
+    const dynamic = result.dynamicSites.find(item =>
+      item.file === file && item.kind === 'importScripts'
+    );
+    assert.ok(dynamic, JSON.stringify(result.dynamicSites));
+    assert.equal(dynamic.certainty, 'unresolved-mutable-aliased-importScripts');
+    assert.equal(dynamic.resolved, null);
+  }
+  assert.ok(result.uncertainFiles.some(item =>
+    item.file === 'scripts/plugins/runtime.js' &&
+    item.affectedRoots.includes('scripts/main.js')
+  ));
+  assert.equal(edge(result, 'importScripts', 'scripts/mutable-worker.js', 'scripts/plugins/runtime.js'), false);
+  assert.equal(edge(result, 'importScripts', 'scripts/assigned-worker.js', 'scripts/plugins/runtime.js'), false);
+});
+
 test('keeps unresolved worker URLs explicitly uncertain within the creating root', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
