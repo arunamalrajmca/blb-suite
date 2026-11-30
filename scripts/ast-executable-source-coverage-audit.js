@@ -1115,6 +1115,18 @@ function discover(root) {
       }
       return null;
     };
+    const urlScopeManager = require('eslint-scope').analyze(ast, {
+      ecmaVersion: 2022,
+      sourceType: ast.sourceType || 'script',
+      optimistic: false,
+      ignoreEval: false,
+      impliedStrict: false
+    });
+    const isShadowedAt = (name, node) => (urlScopeManager.scopes || []).some(scope => {
+      const block = scope.block;
+      return block && typeof block.start === 'number' && typeof block.end === 'number' &&
+        node.start >= block.start && node.end <= block.end && scope.set?.has(name);
+    });
     const dynamicImportUrlInfo = node => {
       let urlNode = node;
       if (urlNode?.type === 'MemberExpression' &&
@@ -1122,7 +1134,7 @@ function discover(root) {
           urlNode.property.name === 'href') urlNode = urlNode.object;
       if (urlNode?.type !== 'NewExpression' ||
           urlNode.callee?.type !== 'Identifier' || urlNode.callee.name !== 'URL' ||
-          declarationCounts.has('URL')) return null;
+          isShadowedAt('URL', urlNode)) return null;
       const request = dynamicImportSpecifierValue(urlNode.arguments[0]);
       const base = urlNode.arguments[1];
       const importMetaUrl = base?.type === 'MemberExpression' &&
@@ -1134,7 +1146,7 @@ function discover(root) {
         ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(expressionPath(base.callee)) &&
         !declarationCounts.has(base.callee.object?.object?.name) &&
         literal(base.arguments[0]) === '';
-      if (request === null || !(request.startsWith('./') || request.startsWith('../') || request.startsWith('/')) ||
+      if (request === null || !(request.startsWith('//') || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(request) || request.includes('\\\\'))) ||
           !(importMetaUrl || runtimeUrlBase)) return null;
       return { request, baseDirectory: importMetaUrl ? path.dirname(file) : extension };
     };
