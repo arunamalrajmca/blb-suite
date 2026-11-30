@@ -4238,3 +4238,40 @@ test('keeps shadowed, aliased, and mutated setAttribute script sources unresolve
     item.kind === 'dom-script-setAttribute-injection' && item.to === 'scripts/main.js'
   ), false);
 });
+
+
+test('keeps Worker and Worklet generated-source aliases, shadowing, and mutations unresolved', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function shadowed(URL, Blob) {',
+      "  new Worker(URL.createObjectURL(new Blob(['self.onmessage = () => {};'], { type: 'text/javascript' })));",
+      "  audioContext.audioWorklet.addModule(URL.createObjectURL(new Blob(['registerProcessor(\"shadowed\", class {})'], { type: 'text/javascript' })));",
+      '}',
+      'const createObjectURL = URL.createObjectURL;',
+      "const blobPayload = new Blob(['globalThis.aliasSource = true;'], { type: 'text/javascript' });",
+      'new Worker(createObjectURL(blobPayload));',
+      'audioContext.audioWorklet.addModule(createObjectURL(blobPayload));',
+      "let mutableWorkerSource = URL.createObjectURL(new Blob(['self.onmessage = () => {};'], { type: 'text/javascript' }));",
+      'mutableWorkerSource = rewriteSource(mutableWorkerSource);',
+      'new Worker(mutableWorkerSource);',
+      "let mutableWorkletSource = URL.createObjectURL(new Blob(['registerProcessor(\"mutated\", class {})'], { type: 'text/javascript' }));",
+      'mutableWorkletSource = rewriteSource(mutableWorkletSource);',
+      'audioContext.audioWorklet.addModule(mutableWorkletSource);'
+    ].join(' ')
+  });
+  assert.equal(result.dynamicSites.filter(item => item.kind === 'worker-constructor').length, 5,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(item => item.kind === 'worklet-module').length, 5,
+    JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.filter(item =>
+    ['worker-constructor', 'worklet-module'].includes(item.kind)
+  ).every(item => item.certainty.startsWith('unresolved-')));
+  assert.equal(result.uncertainty.filter(item =>
+    ['generated-worker-source', 'generated-worklet-source'].includes(item.kind) &&
+    item.affectedRoots.includes('scripts/main.js')
+  ).length, 0, JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    ['worker-constructor', 'worklet-module'].includes(item.kind) && item.from === 'scripts/main.js'
+  ), false);
+});
