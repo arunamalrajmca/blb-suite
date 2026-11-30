@@ -73,15 +73,15 @@ The selected repository AST audit job completed successfully on this exact head.
 ### Separate unified-runtime uncertainty inventory
 
 - [x] Unified runtime report retained **22 files** in its unreachable inventory only; these are not deletion candidates.
-- [x] The same report conservatively held back those files as `uncertain-dynamic-target`, with uncertainty attributed to **25 affected roots**. This is a different scope from the cross-module process-site summary above; its nonzero uncertainty must not be erased by the cross-module report's zero unresolved reachable process sites.
+- [x] The same report conservatively held back those files as `uncertain-dynamic-target`, with uncertainty attributed to **26 affected roots**. This is a different scope from the cross-module process-site summary above; its nonzero uncertainty must not be erased by the cross-module report's zero unresolved reachable process sites.
 - [x] Highest uncertainty-source counts in the report include `extension/background.js` (165), `tests/browser/replaced-tab-lifecycle-races.spec.js` (89), and `extension/content.js` (66). The counts include multiple uncertainty kinds and are not unique loader counts.
-- [ ] Inspect the 25 affected roots and 22 held-back files by uncertainty kind; determine which cases can be proven with bounded owner/callsite evidence and which must remain uncertain.
+- [ ] Inspect the 26 affected roots and 22 held-back files by uncertainty kind; determine which cases can be proven with bounded owner/callsite evidence and which must remain uncertain.
 - [ ] Continue worker/worklet/service-worker, Blob/data-URL, import-map/module-map, script insertion, and generated-source ownership reconciliation.
 - [ ] Reconcile the unified-runtime uncertainty report against the cross-module and owner-aware reports without deduplicating distinct observations or treating candidate-only files as unused.
 
 ### Next audit stage
 
-1. Start with the unified-runtime report's 25 affected roots and 22 held-back files, grouping by actual uncertainty kind rather than file count.
+1. Start with the unified-runtime report's 26 affected roots and 22 held-back files, grouping by actual uncertainty kind rather than file count.
 2. Trace only bounded static evidence: lexical owner, exact callback/loader identity, argument construction, and source-to-target provenance.
 3. Add positive and negative regressions for each newly proven pattern; shadowed globals, reassigned aliases, dynamic arguments, and unknown owners must remain uncertain.
 4. Re-run the affected focused audit family, then the selected repository AST audits on the new head. Keep the executable-source extension-only audit separate unless packaged extension inputs change or a deliberate full run is requested.
