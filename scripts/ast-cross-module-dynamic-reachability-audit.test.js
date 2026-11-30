@@ -2677,3 +2677,32 @@ test('classifies known native tool commands separately from unresolved local pro
     fs.rmSync(root,{recursive:true,force:true});
   }
 });
+
+
+test('resolves process.execPath local script targets and excludes syntax-only Node checks', () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'node-process-targets-'));
+  try {
+    fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+    fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
+    fs.writeFileSync(path.join(root,'scripts/main.js'),[
+      "const { spawnSync, execFileSync } = require('node:child_process');",
+      "const path = require('node:path');",
+      "const localScript = path.resolve(__dirname, 'local-child.js');",
+      "spawnSync(process.execPath, [localScript]);",
+      "spawnSync(process.execPath, ['--check', localScript]);",
+      "execFileSync('node', ['./local-child.js'], { cwd: path.resolve(__dirname) });",
+      "spawnSync(process.execPath, [path.resolve(__dirname, 'node_modules', 'fixture-cli.js')]);"
+    ].join('\n'));
+    fs.writeFileSync(path.join(root,'scripts/local-child.js'),'module.exports = true;');
+    const files=['scripts/main.js','scripts/local-child.js'].map(name=>path.join(root,name));
+    const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+    const processLaunches=result.launches.filter(site=>site.kind==='child-process-launch');
+    assert.deepEqual(processLaunches.map(site=>site.certainty),[
+      'node-argv-script','syntax-check','node-argv-script','external-command'
+    ]);
+    assert.equal(result.resolvedLaunchEdges.filter(edge=>edge.to==='scripts/local-child.js').length,2);
+    assert.equal(result.unresolvedReachable.length,0);
+  } finally {
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
