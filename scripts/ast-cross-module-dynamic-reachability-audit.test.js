@@ -2764,6 +2764,81 @@ test('resolves ESM process.execPath and classifies createRequire package CLIs as
 });
 
 
+test('resolves AST concurrency verifier launches from its bounded directory inventory',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ast-audit-inventory-provenance-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{test:'node scripts/verify-ast-audit-concurrency-equivalence.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/ast-one-audit.js'),'export const one=true;');
+  fs.writeFileSync(path.join(root,'scripts/ast-one-audit.test.js'),'export const testOne=true;');
+  fs.writeFileSync(path.join(root,'scripts/ast-two-audit.js'),'export const two=true;');
+  fs.writeFileSync(path.join(root,'scripts/verify-ast-audit-concurrency-equivalence.mjs'),[
+   "import fs from 'node:fs';",
+   "import path from 'node:path';",
+   "import { spawn } from 'node:child_process';",
+   "const root = path.resolve(__dirname, '..');",
+   "const scriptFiles = fs.readdirSync(path.join(root, 'scripts'));",
+   "const testNames = new Set(scriptFiles.filter(name => /^ast-.*-audit\\\\.test\\\\.js$/.test(name)));",
+   "const auditNames = new Set(scriptFiles.filter(name => /^ast-.*-audit\\\\.js$/.test(name)));",
+   "const taskKeys = [...new Set([",
+   "  ...[...testNames].map(name => name.replace(/\\\\.test\\\\.js$/, '')),",
+   "  ...[...auditNames].map(name => name.replace(/\\\\.js$/, ''))",
+   "])].sort();",
+   "const tasks = taskKeys.map(key => {",
+   "  const testName = testNames.has(key + '.test.js') ? key + '.test.js' : null;",
+   "  const auditName = auditNames.has(key + '.js') ? key + '.js' : null;",
+   "  return {",
+   "    key,",
+   "    testName,",
+   "    testFile: testName ? path.join(root, 'scripts', testName) : null,",
+   "    auditName,",
+   "    auditFile: auditName ? path.join(root, 'scripts', auditName) : null",
+   "  };",
+   "});",
+   "function run(command, args, label) { return spawn(command, args, { cwd: root }); }",
+   "async function executeTask(task, mode) {",
+   " const testOutput = task.testFile ? await run(process.execPath, ['--test', task.testFile], mode) : '';",
+   " const auditOutput = task.auditFile ? await run(process.execPath, [task.auditFile], mode) : '';",
+   " return { testOutput, auditOutput };",
+   "}",
+  ].join('\\n'));
+  const files=['scripts/verify-ast-audit-concurrency-equivalence.mjs','scripts/ast-one-audit.js',
+   'scripts/ast-one-audit.test.js','scripts/ast-two-audit.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launches=result.launches.filter(site=>site.provenance==='ast-audit-directory-inventory');
+  assert.deepEqual(launches.map(site=>site.resolved).sort(),[
+   'scripts/ast-one-audit.js','scripts/ast-one-audit.test.js','scripts/ast-two-audit.js'
+  ]);
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('keeps AST concurrency launches unresolved when the inventory directory is dynamic',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ast-audit-dynamic-inventory-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{test:'node scripts/verify-ast-audit-concurrency-equivalence.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/ast-one-audit.js'),'export const one=true;');
+  fs.writeFileSync(path.join(root,'scripts/ast-one-audit.test.js'),'export const testOne=true;');
+  fs.writeFileSync(path.join(root,'scripts/verify-ast-audit-concurrency-equivalence.mjs'),[
+   "import fs from 'node:fs';",
+   "import path from 'node:path';",
+   "import { spawn } from 'node:child_process';",
+   "const root = path.resolve(__dirname, '..');",
+   "const scriptFiles = fs.readdirSync(process.env.SCRIPT_DIRECTORY);",
+   "function run(command, args, label) { return spawn(command, args, { cwd: root }); }",
+   "async function executeTask(task, mode) {",
+   " const testOutput = task.testFile ? await run(process.execPath, ['--test', task.testFile], mode) : '';",
+   " const auditOutput = task.auditFile ? await run(process.execPath, [task.auditFile], mode) : '';",
+   "}"
+  ].join('\\n'));
+  const files=['scripts/verify-ast-audit-concurrency-equivalence.mjs','scripts/ast-one-audit.js',
+   'scripts/ast-one-audit.test.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.unresolvedReachable.length,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('resolves CI routing test wrapper callsites and separates native git launches',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ci-routing-wrapper-provenance-'));
  try{
