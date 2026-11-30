@@ -3820,3 +3820,44 @@ test('keeps callbacks returned through opaque custom-thenable factories unresolv
     item.kind === 'unresolved-external-callback-owner' &&
     item.registrationApi === 'chrome.runtime.onMessage.addListener'), JSON.stringify(result.uncertainty));
 });
+
+
+test('resolves computed property keys from immutable const loops over literal finite keys', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "for (const level of ['warn', 'error']) {",
+      "  console[level]('message');",
+      "}"
+    ].join('\\n')
+  });
+  const resolved = result.sites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['warn', 'error'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['error', 'warn']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'console[level]'
+  ), false);
+});
+
+test('keeps computed property keys uncertain for mutable loop bindings', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'let level;',
+      "for (level of ['warn', 'error']) {",
+      "  console[level]('message');",
+      "}"
+    ].join('\\n')
+  });
+  assert.equal(result.sites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['warn', 'error'].includes(site.expression)
+  ), false);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'console[level]'
+  ), true);
+});
