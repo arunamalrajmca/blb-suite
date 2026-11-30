@@ -164,12 +164,22 @@ test('builds transitive Node module reachability from package, workflow and Play
   };
   try {
     write('package.json', JSON.stringify({ scripts: { validate: 'node scripts/cli.js' } }));
-    write('.github/workflows/ci.yml', 'steps:\n  - run: node scripts/ci.js\n');
+    write('.github/workflows/ci.yml', [
+      'steps:',
+      '  - run: node scripts/ci.js',
+      '  - name: Checkpoint unit tests',
+      '    run: |',
+      '      node --test \\\\',
+      '        scripts/ci-checkpoint-fingerprints.test.mjs \\\\',
+      '        scripts/run-checkpointed-playwright-audit.test.mjs'
+    ].join('\\n'));
     write('playwright.config.js', 'module.exports = require("./config/helper");\n');
     write('config/helper.js', 'module.exports = true;\n');
     write('scripts/cli.js', 'require("./shared");\n');
     write('scripts/shared.js', 'module.exports = 1;\n');
     write('scripts/ci.js', 'require("./shared");\n');
+    write('scripts/ci-checkpoint-fingerprints.test.mjs', 'export const fingerprintTest = true;\n');
+    write('scripts/run-checkpointed-playwright-audit.test.mjs', 'export const auditTest = true;\n');
     write('tests/browser/example.spec.js', 'require("../support");\n');
     write('tests/support.js', 'module.exports = true;\n');
     write('scripts/orphan.js', 'module.exports = false;\n');
@@ -183,6 +193,8 @@ test('builds transitive Node module reachability from package, workflow and Play
     assert.ok(reachable.has('config/helper.js'));
     assert.ok(reachable.has('tests/browser/example.spec.js'));
     assert.ok(reachable.has('tests/support.js'));
+    assert.ok(reachable.has('scripts/ci-checkpoint-fingerprints.test.mjs'));
+    assert.ok(reachable.has('scripts/run-checkpointed-playwright-audit.test.mjs'));
     assert.deepEqual(graph.candidates.map(item => item.file), ['scripts/orphan.js']);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
