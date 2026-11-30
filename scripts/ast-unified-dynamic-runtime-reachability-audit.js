@@ -600,7 +600,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const pathKey = bindings.get(pathArg.callee.object);
         const pathModule = pathKey && moduleBindings.get(pathKey);
         if (['path', 'node:path'].includes(pathModule)) {
-          const parts = pathArg.arguments.map(arg => staticValue(arg, constants, 0, bindings));
+          const parts = pathArg.arguments.map(arg =>
+            arg.type === 'Identifier' && arg.name === '__dirname' ? path.dirname(file) :
+            arg.type === 'Identifier' && arg.name === '__filename' ? file :
+            staticValue(arg, constants, 0, bindings));
           if (parts.every(part => typeof part === 'string')) {
             spec = pathArg.callee.property.name === 'join' ? path.join(...parts) : path.resolve(...parts);
           }
