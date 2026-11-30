@@ -1192,6 +1192,35 @@ function discoverNodeEntrypoints(root, files, sourceByFile) {
       if (existing.length) for (const candidate of existing) add(candidate, 'workflow:' + relative(root, workflow));
       else add(candidates[0], 'workflow:' + relative(root, workflow));
     }
+    const workflowLines = source.split(/\r?\n/);
+    for (let lineIndex = 0; lineIndex < workflowLines.length; lineIndex++) {
+      const command = /^node\s+--test\b(.*)$/.exec(workflowLines[lineIndex].trim());
+      if (!command) continue;
+      let argumentText = command[1].trim();
+      let continued = /\\\s*$/.test(argumentText);
+      argumentText = argumentText.replace(/\\\s*$/, '');
+      while (continued && lineIndex + 1 < workflowLines.length) {
+        const next = workflowLines[lineIndex + 1].trim();
+        if (!next || /^-\s*(?:name|run):/.test(next)) break;
+        lineIndex++;
+        continued = /\\\s*$/.test(next);
+        argumentText += ' ' + next.replace(/\\\s*$/, '');
+      }
+      const tokens = argumentText.match(/(?:"[^"]+"|'[^']+'|\S+)/g) || [];
+      for (const token of tokens) {
+        const script = token.replace(/^["']|["']$/g, '');
+        if (script.startsWith('-') || !/^[A-Za-z0-9_./-]+\.(?:c?js|mjs)$/.test(script)) continue;
+        const candidates = [...new Set(uniqueWorkingDirectories.map(directory => path.resolve(directory, script)))];
+        const existing = candidates.filter(candidate => files.has(candidate));
+        if (existing.length) for (const candidate of existing)
+          add(candidate, 'workflow-node-test:' + relative(root, workflow));
+        else unresolvedEntrypoints.push({
+          file: relative(root, candidates[0]),
+          reason: 'workflow-node-test:' + relative(root, workflow),
+          kind: 'unresolved-workflow-test-entrypoint'
+        });
+      }
+    }
     for (const match of source.matchAll(/(?:bash|sh)\s+(?:-[^\s]+\s+)*(?:"([^"]+\.sh)"|'([^']+\.sh)'|([A-Za-z0-9_./-]+\.sh))\b/g)) {
       const spec = match[1] || match[2] || match[3];
       const candidates = [...new Set(uniqueWorkingDirectories.map(directory => path.resolve(directory, spec)))];
