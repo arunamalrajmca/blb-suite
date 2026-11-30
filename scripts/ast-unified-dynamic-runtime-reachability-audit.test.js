@@ -752,6 +752,32 @@ test('resolves Worker and SharedWorker entrypoints, including constructor aliase
   assert.ok(edge(result, 'importScripts', 'scripts/module-worker.js', 'scripts/worker-dependency.js'));
 });
 
+test('does not resolve Worker, ServiceWorker, or Worklet URL entrypoints through a shadowed URL constructor', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function install(URL) {',
+      "  new Worker(new URL('./shadowed-worker.js', import.meta.url), { type: 'module' });",
+      "  navigator.serviceWorker.register(new URL('./shadowed-service-worker.js', import.meta.url));",
+      "  audioContext.audioWorklet.addModule(new URL('./shadowed-worklet.js', import.meta.url));",
+      '}'
+    ].join(' '),
+    'scripts/shadowed-worker.js': 'self.onmessage = () => {};',
+    'scripts/shadowed-service-worker.js': 'self.addEventListener("fetch", () => {});',
+    'scripts/shadowed-worklet.js': 'registerProcessor("shadowed", class {});'
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/shadowed-worker.js'), false);
+  assert.equal(edge(result, 'service-worker-register', 'scripts/main.js', 'scripts/shadowed-service-worker.js'), false);
+  assert.equal(edge(result, 'worklet-module', 'scripts/main.js', 'scripts/shadowed-worklet.js'), false);
+  for (const kind of ['worker-constructor', 'service-worker-register', 'worklet-module']) {
+    assert.ok(result.uncertainty.some(item =>
+      item.kind === kind && item.file === 'scripts/main.js' &&
+      item.certainty.startsWith('unresolved-')
+    ), JSON.stringify(result.uncertainty));
+  }
+});
+
 test('resolves ServiceWorker registration and Worklet module loaders', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
@@ -888,8 +914,48 @@ test('records generated inline-script and Blob-worker source as scoped uncertain
   assert.ok(result.uncertainty.some(item =>
     item.kind === 'worker-constructor' && item.affectedRoots.includes('scripts/main.js')
   ));
+  assert.ok(result.uncertaintySummary.generatedSourceBoundaries.some(item =>
+    item.kind === 'generated-worker-source' && item.file === 'scripts/main.js'
+  ));
 });
 
+
+test('classifies data-URL and Blob-backed worker, worklet, and script sources as generated boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const script = document.createElement('script');",
+      "script.src = 'data:text/javascript,globalThis.dataScript = true';",
+      'document.head.appendChild(script);',
+      "new Worker('data:text/javascript,self.onmessage = () => {}');",
+      'audioContext.audioWorklet.addModule(\'data:text/javascript,registerProcessor("data", class {})\');',
+      'audioContext.audioWorklet.addModule(URL.createObjectURL(new Blob([\'registerProcessor("blob", class {})\'], { type: \'text/javascript\' })));'
+    ].join(' ')
+  });
+  for (const kind of ['generated-script-source', 'generated-worker-source', 'generated-worklet-source']) {
+    assert.ok(result.uncertainty.some(item =>
+      item.kind === kind && item.affectedRoots.includes('scripts/main.js')
+    ), JSON.stringify(result.uncertainty));
+  }
+  assert.ok(result.dynamicSites.some(item =>
+    item.kind === 'dom-script-src-injection' && item.certainty === 'unresolved-dom-script-injection'
+  ));
+  assert.ok(result.dynamicSites.some(item =>
+    item.kind === 'worker-constructor' && item.certainty === 'unresolved-worker-target'
+  ));
+  assert.ok(result.dynamicSites.filter(item =>
+    item.kind === 'worklet-module' && item.certainty === 'unresolved-worklet-module'
+  ).length >= 2);
+  assert.ok(result.uncertainty.filter(item =>
+    item.kind === 'generated-worklet-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length >= 2);
+  assert.ok(result.uncertaintySummary.workerWorkletSites.some(item =>
+    item.kind === 'worklet-module' && item.file === 'scripts/main.js'
+  ));
+  assert.ok(result.uncertaintySummary.workerWorkletSites.some(item =>
+    item.kind === 'worker-constructor' && item.file === 'scripts/main.js'
+  ));
+});
 
 test('tracks message-driven worker script loading as scoped uncertainty', () => {
   const result = run({
@@ -906,6 +972,95 @@ test('tracks message-driven worker script loading as scoped uncertainty', () => 
   assert.ok(dynamic.affectedRoots.includes('scripts/main.js'));
   assert.ok(result.uncertainFiles.some(item =>
     item.file === 'scripts/plugins/runtime.js' && item.affectedRoots.includes('scripts/main.js')
+  ));
+});
+
+test('keeps immutable importScripts aliases as unresolved message-driven loader boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "new Worker('./alias-worker.js');",
+    'scripts/alias-worker.js': [
+      'const loadScripts = importScripts;',
+      'self.onmessage = event => loadScripts(event.data);'
+    ].join(' '),
+    'scripts/plugins/runtime.js': 'self.runtime = true;'
+  });
+  assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/alias-worker.js'));
+  const dynamic = result.dynamicSites.find(item =>
+    item.file === 'scripts/alias-worker.js' && item.kind === 'importScripts'
+  );
+  assert.ok(dynamic, JSON.stringify(result.dynamicSites));
+  assert.equal(dynamic.certainty, 'unresolved-aliased-importScripts');
+  assert.equal(dynamic.resolved, null);
+  assert.ok(result.uncertainFiles.some(item =>
+    item.file === 'scripts/plugins/runtime.js' && item.affectedRoots.includes('scripts/main.js')
+  ));
+  assert.equal(edge(result, 'importScripts', 'scripts/alias-worker.js', 'scripts/plugins/runtime.js'), false);
+});
+
+test('keeps mutable and reassigned importScripts aliases unresolved for message payloads', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const first = new Worker('./mutable-worker.js');",
+      "first.postMessage('./plugins/runtime.js');",
+      "const second = new Worker('./assigned-worker.js');",
+      "second.postMessage('./plugins/runtime.js');"
+    ].join(' '),
+    'scripts/mutable-worker.js': [
+      'let loadScripts = importScripts;',
+      'loadScripts = maybeReplace(loadScripts);',
+      'self.onmessage = event => loadScripts(event.data);'
+    ].join(' '),
+    'scripts/assigned-worker.js': [
+      'let loadScripts;',
+      'loadScripts = importScripts;',
+      'self.onmessage = event => loadScripts(event.data);'
+    ].join(' '),
+    'scripts/plugins/runtime.js': 'self.runtime = true;'
+  });
+  for (const file of ['scripts/mutable-worker.js', 'scripts/assigned-worker.js']) {
+    const dynamic = result.dynamicSites.find(item =>
+      item.file === file && item.kind === 'importScripts'
+    );
+    assert.ok(dynamic, JSON.stringify(result.dynamicSites));
+    assert.equal(dynamic.certainty, 'unresolved-mutable-aliased-importScripts');
+    assert.equal(dynamic.resolved, null);
+  }
+  assert.ok(result.uncertainFiles.some(item =>
+    item.file === 'scripts/plugins/runtime.js' &&
+    item.affectedRoots.includes('scripts/main.js')
+  ));
+  assert.equal(edge(result, 'importScripts', 'scripts/mutable-worker.js', 'scripts/plugins/runtime.js'), false);
+  assert.equal(edge(result, 'importScripts', 'scripts/assigned-worker.js', 'scripts/plugins/runtime.js'), false);
+});
+
+test('keeps message-derived nested Worker and SharedWorker targets unresolved', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const worker = new Worker('./message-router.js');",
+      "worker.postMessage('./plugins/nested-worker.js');"
+    ].join(' '),
+    'scripts/message-router.js': [
+      'self.onmessage = event => {',
+      '  new Worker(event.data);',
+      '  new SharedWorker(event.data);',
+      '};'
+    ].join(' '),
+    'scripts/plugins/nested-worker.js': 'self.nested = true;'
+  });
+  const nestedSites = result.dynamicSites.filter(item =>
+    item.file === 'scripts/message-router.js' && item.kind === 'worker-constructor'
+  );
+  assert.equal(nestedSites.length, 2, JSON.stringify(result.dynamicSites));
+  for (const site of nestedSites) {
+    assert.equal(site.resolved, null);
+    assert.match(site.certainty, /unresolved/);
+  }
+  assert.equal(edge(result, 'worker-constructor', 'scripts/message-router.js', 'scripts/plugins/nested-worker.js'), false);
+  assert.ok(result.uncertainFiles.some(item =>
+    item.file === 'scripts/plugins/nested-worker.js' && item.affectedRoots.includes('scripts/main.js')
   ));
 });
 
@@ -1044,6 +1199,11 @@ test('tracks dynamic execution boundaries as scoped uncertainty', () => {
   assert.ok(boundaries.some(item => item.executionBoundary === 'string-timer'));
   assert.ok(boundaries.some(item => item.executionBoundary === 'node-vm'));
   assert.ok(boundaries.every(item => item.affectedRoots.includes('scripts/main.js')));
+  assert.equal(result.uncertaintySummary.executionBoundaryCounts['direct-eval'], 1);
+  assert.equal(result.uncertaintySummary.executionBoundaryCounts['function-constructor'], 1);
+  assert.equal(result.uncertaintySummary.executionBoundaryCounts['string-timer'], 1);
+  assert.equal(result.uncertaintySummary.executionBoundaryCounts['node-vm'], 1);
+  assert.equal(result.uncertaintySummary.dynamicExecutionBoundaries.length, 4);
 });
 
 test('records framework callback ownership and resolves named and inline callbacks', () => {
@@ -3819,4 +3979,498 @@ test('keeps callbacks returned through opaque custom-thenable factories unresolv
   assert.ok(result.uncertainty.some(item =>
     item.kind === 'unresolved-external-callback-owner' &&
     item.registrationApi === 'chrome.runtime.onMessage.addListener'), JSON.stringify(result.uncertainty));
+});
+
+
+test('resolves computed property keys from const loops over direct literal finite keys', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "for (const level of ['warn', 'error']) {",
+      "  console[level]('message');",
+      "}"
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['warn', 'error'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['error', 'warn']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'console[level]'
+  ), false);
+});
+
+test('keeps computed property keys uncertain for mutable let loop bindings', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'let level;',
+      "for (level of ['warn', 'error']) {",
+      "  console[level]('message');",
+      "}"
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['warn', 'error'].includes(site.expression)
+  ), false);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'console[level]'
+  ), true);
+});
+
+
+test('propagates finite literal arguments into a uniquely assigned global-window helper', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'window.__resolve = index => callbacks[index]();',
+      'window.__resolve(0);',
+      'window.__resolve(1);'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['0', '1']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), false);
+});
+
+test('keeps global-window helper computed keys uncertain when any caller supplies an unknown argument', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'window.__resolve = index => callbacks[index]();',
+      'window.__resolve(0);',
+      'window.__resolve(dynamicIndex);'
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  ), false);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), true);
+});
+
+
+test('propagates finite arguments into Playwright page.evaluate callbacks', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'async function exercise(page) {',
+      '  await page.evaluate(index => callbacks[index](), 0);',
+      '  await page.evaluate(index => callbacks[index](), 1);',
+      '}'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['0', '1']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), false);
+});
+
+test('propagates finite args into chrome.scripting.executeScript callbacks', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'chrome.scripting.executeScript({ func: index => callbacks[index](), args: [0] });',
+      'chrome.scripting.executeScript({ func: index => callbacks[index](), args: [1] });'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['0', '1']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), false);
+});
+
+test('propagates fixture-object cleanup keys through extensionWorker.evaluate into nested executeScript', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const cases = [',
+      "  { cleanupKey: '__firstCleanup' },",
+      "  { cleanupKey: '__secondCleanup' }",
+      '];',
+      'async function exercise(extensionWorker) {',
+      '  for (const fixture of cases) {',
+      '    await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '      await chrome.scripting.executeScript({',
+      '        func: key => globalThis[key](),',
+      '        args: [cleanupKey]',
+      '      });',
+      '    }, { cleanupKey: fixture.cleanupKey });',
+      '  }',
+      '}'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['__firstCleanup', '__secondCleanup'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['__firstCleanup', '__secondCleanup']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'globalThis[key]'
+  ), false);
+});
+
+test('propagates nested fixture cleanupKeys arrays through a const loop and evaluate wrapper', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const cases = [{ cleanupKeys: ["__firstCleanup", "__secondCleanup"] }];',
+      'async function exercise(extensionWorker) {',
+      '  for (const fixture of cases) {',
+      '    for (const cleanupKey of fixture.cleanupKeys) {',
+      '      await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '        await chrome.scripting.executeScript({ func: key => globalThis[key](), args: [cleanupKey] });',
+      '      }, { cleanupKey });',
+      '    }',
+      '  }',
+      '}'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['__firstCleanup', '__secondCleanup'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['__firstCleanup', '__secondCleanup']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'globalThis[key]'
+  ), false);
+});
+
+test('does not propagate fixture cleanup keys after the const-loop object is mutated', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const cases = [{ cleanupKey: '__staleCleanup' }];",
+      'async function exercise(extensionWorker, dynamicCleanupKey) {',
+      '  for (const fixture of cases) {',
+      '    fixture.cleanupKey = dynamicCleanupKey;',
+      '    await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '      await chrome.scripting.executeScript({ func: key => globalThis[key](), args: [cleanupKey] });',
+      '    }, { cleanupKey: fixture.cleanupKey });',
+      '  }',
+      '}'
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    site.expression === '__staleCleanup'
+  ), false);
+  assert.ok(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'globalThis[key]'
+  ), JSON.stringify(result.uncertainty));
+});
+
+test('keeps nested executeScript cleanup keys uncertain when fixture properties are dynamic', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const cases = [{ cleanupKey: dynamicCleanupKey }];',
+      'async function exercise(extensionWorker) {',
+      '  for (const fixture of cases) {',
+      '    await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '      await chrome.scripting.executeScript({ func: key => globalThis[key](), args: [cleanupKey] });',
+      '    }, { cleanupKey: fixture.cleanupKey });',
+      '  }',
+      '}'
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    site.expression === '__firstCleanup'
+  ), false);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'globalThis[key]'
+  ), true);
+});
+
+test('keeps browser callback computed keys uncertain when callback arguments are dynamic', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'async function exercise(page, dynamicIndex) {',
+      '  await page.evaluate(index => callbacks[index](), dynamicIndex);',
+      '}'
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  ), false);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), true);
+});
+
+test('scopes Node VM uncertainty to an exact immutable readFileSync source file', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "const source = fs.readFileSync(path.join(__dirname, '../extension/known-source.js'), 'utf8');",
+      'vm.runInNewContext(source, {});'
+    ].join('\n'),
+    'extension/known-source.js': 'globalThis.knownSourceExecuted = true;',
+    'scripts/unrelated-module.js': 'module.exports = 1;'
+  });
+  assert.ok(edge(result, 'node-vm-source', 'scripts/main.js', 'extension/known-source.js'));
+  assert.equal(result.uncertainFiles.some(item => item.file === 'scripts/unrelated-module.js'), false);
+});
+
+test('keeps Node VM source uncertainty broad when the readFileSync path is dynamic', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "const source = fs.readFileSync(path.join(__dirname, process.env.SOURCE_FILE), 'utf8');",
+      'vm.runInNewContext(source, {});'
+    ].join('\n'),
+    'scripts/unrelated-module.js': 'module.exports = 1;'
+  });
+  assert.equal(edge(result, 'node-vm-source', 'scripts/main.js', 'scripts/unrelated-module.js'), false);
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.executionBoundary === 'node-vm' && !item.scopePath), JSON.stringify(result.uncertainty));
+});
+
+
+test('does not propagate fixture properties after the const-loop object escapes to an opaque helper', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const cases = [{ cleanupKey: '__escapedCleanup' }];",
+      'async function exercise(extensionWorker) {',
+      '  for (const fixture of cases) {',
+      '    inspectFixture(fixture);',
+      '    await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '      await chrome.scripting.executeScript({ func: key => globalThis[key](), args: [cleanupKey] });',
+      '    }, { cleanupKey: fixture.cleanupKey });',
+      '  }',
+      '}'
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    site.expression === '__escapedCleanup'
+  ), false);
+  assert.ok(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'globalThis[key]'
+  ), JSON.stringify(result.uncertainty));
+});
+
+
+test('classifies data and Blob script sources assigned through setAttribute as generated boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const dataScript = document.createElement('script');",
+      "dataScript.setAttribute('src', 'data:text/javascript,globalThis.fromDataAttribute = true');",
+      'document.head.appendChild(dataScript);',
+      "const blobScript = document.createElement('script');",
+      "blobScript.setAttribute('src', URL.createObjectURL(new Blob(['globalThis.fromBlobAttribute = true;'], { type: 'text/javascript' })));",
+      'document.head.appendChild(blobScript);'
+    ].join(' ')
+  });
+  assert.ok(result.dynamicSites.some(item =>
+    item.kind === 'dom-script-setAttribute-injection' &&
+    item.certainty === 'unresolved-dom-script-injection'
+  ));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'generated-script-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length, 2);
+  assert.equal(result.edges.some(item =>
+    item.kind === 'dom-script-setAttribute-injection' && item.to === 'scripts/main.js'
+  ), false);
+});
+
+
+test('keeps shadowed, aliased, and mutated setAttribute script sources unresolved without native generated-source claims', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "function shadowed(URL, Blob) {",
+      "  const shadowedScript = document.createElement('script');",
+      "  shadowedScript.setAttribute('src', URL.createObjectURL(new Blob(['globalThis.shadowed = true;'], { type: 'text/javascript' })));",
+      "  document.head.appendChild(shadowedScript);",
+      '}',
+      "const createObjectURL = URL.createObjectURL;",
+      "const blobPayload = new Blob(['globalThis.aliased = true;'], { type: 'text/javascript' });",
+      "const aliasedScript = document.createElement('script');",
+      "aliasedScript.setAttribute('src', createObjectURL(blobPayload));",
+      'document.head.appendChild(aliasedScript);',
+      "let mutableSource = URL.createObjectURL(new Blob(['globalThis.mutated = true;'], { type: 'text/javascript' }));",
+      "mutableSource = rewriteSource(mutableSource);",
+      "const mutatedScript = document.createElement('script');",
+      "mutatedScript.setAttribute('src', mutableSource);",
+      'document.head.appendChild(mutatedScript);'
+    ].join(' ')
+  });
+  const scriptInjections = result.dynamicSites.filter(item =>
+    item.kind === 'dom-script-setAttribute-injection'
+  );
+  assert.equal(scriptInjections.length, 3, JSON.stringify(result.dynamicSites));
+  assert.ok(scriptInjections.every(item => item.certainty === 'unresolved-dom-script-injection'));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'generated-script-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length, 0, JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    item.kind === 'dom-script-setAttribute-injection' && item.to === 'scripts/main.js'
+  ), false);
+});
+
+
+test('keeps Worker and Worklet generated-source aliases, shadowing, and mutations unresolved', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function shadowed(URL, Blob) {',
+      "  new Worker(URL.createObjectURL(new Blob(['self.onmessage = () => {};'], { type: 'text/javascript' })));",
+      "  audioContext.audioWorklet.addModule(URL.createObjectURL(new Blob(['registerProcessor(\"shadowed\", class {})'], { type: 'text/javascript' })));",
+      '}',
+      'const createObjectURL = URL.createObjectURL;',
+      "const blobPayload = new Blob(['globalThis.aliasSource = true;'], { type: 'text/javascript' });",
+      'new Worker(createObjectURL(blobPayload));',
+      'audioContext.audioWorklet.addModule(createObjectURL(blobPayload));',
+      "let mutableWorkerSource = URL.createObjectURL(new Blob(['self.onmessage = () => {};'], { type: 'text/javascript' }));",
+      'mutableWorkerSource = rewriteSource(mutableWorkerSource);',
+      'new Worker(mutableWorkerSource);',
+      "let mutableWorkletSource = URL.createObjectURL(new Blob(['registerProcessor(\"mutated\", class {})'], { type: 'text/javascript' }));",
+      'mutableWorkletSource = rewriteSource(mutableWorkletSource);',
+      'audioContext.audioWorklet.addModule(mutableWorkletSource);'
+    ].join(' ')
+  });
+  assert.equal(result.dynamicSites.filter(item => item.kind === 'worker-constructor').length, 3,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(item => item.kind === 'worklet-module').length, 3,
+    JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.filter(item =>
+    ['worker-constructor', 'worklet-module'].includes(item.kind)
+  ).every(item => item.certainty.startsWith('unresolved-')));
+  assert.equal(result.uncertainty.filter(item =>
+    ['generated-worker-source', 'generated-worklet-source'].includes(item.kind) &&
+    item.affectedRoots.includes('scripts/main.js')
+  ).length, 0, JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    ['worker-constructor', 'worklet-module'].includes(item.kind) && item.from === 'scripts/main.js'
+  ), false);
+});
+
+
+test('classifies generated ServiceWorker registration sources without resolving them as local files', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "navigator.serviceWorker.register('data:text/javascript,self.addEventListener(\\\"fetch\\\", () => {})');",
+      "navigator.serviceWorker.register(URL.createObjectURL(new Blob(['self.addEventListener(\\\"fetch\\\", () => {})'], { type: 'text/javascript' })));"
+    ].join(' ')
+  });
+  assert.equal(result.dynamicSites.filter(item =>
+    item.kind === 'service-worker-register' && item.certainty === 'unresolved-service-worker-target'
+  ).length, 2, JSON.stringify(result.dynamicSites));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'generated-service-worker-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length, 2, JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
+  ), false);
+});
+
+
+test('keeps ServiceWorker generated-source aliases, shadowing, and mutations unresolved', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function shadowed(URL, Blob) {',
+      "  navigator.serviceWorker.register(URL.createObjectURL(new Blob(['self.addEventListener(\\\"fetch\\\", () => {})'], { type: 'text/javascript' })));",
+      '}',
+      'const createObjectURL = URL.createObjectURL;',
+      "const blobPayload = new Blob(['self.addEventListener(\\\"fetch\\\", () => {})'], { type: 'text/javascript' });",
+      'navigator.serviceWorker.register(createObjectURL(blobPayload));',
+      "let mutableSource = URL.createObjectURL(new Blob(['self.addEventListener(\\\"fetch\\\", () => {})'], { type: 'text/javascript' }));",
+      'mutableSource = rewriteSource(mutableSource);',
+      'navigator.serviceWorker.register(mutableSource);'
+    ].join(' ')
+  });
+  assert.equal(result.dynamicSites.filter(item =>
+    item.kind === 'service-worker-register' && item.certainty === 'unresolved-service-worker-target'
+  ).length, 3, JSON.stringify(result.dynamicSites));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'generated-service-worker-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length, 0, JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
+  ), false);
+});
+
+test('keeps structured-clone and MessagePort payloads unresolved across nested loader boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const worker = new Worker('./message-router.js');",
+      "worker.postMessage({ url: './plugins/object-worker.js', options: { type: 'module' } });",
+      'const channel = new MessageChannel();',
+      'worker.postMessage({ purpose: "port" }, [channel.port2]);',
+      "channel.port1.postMessage('./plugins/port-worker.js');"
+    ].join(' '),
+    'scripts/message-router.js': [
+      'self.onmessage = event => {',
+      '  const received = event.data;',
+      '  received.url = normalize(received.url);',
+      "  new Worker(received.url, { type: received.options.type });",
+      '  new SharedWorker(event.data.url);',
+      '  const port = event.ports[0];',
+      '  if (port) port.onmessage = portEvent => new Worker(portEvent.data);',
+      '};'
+    ].join(' '),
+    'scripts/plugins/object-worker.js': 'self.objectWorker = true;',
+    'scripts/plugins/port-worker.js': 'self.portWorker = true;'
+  });
+  const nestedLoaders = result.dynamicSites.filter(item =>
+    item.file === 'scripts/message-router.js' && item.kind === 'worker-constructor'
+  );
+  assert.equal(nestedLoaders.length, 3, JSON.stringify(result.dynamicSites));
+  assert.ok(nestedLoaders.every(item =>
+    item.certainty === 'unresolved-worker-target' && item.resolved === null
+  ), JSON.stringify(nestedLoaders));
+  for (const fixture of ['scripts/plugins/object-worker.js', 'scripts/plugins/port-worker.js']) {
+    assert.equal(result.edges.some(item =>
+      item.kind === 'worker-constructor' && item.to === fixture
+    ), false, JSON.stringify(result.edges));
+  }
 });

@@ -231,7 +231,7 @@ function staticMemberPath(node, constants, bindings) {
   return parts.join('.');
 }
 function staticLoaderSpecifier(node, constants, bindings) {
-  if (node?.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'URL') {
+  if (node?.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'URL' && !bindings.get(node.callee)) {
     const base = node.arguments[1];
     const isImportMetaUrl = base?.type === 'MemberExpression' &&
       base.object?.type === 'MetaProperty' && base.object.meta?.name === 'import' &&
@@ -261,6 +261,36 @@ function staticValue(node, constants, depth = 0, bindings = null) {
       }
     }
     return values;
+  }
+  if (node.type === 'ObjectExpression') {
+    const value = {};
+    for (const property of node.properties || []) {
+      if (property.type !== 'Property' || property.kind !== 'init' || property.method) return undefined;
+      const key = property.computed
+        ? staticValue(property.key, constants, depth + 1, bindings)
+        : property.key.name ?? property.key.value;
+      const item = staticValue(property.value, constants, depth + 1, bindings);
+      if ((typeof key !== 'string' && typeof key !== 'number') || item === undefined) return undefined;
+      value[String(key)] = item;
+    }
+    return value;
+  }
+  if (node.type === 'MemberExpression') {
+    const object = staticValue(node.object, constants, depth + 1, bindings);
+    const property = node.computed
+      ? staticValue(node.property, constants, depth + 1, bindings)
+      : node.property.name;
+    if (typeof property !== 'string' && typeof property !== 'number') return undefined;
+    if (Array.isArray(object) && object.length && object.every(item =>
+      item && typeof item === 'object' && !Array.isArray(item) &&
+      Object.prototype.hasOwnProperty.call(item, String(property)))) {
+      const values = object.map(item => item[String(property)]);
+      if (values.some(item => item === undefined)) return undefined;
+      if (values.every(Array.isArray)) return [...new Set(values.flat())];
+      return [...new Set(values)];
+    }
+    if (object && typeof object === 'object' && !Array.isArray(object) &&
+        Object.prototype.hasOwnProperty.call(object, String(property))) return object[String(property)];
   }
   if (node.type === 'ConditionalExpression') {
     const consequent = staticValue(node.consequent, constants, depth + 1, bindings);
@@ -476,10 +506,30 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
 
   const resolveInjected = spec => resolveFile(path.join(root, 'extension', 'manifest.json'), spec, fileSet);
-  const bindingByFile = new Map(), constantsByFile = new Map(), functionArraySummaries = [];
+  const bindingByFile = new Map(), constantsByFile = new Map(), sourceFileBindingsByFile = new Map(), functionArraySummaries = [];
   for (const [file, ast] of asts) {
     bindingByFile.set(file, bindingMap(ast));
-    const constants = new Map(), bindings = bindingByFile.get(file);
+    const constants = new Map(), bindings = bindingByFile.get(file), moduleBindings = new Map();
+    constants.set('__globalName:__dirname', path.dirname(file));
+    constants.set('__globalName:__filename', file);
+    // Immutable literal CommonJS module bindings provide receiver identity.
+    visit(ast, (node, parent) => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          node.init?.type === 'CallExpression' && node.init.callee.type === 'Identifier' &&
+          node.init.callee.name === 'require' &&
+          node.init.arguments[0]?.type === 'Literal' && typeof node.init.arguments[0].value === 'string' &&
+          node.init.arguments[0].value && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
+        const key = bindings.get(node.id);
+        if (key) moduleBindings.set(key, node.init.arguments[0].value);
+      }
+      if (node.type === 'ImportDeclaration' && typeof node.source.value === 'string') {
+        for (const specifier of node.specifiers || []) {
+          if (specifier.type !== 'ImportNamespaceSpecifier') continue;
+          const key = bindings.get(specifier.local);
+          if (key) moduleBindings.set(key, node.source.value);
+        }
+      }
+    });
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
         const value = staticValue(node.init, constants, 0, bindings), key = bindings.get(node.id);
@@ -524,6 +574,46 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const value = staticValue(node.init, constants, 0, bindings), key = bindings.get(node.id);
       if (value !== undefined && key) constants.set(key, value);
     });
+    const sourceFileBindings = new Map();
+    visit(ast, (node, parent) => {
+      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
+          parent?.type !== 'VariableDeclaration' || parent.kind !== 'const' || !node.init) return;
+      const key = bindings.get(node.id);
+      if (!key) return;
+      if (node.init.type === 'Identifier') {
+        const alias = bindings.get(node.init);
+        if (alias && sourceFileBindings.has(alias)) sourceFileBindings.set(key, sourceFileBindings.get(alias));
+        return;
+      }
+      if (node.init.type !== 'CallExpression' || node.init.callee.type !== 'MemberExpression' ||
+          node.init.callee.computed || node.init.callee.property.name !== 'readFileSync' ||
+          node.init.callee.object.type !== 'Identifier') return;
+      const moduleKey = bindings.get(node.init.callee.object);
+      const moduleName = moduleKey && moduleBindings.get(moduleKey);
+      if (!['fs', 'node:fs'].includes(moduleName)) return;
+      const pathArg = node.init.arguments[0];
+      let spec = pathArg?.type === 'Literal' && typeof pathArg.value === 'string' ? pathArg.value : undefined;
+      if (typeof spec !== 'string' && pathArg?.type === 'CallExpression' &&
+          pathArg.callee.type === 'MemberExpression' && !pathArg.callee.computed &&
+          pathArg.callee.object.type === 'Identifier' &&
+          ['join', 'resolve'].includes(pathArg.callee.property.name)) {
+        const pathKey = bindings.get(pathArg.callee.object);
+        const pathModule = pathKey && moduleBindings.get(pathKey);
+        if (['path', 'node:path'].includes(pathModule)) {
+          const parts = pathArg.arguments.map(arg =>
+            arg.type === 'Identifier' && arg.name === '__dirname' ? path.dirname(file) :
+            arg.type === 'Identifier' && arg.name === '__filename' ? file :
+            staticValue(arg, constants, 0, bindings));
+          if (parts.every(part => typeof part === 'string')) {
+            spec = pathArg.callee.property.name === 'join' ? path.join(...parts) : path.resolve(...parts);
+          }
+        }
+      }
+      if (typeof spec !== 'string') return;
+      const target = resolveFile(file, spec, fileSet);
+      if (target) sourceFileBindings.set(key, target);
+    });
+    sourceFileBindingsByFile.set(file, sourceFileBindings);
     constantsByFile.set(file, constants);
   }
 
@@ -561,14 +651,232 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const loopValuesByFile = new Map();
   for (const [file, ast] of asts) {
     const bindings = bindingByFile.get(file), constants = constantsByFile.get(file), loopValues = new Map();
+    const objectLoopBindings = new Set(), objectLoopDeclarations = new Set();
     visit(ast, node => {
       if (node.type !== 'ForOfStatement' || node.left.type !== 'VariableDeclaration' ||
           node.left.declarations.length !== 1 || node.left.declarations[0].id.type !== 'Identifier') return;
       const values = staticValue(node.right, constants, 0, bindings);
-      const key = bindings.get(node.left.declarations[0].id);
-      if (Array.isArray(values) && key) loopValues.set(key, values);
+      const declaration = node.left.declarations[0].id;
+      const key = bindings.get(declaration);
+      if (Array.isArray(values) && key) {
+        loopValues.set(key, values);
+        // A const loop over a finite array of plain object literals gives a
+        // bounded property-value set for that iteration binding. The member
+        // resolver accepts only properties present on every object.
+        if (node.left.kind === 'const' && values.length && values.every(value =>
+          value && typeof value === 'object' && !Array.isArray(value))) {
+          constants.set(key, values);
+          objectLoopBindings.add(key);
+          objectLoopDeclarations.add(declaration);
+        }
+      }
     });
+    const unsafeObjectLoopBindings = new Set();
+    const rootBinding = expression => {
+      let current = expression;
+      while (current?.type === 'MemberExpression') current = current.object;
+      return current?.type === 'Identifier' ? bindings.get(current) : null;
+    };
+    const mutatingArrayMethods = new Set(['copyWithin', 'fill', 'pop', 'push', 'reverse', 'shift', 'sort', 'splice', 'unshift']);
+    visit(ast, (node, parent) => {
+      if (node.type === 'Identifier') {
+        const key = bindings.get(node);
+        if (objectLoopBindings.has(key) && !objectLoopDeclarations.has(node) &&
+            !(parent?.type === 'MemberExpression' && parent.object === node)) {
+          unsafeObjectLoopBindings.add(key);
+        }
+      }
+      if (node.type === 'AssignmentExpression' && rootBinding(node.left) &&
+          objectLoopBindings.has(rootBinding(node.left))) unsafeObjectLoopBindings.add(rootBinding(node.left));
+      if (node.type === 'UpdateExpression' && rootBinding(node.argument) &&
+          objectLoopBindings.has(rootBinding(node.argument))) unsafeObjectLoopBindings.add(rootBinding(node.argument));
+      if (node.type === 'UnaryExpression' && node.operator === 'delete' && rootBinding(node.argument) &&
+          objectLoopBindings.has(rootBinding(node.argument))) unsafeObjectLoopBindings.add(rootBinding(node.argument));
+      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+          mutatingArrayMethods.has(node.callee.property?.name) && rootBinding(node.callee.object) &&
+          objectLoopBindings.has(rootBinding(node.callee.object))) unsafeObjectLoopBindings.add(rootBinding(node.callee.object));
+    });
+    for (const key of unsafeObjectLoopBindings) {
+      constants.delete(key);
+      loopValues.delete(key);
+    }
     loopValuesByFile.set(file, loopValues);
+  }
+
+  // A const loop binding over a literal finite key list has a statically
+  // bounded value set. Keep this separate from the broader importScripts
+  // loop summary: only direct literal arrays qualify, so mutable array aliases
+  // and reassigned let/var loop bindings remain uncertain.
+  const immutableLiteralLoopValuesByFile = new Map();
+  for (const [file, ast] of asts) {
+    const bindings = bindingByFile.get(file), loopValues = new Map();
+    visit(ast, node => {
+      if (node.type !== 'ForOfStatement' || node.left.type !== 'VariableDeclaration' ||
+          node.left.kind !== 'const' || node.left.declarations.length !== 1 ||
+          node.left.declarations[0].id.type !== 'Identifier' || node.right.type !== 'ArrayExpression') return;
+      const values = node.right.elements.map(element =>
+        element && element.type !== 'SpreadElement' && element.type === 'Literal' &&
+        (typeof element.value === 'string' || typeof element.value === 'number') ? element.value : undefined);
+      if (!values.length || values.some(value => value === undefined)) return;
+      const key = bindings.get(node.left.declarations[0].id);
+      if (key) loopValues.set(key, [...new Set(values)]);
+    });
+    immutableLiteralLoopValuesByFile.set(file, loopValues);
+  }
+
+  // Propagate finite primitive arguments into a uniquely assigned global-window
+  // helper only when every reference is either that one function assignment or
+  // a direct call after the assignment. Any extra read, write, or unknown
+  // caller keeps the parameter unknown.
+  const computedFunctionArgumentValuesByFile = new Map();
+  for (const [file, ast] of asts) {
+    const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
+    const helpers = new Map();
+    const globalWindowProperty = node => node?.type === 'MemberExpression' &&
+      !node.computed && node.object.type === 'Identifier' && node.object.name === 'window' &&
+      !bindings.get(node.object) && node.property.type === 'Identifier'
+      ? node.property.name : null;
+    visit(ast, (node, parent) => {
+      if (node.type !== 'MemberExpression') return;
+      const name = globalWindowProperty(node);
+      if (!name) return;
+      if (!helpers.has(name)) helpers.set(name, { assignments: [], calls: [], invalidUse: false });
+      const helper = helpers.get(name);
+      if (parent?.type === 'AssignmentExpression' && parent.left === node && parent.operator === '=') {
+        helper.assignments.push({ node: parent, value: parent.right });
+      } else if (parent?.type === 'CallExpression' && parent.callee === node) {
+        helper.calls.push(parent);
+      } else helper.invalidUse = true;
+    });
+    const argumentValues = new Map();
+    for (const helper of helpers.values()) {
+      if (helper.invalidUse || helper.assignments.length !== 1 || !helper.calls.length) continue;
+      const assignment = helper.assignments[0];
+      const fn = assignment.value;
+      if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(fn?.type)) continue;
+      if (helper.calls.some(call => call.start <= assignment.node.start)) continue;
+      for (let index = 0; index < (fn.params || []).length; index++) {
+        const parameter = fn.params[index];
+        if (parameter.type !== 'Identifier') continue;
+        const key = bindings.get(parameter);
+        if (!key) continue;
+        const values = helper.calls.map(call => staticValue(call.arguments[index], constants, 0, bindings));
+        if (values.some(value => value === undefined ||
+            !['string', 'number', 'boolean'].includes(typeof value))) continue;
+        argumentValues.set(key, [...new Set(values)]);
+      }
+    }
+    computedFunctionArgumentValuesByFile.set(file, argumentValues);
+  }
+
+  // Resolve finite arguments for the two browser callback APIs whose argument
+  // contracts are explicit: Playwright page.evaluate(fn, ...args), and
+  // chrome.scripting.executeScript({ func, args }). Every observed invocation
+  // of the same inline callback must provide a finite primitive value.
+  const computedCallbackArgumentValuesByFile = new Map();
+  for (const [file, ast] of asts) {
+    const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
+    const callsByFunction = new Map();
+    const wrappedExecuteScriptCalls = new WeakSet();
+    visit(ast, node => {
+      if (node.type !== 'CallExpression' || wrappedExecuteScriptCalls.has(node) ||
+          node.callee?.type !== 'MemberExpression' || node.callee.computed ||
+          node.callee.property?.type !== 'Identifier') return;
+      const method = node.callee.property.name;
+      let callback = null, args = null;
+      if (method === 'evaluate' && node.callee.object?.type === 'Identifier' &&
+          node.callee.object.name === 'page' && bindings.get(node.callee.object)) {
+        callback = node.arguments[0];
+        args = node.arguments.slice(1);
+      } else if (method === 'evaluate' && node.callee.object?.type === 'Identifier' &&
+          node.callee.object.name === 'extensionWorker' && bindings.get(node.callee.object)) {
+        callback = node.arguments[0];
+        args = node.arguments.slice(1);
+      } else if (method === 'executeScript' && node.callee.object?.type === 'MemberExpression' &&
+          !node.callee.object.computed && node.callee.object.property?.name === 'scripting' &&
+          node.callee.object.object?.type === 'Identifier' &&
+          node.callee.object.object.name === 'chrome' && !bindings.get(node.callee.object.object)) {
+        const options = node.arguments[0];
+        if (options?.type === 'ObjectExpression') {
+          callback = options.properties.find(property =>
+            property.type === 'Property' && !property.computed && property.key?.name === 'func'
+          )?.value;
+          args = options.properties.find(property =>
+            property.type === 'Property' && !property.computed && property.key?.name === 'args'
+          )?.value?.elements;
+        }
+      }
+      if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(callback?.type) ||
+          !Array.isArray(args)) return;
+      // extensionWorker.evaluate is a test-harness wrapper. Its inline callback
+      // receives one structured argument; retain finite primitive destructured
+      // fields, then inspect nested executeScript calls in that callback body.
+      if (method === 'evaluate' && node.callee.object?.name === 'extensionWorker') {
+        const wrapperConstants = new Map(constants);
+        const supplied = args[0];
+        const suppliedValue = staticValue(supplied, constants, 0, bindings);
+        const firstParam = callback.params?.[0];
+        if (firstParam?.type === 'ObjectPattern' && supplied?.type === 'ObjectExpression') {
+          for (const property of firstParam.properties || []) {
+            if (property.type !== 'Property' || property.computed || property.key?.type !== 'Identifier' ||
+                property.value?.type !== 'Identifier') continue;
+            const suppliedProperty = supplied.properties.find(item =>
+              item.type === 'Property' && !item.computed && item.key?.name === property.key.name);
+            const value = suppliedProperty && (
+              staticValue(suppliedProperty.value, constants, 0, bindings) ??
+              (suppliedProperty.value.type === 'Identifier'
+                ? loopValuesByFile.get(file)?.get(bindings.get(suppliedProperty.value))
+                : undefined));
+            const key = bindings.get(property.value);
+            const finitePrimitive = item => ['string', 'number', 'boolean'].includes(typeof item);
+            if (key && (finitePrimitive(value) || (Array.isArray(value) && value.length && value.every(finitePrimitive)))) {
+              wrapperConstants.set(key, Array.isArray(value) ? value : [value]);
+            }
+          }
+        } else if (firstParam?.type === 'Identifier' && suppliedValue !== undefined) {
+          const key = bindings.get(firstParam);
+          if (key) wrapperConstants.set(key, suppliedValue);
+        }
+        visit(callback.body, nested => {
+          if (nested.type !== 'CallExpression' || nested.callee?.type !== 'MemberExpression' ||
+              nested.callee.computed || nested.callee.property?.name !== 'executeScript' ||
+              nested.callee.object?.type !== 'MemberExpression' ||
+              nested.callee.object.property?.name !== 'scripting' ||
+              nested.callee.object.object?.type !== 'Identifier' ||
+              nested.callee.object.object.name !== 'chrome' || bindings.get(nested.callee.object.object)) return;
+          const options = nested.arguments[0];
+          if (options?.type !== 'ObjectExpression') return;
+          const func = options.properties.find(item => item.type === 'Property' && !item.computed && item.key?.name === 'func')?.value;
+          const argArray = options.properties.find(item => item.type === 'Property' && !item.computed && item.key?.name === 'args')?.value;
+          if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(func?.type) || argArray?.type !== 'ArrayExpression') return;
+          wrappedExecuteScriptCalls.add(nested);
+          const values = argArray.elements.map(argument => staticValue(argument, wrapperConstants, 0, bindings));
+          const nestedObservations = callsByFunction.get(func) || [];
+          nestedObservations.push(values);
+          callsByFunction.set(func, nestedObservations);
+        });
+      } else {
+        const observations = callsByFunction.get(callback) || [];
+        observations.push(args.map(argument => staticValue(argument, constants, 0, bindings)));
+        callsByFunction.set(callback, observations);
+      }
+    });
+    const argumentValues = new Map();
+    for (const [callback, observations] of callsByFunction) {
+      if (!observations.length) continue;
+      for (let index = 0; index < (callback.params || []).length; index++) {
+        const parameter = callback.params[index];
+        if (parameter.type !== 'Identifier') continue;
+        const key = bindings.get(parameter);
+        if (!key) continue;
+        const values = observations.flatMap(args =>
+          Array.isArray(args[index]) ? args[index] : [args[index]]);
+        if (values.some(value => value === undefined ||
+            !['string', 'number', 'boolean'].includes(typeof value))) continue;
+        argumentValues.set(key, [...new Set(values)]);
+      }
+    }
+    computedCallbackArgumentValuesByFile.set(file, argumentValues);
   }
 
   const exportsByFile = new Map();
@@ -1455,6 +1763,35 @@ function analyze(root = path.resolve(__dirname, '..')) {
         hasLocalImportScriptsBinding = true;
       }
     });
+    // Track only immutable lexical aliases of the native worker importScripts global.
+    // Calls through these aliases remain unresolved: their argument provenance
+    // is not promoted to a local file edge by this narrow alias recognition.
+    const importScriptsAliasBindings = new Set();
+    const mutableImportScriptsAliasBindings = new Set();
+    if (!hasLocalImportScriptsBinding) {
+      visit(ast, (node, parent) => {
+        if (node.type === 'VariableDeclarator' && parent?.type === 'VariableDeclaration' &&
+            node.id?.type === 'Identifier' && node.init?.type === 'Identifier' &&
+            node.init.name === 'importScripts' && !bindings.get(node.init)) {
+          const aliasBinding = bindings.get(node.id);
+          if (aliasBinding) {
+            importScriptsAliasBindings.add(aliasBinding);
+            if (parent.kind !== 'const') mutableImportScriptsAliasBindings.add(aliasBinding);
+          }
+        }
+        // Also retain a loader capability assigned after declaration. Mutable
+        // aliases are never used to resolve a payload into a local file edge.
+        if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier' &&
+            node.right?.type === 'Identifier' && node.right.name === 'importScripts' &&
+            !bindings.get(node.right)) {
+          const aliasBinding = bindings.get(node.left);
+          if (aliasBinding) {
+            importScriptsAliasBindings.add(aliasBinding);
+            mutableImportScriptsAliasBindings.add(aliasBinding);
+          }
+        }
+      });
+    }
     // Identify lexical aliases of the CommonJS loader and createRequire factory.
     // Bindings are scope-aware, so locally shadowed require/module names do not
     // become loader capabilities.
@@ -2359,11 +2696,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const boundary = directEval ? 'direct-eval' : evalAlias ? 'aliased-eval' : indirectEval ? 'indirect-eval' :
             functionConstructor ? 'function-constructor' : vmExecution ? 'node-vm' :
             moduleCompile ? 'node-module-compile' : wasmExecution ? 'wasm-module-execution' : 'string-timer';
+          const sourceArg = vmExecution ? node.arguments[0] : null;
+          const sourceBinding = sourceArg?.type === 'Identifier' ? bindings.get(sourceArg) : null;
+          const sourceFile = sourceBinding && sourceFileBindingsByFile.get(file)?.get(sourceBinding);
+          const sourceScope = sourceFile ? path.relative(path.dirname(file), sourceFile) : null;
+          if (sourceFile) {
+            // The complete VM source is an immutable readFileSync result from
+            // one exact repository file. Connect it as an execution edge and
+            // scope residual uncertainty to that source, not the whole repo.
+            addEdge(file, sourceFile, 'node-vm-source', file, node.loc.start.line, rel(root, sourceFile));
+          }
           uncertainty.push({
             file: rel(root, file), line: node.loc.start.line, kind,
             certainty: 'unresolved-dynamic-execution',
             expression: sourceText.slice(node.start, node.end).slice(0, 240),
-            executionBoundary: boundary, affectedRoots: []
+            executionBoundary: boundary, scopePath: sourceScope, affectedRoots: []
           });
         }
       }
@@ -2874,8 +3221,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             node.right.arguments[0].callee.type === 'Identifier' &&
             node.right.arguments[0].callee.name === 'Blob' &&
             !bindings.get(node.right.arguments[0].callee);
-          if (generatedBlobUrl) addSite(file, node, 'generated-script-source', null, null,
-            'unresolved-generated-source', [], null);
+          const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
+          if (generatedBlobUrl || generatedDataUrl) addSite(file, node, 'generated-script-source',
+            generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
+            generatedDataUrl ? staticPrefix(node.right, constants, bindings) : null);
         }
         if (property === 'text' || property === 'textContent') {
           const source = staticValue(node.right, constants, 0, bindings);
@@ -2890,6 +3239,20 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const spec = staticValue(node.arguments[1], constants, 0, bindings);
         const target = typeof spec === 'string' ? resolveInjected(spec) : null;
         addSite(file, node, 'dom-script-setAttribute-injection', spec, target, target ? 'resolved-local' : 'unresolved-dom-script-injection', [], staticPrefix(node.arguments[1], constants, bindings));
+        const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
+        const sourceNode = node.arguments[1];
+        const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
+          sourceNode.callee?.type === 'MemberExpression' &&
+          sourceNode.callee.object?.type === 'Identifier' &&
+          sourceNode.callee.object.name === 'URL' && !bindings.get(sourceNode.callee.object) &&
+          sourceNode.callee.property?.name === 'createObjectURL' &&
+          sourceNode.arguments[0]?.type === 'NewExpression' &&
+          sourceNode.arguments[0].callee?.type === 'Identifier' &&
+          sourceNode.arguments[0].callee.name === 'Blob' &&
+          !bindings.get(sourceNode.arguments[0].callee);
+        if (generatedDataUrl || generatedBlobUrl) addSite(file, node, 'generated-script-source',
+          generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
+          generatedDataUrl ? staticPrefix(sourceNode, constants, bindings) : null);
       }
       if (node.type === 'ExportNamedDeclaration' && node.source) {
         const target = resolveModuleFile(file, node.source.value, fileSet, root, 'import');
@@ -2941,8 +3304,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             sourceNode.arguments[0].callee.type === 'Identifier' &&
             sourceNode.arguments[0].callee.name === 'Blob' &&
             !bindings.get(sourceNode.arguments[0].callee);
-          if (generatedBlobUrl) addSite(file, node, 'generated-worker-source', null, null,
-            'unresolved-generated-source', [], null);
+          const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
+          if (generatedBlobUrl || generatedDataUrl) addSite(file, node, 'generated-worker-source',
+            generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
+            generatedDataUrl ? staticPrefix(sourceNode, constants, bindings) : null);
         }
       }
       if (node.type === 'CallExpression') {
@@ -2984,6 +3349,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (callee.type === 'Identifier' && callee.name === 'importScripts' &&
             (hasLocalImportScriptsBinding || bindings.get(callee))) {
           addSite(file, node, 'importScripts', null, null, 'unresolved-shadowed-importScripts', [], staticPrefix(node.arguments[0], constants, bindings));
+        } else if (callee.type === 'Identifier' && importScriptsAliasBindings.has(bindings.get(callee))) {
+          const aliasBinding = bindings.get(callee);
+          addSite(file, node, 'importScripts', null, null,
+            mutableImportScriptsAliasBindings.has(aliasBinding)
+              ? 'unresolved-mutable-aliased-importScripts'
+              : 'unresolved-aliased-importScripts',
+            [], staticPrefix(node.arguments[0], constants, bindings));
         } else if (callee.type === 'Identifier' && callee.name === 'importScripts') {
           for (const arg of node.arguments) {
             const boundedValues = arg.type === 'Identifier' ? loopValues.get(bindings.get(arg)) : null;
@@ -3021,6 +3393,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
             target ? 'resolved-local' : (serviceWorkerRegister
               ? 'unresolved-service-worker-target' : 'unresolved-worklet-module'),
             [], staticPrefix(sourceNode, constants, bindings));
+          const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
+            sourceNode.callee?.type === 'MemberExpression' &&
+            sourceNode.callee.object?.type === 'Identifier' &&
+            sourceNode.callee.object.name === 'URL' && !bindings.get(sourceNode.callee.object) &&
+            sourceNode.callee.property?.name === 'createObjectURL' &&
+            sourceNode.arguments[0]?.type === 'NewExpression' &&
+            sourceNode.arguments[0].callee?.type === 'Identifier' &&
+            sourceNode.arguments[0].callee.name === 'Blob' &&
+            !bindings.get(sourceNode.arguments[0].callee);
+          const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
+          if (generatedBlobUrl || generatedDataUrl) {
+            const generatedKind = workletModule ? 'generated-worklet-source' : 'generated-service-worker-source';
+            addSite(file, node, generatedKind, generatedDataUrl ? spec : null, null,
+              'unresolved-generated-source', [], generatedDataUrl
+                ? staticPrefix(sourceNode, constants, bindings) : null);
+          }
         }
         if (method === 'executeScript' && object === 'chrome.scripting') {
           let foundFiles = [];
@@ -3189,7 +3577,23 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'MemberExpression' && node.computed) {
         const key = staticValue(node.property, constants, 0, bindings);
-        if (key === undefined) {
+        const finiteLoopKeys = node.property.type === 'Identifier'
+          ? immutableLiteralLoopValuesByFile.get(file)?.get(bindings.get(node.property))
+          : null;
+        const finiteArgumentKeys = node.property.type === 'Identifier'
+          ? computedFunctionArgumentValuesByFile.get(file)?.get(bindings.get(node.property))
+          : null;
+        const finiteCallbackKeys = node.property.type === 'Identifier'
+          ? computedCallbackArgumentValuesByFile.get(file)?.get(bindings.get(node.property))
+          : null;
+        const finiteKeys = Array.isArray(finiteLoopKeys) ? finiteLoopKeys
+          : Array.isArray(finiteArgumentKeys) ? finiteArgumentKeys : finiteCallbackKeys;
+        if (key === undefined && Array.isArray(finiteKeys) && finiteKeys.length) {
+          for (const finiteKey of finiteKeys) sites.push({
+            file: rel(root, file), line: node.loc.start.line, kind: 'constant-computed-property',
+            expression: String(finiteKey), resolved: null, certainty: 'resolved-constant-key', affectedRoots: []
+          });
+        } else if (key === undefined) {
           const accessRole = parent && parent.type === 'CallExpression' && parent.callee === node ? 'call' :
             parent && parent.type === 'NewExpression' && parent.callee === node ? 'construct' :
             computedValueRoles.get(node) ||
@@ -3371,6 +3775,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
     file: site.file, line: site.line, kind: site.kind, expression: site.expression,
     scopePath: site.scopePath || null, affectedRoots: site.affectedRoots
   }));
+  const dynamicExecutionBoundaries = uncertainty.filter(site =>
+    ['unresolved-dynamic-execution', 'string-timer-execution'].includes(site.kind)
+  );
+  const executionBoundaryCounts = new Map();
+  for (const site of dynamicExecutionBoundaries) {
+    const boundary = site.executionBoundary || '[unclassified]';
+    executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
+  }
+  const generatedSourceKinds = new Set([
+    'generated-script-source', 'generated-worker-source', 'generated-worklet-source',
+    'generated-service-worker-source', 'dom-script-inline-source',
+    'document-write-script-injection'
+  ]);
+  const generatedSourceBoundaries = uncertainty.filter(site => generatedSourceKinds.has(site.kind)).map(site => ({
+    file: site.file, line: site.line, kind: site.kind, expression: site.expression || null,
+    affectedRoots: site.affectedRoots
+  }));
+  const workerWorkletSiteKinds = new Set([
+    'worker-constructor', 'service-worker-register', 'worklet-module', 'importScripts',
+    'generated-worker-source', 'generated-worklet-source', 'generated-service-worker-source'
+  ]);
+  const workerWorkletSites = sites.filter(site => workerWorkletSiteKinds.has(site.kind)).map(site => ({
+    file: site.file, line: site.line, kind: site.kind, expression: site.expression || null,
+    certainty: site.certainty || null, affectedRoots: site.affectedRoots || []
+  }));
   const uncertaintySummary = {
     byKind: Object.fromEntries([...uncertaintyByKind].sort((a, b) => b[1] - a[1])),
     byAffectedRoot: Object.fromEntries([...uncertaintyByRoot].sort((a, b) => a[0].localeCompare(b[0])).map(([rootName, kinds]) => [rootName, Object.fromEntries(kinds)])),
@@ -3378,6 +3807,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     computedPropertyCallSites,
     unresolvedExternalCallbackSites,
     unresolvedLoaderSites,
+    executionBoundaryCounts: Object.fromEntries([...executionBoundaryCounts].sort((a, b) => b[1] - a[1])),
+    dynamicExecutionBoundaries: dynamicExecutionBoundaries.map(site => ({
+      file: site.file, line: site.line, executionBoundary: site.executionBoundary || null,
+      expression: site.expression, affectedRoots: site.affectedRoots
+    })),
+    generatedSourceBoundaries,
+    workerWorkletSites,
     topComputedPropertyKeys,
     topFiles: topUncertaintyFiles
   };
@@ -3416,6 +3852,10 @@ function run(root) {
   console.log('Unresolved computed-property use roles: ' + JSON.stringify(result.uncertaintySummary.computedPropertyRoles));
   console.log('Unresolved computed-property call/construct sites: ' + JSON.stringify(result.uncertaintySummary.computedPropertyCallSites));
   console.log('Unresolved external callback owners (first 40 of ' + result.uncertaintySummary.unresolvedExternalCallbackSites.total + '): ' + JSON.stringify(result.uncertaintySummary.unresolvedExternalCallbackSites.samples));
+  console.log('Dynamic execution boundaries by kind: ' + JSON.stringify(result.uncertaintySummary.executionBoundaryCounts));
+  console.log('Dynamic execution boundary inventory: ' + JSON.stringify(result.uncertaintySummary.dynamicExecutionBoundaries));
+  console.log('Generated-source boundary inventory: ' + JSON.stringify(result.uncertaintySummary.generatedSourceBoundaries));
+  console.log('Worker/worklet loader inventory: ' + JSON.stringify(result.uncertaintySummary.workerWorkletSites));
   console.log('Unresolved loader sites with affected roots: ' + JSON.stringify(result.uncertaintySummary.unresolvedLoaderSites));
   console.log('Most common unresolved computed-property expressions: ' + JSON.stringify(result.uncertaintySummary.topComputedPropertyKeys));
   console.log('Top uncertainty source files: ' + JSON.stringify(result.uncertaintySummary.topFiles));
