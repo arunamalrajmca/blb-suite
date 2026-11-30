@@ -682,9 +682,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
   for (const [file, ast] of asts) {
     const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
     const callsByFunction = new Map();
+    const wrappedExecuteScriptCalls = new WeakSet();
     visit(ast, node => {
-      if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
-          node.callee.computed || node.callee.property?.type !== 'Identifier') return;
+      if (node.type !== 'CallExpression' || wrappedExecuteScriptCalls.has(node) ||
+          node.callee?.type !== 'MemberExpression' || node.callee.computed ||
+          node.callee.property?.type !== 'Identifier') return;
       const method = node.callee.property.name;
       let callback = null, args = null;
       if (method === 'evaluate' && node.callee.object?.type === 'Identifier' &&
@@ -732,8 +734,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
                 : undefined));
             const key = bindings.get(property.value);
             const finitePrimitive = item => ['string', 'number', 'boolean'].includes(typeof item);
-            if (file.endsWith('scripts/main.js')) console.log('[callback-provenance-debug]', callback.loc.start.line,
-              property.key.name, Boolean(key), suppliedProperty?.value?.type, value);
             if (key && (finitePrimitive(value) || (Array.isArray(value) && value.length && value.every(finitePrimitive)))) {
               wrapperConstants.set(key, Array.isArray(value) ? value : [value]);
             }
@@ -743,8 +743,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (key) wrapperConstants.set(key, suppliedValue);
         }
         visit(callback.body, nested => {
-          if (file.endsWith('scripts/main.js') && nested.type === 'CallExpression') console.log('[nested-callback-debug]', nested.callee?.type,
-            nested.callee?.property?.name, nested.callee?.object?.type, nested.callee?.object?.property?.name);
           if (nested.type !== 'CallExpression' || nested.callee?.type !== 'MemberExpression' ||
               nested.callee.computed || nested.callee.property?.name !== 'executeScript' ||
               nested.callee.object?.type !== 'MemberExpression' ||
@@ -756,8 +754,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const func = options.properties.find(item => item.type === 'Property' && !item.computed && item.key?.name === 'func')?.value;
           const argArray = options.properties.find(item => item.type === 'Property' && !item.computed && item.key?.name === 'args')?.value;
           if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(func?.type) || argArray?.type !== 'ArrayExpression') return;
+          wrappedExecuteScriptCalls.add(nested);
           const values = argArray.elements.map(argument => staticValue(argument, wrapperConstants, 0, bindings));
-          if (file.endsWith('scripts/main.js')) console.log('[nested-args-debug]', func.type, values);
           const nestedObservations = callsByFunction.get(func) || [];
           nestedObservations.push(values);
           callsByFunction.set(func, nestedObservations);
@@ -783,12 +781,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
         argumentValues.set(key, [...new Set(values)]);
       }
     }
-    if (file.endsWith('scripts/main.js')) console.log('[callback-map-debug]',
-      [...callsByFunction].map(([fn, observations]) => ({
-        line: fn.loc?.start.line, params: (fn.params || []).map(parameter => ({
-          type: parameter.type, name: parameter.name, binding: parameter.type === 'Identifier' ? bindings.get(parameter) : null
-        })), observations
-      })), [...argumentValues.entries()]);
     computedCallbackArgumentValuesByFile.set(file, argumentValues);
   }
 
