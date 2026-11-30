@@ -328,6 +328,8 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 - [x] Confirm the existing message-driven worker test already covers `importScripts(event.data)`; retain it as a scoped unresolved loader boundary rather than duplicating it.
 - [x] Confirm the positive module Worker case uses `new URL('./module-worker.js', import.meta.url)` with `{ type: 'module' }` and resolves the worker entrypoint independently of its nested loader behavior.
 - [x] Identify and correct a provenance gap: `staticLoaderSpecifier` previously treated any identifier named `URL` as the native URL constructor, even when that identifier was lexically shadowed.
-- [ ] Add paired regression coverage for shadowed URL constructors at Worker, ServiceWorker, and Worklet entrypoints; all three must remain unresolved and must not create local executable-file edges.
-- [ ] Run the unified dynamic-runtime audit tests and selected repository AST audit on the same PR head.
-- [ ] Continue with module Worker option forms and message-driven importScripts alias/mutation cases; preserve uncertainty for dynamic message payloads and opaque URL bases.
+- [x] Add paired regression coverage for shadowed URL constructors at Worker, ServiceWorker, and Worklet entrypoints; all three remain unresolved and create no local executable-file edges.
+- [x] Selected unified-runtime audit passed on head `279d054d40dd9babde66c7546269e35b48a08062` (HARD-GATE run `46400989408`); the test file reported 213 passed, 0 failed, including the shadowed URL regression. This validation predates the alias follow-up below.
+- [x] Confirm module Worker entrypoint resolution remains independent of its `{ type: 'module' }` option; the existing positive test covers a module Worker URL based on `import.meta.url`.
+- [ ] Validate the new immutable `importScripts` alias boundary test and the alias classifier on the same current PR head.
+- [ ] Continue mutation/escape cases for message-driven loader aliases and option-object provenance; retain uncertainty for dynamic message payloads, mutable aliases, and opaque URL bases.
