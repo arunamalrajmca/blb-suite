@@ -255,3 +255,8 @@ The 22 held-back paths in the validated report are:
 `scripts/generate-kjv-gzip-assets.cjs`.
 
 The report shows 0 files in the definite-unreachable inventory on this code head; the 22 are a separate uncertainty-held-back inventory. This is not a dead-code result. Continue by proving source ownership at the VM boundary rather than weakening the uncertainty classification.
+
+
+### Fixture-object escape provenance follow-up
+- [ ] Add and validate a negative regression proving a const-loop fixture object's finite property is invalidated when the object is passed to an opaque helper before nested `extensionWorker.evaluate` / `executeScript` provenance is derived.
+- [ ] Re-run the unified dynamic-runtime audit test and selected repository AST audits on the corrected PR head; preserve uncertainty if the fixture object escapes.
