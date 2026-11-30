@@ -732,6 +732,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
                 : undefined));
             const key = bindings.get(property.value);
             const finitePrimitive = item => ['string', 'number', 'boolean'].includes(typeof item);
+            if (file.endsWith('scripts/main.js')) console.log('[callback-provenance-debug]', callback.loc.start.line,
+              property.key.name, Boolean(key), suppliedProperty?.value?.type, value);
             if (key && (finitePrimitive(value) || (Array.isArray(value) && value.length && value.every(finitePrimitive)))) {
               wrapperConstants.set(key, Array.isArray(value) ? value : [value]);
             }
