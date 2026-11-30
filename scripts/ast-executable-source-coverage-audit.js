@@ -1129,9 +1129,14 @@ function discover(root) {
         !base.computed && base.property?.type === 'Identifier' &&
         base.property.name === 'url' && base.object?.type === 'MetaProperty' &&
         base.object.meta?.name === 'import' && base.object.property?.name === 'meta';
+      const runtimeUrlBase = base?.type === 'CallExpression' &&
+        base.callee?.type === 'MemberExpression' &&
+        ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(expressionPath(base.callee)) &&
+        !declarationCounts.has(base.callee.object?.object?.name) &&
+        literal(base.arguments[0]) === '';
       if (request === null || !(request.startsWith('./') || request.startsWith('../') || request.startsWith('/')) ||
-          !importMetaUrl) return null;
-      return { request, baseDirectory: path.dirname(file) };
+          !(importMetaUrl || runtimeUrlBase)) return null;
+      return { request, baseDirectory: importMetaUrl ? path.dirname(file) : extension };
     };
     const loopLiteralArrays = new Map();
     visit(ast, node => {
