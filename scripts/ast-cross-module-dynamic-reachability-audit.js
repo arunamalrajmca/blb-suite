@@ -1509,9 +1509,9 @@ function analyzeDynamicExecution(root,files,graph){
         "...[...testNames].map(name => name.replace(/\\.test\\.js$/, '')),",
         "...[...auditNames].map(name => name.replace(/\\.js$/, ''))",
         "const tasks = taskKeys.map(key => {",
-        "testName: testNames.has(key + '.test.js') ? key + '.test.js' : null,",
+        "const testName = testNames.has(key + '.test.js') ? key + '.test.js' : null;",
         "testFile: testName ? path.join(root, 'scripts', testName) : null,",
-        "auditName: auditNames.has(key + '.js') ? key + '.js' : null,",
+        "const auditName = auditNames.has(key + '.js') ? key + '.js' : null;",
         "auditFile: auditName ? path.join(root, 'scripts', auditName) : null"
       ];
       if(required.some(fragment=>!sourceText.includes(fragment)))return null;
