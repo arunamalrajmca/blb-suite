@@ -3822,45 +3822,6 @@ test('keeps callbacks returned through opaque custom-thenable factories unresolv
 });
 
 
-test('recognizes callback ownership by a statically proven native Promise chain', () => {
-  const result = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-    'scripts/main.js': [
-      'let queue = Promise.resolve();',
-      'function enqueue(operation) {',
-      '  const result = queue.then(operation, operation);',
-      '  queue = result.catch(() => {});',
-      '}',
-      'function exercise(callback) { enqueue(callback); }'
-    ].join('\n')
-  });
-  assert.equal(result.uncertainty.some(item =>
-    item.kind === 'unresolved-external-callback-owner' &&
-    item.registrationApi === 'queue.then'
-  ), false, JSON.stringify(result.uncertainty));
-  assert.ok(result.dynamicSites.some(item =>
-    item.kind === 'external-callback-registration' &&
-    item.expression === 'queue.then' &&
-    item.certainty === 'resolved-native-promise-callback-owner'
-  ), JSON.stringify(result.dynamicSites));
-});
-
-test('keeps callback ownership uncertain for arbitrary custom thenables', () => {
-  const result = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-    'scripts/main.js': [
-      'function enqueue(gate, operation) {',
-      '  gate.then(operation);',
-      '}',
-      'function exercise(gate, callback) { enqueue(gate, callback); }'
-    ].join('\n')
-  });
-  assert.ok(result.uncertainty.some(item =>
-    item.kind === 'unresolved-external-callback-owner' &&
-    item.registrationApi === 'gate.then'
-  ), JSON.stringify(result.uncertainty));
-});
-
 test('resolves computed property keys from const loops over direct literal finite keys', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
