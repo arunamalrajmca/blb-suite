@@ -1054,6 +1054,9 @@ function discover(root) {
     };
     const dynamicImportSpecifierValue = (node, depth = 0) => {
       if (!node || depth > 8) return null;
+      if (node.type === 'ParenthesizedExpression' || node.type === 'ChainExpression') {
+        return dynamicImportSpecifierValue(node.expression, depth + 1);
+      }
       const direct = literal(node);
       if (direct !== null) return direct;
       if (node.type === 'Identifier') {
