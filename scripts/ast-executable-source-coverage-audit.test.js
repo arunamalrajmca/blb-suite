@@ -1984,3 +1984,73 @@ test('retains uncertainty when object literal spreads or unknown computed keys c
     f.cleanup();
   }
 });
+
+
+test('traces dynamic imports through static URL objects based on import.meta.url', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "import(new URL('./url-object-import.js', import.meta.url));",
+      "import(new URL('./url-href-import.js', import.meta.url).href);",
+      "const staticRequest = './url-aliased-request.js';",
+      "import(new URL(staticRequest, import.meta.url).href);",
+      "function shadowed(URL) { import(new URL('./shadowed-url-import.js', import.meta.url).href); }"
+    ].join('\n'));
+    for (const name of [
+      'url-object-import.js', 'url-href-import.js', 'url-aliased-request.js',
+      'shadowed-url-import.js'
+    ]) f.write('extension/' + name, 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of [
+      'url-object-import.js', 'url-href-import.js', 'url-aliased-request.js'
+    ]) {
+      assert.equal(byFile.get('extension/' + name).classification,
+        'statically-rooted-or-imported', name);
+      assert.ok(byFile.get('extension/' + name).roots.some(root =>
+        root.kind === 'static-dynamic-import-url'), name);
+    }
+    assert.equal(byFile.get('extension/shadowed-url-import.js').classification,
+      'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item =>
+      item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' &&
+      item.certainty === 'dynamic-module-target'));
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('resolves dynamic import module paths with query/hash suffixes and directory index files', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "import('./query-target.js?version=2#module');",
+      "import('./folder-target?mode=compact');"
+    ].join('\n'));
+    f.write('extension/query-target.js', 'self.loaded = true;');
+    f.write('extension/folder-target/index.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['query-target.js', 'folder-target/index.js']) {
+      assert.equal(byFile.get('extension/' + name).classification,
+        'statically-rooted-or-imported', name);
+    }
+    assert.equal(result.dynamicSites.filter(item =>
+      item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' &&
+      item.certainty === 'dynamic-module-target').length, 0);
+  } finally {
+    f.cleanup();
+  }
+});
