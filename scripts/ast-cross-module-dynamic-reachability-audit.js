@@ -1531,6 +1531,12 @@ function analyzeDynamicExecution(root,files,graph){
         if(exactSpawn)runVariable=bindingForIdentifier(node.id);
       });
       if(!runVariable)return null;
+      let executeTaskVariable=null;
+      visit(ast,node=>{
+        if(node.type==='FunctionDeclaration'&&node.id?.name==='executeTask'&&
+          node.params[0]?.type==='Identifier')executeTaskVariable=bindingForIdentifier(node.params[0]);
+      });
+      if(!executeTaskVariable)return null;
       const inventoryDirectory=path.join(root,'scripts');
       let directoryNames;
       try{directoryNames=fs.readdirSync(inventoryDirectory);}catch{return null;}
@@ -1555,7 +1561,7 @@ function analyzeDynamicExecution(root,files,graph){
           value.object?.type==='Identifier'&&value.property?.type==='Identifier'&&
           ['testFile','auditFile'].includes(value.property.name));
         const kind=taskProperty?.property?.name;
-        if(!kind||seenKinds.has(kind))return;
+        if(!kind||seenKinds.has(kind)||bindingForIdentifier(taskProperty.object)!==executeTaskVariable)return;
         if(kind==='testFile'&&!(values.length===2&&staticStringValue(values[0])==='--test'))return;
         if(kind==='auditFile'&&!(values.length===1))return;
         seenKinds.add(kind);
