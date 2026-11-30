@@ -91,13 +91,16 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [x] Reject `cwd` objects with spreads or duplicate `cwd` properties that can override the statically observed working directory.
 - [x] Resolve bare relative URL requests such as `new URL('worker.js', import.meta.url)` and check URL constructor shadowing at the call's lexical scope rather than file-wide.
 - [x] Add regressions for the fork/process.execPath distinction, mutable argv, overridable cwd, bare relative URL requests, and unrelated lexical URL shadowing.
-- [ ] Re-run current-head AST audits and recompute the remaining process-site inventory; the prior post-classification baseline was 26 (14 unknown command expressions, 12 node commands). This baseline is provisional until the latest full inventory completes.
-- [ ] Run focused executable-source AST tests and selected repository AST audits against the final head.
-- [ ] Recompute reachable-module dynamic-site inventory and reconcile the 55 prior sites, documenting which are resolved, still unresolved, newly discovered, or deduplicated with evidence.
+- [x] Re-run current-head AST audits and recompute the reachable process-site inventory on head 845d1de; selected AST audit groups passed, including cross-module tests 138/138.
+- [x] Run focused executable-source AST tests and selected repository AST audits on the validated head; package validation and feature/selection/resolver regression groups passed.
+- [x] Reconcile the previous 55 process-launch observations: known native tools and statically proven Node/package/browser launches are classified separately; the current reachable unresolved inventory is 15 sites (12 literal Node launches in selector tests using generated temporary fixture workspaces, plus 3 unresolved helper launches below). No definite-unreachable candidates; 22 candidates remain suppressed by dynamic uncertainty.
+- [x] Confirm current inventory totals: 149 modules, 228 cross-module links, 402 dynamic loader/process sites, 79 resolved dynamic execution edges, 15 unresolved reachable dynamic sites, 0 definite-unreachable candidates.
+- [ ] Resolve or preserve with explicit evidence the remaining helper launches: scripts/run-validation-tests.js:19 (manifest-derived testPath), scripts/test-ci-routing-selector.js:15 (wrapper parameter args[0]), and scripts/verify-ast-audit-concurrency-equivalence.mjs:108 (wrapper command/argv derived from dynamic task inventory).
+- [ ] Investigate the 12 selector-test Node launches whose cwd points at temporary fixture repositories; keep them unresolved unless each generated target can be proven from the fixture writes and call path.
 - [ ] Continue cross-module import/export resolution through extension/index variants, aliases, query/hash requests, and ambiguous cycles; retain conflicts/uncertain bindings.
 - [ ] Continue runtime URL/API provenance (extension runtime.getURL, URL aliases, import maps/module maps, environment-selected targets) only where static ownership/base is proven.
 - [ ] Reconcile dynamic-import sites with worker, blob/data-URL, script-loader and generated-source census without suppressing unresolved roots or treating them as dead code.
-- [ ] Run current-head required CI; selector-skipped jobs must be reported as skipped, not passed.
+- [ ] Finish current-head References & Double-click workflow; report its remaining running jobs accurately. Full Browser Concurrency Equivalence run passed its focused race and checkpoint-validator jobs, while the deeper serial/parallel stages were selector-skipped (not a full equivalence pass).
 
 ### Guardrails for this stage
 
