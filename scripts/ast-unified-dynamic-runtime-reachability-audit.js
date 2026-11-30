@@ -592,7 +592,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const moduleName = moduleKey && moduleBindings.get(moduleKey);
       if (!['fs', 'node:fs'].includes(moduleName)) return;
       const pathArg = node.init.arguments[0];
-      let spec = staticValue(pathArg, constants, 0, bindings);
+      let spec = pathArg?.type === 'Literal' && typeof pathArg.value === 'string' ? pathArg.value : undefined;
       if (typeof spec !== 'string' && pathArg?.type === 'CallExpression' &&
           pathArg.callee.type === 'MemberExpression' && !pathArg.callee.computed &&
           pathArg.callee.object.type === 'Identifier' &&
