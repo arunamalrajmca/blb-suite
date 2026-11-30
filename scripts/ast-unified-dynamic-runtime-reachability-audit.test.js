@@ -899,8 +899,8 @@ test('classifies data-URL and Blob-backed worker, worklet, and script sources as
       "script.src = 'data:text/javascript,globalThis.dataScript = true';",
       'document.head.appendChild(script);',
       "new Worker('data:text/javascript,self.onmessage = () => {}');",
-      "audioContext.audioWorklet.addModule('data:text/javascript,registerProcessor("data", class {})');",
-      "audioContext.audioWorklet.addModule(URL.createObjectURL(new Blob(['registerProcessor("blob", class {})'], { type: 'text/javascript' })));"
+      'audioContext.audioWorklet.addModule(\'data:text/javascript,registerProcessor("data", class {})\');',
+      'audioContext.audioWorklet.addModule(URL.createObjectURL(new Blob([\'registerProcessor("blob", class {})\'], { type: \'text/javascript\' })));'
     ].join(' ')
   });
   for (const kind of ['generated-script-source', 'generated-worker-source', 'generated-worklet-source']) {
