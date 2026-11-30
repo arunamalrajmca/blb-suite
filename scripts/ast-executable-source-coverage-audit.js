@@ -48,7 +48,7 @@ function parse(source, filename) {
   let lastError;
   for (const sourceType of ['script', 'module']) {
     try {
-      return acorn.parse(source, { ecmaVersion: 'latest', sourceType, locations: true, allowHashBang: true });
+      return acorn.parse(source, { ecmaVersion: 'latest', sourceType, locations: true, ranges: true, allowHashBang: true });
     } catch (error) { lastError = error; }
   }
   const error = new Error(filename + ': ' + lastError.message);
