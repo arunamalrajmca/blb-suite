@@ -169,10 +169,10 @@ test('builds transitive Node module reachability from package, workflow and Play
       '  - run: node scripts/ci.js',
       '  - name: Checkpoint unit tests',
       '    run: |',
-      '      node --test \\\\',
-      '        scripts/ci-checkpoint-fingerprints.test.mjs \\\\',
+      '      node --test \\',
+      '        scripts/ci-checkpoint-fingerprints.test.mjs \\',
       '        scripts/run-checkpointed-playwright-audit.test.mjs'
-    ].join('\\n'));
+    ].join('\n'));
     write('playwright.config.js', 'module.exports = require("./config/helper");\n');
     write('config/helper.js', 'module.exports = true;\n');
     write('scripts/cli.js', 'require("./shared");\n');
