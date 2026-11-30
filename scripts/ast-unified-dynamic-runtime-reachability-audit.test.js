@@ -1035,6 +1035,36 @@ test('keeps mutable and reassigned importScripts aliases unresolved for message 
   assert.equal(edge(result, 'importScripts', 'scripts/assigned-worker.js', 'scripts/plugins/runtime.js'), false);
 });
 
+test('keeps message-derived nested Worker and SharedWorker targets unresolved', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const worker = new Worker('./message-router.js');",
+      "worker.postMessage('./plugins/nested-worker.js');"
+    ].join(' '),
+    'scripts/message-router.js': [
+      'self.onmessage = event => {',
+      '  new Worker(event.data);',
+      '  new SharedWorker(event.data);',
+      '};'
+    ].join(' '),
+    'scripts/plugins/nested-worker.js': 'self.nested = true;'
+  });
+  for (const kind of ['worker-constructor', 'shared-worker-constructor']) {
+    const site = result.dynamicSites.find(item =>
+      item.file === 'scripts/message-router.js' && item.kind === kind
+    );
+    assert.ok(site, JSON.stringify(result.dynamicSites));
+    assert.equal(site.resolved, null);
+    assert.match(site.certainty, /unresolved/);
+  }
+  assert.equal(edge(result, 'worker-constructor', 'scripts/message-router.js', 'scripts/plugins/nested-worker.js'), false);
+  assert.equal(edge(result, 'shared-worker-constructor', 'scripts/message-router.js', 'scripts/plugins/nested-worker.js'), false);
+  assert.ok(result.uncertainFiles.some(item =>
+    item.file === 'scripts/plugins/nested-worker.js' && item.affectedRoots.includes('scripts/main.js')
+  ));
+});
+
 test('keeps unresolved worker URLs explicitly uncertain within the creating root', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
