@@ -65,6 +65,21 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [ ] Runtime-generated module maps, import maps, and environment-selected module targets: classify evidence without promoting unresolved targets to roots.
 - [ ] Reconcile dynamic-import uncertainty with worker, blob/data URL, script-loader, and cross-module census reports without double-counting or claiming dead code.
 
+## Manifest-derived validation runner provenance (2026-11-30)
+
+- Added a bounded resolver for the exact `scripts/run-validation-tests.js` pattern: a const test path built from `__dirname` and the loop variable's `test.script`, where the loop iterates a const JSON.parse(fs.readFileSync(path.join(__dirname, 'validation-test-manifest.json')))` manifest.
+- The analyzer parses the actual manifest, requires unique literal script names, requires every target to exist in the analyzed repository file set and remain inside the repository, and emits one resolved local launch edge per manifest entry.
+- The rule is restricted to the exact runner path and validated AST shape. It does not infer targets from arbitrary JSON manifests, dynamic manifest paths, duplicate entries, missing targets, or unproven sources.
+- Added positive fixture coverage for multiple entries (including a nested ESM script) and a negative fixture where the manifest source comes from an environment variable; the latter must remain unresolved.
+- Targeted tests and current-head CI are pending; do not update the dynamic-site inventory until those tests pass and the analyzer output is rerun on the full repository.
+
+## CI browser-suite routing correction (2026-11-30)
+
+- Root cause: the root-level `AUDIT-CARRYFORWARD-1107.md` checklist was not included in the non-runtime documentation path policy. The selector conservatively treated it as an unknown runtime path, which set `full_browser_suite=true` and launched the complete References & Double-click matrix plus unrelated feature groups.
+- Fix: classify only the explicit root filename pattern `AUDIT-CARRYFORWARD-<number>.md` as non-runtime; do not exempt arbitrary root Markdown files. The AST audit concurrency verifier is also explicitly classified as audit tooling.
+- Regression coverage: the CI policy unit test now covers the exact current AST audit source/test paths, concurrency verifier, and carry-forward checklist. The CI routing selector fixture combines those exact paths and asserts that browser suite groups, feature specs, and reference matrix are not selected.
+- Latest References & Double-click run `46368207611` on `bc43ee7`: change detection and selection validation passed; the reference matrix, generic verse-context gate, feature specs, Group A, Group B, toggle/permission, study-session, and focused behavior browser jobs were all skipped; the selected-feature-groups validation job passed. This is the intended audit-only routing result, not a browser E2E pass.
+
 ## Guardrails
 
 - Audit tooling and tests only; no production extension behavior changes.
@@ -72,3 +87,43 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - No automatic dead-code deletion or unsupported unused-code claims.
 - Treat all unresolved dynamic targets as uncertainty, never as proof of unused code.
 - Keep the PR draft and unmerged until final-head tests and required CI are verified.
+
+
+## Post-#1109 continuation (next cumulative PR stage)
+
+- [x] Start from merged #1109 on latest main (7153771e3bda00d5c74fdff839abcd5c60d79754); retain the **55 unresolved dynamic-site** carry-forward count.
+- [x] Extend dynamic-import provenance to direct new URL(staticRequest, import.meta.url) and .href forms, including statically proven string aliases.
+- [x] Extend the same bounded URL provenance to chrome.runtime.getURL('') / browser.runtime.getURL('') base URLs; reject shadowed runtime roots and keep unknown bases uncertain.
+- [x] Require unshadowed global URL, a static relative/extension-root request, and exact import.meta.url base; preserve uncertainty for shadowed URL or unknown bases.
+- [x] Add module resolution regressions for query/hash suffixes and extensionless directory index.js.
+- [x] Add positive/negative URL-base tests for import.meta.url, runtime.getURL, statically aliased request strings, and shadowed URL/runtime roots.
+- [x] Sort reachable unresolved loader/process sites deterministically and emit each as a JSON-line inventory record; add a regression that verifies the report output matches the analyzer's unresolved-site result.
+- [x] Inventory snapshot from the #1110 pre-classification head: 55 reachable unresolved sites, all child-process launches across 28 files (21 git, 7 xdotool, 1 tar, 12 node, and 14 command-expression-unknown). The 55 are process-launch observations, not 55 dynamic imports.
+- [x] Classify known native tool commands git/git.exe, tar, and xdotool as external-command rather than unresolved local-JavaScript roots; keep unknown commands and unresolved Node script targets conservative. Add positive/negative regression coverage.
+- [x] Trace unshadowed process.execPath and literal node/nodejs invocations through immutable path-module aliases to local script targets; classify Node --check as syntax-only and node_modules CLI targets as external. Add positive/negative tests.
+- [x] Fix the current-head regression where `fork(process.execPath, argv)` was incorrectly interpreted as a Node executable invocation; retain fork's module-path semantics.
+- [x] Reject mutable argv arrays (element writes and mutator methods) before resolving a static Node script target.
+- [x] Reject `cwd` objects with spreads or duplicate `cwd` properties that can override the statically observed working directory.
+- [x] Resolve bare relative URL requests such as `new URL('worker.js', import.meta.url)` and check URL constructor shadowing at the call's lexical scope rather than file-wide.
+- [x] Add regressions for the fork/process.execPath distinction, mutable argv, overridable cwd, bare relative URL requests, and unrelated lexical URL shadowing.
+- [x] Re-run current-head AST audits and recompute the reachable process-site inventory on head 845d1de; selected AST audit groups passed, including cross-module tests 138/138.
+- [x] Run focused executable-source AST tests and selected repository AST audits on the validated head; package validation and feature/selection/resolver regression groups passed.
+- [x] Reconcile the previous 55 process-launch observations: known native tools and statically proven Node/package/browser launches are classified separately; the current reachable unresolved inventory is 15 sites (12 literal Node launches in selector tests using generated temporary fixture workspaces, plus 3 unresolved helper launches below). No definite-unreachable candidates; 22 candidates remain suppressed by dynamic uncertainty.
+- [x] Confirm current inventory totals: 149 modules, 228 cross-module links, 402 dynamic loader/process sites, 79 resolved dynamic execution edges, 15 unresolved reachable dynamic sites, 0 definite-unreachable candidates.
+- [ ] Implement bounded manifest-derived execution edges for `scripts/run-validation-tests.js:19`. Evidence: the literal 15-entry `scripts/validation-test-manifest.json` supplies exact `script` values; the runner checks each `path.join(__dirname, test.script)` exists and launches it with `process.execPath`. Keep the site unresolved until analyzer edges and regression tests are in place.
+- [ ] Implement bounded wrapper callsite provenance for `scripts/test-ci-routing-selector.js:15`. Evidence: its only local Node callsite passes `[process.execPath, selector, base]`, with `selector` resolving to `scripts/select-browser-specs.mjs`; other wrapper callsites pass literal `git` commands.
+- [ ] Implement bounded directory-inventory provenance for `scripts/verify-ast-audit-concurrency-equivalence.mjs:108`. Evidence: the script enumerates the repository's `scripts/` directory, filters exact AST audit filename patterns, constructs paths under the fixed root, and launches those task files through `process.execPath`. Only resolve targets present in the analyzer's scanned file set.
+- [x] Complete References & Double-click run `46365229189`: 30/30 jobs passed, no failures or unfinished jobs.
+- [ ] Investigate the 12 selector-test Node launches whose cwd points at temporary fixture repositories; keep them unresolved unless each generated target can be proven from the fixture writes and call path.
+- [ ] Continue cross-module import/export resolution through extension/index variants, aliases, query/hash requests, and ambiguous cycles; retain conflicts/uncertain bindings.
+- [ ] Continue runtime URL/API provenance (extension runtime.getURL, URL aliases, import maps/module maps, environment-selected targets) only where static ownership/base is proven.
+- [ ] Reconcile dynamic-import sites with worker, blob/data-URL, script-loader and generated-source census without suppressing unresolved roots or treating them as dead code.
+- [ ] Finish current-head References & Double-click workflow; report its remaining running jobs accurately. Full Browser Concurrency Equivalence run passed its focused race and checkpoint-validator jobs, while the deeper serial/parallel stages were selector-skipped (not a full equivalence pass).
+
+### Guardrails for this stage
+
+- Audit tooling and tests only unless a separately verified production defect requires a fix.
+- No version bump or release.
+- No automatic dead-code deletion or unsupported unused-code claims.
+- Keep unresolved dynamic sites explicit and preserve the carried-forward count until inventory reconciliation proves a change.
+- Keep this cumulative PR draft and unmerged while investigations and final-head validation remain.

@@ -48,7 +48,7 @@ function parse(source, filename) {
   let lastError;
   for (const sourceType of ['script', 'module']) {
     try {
-      return acorn.parse(source, { ecmaVersion: 'latest', sourceType, locations: true, allowHashBang: true });
+      return acorn.parse(source, { ecmaVersion: 'latest', sourceType, locations: true, ranges: true, allowHashBang: true });
     } catch (error) { lastError = error; }
   }
   const error = new Error(filename + ': ' + lastError.message);
@@ -1115,6 +1115,41 @@ function discover(root) {
       }
       return null;
     };
+    const urlScopeManager = require('eslint-scope').analyze(ast, {
+      ecmaVersion: 2022,
+      sourceType: ast.sourceType || 'script',
+      optimistic: false,
+      ignoreEval: false,
+      impliedStrict: false
+    });
+    const isShadowedAt = (name, node) => (urlScopeManager.scopes || []).some(scope => {
+      const block = scope.block;
+      return block && typeof block.start === 'number' && typeof block.end === 'number' &&
+        node.start >= block.start && node.end <= block.end && scope.set?.has(name);
+    });
+    const dynamicImportUrlInfo = node => {
+      let urlNode = node;
+      if (urlNode?.type === 'MemberExpression' &&
+          !urlNode.computed && urlNode.property?.type === 'Identifier' &&
+          urlNode.property.name === 'href') urlNode = urlNode.object;
+      if (urlNode?.type !== 'NewExpression' ||
+          urlNode.callee?.type !== 'Identifier' || urlNode.callee.name !== 'URL' ||
+          isShadowedAt('URL', urlNode)) return null;
+      const request = dynamicImportSpecifierValue(urlNode.arguments[0]);
+      const base = urlNode.arguments[1];
+      const importMetaUrl = base?.type === 'MemberExpression' &&
+        !base.computed && base.property?.type === 'Identifier' &&
+        base.property.name === 'url' && base.object?.type === 'MetaProperty' &&
+        base.object.meta?.name === 'import' && base.object.property?.name === 'meta';
+      const runtimeUrlBase = base?.type === 'CallExpression' &&
+        base.callee?.type === 'MemberExpression' &&
+        ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(expressionPath(base.callee)) &&
+        !declarationCounts.has(base.callee.object?.object?.name) &&
+        literal(base.arguments[0]) === '';
+      if (request === null || request.startsWith('//') || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(request) || request.includes('\\') ||
+          !(importMetaUrl || runtimeUrlBase)) return null;
+      return { request, baseDirectory: importMetaUrl ? path.dirname(file) : extension };
+    };
     const loopLiteralArrays = new Map();
     visit(ast, node => {
       if (node.type !== 'ForOfStatement' || node.left.type !== 'VariableDeclaration' ||
@@ -1520,8 +1555,9 @@ function discover(root) {
         // Reuse the bounded immutable-string provenance already collected for
         // loader URLs. A later unknown assignment removes the binding proof.
         const request = dynamicImportSpecifierValue(node.source);
-        const urlInfo = node.source?.type === 'Identifier' && declarationCounts.get(node.source.name) === 1
-          ? workerUrlAliases.get(node.source.name) : null;
+        const urlInfo = dynamicImportUrlInfo(node.source) ||
+          (node.source?.type === 'Identifier' && declarationCounts.get(node.source.name) === 1
+            ? workerUrlAliases.get(node.source.name) : null);
         if (urlInfo) {
           const target = addRequest(urlInfo.request, urlInfo.baseDirectory,
             normalize(root, file), 'static-dynamic-import-url');

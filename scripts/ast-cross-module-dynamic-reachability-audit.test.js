@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {literalString,analyzeCrossModule,analyzeDynamicExecution}=require('./ast-cross-module-dynamic-reachability-audit');
+const {literalString,analyzeCrossModule,analyzeDynamicExecution,run}=require('./ast-cross-module-dynamic-reachability-audit');
 const {buildModuleGraph}=require('./ast-owner-aware-node-reachability-audit');
 test('maps ES module import aliases to the exported local owner',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cross-module-'));
@@ -68,12 +68,44 @@ test('resolves statically composed dynamic require specifiers',()=>{
 test('resolves child process fork and node argv targets into reachability',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'dynamic-reach-'));
  try{fs.mkdirSync(path.join(root,'scripts'));fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
- fs.writeFileSync(path.join(root,'scripts/main.js'),"const cp=require('node:child_process'); cp.fork('./worker.js'); cp.spawn('node',['./child.js']);");
+ fs.writeFileSync(path.join(root,'scripts/main.js'),"const cp=require('node:child_process'); cp.fork('./worker.js'); cp.spawn('node',['./scripts/child.js']);");
  fs.writeFileSync(path.join(root,'scripts/worker.js'),'module.exports=true;');fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports=true;');
  const files=['main.js','worker.js','child.js'].map(x=>path.join(root,'scripts',x)),g=buildModuleGraph(root),r=analyzeDynamicExecution(root,files,g);
  assert.ok(r.reachable.includes('scripts/worker.js'));assert.ok(r.reachable.includes('scripts/child.js'));assert.equal(r.resolvedLaunchEdges.length,2);}
  finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+test('does not misread fork process.execPath argv as a fork module target',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'fork-execpath-target-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/main.js'),"const cp=require('node:child_process'); cp.fork(process.execPath, ['./child.js']);");
+  fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports=true;');
+  const files=['scripts/main.js','scripts/child.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.resolvedLaunchEdges.some(edge=>edge.to==='scripts/child.js'),false);
+  assert.equal(result.unresolvedReachable.length,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('keeps mutated argv arrays and overridable cwd options unresolved',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'mutable-node-argv-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/main.js'),[
+   "const cp=require('node:child_process');",
+   "const args=['./child.js']; args[0]=process.env.CHILD; cp.spawn('node',args);",
+   "cp.spawn('node',['./child.js'],{cwd:process.cwd(), ...overrides});"
+  ].join('\n'));
+  fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports=true;');
+  const files=['scripts/main.js','scripts/child.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.resolvedLaunchEdges.some(edge=>edge.to==='scripts/child.js'),false);
+  assert.equal(result.unresolvedReachable.length,2);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('carries composite-action and working-directory shell roots through dynamic process reachability',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'action-dynamic-root-'));
  try{
@@ -200,7 +232,16 @@ test('unknown dynamic loader reachable from an entrypoint suppresses orphan clai
  try{fs.mkdirSync(path.join(root,'scripts/plugins'),{recursive:true});fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
  fs.writeFileSync(path.join(root,'scripts/main.js'),"require('./plugins/' + process.env.PLUGIN);");fs.writeFileSync(path.join(root,'scripts/plugins/one.js'),'module.exports=1;');
  const files=['scripts/main.js','scripts/plugins/one.js'].map(x=>path.join(root,x)),g=buildModuleGraph(root),r=analyzeDynamicExecution(root,files,g);
- assert.equal(r.unresolvedReachable.length,1);assert.equal(r.candidates[0].status,'uncertain-dynamic-loader');}
+ assert.equal(r.unresolvedReachable.length,1);assert.equal(r.candidates[0].status,'uncertain-dynamic-loader');
+ assert.deepEqual(
+  {file:r.unresolvedReachable[0].file,line:r.unresolvedReachable[0].line,kind:r.unresolvedReachable[0].kind,certainty:r.unresolvedReachable[0].certainty},
+  {file:'scripts/main.js',line:1,kind:'module-loader',certainty:'unresolved-dynamic-or-external'});
+ const originalLog=console.log,output=[];
+ try { console.log=(...args)=>output.push(args.join(' ')); run(root); }
+ finally { console.log=originalLog; }
+ const inventory=output.filter(line=>line.startsWith('UNRESOLVED DYNAMIC SITE '));
+ assert.equal(inventory.length,1);
+ assert.deepEqual(JSON.parse(inventory[0].slice('UNRESOLVED DYNAMIC SITE '.length)),r.unresolvedReachable[0]);}
  finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
@@ -2640,5 +2681,356 @@ test('records side-effect-only static imports as cross-module execution links',(
   const files=['consumer.js','side-effect.js'].map(file=>path.join(root,file));
   const result=analyzeCrossModule(root,files);
   assert.ok(result.links.some(item=>item.from==='consumer.js'&&item.to==='side-effect.js'&&item.imported==='*'));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+
+test('classifies known native tool commands separately from unresolved local process targets', () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'external-process-targets-'));
+  try {
+    fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+    fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
+    fs.writeFileSync(path.join(root,'scripts/main.js'),[
+      "const { execFileSync } = require('node:child_process');",
+      "execFileSync('git', ['status']);",
+      "execFileSync('tar', ['-tf', 'archive.tar']);",
+      "execFileSync('xdotool', ['key', 'A']);",
+      "execFileSync(process.env.UNKNOWN_TOOL, ['--dynamic']);"
+    ].join('\n'));
+    const files=[path.join(root,'scripts/main.js')],graph=buildModuleGraph(root);
+    const result=analyzeDynamicExecution(root,files,graph);
+    const processLaunches=result.launches.filter(site=>site.kind==='child-process-launch');
+    assert.deepEqual(processLaunches.map(site=>site.certainty),[
+      'external-command','external-command','external-command','unresolved-process-target'
+    ]);
+    assert.equal(result.unresolvedReachable.length,1);
+    assert.equal(result.unresolvedReachable[0].certainty,'unresolved-process-target');
+  } finally {
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
+
+
+test('resolves process.execPath local script targets and excludes syntax-only Node checks', () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'node-process-targets-'));
+  try {
+    fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+    fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
+    fs.writeFileSync(path.join(root,'scripts/main.js'),[
+      "const { spawnSync, execFileSync } = require('node:child_process');",
+      "const path = require('node:path');",
+      "const localScript = path.resolve(__dirname, 'local-child.js');",
+      "spawnSync(process.execPath, [localScript]);",
+      "spawnSync(process.execPath, ['--check', localScript]);",
+      "execFileSync('node', ['./local-child.js'], { cwd: path.resolve(__dirname) });",
+      "spawnSync(process.execPath, [path.resolve(__dirname, 'node_modules', 'fixture-cli.js')]);"
+    ].join('\n'));
+    fs.writeFileSync(path.join(root,'scripts/local-child.js'),'module.exports = true;');
+    const files=['scripts/main.js','scripts/local-child.js'].map(name=>path.join(root,name));
+    const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+    const processLaunches=result.launches.filter(site=>site.kind==='child-process-launch');
+    assert.deepEqual(processLaunches.map(site=>site.certainty),[
+      'node-argv-script','syntax-check','node-argv-script','external-command'
+    ]);
+    assert.equal(result.resolvedLaunchEdges.filter(edge=>edge.to==='scripts/local-child.js').length,2);
+    assert.equal(result.unresolvedReachable.length,0);
+  } finally {
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
+
+
+test('resolves ESM process.execPath and classifies createRequire package CLIs as external',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'esm-node-cli-targets-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{run:'node scripts/main.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/main.mjs'),[
+   "import { spawnSync } from 'node:child_process';",
+   "import { createRequire } from 'node:module';",
+   "const require = createRequire(import.meta.url);",
+   "const cli = require.resolve('@playwright/test/cli');",
+   "spawnSync(process.execPath, ['scripts/child.mjs']);",
+   "spawnSync(process.execPath, [cli, 'test']);"
+  ].join('\n'));
+  fs.writeFileSync(path.join(root,'scripts/child.mjs'),'export const child = true;');
+  const files=['scripts/main.mjs','scripts/child.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const processLaunches=result.launches.filter(site=>site.kind==='child-process-launch');
+  assert.deepEqual(processLaunches.map(site=>site.certainty),['node-argv-script','external-command']);
+  assert.equal(result.resolvedLaunchEdges.filter(edge=>edge.to==='scripts/child.mjs').length,1);
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+
+test('resolves selector scripts copied into known temporary test fixtures',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'selector-fixture-copy-provenance-'));
+ try{
+  fs.mkdirSync(path.join(root,'tests/selector'),{recursive:true});
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{test:'node tests/selector/contract-test-script-routing.test.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/select-browser-specs.mjs'),'export const selector=true;');
+  fs.writeFileSync(path.join(root,'scripts/classify-ci-changes.mjs'),'export const classifier=true;');
+  fs.writeFileSync(path.join(root,'tests/selector/contract-test-script-routing.test.mjs'),[
+   'import { execFileSync } from "node:child_process";',
+   'import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";',
+   'import { tmpdir } from "node:os";',
+   'import { dirname, join } from "node:path";',
+   'const selectorSource = readFileSync(new URL("../../scripts/select-browser-specs.mjs", import.meta.url), "utf8");',
+   'const classifierSource = readFileSync(new URL("../../scripts/classify-ci-changes.mjs", import.meta.url), "utf8");',
+   'function runScenario() {',
+   ' const root = mkdtempSync(join(tmpdir(), "fixture-"));',
+   ' try {',
+   '  for (const [path, content] of [',
+   '   ["scripts/select-browser-specs.mjs", selectorSource],',
+   '   ["scripts/classify-ci-changes.mjs", classifierSource]',
+   '  ]) {',
+   '   const target = join(root, path);',
+   '   mkdirSync(dirname(target), { recursive: true });',
+   '   writeFileSync(target, content);',
+   '  }',
+   '  const base = "abc";',
+   '  const browser = execFileSync("node", ["scripts/select-browser-specs.mjs", base], { cwd: root, encoding: "utf8" });',
+   '  const classification = execFileSync("node", ["scripts/classify-ci-changes.mjs", base], { cwd: root, encoding: "utf8" });',
+   '  return { browser, classification };',
+   ' } finally { rmSync(root, { recursive: true, force: true }); }',
+   '}'
+  ].join('\n'));
+  const files=['tests/selector/contract-test-script-routing.test.mjs','scripts/select-browser-specs.mjs',
+   'scripts/classify-ci-changes.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launches=result.launches.filter(site=>site.provenance==='temporary-fixture-copy');
+  assert.deepEqual(launches.map(site=>site.resolved).sort(),[
+   'scripts/classify-ci-changes.mjs','scripts/select-browser-specs.mjs'
+  ]);
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('does not resolve selector fixture launches when copied source provenance is dynamic',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'selector-fixture-dynamic-copy-'));
+ try{
+  fs.mkdirSync(path.join(root,'tests/selector'),{recursive:true});
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{test:'node tests/selector/contract-test-script-routing.test.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/select-browser-specs.mjs'),'export const selector=true;');
+  fs.writeFileSync(path.join(root,'tests/selector/contract-test-script-routing.test.mjs'),[
+   'import { execFileSync } from "node:child_process";',
+   'import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";',
+   'import { tmpdir } from "node:os";',
+   'import { dirname, join } from "node:path";',
+   'const selectorSource = process.env.SELECTOR_SOURCE;',
+   'function runScenario() {',
+   ' const root = mkdtempSync(join(tmpdir(), "fixture-"));',
+   ' const target = join(root, "scripts/select-browser-specs.mjs");',
+   ' mkdirSync(dirname(target), { recursive: true });',
+   ' writeFileSync(target, selectorSource);',
+   ' execFileSync("node", ["scripts/select-browser-specs.mjs", "abc"], { cwd: root });',
+   '}'
+  ].join('\n'));
+  const files=['tests/selector/contract-test-script-routing.test.mjs','scripts/select-browser-specs.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.launches.some(site=>site.provenance==='temporary-fixture-copy'),false);
+  assert.equal(result.unresolvedReachable.length,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('resolves AST concurrency verifier launches from its bounded directory inventory',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ast-audit-inventory-provenance-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{test:'node scripts/verify-ast-audit-concurrency-equivalence.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/ast-one-audit.js'),'export const one=true;');
+  fs.writeFileSync(path.join(root,'scripts/ast-one-audit.test.js'),'export const testOne=true;');
+  fs.writeFileSync(path.join(root,'scripts/ast-two-audit.js'),'export const two=true;');
+  fs.writeFileSync(path.join(root,'scripts/verify-ast-audit-concurrency-equivalence.mjs'),[
+   "import fs from 'node:fs';",
+   "import path from 'node:path';",
+   "import { spawn } from 'node:child_process';",
+   "const root = path.resolve(__dirname, '..');",
+   "const scriptFiles = fs.readdirSync(path.join(root, 'scripts'));",
+   "const testNames = new Set(scriptFiles.filter(name => /^ast-.*-audit\\.test\\.js$/.test(name)));",
+   "const auditNames = new Set(scriptFiles.filter(name => /^ast-.*-audit\\.js$/.test(name)));",
+   "const taskKeys = [...new Set([",
+   "  ...[...testNames].map(name => name.replace(/\\.test\\.js$/, '')),",
+   "  ...[...auditNames].map(name => name.replace(/\\.js$/, ''))",
+   "])].sort();",
+   "const tasks = taskKeys.map(key => {",
+   "  const testName = testNames.has(key + '.test.js') ? key + '.test.js' : null;",
+   "  const auditName = auditNames.has(key + '.js') ? key + '.js' : null;",
+   "  return {",
+   "    key,",
+   "    testName,",
+   "    testFile: testName ? path.join(root, 'scripts', testName) : null,",
+   "    auditName,",
+   "    auditFile: auditName ? path.join(root, 'scripts', auditName) : null",
+   "  };",
+   "});",
+   "function run(command, args, label) { return spawn(command, args, { cwd: root }); }",
+   "async function executeTask(task, mode) {",
+   " const testOutput = task.testFile ? await run(process.execPath, ['--test', task.testFile], mode) : '';",
+   " const auditOutput = task.auditFile ? await run(process.execPath, [task.auditFile], mode) : '';",
+   " return { testOutput, auditOutput };",
+   "}",
+  ].join('\n'));
+  const files=['scripts/verify-ast-audit-concurrency-equivalence.mjs','scripts/ast-one-audit.js',
+   'scripts/ast-one-audit.test.js','scripts/ast-two-audit.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launches=result.launches.filter(site=>site.provenance==='ast-audit-directory-inventory');
+  assert.deepEqual(launches.map(site=>site.resolved).sort(),[
+   'scripts/ast-one-audit.js','scripts/ast-one-audit.test.js','scripts/ast-two-audit.js'
+  ]);
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('keeps AST concurrency launches unresolved when the inventory directory is dynamic',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ast-audit-dynamic-inventory-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{test:'node scripts/verify-ast-audit-concurrency-equivalence.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/ast-one-audit.js'),'export const one=true;');
+  fs.writeFileSync(path.join(root,'scripts/ast-one-audit.test.js'),'export const testOne=true;');
+  fs.writeFileSync(path.join(root,'scripts/verify-ast-audit-concurrency-equivalence.mjs'),[
+   "import fs from 'node:fs';",
+   "import path from 'node:path';",
+   "import { spawn } from 'node:child_process';",
+   "const root = path.resolve(__dirname, '..');",
+   "const scriptFiles = fs.readdirSync(process.env.SCRIPT_DIRECTORY);",
+   "function run(command, args, label) { return spawn(command, args, { cwd: root }); }",
+   "async function executeTask(task, mode) {",
+   " const testOutput = task.testFile ? await run(process.execPath, ['--test', task.testFile], mode) : '';",
+   " const auditOutput = task.auditFile ? await run(process.execPath, [task.auditFile], mode) : '';",
+   "}"
+  ].join('\n'));
+  const files=['scripts/verify-ast-audit-concurrency-equivalence.mjs','scripts/ast-one-audit.js',
+   'scripts/ast-one-audit.test.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.unresolvedReachable.length,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('resolves CI routing test wrapper callsites and separates native git launches',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ci-routing-wrapper-provenance-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{test:'node scripts/test-ci-routing-selector.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/select-browser-specs.mjs'),'export const selected=true;');
+  fs.writeFileSync(path.join(root,'scripts/test-ci-routing-selector.js'),[
+   "const cp = require('child_process');",
+   "const path = require('path');",
+   "const selector = path.join(__dirname, 'select-browser-specs.mjs');",
+   "const run = (args, options = {}) => cp.execFileSync(args[0], args.slice(1), { cwd: process.cwd(), ...options });",
+   "run(['git', 'status']);",
+   "run([process.execPath, selector, 'HEAD']);"
+  ].join('\n'));
+  const files=['scripts/test-ci-routing-selector.js','scripts/select-browser-specs.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launches=result.launches.filter(site=>site.provenance==='run-wrapper-callsite');
+  assert.deepEqual(launches.map(site=>[site.command,site.certainty,site.resolved]),[
+   ['git','external-command',null],
+   ['process.execPath','resolved-local','scripts/select-browser-specs.mjs']
+  ]);
+  assert.ok(result.resolvedLaunchEdges.some(edge=>edge.to==='scripts/select-browser-specs.mjs'));
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('keeps CI routing wrapper callsites unresolved when their command array is dynamic',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ci-routing-wrapper-dynamic-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{test:'node scripts/test-ci-routing-selector.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/test-ci-routing-selector.js'),[
+   "const cp = require('child_process');",
+   "const run = (args, options = {}) => cp.execFileSync(args[0], args.slice(1), options);",
+   "run(process.env.DYNAMIC_COMMAND);"
+  ].join('\n'));
+  const files=['scripts/test-ci-routing-selector.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.unresolvedReachable.length,1);
+  assert.equal(result.unresolvedReachable[0].certainty,'unresolved-process-target');
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('resolves bounded validation-test-manifest entries to local Node launch edges',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'validation-manifest-process-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{test:'node scripts/run-validation-tests.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/validation-test-manifest.json'),JSON.stringify([
+   {script:'test-one.js',failure:'one failed',success:'one passed'},
+   {script:'nested/test-two.mjs',failure:'two failed',success:'two passed'}
+  ]));
+  fs.mkdirSync(path.join(root,'scripts/nested'),{recursive:true});
+  fs.writeFileSync(path.join(root,'scripts/test-one.js'),'module.exports=true;');
+  fs.writeFileSync(path.join(root,'scripts/nested/test-two.mjs'),'export const passed=true;');
+  fs.writeFileSync(path.join(root,'scripts/run-validation-tests.js'),[
+   "const fs = require('fs');",
+   "const path = require('path');",
+   "const { spawnSync } = require('child_process');",
+   "function runValidationTests({ root, fail, pass }) {",
+   " const tests = JSON.parse(fs.readFileSync(path.join(__dirname, 'validation-test-manifest.json'), 'utf8'));",
+   " for (const test of tests) {",
+   "  const testPath = path.join(__dirname, test.script);",
+   "  const result = spawnSync(process.execPath, [testPath], { cwd: root, encoding: 'utf8' });",
+   " }",
+   "}"
+  ].join('\n'));
+  const files=['scripts/run-validation-tests.js','scripts/test-one.js','scripts/nested/test-two.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launches=result.launches.filter(site=>site.provenance==='validation-test-manifest');
+  assert.deepEqual(launches.map(site=>site.resolved).sort(),['scripts/nested/test-two.mjs','scripts/test-one.js']);
+  assert.deepEqual(result.resolvedLaunchEdges.filter(edge=>edge.from==='scripts/run-validation-tests.js').map(edge=>edge.to).sort(),
+   ['scripts/nested/test-two.mjs','scripts/test-one.js']);
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('keeps validation-manifest launch unresolved when the manifest source is not statically proven',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'unproven-validation-manifest-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{test:'node scripts/run-validation-tests.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/validation-test-manifest.json'),JSON.stringify([
+   {script:'test-one.js',failure:'one failed',success:'one passed'}
+  ]));
+  fs.writeFileSync(path.join(root,'scripts/test-one.js'),'module.exports=true;');
+  fs.writeFileSync(path.join(root,'scripts/run-validation-tests.js'),[
+   "const fs = require('fs');",
+   "const path = require('path');",
+   "const { spawnSync } = require('child_process');",
+   "function runValidationTests({ root, fail, pass }) {",
+   " const tests = JSON.parse(fs.readFileSync(process.env.TEST_MANIFEST, 'utf8'));",
+   " for (const test of tests) {",
+   "  const testPath = path.join(__dirname, test.script);",
+   "  spawnSync(process.execPath, [testPath], { cwd: root });",
+   " }",
+   "}"
+  ].join('\n'));
+  const files=['scripts/run-validation-tests.js','scripts/test-one.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.resolvedLaunchEdges.some(edge=>edge.to==='scripts/test-one.js'),false);
+  assert.equal(result.unresolvedReachable.length,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('classifies Playwright-managed Chromium executable paths as external process launches',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'playwright-browser-launch-'));
+ try{
+  fs.mkdirSync(path.join(root,'tests'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node tests/main.js'}}));
+  fs.writeFileSync(path.join(root,'tests/main.js'),[
+   "const { chromium } = require('@playwright/test');",
+   "const { spawn } = require('node:child_process');",
+   "const chromePath = chromium.executablePath();",
+   "spawn(chromePath, ['--headless']);"
+  ].join('\n'));
+  const files=['tests/main.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launch=result.launches.find(site=>site.kind==='child-process-launch');
+  assert.equal(launch.certainty,'external-command');
+  assert.equal(result.unresolvedReachable.length,0);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

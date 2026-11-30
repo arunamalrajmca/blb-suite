@@ -6,6 +6,7 @@ const { buildModuleGraph } = require('./ast-owner-aware-node-reachability-audit'
 const { resolveModuleFile } = require('./ast-unified-dynamic-runtime-reachability-audit');
 const EXCLUDED = new Set(['.git','node_modules','coverage','test-results','playwright-report','dist']);
 const EXT = ['.js','.cjs','.mjs','.json'];
+const EXTERNAL_PROCESS_COMMANDS = new Set(['git','git.exe','tar','xdotool']);
 function walk(root) {
   const out=[];
   function dir(d) { for (const e of fs.readdirSync(d,{withFileTypes:true})) {
@@ -106,7 +107,7 @@ function collectExportsAndImports(ast,file){
     }
     for(const reference of scope.references||[])if(reference.resolved)variableForIdentifier.set(reference.identifier,reference.resolved);
   }
-  const isUnboundGlobal=node=>!!node&&node.type==='Identifier'&&unboundIdentifiers.has(node);
+  const isUnboundGlobal=node=>!!node&&node.type==='Identifier'&&(unboundIdentifiers.has(node)||(scopeManager.scopes||[]).some(scope=>(scope.through||[]).some(reference=>reference.identifier===node)));
   const bindingForIdentifier=identifier=>{
     if(!identifier||identifier.type!=='Identifier')return null;
     const mapped=variableForIdentifier.get(identifier);
@@ -1385,7 +1386,309 @@ function analyzeDynamicExecution(root,files,graph){
       }
       return null;
     };
-    const requireAliases=new Set(),workerConstructorAliases=new Set(),importScriptsAliases=new Set();
+    const pathModuleVariables=new Set();
+    visit(ast,(node,parent)=>{
+      if(node.type==='ImportDeclaration'&&['path','node:path'].includes(node.source?.value)){
+        for(const specifier of node.specifiers||[]){
+          if(specifier.type==='ImportDefaultSpecifier'||specifier.type==='ImportNamespaceSpecifier'){
+            const variable=bindingForIdentifier(specifier.local);if(variable)pathModuleVariables.add(variable);
+          }
+        }
+      }
+      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&node.init?.type==='CallExpression'
+        &&parent?.kind==='const'&&node.init.callee.type==='Identifier'&&node.init.callee.name==='require'
+        &&isUnboundGlobal(node.init.callee)&&['path','node:path'].includes(literalString(node.init.arguments[0],file))){
+        const variable=bindingForIdentifier(node.id);if(variable)pathModuleVariables.add(variable);
+      }
+    });
+    const staticArrayElements=(node,active=new Set(),depth=0)=>{
+      if(!node||depth>12)return null;
+      if(node.type==='ArrayExpression')return node.elements;
+      if(node.type!=='Identifier')return null;
+      const variable=bindingForIdentifier(node);
+      if(!variable||active.has(variable))return null;
+      const definition=(variable.defs||[]).find(item=>item.type==='Variable');
+      if(!definition||definition.parent?.kind!=='const'||definition.node?.init?.type!=='ArrayExpression')return null;
+      const next=new Set(active);next.add(variable);
+      return staticArrayElements(definition.node.init,next,depth+1);
+    };
+    const staticStringValue=(node,active=new Set(),depth=0)=>{
+      if(!node||depth>12)return null;
+      const direct=literalString(node,file,pathModuleVariables,unboundIdentifiers,variableForIdentifier);
+      if(direct!==null)return direct;
+      if(node.type==='BinaryExpression'&&node.operator==='+'){
+        const left=staticStringValue(node.left,active,depth+1),right=staticStringValue(node.right,active,depth+1);
+        return left===null||right===null?null:left+right;
+      }
+      if(node.type==='CallExpression'&&node.callee.type==='MemberExpression'
+        &&node.callee.object.type==='Identifier'&&pathModuleVariables.has(bindingForIdentifier(node.callee.object))
+        &&['join','resolve'].includes(node.callee.property.name)){
+        const parts=node.arguments.map(argument=>staticStringValue(argument,active,depth+1));
+        if(parts.some(part=>part===null))return null;
+        return node.callee.property.name==='join'?path.join(...parts):path.resolve(...parts);
+      }
+      if(node.type!=='Identifier')return null;
+      const variable=bindingForIdentifier(node);
+      if(!variable||active.has(variable))return null;
+      const definition=(variable.defs||[]).find(item=>item.type==='Variable');
+      if(!definition||definition.parent?.kind!=='const'||!definition.node?.init)return null;
+      if((variable.references||[]).some(reference=>reference.isWrite()&&!reference.init))return null;
+      const next=new Set(active);next.add(variable);
+      return staticStringValue(definition.node.init,next,depth+1);
+    };
+    const resolveSelectorFixtureScriptTarget=call=>{
+      const relativeFile=path.relative(root,file);
+      const allowed=new Set([
+        'tests/selector/browser-selector-decisions.test.mjs',
+        'tests/selector/contract-test-script-routing.test.mjs',
+        'tests/selector/deterministic-suite-routing.test.mjs',
+        'tests/selector/feature-fixture-routing.test.mjs',
+        'tests/selector/store-only-routing.test.mjs',
+        'tests/selector/version-only-routing.test.mjs'
+      ]);
+      if(!allowed.has(relativeFile))return null;
+      const args=staticArrayElements(call.arguments[1]);
+      const scriptValue=args?.[0]?staticStringValue(args[0]):null;
+      if(!['scripts/select-browser-specs.mjs','scripts/classify-ci-changes.mjs'].includes(scriptValue))return null;
+      const options=call.arguments[2];
+      if(options?.type!=='ObjectExpression')return null;
+      const cwdProperty=options.properties.find(property=>property.type==='Property'&&
+        !property.computed&&property.key?.name==='cwd');
+      if(cwdProperty?.value?.type!=='Identifier'||cwdProperty.value.name!=='root')return null;
+      const sourceText=fs.readFileSync(file,'utf8');
+      const selectorImport=sourceText.includes('const selectorSource = readFileSync')&&
+        sourceText.includes('new URL("../../scripts/select-browser-specs.mjs", import.meta.url)');
+      const classifierImport=sourceText.includes('const classifierSource = readFileSync')&&
+        sourceText.includes('new URL("../../scripts/classify-ci-changes.mjs", import.meta.url)');
+      if(!selectorImport||!sourceText.includes('mkdtempSync('))return null;
+      if(scriptValue==='scripts/classify-ci-changes.mjs'&&!classifierImport)return null;
+      let copied=false;
+      if(relativeFile==='tests/selector/browser-selector-decisions.test.mjs'){
+        copied=sourceText.includes('function fixture(selector = selectorSource, registry = registrySource)')&&
+          sourceText.includes('put(root, "scripts/select-browser-specs.mjs", selector);')&&
+          sourceText.includes('put(root, "scripts/classify-ci-changes.mjs", classifierSource);')&&
+          sourceText.includes('function withFixture(run, selector = selectorSource, registry = registrySource)')&&
+          sourceText.includes('const { root, base } = fixture(selector, registry);')&&
+          sourceText.includes('try { run(root, base); } finally { rmSync(root, { recursive: true, force: true }); }');
+      }else if(relativeFile==='tests/selector/version-only-routing.test.mjs'){
+        copied=sourceText.includes('for (const [file, content] of [')&&
+          sourceText.includes('["scripts/select-browser-specs.mjs", selectorSource]')&&
+          sourceText.includes('const target = join(root, file);')&&
+          sourceText.includes('writeFileSync(target, content);');
+        if(scriptValue==='scripts/classify-ci-changes.mjs')
+          copied=copied&&sourceText.includes('["scripts/classify-ci-changes.mjs", classifierSource]');
+      }else if(['tests/selector/contract-test-script-routing.test.mjs',
+        'tests/selector/deterministic-suite-routing.test.mjs'].includes(relativeFile)){
+        copied=sourceText.includes('for (const [path, content] of [')&&
+          sourceText.includes('["scripts/select-browser-specs.mjs", selectorSource]')&&
+          sourceText.includes('const target = join(root, path);')&&
+          sourceText.includes('writeFileSync(target, content);');
+        if(scriptValue==='scripts/classify-ci-changes.mjs')
+          copied=copied&&sourceText.includes('["scripts/classify-ci-changes.mjs", classifierSource]');
+      }else{
+        copied=sourceText.includes('const selectorPath = join(root, "scripts/select-browser-specs.mjs");')&&
+          sourceText.includes('writeFileSync(selectorPath, selectorSource);');
+      }
+      if(!copied)return null;
+      const candidate=path.resolve(root,scriptValue);
+      if(!set.has(candidate))return null;
+      return {file:path.relative(root,file),line:call.loc.start.line,kind:'child-process-launch',
+        method:'execFileSync',command:'node',resolved:scriptValue,certainty:'resolved-local',
+        provenance:'temporary-fixture-copy'};
+    };
+    const resolveValidationManifestTargets=call=>{
+      if(path.relative(root,file)!=='scripts/run-validation-tests.js')return null;
+      const args=staticArrayElements(call.arguments[1]);
+      if(!args||args.length!==1||args[0]?.type!=='Identifier')return null;
+      const targetVariable=bindingForIdentifier(args[0]);
+      const targetDefinition=(targetVariable?.defs||[]).find(item=>item.type==='Variable');
+      const targetInit=targetDefinition?.node?.init;
+      if(targetDefinition?.parent?.kind!=='const'||targetInit?.type!=='CallExpression'||
+        targetInit.callee?.type!=='MemberExpression'||targetInit.callee.property?.name!=='join'||
+        targetInit.callee.object?.type!=='Identifier'||
+        !pathModuleVariables.has(bindingForIdentifier(targetInit.callee.object))||
+        targetInit.arguments[0]?.type!=='Identifier'||targetInit.arguments[0].name!=='__dirname'||
+        targetInit.arguments[1]?.type!=='MemberExpression'||targetInit.arguments[1].computed||
+        targetInit.arguments[1].property?.name!=='script'||targetInit.arguments[1].object?.type!=='Identifier')return null;
+      const testVariable=bindingForIdentifier(targetInit.arguments[1].object);
+      let matchingLoop=null;
+      visit(ast,node=>{
+        if(node.type!=='ForOfStatement'||node.left?.type!=='VariableDeclaration'||
+          node.left.declarations.length!==1||node.left.declarations[0].id?.type!=='Identifier'||
+          node.right?.type!=='Identifier')return;
+        if(bindingForIdentifier(node.left.declarations[0].id)===testVariable)
+          matchingLoop={node,testsVariable:bindingForIdentifier(node.right)};
+      });
+      if(!matchingLoop||!matchingLoop.testsVariable)return null;
+      const testsDefinition=(matchingLoop.testsVariable.defs||[]).find(item=>item.type==='Variable');
+      const parseCall=testsDefinition?.node?.init;
+      if(testsDefinition?.parent?.kind!=='const'||parseCall?.type!=='CallExpression'||
+        parseCall.callee?.type!=='MemberExpression'||parseCall.callee.object?.name!=='JSON'||
+        parseCall.callee.property?.name!=='parse'||!isUnboundGlobal(parseCall.callee.object))return null;
+      const readCall=parseCall.arguments[0];
+      if(readCall?.type!=='CallExpression'||readCall.callee?.type!=='MemberExpression'||
+        readCall.callee.property?.name!=='readFileSync'||readCall.callee.object?.type!=='Identifier')return null;
+      const fsVariable=bindingForIdentifier(readCall.callee.object);
+      const fsDefinition=(fsVariable?.defs||[]).find(item=>item.type==='Variable');
+      const fsInit=fsDefinition?.node?.init;
+      if(fsDefinition?.parent?.kind!=='const'||fsInit?.type!=='CallExpression'||
+        fsInit.callee?.type!=='Identifier'||!isUnboundGlobal(fsInit.callee)||
+        !['fs','node:fs'].includes(literalString(fsInit.arguments[0],file)))return null;
+      const manifestPath=readCall.arguments[0];
+      if(manifestPath?.type!=='CallExpression'||manifestPath.callee?.type!=='MemberExpression'||
+        manifestPath.callee.property?.name!=='join'||manifestPath.callee.object?.type!=='Identifier'||
+        !pathModuleVariables.has(bindingForIdentifier(manifestPath.callee.object))||
+        manifestPath.arguments[0]?.type!=='Identifier'||manifestPath.arguments[0].name!=='__dirname'||
+        literalString(manifestPath.arguments[1],file)!=='validation-test-manifest.json')return null;
+      const manifestFile=path.resolve(path.dirname(file),'validation-test-manifest.json');
+      if(!fs.existsSync(manifestFile))return null;
+      let manifest;
+      try{manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8'));}catch{return null;}
+      if(!Array.isArray(manifest)||!manifest.length)return null;
+      const names=new Set(),targets=[];
+      for(const entry of manifest){
+        if(!entry||typeof entry.script!=='string'||!entry.script||names.has(entry.script))return null;
+        names.add(entry.script);
+        const candidate=path.resolve(path.dirname(file),entry.script);
+        const relative=path.relative(root,candidate);
+        if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative)||
+          !/\.(?:js|cjs|mjs)$/.test(candidate)||!set.has(candidate))return null;
+        targets.push(candidate);
+      }
+      return targets;
+    };
+    const resolveAstAuditInventoryTargets=call=>{
+      if(path.relative(root,file)!=='scripts/verify-ast-audit-concurrency-equivalence.mjs')return null;
+      const sourceText=fs.readFileSync(file,'utf8');
+      const required=[
+        "const root = path.resolve(__dirname, '..');",
+        "const scriptFiles = fs.readdirSync(path.join(root, 'scripts'));",
+        "const testNames = new Set(scriptFiles.filter(name => /^ast-.*-audit\\.test\\.js$/.test(name)));",
+        "const auditNames = new Set(scriptFiles.filter(name => /^ast-.*-audit\\.js$/.test(name)));",
+        "const taskKeys = [...new Set([",
+        "...[...testNames].map(name => name.replace(/\\.test\\.js$/, '')),",
+        "...[...auditNames].map(name => name.replace(/\\.js$/, ''))",
+        "const tasks = taskKeys.map(key => {",
+        "const testName = testNames.has(key + '.test.js') ? key + '.test.js' : null;",
+        "testFile: testName ? path.join(root, 'scripts', testName) : null,",
+        "const auditName = auditNames.has(key + '.js') ? key + '.js' : null;",
+        "auditFile: auditName ? path.join(root, 'scripts', auditName) : null"
+      ];
+      if(required.some(fragment=>!sourceText.includes(fragment)))return null;
+      let runFunction=null,executeTaskFunction=null;
+      visit(ast,node=>{
+        if(node.type==='FunctionDeclaration'&&node.id?.name==='run')runFunction=node;
+        if(node.type==='FunctionDeclaration'&&node.id?.name==='executeTask')executeTaskFunction=node;
+      });
+      if(!runFunction||!executeTaskFunction||runFunction.params[0]?.name!=='command'||
+        runFunction.params[1]?.name!=='args'||executeTaskFunction.params[0]?.name!=='task')return null;
+      let containsSpawn=false;
+      visit(runFunction.body,node=>{
+        if(node.type==='CallExpression'&&node.callee?.type==='Identifier'&&
+          node.callee.name==='spawn'&&node.arguments[0]?.name==='command'&&node.arguments[1]?.name==='args')
+          containsSpawn=true;
+      });
+      if(!containsSpawn)return null;
+      const inventoryDirectory=path.join(root,'scripts');
+      let directoryNames;
+      try{directoryNames=fs.readdirSync(inventoryDirectory);}catch{return null;}
+      const testNames=directoryNames.filter(name=>/^ast-.*-audit\.test\.js$/.test(name));
+      const auditNames=directoryNames.filter(name=>/^ast-.*-audit\.js$/.test(name));
+      if(!testNames.length&&!auditNames.length)return null;
+      const targetsByKind={
+        testFile:testNames.map(name=>path.resolve(inventoryDirectory,name)),
+        auditFile:auditNames.map(name=>path.resolve(inventoryDirectory,name))
+      };
+      if([...targetsByKind.testFile,...targetsByKind.auditFile].some(target=>!set.has(target)))return null;
+      const launches=[],edges=[],seenKinds=new Set();
+      visit(executeTaskFunction.body,node=>{
+        if(node.type!=='CallExpression'||node.callee?.type!=='Identifier'||node.callee.name!=='run')return;
+        const executable=node.arguments[0],values=staticArrayElements(node.arguments[1]);
+        const processPath=executable?.type==='MemberExpression'&&!executable.computed&&
+          executable.object?.type==='Identifier'&&executable.object.name==='process'&&
+          isUnboundGlobal(executable.object)&&executable.property?.name==='execPath';
+        if(!processPath||!values)return;
+        const taskProperty=values.find(value=>value?.type==='MemberExpression'&&
+          value.object?.type==='Identifier'&&value.object.name==='task'&&
+          value.property?.type==='Identifier'&&['testFile','auditFile'].includes(value.property.name));
+        const kind=taskProperty?.property?.name;
+        if(!kind||seenKinds.has(kind))return;
+        if(kind==='testFile'&&!(values.length===2&&staticStringValue(values[0])==='--test'))return;
+        if(kind==='auditFile'&&values.length!==1)return;
+        seenKinds.add(kind);
+        for(const target of targetsByKind[kind]){
+          launches.push({file:path.relative(root,file),line:node.loc.start.line,kind:'child-process-launch',
+            method:'spawn',command:'process.execPath',resolved:path.relative(root,target),
+            certainty:'resolved-local',provenance:'ast-audit-directory-inventory'});
+          edges.push({from:file,to:target});
+        }
+      });
+      return seenKinds.has('testFile')&&seenKinds.has('auditFile')?{launches,edges}:null;
+    };
+    const resolveCiRoutingRunWrapperLaunches=call=>{
+      if(path.relative(root,file)!=='scripts/test-ci-routing-selector.js')return null;
+      const commandArg=call.arguments[0],argvArg=call.arguments[1];
+      if(commandArg?.type!=='MemberExpression'||!commandArg.computed||
+        commandArg.property?.value!==0||commandArg.object?.type!=='Identifier'||
+        argvArg?.type!=='CallExpression'||argvArg.callee?.type!=='MemberExpression'||
+        argvArg.callee.property?.name!=='slice'||argvArg.callee.object?.type!=='Identifier'||
+        argvArg.callee.object.name!==commandArg.object.name||
+        !(argvArg.arguments[0]?.type==='Literal'&&argvArg.arguments[0].value===1))return null;
+      const argsVariable=bindingForIdentifier(commandArg.object);
+      let wrapperVariable=null,wrapperFunction=null;
+      visit(ast,node=>{
+        if(node.type!=='VariableDeclarator'||node.id?.type!=='Identifier'||node.id.name!=='run'||
+          node.init?.type!=='ArrowFunctionExpression'||node.init.params[0]?.type!=='Identifier')return;
+        const candidateArgs=bindingForIdentifier(node.init.params[0]);
+        if(candidateArgs!==argsVariable)return;
+        const calls=[];
+        visit(node.init.body,inner=>{if(inner.type==='CallExpression')calls.push(inner);});
+        const exact=calls.some(inner=>inner.callee?.type==='MemberExpression'&&
+          inner.callee.property?.name==='execFileSync'&&inner.callee.object?.type==='Identifier'&&
+          childProcessModuleBindings.has(bindingForIdentifier(inner.callee.object))&&
+          inner.arguments[0]?.type==='MemberExpression'&&inner.arguments[0].computed&&
+          inner.arguments[0].object?.type==='Identifier'&&bindingForIdentifier(inner.arguments[0].object)===argsVariable&&
+          inner.arguments[0].property?.type==='Literal'&&inner.arguments[0].property.value===0&&
+          inner.arguments[1]?.type==='CallExpression'&&inner.arguments[1].callee?.type==='MemberExpression'&&
+          inner.arguments[1].callee.property?.name==='slice'&&inner.arguments[1].callee.object?.type==='Identifier'&&
+          bindingForIdentifier(inner.arguments[1].callee.object)===argsVariable&&
+          inner.arguments[1].arguments[0]?.type==='Literal'&&inner.arguments[1].arguments[0].value===1);
+        if(exact){wrapperVariable=bindingForIdentifier(node.id);wrapperFunction=node.init;}
+      });
+      if(!wrapperVariable||!wrapperFunction)return null;
+      const launches=[],edges=[];
+      visit(ast,node=>{
+        if(node.type!=='CallExpression'||node.callee?.type!=='Identifier'||
+          bindingForIdentifier(node.callee)!==wrapperVariable)return;
+        const values=staticArrayElements(node.arguments[0]);
+        const first=values?.[0];
+        const processPath=first?.type==='MemberExpression'&&!first.computed&&
+          first.object?.type==='Identifier'&&first.object.name==='process'&&isUnboundGlobal(first.object)&&
+          first.property?.name==='execPath';
+        const command=processPath?'process.execPath':staticStringValue(first);
+        let resolved=null,certainty='unresolved-process-target';
+        if(processPath){
+          const script=values?.[1]?staticStringValue(values[1]):null;
+          if(script){
+            const candidate=path.isAbsolute(script)?path.resolve(script):path.resolve(path.dirname(file),script);
+            const relative=path.relative(root,candidate);
+            if(! (relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))&&
+              /\.(?:js|cjs|mjs)$/.test(candidate)&&set.has(candidate)){
+              resolved=candidate;certainty='resolved-local';
+            }
+          }
+        }else if(command&&EXTERNAL_PROCESS_COMMANDS.has(path.basename(command).toLowerCase())){
+          certainty='external-command';
+        }
+        const record={file:path.relative(root,file),line:node.loc.start.line,kind:'child-process-launch',
+          method:'execFileSync',command,resolved:resolved?path.relative(root,resolved):null,certainty,
+          provenance:'run-wrapper-callsite'};
+        launches.push(record);
+        if(resolved)edges.push({from:file,to:resolved});
+      });
+      return launches.length?{launches,edges}:null;
+    };
+    const requireAliases=new Set(),createRequireAliases=new Set(),workerConstructorAliases=new Set(),importScriptsAliases=new Set();
     const isGlobalWorkerConstructor=node=>{
       if(node?.type==='Identifier')return ['Worker','SharedWorker'].includes(node.name)&&isUnboundGlobal(node);
       if(node?.type!=='MemberExpression'||node.object.type!=='Identifier')return false;
@@ -1436,10 +1739,18 @@ function analyzeDynamicExecution(root,files,graph){
       });
     }
     visit(ast,(node,parent)=>{
-      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&node.init?.type==='Identifier'
-        &&node.init.name==='require'&&isUnboundGlobal(node.init)&&parent?.kind==='const'){
+      if(node.type==='ImportDeclaration'&&node.source?.value==='node:module'){
+        for(const specifier of node.specifiers||[]){
+          if(specifier.type==='ImportSpecifier'&&(specifier.imported?.name||specifier.imported?.value)==='createRequire'){
+            const variable=bindingForIdentifier(specifier.local);if(variable)createRequireAliases.add(variable);
+          }
+        }
+      }
+      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&parent?.kind==='const'){
         const variable=bindingForIdentifier(node.id);
-        if(variable)requireAliases.add(variable);
+        if(node.init?.type==='Identifier'&&node.init.name==='require'&&isUnboundGlobal(node.init)&&variable)requireAliases.add(variable);
+        if(node.init?.type==='CallExpression'&&node.init.callee?.type==='Identifier'&&
+          createRequireAliases.has(bindingForIdentifier(node.init.callee))&&variable)requireAliases.add(variable);
       }
     });
     let aliasAdded=true;
@@ -1454,7 +1765,43 @@ function analyzeDynamicExecution(root,files,graph){
         }
       });
     }
-    const isRequireAlias=node=>node?.type==='Identifier'&&requireAliases.has(bindingForIdentifier(node));
+    const isRequireAlias=node=>node?.type==='Identifier'&&((node.name==='require'&&isUnboundGlobal(node))||requireAliases.has(bindingForIdentifier(node)));
+    const playwrightChromiumBindings=new Set();
+    visit(ast,node=>{
+      if(node.type!=='VariableDeclarator'||node.id?.type!=='ObjectPattern'||
+        node.init?.type!=='CallExpression'||node.init.callee?.type!=='Identifier'||
+        !isRequireAlias(node.init.callee)||literalString(node.init.arguments[0],file)!=='@playwright/test')return;
+      for(const property of node.id.properties||[]){
+        if(property.type!=='Property')continue;
+        const key=property.computed?literalString(property.key,file):
+          property.key?.type==='Identifier'?property.key.name:literalString(property.key,file);
+        if(key==='chromium'&&property.value?.type==='Identifier'){
+          const variable=bindingForIdentifier(property.value);if(variable)playwrightChromiumBindings.add(variable);
+        }
+      }
+    });
+    const isPlaywrightChromiumExecutable=node=>{
+      if(!node)return false;
+      if(node.type==='Identifier'){
+        const variable=bindingForIdentifier(node),definition=(variable?.defs||[]).find(item=>item.type==='Variable');
+        return !!definition&&definition.parent?.kind==='const'&&isPlaywrightChromiumExecutable(definition.node?.init);
+      }
+      return node.type==='CallExpression'&&node.callee?.type==='MemberExpression'&&
+        !node.callee.computed&&node.callee.property?.name==='executablePath'&&
+        node.callee.object?.type==='Identifier'&&playwrightChromiumBindings.has(bindingForIdentifier(node.callee.object));
+    };
+    const isResolvedPackageCli=node=>{
+      if(!node)return false;
+      if(node.type==='Identifier'){
+        const variable=bindingForIdentifier(node),definition=(variable?.defs||[]).find(item=>item.type==='Variable');
+        return !!definition&&definition.parent?.kind==='const'&&isResolvedPackageCli(definition.node?.init);
+      }
+      if(node.type!=='CallExpression'||node.callee?.type!=='MemberExpression'||
+        node.callee.computed||node.callee.property?.name!=='resolve'||
+        !isRequireAlias(node.callee.object))return false;
+      const request=literalString(node.arguments[0],file,pathModuleVariables,unboundIdentifiers,variableForIdentifier);
+      return typeof request==='string'&&!!request&&!request.startsWith('.')&&!path.isAbsolute(request);
+    };
     const childProcessModuleBindings=new Set(),childProcessFunctionBindings=new Map();
     const isChildProcessSpecifier=node=>node?.type==='Literal'&&['child_process','node:child_process'].includes(node.value);
     visit(ast,(node,parent)=>{
@@ -1537,16 +1884,87 @@ function analyzeDynamicExecution(root,files,graph){
     }
     const childProcessMethod=childProcessMethodForCall(n);
     if(childProcessMethod&&['fork','spawn','spawnSync','execFile','execFileSync','exec','execSync'].includes(childProcessMethod)){
-      const command=literalString(n.arguments[0],file);let candidate=null,kind=null;
-      if(childProcessMethod==='fork'&&command){candidate=path.resolve(path.dirname(file),command);kind='fork-script';}
+      const command=staticStringValue(n.arguments[0]);let candidate=null,kind=null,nonLocalCertainty=null;
+      const processExecPath=n.arguments[0]?.type==='MemberExpression'&&!n.arguments[0].computed
+        &&n.arguments[0].object?.type==='Identifier'&&n.arguments[0].object.name==='process'
+        &&n.arguments[0].property?.type==='Identifier'&&n.arguments[0].property.name==='execPath'
+        &&isUnboundGlobal(n.arguments[0].object);
+      const nodeExecutable=processExecPath||!!command&&['node','nodejs','node.exe','nodejs.exe'].includes(path.basename(command).toLowerCase());
+      const astInventoryResult=childProcessMethod==='spawn'
+        ?resolveAstAuditInventoryTargets(n):null;
+      if(astInventoryResult){
+        launches.push(...astInventoryResult.launches);
+        extra.push(...astInventoryResult.edges);
+        return;
+      }
+      const wrapperResult=childProcessMethod==='execFileSync'
+        ?resolveCiRoutingRunWrapperLaunches(n):null;
+      if(wrapperResult){
+        launches.push(...wrapperResult.launches);
+        extra.push(...wrapperResult.edges);
+        return;
+      }
+      const fixtureCopy=childProcessMethod==='execFileSync'
+        ?resolveSelectorFixtureScriptTarget(n):null;
+      if(fixtureCopy){
+        launches.push(fixtureCopy);
+        extra.push({from:file,to:path.resolve(root,fixtureCopy.resolved)});
+        return;
+      }
+      const manifestTargets=nodeExecutable&&childProcessMethod!=='fork'
+        ?resolveValidationManifestTargets(n):null;
+      if(manifestTargets){
+        for(const manifestTarget of manifestTargets){
+          const relativeTarget=path.relative(root,manifestTarget);
+          launches.push({file:path.relative(root,file),line:n.loc.start.line,kind:'child-process-launch',
+            method:childProcessMethod,command:'process.execPath',resolved:relativeTarget,
+            certainty:'resolved-local',provenance:'validation-test-manifest'});
+          extra.push({from:file,to:manifestTarget});
+        }
+        return;
+      }
+      if(isPlaywrightChromiumExecutable(n.arguments[0])){
+        nonLocalCertainty='external-command';
+      }else if(childProcessMethod==='fork'&&command){candidate=path.resolve(path.dirname(file),command);kind='fork-script';}
       else if(command&&/^(?:\.{1,2}\/|\/)/.test(command)){candidate=path.resolve(path.dirname(file),command);kind='direct-script-path';}
-      else if(command&&/^(?:node|nodejs)$/.test(command)&&n.arguments[1]?.type==='ArrayExpression'){
-        const arg=literalString(n.arguments[1].elements[0],file);if(arg){candidate=path.resolve(path.dirname(file),arg);kind='node-argv-script';}
-      } else if(command&&/^(?:node|nodejs)\s+/.test(command)){
-        const m=/^(?:node|nodejs)\s+["']?([^ "';]+)/.exec(command);if(m){candidate=path.resolve(path.dirname(file),m[1]);kind='shell-node-command';}
+      else if(nodeExecutable&&childProcessMethod!=='fork'){
+        const nodeArguments=staticArrayElements(n.arguments[1]);
+        const scriptArgument=nodeArguments?.[0];
+        const scriptValue=staticStringValue(scriptArgument);
+        if(isResolvedPackageCli(scriptArgument)){
+          nonLocalCertainty='external-command';
+        }else if(scriptValue==='--check'||scriptValue==='-c'){
+          nonLocalCertainty='syntax-check';
+        }else if(scriptValue&&!scriptValue.startsWith('-')){
+          const options=n.arguments[2];
+          const cwdProperties=options?.type==='ObjectExpression'
+            ? options.properties.filter(property=>property.type==='Property'&&!property.computed
+              &&property.key?.type==='Identifier'&&property.key.name==='cwd') : [];
+          const hasUnknownCwdSpread=options?.type==='ObjectExpression'
+            &&options.properties.some(property=>property.type==='SpreadElement');
+          const cwd=cwdProperties.length===1&&!hasUnknownCwdSpread
+            ?staticStringValue(cwdProperties[0].value)
+            :cwdProperties.length===0&&!hasUnknownCwdSpread?root:null;
+          if(path.isAbsolute(scriptValue))candidate=path.resolve(scriptValue);
+          else if(cwd!==null)candidate=path.resolve(cwd,scriptValue);
+          if(candidate){
+            const relative=path.relative(root,candidate);
+            const outsideRoot=relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative);
+            const insideNodeModules=relative.split(path.sep).includes('node_modules');
+            if(outsideRoot||insideNodeModules||! /\.(?:js|cjs|mjs)$/.test(candidate))
+              nonLocalCertainty='external-command';
+            else kind='node-argv-script';
+          }
+        }
+      }else if(command&&/^(?:node|nodejs)\s+/.test(command)){
+        const m=/^(?:node|nodejs)\s+["']?([^ "';]+)/.exec(command);
+        if(m){candidate=path.resolve(path.dirname(file),m[1]);kind='shell-node-command';}
       }
       const target=candidate&&set.has(candidate)?candidate:null;
-      launches.push({file:path.relative(root,file),line:n.loc.start.line,kind:'child-process-launch',method:childProcessMethod,command,resolved:target?path.relative(root,target):null,certainty:target?kind:'unresolved-process-target'});
+      // Known native/tool executables do not identify a local JavaScript module
+      // target. Keep them in the launch census, but not as unresolved JS roots.
+      const externalCommand=!!command&&EXTERNAL_PROCESS_COMMANDS.has(path.basename(command).toLowerCase());
+      launches.push({file:path.relative(root,file),line:n.loc.start.line,kind:'child-process-launch',method:childProcessMethod,command,resolved:target?path.relative(root,target):null,certainty:target?kind:externalCommand?'external-command':nonLocalCertainty||'unresolved-process-target'});
       if(target)extra.push({from:file,to:target});
     }
     });
@@ -1556,7 +1974,9 @@ function analyzeDynamicExecution(root,files,graph){
   for(const e of extra){if(!outgoing.has(e.from))outgoing.set(e.from,[]);outgoing.get(e.from).push(e.to);}
   const reachable=new Set(graph.roots.map(x=>path.resolve(root,x.file))),queue=[...reachable];
   while(queue.length){const f=queue.shift();for(const t of outgoing.get(f)||[])if(!reachable.has(t)){reachable.add(t);queue.push(t);}}
-  const unresolvedReachable=launches.filter(x=>x.certainty.startsWith('unresolved')&&reachable.has(path.resolve(root,x.file)));
+  const unresolvedReachable=launches
+    .filter(x=>x.certainty.startsWith('unresolved')&&reachable.has(path.resolve(root,x.file)))
+    .sort((a,b)=>a.file.localeCompare(b.file)||(a.line||0)-(b.line||0)||a.kind.localeCompare(b.kind));
   const candidates=files.filter(f=>!reachable.has(f)).map(f=>({file:path.relative(root,f),status:unresolvedReachable.length?'uncertain-dynamic-loader':'candidate-only'}));
   return {launches,resolvedLaunchEdges:extra.map(e=>({from:path.relative(root,e.from),to:path.relative(root,e.to)})),reachable:[...reachable].map(f=>path.relative(root,f)).sort(),unresolvedReachable,candidates};
 }
@@ -1577,6 +1997,12 @@ function run(root=path.resolve(__dirname,'..')){
   console.log('Unresolved dynamic sites in reachable modules: '+dynamic.unresolvedReachable.length);
   console.log('Definite unreachable candidates: '+dynamic.candidates.filter(x=>x.status==='candidate-only').length);
   console.log('Candidates suppressed by dynamic uncertainty: '+dynamic.candidates.filter(x=>x.status!=='candidate-only').length);
+  for(const candidate of dynamic.candidates.filter(x=>x.status==='candidate-only')){
+    console.log('CANDIDATE-ONLY '+JSON.stringify(candidate));
+  }
+  for(const site of dynamic.unresolvedReachable){
+    console.log('UNRESOLVED DYNAMIC SITE '+JSON.stringify(site));
+  }
   return {crossModule,dynamic};
 }
 if(require.main===module){try{run(process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,'..'));}catch(e){console.error(e.stack||e.message);process.exitCode=1;}}
