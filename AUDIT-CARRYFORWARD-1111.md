@@ -213,3 +213,45 @@ Scope: recognize only inline callback functions passed to Playwright `page.evalu
 - [x] Worker/worklet inventory: 13 importScripts sites in extension/background.js, all resolved-local. No Worker, SharedWorker, ServiceWorker registration, or Worklet module site is present in the production repository inventory.
 - [x] Generated-source uncertainty inventory is empty in the current repository scan. Blob/data-URL generated-source cases are covered by synthetic regression fixtures to guard against future additions.
 - [ ] Continue remaining runtime-generated source census reconciliation only if a new production generated-source site appears; retain the 47 test-harness VM/function-constructor observations as explicit boundaries rather than treating them as production dynamic execution.
+
+### Unified-runtime uncertainty reconciliation — current validated report
+
+Source: HARD-GATE repository AST audit run 46386406870, code head `3984a1caa7829e565a779c6839e26bfd3cf0cf35`. This is the validated report available for the current audit stage; later checklist-only commits do not change the code inventory.
+
+- [x] Reconcile the 22 files held back by `uncertain-dynamic-target` with their affected-root inventory: all 22 files are held back by the same set of 26 affected execution roots. They are audit tooling/tests plus `scripts/generate-kjv-gzip-assets.cjs`; none is a production extension file.
+- [x] Confirm the 47 unresolved dynamic-execution observations are separate from module-loader uncertainty: 46 are Node VM execution sites and one is a Function-constructor site. The observed sites originate in test harnesses under `scripts/test-*` and `tests/browser/*`; none is in a production extension file.
+- [x] Confirm the 13 production `importScripts` sites in `extension/background.js` resolve locally. The production inventory contains no Worker, SharedWorker, ServiceWorker registration, or Worklet module site.
+- [x] Confirm the current generated-source uncertainty inventory is empty; synthetic Blob/data-URL tests cover future boundary detection.
+- [ ] Trace the 26 affected roots to their individual VM/Function source expressions and exact source provenance. Distinguish direct static file reads, source slices, concatenated source, fixture-generated source, and truly opaque strings.
+- [ ] For each statically recovered source string, add a bounded source-to-execution edge only when the complete executed source and its owner are proven; preserve uncertainty for partial slices, dynamic concatenation, mutations, and unknown inputs.
+- [ ] Add paired positive/negative regressions for any new source-provenance rule, including dynamic source and shadowed/reassigned source values.
+- [ ] Recompute the held-back-file set after the focused unified-runtime tests and selected AST audit pass on the same code head. Do not claim any of the 22 files is unused or safe to delete.
+
+### Source-level triage notes
+
+The 22 held-back paths in the validated report are:
+
+`scripts/ast-computed-property-reachability-audit.js`,
+`scripts/ast-computed-property-reachability-audit.test.js`,
+`scripts/ast-cross-module-dynamic-reachability-audit.js`,
+`scripts/ast-cross-module-dynamic-reachability-audit.test.js`,
+`scripts/ast-executable-source-coverage-audit.js`,
+`scripts/ast-executable-source-coverage-audit.test.js`,
+`scripts/ast-manifest-resource-integrity-audit.js`,
+`scripts/ast-manifest-resource-integrity-audit.test.js`,
+`scripts/ast-owner-aware-node-reachability-audit.js`,
+`scripts/ast-owner-aware-node-reachability-audit.test.js`,
+`scripts/ast-repository-reachability-audit.js`,
+`scripts/ast-repository-reachability-audit.test.js`,
+`scripts/ast-runtime-flow-reachability-audit.js`,
+`scripts/ast-runtime-flow-reachability-audit.test.js`,
+`scripts/ast-runtime-metaprogramming-uncertainty-audit.js`,
+`scripts/ast-runtime-metaprogramming-uncertainty-audit.test.js`,
+`scripts/ast-symbol-reference-audit.js`,
+`scripts/ast-symbol-reference-audit.test.js`,
+`scripts/ast-unified-dynamic-runtime-reachability-audit.js`,
+`scripts/ast-unified-dynamic-runtime-reachability-audit.test.js`,
+`scripts/ci-checkpoint-fingerprints.test.mjs`,
+`scripts/generate-kjv-gzip-assets.cjs`.
+
+The report shows 0 files in the definite-unreachable inventory on this code head; the 22 are a separate uncertainty-held-back inventory. This is not a dead-code result. Continue by proving source ownership at the VM boundary rather than weakening the uncertainty classification.
