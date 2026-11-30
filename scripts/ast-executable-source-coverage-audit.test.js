@@ -1947,7 +1947,7 @@ test('does not flatten namespace re-exports into named string exports', () => {
       item.file === 'extension/namespace-hidden.js');
     assert.equal(entry.classification, 'unaccounted-for');
     assert.ok(result.dynamicSites.some(item =>
-      item.file === 'extension/shadowed-url-module.js' &&
+      item.file === 'extension/background.js' &&
       item.api === 'dynamic-import' &&
       item.certainty === 'dynamic-module-target'));
   } finally {
@@ -2020,7 +2020,7 @@ test('traces dynamic imports through static URL objects based on import.meta.url
     assert.equal(byFile.get('extension/shadowed-url-import.js').classification,
       'unaccounted-for');
     assert.ok(result.dynamicSites.some(item =>
-      item.file === 'extension/background.js' &&
+      item.file === 'extension/shadowed-url-module.js' &&
       item.api === 'dynamic-import' &&
       item.certainty === 'dynamic-module-target'));
   } finally {
