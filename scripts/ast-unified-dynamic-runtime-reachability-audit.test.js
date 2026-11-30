@@ -891,6 +891,37 @@ test('records generated inline-script and Blob-worker source as scoped uncertain
 });
 
 
+test('classifies data-URL and Blob-backed worker, worklet, and script sources as generated boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const script = document.createElement('script');",
+      "script.src = 'data:text/javascript,globalThis.dataScript = true';",
+      'document.head.appendChild(script);',
+      "new Worker('data:text/javascript,self.onmessage = () => {}');",
+      "audioContext.audioWorklet.addModule('data:text/javascript,registerProcessor("data", class {})');",
+      "audioContext.audioWorklet.addModule(URL.createObjectURL(new Blob(['registerProcessor("blob", class {})'], { type: 'text/javascript' })));"
+    ].join(' ')
+  });
+  for (const kind of ['generated-script-source', 'generated-worker-source', 'generated-worklet-source']) {
+    assert.ok(result.uncertainty.some(item =>
+      item.kind === kind && item.affectedRoots.includes('scripts/main.js')
+    ), JSON.stringify(result.uncertainty));
+  }
+  assert.ok(result.dynamicSites.some(item =>
+    item.kind === 'dom-script-src-injection' && item.certainty === 'unresolved-dom-script-injection'
+  ));
+  assert.ok(result.dynamicSites.some(item =>
+    item.kind === 'worker-constructor' && item.certainty === 'unresolved-worker-target'
+  ));
+  assert.ok(result.dynamicSites.filter(item =>
+    item.kind === 'worklet-module' && item.certainty === 'unresolved-worklet-module'
+  ).length >= 2);
+  assert.ok(result.uncertainty.filter(item =>
+    item.kind === 'generated-worklet-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length >= 2);
+});
+
 test('tracks message-driven worker script loading as scoped uncertainty', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
