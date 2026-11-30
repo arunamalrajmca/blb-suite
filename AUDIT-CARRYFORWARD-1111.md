@@ -149,3 +149,14 @@ The 47 unresolved dynamic-execution observations are a separate boundary invento
 - [x] Updated uncertainty observation total: **1,374** (585 unresolved computed-property, 262 require, 166 reflective enumeration, 159 static import, 148 prototype/descriptor mutation, 47 dynamic-execution boundaries, 7 unresolved external callback owners).
 - [ ] Continue with the six remaining computed-property call/construct sites; do not assume that their property values or callback targets are known merely because they are finite in nearby code.
 
+
+
+### Next bounded index-provenance stage — global helper callsites
+
+The remaining `pending[index]` and `resolvers[index]` callsites have exact local call evidence: their assigned `window.__resolveStudyStop` and `window.__resolveRedirectPermission` helpers are called with literal indices 0 and 1. This stage adds a generic but tightly bounded rule: accept only one unshadowed `window.<name> = function` assignment, direct call-only references after that assignment, and finite primitive arguments at every observed callsite. Any extra property read/write, duplicate assignment, pre-assignment call, or unknown argument keeps the parameter unresolved.
+
+- [x] Add the bounded helper-parameter value propagation to the unified-runtime analyzer.
+- [x] Add positive regression for a uniquely assigned global-window helper called with literal indices 0 and 1.
+- [x] Add negative regression proving one unknown caller invalidates the finite argument set.
+- [ ] Run focused unified-runtime tests and selected AST audits on the latest PR head.
+- [ ] Only after validation, use the rule to reassess the two repository callsites; it must not be used for `page.evaluate` callback parameters or serialized `executeScript` arguments unless separate provenance is proven.
