@@ -214,7 +214,7 @@ test('retains uncertainty for dynamic workflow node test arguments', () => {
       '  - name: Dynamic test selection',
       '    run: |',
       '      node --test "$TEST_PATH"'
-    ].join('\\n'));
+    ].join('\n'));
     write('scripts/unrelated.js', 'module.exports = true;');
     const graph = buildModuleGraph(root);
     assert.ok(graph.unresolvedEntrypoints.some(item =>
