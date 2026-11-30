@@ -3947,6 +3947,61 @@ test('propagates finite args into chrome.scripting.executeScript callbacks', () 
   ), false);
 });
 
+test('propagates fixture-object cleanup keys through extensionWorker.evaluate into nested executeScript', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const cases = [',
+      "  { cleanupKey: '__firstCleanup' },",
+      "  { cleanupKey: '__secondCleanup' }",
+      '];',
+      'async function exercise(extensionWorker) {',
+      '  for (const fixture of cases) {',
+      '    await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '      await chrome.scripting.executeScript({',
+      '        func: key => globalThis[key](),',
+      '        args: [cleanupKey]',
+      '      });',
+      '    }, { cleanupKey: fixture.cleanupKey });',
+      '  }',
+      '}'
+    ].join('\\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['__firstCleanup', '__secondCleanup'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['__firstCleanup', '__secondCleanup']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'globalThis[key]'
+  ), false);
+});
+
+test('keeps nested executeScript cleanup keys uncertain when fixture properties are dynamic', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const cases = [{ cleanupKey: dynamicCleanupKey }];',
+      'async function exercise(extensionWorker) {',
+      '  for (const fixture of cases) {',
+      '    await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '      await chrome.scripting.executeScript({ func: key => globalThis[key](), args: [cleanupKey] });',
+      '    }, { cleanupKey: fixture.cleanupKey });',
+      '  }',
+      '}'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    site.expression === '__firstCleanup'
+  ), false);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'globalThis[key]'
+  ), true);
+});
+
 test('keeps browser callback computed keys uncertain when callback arguments are dynamic', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
