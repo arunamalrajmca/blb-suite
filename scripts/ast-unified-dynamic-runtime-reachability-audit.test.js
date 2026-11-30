@@ -3822,7 +3822,7 @@ test('keeps callbacks returned through opaque custom-thenable factories unresolv
 });
 
 
-test('resolves computed property keys from immutable const loops over literal finite keys', () => {
+test('resolves computed property keys from const loops over direct literal finite keys', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
@@ -3842,7 +3842,7 @@ test('resolves computed property keys from immutable const loops over literal fi
   ), false);
 });
 
-test('keeps computed property keys uncertain for mutable loop bindings', () => {
+test('keeps computed property keys uncertain for mutable let loop bindings', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
