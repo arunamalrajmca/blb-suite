@@ -201,6 +201,31 @@ test('builds transitive Node module reachability from package, workflow and Play
   }
 });
 
+test('retains uncertainty for dynamic workflow node test arguments', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dynamic-workflow-test-root-'));
+  const write = (name, value) => {
+    const file = path.join(root, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, value);
+  };
+  try {
+    write('.github/workflows/ci.yml', [
+      'steps:',
+      '  - name: Dynamic test selection',
+      '    run: |',
+      '      node --test "$TEST_PATH"'
+    ].join('\\n'));
+    write('scripts/unrelated.js', 'module.exports = true;');
+    const graph = buildModuleGraph(root);
+    assert.ok(graph.unresolvedEntrypoints.some(item =>
+      item.kind === 'unresolved-workflow-test-entrypoint' &&
+      item.reason.includes('workflow-node-test-dynamic-argument')
+    ));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('includes composite-action and workflow shell-wrapper Node roots in module reachability', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'action-shell-roots-'));
   const write = (name, value) => {
