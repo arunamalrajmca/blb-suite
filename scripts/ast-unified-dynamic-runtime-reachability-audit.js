@@ -3087,8 +3087,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             node.right.arguments[0].callee.type === 'Identifier' &&
             node.right.arguments[0].callee.name === 'Blob' &&
             !bindings.get(node.right.arguments[0].callee);
-          if (generatedBlobUrl) addSite(file, node, 'generated-script-source', null, null,
-            'unresolved-generated-source', [], null);
+          const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
+          if (generatedBlobUrl || generatedDataUrl) addSite(file, node, 'generated-script-source',
+            generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
+            generatedDataUrl ? staticPrefix(node.right, constants, bindings) : null);
         }
         if (property === 'text' || property === 'textContent') {
           const source = staticValue(node.right, constants, 0, bindings);
@@ -3154,8 +3156,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             sourceNode.arguments[0].callee.type === 'Identifier' &&
             sourceNode.arguments[0].callee.name === 'Blob' &&
             !bindings.get(sourceNode.arguments[0].callee);
-          if (generatedBlobUrl) addSite(file, node, 'generated-worker-source', null, null,
-            'unresolved-generated-source', [], null);
+          const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
+          if (generatedBlobUrl || generatedDataUrl) addSite(file, node, 'generated-worker-source',
+            generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
+            generatedDataUrl ? staticPrefix(sourceNode, constants, bindings) : null);
         }
       }
       if (node.type === 'CallExpression') {
@@ -3234,6 +3238,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
             target ? 'resolved-local' : (serviceWorkerRegister
               ? 'unresolved-service-worker-target' : 'unresolved-worklet-module'),
             [], staticPrefix(sourceNode, constants, bindings));
+          const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
+            sourceNode.callee?.type === 'MemberExpression' &&
+            sourceNode.callee.object?.type === 'Identifier' &&
+            sourceNode.callee.object.name === 'URL' && !bindings.get(sourceNode.callee.object) &&
+            sourceNode.callee.property?.name === 'createObjectURL' &&
+            sourceNode.arguments[0]?.type === 'NewExpression' &&
+            sourceNode.arguments[0].callee?.type === 'Identifier' &&
+            sourceNode.arguments[0].callee.name === 'Blob' &&
+            !bindings.get(sourceNode.arguments[0].callee);
+          const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
+          if (generatedBlobUrl || generatedDataUrl) {
+            const generatedKind = workletModule ? 'generated-worklet-source' : 'generated-service-worker-source';
+            addSite(file, node, generatedKind, generatedDataUrl ? spec : null, null,
+              'unresolved-generated-source', [], generatedDataUrl
+                ? staticPrefix(sourceNode, constants, bindings) : null);
+          }
         }
         if (method === 'executeScript' && object === 'chrome.scripting') {
           let foundFiles = [];
