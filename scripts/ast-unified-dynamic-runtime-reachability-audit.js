@@ -2267,6 +2267,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             }
           }
         }
+        if (!knownNativePromiseOwner) {
         const objectOwners = listenerObjectParameterOwners.get(file + '::' + callbackKey);
         const namedObjectOwner = listenerObjectOwners.get(file + '::' + callbackKey);
         const resolvedObjectOwners = objectOwners || (namedObjectOwner
@@ -2297,6 +2298,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             unresolvedCallbackOwner = true;
             knownExternalCallback = false;
           }
+        }
         }
       } else if (callback?.type === 'MemberExpression' && callback.object.type === 'Identifier') {
         const property = callback.computed
