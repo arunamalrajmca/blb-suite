@@ -321,3 +321,13 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 - [x] Add negative coverage for shadowed URL/Blob globals, aliased URL.createObjectURL / Blob values, and reassigned Blob URL values passed to ServiceWorker registration.
 - [ ] Validate the focused unified-runtime audit test and selected repository AST audits on the current PR head; distinguish analyzer classification of a generated input from whether a browser accepts that URL for ServiceWorker registration.
 - [ ] Reconcile actual production ServiceWorker registrations and their complete URL provenance separately from test fixtures. Do not treat unsupported runtime URL schemes as proof that the attempted source is unreachable.
+
+
+### Worker URL constructor provenance and module-entrypoint boundary
+
+- [x] Confirm the existing message-driven worker test already covers `importScripts(event.data)`; retain it as a scoped unresolved loader boundary rather than duplicating it.
+- [x] Confirm the positive module Worker case uses `new URL('./module-worker.js', import.meta.url)` with `{ type: 'module' }` and resolves the worker entrypoint independently of its nested loader behavior.
+- [x] Identify and correct a provenance gap: `staticLoaderSpecifier` previously treated any identifier named `URL` as the native URL constructor, even when that identifier was lexically shadowed.
+- [ ] Add paired regression coverage for shadowed URL constructors at Worker, ServiceWorker, and Worklet entrypoints; all three must remain unresolved and must not create local executable-file edges.
+- [ ] Run the unified dynamic-runtime audit tests and selected repository AST audit on the same PR head.
+- [ ] Continue with module Worker option forms and message-driven importScripts alias/mutation cases; preserve uncertainty for dynamic message payloads and opaque URL bases.
