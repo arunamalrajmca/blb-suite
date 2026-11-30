@@ -752,6 +752,32 @@ test('resolves Worker and SharedWorker entrypoints, including constructor aliase
   assert.ok(edge(result, 'importScripts', 'scripts/module-worker.js', 'scripts/worker-dependency.js'));
 });
 
+test('does not resolve Worker, ServiceWorker, or Worklet URL entrypoints through a shadowed URL constructor', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function install(URL) {',
+      "  new Worker(new URL('./shadowed-worker.js', import.meta.url), { type: 'module' });",
+      "  navigator.serviceWorker.register(new URL('./shadowed-service-worker.js', import.meta.url));",
+      "  audioContext.audioWorklet.addModule(new URL('./shadowed-worklet.js', import.meta.url));",
+      '}'
+    ].join('\\n'),
+    'scripts/shadowed-worker.js': 'self.onmessage = () => {};',
+    'scripts/shadowed-service-worker.js': 'self.addEventListener("fetch", () => {});',
+    'scripts/shadowed-worklet.js': 'registerProcessor("shadowed", class {});'
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/shadowed-worker.js'), false);
+  assert.equal(edge(result, 'service-worker-register', 'scripts/main.js', 'scripts/shadowed-service-worker.js'), false);
+  assert.equal(edge(result, 'worklet-module', 'scripts/main.js', 'scripts/shadowed-worklet.js'), false);
+  for (const kind of ['worker-constructor', 'service-worker-register', 'worklet-module']) {
+    assert.ok(result.uncertainty.some(item =>
+      item.kind === kind && item.file === 'scripts/main.js' &&
+      item.certainty.startsWith('unresolved-')
+    ), JSON.stringify(result.uncertainty));
+  }
+});
+
 test('resolves ServiceWorker registration and Worklet module loaders', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
