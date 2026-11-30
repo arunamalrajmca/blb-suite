@@ -3861,3 +3861,45 @@ test('keeps computed property keys uncertain for mutable let loop bindings', () 
     site.expression === 'console[level]'
   ), true);
 });
+
+
+test('propagates finite literal arguments into a uniquely assigned global-window helper', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'window.__resolve = index => callbacks[index]();',
+      'window.__resolve(0);',
+      'window.__resolve(1);'
+    ].join('\\n')
+  });
+  const resolved = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  );
+  assert.deepEqual(resolved.map(site => site.expression).sort(), ['0', '1']);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), false);
+});
+
+test('keeps global-window helper computed keys uncertain when any caller supplies an unknown argument', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const callbacks = [() => {}, () => {}];',
+      'window.__resolve = index => callbacks[index]();',
+      'window.__resolve(0);',
+      'window.__resolve(dynamicIndex);'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    ['0', '1'].includes(site.expression)
+  ), false);
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'callbacks[index]'
+  ), true);
+});
