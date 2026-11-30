@@ -138,3 +138,14 @@ The 47 unresolved dynamic-execution observations are a separate boundary invento
 
 - [x] The rerun exposed a second fixture-only issue: the two generated source strings used a literal backslash-n separator, so the fixture did not contain separate JavaScript statements. Both were corrected to use actual newline separators; the analyzer implementation remains unchanged by this repair.
 - [ ] Re-run the focused unified-runtime tests and selected AST audits after the fixture newline correction.
+
+
+### Finite-key follow-up — validated on consolidated PR head
+
+- [x] Fix the fixture newline construction and the test's public result-field reference; the earlier failures were test-fixture/assertion issues, not analyzer regressions.
+- [x] Both new unified-runtime regressions passed: finite const literal-loop keys resolve, while mutable let loop keys remain unresolved.
+- [x] Selected repository AST audit suite passed on PR head `a3bf67dbf3aadbd7208795bc0e6c9ec0520e12e9` (HARD-GATE run `46378308267`); all selected audit groups completed and checkpointed.
+- [x] The unified-runtime report's unresolved computed-property observations decreased from **602 to 585**. The unresolved computed-property call/construct inventory decreased from **7 to 6**; `console[level]` is no longer unresolved.
+- [x] Updated uncertainty observation total: **1,374** (585 unresolved computed-property, 262 require, 166 reflective enumeration, 159 static import, 148 prototype/descriptor mutation, 47 dynamic-execution boundaries, 7 unresolved external callback owners).
+- [ ] Continue with the six remaining computed-property call/construct sites; do not assume that their property values or callback targets are known merely because they are finite in nearby code.
+
