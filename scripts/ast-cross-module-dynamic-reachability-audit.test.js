@@ -2762,3 +2762,23 @@ test('resolves ESM process.execPath and classifies createRequire package CLIs as
   assert.equal(result.unresolvedReachable.length,0);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+
+test('classifies Playwright-managed Chromium executable paths as external process launches',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'playwright-browser-launch-'));
+ try{
+  fs.mkdirSync(path.join(root,'tests'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node tests/main.js'}}));
+  fs.writeFileSync(path.join(root,'tests/main.js'),[
+   "const { chromium } = require('@playwright/test');",
+   "const { spawn } = require('node:child_process');",
+   "const chromePath = chromium.executablePath();",
+   "spawn(chromePath, ['--headless']);"
+  ].join('\\n'));
+  const files=['tests/main.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launch=result.launches.find(site=>site.kind==='child-process-launch');
+  assert.equal(launch.certainty,'external-command');
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
