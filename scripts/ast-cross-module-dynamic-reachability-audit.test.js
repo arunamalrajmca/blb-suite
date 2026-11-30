@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {literalString,analyzeCrossModule,analyzeDynamicExecution}=require('./ast-cross-module-dynamic-reachability-audit');
+const {literalString,analyzeCrossModule,analyzeDynamicExecution,run}=require('./ast-cross-module-dynamic-reachability-audit');
 const {buildModuleGraph}=require('./ast-owner-aware-node-reachability-audit');
 test('maps ES module import aliases to the exported local owner',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cross-module-'));
@@ -200,7 +200,16 @@ test('unknown dynamic loader reachable from an entrypoint suppresses orphan clai
  try{fs.mkdirSync(path.join(root,'scripts/plugins'),{recursive:true});fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
  fs.writeFileSync(path.join(root,'scripts/main.js'),"require('./plugins/' + process.env.PLUGIN);");fs.writeFileSync(path.join(root,'scripts/plugins/one.js'),'module.exports=1;');
  const files=['scripts/main.js','scripts/plugins/one.js'].map(x=>path.join(root,x)),g=buildModuleGraph(root),r=analyzeDynamicExecution(root,files,g);
- assert.equal(r.unresolvedReachable.length,1);assert.equal(r.candidates[0].status,'uncertain-dynamic-loader');}
+ assert.equal(r.unresolvedReachable.length,1);assert.equal(r.candidates[0].status,'uncertain-dynamic-loader');
+ assert.deepEqual(
+  {file:r.unresolvedReachable[0].file,line:r.unresolvedReachable[0].line,kind:r.unresolvedReachable[0].kind,certainty:r.unresolvedReachable[0].certainty},
+  {file:'scripts/main.js',line:1,kind:'module-loader',certainty:'unresolved-dynamic-or-external'});
+ const originalLog=console.log,output=[];
+ try { console.log=(...args)=>output.push(args.join(' ')); run(root); }
+ finally { console.log=originalLog; }
+ const inventory=output.filter(line=>line.startsWith('UNRESOLVED DYNAMIC SITE '));
+ assert.equal(inventory.length,1);
+ assert.deepEqual(JSON.parse(inventory[0].slice('UNRESOLVED DYNAMIC SITE '.length)),r.unresolvedReachable[0]);}
  finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
