@@ -1768,19 +1768,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // is not promoted to a local file edge by this narrow alias recognition.
     const importScriptsAliasBindings = new Set();
     if (!hasLocalImportScriptsBinding) {
-      visit(ast, node => {
-        if (node.type !== 'VariableDeclarator' || node.parent || node.id?.type !== 'Identifier' ||
+      visit(ast, (node, parent) => {
+        if (node.type !== 'VariableDeclarator' || parent?.type !== 'VariableDeclaration' ||
+            parent.kind !== 'const' || node.id?.type !== 'Identifier' ||
             node.init?.type !== 'Identifier' || node.init.name !== 'importScripts' ||
             bindings.get(node.init)) return;
-        const declaration = node;
-        // Find the owning declaration so mutable let/var aliases are not trusted.
-        let isConst = false;
-        visit(ast, candidate => {
-          if (candidate.type === 'VariableDeclaration' &&
-              candidate.declarations.includes(declaration) && candidate.kind === 'const') isConst = true;
-        });
         const aliasBinding = bindings.get(node.id);
-        if (isConst && aliasBinding) importScriptsAliasBindings.add(aliasBinding);
+        if (aliasBinding) importScriptsAliasBindings.add(aliasBinding);
       });
     }
     // Identify lexical aliases of the CommonJS loader and createRequire factory.
