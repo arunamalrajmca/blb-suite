@@ -372,7 +372,7 @@ test('follows literal and immutable string-alias dynamic imports while retaining
   } finally { f.cleanup(); }
 });
 
-test('traces dynamic imports from directly exported and imported string constants while retaining re-export uncertainty', () => {
+test('traces dynamic imports from directly exported and imported string constants through named re-exports', () => {
   const f = fixture();
   try {
     f.write('extension/manifest.json', JSON.stringify({
@@ -405,8 +405,8 @@ test('traces dynamic imports from directly exported and imported string constant
       assert.ok(byFile.get('extension/' + name).roots.some(root => root.kind === 'static-dynamic-import'), name);
     }
     assert.equal(byFile.get('extension/cross-module-reexport.js').classification, 'unaccounted-for');
-    assert.ok(result.dynamicSites.some(item => item.file === 'extension/background.js' &&
-      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target' && item.target === null),
+    assert.ok(!result.dynamicSites.some(item => item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target'),
     JSON.stringify(result.dynamicSites));
   } finally {
     f.cleanup();
@@ -1822,6 +1822,164 @@ test('does not treat shadowed global-object importScripts paths as extension loa
     const result = discover(f.root);
     const entry = result.entries.find(item => item.file === 'extension/not-a-root.js');
     assert.equal(entry.classification, 'unaccounted-for');
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('traces dynamic imports through named re-export barrels and export-star chains while retaining cycles and ambiguity', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/specifiers.js', [
+      "export const directSpecifier = './reexport-direct.js';",
+      "export const starSpecifier = './reexport-star.js';",
+      "export const cycleSpecifier = './reexport-cycle.js';",
+      "export const conflictSpecifier = './reexport-conflict-a.js';"
+    ].join('\n'));
+    f.write('extension/named-barrel.js', [
+      "export { directSpecifier as relayedSpecifier } from './specifiers.js';"
+    ].join('\n'));
+    f.write('extension/star-barrel.js', [
+      "export * from './named-barrel.js';",
+      "export { starSpecifier } from './specifiers.js';"
+    ].join('\n'));
+    f.write('extension/cycle-a.js', [
+      "export { cycleSpecifier } from './specifiers.js';",
+      "export * from './cycle-b.js';"
+    ].join('\n'));
+    f.write('extension/cycle-b.js', [
+      "export * from './cycle-a.js';"
+    ].join('\n'));
+    f.write('extension/conflict-source-a.js', [
+      "export const conflictSpecifier = './reexport-conflict-a.js';"
+    ].join('\n'));
+    f.write('extension/conflict-source-b.js', [
+      "export const conflictSpecifier = './reexport-conflict-b.js';"
+    ].join('\n'));
+    f.write('extension/conflict-barrel.js', [
+      "export * from './conflict-source-a.js';",
+      "export * from './conflict-source-b.js';"
+    ].join('\n'));
+    f.write('extension/background.js', [
+      "import { relayedSpecifier } from './named-barrel.js';",
+      "import { starSpecifier } from './star-barrel.js';",
+      "import { cycleSpecifier } from './cycle-a.js';",
+      "import { conflictSpecifier } from './conflict-barrel.js';",
+      "import(relayedSpecifier);",
+      "import(starSpecifier);",
+      "import(cycleSpecifier);",
+      "import(conflictSpecifier);"
+    ].join('\n'));
+    for (const name of ['reexport-direct.js', 'reexport-star.js',
+      'reexport-cycle.js', 'reexport-conflict-a.js', 'reexport-conflict-b.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['reexport-direct.js', 'reexport-star.js', 'reexport-cycle.js']) {
+      assert.equal(byFile.get('extension/' + name).classification,
+        'statically-rooted-or-imported', name);
+    }
+    for (const name of ['reexport-conflict-a.js', 'reexport-conflict-b.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for', name);
+    }
+    assert.ok(result.dynamicSites.some(item => item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' && item.certainty === 'dynamic-module-target'));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('traces dynamic imports through static object-literal config properties and computed literal keys', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "import(({ worker: './config-property.js' }).worker);",
+      "import(({ ['computed-worker']: './computed-config-property.js' })['computed-worker']);"
+    ].join('\n'));
+    f.write('extension/config-property.js', 'self.loaded = true;');
+    f.write('extension/computed-config-property.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['config-property.js', 'computed-config-property.js']) {
+      assert.equal(byFile.get('extension/' + name).classification,
+        'statically-rooted-or-imported', name);
+    }
+    assert.equal(result.dynamicSites.filter(item => item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import').length, 0);
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('does not flatten namespace re-exports into named string exports', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/namespace-source.js',
+      "export const hiddenSpecifier = './namespace-hidden.js';");
+    f.write('extension/namespace-barrel.js',
+      "export * as hiddenNamespace from './namespace-source.js';");
+    f.write('extension/background.js', [
+      "import { hiddenSpecifier } from './namespace-barrel.js';",
+      'import(hiddenSpecifier);'
+    ].join('\n'));
+    f.write('extension/namespace-hidden.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item =>
+      item.file === 'extension/namespace-hidden.js');
+    assert.equal(entry.classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item =>
+      item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' &&
+      item.certainty === 'dynamic-module-target'));
+  } finally {
+    f.cleanup();
+  }
+});
+
+
+test('retains uncertainty when object literal spreads or unknown computed keys can override a property', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "import(({ worker: './spread-override.js', ...dynamicConfig }).worker);",
+      "import(({ worker: './computed-override.js', [runtimeKey]: './maybe-override.js' }).worker);"
+    ].join('\n'));
+    for (const name of ['spread-override.js', 'computed-override.js', 'maybe-override.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['spread-override.js', 'computed-override.js', 'maybe-override.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for', name);
+    }
+    assert.equal(result.dynamicSites.filter(item =>
+      item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' &&
+      item.certainty === 'dynamic-module-target').length, 2);
   } finally {
     f.cleanup();
   }

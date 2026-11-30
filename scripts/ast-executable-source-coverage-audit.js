@@ -223,15 +223,26 @@ function discover(root) {
     }
   }
 
-  // Resolve only direct, immutable string exports from statically imported
-  // modules. Re-export barrels and ambiguous bindings stay unresolved until a
-  // separate module-identity pass can prove their full provenance.
+  // Resolve immutable string exports through bounded local import/re-export
+  // graphs. A fixed point handles barrels and cycles; conflicting or unresolved
+  // exports remain absent rather than being guessed.
   const moduleExportedStrings = new Map();
+  const moduleExportDescriptors = new Map();
   for (const [moduleFile, moduleAst] of parsed) {
     const topLevelCounts = new Map();
     const topLevelStrings = new Map();
-    const exportBindings = new Map();
+    const descriptors = [];
+    const importedBindings = new Map();
     for (const statement of moduleAst.body) {
+      if (statement.type === 'ImportDeclaration') {
+        const request = literal(statement.source);
+        for (const specifier of statement.specifiers || []) {
+          if (specifier.type === 'ImportNamespaceSpecifier') continue;
+          const importedName = specifier.type === 'ImportDefaultSpecifier'
+            ? 'default' : specifier.imported?.name ?? specifier.imported?.value;
+          importedBindings.set(specifier.local.name, { request, importedName });
+        }
+      }
       const declaration = statement.type === 'ExportNamedDeclaration'
         ? statement.declaration : statement;
       if (declaration?.type === 'VariableDeclaration') {
@@ -245,27 +256,79 @@ function discover(root) {
           }
         }
       }
-      if (statement.type !== 'ExportNamedDeclaration') continue;
-      if (statement.declaration?.type === 'VariableDeclaration') {
-        for (const item of statement.declaration.declarations) {
-          if (item.id?.type === 'Identifier') exportBindings.set(item.id.name, item.id.name);
+      if (statement.type === 'ExportNamedDeclaration') {
+        if (statement.declaration?.type === 'VariableDeclaration') {
+          for (const item of statement.declaration.declarations) {
+            if (item.id?.type === 'Identifier') {
+              descriptors.push({ exportedName: item.id.name, localName: item.id.name });
+            }
+          }
         }
-      }
-      if (!statement.source) {
         for (const specifier of statement.specifiers || []) {
-          const localName = specifier.local?.name ?? specifier.local?.value;
           const exportedName = specifier.exported?.name ?? specifier.exported?.value;
-          if (localName && exportedName) exportBindings.set(exportedName, localName);
+          const localName = specifier.local?.name ?? specifier.local?.value;
+          if (!exportedName || !localName) continue;
+          descriptors.push(statement.source
+            ? { exportedName, request: literal(statement.source), importedName: localName }
+            : { exportedName, localName });
         }
+      } else if (statement.type === 'ExportAllDeclaration') {
+        descriptors.push({ exportAll: true, request: literal(statement.source),
+          exportedName: statement.exported?.name ?? statement.exported?.value ?? null });
       }
     }
-    const values = new Map();
-    for (const [exportedName, localName] of exportBindings) {
-      if (topLevelCounts.get(localName) === 1 && topLevelStrings.has(localName)) {
-        values.set(exportedName, topLevelStrings.get(localName));
+    moduleExportDescriptors.set(moduleFile, { topLevelCounts, topLevelStrings, importedBindings, descriptors });
+    moduleExportedStrings.set(moduleFile, new Map());
+  }
+  const resolveModuleRequest = (moduleFile, request) =>
+    typeof request === 'string' ? localPath(extension, path.dirname(moduleFile), request) : null;
+  for (let pass = 0; pass <= parsed.size; pass += 1) {
+    let changed = false;
+    for (const [moduleFile, info] of moduleExportDescriptors) {
+      const candidates = new Map();
+      const addCandidate = (name, value) => {
+        if (!candidates.has(name)) candidates.set(name, new Set());
+        candidates.get(name).add(value);
+      };
+      for (const descriptor of info.descriptors) {
+        if (descriptor.exportAll) {
+          // Namespace re-exports expose one namespace binding, not each member.
+          // Namespace-object member provenance is not modeled here.
+          if (descriptor.exportedName !== null) continue;
+          const target = resolveModuleRequest(moduleFile, descriptor.request);
+          const exports = target ? moduleExportedStrings.get(target) : null;
+          if (!exports) continue;
+          for (const [name, value] of exports) {
+            if (name !== 'default') addCandidate(name, value);
+          }
+          continue;
+        }
+        let value;
+        if (descriptor.request !== undefined) {
+          const target = resolveModuleRequest(moduleFile, descriptor.request);
+          value = target ? moduleExportedStrings.get(target)?.get(descriptor.importedName) : undefined;
+        } else if (info.topLevelCounts.get(descriptor.localName) === 1 &&
+            info.topLevelStrings.has(descriptor.localName)) {
+          value = info.topLevelStrings.get(descriptor.localName);
+        } else {
+          const imported = info.importedBindings.get(descriptor.localName);
+          const target = imported ? resolveModuleRequest(moduleFile, imported.request) : null;
+          value = target ? moduleExportedStrings.get(target)?.get(imported.importedName) : undefined;
+        }
+        if (typeof value === 'string') addCandidate(descriptor.exportedName, value);
+      }
+      const resolved = new Map();
+      for (const [name, values] of candidates) {
+        if (values.size === 1) resolved.set(name, values.values().next().value);
+      }
+      const current = moduleExportedStrings.get(moduleFile);
+      if (resolved.size !== current.size ||
+          [...resolved].some(([name, value]) => current.get(name) !== value)) {
+        moduleExportedStrings.set(moduleFile, resolved);
+        changed = true;
       }
     }
-    moduleExportedStrings.set(moduleFile, values);
+    if (!changed) break;
   }
 
   const queue = [...roots.keys()];
@@ -994,6 +1057,9 @@ function discover(root) {
     };
     const dynamicImportSpecifierValue = (node, depth = 0) => {
       if (!node || depth > 8) return null;
+      if (node.type === 'ParenthesizedExpression' || node.type === 'ChainExpression') {
+        return dynamicImportSpecifierValue(node.expression, depth + 1);
+      }
       const direct = literal(node);
       if (direct !== null) return direct;
       if (node.type === 'Identifier') {
@@ -1021,6 +1087,31 @@ function discover(root) {
         const consequent = dynamicImportSpecifierValue(node.consequent, depth + 1);
         const alternate = dynamicImportSpecifierValue(node.alternate, depth + 1);
         return consequent !== null && consequent === alternate ? consequent : null;
+      }
+      if (node.type === 'MemberExpression') {
+        let receiver = node.object;
+        while (receiver?.type === 'ParenthesizedExpression' || receiver?.type === 'ChainExpression') {
+          receiver = receiver.expression;
+        }
+        if (receiver?.type !== 'ObjectExpression') return null;
+        // Any spread, accessor, method, or unknown computed key can change the
+        // effective property value. Keep this object member unresolved.
+        if (receiver.properties.some(entry => entry.type !== 'Property' ||
+            entry.kind !== 'init' || entry.method ||
+            entry.computed && dynamicImportSpecifierValue(entry.key, depth + 1) === null)) return null;
+        const key = node.computed
+          ? dynamicImportSpecifierValue(node.property, depth + 1)
+          : node.property?.type === 'Identifier' ? node.property.name : null;
+        if (key === null) return null;
+        const matches = receiver.properties.filter(entry => {
+          if (entry.type !== 'Property' || entry.kind !== 'init' || entry.method) return false;
+          const propertyKey = entry.computed
+            ? dynamicImportSpecifierValue(entry.key, depth + 1)
+            : entry.key?.type === 'Identifier' ? entry.key.name : literal(entry.key);
+          return propertyKey === key;
+        });
+        if (matches.length !== 1) return null;
+        return dynamicImportSpecifierValue(matches[0].value, depth + 1);
       }
       return null;
     };
