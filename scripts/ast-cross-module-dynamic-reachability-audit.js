@@ -1497,6 +1497,78 @@ function analyzeDynamicExecution(root,files,graph){
       }
       return targets;
     };
+    const resolveAstAuditInventoryTargets=call=>{
+      if(path.relative(root,file)!=='scripts/verify-ast-audit-concurrency-equivalence.mjs')return null;
+      const sourceText=fs.readFileSync(file,'utf8');
+      const required=[
+        "const root = path.resolve(__dirname, '..');",
+        "const scriptFiles = fs.readdirSync(path.join(root, 'scripts'));",
+        "const testNames = new Set(scriptFiles.filter(name => /^ast-.*-audit\\.test\\.js$/.test(name)));",
+        "const auditNames = new Set(scriptFiles.filter(name => /^ast-.*-audit\\.js$/.test(name)));",
+        "const taskKeys = [...new Set([",
+        "...[...testNames].map(name => name.replace(/\\.test\\.js$/, '')),",
+        "...[...auditNames].map(name => name.replace(/\\.js$/, ''))",
+        "const tasks = taskKeys.map(key => {",
+        "testName: testNames.has(key + '.test.js') ? key + '.test.js' : null,",
+        "testFile: testName ? path.join(root, 'scripts', testName) : null,",
+        "auditName: auditNames.has(key + '.js') ? key + '.js' : null,",
+        "auditFile: auditName ? path.join(root, 'scripts', auditName) : null"
+      ];
+      if(required.some(fragment=>!sourceText.includes(fragment)))return null;
+      if(call.arguments[0]?.type!=='Identifier'||call.arguments[1]?.type!=='Identifier')return null;
+      const commandVariable=bindingForIdentifier(call.arguments[0]),argsVariable=bindingForIdentifier(call.arguments[1]);
+      let runVariable=null;
+      visit(ast,node=>{
+        if(node.type!=='FunctionDeclaration'||node.id?.name!=='run'||
+          node.params[0]?.type!=='Identifier'||node.params[1]?.type!=='Identifier')return;
+        if(bindingForIdentifier(node.params[0])!==commandVariable||bindingForIdentifier(node.params[1])!==argsVariable)return;
+        let exactSpawn=false;
+        visit(node.body,inner=>{
+          if(inner.type==='CallExpression'&&childProcessMethodForCall(inner)==='spawn'&&
+            inner.arguments[0]?.type==='Identifier'&&bindingForIdentifier(inner.arguments[0])===commandVariable&&
+            inner.arguments[1]?.type==='Identifier'&&bindingForIdentifier(inner.arguments[1])===argsVariable)exactSpawn=true;
+        });
+        if(exactSpawn)runVariable=bindingForIdentifier(node.id);
+      });
+      if(!runVariable)return null;
+      const inventoryDirectory=path.join(root,'scripts');
+      let directoryNames;
+      try{directoryNames=fs.readdirSync(inventoryDirectory);}catch{return null;}
+      const testNames=directoryNames.filter(name=>/^ast-.*-audit\\.test\\.js$/.test(name));
+      const auditNames=directoryNames.filter(name=>/^ast-.*-audit\\.js$/.test(name));
+      if(!testNames.length&&!auditNames.length)return null;
+      const targetsByKind={
+        testFile:testNames.map(name=>path.resolve(inventoryDirectory,name)),
+        auditFile:auditNames.map(name=>path.resolve(inventoryDirectory,name))
+      };
+      if([...targetsByKind.testFile,...targetsByKind.auditFile].some(target=>!set.has(target)))return null;
+      const launches=[],edges=[],seenKinds=new Set();
+      visit(ast,node=>{
+        if(node.type!=='CallExpression'||node.callee?.type!=='Identifier'||
+          bindingForIdentifier(node.callee)!==runVariable)return;
+        const executable=node.arguments[0],values=staticArrayElements(node.arguments[1]);
+        const processPath=executable?.type==='MemberExpression'&&!executable.computed&&
+          executable.object?.type==='Identifier'&&executable.object.name==='process'&&
+          isUnboundGlobal(executable.object)&&executable.property?.name==='execPath';
+        if(!processPath||!values)return;
+        const taskProperty=values.find(value=>value?.type==='MemberExpression'&&
+          value.object?.type==='Identifier'&&value.property?.type==='Identifier'&&
+          ['testFile','auditFile'].includes(value.property.name));
+        const kind=taskProperty?.property?.name;
+        if(!kind||seenKinds.has(kind))return;
+        if(kind==='testFile'&&!(values.length===2&&staticStringValue(values[0])==='--test'))return;
+        if(kind==='auditFile'&&!(values.length===1))return;
+        seenKinds.add(kind);
+        for(const target of targetsByKind[kind]){
+          const relativeTarget=path.relative(root,target);
+          launches.push({file:path.relative(root,file),line:node.loc.start.line,kind:'child-process-launch',
+            method:'spawn',command:'process.execPath',resolved:relativeTarget,
+            certainty:'resolved-local',provenance:'ast-audit-directory-inventory'});
+          edges.push({from:file,to:target});
+        }
+      });
+      return seenKinds.has('testFile')&&seenKinds.has('auditFile')?{launches,edges}:null;
+    };
     const resolveCiRoutingRunWrapperLaunches=call=>{
       if(path.relative(root,file)!=='scripts/test-ci-routing-selector.js')return null;
       const commandArg=call.arguments[0],argvArg=call.arguments[1];
@@ -1762,6 +1834,13 @@ function analyzeDynamicExecution(root,files,graph){
         &&n.arguments[0].property?.type==='Identifier'&&n.arguments[0].property.name==='execPath'
         &&isUnboundGlobal(n.arguments[0].object);
       const nodeExecutable=processExecPath||!!command&&['node','nodejs','node.exe','nodejs.exe'].includes(path.basename(command).toLowerCase());
+      const astInventoryResult=childProcessMethod==='spawn'
+        ?resolveAstAuditInventoryTargets(n):null;
+      if(astInventoryResult){
+        launches.push(...astInventoryResult.launches);
+        extra.push(...astInventoryResult.edges);
+        return;
+      }
       const wrapperResult=childProcessMethod==='execFileSync'
         ?resolveCiRoutingRunWrapperLaunches(n):null;
       if(wrapperResult){
