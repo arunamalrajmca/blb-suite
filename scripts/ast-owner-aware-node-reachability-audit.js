@@ -1337,7 +1337,7 @@ function buildModuleGraph(root) {
   const candidates = fileList.filter(file => !reachable.has(file)).map(file => ({
     file: relative(root, file),
     confidence: 'candidate-only',
-    reason: dynamic.length || entrypoints.unresolvedEntrypoints.length
+    reason: dynamic.length || entrypoints.unresolvedEntrypoints.some(item => item.kind === 'unresolved-workflow-test-entrypoint')
       ? 'No static path from a discovered entrypoint; unresolved dynamic module loading or workflow entrypoint arguments may reach this candidate.'
       : 'No path from package scripts, workflow node commands, Playwright configuration, or discovered Playwright tests.'
   }));
