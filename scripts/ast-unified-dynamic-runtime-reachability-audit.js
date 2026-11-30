@@ -506,10 +506,30 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
 
   const resolveInjected = spec => resolveFile(path.join(root, 'extension', 'manifest.json'), spec, fileSet);
-  const bindingByFile = new Map(), constantsByFile = new Map(), functionArraySummaries = [];
+  const bindingByFile = new Map(), constantsByFile = new Map(), sourceFileBindingsByFile = new Map(), functionArraySummaries = [];
   for (const [file, ast] of asts) {
     bindingByFile.set(file, bindingMap(ast));
-    const constants = new Map(), bindings = bindingByFile.get(file);
+    const constants = new Map(), bindings = bindingByFile.get(file), moduleBindings = new Map();
+    constants.set('__globalName:__dirname', path.dirname(file));
+    constants.set('__globalName:__filename', file);
+    // Immutable literal CommonJS module bindings provide receiver identity.
+    visit(ast, (node, parent) => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          node.init?.type === 'CallExpression' && node.init.callee.type === 'Identifier' &&
+          node.init.callee.name === 'require' && !bindings.get(node.init.callee) &&
+          node.init.arguments[0]?.type === 'Literal' && typeof node.init.arguments[0].value === 'string' &&
+          node.init.arguments[0].value && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
+        const key = bindings.get(node.id);
+        if (key) moduleBindings.set(key, node.init.arguments[0].value);
+      }
+      if (node.type === 'ImportDeclaration' && typeof node.source.value === 'string') {
+        for (const specifier of node.specifiers || []) {
+          if (specifier.type !== 'ImportNamespaceSpecifier') continue;
+          const key = bindings.get(specifier.local);
+          if (key) moduleBindings.set(key, node.source.value);
+        }
+      }
+    });
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
         const value = staticValue(node.init, constants, 0, bindings), key = bindings.get(node.id);
@@ -554,6 +574,43 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const value = staticValue(node.init, constants, 0, bindings), key = bindings.get(node.id);
       if (value !== undefined && key) constants.set(key, value);
     });
+    const sourceFileBindings = new Map();
+    visit(ast, (node, parent) => {
+      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
+          parent?.type !== 'VariableDeclaration' || parent.kind !== 'const' || !node.init) return;
+      const key = bindings.get(node.id);
+      if (!key) return;
+      if (node.init.type === 'Identifier') {
+        const alias = bindings.get(node.init);
+        if (alias && sourceFileBindings.has(alias)) sourceFileBindings.set(key, sourceFileBindings.get(alias));
+        return;
+      }
+      if (node.init.type !== 'CallExpression' || node.init.callee.type !== 'MemberExpression' ||
+          node.init.callee.computed || node.init.callee.property.name !== 'readFileSync' ||
+          node.init.callee.object.type !== 'Identifier') return;
+      const moduleKey = bindings.get(node.init.callee.object);
+      const moduleName = moduleKey && moduleBindings.get(moduleKey);
+      if (!['fs', 'node:fs'].includes(moduleName)) return;
+      const pathArg = node.init.arguments[0];
+      let spec = staticValue(pathArg, constants, 0, bindings);
+      if (typeof spec !== 'string' && pathArg?.type === 'CallExpression' &&
+          pathArg.callee.type === 'MemberExpression' && !pathArg.callee.computed &&
+          pathArg.callee.object.type === 'Identifier' &&
+          ['join', 'resolve'].includes(pathArg.callee.property.name)) {
+        const pathKey = bindings.get(pathArg.callee.object);
+        const pathModule = pathKey && moduleBindings.get(pathKey);
+        if (['path', 'node:path'].includes(pathModule)) {
+          const parts = pathArg.arguments.map(arg => staticValue(arg, constants, 0, bindings));
+          if (parts.every(part => typeof part === 'string')) {
+            spec = pathArg.callee.property.name === 'join' ? path.join(...parts) : path.resolve(...parts);
+          }
+        }
+      }
+      if (typeof spec !== 'string') return;
+      const target = resolveFile(file, spec, fileSet);
+      if (target) sourceFileBindings.set(key, target);
+    });
+    sourceFileBindingsByFile.set(file, sourceFileBindings);
     constantsByFile.set(file, constants);
   }
 
@@ -2607,11 +2664,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const boundary = directEval ? 'direct-eval' : evalAlias ? 'aliased-eval' : indirectEval ? 'indirect-eval' :
             functionConstructor ? 'function-constructor' : vmExecution ? 'node-vm' :
             moduleCompile ? 'node-module-compile' : wasmExecution ? 'wasm-module-execution' : 'string-timer';
+          const sourceArg = vmExecution ? node.arguments[0] : null;
+          const sourceBinding = sourceArg?.type === 'Identifier' ? bindings.get(sourceArg) : null;
+          const sourceFile = sourceBinding && sourceFileBindingsByFile.get(file)?.get(sourceBinding);
+          const sourceScope = sourceFile ? path.relative(path.dirname(file), sourceFile) : null;
+          if (sourceFile) {
+            // The complete VM source is an immutable readFileSync result from
+            // one exact repository file. Connect it as an execution edge and
+            // scope residual uncertainty to that source, not the whole repo.
+            addEdge(file, sourceFile, 'node-vm-source', file, node.loc.start.line, rel(root, sourceFile));
+          }
           uncertainty.push({
             file: rel(root, file), line: node.loc.start.line, kind,
             certainty: 'unresolved-dynamic-execution',
             expression: sourceText.slice(node.start, node.end).slice(0, 240),
-            executionBoundary: boundary, affectedRoots: []
+            executionBoundary: boundary, scopePath: sourceScope, affectedRoots: []
           });
         }
       }
