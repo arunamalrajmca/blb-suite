@@ -1595,7 +1595,7 @@ function analyzeDynamicExecution(root,files,graph){
         &&isUnboundGlobal(n.arguments[0].object);
       const nodeExecutable=processExecPath||!!command&&['node','nodejs','node.exe','nodejs.exe'].includes(path.basename(command).toLowerCase());
       if(childProcessMethod==='fork'&&command){candidate=path.resolve(path.dirname(file),command);kind='fork-script';}
-      else if(command&&/^(?:.{1,2}\/|\/)/.test(command)){candidate=path.resolve(path.dirname(file),command);kind='direct-script-path';}
+      else if(command&&/^(?:\.{1,2}\/|\/)/.test(command)){candidate=path.resolve(path.dirname(file),command);kind='direct-script-path';}
       else if(nodeExecutable){
         const nodeArguments=staticArrayElements(n.arguments[1]);
         const scriptArgument=nodeArguments?.[0];
