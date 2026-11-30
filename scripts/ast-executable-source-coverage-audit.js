@@ -1146,7 +1146,7 @@ function discover(root) {
         ['chrome.runtime.getURL', 'browser.runtime.getURL'].includes(expressionPath(base.callee)) &&
         !declarationCounts.has(base.callee.object?.object?.name) &&
         literal(base.arguments[0]) === '';
-      if (request === null || !(request.startsWith('//') || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(request) || request.includes('\\\\'))) ||
+      if (request === null || !(request.startsWith('//') || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(request) || request.includes('\\'))) ||
           !(importMetaUrl || runtimeUrlBase)) return null;
       return { request, baseDirectory: importMetaUrl ? path.dirname(file) : extension };
     };
