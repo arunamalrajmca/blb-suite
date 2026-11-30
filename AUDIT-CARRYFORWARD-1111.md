@@ -313,3 +313,11 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 - [x] Add paired negative coverage for Blob URL values reassigned through an opaque helper before Worker and Worklet loading.
 - [ ] Run the unified-runtime test file and selected repository AST audit on the same current PR head; do not infer that unresolved Worker/Worklet inputs are harmless or unused.
 - [ ] Continue the source-owner census for module workers, service-worker registration, and worklet loading separately. Static relative URLs, data URLs, Blob URLs, and opaque computed inputs require distinct provenance evidence.
+
+
+### ServiceWorker generated-source provenance follow-up
+
+- [x] Add positive boundary coverage for `navigator.serviceWorker.register(dataUrl)` and the directly bounded native `URL.createObjectURL(new Blob(...))` form. Both remain unresolved generated-source observations and create no local executable-file edge.
+- [x] Add negative coverage for shadowed URL/Blob globals, aliased URL.createObjectURL / Blob values, and reassigned Blob URL values passed to ServiceWorker registration.
+- [ ] Validate the focused unified-runtime audit test and selected repository AST audits on the current PR head; distinguish analyzer classification of a generated input from whether a browser accepts that URL for ServiceWorker registration.
+- [ ] Reconcile actual production ServiceWorker registrations and their complete URL provenance separately from test fixtures. Do not treat unsupported runtime URL schemes as proof that the attempted source is unreachable.
