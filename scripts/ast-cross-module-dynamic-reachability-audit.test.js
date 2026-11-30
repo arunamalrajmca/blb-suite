@@ -2774,7 +2774,7 @@ test('classifies Playwright-managed Chromium executable paths as external proces
    "const { spawn } = require('node:child_process');",
    "const chromePath = chromium.executablePath();",
    "spawn(chromePath, ['--headless']);"
-  ].join('\\n'));
+  ].join('\n'));
   const files=['tests/main.js'].map(name=>path.join(root,name));
   const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
   const launch=result.launches.find(site=>site.kind==='child-process-launch');
