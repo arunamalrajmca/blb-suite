@@ -231,7 +231,7 @@ function staticMemberPath(node, constants, bindings) {
   return parts.join('.');
 }
 function staticLoaderSpecifier(node, constants, bindings) {
-  if (node?.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'URL') {
+  if (node?.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'URL' && !bindings.get(node.callee)) {
     const base = node.arguments[1];
     const isImportMetaUrl = base?.type === 'MemberExpression' &&
       base.object?.type === 'MetaProperty' && base.object.meta?.name === 'import' &&
