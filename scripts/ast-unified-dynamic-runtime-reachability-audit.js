@@ -3655,6 +3655,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
     file: site.file, line: site.line, kind: site.kind, expression: site.expression,
     scopePath: site.scopePath || null, affectedRoots: site.affectedRoots
   }));
+  const dynamicExecutionBoundaries = uncertainty.filter(site =>
+    ['unresolved-dynamic-execution', 'string-timer-execution'].includes(site.kind)
+  );
+  const executionBoundaryCounts = new Map();
+  for (const site of dynamicExecutionBoundaries) {
+    const boundary = site.executionBoundary || '[unclassified]';
+    executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
+  }
+  const generatedSourceKinds = new Set([
+    'generated-script-source', 'generated-worker-source', 'generated-worklet-source',
+    'generated-service-worker-source', 'dom-script-inline-source',
+    'document-write-script-injection'
+  ]);
+  const generatedSourceBoundaries = uncertainty.filter(site => generatedSourceKinds.has(site.kind)).map(site => ({
+    file: site.file, line: site.line, kind: site.kind, expression: site.expression || null,
+    affectedRoots: site.affectedRoots
+  }));
+  const workerWorkletSiteKinds = new Set([
+    'worker-constructor', 'service-worker-register', 'worklet-module', 'importScripts',
+    'generated-worker-source', 'generated-worklet-source', 'generated-service-worker-source'
+  ]);
+  const workerWorkletSites = sites.filter(site => workerWorkletSiteKinds.has(site.kind)).map(site => ({
+    file: site.file, line: site.line, kind: site.kind, expression: site.expression || null,
+    certainty: site.certainty || null, affectedRoots: site.affectedRoots || []
+  }));
   const uncertaintySummary = {
     byKind: Object.fromEntries([...uncertaintyByKind].sort((a, b) => b[1] - a[1])),
     byAffectedRoot: Object.fromEntries([...uncertaintyByRoot].sort((a, b) => a[0].localeCompare(b[0])).map(([rootName, kinds]) => [rootName, Object.fromEntries(kinds)])),
@@ -3662,6 +3687,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     computedPropertyCallSites,
     unresolvedExternalCallbackSites,
     unresolvedLoaderSites,
+    executionBoundaryCounts: Object.fromEntries([...executionBoundaryCounts].sort((a, b) => b[1] - a[1])),
+    dynamicExecutionBoundaries: dynamicExecutionBoundaries.map(site => ({
+      file: site.file, line: site.line, executionBoundary: site.executionBoundary || null,
+      expression: site.expression, affectedRoots: site.affectedRoots
+    })),
+    generatedSourceBoundaries,
+    workerWorkletSites,
     topComputedPropertyKeys,
     topFiles: topUncertaintyFiles
   };
@@ -3700,6 +3732,10 @@ function run(root) {
   console.log('Unresolved computed-property use roles: ' + JSON.stringify(result.uncertaintySummary.computedPropertyRoles));
   console.log('Unresolved computed-property call/construct sites: ' + JSON.stringify(result.uncertaintySummary.computedPropertyCallSites));
   console.log('Unresolved external callback owners (first 40 of ' + result.uncertaintySummary.unresolvedExternalCallbackSites.total + '): ' + JSON.stringify(result.uncertaintySummary.unresolvedExternalCallbackSites.samples));
+  console.log('Dynamic execution boundaries by kind: ' + JSON.stringify(result.uncertaintySummary.executionBoundaryCounts));
+  console.log('Dynamic execution boundary inventory: ' + JSON.stringify(result.uncertaintySummary.dynamicExecutionBoundaries));
+  console.log('Generated-source boundary inventory: ' + JSON.stringify(result.uncertaintySummary.generatedSourceBoundaries));
+  console.log('Worker/worklet loader inventory: ' + JSON.stringify(result.uncertaintySummary.workerWorkletSites));
   console.log('Unresolved loader sites with affected roots: ' + JSON.stringify(result.uncertaintySummary.unresolvedLoaderSites));
   console.log('Most common unresolved computed-property expressions: ' + JSON.stringify(result.uncertaintySummary.topComputedPropertyKeys));
   console.log('Top uncertainty source files: ' + JSON.stringify(result.uncertaintySummary.topFiles));
