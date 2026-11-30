@@ -270,3 +270,19 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 - [x] Keep all seven observations unresolved. This is a supported conservative disposition, not an analyzer omission; do not globally resolve callback arguments for arbitrary `.then`, `.catch`, or thenable methods.
 - [x] Confirm the selected repository AST audit job passed on this head (HARD-GATE run `46391018650`, repository AST audit job `141753278600`); References & Double-click, browser concurrency equivalence, and latest-main ancestry also passed. Selector-skipped regression/package stages remain skipped.
 - [ ] Next audit: worker/worklet/service-worker, Blob/data-URL, import-map/module-map, script insertion, and generated-source boundaries. Start from the exact unresolved dynamic-execution observations, group by source-construction and execution API, and add only bounded source-owner rules with paired opaque/mutation negatives.
+
+
+### Generated-source and execution-boundary census — reviewed against selected audit output
+
+- [x] Refresh the exact dynamic-execution boundary summary from selected AST audit head `44a983eeb5a72d6fdb42b7caaa7185a0ad51bcee`: **47 observations**, comprising **46 Node VM execution sites** and **1 Function-constructor site**.
+- [x] Inspect the emitted site inventory. The 47 observations are confined to test/script harnesses (including `scripts/test-*` and `tests/browser/*`); no production extension file is listed as a direct eval/Function/Node-VM boundary in this report.
+- [x] Confirm the analyzer's existing worker/worklet tests cover direct and aliased Worker/SharedWorker, service-worker registration, audio/CSS worklet module loading, and paired unresolved dynamic URL / shadowed-global cases.
+- [x] Confirm existing generated-source regressions preserve scoped uncertainty for inline script source, Blob-backed workers, data URLs, Blob-backed worklets, and message-driven `importScripts(event.data)`; no generated source is promoted to a static file edge without complete source evidence.
+- [x] Keep the 47 VM/Function observations as their own dynamic-execution boundary inventory. Do not count them as unresolved module imports or assert that all source fragments are recoverable.
+- [ ] Continue source-by-source provenance only where a VM input can be fully reconstructed from exact immutable fragments or a proven static file read. For extracted function slices, dynamic string assembly, or incomplete harness inputs, retain uncertainty.
+- [ ] Refresh the worker/worklet/service-worker registration inventory separately from these 47 VM execution observations; the two reports describe different execution mechanisms and must not be merged into one count.
+
+### Consolidated-head uncertainty delta
+
+- [x] Selected unified-runtime report on head `44a983eeb5a72d6fdb42b7caaa7185a0ad51bcee`: **1,370 total uncertainty observations** — 581 unresolved computed properties, 262 `require`, 166 reflective property enumeration, 159 static import, 148 prototype/descriptor mutation, 47 dynamic-execution boundaries, and 7 unresolved external callback owners.
+- [x] These are analyzer-specific observations, not unique sites across the repository; keep the cross-module process census and owner-aware module census separate.
