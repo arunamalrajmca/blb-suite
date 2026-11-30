@@ -65,6 +65,13 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [ ] Runtime-generated module maps, import maps, and environment-selected module targets: classify evidence without promoting unresolved targets to roots.
 - [ ] Reconcile dynamic-import uncertainty with worker, blob/data URL, script-loader, and cross-module census reports without double-counting or claiming dead code.
 
+## CI browser-suite routing correction (2026-11-30)
+
+- Root cause: the root-level `AUDIT-CARRYFORWARD-1107.md` checklist was not included in the non-runtime documentation path policy. The selector conservatively treated it as an unknown runtime path, which set `full_browser_suite=true` and launched the complete References & Double-click matrix plus unrelated feature groups.
+- Fix: classify only the explicit root filename pattern `AUDIT-CARRYFORWARD-<number>.md` as non-runtime; do not exempt arbitrary root Markdown files. The AST audit concurrency verifier is also explicitly classified as audit tooling.
+- Regression coverage: the CI policy unit test now covers the exact current AST audit source/test paths, concurrency verifier, and carry-forward checklist. The CI routing selector fixture combines those exact paths and asserts that browser suite groups, feature specs, and reference matrix are not selected.
+- Latest References & Double-click run `46368207611` on `bc43ee7`: change detection and selection validation passed; the reference matrix, generic verse-context gate, feature specs, Group A, Group B, toggle/permission, study-session, and focused behavior browser jobs were all skipped; the selected-feature-groups validation job passed. This is the intended audit-only routing result, not a browser E2E pass.
+
 ## Guardrails
 
 - Audit tooling and tests only; no production extension behavior changes.
