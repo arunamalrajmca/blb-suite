@@ -135,3 +135,6 @@ The 47 unresolved dynamic-execution observations are a separate boundary invento
 
 - [x] First HARD-GATE exposed a test-harness assertion bug: the unified analyzer returns `dynamicSites`, not `sites`. Both new assertions were corrected to inspect the public `dynamicSites` result; the analyzer implementation itself was not changed for this failure.
 - [ ] Re-run the focused unified-runtime tests and selected AST audits after the test-harness correction.
+
+- [x] The rerun exposed a second fixture-only issue: the two generated source strings used a literal backslash-n separator, so the fixture did not contain separate JavaScript statements. Both were corrected to use actual newline separators; the analyzer implementation remains unchanged by this repair.
+- [ ] Re-run the focused unified-runtime tests and selected AST audits after the fixture newline correction.
