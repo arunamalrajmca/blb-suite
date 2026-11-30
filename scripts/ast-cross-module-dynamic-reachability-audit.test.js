@@ -2764,6 +2764,68 @@ test('resolves ESM process.execPath and classifies createRequire package CLIs as
 });
 
 
+test('resolves bounded validation-test-manifest entries to local Node launch edges',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'validation-manifest-process-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{test:'node scripts/run-validation-tests.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/validation-test-manifest.json'),JSON.stringify([
+   {script:'test-one.js',failure:'one failed',success:'one passed'},
+   {script:'nested/test-two.mjs',failure:'two failed',success:'two passed'}
+  ]));
+  fs.mkdirSync(path.join(root,'scripts/nested'),{recursive:true});
+  fs.writeFileSync(path.join(root,'scripts/test-one.js'),'module.exports=true;');
+  fs.writeFileSync(path.join(root,'scripts/nested/test-two.mjs'),'export const passed=true;');
+  fs.writeFileSync(path.join(root,'scripts/run-validation-tests.js'),[
+   "const fs = require('fs');",
+   "const path = require('path');",
+   "const { spawnSync } = require('child_process');",
+   "function runValidationTests({ root, fail, pass }) {",
+   " const tests = JSON.parse(fs.readFileSync(path.join(__dirname, 'validation-test-manifest.json'), 'utf8'));",
+   " for (const test of tests) {",
+   "  const testPath = path.join(__dirname, test.script);",
+   "  const result = spawnSync(process.execPath, [testPath], { cwd: root, encoding: 'utf8' });",
+   " }",
+   "}"
+  ].join('\n'));
+  const files=['scripts/run-validation-tests.js','scripts/test-one.js','scripts/nested/test-two.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launches=result.launches.filter(site=>site.provenance==='validation-test-manifest');
+  assert.deepEqual(launches.map(site=>site.resolved).sort(),['scripts/nested/test-two.mjs','scripts/test-one.js']);
+  assert.deepEqual(result.resolvedLaunchEdges.filter(edge=>edge.from==='scripts/run-validation-tests.js').map(edge=>edge.to).sort(),
+   ['scripts/nested/test-two.mjs','scripts/test-one.js']);
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('keeps validation-manifest launch unresolved when the manifest source is not statically proven',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'unproven-validation-manifest-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{test:'node scripts/run-validation-tests.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/validation-test-manifest.json'),JSON.stringify([
+   {script:'test-one.js',failure:'one failed',success:'one passed'}
+  ]));
+  fs.writeFileSync(path.join(root,'scripts/test-one.js'),'module.exports=true;');
+  fs.writeFileSync(path.join(root,'scripts/run-validation-tests.js'),[
+   "const fs = require('fs');",
+   "const path = require('path');",
+   "const { spawnSync } = require('child_process');",
+   "function runValidationTests({ root, fail, pass }) {",
+   " const tests = JSON.parse(fs.readFileSync(process.env.TEST_MANIFEST, 'utf8'));",
+   " for (const test of tests) {",
+   "  const testPath = path.join(__dirname, test.script);",
+   "  spawnSync(process.execPath, [testPath], { cwd: root });",
+   " }",
+   "}"
+  ].join('\n'));
+  const files=['scripts/run-validation-tests.js','scripts/test-one.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.resolvedLaunchEdges.some(edge=>edge.to==='scripts/test-one.js'),false);
+  assert.equal(result.unresolvedReachable.length,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('classifies Playwright-managed Chromium executable paths as external process launches',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'playwright-browser-launch-'));
  try{
