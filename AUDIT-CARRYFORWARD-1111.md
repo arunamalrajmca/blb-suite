@@ -51,3 +51,39 @@ This checklist consolidates the carry-forward work previously tracked separately
 - Keep this consolidated PR draft and unmerged while investigations and final-head validation remain.
 - No dead-code deletion or unsupported unused-code claims.
 - Preserve unresolved dynamic sites and uncertainty; zero definite-unreachable candidates does not prove every executable path has been discovered.
+
+
+## Current consolidated-head audit snapshot — PR #1112 head `97d0da10dadc0930fc7974e37e09dc432b7902a9`
+
+The selected repository AST audit job completed successfully on this exact head. This is a scoped snapshot; do not combine counts from different analyzers as though they describe one shared inventory.
+
+### Cross-module / dynamic loader and process census
+
+- [x] Selected cross-module regression suite passed, including the 12 selector fixture-copy callsites and conservative-negative cases.
+- [x] Full selected cross-module analyzer report: **149 modules**, **31 modules with exports**, **228 cross-module links**, **0 unresolved import/export links**.
+- [x] Dynamic loader/process report: **443 observed sites**, **127 resolved dynamic execution edges**, **0 unresolved dynamic sites in reachable modules**, **0 definite-unreachable candidates**, and **0 candidates suppressed by dynamic uncertainty** in this analyzer's candidate calculation.
+- [x] Owner-aware module report: **149 JavaScript modules analyzed**, **21 unreachable module candidates**, and **0 owner-attributed property/method candidates**. Candidate status is observational only.
+- [x] Selected repository AST audits passed on this head: symbol, repository, owner-aware, cross-module, runtime-flow, unified dynamic-runtime, computed-property, and metaprogramming audit groups.
+- [x] Latest-main ancestry passed.
+- [x] HARD-GATE completed successfully; package validation and regression matrix were selector-skipped, not passed.
+- [x] References & Double-click workflow completed successfully, but the unrelated browser E2E sub-items were selector-skipped; this is not a full browser-suite pass.
+- [x] Full Browser Concurrency Equivalence workflow completed successfully at the top level; do not infer that selector-skipped deep serial/parallel stages executed.
+- [ ] Executable-source coverage audit was **not selected** (`RUN_EXECUTABLE_SOURCE=false`). Its own fingerprint is intentionally scoped to packaged extension inputs, so this audit-only PR did not independently re-run that extension-only census. Do not mark it passed on this head.
+
+### Separate unified-runtime uncertainty inventory
+
+- [x] Unified runtime report retained **22 files** in its unreachable inventory only; these are not deletion candidates.
+- [x] The same report conservatively held back those files as `uncertain-dynamic-target`, with uncertainty attributed to **25 affected roots**. This is a different scope from the cross-module process-site summary above; its nonzero uncertainty must not be erased by the cross-module report's zero unresolved reachable process sites.
+- [x] Highest uncertainty-source counts in the report include `extension/background.js` (165), `tests/browser/replaced-tab-lifecycle-races.spec.js` (89), and `extension/content.js` (66). The counts include multiple uncertainty kinds and are not unique loader counts.
+- [ ] Inspect the 25 affected roots and 22 held-back files by uncertainty kind; determine which cases can be proven with bounded owner/callsite evidence and which must remain uncertain.
+- [ ] Continue worker/worklet/service-worker, Blob/data-URL, import-map/module-map, script insertion, and generated-source ownership reconciliation.
+- [ ] Reconcile the unified-runtime uncertainty report against the cross-module and owner-aware reports without deduplicating distinct observations or treating candidate-only files as unused.
+
+### Next audit stage
+
+1. Start with the unified-runtime report's 25 affected roots and 22 held-back files, grouping by actual uncertainty kind rather than file count.
+2. Trace only bounded static evidence: lexical owner, exact callback/loader identity, argument construction, and source-to-target provenance.
+3. Add positive and negative regressions for each newly proven pattern; shadowed globals, reassigned aliases, dynamic arguments, and unknown owners must remain uncertain.
+4. Re-run the affected focused audit family, then the selected repository AST audits on the new head. Keep the executable-source extension-only audit separate unless packaged extension inputs change or a deliberate full run is requested.
+5. Update the inventory only after the corresponding tests and analyzer report pass on the same head.
+
