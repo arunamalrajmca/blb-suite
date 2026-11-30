@@ -1546,7 +1546,10 @@ function analyzeDynamicExecution(root,files,graph){
         const m=/^(?:node|nodejs)\s+["']?([^ "';]+)/.exec(command);if(m){candidate=path.resolve(path.dirname(file),m[1]);kind='shell-node-command';}
       }
       const target=candidate&&set.has(candidate)?candidate:null;
-      launches.push({file:path.relative(root,file),line:n.loc.start.line,kind:'child-process-launch',method:childProcessMethod,command,resolved:target?path.relative(root,target):null,certainty:target?kind:'unresolved-process-target'});
+      // Known native/tool executables do not identify a local JavaScript module
+      // target. Keep them in the launch census, but not as unresolved JS roots.
+      const externalCommand=!!command&&new Set(['git','git.exe','tar','xdotool']).has(path.basename(command).toLowerCase());
+      launches.push({file:path.relative(root,file),line:n.loc.start.line,kind:'child-process-launch',method:childProcessMethod,command,resolved:target?path.relative(root,target):null,certainty:target?kind:externalCommand?'external-command':'unresolved-process-target'});
       if(target)extra.push({from:file,to:target});
     }
     });
