@@ -160,3 +160,13 @@ The remaining `pending[index]` and `resolvers[index]` callsites have exact local
 - [x] Add negative regression proving one unknown caller invalidates the finite argument set.
 - [ ] Run focused unified-runtime tests and selected AST audits on the latest PR head.
 - [ ] Only after validation, use the rule to reassess the two repository callsites; it must not be used for `page.evaluate` callback parameters or serialized `executeScript` arguments unless separate provenance is proven.
+
+
+### Global helper index-provenance follow-up — validated
+
+- [x] Positive regression passed for a uniquely assigned global-window helper called with literal indices 0 and 1.
+- [x] Negative regression passed: one unknown argument callsite keeps the computed key uncertain.
+- [x] Selected repository AST audit passed on code head `6da65e9820ddafcb7857a088a3920024310096b9`; unified-runtime subtests 196 and 197 passed.
+- [x] The report's unresolved computed-property observations decreased from **585 to 583**. The computed-property call/construct inventory decreased from **6 to 4**: `pending[index]` and `resolvers[index]` are now finite-key resolved.
+- [x] Updated uncertainty observation total: **1,372** (583 unresolved computed-property, 262 require, 166 reflective enumeration, 159 static import, 148 prototype/descriptor mutation, 47 dynamic-execution boundaries, 7 unresolved external callback owners).
+- [ ] Continue with the four remaining computed-property call/construct sites; keep the random resolver index `syntax[next(...)]` uncertain and separately investigate `executeScript` serialized-function args and the Playwright evaluate callback parameter.
