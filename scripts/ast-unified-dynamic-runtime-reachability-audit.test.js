@@ -4149,5 +4149,6 @@ test('keeps Node VM source uncertainty broad when the readFileSync path is dynam
     'scripts/unrelated-module.js': 'module.exports = 1;'
   });
   assert.equal(edge(result, 'node-vm-source', 'scripts/main.js', 'scripts/unrelated-module.js'), false);
-  assert.ok(result.uncertainFiles.some(item => item.file === 'scripts/unrelated-module.js'));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.executionBoundary === 'node-vm' && !item.scopePath), JSON.stringify(result.uncertainty));
 });
