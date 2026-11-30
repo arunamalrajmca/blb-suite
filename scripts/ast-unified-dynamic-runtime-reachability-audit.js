@@ -603,8 +603,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
         // resolver accepts only properties present on every object.
         if (node.left.kind === 'const' && values.length && values.every(value =>
           value && typeof value === 'object' && !Array.isArray(value))) constants.set(key, values);
-        else if (node.left.kind === 'const' && values.length && values.every(value =>
-          ['string', 'number', 'boolean'].includes(typeof value))) constants.set(key, values);
       }
     });
     loopValuesByFile.set(file, loopValues);
@@ -727,9 +725,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
                 property.value?.type !== 'Identifier') continue;
             const suppliedProperty = supplied.properties.find(item =>
               item.type === 'Property' && !item.computed && item.key?.name === property.key.name);
-            const value = suppliedProperty && staticValue(suppliedProperty.value, constants, 0, bindings);
+            const value = suppliedProperty && (
+              staticValue(suppliedProperty.value, constants, 0, bindings) ??
+              (suppliedProperty.value.type === 'Identifier'
+                ? loopValuesByFile.get(file)?.get(bindings.get(suppliedProperty.value))
+                : undefined));
             const key = bindings.get(property.value);
-            if (key && value !== undefined && ['string', 'number', 'boolean'].includes(typeof value)) {
+            const finitePrimitive = item => ['string', 'number', 'boolean'].includes(typeof item);
+            if (key && (finitePrimitive(value) || (Array.isArray(value) && value.length && value.every(finitePrimitive)))) {
               wrapperConstants.set(key, Array.isArray(value) ? value : [value]);
             }
           }
