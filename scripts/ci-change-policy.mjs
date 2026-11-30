@@ -14,6 +14,7 @@ export function isNonRuntimePath(path) {
     || path === "scripts/ast-audit-input-fingerprint.mjs"
     || path === "scripts/ast-audit-input-fingerprint.test.mjs"
     || path === "scripts/verify-ast-audit-concurrency-equivalence.mjs"
+    || /^AUDIT-CARRYFORWARD-\d+\.md$/i.test(path)
     || path === ".github/actions/ci-section-checkpoint/action.yml"
     || path === "scripts/ci-change-policy.test.mjs"
     || /^scripts\/(?:ci-(?:section-checkpoint|checkpoint-fingerprints)(?:\.test)?|ci-change-policy)\.mjs$/i.test(path)
