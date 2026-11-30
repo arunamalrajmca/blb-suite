@@ -346,3 +346,11 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 
 - [x] Add a paired message-routing regression where `event.data` feeds nested Worker and SharedWorker constructors; both remain unresolved and create no local executable-file edge even when a matching fixture file exists.
 - [ ] Validate the mutable-alias and nested-worker message-routing regressions on the same current PR head.
+
+### Structured-clone and MessagePort message provenance
+
+- [x] Add a paired sender/receiver regression where the sender posts a structured-clone object containing a fixture-shaped worker URL, and the receiver mutates that URL before passing it to nested Worker and SharedWorker constructors.
+- [x] Add a transferred MessagePort regression where the receiver installs a port message handler and passes portEvent.data to a nested Worker constructor.
+- [x] Assert all three nested loader observations remain unresolved and no matching fixture path becomes a local executable edge. Sender-side payload shape, receiver-side event data, transferred-port delivery, and loader construction remain distinct evidence.
+- [ ] Validate the structured-clone and MessagePort regressions plus the unified dynamic-runtime audit on the same current PR head.
+- [ ] Continue auditing message-event aliases, MessageChannel/MessagePort forwarding, and message payloads used as Worker options or URL bases. Promote a target only when the complete source-to-sink provenance is statically proven; fixture existence and string shape alone are insufficient.
