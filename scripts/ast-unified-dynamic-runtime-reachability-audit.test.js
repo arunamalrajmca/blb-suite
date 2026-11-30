@@ -761,7 +761,7 @@ test('does not resolve Worker, ServiceWorker, or Worklet URL entrypoints through
       "  navigator.serviceWorker.register(new URL('./shadowed-service-worker.js', import.meta.url));",
       "  audioContext.audioWorklet.addModule(new URL('./shadowed-worklet.js', import.meta.url));",
       '}'
-    ].join('\\n'),
+    ].join(' '),
     'scripts/shadowed-worker.js': 'self.onmessage = () => {};',
     'scripts/shadowed-service-worker.js': 'self.addEventListener("fetch", () => {});',
     'scripts/shadowed-worklet.js': 'registerProcessor("shadowed", class {});'
