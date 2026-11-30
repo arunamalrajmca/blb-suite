@@ -1954,3 +1954,33 @@ test('does not flatten namespace re-exports into named string exports', () => {
     f.cleanup();
   }
 });
+
+
+test('retains uncertainty when object literal spreads or unknown computed keys can override a property', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/background.js', [
+      "import(({ worker: './spread-override.js', ...dynamicConfig }).worker);",
+      "import(({ worker: './computed-override.js', [runtimeKey]: './maybe-override.js' }).worker);"
+    ].join('\n'));
+    for (const name of ['spread-override.js', 'computed-override.js', 'maybe-override.js']) {
+      f.write('extension/' + name, 'self.loaded = true;');
+    }
+
+    const result = discover(f.root);
+    const byFile = new Map(result.entries.map(item => [item.file, item]));
+    for (const name of ['spread-override.js', 'computed-override.js', 'maybe-override.js']) {
+      assert.equal(byFile.get('extension/' + name).classification, 'unaccounted-for', name);
+    }
+    assert.equal(result.dynamicSites.filter(item =>
+      item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' &&
+      item.certainty === 'dynamic-module-target').length, 2);
+  } finally {
+    f.cleanup();
+  }
+});
