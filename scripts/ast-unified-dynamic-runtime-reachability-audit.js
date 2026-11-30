@@ -262,6 +262,34 @@ function staticValue(node, constants, depth = 0, bindings = null) {
     }
     return values;
   }
+  if (node.type === 'ObjectExpression') {
+    const value = {};
+    for (const property of node.properties || []) {
+      if (property.type !== 'Property' || property.kind !== 'init' || property.method) return undefined;
+      const key = property.computed
+        ? staticValue(property.key, constants, depth + 1, bindings)
+        : property.key.name ?? property.key.value;
+      const item = staticValue(property.value, constants, depth + 1, bindings);
+      if ((typeof key !== 'string' && typeof key !== 'number') || item === undefined) return undefined;
+      value[String(key)] = item;
+    }
+    return value;
+  }
+  if (node.type === 'MemberExpression') {
+    const object = staticValue(node.object, constants, depth + 1, bindings);
+    const property = node.computed
+      ? staticValue(node.property, constants, depth + 1, bindings)
+      : node.property.name;
+    if (typeof property !== 'string' && typeof property !== 'number') return undefined;
+    if (Array.isArray(object) && object.length && object.every(item =>
+      item && typeof item === 'object' && !Array.isArray(item) &&
+      Object.prototype.hasOwnProperty.call(item, String(property)))) {
+      const values = object.map(item => item[String(property)]);
+      return values.every(item => item !== undefined) ? [...new Set(values)] : undefined;
+    }
+    if (object && typeof object === 'object' && !Array.isArray(object) &&
+        Object.prototype.hasOwnProperty.call(object, String(property))) return object[String(property)];
+  }
   if (node.type === 'ConditionalExpression') {
     const consequent = staticValue(node.consequent, constants, depth + 1, bindings);
     const alternate = staticValue(node.alternate, constants, depth + 1, bindings);
@@ -566,7 +594,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
           node.left.declarations.length !== 1 || node.left.declarations[0].id.type !== 'Identifier') return;
       const values = staticValue(node.right, constants, 0, bindings);
       const key = bindings.get(node.left.declarations[0].id);
-      if (Array.isArray(values) && key) loopValues.set(key, values);
+      if (Array.isArray(values) && key) {
+        loopValues.set(key, values);
+        // A const loop over a finite array of plain object literals gives a
+        // bounded property-value set for that iteration binding. The member
+        // resolver accepts only properties present on every object.
+        if (node.left.kind === 'const' && values.length && values.every(value =>
+          value && typeof value === 'object' && !Array.isArray(value))) constants.set(key, values);
+      }
     });
     loopValuesByFile.set(file, loopValues);
   }
@@ -654,6 +689,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
           node.callee.object.name === 'page' && bindings.get(node.callee.object)) {
         callback = node.arguments[0];
         args = node.arguments.slice(1);
+      } else if (method === 'evaluate' && node.callee.object?.type === 'Identifier' &&
+          node.callee.object.name === 'extensionWorker' && bindings.get(node.callee.object)) {
+        callback = node.arguments[0];
+        args = node.arguments.slice(1);
       } else if (method === 'executeScript' && node.callee.object?.type === 'MemberExpression' &&
           !node.callee.object.computed && node.callee.object.property?.name === 'scripting' &&
           node.callee.object.object?.type === 'Identifier' &&
@@ -670,9 +709,52 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(callback?.type) ||
           !Array.isArray(args)) return;
-      const observations = callsByFunction.get(callback) || [];
-      observations.push(args.map(argument => staticValue(argument, constants, 0, bindings)));
-      callsByFunction.set(callback, observations);
+      // extensionWorker.evaluate is a test-harness wrapper. Its inline callback
+      // receives one structured argument; retain finite primitive destructured
+      // fields, then inspect nested executeScript calls in that callback body.
+      if (method === 'evaluate' && node.callee.object?.name === 'extensionWorker') {
+        const wrapperConstants = new Map(constants);
+        const supplied = args[0];
+        const suppliedValue = staticValue(supplied, constants, 0, bindings);
+        const firstParam = callback.params?.[0];
+        if (firstParam?.type === 'ObjectPattern' && supplied?.type === 'ObjectExpression') {
+          for (const property of firstParam.properties || []) {
+            if (property.type !== 'Property' || property.computed || property.key?.type !== 'Identifier' ||
+                property.value?.type !== 'Identifier') continue;
+            const suppliedProperty = supplied.properties.find(item =>
+              item.type === 'Property' && !item.computed && item.key?.name === property.key.name);
+            const value = suppliedProperty && staticValue(suppliedProperty.value, constants, 0, bindings);
+            const key = bindings.get(property.value);
+            if (key && value !== undefined && ['string', 'number', 'boolean'].includes(typeof value)) {
+              wrapperConstants.set(key, Array.isArray(value) ? value : [value]);
+            }
+          }
+        } else if (firstParam?.type === 'Identifier' && suppliedValue !== undefined) {
+          const key = bindings.get(firstParam);
+          if (key) wrapperConstants.set(key, suppliedValue);
+        }
+        visit(callback.body, nested => {
+          if (nested.type !== 'CallExpression' || nested.callee?.type !== 'MemberExpression' ||
+              nested.callee.computed || nested.callee.property?.name !== 'executeScript' ||
+              nested.callee.object?.type !== 'MemberExpression' ||
+              nested.callee.object.property?.name !== 'scripting' ||
+              nested.callee.object.object?.type !== 'Identifier' ||
+              nested.callee.object.object.name !== 'chrome' || bindings.get(nested.callee.object.object)) return;
+          const options = nested.arguments[0];
+          if (options?.type !== 'ObjectExpression') return;
+          const func = options.properties.find(item => item.type === 'Property' && !item.computed && item.key?.name === 'func')?.value;
+          const argArray = options.properties.find(item => item.type === 'Property' && !item.computed && item.key?.name === 'args')?.value;
+          if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(func?.type) || argArray?.type !== 'ArrayExpression') return;
+          const values = argArray.elements.map(argument => staticValue(argument, wrapperConstants, 0, bindings));
+          const nestedObservations = callsByFunction.get(func) || [];
+          nestedObservations.push(values);
+          callsByFunction.set(func, nestedObservations);
+        });
+      } else {
+        const observations = callsByFunction.get(callback) || [];
+        observations.push(args.map(argument => staticValue(argument, constants, 0, bindings)));
+        callsByFunction.set(callback, observations);
+      }
     });
     const argumentValues = new Map();
     for (const [callback, observations] of callsByFunction) {
