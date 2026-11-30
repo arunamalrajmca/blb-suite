@@ -888,6 +888,9 @@ test('records generated inline-script and Blob-worker source as scoped uncertain
   assert.ok(result.uncertainty.some(item =>
     item.kind === 'worker-constructor' && item.affectedRoots.includes('scripts/main.js')
   ));
+  assert.ok(result.uncertaintySummary.generatedSourceBoundaries.some(item =>
+    item.kind === 'generated-worker-source' && item.file === 'scripts/main.js'
+  ));
 });
 
 
@@ -920,6 +923,12 @@ test('classifies data-URL and Blob-backed worker, worklet, and script sources as
   assert.ok(result.uncertainty.filter(item =>
     item.kind === 'generated-worklet-source' && item.affectedRoots.includes('scripts/main.js')
   ).length >= 2);
+  assert.ok(result.uncertaintySummary.workerWorkletSites.some(item =>
+    item.kind === 'worklet-module' && item.file === 'scripts/main.js'
+  ));
+  assert.ok(result.uncertaintySummary.workerWorkletSites.some(item =>
+    item.kind === 'worker-constructor' && item.file === 'scripts/main.js'
+  ));
 });
 
 test('tracks message-driven worker script loading as scoped uncertainty', () => {
@@ -1075,6 +1084,11 @@ test('tracks dynamic execution boundaries as scoped uncertainty', () => {
   assert.ok(boundaries.some(item => item.executionBoundary === 'string-timer'));
   assert.ok(boundaries.some(item => item.executionBoundary === 'node-vm'));
   assert.ok(boundaries.every(item => item.affectedRoots.includes('scripts/main.js')));
+  assert.equal(result.uncertaintySummary.executionBoundaryCounts['direct-eval'], 1);
+  assert.equal(result.uncertaintySummary.executionBoundaryCounts['function-constructor'], 1);
+  assert.equal(result.uncertaintySummary.executionBoundaryCounts['string-timer'], 1);
+  assert.equal(result.uncertaintySummary.executionBoundaryCounts['node-vm'], 1);
+  assert.equal(result.uncertaintySummary.dynamicExecutionBoundaries.length, 4);
 });
 
 test('records framework callback ownership and resolves named and inline callbacks', () => {
