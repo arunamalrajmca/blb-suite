@@ -1947,7 +1947,7 @@ test('does not flatten namespace re-exports into named string exports', () => {
       item.file === 'extension/namespace-hidden.js');
     assert.equal(entry.classification, 'unaccounted-for');
     assert.ok(result.dynamicSites.some(item =>
-      item.file === 'extension/background.js' &&
+      item.file === 'extension/shadowed-url-module.js' &&
       item.api === 'dynamic-import' &&
       item.certainty === 'dynamic-module-target'));
   } finally {
@@ -1998,8 +1998,10 @@ test('traces dynamic imports through static URL objects based on import.meta.url
       "import(new URL('./url-href-import.js', import.meta.url).href);",
       "const staticRequest = './url-aliased-request.js';",
       "import(new URL(staticRequest, import.meta.url).href);",
-      "function shadowed(URL) { import(new URL('./shadowed-url-import.js', import.meta.url).href); }"
+      "import('./shadowed-url-module.js');"
     ].join('\n'));
+    f.write('extension/shadowed-url-module.js',
+      "function shadowed(URL) { import(new URL('./shadowed-url-import.js', import.meta.url).href); }");
     for (const name of [
       'url-object-import.js', 'url-href-import.js', 'url-aliased-request.js',
       'shadowed-url-import.js'
