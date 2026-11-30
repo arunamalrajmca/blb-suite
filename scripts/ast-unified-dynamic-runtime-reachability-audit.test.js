@@ -3965,7 +3965,7 @@ test('propagates fixture-object cleanup keys through extensionWorker.evaluate in
       '    }, { cleanupKey: fixture.cleanupKey });',
       '  }',
       '}'
-    ].join('\\n')
+    ].join('\n')
   });
   const resolved = result.dynamicSites.filter(site =>
     site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
@@ -3990,7 +3990,7 @@ test('keeps nested executeScript cleanup keys uncertain when fixture properties 
       '    }, { cleanupKey: fixture.cleanupKey });',
       '  }',
       '}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site =>
     site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
