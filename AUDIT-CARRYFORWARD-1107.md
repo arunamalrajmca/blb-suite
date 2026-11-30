@@ -72,3 +72,25 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - No automatic dead-code deletion or unsupported unused-code claims.
 - Treat all unresolved dynamic targets as uncertainty, never as proof of unused code.
 - Keep the PR draft and unmerged until final-head tests and required CI are verified.
+
+
+## Post-#1109 continuation (next cumulative PR stage)
+
+- [x] Start from merged #1109 on latest main (7153771e3bda00d5c74fdff839abcd5c60d79754); retain the **55 unresolved dynamic-site** carry-forward count.
+- [x] Extend dynamic-import provenance to direct new URL(staticRequest, import.meta.url) and .href forms, including statically proven string aliases.
+- [x] Require unshadowed global URL, a static relative/extension-root request, and exact import.meta.url base; preserve uncertainty for shadowed URL or unknown bases.
+- [x] Add module resolution regressions for query/hash suffixes and extensionless directory index.js.
+- [ ] Run focused executable-source AST tests and selected repository AST audits against the final head.
+- [ ] Recompute reachable-module dynamic-site inventory and reconcile the 55 prior sites, documenting which are resolved, still unresolved, newly discovered, or deduplicated with evidence.
+- [ ] Continue cross-module import/export resolution through extension/index variants, aliases, query/hash requests, and ambiguous cycles; retain conflicts/uncertain bindings.
+- [ ] Continue runtime URL/API provenance (extension runtime.getURL, URL aliases, import maps/module maps, environment-selected targets) only where static ownership/base is proven.
+- [ ] Reconcile dynamic-import sites with worker, blob/data-URL, script-loader and generated-source census without suppressing unresolved roots or treating them as dead code.
+- [ ] Run current-head required CI; selector-skipped jobs must be reported as skipped, not passed.
+
+### Guardrails for this stage
+
+- Audit tooling and tests only unless a separately verified production defect requires a fix.
+- No version bump or release.
+- No automatic dead-code deletion or unsupported unused-code claims.
+- Keep unresolved dynamic sites explicit and preserve the carried-forward count until inventory reconciliation proves a change.
+- Keep this cumulative PR draft and unmerged while investigations and final-head validation remain.
