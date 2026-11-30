@@ -83,6 +83,8 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [x] Add module resolution regressions for query/hash suffixes and extensionless directory index.js.
 - [x] Add positive/negative URL-base tests for import.meta.url, runtime.getURL, statically aliased request strings, and shadowed URL/runtime roots.
 - [x] Sort reachable unresolved loader/process sites deterministically and emit each as a JSON-line inventory record; add a regression that verifies the report output matches the analyzer's unresolved-site result.
+- [x] Inventory snapshot from the #1110 pre-classification head: 55 reachable unresolved sites, all child-process launches across 28 files (21 git, 7 xdotool, 1 tar, 12 node, and 14 command-expression-unknown). The 55 are process-launch observations, not 55 dynamic imports.
+- [x] Classify known native tool commands git/git.exe, tar, and xdotool as external-command rather than unresolved local-JavaScript roots; keep unknown commands and unresolved Node script targets conservative. Add positive/negative regression coverage.
 - [ ] Run focused executable-source AST tests and selected repository AST audits against the final head.
 - [ ] Recompute reachable-module dynamic-site inventory and reconcile the 55 prior sites, documenting which are resolved, still unresolved, newly discovered, or deduplicated with evidence.
 - [ ] Continue cross-module import/export resolution through extension/index variants, aliases, query/hash requests, and ambiguous cycles; retain conflicts/uncertain bindings.
