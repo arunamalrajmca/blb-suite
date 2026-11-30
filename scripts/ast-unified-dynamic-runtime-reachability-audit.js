@@ -285,7 +285,9 @@ function staticValue(node, constants, depth = 0, bindings = null) {
       item && typeof item === 'object' && !Array.isArray(item) &&
       Object.prototype.hasOwnProperty.call(item, String(property)))) {
       const values = object.map(item => item[String(property)]);
-      return values.every(item => item !== undefined) ? [...new Set(values)] : undefined;
+      if (values.some(item => item === undefined)) return undefined;
+      if (values.every(Array.isArray)) return [...new Set(values.flat())];
+      return [...new Set(values)];
     }
     if (object && typeof object === 'object' && !Array.isArray(object) &&
         Object.prototype.hasOwnProperty.call(object, String(property))) return object[String(property)];
@@ -601,6 +603,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         // resolver accepts only properties present on every object.
         if (node.left.kind === 'const' && values.length && values.every(value =>
           value && typeof value === 'object' && !Array.isArray(value))) constants.set(key, values);
+        else if (node.left.kind === 'const' && values.length && values.every(value =>
+          ['string', 'number', 'boolean'].includes(typeof value))) constants.set(key, values);
       }
     });
     loopValuesByFile.set(file, loopValues);
