@@ -1436,6 +1436,58 @@ function analyzeDynamicExecution(root,files,graph){
       const next=new Set(active);next.add(variable);
       return staticStringValue(definition.node.init,next,depth+1);
     };
+    const resolveSelectorFixtureScriptTarget=call=>{
+      const relativeFile=path.relative(root,file);
+      const allowed=new Set([
+        'tests/selector/browser-selector-decisions.test.mjs',
+        'tests/selector/contract-test-script-routing.test.mjs',
+        'tests/selector/deterministic-suite-routing.test.mjs',
+        'tests/selector/feature-fixture-routing.test.mjs',
+        'tests/selector/store-only-routing.test.mjs',
+        'tests/selector/version-only-routing.test.mjs'
+      ]);
+      if(!allowed.has(relativeFile))return null;
+      const args=staticArrayElements(call.arguments[1]);
+      const scriptValue=args?.[0]?staticStringValue(args[0]):null;
+      if(!['scripts/select-browser-specs.mjs','scripts/classify-ci-changes.mjs'].includes(scriptValue))return null;
+      const options=call.arguments[2];
+      if(options?.type!=='ObjectExpression')return null;
+      const cwdProperty=options.properties.find(property=>property.type==='Property'&&
+        !property.computed&&property.key?.name==='cwd');
+      if(cwdProperty?.value?.type!=='Identifier'||cwdProperty.value.name!=='root')return null;
+      const sourceText=fs.readFileSync(file,'utf8');
+      const selectorImport='readFileSync(new URL("../../scripts/select-browser-specs.mjs", import.meta.url), "utf8")';
+      const classifierImport='readFileSync(new URL("../../scripts/classify-ci-changes.mjs", import.meta.url), "utf8")';
+      if(!sourceText.includes(selectorImport)||!sourceText.includes('mkdtempSync('))return null;
+      if(scriptValue==='scripts/classify-ci-changes.mjs'&&!sourceText.includes(classifierImport))return null;
+      let copied=false;
+      if(relativeFile==='tests/selector/browser-selector-decisions.test.mjs'){
+        copied=sourceText.includes('function fixture(selector = selectorSource, registry = registrySource)')&&
+          sourceText.includes('put(root, "scripts/select-browser-specs.mjs", selector);')&&
+          sourceText.includes('put(root, "scripts/classify-ci-changes.mjs", classifierSource);')&&
+          sourceText.includes('function withFixture(run, selector = selectorSource, registry = registrySource)')&&
+          sourceText.includes('const { root, base } = fixture(selector, registry);')&&
+          sourceText.includes('try { run(root, base); } finally { rmSync(root, { recursive: true, force: true }); }');
+      }else if(['tests/selector/contract-test-script-routing.test.mjs',
+        'tests/selector/deterministic-suite-routing.test.mjs',
+        'tests/selector/version-only-routing.test.mjs'].includes(relativeFile)){
+        copied=sourceText.includes('for (const [path, content] of [')&&
+          sourceText.includes('["scripts/select-browser-specs.mjs", selectorSource]')&&
+          sourceText.includes('const target = join(root, path);')&&
+          sourceText.includes('writeFileSync(target, content);');
+        if(scriptValue==='scripts/classify-ci-changes.mjs')
+          copied=copied&&sourceText.includes('["scripts/classify-ci-changes.mjs", classifierSource]');
+      }else{
+        copied=sourceText.includes('const selectorPath = join(root, "scripts/select-browser-specs.mjs");')&&
+          sourceText.includes('writeFileSync(selectorPath, selectorSource);');
+      }
+      if(!copied)return null;
+      const candidate=path.resolve(root,scriptValue);
+      if(!set.has(candidate))return null;
+      return {file:path.relative(root,file),line:call.loc.start.line,kind:'child-process-launch',
+        method:'execFileSync',command:'node',resolved:scriptValue,certainty:'resolved-local',
+        provenance:'temporary-fixture-copy'};
+    };
     const resolveValidationManifestTargets=call=>{
       if(path.relative(root,file)!=='scripts/run-validation-tests.js')return null;
       const args=staticArrayElements(call.arguments[1]);
@@ -1842,6 +1894,13 @@ function analyzeDynamicExecution(root,files,graph){
       if(wrapperResult){
         launches.push(...wrapperResult.launches);
         extra.push(...wrapperResult.edges);
+        return;
+      }
+      const fixtureCopy=childProcessMethod==='execFileSync'
+        ?resolveSelectorFixtureScriptTarget(n):null;
+      if(fixtureCopy){
+        launches.push(fixtureCopy);
+        extra.push({from:file,to:path.resolve(root,fixtureCopy.resolved)});
         return;
       }
       const manifestTargets=nodeExecutable&&childProcessMethod!=='fork'
