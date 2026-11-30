@@ -975,6 +975,29 @@ test('tracks message-driven worker script loading as scoped uncertainty', () => 
   ));
 });
 
+test('keeps immutable importScripts aliases as unresolved message-driven loader boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "new Worker('./alias-worker.js');",
+    'scripts/alias-worker.js': [
+      'const loadScripts = importScripts;',
+      'self.onmessage = event => loadScripts(event.data);'
+    ].join(' '),
+    'scripts/plugins/runtime.js': 'self.runtime = true;'
+  });
+  assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/alias-worker.js'));
+  const dynamic = result.dynamicSites.find(item =>
+    item.file === 'scripts/alias-worker.js' && item.kind === 'importScripts'
+  );
+  assert.ok(dynamic, JSON.stringify(result.dynamicSites));
+  assert.equal(dynamic.certainty, 'unresolved-aliased-importScripts');
+  assert.equal(dynamic.resolved, null);
+  assert.ok(result.uncertainFiles.some(item =>
+    item.file === 'scripts/plugins/runtime.js' && item.affectedRoots.includes('scripts/main.js')
+  ));
+  assert.equal(edge(result, 'importScripts', 'scripts/alias-worker.js', 'scripts/plugins/runtime.js'), false);
+});
+
 test('keeps unresolved worker URLs explicitly uncertain within the creating root', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
