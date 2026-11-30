@@ -1997,6 +1997,9 @@ function run(root=path.resolve(__dirname,'..')){
   console.log('Unresolved dynamic sites in reachable modules: '+dynamic.unresolvedReachable.length);
   console.log('Definite unreachable candidates: '+dynamic.candidates.filter(x=>x.status==='candidate-only').length);
   console.log('Candidates suppressed by dynamic uncertainty: '+dynamic.candidates.filter(x=>x.status!=='candidate-only').length);
+  for(const candidate of dynamic.candidates.filter(x=>x.status==='candidate-only')){
+    console.log('CANDIDATE-ONLY '+JSON.stringify(candidate));
+  }
   for(const site of dynamic.unresolvedReachable){
     console.log('UNRESOLVED DYNAMIC SITE '+JSON.stringify(site));
   }
