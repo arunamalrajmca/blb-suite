@@ -74,6 +74,38 @@ test('resolves child process fork and node argv targets into reachability',()=>{
  assert.ok(r.reachable.includes('scripts/worker.js'));assert.ok(r.reachable.includes('scripts/child.js'));assert.equal(r.resolvedLaunchEdges.length,2);}
  finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+test('does not misread fork process.execPath argv as a fork module target',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'fork-execpath-target-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/main.js'),"const cp=require('node:child_process'); cp.fork(process.execPath, ['./child.js']);");
+  fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports=true;');
+  const files=['scripts/main.js','scripts/child.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.resolvedLaunchEdges.some(edge=>edge.to==='scripts/child.js'),false);
+  assert.equal(result.unresolvedReachable.length,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('keeps mutated argv arrays and overridable cwd options unresolved',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'mutable-node-argv-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/main.js'),[
+   "const cp=require('node:child_process');",
+   "const args=['./child.js']; args[0]=process.env.CHILD; cp.spawn('node',args);",
+   "cp.spawn('node',['./child.js'],{cwd:process.cwd(), ...overrides});"
+  ].join('\\n'));
+  fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports=true;');
+  const files=['scripts/main.js','scripts/child.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.resolvedLaunchEdges.some(edge=>edge.to==='scripts/child.js'),false);
+  assert.equal(result.unresolvedReachable.length,2);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('carries composite-action and working-directory shell roots through dynamic process reachability',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'action-dynamic-root-'));
  try{
