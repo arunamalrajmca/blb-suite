@@ -4167,7 +4167,7 @@ test('does not propagate fixture properties after the const-loop object escapes 
       '    }, { cleanupKey: fixture.cleanupKey });',
       '  }',
       '}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site =>
     site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
