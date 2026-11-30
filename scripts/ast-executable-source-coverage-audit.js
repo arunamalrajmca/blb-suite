@@ -292,6 +292,9 @@ function discover(root) {
       };
       for (const descriptor of info.descriptors) {
         if (descriptor.exportAll) {
+          // Namespace re-exports expose one namespace binding, not each member.
+          // Namespace-object member provenance is not modeled here.
+          if (descriptor.exportedName !== null) continue;
           const target = resolveModuleRequest(moduleFile, descriptor.request);
           const exports = target ? moduleExportedStrings.get(target) : null;
           if (!exports) continue;
