@@ -107,7 +107,7 @@ function collectExportsAndImports(ast,file){
     }
     for(const reference of scope.references||[])if(reference.resolved)variableForIdentifier.set(reference.identifier,reference.resolved);
   }
-  const isUnboundGlobal=node=>!!node&&node.type==='Identifier'&&unboundIdentifiers.has(node);
+  const isUnboundGlobal=node=>!!node&&node.type==='Identifier'&&(unboundIdentifiers.has(node)||(scopeManager.scopes||[]).some(scope=>(scope.through||[]).some(reference=>reference.identifier===node)));
   const bindingForIdentifier=identifier=>{
     if(!identifier||identifier.type!=='Identifier')return null;
     const mapped=variableForIdentifier.get(identifier);
@@ -1436,7 +1436,7 @@ function analyzeDynamicExecution(root,files,graph){
       const next=new Set(active);next.add(variable);
       return staticStringValue(definition.node.init,next,depth+1);
     };
-    const requireAliases=new Set(),workerConstructorAliases=new Set(),importScriptsAliases=new Set();
+    const requireAliases=new Set(),createRequireAliases=new Set(),workerConstructorAliases=new Set(),importScriptsAliases=new Set();
     const isGlobalWorkerConstructor=node=>{
       if(node?.type==='Identifier')return ['Worker','SharedWorker'].includes(node.name)&&isUnboundGlobal(node);
       if(node?.type!=='MemberExpression'||node.object.type!=='Identifier')return false;
@@ -1487,10 +1487,18 @@ function analyzeDynamicExecution(root,files,graph){
       });
     }
     visit(ast,(node,parent)=>{
-      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&node.init?.type==='Identifier'
-        &&node.init.name==='require'&&isUnboundGlobal(node.init)&&parent?.kind==='const'){
+      if(node.type==='ImportDeclaration'&&node.source?.value==='node:module'){
+        for(const specifier of node.specifiers||[]){
+          if(specifier.type==='ImportSpecifier'&&(specifier.imported?.name||specifier.imported?.value)==='createRequire'){
+            const variable=bindingForIdentifier(specifier.local);if(variable)createRequireAliases.add(variable);
+          }
+        }
+      }
+      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&parent?.kind==='const'){
         const variable=bindingForIdentifier(node.id);
-        if(variable)requireAliases.add(variable);
+        if(node.init?.type==='Identifier'&&node.init.name==='require'&&isUnboundGlobal(node.init)&&variable)requireAliases.add(variable);
+        if(node.init?.type==='CallExpression'&&node.init.callee?.type==='Identifier'&&
+          createRequireAliases.has(bindingForIdentifier(node.init.callee))&&variable)requireAliases.add(variable);
       }
     });
     let aliasAdded=true;
@@ -1506,6 +1514,18 @@ function analyzeDynamicExecution(root,files,graph){
       });
     }
     const isRequireAlias=node=>node?.type==='Identifier'&&requireAliases.has(bindingForIdentifier(node));
+    const isResolvedPackageCli=node=>{
+      if(!node)return false;
+      if(node.type==='Identifier'){
+        const variable=bindingForIdentifier(node),definition=(variable?.defs||[]).find(item=>item.type==='Variable');
+        return !!definition&&definition.parent?.kind==='const'&&isResolvedPackageCli(definition.node?.init);
+      }
+      if(node.type!=='CallExpression'||node.callee?.type!=='MemberExpression'||
+        node.callee.computed||node.callee.property?.name!=='resolve'||
+        !isRequireAlias(node.callee.object))return false;
+      const request=literalString(node.arguments[0],file,pathModuleVariables,unboundIdentifiers,variableForIdentifier);
+      return typeof request==='string'&&!!request&&!request.startsWith('.')&&!path.isAbsolute(request);
+    };
     const childProcessModuleBindings=new Set(),childProcessFunctionBindings=new Map();
     const isChildProcessSpecifier=node=>node?.type==='Literal'&&['child_process','node:child_process'].includes(node.value);
     visit(ast,(node,parent)=>{
@@ -1600,7 +1620,9 @@ function analyzeDynamicExecution(root,files,graph){
         const nodeArguments=staticArrayElements(n.arguments[1]);
         const scriptArgument=nodeArguments?.[0];
         const scriptValue=staticStringValue(scriptArgument);
-        if(scriptValue==='--check'||scriptValue==='-c'){
+        if(isResolvedPackageCli(scriptArgument)){
+          nonLocalCertainty='external-command';
+        }else if(scriptValue==='--check'||scriptValue==='-c'){
           nonLocalCertainty='syntax-check';
         }else if(scriptValue&&!scriptValue.startsWith('-')){
           const options=n.arguments[2];
