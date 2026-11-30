@@ -4152,3 +4152,29 @@ test('keeps Node VM source uncertainty broad when the readFileSync path is dynam
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
     item.executionBoundary === 'node-vm' && !item.scopePath), JSON.stringify(result.uncertainty));
 });
+
+
+test('does not propagate fixture properties after the const-loop object escapes to an opaque helper', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const cases = [{ cleanupKey: '__escapedCleanup' }];",
+      'async function exercise(extensionWorker) {',
+      '  for (const fixture of cases) {',
+      '    inspectFixture(fixture);',
+      '    await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '      await chrome.scripting.executeScript({ func: key => globalThis[key](), args: [cleanupKey] });',
+      '    }, { cleanupKey: fixture.cleanupKey });',
+      '  }',
+      '}'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    site.expression === '__escapedCleanup'
+  ), false);
+  assert.ok(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'globalThis[key]'
+  ), JSON.stringify(result.uncertainty));
+});
