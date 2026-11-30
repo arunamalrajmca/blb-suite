@@ -591,20 +591,55 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const loopValuesByFile = new Map();
   for (const [file, ast] of asts) {
     const bindings = bindingByFile.get(file), constants = constantsByFile.get(file), loopValues = new Map();
+    const objectLoopBindings = new Set(), objectLoopDeclarations = new Set();
     visit(ast, node => {
       if (node.type !== 'ForOfStatement' || node.left.type !== 'VariableDeclaration' ||
           node.left.declarations.length !== 1 || node.left.declarations[0].id.type !== 'Identifier') return;
       const values = staticValue(node.right, constants, 0, bindings);
-      const key = bindings.get(node.left.declarations[0].id);
+      const declaration = node.left.declarations[0].id;
+      const key = bindings.get(declaration);
       if (Array.isArray(values) && key) {
         loopValues.set(key, values);
         // A const loop over a finite array of plain object literals gives a
         // bounded property-value set for that iteration binding. The member
         // resolver accepts only properties present on every object.
         if (node.left.kind === 'const' && values.length && values.every(value =>
-          value && typeof value === 'object' && !Array.isArray(value))) constants.set(key, values);
+          value && typeof value === 'object' && !Array.isArray(value))) {
+          constants.set(key, values);
+          objectLoopBindings.add(key);
+          objectLoopDeclarations.add(declaration);
+        }
       }
     });
+    const unsafeObjectLoopBindings = new Set();
+    const rootBinding = expression => {
+      let current = expression;
+      while (current?.type === 'MemberExpression') current = current.object;
+      return current?.type === 'Identifier' ? bindings.get(current) : null;
+    };
+    const mutatingArrayMethods = new Set(['copyWithin', 'fill', 'pop', 'push', 'reverse', 'shift', 'sort', 'splice', 'unshift']);
+    visit(ast, (node, parent) => {
+      if (node.type === 'Identifier') {
+        const key = bindings.get(node);
+        if (objectLoopBindings.has(key) && !objectLoopDeclarations.has(node) &&
+            !(parent?.type === 'MemberExpression' && parent.object === node)) {
+          unsafeObjectLoopBindings.add(key);
+        }
+      }
+      if (node.type === 'AssignmentExpression' && rootBinding(node.left) &&
+          objectLoopBindings.has(rootBinding(node.left))) unsafeObjectLoopBindings.add(rootBinding(node.left));
+      if (node.type === 'UpdateExpression' && rootBinding(node.argument) &&
+          objectLoopBindings.has(rootBinding(node.argument))) unsafeObjectLoopBindings.add(rootBinding(node.argument));
+      if (node.type === 'UnaryExpression' && node.operator === 'delete' && rootBinding(node.argument) &&
+          objectLoopBindings.has(rootBinding(node.argument))) unsafeObjectLoopBindings.add(rootBinding(node.argument));
+      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+          mutatingArrayMethods.has(node.callee.property?.name) && rootBinding(node.callee.object) &&
+          objectLoopBindings.has(rootBinding(node.callee.object))) unsafeObjectLoopBindings.add(rootBinding(node.callee.object));
+    });
+    for (const key of unsafeObjectLoopBindings) {
+      constants.delete(key);
+      loopValues.delete(key);
+    }
     loopValuesByFile.set(file, loopValues);
   }
 
