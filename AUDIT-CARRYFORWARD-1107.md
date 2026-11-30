@@ -45,7 +45,8 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [x] Fix the object-property fixture's escaped newline so the generated JavaScript contains separate valid statements (commit `609796245314586ac5999f0d941d3faa4e9f92e4`).
 - [x] Prevent namespace re-export descriptors (`export * as ns`) from being flattened into named string exports; retain uncertainty for namespace-object members (commit `c9ffb4c3c9639ce983fceec9bf0f51cfec27e654`).
 - [x] Add a regression asserting a namespace-only member does not become a dynamic-import root (commit `3ed61fa3468c2a7bfe77901fff5d3f3f243da7a6`).
-- [ ] Re-run tests and required CI on `3ed61fa3468c2a7bfe77901fff5d3f3f243da7a6`. The GitHub workflow/status lookup currently returns no runs or statuses for this head; earlier passing checks were attached to the older validation snapshot and must not be counted as current-head passes.
+- [x] Reject direct object-property proofs when spread, accessors/methods, or unresolved computed keys may override the requested property; add a negative regression for spread and dynamic-key overrides (commits `a97541b9eda321609374862762c0b1ca5e50a5c6` and `0c7278be7f530bce7aa0f555c75a25c1740d70f9`).
+- [ ] Re-run tests and required CI on final head `0c7278be7f530bce7aa0f555c75a25c1740d70f9`. The GitHub workflow/status lookup currently returns no runs or statuses for newer commits; earlier passing checks were attached to an older validation snapshot and must not be counted as current-head passes.
 
 ## Unresolved dynamic-site carry-forward baseline
 
