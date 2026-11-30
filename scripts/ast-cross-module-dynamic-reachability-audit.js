@@ -1556,7 +1556,9 @@ function analyzeDynamicExecution(root,files,graph){
   for(const e of extra){if(!outgoing.has(e.from))outgoing.set(e.from,[]);outgoing.get(e.from).push(e.to);}
   const reachable=new Set(graph.roots.map(x=>path.resolve(root,x.file))),queue=[...reachable];
   while(queue.length){const f=queue.shift();for(const t of outgoing.get(f)||[])if(!reachable.has(t)){reachable.add(t);queue.push(t);}}
-  const unresolvedReachable=launches.filter(x=>x.certainty.startsWith('unresolved')&&reachable.has(path.resolve(root,x.file)));
+  const unresolvedReachable=launches
+    .filter(x=>x.certainty.startsWith('unresolved')&&reachable.has(path.resolve(root,x.file)))
+    .sort((a,b)=>a.file.localeCompare(b.file)||(a.line||0)-(b.line||0)||a.kind.localeCompare(b.kind));
   const candidates=files.filter(f=>!reachable.has(f)).map(f=>({file:path.relative(root,f),status:unresolvedReachable.length?'uncertain-dynamic-loader':'candidate-only'}));
   return {launches,resolvedLaunchEdges:extra.map(e=>({from:path.relative(root,e.from),to:path.relative(root,e.to)})),reachable:[...reachable].map(f=>path.relative(root,f)).sort(),unresolvedReachable,candidates};
 }
@@ -1577,6 +1579,9 @@ function run(root=path.resolve(__dirname,'..')){
   console.log('Unresolved dynamic sites in reachable modules: '+dynamic.unresolvedReachable.length);
   console.log('Definite unreachable candidates: '+dynamic.candidates.filter(x=>x.status==='candidate-only').length);
   console.log('Candidates suppressed by dynamic uncertainty: '+dynamic.candidates.filter(x=>x.status!=='candidate-only').length);
+  for(const site of dynamic.unresolvedReachable){
+    console.log('UNRESOLVED DYNAMIC SITE '+JSON.stringify(site));
+  }
   return {crossModule,dynamic};
 }
 if(require.main===module){try{run(process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,'..'));}catch(e){console.error(e.stack||e.message);process.exitCode=1;}}
