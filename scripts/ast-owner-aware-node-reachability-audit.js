@@ -1209,7 +1209,15 @@ function discoverNodeEntrypoints(root, files, sourceByFile) {
       const tokens = argumentText.match(/(?:"[^"]+"|'[^']+'|\S+)/g) || [];
       for (const token of tokens) {
         const script = token.replace(/^["']|["']$/g, '');
-        if (script.startsWith('-') || !/^[A-Za-z0-9_./-]+\.(?:c?js|mjs)$/.test(script)) continue;
+        if (script.startsWith('-')) continue;
+        if (!/^[A-Za-z0-9_./-]+\.(?:c?js|mjs)$/.test(script)) {
+          if (/[\$*{}]/.test(script)) unresolvedEntrypoints.push({
+            file: relative(root, workflow),
+            reason: 'workflow-node-test-dynamic-argument:' + relative(root, workflow),
+            kind: 'unresolved-workflow-test-entrypoint'
+          });
+          continue;
+        }
         const candidates = [...new Set(uniqueWorkingDirectories.map(directory => path.resolve(directory, script)))];
         const existing = candidates.filter(candidate => files.has(candidate));
         if (existing.length) for (const candidate of existing)
@@ -1329,8 +1337,8 @@ function buildModuleGraph(root) {
   const candidates = fileList.filter(file => !reachable.has(file)).map(file => ({
     file: relative(root, file),
     confidence: 'candidate-only',
-    reason: dynamic.length
-      ? 'No static path from a discovered entrypoint; unresolved dynamic module loading may reach this candidate.'
+    reason: dynamic.length || entrypoints.unresolvedEntrypoints.length
+      ? 'No static path from a discovered entrypoint; unresolved dynamic module loading or workflow entrypoint arguments may reach this candidate.'
       : 'No path from package scripts, workflow node commands, Playwright configuration, or discovered Playwright tests.'
   }));
   return {
