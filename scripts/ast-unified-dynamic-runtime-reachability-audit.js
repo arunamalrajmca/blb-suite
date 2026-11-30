@@ -592,6 +592,51 @@ function analyze(root = path.resolve(__dirname, '..')) {
     immutableLiteralLoopValuesByFile.set(file, loopValues);
   }
 
+  // Propagate finite primitive arguments into a uniquely assigned global-window
+  // helper only when every reference is either that one function assignment or
+  // a direct call after the assignment. Any extra read, write, or unknown
+  // caller keeps the parameter unknown.
+  const computedFunctionArgumentValuesByFile = new Map();
+  for (const [file, ast] of asts) {
+    const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
+    const helpers = new Map();
+    const globalWindowProperty = node => node?.type === 'MemberExpression' &&
+      !node.computed && node.object.type === 'Identifier' && node.object.name === 'window' &&
+      !bindings.get(node.object) && node.property.type === 'Identifier'
+      ? node.property.name : null;
+    visit(ast, (node, parent) => {
+      if (node.type !== 'MemberExpression') return;
+      const name = globalWindowProperty(node);
+      if (!name) return;
+      if (!helpers.has(name)) helpers.set(name, { assignments: [], calls: [], invalidUse: false });
+      const helper = helpers.get(name);
+      if (parent?.type === 'AssignmentExpression' && parent.left === node && parent.operator === '=') {
+        helper.assignments.push({ node: parent, value: parent.right });
+      } else if (parent?.type === 'CallExpression' && parent.callee === node) {
+        helper.calls.push(parent);
+      } else helper.invalidUse = true;
+    });
+    const argumentValues = new Map();
+    for (const helper of helpers.values()) {
+      if (helper.invalidUse || helper.assignments.length !== 1 || !helper.calls.length) continue;
+      const assignment = helper.assignments[0];
+      const fn = assignment.value;
+      if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(fn?.type)) continue;
+      if (helper.calls.some(call => call.start <= assignment.node.start)) continue;
+      for (let index = 0; index < (fn.params || []).length; index++) {
+        const parameter = fn.params[index];
+        if (parameter.type !== 'Identifier') continue;
+        const key = bindings.get(parameter);
+        if (!key) continue;
+        const values = helper.calls.map(call => staticValue(call.arguments[index], constants, 0, bindings));
+        if (values.some(value => value === undefined ||
+            !['string', 'number', 'boolean'].includes(typeof value))) continue;
+        argumentValues.set(key, [...new Set(values)]);
+      }
+    }
+    computedFunctionArgumentValuesByFile.set(file, argumentValues);
+  }
+
   const exportsByFile = new Map();
   const reExportsByFile = new Map();
   const exportStarsByFile = new Map();
@@ -3213,8 +3258,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const finiteLoopKeys = node.property.type === 'Identifier'
           ? immutableLiteralLoopValuesByFile.get(file)?.get(bindings.get(node.property))
           : null;
-        if (key === undefined && Array.isArray(finiteLoopKeys) && finiteLoopKeys.length) {
-          for (const finiteKey of finiteLoopKeys) sites.push({
+        const finiteArgumentKeys = node.property.type === 'Identifier'
+          ? computedFunctionArgumentValuesByFile.get(file)?.get(bindings.get(node.property))
+          : null;
+        const finiteKeys = Array.isArray(finiteLoopKeys) ? finiteLoopKeys : finiteArgumentKeys;
+        if (key === undefined && Array.isArray(finiteKeys) && finiteKeys.length) {
+          for (const finiteKey of finiteKeys) sites.push({
             file: rel(root, file), line: node.loc.start.line, kind: 'constant-computed-property',
             expression: String(finiteKey), resolved: null, certainty: 'resolved-constant-key', affectedRoots: []
           });
