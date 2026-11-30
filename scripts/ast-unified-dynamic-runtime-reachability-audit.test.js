@@ -3829,7 +3829,7 @@ test('resolves computed property keys from const loops over direct literal finit
       "for (const level of ['warn', 'error']) {",
       "  console[level]('message');",
       "}"
-    ].join('\\n')
+    ].join('\n')
   });
   const resolved = result.dynamicSites.filter(site =>
     site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
@@ -3850,7 +3850,7 @@ test('keeps computed property keys uncertain for mutable let loop bindings', () 
       "for (level of ['warn', 'error']) {",
       "  console[level]('message');",
       "}"
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site =>
     site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
