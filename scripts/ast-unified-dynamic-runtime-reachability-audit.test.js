@@ -3831,7 +3831,7 @@ test('resolves computed property keys from immutable const loops over literal fi
       "}"
     ].join('\\n')
   });
-  const resolved = result.sites.filter(site =>
+  const resolved = result.dynamicSites.filter(site =>
     site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
     ['warn', 'error'].includes(site.expression)
   );
@@ -3852,7 +3852,7 @@ test('keeps computed property keys uncertain for mutable loop bindings', () => {
       "}"
     ].join('\\n')
   });
-  assert.equal(result.sites.some(site =>
+  assert.equal(result.dynamicSites.some(site =>
     site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
     ['warn', 'error'].includes(site.expression)
   ), false);
