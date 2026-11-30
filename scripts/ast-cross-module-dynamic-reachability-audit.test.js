@@ -2801,7 +2801,7 @@ test('resolves AST concurrency verifier launches from its bounded directory inve
    " const auditOutput = task.auditFile ? await run(process.execPath, [task.auditFile], mode) : '';",
    " return { testOutput, auditOutput };",
    "}",
-  ].join('\\n'));
+  ].join('\n'));
   const files=['scripts/verify-ast-audit-concurrency-equivalence.mjs','scripts/ast-one-audit.js',
    'scripts/ast-one-audit.test.js','scripts/ast-two-audit.js'].map(name=>path.join(root,name));
   const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
@@ -2831,7 +2831,7 @@ test('keeps AST concurrency launches unresolved when the inventory directory is 
    " const testOutput = task.testFile ? await run(process.execPath, ['--test', task.testFile], mode) : '';",
    " const auditOutput = task.auditFile ? await run(process.execPath, [task.auditFile], mode) : '';",
    "}"
-  ].join('\\n'));
+  ].join('\n'));
   const files=['scripts/verify-ast-audit-concurrency-equivalence.mjs','scripts/ast-one-audit.js',
    'scripts/ast-one-audit.test.js'].map(name=>path.join(root,name));
   const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
