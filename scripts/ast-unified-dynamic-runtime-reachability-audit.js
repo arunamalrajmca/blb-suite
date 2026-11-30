@@ -3210,6 +3210,20 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const spec = staticValue(node.arguments[1], constants, 0, bindings);
         const target = typeof spec === 'string' ? resolveInjected(spec) : null;
         addSite(file, node, 'dom-script-setAttribute-injection', spec, target, target ? 'resolved-local' : 'unresolved-dom-script-injection', [], staticPrefix(node.arguments[1], constants, bindings));
+        const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
+        const sourceNode = node.arguments[1];
+        const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
+          sourceNode.callee?.type === 'MemberExpression' &&
+          sourceNode.callee.object?.type === 'Identifier' &&
+          sourceNode.callee.object.name === 'URL' && !bindings.get(sourceNode.callee.object) &&
+          sourceNode.callee.property?.name === 'createObjectURL' &&
+          sourceNode.arguments[0]?.type === 'NewExpression' &&
+          sourceNode.arguments[0].callee?.type === 'Identifier' &&
+          sourceNode.arguments[0].callee.name === 'Blob' &&
+          !bindings.get(sourceNode.arguments[0].callee);
+        if (generatedDataUrl || generatedBlobUrl) addSite(file, node, 'generated-script-source',
+          generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
+          generatedDataUrl ? staticPrefix(sourceNode, constants, bindings) : null);
       }
       if (node.type === 'ExportNamedDeclaration' && node.source) {
         const target = resolveModuleFile(file, node.source.value, fileSet, root, 'import');
