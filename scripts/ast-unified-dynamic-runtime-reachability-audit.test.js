@@ -4295,3 +4295,30 @@ test('classifies generated ServiceWorker registration sources without resolving 
     item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
   ), false);
 });
+
+
+test('keeps ServiceWorker generated-source aliases, shadowing, and mutations unresolved', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function shadowed(URL, Blob) {',
+      "  navigator.serviceWorker.register(URL.createObjectURL(new Blob(['self.addEventListener(\\\"fetch\\\", () => {})'], { type: 'text/javascript' })));",
+      '}',
+      'const createObjectURL = URL.createObjectURL;',
+      "const blobPayload = new Blob(['self.addEventListener(\\\"fetch\\\", () => {})'], { type: 'text/javascript' });",
+      'navigator.serviceWorker.register(createObjectURL(blobPayload));',
+      "let mutableSource = URL.createObjectURL(new Blob(['self.addEventListener(\\\"fetch\\\", () => {})'], { type: 'text/javascript' }));",
+      'mutableSource = rewriteSource(mutableSource);',
+      'navigator.serviceWorker.register(mutableSource);'
+    ].join(' ')
+  });
+  assert.equal(result.dynamicSites.filter(item =>
+    item.kind === 'service-worker-register' && item.certainty === 'unresolved-service-worker-target'
+  ).length, 3, JSON.stringify(result.dynamicSites));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'generated-service-worker-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length, 0, JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
+  ), false);
+});
