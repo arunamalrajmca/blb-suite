@@ -4178,3 +4178,28 @@ test('does not propagate fixture properties after the const-loop object escapes 
     site.expression === 'globalThis[key]'
   ), JSON.stringify(result.uncertainty));
 });
+
+
+test('classifies data and Blob script sources assigned through setAttribute as generated boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const dataScript = document.createElement('script');",
+      "dataScript.setAttribute('src', 'data:text/javascript,globalThis.fromDataAttribute = true');",
+      'document.head.appendChild(dataScript);',
+      "const blobScript = document.createElement('script');",
+      "blobScript.setAttribute('src', URL.createObjectURL(new Blob(['globalThis.fromBlobAttribute = true;'], { type: 'text/javascript' })));",
+      'document.head.appendChild(blobScript);'
+    ].join(' ')
+  });
+  assert.ok(result.dynamicSites.some(item =>
+    item.kind === 'dom-script-setAttribute-injection' &&
+    item.certainty === 'unresolved-dom-script-injection'
+  ));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'generated-script-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length, 2);
+  assert.equal(result.edges.some(item =>
+    item.kind === 'dom-script-setAttribute-injection' && item.to === 'scripts/main.js'
+  ), false);
+});
