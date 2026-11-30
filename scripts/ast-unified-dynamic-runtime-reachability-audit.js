@@ -1767,14 +1767,29 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Calls through these aliases remain unresolved: their argument provenance
     // is not promoted to a local file edge by this narrow alias recognition.
     const importScriptsAliasBindings = new Set();
+    const mutableImportScriptsAliasBindings = new Set();
     if (!hasLocalImportScriptsBinding) {
       visit(ast, (node, parent) => {
-        if (node.type !== 'VariableDeclarator' || parent?.type !== 'VariableDeclaration' ||
-            parent.kind !== 'const' || node.id?.type !== 'Identifier' ||
-            node.init?.type !== 'Identifier' || node.init.name !== 'importScripts' ||
-            bindings.get(node.init)) return;
-        const aliasBinding = bindings.get(node.id);
-        if (aliasBinding) importScriptsAliasBindings.add(aliasBinding);
+        if (node.type === 'VariableDeclarator' && parent?.type === 'VariableDeclaration' &&
+            node.id?.type === 'Identifier' && node.init?.type === 'Identifier' &&
+            node.init.name === 'importScripts' && !bindings.get(node.init)) {
+          const aliasBinding = bindings.get(node.id);
+          if (aliasBinding) {
+            importScriptsAliasBindings.add(aliasBinding);
+            if (parent.kind !== 'const') mutableImportScriptsAliasBindings.add(aliasBinding);
+          }
+        }
+        // Also retain a loader capability assigned after declaration. Mutable
+        // aliases are never used to resolve a payload into a local file edge.
+        if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier' &&
+            node.right?.type === 'Identifier' && node.right.name === 'importScripts' &&
+            !bindings.get(node.right)) {
+          const aliasBinding = bindings.get(node.left);
+          if (aliasBinding) {
+            importScriptsAliasBindings.add(aliasBinding);
+            mutableImportScriptsAliasBindings.add(aliasBinding);
+          }
+        }
       });
     }
     // Identify lexical aliases of the CommonJS loader and createRequire factory.
@@ -3335,8 +3350,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             (hasLocalImportScriptsBinding || bindings.get(callee))) {
           addSite(file, node, 'importScripts', null, null, 'unresolved-shadowed-importScripts', [], staticPrefix(node.arguments[0], constants, bindings));
         } else if (callee.type === 'Identifier' && importScriptsAliasBindings.has(bindings.get(callee))) {
-          addSite(file, node, 'importScripts', null, null, 'unresolved-aliased-importScripts', [],
-            staticPrefix(node.arguments[0], constants, bindings));
+          const aliasBinding = bindings.get(callee);
+          addSite(file, node, 'importScripts', null, null,
+            mutableImportScriptsAliasBindings.has(aliasBinding)
+              ? 'unresolved-mutable-aliased-importScripts'
+              : 'unresolved-aliased-importScripts',
+            [], staticPrefix(node.arguments[0], constants, bindings));
         } else if (callee.type === 'Identifier' && callee.name === 'importScripts') {
           for (const arg of node.arguments) {
             const boundedValues = arg.type === 'Identifier' ? loopValues.get(bindings.get(arg)) : null;
