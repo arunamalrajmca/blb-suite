@@ -543,6 +543,7 @@ try {
   write('scripts/ast-executable-source-coverage-audit.js', '// executable-source audit tooling\n');
   write('scripts/ast-executable-source-coverage-audit.test.js', '// executable-source audit tests\n');
   write('scripts/verify-ast-audit-concurrency-equivalence.mjs', '// audit concurrency verifier\n');
+  write('AUDIT-CARRYFORWARD-1107.md', '# Audit carry-forward checklist\n');
   commit('change repository AST audit tooling');
   result = selectorResult(base);
   assertValue(result, 'full_browser_suite', false, 'AST audit tooling');
