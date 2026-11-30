@@ -1998,19 +1998,25 @@ test('traces dynamic imports through static URL objects based on import.meta.url
       "import(new URL('./url-href-import.js', import.meta.url).href);",
       "const staticRequest = './url-aliased-request.js';",
       "import(new URL(staticRequest, import.meta.url).href);",
+      "import(new URL('./runtime-url-import.js', chrome.runtime.getURL('')));",
+      "import(new URL('./runtime-url-href-import.js', browser.runtime.getURL('')).href);",
       "import('./shadowed-url-module.js');"
     ].join('\n'));
-    f.write('extension/shadowed-url-module.js',
-      "function shadowed(URL) { import(new URL('./shadowed-url-import.js', import.meta.url).href); }");
+    f.write('extension/shadowed-url-module.js', [
+      "function shadowed(URL) { import(new URL('./shadowed-url-import.js', import.meta.url).href); }",
+      "function shadowedChrome(chrome) { import(new URL('./shadowed-runtime-url-import.js', chrome.runtime.getURL(''))); }"
+    ].join('\n'));
     for (const name of [
       'url-object-import.js', 'url-href-import.js', 'url-aliased-request.js',
-      'shadowed-url-import.js'
+      'runtime-url-import.js', 'runtime-url-href-import.js',
+      'shadowed-url-import.js', 'shadowed-runtime-url-import.js'
     ]) f.write('extension/' + name, 'self.loaded = true;');
 
     const result = discover(f.root);
     const byFile = new Map(result.entries.map(item => [item.file, item]));
     for (const name of [
-      'url-object-import.js', 'url-href-import.js', 'url-aliased-request.js'
+      'url-object-import.js', 'url-href-import.js', 'url-aliased-request.js',
+      'runtime-url-import.js', 'runtime-url-href-import.js'
     ]) {
       assert.equal(byFile.get('extension/' + name).classification,
         'statically-rooted-or-imported', name);
@@ -2018,6 +2024,8 @@ test('traces dynamic imports through static URL objects based on import.meta.url
         root.kind === 'static-dynamic-import-url'), name);
     }
     assert.equal(byFile.get('extension/shadowed-url-import.js').classification,
+      'unaccounted-for');
+    assert.equal(byFile.get('extension/shadowed-runtime-url-import.js').classification,
       'unaccounted-for');
     assert.ok(result.dynamicSites.some(item =>
       item.file === 'extension/shadowed-url-module.js' &&
