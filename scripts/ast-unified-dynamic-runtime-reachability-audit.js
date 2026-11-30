@@ -783,6 +783,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
         argumentValues.set(key, [...new Set(values)]);
       }
     }
+    if (file.endsWith('scripts/main.js')) console.log('[callback-map-debug]',
+      [...callsByFunction].map(([fn, observations]) => ({
+        line: fn.loc?.start.line, params: (fn.params || []).map(parameter => ({
+          type: parameter.type, name: parameter.name, binding: parameter.type === 'Identifier' ? bindings.get(parameter) : null
+        })), observations
+      })), [...argumentValues.entries()]);
     computedCallbackArgumentValuesByFile.set(file, argumentValues);
   }
 
