@@ -1456,10 +1456,12 @@ function analyzeDynamicExecution(root,files,graph){
         !property.computed&&property.key?.name==='cwd');
       if(cwdProperty?.value?.type!=='Identifier'||cwdProperty.value.name!=='root')return null;
       const sourceText=fs.readFileSync(file,'utf8');
-      const selectorImport='readFileSync(new URL("../../scripts/select-browser-specs.mjs", import.meta.url), "utf8")';
-      const classifierImport='readFileSync(new URL("../../scripts/classify-ci-changes.mjs", import.meta.url), "utf8")';
-      if(!sourceText.includes(selectorImport)||!sourceText.includes('mkdtempSync('))return null;
-      if(scriptValue==='scripts/classify-ci-changes.mjs'&&!sourceText.includes(classifierImport))return null;
+      const selectorImport=sourceText.includes('const selectorSource = readFileSync')&&
+        sourceText.includes('new URL("../../scripts/select-browser-specs.mjs", import.meta.url)');
+      const classifierImport=sourceText.includes('const classifierSource = readFileSync')&&
+        sourceText.includes('new URL("../../scripts/classify-ci-changes.mjs", import.meta.url)');
+      if(!selectorImport||!sourceText.includes('mkdtempSync('))return null;
+      if(scriptValue==='scripts/classify-ci-changes.mjs'&&!classifierImport)return null;
       let copied=false;
       if(relativeFile==='tests/selector/browser-selector-decisions.test.mjs'){
         copied=sourceText.includes('function fixture(selector = selectorSource, registry = registrySource)')&&
