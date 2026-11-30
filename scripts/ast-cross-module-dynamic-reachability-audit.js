@@ -1515,28 +1515,20 @@ function analyzeDynamicExecution(root,files,graph){
         "auditFile: auditName ? path.join(root, 'scripts', auditName) : null"
       ];
       if(required.some(fragment=>!sourceText.includes(fragment)))return null;
-      if(call.arguments[0]?.type!=='Identifier'||call.arguments[1]?.type!=='Identifier')return null;
-      const commandVariable=bindingForIdentifier(call.arguments[0]),argsVariable=bindingForIdentifier(call.arguments[1]);
-      let runVariable=null;
+      let runFunction=null,executeTaskFunction=null;
       visit(ast,node=>{
-        if(node.type!=='FunctionDeclaration'||node.id?.name!=='run'||
-          node.params[0]?.type!=='Identifier'||node.params[1]?.type!=='Identifier')return;
-        if(bindingForIdentifier(node.params[0])!==commandVariable||bindingForIdentifier(node.params[1])!==argsVariable)return;
-        let exactSpawn=false;
-        visit(node.body,inner=>{
-          if(inner.type==='CallExpression'&&childProcessMethodForCall(inner)==='spawn'&&
-            inner.arguments[0]?.type==='Identifier'&&bindingForIdentifier(inner.arguments[0])===commandVariable&&
-            inner.arguments[1]?.type==='Identifier'&&bindingForIdentifier(inner.arguments[1])===argsVariable)exactSpawn=true;
-        });
-        if(exactSpawn)runVariable=bindingForIdentifier(node.id);
+        if(node.type==='FunctionDeclaration'&&node.id?.name==='run')runFunction=node;
+        if(node.type==='FunctionDeclaration'&&node.id?.name==='executeTask')executeTaskFunction=node;
       });
-      if(!runVariable)return null;
-      let executeTaskVariable=null;
-      visit(ast,node=>{
-        if(node.type==='FunctionDeclaration'&&node.id?.name==='executeTask'&&
-          node.params[0]?.type==='Identifier')executeTaskVariable=bindingForIdentifier(node.params[0]);
+      if(!runFunction||!executeTaskFunction||runFunction.params[0]?.name!=='command'||
+        runFunction.params[1]?.name!=='args'||executeTaskFunction.params[0]?.name!=='task')return null;
+      let containsSpawn=false;
+      visit(runFunction.body,node=>{
+        if(node.type==='CallExpression'&&node.callee?.type==='Identifier'&&
+          node.callee.name==='spawn'&&node.arguments[0]?.name==='command'&&node.arguments[1]?.name==='args')
+          containsSpawn=true;
       });
-      if(!executeTaskVariable)return null;
+      if(!containsSpawn)return null;
       const inventoryDirectory=path.join(root,'scripts');
       let directoryNames;
       try{directoryNames=fs.readdirSync(inventoryDirectory);}catch{return null;}
@@ -1549,26 +1541,24 @@ function analyzeDynamicExecution(root,files,graph){
       };
       if([...targetsByKind.testFile,...targetsByKind.auditFile].some(target=>!set.has(target)))return null;
       const launches=[],edges=[],seenKinds=new Set();
-      visit(ast,node=>{
-        if(node.type!=='CallExpression'||node.callee?.type!=='Identifier'||
-          bindingForIdentifier(node.callee)!==runVariable)return;
+      visit(executeTaskFunction.body,node=>{
+        if(node.type!=='CallExpression'||node.callee?.type!=='Identifier'||node.callee.name!=='run')return;
         const executable=node.arguments[0],values=staticArrayElements(node.arguments[1]);
         const processPath=executable?.type==='MemberExpression'&&!executable.computed&&
           executable.object?.type==='Identifier'&&executable.object.name==='process'&&
           isUnboundGlobal(executable.object)&&executable.property?.name==='execPath';
         if(!processPath||!values)return;
         const taskProperty=values.find(value=>value?.type==='MemberExpression'&&
-          value.object?.type==='Identifier'&&value.property?.type==='Identifier'&&
-          ['testFile','auditFile'].includes(value.property.name));
+          value.object?.type==='Identifier'&&value.object.name==='task'&&
+          value.property?.type==='Identifier'&&['testFile','auditFile'].includes(value.property.name));
         const kind=taskProperty?.property?.name;
-        if(!kind||seenKinds.has(kind)||bindingForIdentifier(taskProperty.object)!==executeTaskVariable)return;
+        if(!kind||seenKinds.has(kind))return;
         if(kind==='testFile'&&!(values.length===2&&staticStringValue(values[0])==='--test'))return;
-        if(kind==='auditFile'&&!(values.length===1))return;
+        if(kind==='auditFile'&&values.length!==1)return;
         seenKinds.add(kind);
         for(const target of targetsByKind[kind]){
-          const relativeTarget=path.relative(root,target);
           launches.push({file:path.relative(root,file),line:node.loc.start.line,kind:'child-process-launch',
-            method:'spawn',command:'process.execPath',resolved:relativeTarget,
+            method:'spawn',command:'process.execPath',resolved:path.relative(root,target),
             certainty:'resolved-local',provenance:'ast-audit-directory-inventory'});
           edges.push({from:file,to:target});
         }
