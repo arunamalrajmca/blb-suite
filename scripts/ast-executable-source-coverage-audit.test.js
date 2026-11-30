@@ -1923,3 +1923,34 @@ test('traces dynamic imports through static object-literal config properties and
     f.cleanup();
   }
 });
+
+
+test('does not flatten namespace re-exports into named string exports', () => {
+  const f = fixture();
+  try {
+    f.write('extension/manifest.json', JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }));
+    f.write('extension/namespace-source.js',
+      "export const hiddenSpecifier = './namespace-hidden.js';");
+    f.write('extension/namespace-barrel.js',
+      "export * as hiddenNamespace from './namespace-source.js';");
+    f.write('extension/background.js', [
+      "import { hiddenSpecifier } from './namespace-barrel.js';",
+      'import(hiddenSpecifier);'
+    ].join('\n'));
+    f.write('extension/namespace-hidden.js', 'self.loaded = true;');
+
+    const result = discover(f.root);
+    const entry = result.entries.find(item =>
+      item.file === 'extension/namespace-hidden.js');
+    assert.equal(entry.classification, 'unaccounted-for');
+    assert.ok(result.dynamicSites.some(item =>
+      item.file === 'extension/background.js' &&
+      item.api === 'dynamic-import' &&
+      item.certainty === 'dynamic-module-target'));
+  } finally {
+    f.cleanup();
+  }
+});
