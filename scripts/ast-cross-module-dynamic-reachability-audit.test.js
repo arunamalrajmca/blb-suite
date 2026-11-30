@@ -2738,3 +2738,27 @@ test('resolves process.execPath local script targets and excludes syntax-only No
     fs.rmSync(root,{recursive:true,force:true});
   }
 });
+
+
+test('resolves ESM process.execPath and classifies createRequire package CLIs as external',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'esm-node-cli-targets-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{run:'node scripts/main.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/main.mjs'),[
+   "import { spawnSync } from 'node:child_process';",
+   "import { createRequire } from 'node:module';",
+   "const require = createRequire(import.meta.url);",
+   "const cli = require.resolve('@playwright/test/cli');",
+   "spawnSync(process.execPath, ['scripts/child.mjs']);",
+   "spawnSync(process.execPath, [cli, 'test']);"
+  ].join('\\n'));
+  fs.writeFileSync(path.join(root,'scripts/child.mjs'),'export const child = true;');
+  const files=['scripts/main.mjs','scripts/child.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const processLaunches=result.launches.filter(site=>site.kind==='child-process-launch');
+  assert.deepEqual(processLaunches.map(site=>site.certainty),['node-argv-script','external-command']);
+  assert.equal(result.resolvedLaunchEdges.filter(edge=>edge.to==='scripts/child.mjs').length,1);
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
