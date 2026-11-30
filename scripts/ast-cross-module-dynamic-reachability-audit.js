@@ -1977,7 +1977,10 @@ function analyzeDynamicExecution(root,files,graph){
   const unresolvedReachable=launches
     .filter(x=>x.certainty.startsWith('unresolved')&&reachable.has(path.resolve(root,x.file)))
     .sort((a,b)=>a.file.localeCompare(b.file)||(a.line||0)-(b.line||0)||a.kind.localeCompare(b.kind));
-  const candidates=files.filter(f=>!reachable.has(f)).map(f=>({file:path.relative(root,f),status:unresolvedReachable.length?'uncertain-dynamic-loader':'candidate-only'}));
+  const candidates=files.filter(f=>!reachable.has(f)).map(f=>({
+    file:path.relative(root,f),
+    status:unresolvedReachable.length||graph.unresolvedEntrypoints?.length?'uncertain-dynamic-loader':'candidate-only'
+  }));
   return {launches,resolvedLaunchEdges:extra.map(e=>({from:path.relative(root,e.from),to:path.relative(root,e.to)})),reachable:[...reachable].map(f=>path.relative(root,f)).sort(),unresolvedReachable,candidates};
 }
 function run(root=path.resolve(__dirname,'..')){
