@@ -123,3 +123,12 @@ The 47 unresolved dynamic-execution observations are a separate boundary invento
 - [ ] Investigate serialized `chrome.scripting.executeScript({func,args})` argument provenance without treating inline function bodies as file roots.
 - [ ] Reconcile the seven external callback-owner sites; keep opaque thenables unresolved.
 - [ ] Keep the 47 dynamic-execution boundaries as their own category and inspect only cases where complete generated source is recoverable.
+
+
+### Bounded finite-key implementation in progress
+
+- [x] Add a narrowly scoped resolver for computed property keys when the property is a const loop binding iterating a direct literal array containing only string/number literals.
+- [x] Keep the existing broader loop-value summary separate; the new computed-key proof does not accept let/var, aliases to mutable arrays, spreads, dynamic array elements, or reassigned loop bindings.
+- [x] Add a positive regression for `for (const level of ['warn', 'error']) console[level](...)`.
+- [x] Add a negative regression for a mutable `let level` loop binding.
+- [ ] Validate both regressions and the unified-runtime audit on the new PR head; only then update the seven-site triage table to mark `console[level]` resolved.
