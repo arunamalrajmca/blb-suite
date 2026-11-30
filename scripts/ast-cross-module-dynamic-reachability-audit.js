@@ -1596,7 +1596,7 @@ function analyzeDynamicExecution(root,files,graph){
       const nodeExecutable=processExecPath||!!command&&['node','nodejs','node.exe','nodejs.exe'].includes(path.basename(command).toLowerCase());
       if(childProcessMethod==='fork'&&command){candidate=path.resolve(path.dirname(file),command);kind='fork-script';}
       else if(command&&/^(?:\.{1,2}\/|\/)/.test(command)){candidate=path.resolve(path.dirname(file),command);kind='direct-script-path';}
-      else if(nodeExecutable){
+      else if(nodeExecutable&&childProcessMethod!=='fork'){
         const nodeArguments=staticArrayElements(n.arguments[1]);
         const scriptArgument=nodeArguments?.[0];
         const scriptValue=staticStringValue(scriptArgument);
@@ -1604,13 +1604,14 @@ function analyzeDynamicExecution(root,files,graph){
           nonLocalCertainty='syntax-check';
         }else if(scriptValue&&!scriptValue.startsWith('-')){
           const options=n.arguments[2];
-          const cwdProperty=options?.type==='ObjectExpression'
-            ? options.properties.find(property=>property.type==='Property'&&!property.computed
-              &&property.key?.type==='Identifier'&&property.key.name==='cwd') : null;
+          const cwdProperties=options?.type==='ObjectExpression'
+            ? options.properties.filter(property=>property.type==='Property'&&!property.computed
+              &&property.key?.type==='Identifier'&&property.key.name==='cwd') : [];
           const hasUnknownCwdSpread=options?.type==='ObjectExpression'
             &&options.properties.some(property=>property.type==='SpreadElement');
-          const cwd=cwdProperty?staticStringValue(cwdProperty.value)
-            :hasUnknownCwdSpread?null:root;
+          const cwd=cwdProperties.length===1&&!hasUnknownCwdSpread
+            ?staticStringValue(cwdProperties[0].value)
+            :cwdProperties.length===0&&!hasUnknownCwdSpread?root:null;
           if(path.isAbsolute(scriptValue))candidate=path.resolve(scriptValue);
           else if(cwd!==null)candidate=path.resolve(cwd,scriptValue);
           if(candidate){
