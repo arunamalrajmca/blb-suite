@@ -1094,6 +1094,11 @@ function discover(root) {
           receiver = receiver.expression;
         }
         if (receiver?.type !== 'ObjectExpression') return null;
+        // Any spread, accessor, method, or unknown computed key can change the
+        // effective property value. Keep this object member unresolved.
+        if (receiver.properties.some(entry => entry.type !== 'Property' ||
+            entry.kind !== 'init' || entry.method ||
+            entry.computed && dynamicImportSpecifierValue(entry.key, depth + 1) === null)) return null;
         const key = node.computed
           ? dynamicImportSpecifierValue(node.property, depth + 1)
           : node.property?.type === 'Identifier' ? node.property.name : null;
