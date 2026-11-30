@@ -2764,6 +2764,49 @@ test('resolves ESM process.execPath and classifies createRequire package CLIs as
 });
 
 
+test('resolves CI routing test wrapper callsites and separates native git launches',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ci-routing-wrapper-provenance-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{test:'node scripts/test-ci-routing-selector.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/select-browser-specs.mjs'),'export const selected=true;');
+  fs.writeFileSync(path.join(root,'scripts/test-ci-routing-selector.js'),[
+   "const cp = require('child_process');",
+   "const path = require('path');",
+   "const selector = path.join(__dirname, 'select-browser-specs.mjs');",
+   "const run = (args, options = {}) => cp.execFileSync(args[0], args.slice(1), { cwd: process.cwd(), ...options });",
+   "run(['git', 'status']);",
+   "run([process.execPath, selector, 'HEAD']);"
+  ].join('\n'));
+  const files=['scripts/test-ci-routing-selector.js','scripts/select-browser-specs.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launches=result.launches.filter(site=>site.provenance==='run-wrapper-callsite');
+  assert.deepEqual(launches.map(site=>[site.command,site.certainty,site.resolved]),[
+   ['git','external-command',null],
+   ['process.execPath','resolved-local','scripts/select-browser-specs.mjs']
+  ]);
+  assert.ok(result.resolvedLaunchEdges.some(edge=>edge.to==='scripts/select-browser-specs.mjs'));
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('keeps CI routing wrapper callsites unresolved when their command array is dynamic',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ci-routing-wrapper-dynamic-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{test:'node scripts/test-ci-routing-selector.js'}}));
+  fs.writeFileSync(path.join(root,'scripts/test-ci-routing-selector.js'),[
+   "const cp = require('child_process');",
+   "const run = (args, options = {}) => cp.execFileSync(args[0], args.slice(1), options);",
+   "run(process.env.DYNAMIC_COMMAND);"
+  ].join('\n'));
+  const files=['scripts/test-ci-routing-selector.js'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.unresolvedReachable.length,1);
+  assert.equal(result.unresolvedReachable[0].certainty,'unresolved-process-target');
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('resolves bounded validation-test-manifest entries to local Node launch edges',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'validation-manifest-process-'));
  try{
