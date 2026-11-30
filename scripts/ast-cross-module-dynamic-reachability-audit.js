@@ -1386,6 +1386,45 @@ function analyzeDynamicExecution(root,files,graph){
       }
       return null;
     };
+    const pathModuleVariables=new Set();
+    visit(ast,(node,parent)=>{
+      if(node.type==='ImportDeclaration'&&['path','node:path'].includes(node.source?.value)){
+        for(const specifier of node.specifiers||[]){
+          if(specifier.type==='ImportDefaultSpecifier'||specifier.type==='ImportNamespaceSpecifier'){
+            const variable=bindingForIdentifier(specifier.local);if(variable)pathModuleVariables.add(variable);
+          }
+        }
+      }
+      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&node.init?.type==='CallExpression'
+        &&parent?.kind==='const'&&node.init.callee.type==='Identifier'&&node.init.callee.name==='require'
+        &&isUnboundGlobal(node.init.callee)&&['path','node:path'].includes(literalString(node.init.arguments[0],file))){
+        const variable=bindingForIdentifier(node.id);if(variable)pathModuleVariables.add(variable);
+      }
+    });
+    const staticStringValue=(node,active=new Set(),depth=0)=>{
+      if(!node||depth>12)return null;
+      const direct=literalString(node,file,pathModuleVariables,unboundIdentifiers,variableForIdentifier);
+      if(direct!==null)return direct;
+      if(node.type==='BinaryExpression'&&node.operator==='+'){
+        const left=staticStringValue(node.left,active,depth+1),right=staticStringValue(node.right,active,depth+1);
+        return left===null||right===null?null:left+right;
+      }
+      if(node.type==='CallExpression'&&node.callee.type==='MemberExpression'
+        &&node.callee.object.type==='Identifier'&&pathModuleVariables.has(bindingForIdentifier(node.callee.object))
+        &&['join','resolve'].includes(node.callee.property.name)){
+        const parts=node.arguments.map(argument=>staticStringValue(argument,active,depth+1));
+        if(parts.some(part=>part===null))return null;
+        return node.callee.property.name==='join'?path.join(...parts):path.resolve(...parts);
+      }
+      if(node.type!=='Identifier')return null;
+      const variable=bindingForIdentifier(node);
+      if(!variable||active.has(variable))return null;
+      const definition=(variable.defs||[]).find(item=>item.type==='Variable');
+      if(!definition||definition.parent?.kind!=='const'||!definition.node?.init)return null;
+      if((variable.references||[]).some(reference=>reference.isWrite()&&!reference.init))return null;
+      const next=new Set(active);next.add(variable);
+      return staticStringValue(definition.node.init,next,depth+1);
+    };
     const requireAliases=new Set(),workerConstructorAliases=new Set(),importScriptsAliases=new Set();
     const isGlobalWorkerConstructor=node=>{
       if(node?.type==='Identifier')return ['Worker','SharedWorker'].includes(node.name)&&isUnboundGlobal(node);
