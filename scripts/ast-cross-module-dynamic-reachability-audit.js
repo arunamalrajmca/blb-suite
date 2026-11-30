@@ -1505,7 +1505,7 @@ function analyzeDynamicExecution(root,files,graph){
         argvArg?.type!=='CallExpression'||argvArg.callee?.type!=='MemberExpression'||
         argvArg.callee.property?.name!=='slice'||argvArg.callee.object?.type!=='Identifier'||
         argvArg.callee.object.name!==commandArg.object.name||
-        literalString(argvArg.arguments[0],file)!==null&&staticStringValue(argvArg.arguments[0])!=='1')return null;
+        !(argvArg.arguments[0]?.type==='Literal'&&argvArg.arguments[0].value===1))return null;
       const argsVariable=bindingForIdentifier(commandArg.object);
       let wrapperVariable=null,wrapperFunction=null;
       visit(ast,node=>{
@@ -1520,11 +1520,11 @@ function analyzeDynamicExecution(root,files,graph){
           childProcessModuleBindings.has(bindingForIdentifier(inner.callee.object))&&
           inner.arguments[0]?.type==='MemberExpression'&&inner.arguments[0].computed&&
           inner.arguments[0].object?.type==='Identifier'&&bindingForIdentifier(inner.arguments[0].object)===argsVariable&&
-          literalString(inner.arguments[0].property,file)==='0'&&
+          inner.arguments[0].property?.type==='Literal'&&inner.arguments[0].property.value===0&&
           inner.arguments[1]?.type==='CallExpression'&&inner.arguments[1].callee?.type==='MemberExpression'&&
           inner.arguments[1].callee.property?.name==='slice'&&inner.arguments[1].callee.object?.type==='Identifier'&&
           bindingForIdentifier(inner.arguments[1].callee.object)===argsVariable&&
-          staticStringValue(inner.arguments[1].arguments[0])==='1');
+          inner.arguments[1].arguments[0]?.type==='Literal'&&inner.arguments[1].arguments[0].value===1);
         if(exact){wrapperVariable=bindingForIdentifier(node.id);wrapperFunction=node.init;}
       });
       if(!wrapperVariable||!wrapperFunction)return null;
