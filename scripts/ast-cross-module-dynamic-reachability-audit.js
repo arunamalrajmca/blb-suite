@@ -1436,6 +1436,67 @@ function analyzeDynamicExecution(root,files,graph){
       const next=new Set(active);next.add(variable);
       return staticStringValue(definition.node.init,next,depth+1);
     };
+    const resolveValidationManifestTargets=call=>{
+      if(path.relative(root,file)!=='scripts/run-validation-tests.js')return null;
+      const args=staticArrayElements(call.arguments[1]);
+      if(!args||args.length!==1||args[0]?.type!=='Identifier')return null;
+      const targetVariable=bindingForIdentifier(args[0]);
+      const targetDefinition=(targetVariable?.defs||[]).find(item=>item.type==='Variable');
+      const targetInit=targetDefinition?.node?.init;
+      if(targetDefinition?.parent?.kind!=='const'||targetInit?.type!=='CallExpression'||
+        targetInit.callee?.type!=='MemberExpression'||targetInit.callee.property?.name!=='join'||
+        targetInit.callee.object?.type!=='Identifier'||
+        !pathModuleVariables.has(bindingForIdentifier(targetInit.callee.object))||
+        targetInit.arguments[0]?.type!=='Identifier'||targetInit.arguments[0].name!=='__dirname'||
+        targetInit.arguments[1]?.type!=='MemberExpression'||targetInit.arguments[1].computed||
+        targetInit.arguments[1].property?.name!=='script'||targetInit.arguments[1].object?.type!=='Identifier')return null;
+      const testVariable=bindingForIdentifier(targetInit.arguments[1].object);
+      let matchingLoop=null;
+      visit(ast,node=>{
+        if(node.type!=='ForOfStatement'||node.left?.type!=='VariableDeclaration'||
+          node.left.declarations.length!==1||node.left.declarations[0].id?.type!=='Identifier'||
+          node.right?.type!=='Identifier')return;
+        if(bindingForIdentifier(node.left.declarations[0].id)===testVariable)
+          matchingLoop={node,testsVariable:bindingForIdentifier(node.right)};
+      });
+      if(!matchingLoop||!matchingLoop.testsVariable)return null;
+      const testsDefinition=(matchingLoop.testsVariable.defs||[]).find(item=>item.type==='Variable');
+      const parseCall=testsDefinition?.node?.init;
+      if(testsDefinition?.parent?.kind!=='const'||parseCall?.type!=='CallExpression'||
+        parseCall.callee?.type!=='MemberExpression'||parseCall.callee.object?.name!=='JSON'||
+        parseCall.callee.property?.name!=='parse'||!isUnboundGlobal(parseCall.callee.object))return null;
+      const readCall=parseCall.arguments[0];
+      if(readCall?.type!=='CallExpression'||readCall.callee?.type!=='MemberExpression'||
+        readCall.callee.property?.name!=='readFileSync'||readCall.callee.object?.type!=='Identifier')return null;
+      const fsVariable=bindingForIdentifier(readCall.callee.object);
+      const fsDefinition=(fsVariable?.defs||[]).find(item=>item.type==='Variable');
+      const fsInit=fsDefinition?.node?.init;
+      if(fsDefinition?.parent?.kind!=='const'||fsInit?.type!=='CallExpression'||
+        fsInit.callee?.type!=='Identifier'||!isUnboundGlobal(fsInit.callee)||
+        !['fs','node:fs'].includes(literalString(fsInit.arguments[0],file)))return null;
+      const manifestPath=readCall.arguments[0];
+      if(manifestPath?.type!=='CallExpression'||manifestPath.callee?.type!=='MemberExpression'||
+        manifestPath.callee.property?.name!=='join'||manifestPath.callee.object?.type!=='Identifier'||
+        !pathModuleVariables.has(bindingForIdentifier(manifestPath.callee.object))||
+        manifestPath.arguments[0]?.type!=='Identifier'||manifestPath.arguments[0].name!=='__dirname'||
+        literalString(manifestPath.arguments[1],file)!=='validation-test-manifest.json')return null;
+      const manifestFile=path.resolve(path.dirname(file),'validation-test-manifest.json');
+      if(!fs.existsSync(manifestFile))return null;
+      let manifest;
+      try{manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8'));}catch{return null;}
+      if(!Array.isArray(manifest)||!manifest.length)return null;
+      const names=new Set(),targets=[];
+      for(const entry of manifest){
+        if(!entry||typeof entry.script!=='string'||!entry.script||names.has(entry.script))return null;
+        names.add(entry.script);
+        const candidate=path.resolve(path.dirname(file),entry.script);
+        const relative=path.relative(root,candidate);
+        if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative)||
+          !/\.(?:js|cjs|mjs)$/.test(candidate)||!set.has(candidate))return null;
+        targets.push(candidate);
+      }
+      return targets;
+    };
     const requireAliases=new Set(),createRequireAliases=new Set(),workerConstructorAliases=new Set(),importScriptsAliases=new Set();
     const isGlobalWorkerConstructor=node=>{
       if(node?.type==='Identifier')return ['Worker','SharedWorker'].includes(node.name)&&isUnboundGlobal(node);
@@ -1638,6 +1699,18 @@ function analyzeDynamicExecution(root,files,graph){
         &&n.arguments[0].property?.type==='Identifier'&&n.arguments[0].property.name==='execPath'
         &&isUnboundGlobal(n.arguments[0].object);
       const nodeExecutable=processExecPath||!!command&&['node','nodejs','node.exe','nodejs.exe'].includes(path.basename(command).toLowerCase());
+      const manifestTargets=nodeExecutable&&childProcessMethod!=='fork'
+        ?resolveValidationManifestTargets(n):null;
+      if(manifestTargets){
+        for(const manifestTarget of manifestTargets){
+          const relativeTarget=path.relative(root,manifestTarget);
+          launches.push({file:path.relative(root,file),line:n.loc.start.line,kind:'child-process-launch',
+            method:childProcessMethod,command:'process.execPath',resolved:relativeTarget,
+            certainty:'resolved-local',provenance:'validation-test-manifest'});
+          extra.push({from:file,to:manifestTarget});
+        }
+        return;
+      }
       if(isPlaywrightChromiumExecutable(n.arguments[0])){
         nonLocalCertainty='external-command';
       }else if(childProcessMethod==='fork'&&command){candidate=path.resolve(path.dirname(file),command);kind='fork-script';}
