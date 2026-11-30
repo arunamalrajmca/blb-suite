@@ -68,7 +68,7 @@ test('resolves statically composed dynamic require specifiers',()=>{
 test('resolves child process fork and node argv targets into reachability',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'dynamic-reach-'));
  try{fs.mkdirSync(path.join(root,'scripts'));fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
- fs.writeFileSync(path.join(root,'scripts/main.js'),"const cp=require('node:child_process'); cp.fork('./worker.js'); cp.spawn('node',['./child.js']);");
+ fs.writeFileSync(path.join(root,'scripts/main.js'),"const cp=require('node:child_process'); cp.fork('./worker.js'); cp.spawn('node',['./scripts/child.js']);");
  fs.writeFileSync(path.join(root,'scripts/worker.js'),'module.exports=true;');fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports=true;');
  const files=['main.js','worker.js','child.js'].map(x=>path.join(root,'scripts',x)),g=buildModuleGraph(root),r=analyzeDynamicExecution(root,files,g);
  assert.ok(r.reachable.includes('scripts/worker.js'));assert.ok(r.reachable.includes('scripts/child.js'));assert.equal(r.resolvedLaunchEdges.length,2);}
@@ -97,7 +97,7 @@ test('keeps mutated argv arrays and overridable cwd options unresolved',()=>{
    "const cp=require('node:child_process');",
    "const args=['./child.js']; args[0]=process.env.CHILD; cp.spawn('node',args);",
    "cp.spawn('node',['./child.js'],{cwd:process.cwd(), ...overrides});"
-  ].join('\\n'));
+  ].join('\n'));
   fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports=true;');
   const files=['scripts/main.js','scripts/child.js'].map(name=>path.join(root,name));
   const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
