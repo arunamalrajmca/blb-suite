@@ -82,6 +82,7 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [x] Require unshadowed global URL, a static relative/extension-root request, and exact import.meta.url base; preserve uncertainty for shadowed URL or unknown bases.
 - [x] Add module resolution regressions for query/hash suffixes and extensionless directory index.js.
 - [x] Add positive/negative URL-base tests for import.meta.url, runtime.getURL, statically aliased request strings, and shadowed URL/runtime roots.
+- [x] Sort reachable unresolved loader/process sites deterministically and emit each as a JSON-line inventory record; add a regression that verifies the report output matches the analyzer's unresolved-site result.
 - [ ] Run focused executable-source AST tests and selected repository AST audits against the final head.
 - [ ] Recompute reachable-module dynamic-site inventory and reconcile the 55 prior sites, documenting which are resolved, still unresolved, newly discovered, or deduplicated with evidence.
 - [ ] Continue cross-module import/export resolution through extension/index variants, aliases, query/hash requests, and ambiguous cycles; retain conflicts/uncertain bindings.
