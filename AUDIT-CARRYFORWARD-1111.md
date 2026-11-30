@@ -87,3 +87,39 @@ The selected repository AST audit job completed successfully on this exact head.
 4. Re-run the affected focused audit family, then the selected repository AST audits on the new head. Keep the executable-source extension-only audit separate unless packaged extension inputs change or a deliberate full run is requested.
 5. Update the inventory only after the corresponding tests and analyzer report pass on the same head.
 
+
+
+### Focused computed-property / callback-owner triage
+
+The unified-runtime report contains **1,139 uncertainty observations** in total across its seven reported kinds. The following counts are observations, not unique source files or unique runtime paths:
+
+| Kind | Observations |
+|---|---:|
+| unresolved computed property | 602 |
+| require | 262 |
+| reflective property enumeration | 166 |
+| static import | 159 |
+| prototype or descriptor mutation | 148 |
+| unresolved dynamic execution | 47 |
+| unresolved external callback owner | 7 |
+
+The seven unresolved computed-property call/construct sites are now isolated for focused review:
+
+| Source | Expression | Initial audit disposition |
+|---|---|---|
+| `regression-suite/tests/resolver-tests.mjs:225` | `syntax[next(syntax.length)]` | Keep uncertain: selected index comes from a runtime helper |
+| `tests/browser/extension-lifecycle.spec.js:1418` | `globalThis[key]` | Investigate whether the `executeScript` argument list proves the cleanup key at the serialized function boundary |
+| `tests/browser/extension-lifecycle.spec.js:1493` | `globalThis[key]` | Same serialized-function argument provenance question; retain uncertainty until proven |
+| `tests/browser/popup-master-toggle-regression.spec.js:601` | `pending[index]` | Investigate helper callsites for a unique literal index; otherwise retain dynamic array-index uncertainty |
+| `tests/browser/popup-site-toggle-independence.spec.js:625` | `window.__permissionResolvers[name]` | The caller iterates a finite `resolutionOrder` and the map is populated from `['pageButton','doubleClick']`; investigate bounded loop-value propagation |
+| `tests/browser/redirect-toggle-isolation.spec.js:160` | `resolvers[index]` | Investigate helper callsites for finite literal indices; otherwise retain uncertainty |
+| `tests/browser/source-page-button-redirect-separation.spec.js:104` | `console[level]` | The loop iterates the literal keys `warn` and `error`; investigate safe finite-key resolution |
+
+The seven unresolved external callback-owner observations are concentrated in two browser tests: four in `tests/browser/scripttagger-global-injection.spec.js` (opaque `queue.then` ownership) and three in `tests/browser/service-worker-lifecycle.spec.js` (opaque `gate.then` ownership). Preserve these as unresolved unless the thenable/queue implementation and every forwarding path establish the callback owner; a method named `then` alone is not proof of native Promise semantics.
+
+The 47 unresolved dynamic-execution observations are a separate boundary inventory (eval/Function/Node VM/module compilation/WebAssembly/string timers). They must not be conflated with unresolved module-loader targets. Generated or evaluated source remains uncertain unless its complete source and execution owner are statically proven.
+
+- [ ] Implement bounded finite-key / finite-index propagation only for immutable arrays, uniquely assigned loop sources, and uniquely resolved helper callsites; add paired negative tests for mutation, unknown callers, reassignment, and shadowing.
+- [ ] Investigate serialized `chrome.scripting.executeScript({func,args})` argument provenance without treating inline function bodies as file roots.
+- [ ] Reconcile the seven external callback-owner sites; keep opaque thenables unresolved.
+- [ ] Keep the 47 dynamic-execution boundaries as their own category and inspect only cases where complete generated source is recoverable.
