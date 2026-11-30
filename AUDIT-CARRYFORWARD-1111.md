@@ -113,7 +113,7 @@ The seven unresolved computed-property call/construct sites are now isolated for
 | `tests/browser/popup-master-toggle-regression.spec.js:601` | `pending[index]` | Investigate helper callsites for a unique literal index; otherwise retain dynamic array-index uncertainty |
 | `tests/browser/popup-site-toggle-independence.spec.js:625` | `window.__permissionResolvers[name]` | The caller iterates a finite `resolutionOrder` and the map is populated from `['pageButton','doubleClick']`; investigate bounded loop-value propagation |
 | `tests/browser/redirect-toggle-isolation.spec.js:160` | `resolvers[index]` | Investigate helper callsites for finite literal indices; otherwise retain uncertainty |
-| `tests/browser/source-page-button-redirect-separation.spec.js:104` | `console[level]` | The loop iterates the literal keys `warn` and `error`; investigate safe finite-key resolution |
+| `tests/browser/source-page-button-redirect-separation.spec.js:104` | `console[level]` | Resolved by the bounded const-literal-loop finite-key rule; both positive and mutable-let negative regressions passed |
 
 The seven unresolved external callback-owner observations are concentrated in two browser tests: four in `tests/browser/scripttagger-global-injection.spec.js` (opaque `queue.then` ownership) and three in `tests/browser/service-worker-lifecycle.spec.js` (opaque `gate.then` ownership). Preserve these as unresolved unless the thenable/queue implementation and every forwarding path establish the callback owner; a method named `then` alone is not proof of native Promise semantics.
 
@@ -131,13 +131,13 @@ The 47 unresolved dynamic-execution observations are a separate boundary invento
 - [x] Keep the existing broader loop-value summary separate; the new computed-key proof does not accept let/var, aliases to mutable arrays, spreads, dynamic array elements, or reassigned loop bindings.
 - [x] Add a positive regression for `for (const level of ['warn', 'error']) console[level](...)`.
 - [x] Add a negative regression for a mutable `let level` loop binding.
-- [ ] Validate both regressions and the unified-runtime audit on the new PR head; only then update the seven-site triage table to mark `console[level]` resolved.
+- [x] Validate both regressions and the unified-runtime audit; both passed on the subsequent consolidated head, and the unresolved call/construct list is now six sites.
 
 - [x] First HARD-GATE exposed a test-harness assertion bug: the unified analyzer returns `dynamicSites`, not `sites`. Both new assertions were corrected to inspect the public `dynamicSites` result; the analyzer implementation itself was not changed for this failure.
-- [ ] Re-run the focused unified-runtime tests and selected AST audits after the test-harness correction.
+- [x] Re-run the focused unified-runtime tests and selected AST audits after the test-harness correction; the selected audit job passed on the subsequent consolidated head.
 
 - [x] The rerun exposed a second fixture-only issue: the two generated source strings used a literal backslash-n separator, so the fixture did not contain separate JavaScript statements. Both were corrected to use actual newline separators; the analyzer implementation remains unchanged by this repair.
-- [ ] Re-run the focused unified-runtime tests and selected AST audits after the fixture newline correction.
+- [x] Re-run the focused unified-runtime tests and selected AST audits after the fixture newline correction; both finite-key regressions passed.
 
 
 ### Finite-key follow-up — validated on consolidated PR head
