@@ -6,6 +6,7 @@ const { buildModuleGraph } = require('./ast-owner-aware-node-reachability-audit'
 const { resolveModuleFile } = require('./ast-unified-dynamic-runtime-reachability-audit');
 const EXCLUDED = new Set(['.git','node_modules','coverage','test-results','playwright-report','dist']);
 const EXT = ['.js','.cjs','.mjs','.json'];
+const EXTERNAL_PROCESS_COMMANDS = new Set(['git','git.exe','tar','xdotool']);
 function walk(root) {
   const out=[];
   function dir(d) { for (const e of fs.readdirSync(d,{withFileTypes:true})) {
@@ -1548,7 +1549,7 @@ function analyzeDynamicExecution(root,files,graph){
       const target=candidate&&set.has(candidate)?candidate:null;
       // Known native/tool executables do not identify a local JavaScript module
       // target. Keep them in the launch census, but not as unresolved JS roots.
-      const externalCommand=!!command&&new Set(['git','git.exe','tar','xdotool']).has(path.basename(command).toLowerCase());
+      const externalCommand=!!command&&EXTERNAL_PROCESS_COMMANDS.has(path.basename(command).toLowerCase());
       launches.push({file:path.relative(root,file),line:n.loc.start.line,kind:'child-process-launch',method:childProcessMethod,command,resolved:target?path.relative(root,target):null,certainty:target?kind:externalCommand?'external-command':'unresolved-process-target'});
       if(target)extra.push({from:file,to:target});
     }
