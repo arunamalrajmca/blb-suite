@@ -183,3 +183,16 @@ Scope: recognize only inline callback functions passed to Playwright `page.evalu
 - [ ] Run focused unified-runtime tests and selected AST audits on the current PR head.
 - [ ] Reconcile whether the three browser callback callsites in the repository are resolvable; `extension-lifecycle.spec.js` currently passes `cleanupKey` through an outer `extensionWorker.evaluate` wrapper and fixture object, which this stage intentionally does not unwrap.
 - [ ] Keep the runtime-random syntax formatter index unresolved.
+
+### Nested fixture cleanup-key provenance — validated
+
+- [x] Extend bounded browser callback argument provenance through the extensionWorker.evaluate test wrapper when its inline callback receives a finite object literal argument.
+- [x] Resolve property values from a const loop over a finite array of plain object literals, only when the requested property is present on every candidate object.
+- [x] Propagate finite primitive cleanupKey values through nested chrome.scripting.executeScript({ func, args }) callback parameters.
+- [x] Cover the second cleanup path where fixture.cleanupKeys is a finite array iterated by a nested const loop.
+- [x] Add negative coverage proving dynamic fixture properties remain unresolved.
+- [x] Fix duplicate observation of a nested executeScript call: once it is traced through the outer extensionWorker.evaluate wrapper, do not also record it as an independent unwrapped call with an unknown argument.
+- [x] Selected repository AST audits passed on head 3c19b3307af851e85ce85a1f31f8647492d5d887 (HARD-GATE run 46383733535); nested provenance tests 200–203 passed.
+- [x] Unresolved computed-property observations decreased from 583 to 581. The call/construct inventory decreased from four to two; only the runtime-random syntax[next(syntax.length)] lookup and window.__permissionResolvers[name] remain.
+- [ ] Continue with the seven unresolved external callback-owner observations: four queue.then parameter callbacks and three spread-forwarded gate.then / gate.catch callbacks. Preserve uncertainty for the custom thenable/spread-forwarding boundary unless its owner can be proven.
+- [ ] Continue worker/worklet and generated-source boundary reconciliation, including Blob/data-URL source handling, script insertion, and import-map/module-map interactions.
