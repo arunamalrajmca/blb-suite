@@ -743,6 +743,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (key) wrapperConstants.set(key, suppliedValue);
         }
         visit(callback.body, nested => {
+          if (file.endsWith('scripts/main.js') && nested.type === 'CallExpression') console.log('[nested-callback-debug]', nested.callee?.type,
+            nested.callee?.property?.name, nested.callee?.object?.type, nested.callee?.object?.property?.name);
           if (nested.type !== 'CallExpression' || nested.callee?.type !== 'MemberExpression' ||
               nested.callee.computed || nested.callee.property?.name !== 'executeScript' ||
               nested.callee.object?.type !== 'MemberExpression' ||
@@ -755,6 +757,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const argArray = options.properties.find(item => item.type === 'Property' && !item.computed && item.key?.name === 'args')?.value;
           if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(func?.type) || argArray?.type !== 'ArrayExpression') return;
           const values = argArray.elements.map(argument => staticValue(argument, wrapperConstants, 0, bindings));
+          if (file.endsWith('scripts/main.js')) console.log('[nested-args-debug]', func.type, values);
           const nestedObservations = callsByFunction.get(func) || [];
           nestedObservations.push(values);
           callsByFunction.set(func, nestedObservations);
