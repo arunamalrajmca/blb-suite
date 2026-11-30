@@ -191,7 +191,9 @@ test('only attributes child-process launches to child_process bindings',()=>{
   assert.equal(r.launches.some(x=>x.kind==='child-process-launch'&&x.command==='\u002e/fake.js'),false,
    'a reassigned child_process binding must not attribute calls to the replacement object');
   assert.ok(r.reachable.includes('scripts/worker.js'));
-  assert.equal(r.candidates.find(x=>x.file==='scripts/fake.js')?.status,'candidate-only');
+  assert.equal(r.reachable.includes('scripts/fake.js'),false,'the unowned fake.spawn call must not make fake.js reachable');
+  assert.ok(['candidate-only','uncertain-dynamic-loader'].includes(r.candidates.find(x=>x.file==='scripts/fake.js')?.status),
+   'an unowned file remains a candidate even when unrelated reachable uncertainty prevents a candidate-only label');
  } finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
@@ -3033,4 +3035,41 @@ test('classifies Playwright-managed Chromium executable paths as external proces
   assert.equal(launch.certainty,'external-command');
   assert.equal(result.unresolvedReachable.length,0);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('resolves every reachable Node launch in the real selector fixture suites',()=>{
+ const root=path.resolve(__dirname,'..');
+ const relativeFiles=[
+  'tests/selector/browser-selector-decisions.test.mjs',
+  'tests/selector/contract-test-script-routing.test.mjs',
+  'tests/selector/deterministic-suite-routing.test.mjs',
+  'tests/selector/feature-fixture-routing.test.mjs',
+  'tests/selector/store-only-routing.test.mjs',
+  'tests/selector/version-only-routing.test.mjs',
+  'scripts/select-browser-specs.mjs',
+  'scripts/classify-ci-changes.mjs'
+ ];
+ const files=relativeFiles.map(name=>path.join(root,name));
+ const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+ const expected=[
+  ['tests/selector/browser-selector-decisions.test.mjs',148,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/browser-selector-decisions.test.mjs',753,'scripts/classify-ci-changes.mjs'],
+  ['tests/selector/browser-selector-decisions.test.mjs',781,'scripts/classify-ci-changes.mjs'],
+  ['tests/selector/browser-selector-decisions.test.mjs',913,'scripts/classify-ci-changes.mjs'],
+  ['tests/selector/contract-test-script-routing.test.mjs',50,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/contract-test-script-routing.test.mjs',51,'scripts/classify-ci-changes.mjs'],
+  ['tests/selector/deterministic-suite-routing.test.mjs',46,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/deterministic-suite-routing.test.mjs',47,'scripts/classify-ci-changes.mjs'],
+  ['tests/selector/feature-fixture-routing.test.mjs',42,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/store-only-routing.test.mjs',38,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/version-only-routing.test.mjs',44,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/version-only-routing.test.mjs',45,'scripts/classify-ci-changes.mjs']
+ ];
+ for(const [file,line,target] of expected){
+  const launch=result.launches.find(item=>item.file===file&&item.line===line&&item.method==='execFileSync');
+  assert.ok(launch,'expected selector fixture launch at '+file+':'+line);
+  assert.equal(launch.resolved,target,'fixture launch must resolve to the copied local script at '+file+':'+line+'; observed '+JSON.stringify(launch));
+  assert.equal(launch.certainty,'resolved-local');
+  assert.equal(launch.provenance,'temporary-fixture-copy');
+ }
 });
