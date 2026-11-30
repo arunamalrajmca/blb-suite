@@ -4437,3 +4437,40 @@ test('keeps ServiceWorker generated-source aliases, shadowing, and mutations unr
     item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
   ), false);
 });
+
+test('keeps structured-clone and MessagePort payloads unresolved across nested loader boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const worker = new Worker('./message-router.js');",
+      "worker.postMessage({ url: './plugins/object-worker.js', options: { type: 'module' } });",
+      'const channel = new MessageChannel();',
+      'worker.postMessage({ purpose: "port" }, [channel.port2]);',
+      "channel.port1.postMessage('./plugins/port-worker.js');"
+    ].join(' '),
+    'scripts/message-router.js': [
+      'self.onmessage = event => {',
+      '  const received = event.data;',
+      '  received.url = normalize(received.url);',
+      "  new Worker(received.url, { type: received.options.type });",
+      '  new SharedWorker(event.data.url);',
+      '  const port = event.ports[0];',
+      '  if (port) port.onmessage = portEvent => new Worker(portEvent.data);',
+      '};'
+    ].join(' '),
+    'scripts/plugins/object-worker.js': 'self.objectWorker = true;',
+    'scripts/plugins/port-worker.js': 'self.portWorker = true;'
+  });
+  const nestedLoaders = result.dynamicSites.filter(item =>
+    item.file === 'scripts/message-router.js' && item.kind === 'worker-constructor'
+  );
+  assert.equal(nestedLoaders.length, 3, JSON.stringify(result.dynamicSites));
+  assert.ok(nestedLoaders.every(item =>
+    item.certainty === 'unresolved-worker-target' && item.resolved === null
+  ), JSON.stringify(nestedLoaders));
+  for (const fixture of ['scripts/plugins/object-worker.js', 'scripts/plugins/port-worker.js']) {
+    assert.equal(result.edges.some(item =>
+      item.kind === 'worker-constructor' && item.to === fixture
+    ), false, JSON.stringify(result.edges));
+  }
+});
