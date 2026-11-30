@@ -764,7 +764,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (parameter.type !== 'Identifier') continue;
         const key = bindings.get(parameter);
         if (!key) continue;
-        const values = observations.map(args => args[index]);
+        const values = observations.flatMap(args =>
+          Array.isArray(args[index]) ? args[index] : [args[index]]);
         if (values.some(value => value === undefined ||
             !['string', 'number', 'boolean'].includes(typeof value))) continue;
         argumentValues.set(key, [...new Set(values)]);
