@@ -4203,3 +4203,38 @@ test('classifies data and Blob script sources assigned through setAttribute as g
     item.kind === 'dom-script-setAttribute-injection' && item.to === 'scripts/main.js'
   ), false);
 });
+
+
+test('keeps shadowed, aliased, and mutated setAttribute script sources unresolved without native generated-source claims', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "function shadowed(URL, Blob) {",
+      "  const shadowedScript = document.createElement('script');",
+      "  shadowedScript.setAttribute('src', URL.createObjectURL(new Blob(['globalThis.shadowed = true;'], { type: 'text/javascript' })));",
+      "  document.head.appendChild(shadowedScript);",
+      '}',
+      "const createObjectURL = URL.createObjectURL;",
+      "const blobPayload = new Blob(['globalThis.aliased = true;'], { type: 'text/javascript' });",
+      "const aliasedScript = document.createElement('script');",
+      "aliasedScript.setAttribute('src', createObjectURL(blobPayload));",
+      'document.head.appendChild(aliasedScript);',
+      "let mutableSource = URL.createObjectURL(new Blob(['globalThis.mutated = true;'], { type: 'text/javascript' }));",
+      "mutableSource = rewriteSource(mutableSource);",
+      "const mutatedScript = document.createElement('script');",
+      "mutatedScript.setAttribute('src', mutableSource);",
+      'document.head.appendChild(mutatedScript);'
+    ].join(' ')
+  });
+  const scriptInjections = result.dynamicSites.filter(item =>
+    item.kind === 'dom-script-setAttribute-injection'
+  );
+  assert.equal(scriptInjections.length, 3, JSON.stringify(result.dynamicSites));
+  assert.ok(scriptInjections.every(item => item.certainty === 'unresolved-dom-script-injection'));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'generated-script-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length, 0, JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    item.kind === 'dom-script-setAttribute-injection' && item.to === 'scripts/main.js'
+  ), false);
+});
