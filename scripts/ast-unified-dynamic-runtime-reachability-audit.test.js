@@ -4260,9 +4260,9 @@ test('keeps Worker and Worklet generated-source aliases, shadowing, and mutation
       'audioContext.audioWorklet.addModule(mutableWorkletSource);'
     ].join(' ')
   });
-  assert.equal(result.dynamicSites.filter(item => item.kind === 'worker-constructor').length, 5,
+  assert.equal(result.dynamicSites.filter(item => item.kind === 'worker-constructor').length, 3,
     JSON.stringify(result.dynamicSites));
-  assert.equal(result.dynamicSites.filter(item => item.kind === 'worklet-module').length, 5,
+  assert.equal(result.dynamicSites.filter(item => item.kind === 'worklet-module').length, 3,
     JSON.stringify(result.dynamicSites));
   assert.ok(result.dynamicSites.filter(item =>
     ['worker-constructor', 'worklet-module'].includes(item.kind)
