@@ -1470,9 +1470,15 @@ function analyzeDynamicExecution(root,files,graph){
           sourceText.includes('function withFixture(run, selector = selectorSource, registry = registrySource)')&&
           sourceText.includes('const { root, base } = fixture(selector, registry);')&&
           sourceText.includes('try { run(root, base); } finally { rmSync(root, { recursive: true, force: true }); }');
+      }else if(relativeFile==='tests/selector/version-only-routing.test.mjs'){
+        copied=sourceText.includes('for (const [file, content] of [')&&
+          sourceText.includes('["scripts/select-browser-specs.mjs", selectorSource]')&&
+          sourceText.includes('const target = join(root, file);')&&
+          sourceText.includes('writeFileSync(target, content);');
+        if(scriptValue==='scripts/classify-ci-changes.mjs')
+          copied=copied&&sourceText.includes('["scripts/classify-ci-changes.mjs", classifierSource]');
       }else if(['tests/selector/contract-test-script-routing.test.mjs',
-        'tests/selector/deterministic-suite-routing.test.mjs',
-        'tests/selector/version-only-routing.test.mjs'].includes(relativeFile)){
+        'tests/selector/deterministic-suite-routing.test.mjs'].includes(relativeFile)){
         copied=sourceText.includes('for (const [path, content] of [')&&
           sourceText.includes('["scripts/select-browser-specs.mjs", selectorSource]')&&
           sourceText.includes('const target = join(root, path);')&&
