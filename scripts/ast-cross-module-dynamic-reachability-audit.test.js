@@ -2667,7 +2667,8 @@ test('classifies known native tool commands separately from unresolved local pro
     ].join('\n'));
     const files=[path.join(root,'scripts/main.js')],graph=buildModuleGraph(root);
     const result=analyzeDynamicExecution(root,files,graph);
-    assert.deepEqual(result.launches.map(site=>site.certainty),[
+    const processLaunches=result.launches.filter(site=>site.kind==='child-process-launch');
+    assert.deepEqual(processLaunches.map(site=>site.certainty),[
       'external-command','external-command','external-command','unresolved-process-target'
     ]);
     assert.equal(result.unresolvedReachable.length,1);
