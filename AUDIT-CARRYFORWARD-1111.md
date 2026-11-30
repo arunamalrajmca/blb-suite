@@ -4,29 +4,36 @@
 
 Continue the cumulative audit from merged PR #1110 on current `main`. Keep this as one connected audit-only PR covering dynamic-site provenance, unresolved process/loader investigations, and executable-source census reconciliation.
 
-## Carry-forward status
+## Current verified baseline
 
-- [x] Start from current `main` after merged PR #1110; do not copy or replay its completed URL provenance, Node process classification, native-tool classification, deterministic unresolved-site reporting, or manifest-derived validation-runner resolver.
-- [x] Preserve the conservative audit contract: unresolved means not statically proven; it does not mean unreachable or unused.
-- [ ] Re-run the full cross-module and executable-source inventories on this PR's current head before publishing any new counts. The previous 15-site snapshot predates the manifest-derived validation-runner resolver and is therefore not a current count.
-- [ ] Reconcile the carried-forward 55 process-launch observations against the fresh inventory. Keep observations distinct from unique unresolved local-JavaScript roots; record resolved-local, external-native, external-package, syntax-only, generated-fixture, and unresolved outcomes with evidence.
+- [x] Start from current `main` after merged PR #1110; do not replay its completed URL provenance, Node process classification, native-tool classification, deterministic unresolved-site reporting, or manifest-derived validation-runner resolver.
+- [x] Confirm bounded resolver implementations and regression tests are already present for the CI-routing wrapper, AST concurrency directory inventory, validation-test manifest, and selector-fixture source-copy patterns.
+- [x] Current cross-module audit snapshot from PR #1110 validation head `2ce248d53a7860729d5f6bf57bbcb20da8af77f2`: **12 unresolved dynamic sites**, all literal `node` child-process launches in six selector test files. The previous 15-site snapshot is superseded.
+- [x] The earlier 55 process-launch observations have been substantially reconciled: known native tools and statically proven Node/package/browser launches are classified separately; the current unresolved subset is 12 generated-fixture launches. Do not equate the historical observation count with unique unresolved local-JS roots.
+- [x] Wrapper/inventory resolver regressions passed in that run: AST concurrency verifier directory inventory (subtest 138), CI-routing wrapper positive and dynamic-negative cases (subtests 140–141), and validation-manifest positive and dynamic-negative cases (subtests 142–143).
+- [ ] Re-run cross-module and executable-source inventories on this PR's current head before publishing final counts; the 12-site snapshot is a verified baseline from the merged #1110 validation run, not a final #1111 result.
 
 ## Remaining dynamic-site investigations
 
-- [ ] Resolve `scripts/test-ci-routing-selector.js` wrapper callsite provenance only where the local Node invocation's argument tuple and target are statically tied to the exact callsite; preserve literal `git` command classifications and negative cases.
-- [ ] Resolve `scripts/verify-ast-audit-concurrency-equivalence.mjs` directory-inventory provenance only when the enumerated targets are proven to belong to the analyzer's exact scanned file set.
-- [ ] Investigate the selector-test Node launches whose cwd points to generated temporary fixture workspaces. Trace target paths from fixture writes through the relevant callsites; retain unresolved entries when any link is dynamic or ambiguous.
-- [ ] Reconcile all remaining child-process observations, including aliases, wrapper factories, argument mutation, cwd overrides, and process API distinctions. Do not reinterpret `fork` arguments as Node CLI arguments.
-- [ ] Extend cross-module provenance for extension/index resolution, aliases, query/hash suffixes, cyclic imports, namespace exports, and ambiguous/conflicting bindings. Keep ambiguous exports unresolved.
-- [ ] Continue runtime URL/API provenance for import maps/module maps, environment-selected targets, workers, worklets, service workers, Blob/data URLs, script insertion, and generated source. Resolve only when both source and base/target ownership are statically established.
+- [ ] Investigate the 12 unresolved `execFileSync('node', ...)` launches in generated temporary selector fixtures. Current locations:
+  - `tests/selector/browser-selector-decisions.test.mjs`: lines 148, 753, 781, 913
+  - `tests/selector/contract-test-script-routing.test.mjs`: lines 50–51
+  - `tests/selector/deterministic-suite-routing.test.mjs`: lines 46–47
+  - `tests/selector/feature-fixture-routing.test.mjs`: line 42
+  - `tests/selector/store-only-routing.test.mjs`: line 38
+  - `tests/selector/version-only-routing.test.mjs`: lines 44–45
+- [ ] Trace each target from fixture creation/source writes through the exact callsite and cwd binding. Extend the bounded resolver only when the target and fixture copy are statically demonstrated; preserve any ambiguous cases as unresolved.
+- [ ] Reconcile remaining child-process observations, including aliases, wrapper factories, argument mutation, cwd overrides, and process API distinctions. Do not reinterpret `fork` arguments as Node CLI arguments.
+- [ ] Extend cross-module provenance for remaining extension/index resolution, aliases, query/hash requests, cyclic imports, namespace exports, and ambiguous/conflicting bindings. Keep ambiguous exports unresolved.
+- [ ] Continue runtime URL/API provenance for import maps/module maps, environment-selected targets, workers, worklets, service workers, Blob/data URLs, script insertion, and generated source. Resolve only when source and base/target ownership are statically established.
 - [ ] Reconcile dynamic import, worker, Blob/data-URL, script-loader, process-launch, and generated-source inventories without double-counting the same execution root or suppressing uncertainty boundaries.
 
 ## Executable-source census
 
-- [ ] Recompute extension executable-source roots and packaged-data classifications after provenance changes.
-- [ ] Reconcile unaccounted-for files and runtime-generated sources against the dynamic-site inventory; retain an explicit ownership-review category where evidence is incomplete.
-- [ ] Verify that every newly proven root has a corresponding source-census entry and that no unresolved target is silently promoted to a root.
-- [ ] Add focused positive and negative regression tests for each bounded provenance rule, including shadowing, reassignment, mutation, ambiguous exports, missing files, and generated fixtures as applicable.
+- [ ] Recompute extension executable-source roots and packaged-data classifications on this PR's final head.
+- [ ] Reconcile unaccounted-for files and runtime-generated sources against the dynamic-site inventory; retain explicit ownership-review categories where evidence is incomplete.
+- [ ] Verify every newly proven root has a corresponding source-census entry and no unresolved target is silently promoted to a root.
+- [ ] Add focused positive and negative regression tests for each new bounded provenance rule, including shadowing, reassignment, mutation, ambiguous exports, missing files, and generated fixtures as applicable.
 
 ## Validation
 
