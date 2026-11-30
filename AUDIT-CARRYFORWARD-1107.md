@@ -86,7 +86,12 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [x] Inventory snapshot from the #1110 pre-classification head: 55 reachable unresolved sites, all child-process launches across 28 files (21 git, 7 xdotool, 1 tar, 12 node, and 14 command-expression-unknown). The 55 are process-launch observations, not 55 dynamic imports.
 - [x] Classify known native tool commands git/git.exe, tar, and xdotool as external-command rather than unresolved local-JavaScript roots; keep unknown commands and unresolved Node script targets conservative. Add positive/negative regression coverage.
 - [x] Trace unshadowed process.execPath and literal node/nodejs invocations through immutable path-module aliases to local script targets; classify Node --check as syntax-only and node_modules CLI targets as external. Add positive/negative tests.
-- [ ] Re-run current-head AST audits and recompute the remaining process-site inventory; the prior post-classification baseline was 26 (14 unknown command expressions, 12 node commands).
+- [x] Fix the current-head regression where `fork(process.execPath, argv)` was incorrectly interpreted as a Node executable invocation; retain fork's module-path semantics.
+- [x] Reject mutable argv arrays (element writes and mutator methods) before resolving a static Node script target.
+- [x] Reject `cwd` objects with spreads or duplicate `cwd` properties that can override the statically observed working directory.
+- [x] Resolve bare relative URL requests such as `new URL('worker.js', import.meta.url)` and check URL constructor shadowing at the call's lexical scope rather than file-wide.
+- [x] Add regressions for the fork/process.execPath distinction, mutable argv, overridable cwd, bare relative URL requests, and unrelated lexical URL shadowing.
+- [ ] Re-run current-head AST audits and recompute the remaining process-site inventory; the prior post-classification baseline was 26 (14 unknown command expressions, 12 node commands). This baseline is provisional until the latest full inventory completes.
 - [ ] Run focused executable-source AST tests and selected repository AST audits against the final head.
 - [ ] Recompute reachable-module dynamic-site inventory and reconcile the 55 prior sites, documenting which are resolved, still unresolved, newly discovered, or deduplicated with evidence.
 - [ ] Continue cross-module import/export resolution through extension/index variants, aliases, query/hash requests, and ambiguous cycles; retain conflicts/uncertain bindings.
