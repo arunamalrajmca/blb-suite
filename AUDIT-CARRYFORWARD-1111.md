@@ -343,3 +343,6 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 - [ ] Validate the mutable-alias regressions and the unified dynamic-runtime audit on the same current PR head.
 - [ ] Continue tracing message payload provenance across `postMessage`, worker message handlers, and nested worker creation. Keep sender-side values, receiver-side values, and loader capabilities as separate evidence; do not resolve dynamic payloads from string-shaped fixtures alone.
 - [ ] Audit `SharedWorker`, module Worker options, and nested worker/worklet execution contexts separately; no loader-family conclusions should be transferred without paired evidence.
+
+- [x] Add a paired message-routing regression where `event.data` feeds nested Worker and SharedWorker constructors; both remain unresolved and create no local executable-file edge even when a matching fixture file exists.
+- [ ] Validate the mutable-alias and nested-worker message-routing regressions on the same current PR head.
