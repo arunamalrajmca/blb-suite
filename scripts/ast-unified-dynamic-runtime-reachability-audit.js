@@ -1763,6 +1763,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
         hasLocalImportScriptsBinding = true;
       }
     });
+    // Track only immutable lexical aliases of the native worker importScripts global.
+    // Calls through these aliases remain unresolved: their argument provenance
+    // is not promoted to a local file edge by this narrow alias recognition.
+    const importScriptsAliasBindings = new Set();
+    if (!hasLocalImportScriptsBinding) {
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.parent || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'Identifier' || node.init.name !== 'importScripts' ||
+            bindings.get(node.init)) return;
+        const declaration = node;
+        // Find the owning declaration so mutable let/var aliases are not trusted.
+        let isConst = false;
+        visit(ast, candidate => {
+          if (candidate.type === 'VariableDeclaration' &&
+              candidate.declarations.includes(declaration) && candidate.kind === 'const') isConst = true;
+        });
+        const aliasBinding = bindings.get(node.id);
+        if (isConst && aliasBinding) importScriptsAliasBindings.add(aliasBinding);
+      });
+    }
     // Identify lexical aliases of the CommonJS loader and createRequire factory.
     // Bindings are scope-aware, so locally shadowed require/module names do not
     // become loader capabilities.
@@ -3320,6 +3340,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (callee.type === 'Identifier' && callee.name === 'importScripts' &&
             (hasLocalImportScriptsBinding || bindings.get(callee))) {
           addSite(file, node, 'importScripts', null, null, 'unresolved-shadowed-importScripts', [], staticPrefix(node.arguments[0], constants, bindings));
+        } else if (callee.type === 'Identifier' && importScriptsAliasBindings.has(bindings.get(callee))) {
+          addSite(file, node, 'importScripts', null, null, 'unresolved-aliased-importScripts', [],
+            staticPrefix(node.arguments[0], constants, bindings));
         } else if (callee.type === 'Identifier' && callee.name === 'importScripts') {
           for (const arg of node.arguments) {
             const boundedValues = arg.type === 'Identifier' ? loopValues.get(bindings.get(arg)) : null;
