@@ -2764,6 +2764,78 @@ test('resolves ESM process.execPath and classifies createRequire package CLIs as
 });
 
 
+test('resolves selector scripts copied into known temporary test fixtures',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'selector-fixture-copy-provenance-'));
+ try{
+  fs.mkdirSync(path.join(root,'tests/selector'),{recursive:true});
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{test:'node tests/selector/contract-test-script-routing.test.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/select-browser-specs.mjs'),'export const selector=true;');
+  fs.writeFileSync(path.join(root,'scripts/classify-ci-changes.mjs'),'export const classifier=true;');
+  fs.writeFileSync(path.join(root,'tests/selector/contract-test-script-routing.test.mjs'),[
+   'import { execFileSync } from "node:child_process";',
+   'import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";',
+   'import { tmpdir } from "node:os";',
+   'import { dirname, join } from "node:path";',
+   'const selectorSource = readFileSync(new URL("../../scripts/select-browser-specs.mjs", import.meta.url), "utf8");',
+   'const classifierSource = readFileSync(new URL("../../scripts/classify-ci-changes.mjs", import.meta.url), "utf8");',
+   'function runScenario() {',
+   ' const root = mkdtempSync(join(tmpdir(), "fixture-"));',
+   ' try {',
+   '  for (const [path, content] of [',
+   '   ["scripts/select-browser-specs.mjs", selectorSource],',
+   '   ["scripts/classify-ci-changes.mjs", classifierSource]',
+   '  ]) {',
+   '   const target = join(root, path);',
+   '   mkdirSync(dirname(target), { recursive: true });',
+   '   writeFileSync(target, content);',
+   '  }',
+   '  const base = "abc";',
+   '  const browser = execFileSync("node", ["scripts/select-browser-specs.mjs", base], { cwd: root, encoding: "utf8" });',
+   '  const classification = execFileSync("node", ["scripts/classify-ci-changes.mjs", base], { cwd: root, encoding: "utf8" });',
+   '  return { browser, classification };',
+   ' } finally { rmSync(root, { recursive: true, force: true }); }',
+   '}'
+  ].join('\n'));
+  const files=['tests/selector/contract-test-script-routing.test.mjs','scripts/select-browser-specs.mjs',
+   'scripts/classify-ci-changes.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  const launches=result.launches.filter(site=>site.provenance==='temporary-fixture-copy');
+  assert.deepEqual(launches.map(site=>site.resolved).sort(),[
+   'scripts/classify-ci-changes.mjs','scripts/select-browser-specs.mjs'
+  ]);
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('does not resolve selector fixture launches when copied source provenance is dynamic',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'selector-fixture-dynamic-copy-'));
+ try{
+  fs.mkdirSync(path.join(root,'tests/selector'),{recursive:true});
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{test:'node tests/selector/contract-test-script-routing.test.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/select-browser-specs.mjs'),'export const selector=true;');
+  fs.writeFileSync(path.join(root,'tests/selector/contract-test-script-routing.test.mjs'),[
+   'import { execFileSync } from "node:child_process";',
+   'import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";',
+   'import { tmpdir } from "node:os";',
+   'import { dirname, join } from "node:path";',
+   'const selectorSource = process.env.SELECTOR_SOURCE;',
+   'function runScenario() {',
+   ' const root = mkdtempSync(join(tmpdir(), "fixture-"));',
+   ' const target = join(root, "scripts/select-browser-specs.mjs");',
+   ' mkdirSync(dirname(target), { recursive: true });',
+   ' writeFileSync(target, selectorSource);',
+   ' execFileSync("node", ["scripts/select-browser-specs.mjs", "abc"], { cwd: root });',
+   '}'
+  ].join('\n'));
+  const files=['tests/selector/contract-test-script-routing.test.mjs','scripts/select-browser-specs.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.equal(result.launches.some(site=>site.provenance==='temporary-fixture-copy'),false);
+  assert.equal(result.unresolvedReachable.length,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('resolves AST concurrency verifier launches from its bounded directory inventory',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ast-audit-inventory-provenance-'));
  try{
