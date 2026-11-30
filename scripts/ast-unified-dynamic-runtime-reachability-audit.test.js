@@ -3871,7 +3871,7 @@ test('propagates finite literal arguments into a uniquely assigned global-window
       'window.__resolve = index => callbacks[index]();',
       'window.__resolve(0);',
       'window.__resolve(1);'
-    ].join('\\n')
+    ].join('\n')
   });
   const resolved = result.dynamicSites.filter(site =>
     site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
@@ -3892,7 +3892,7 @@ test('keeps global-window helper computed keys uncertain when any caller supplie
       'window.__resolve = index => callbacks[index]();',
       'window.__resolve(0);',
       'window.__resolve(dynamicIndex);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site =>
     site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
