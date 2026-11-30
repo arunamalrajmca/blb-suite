@@ -1401,6 +1401,17 @@ function analyzeDynamicExecution(root,files,graph){
         const variable=bindingForIdentifier(node.id);if(variable)pathModuleVariables.add(variable);
       }
     });
+    const staticArrayElements=(node,active=new Set(),depth=0)=>{
+      if(!node||depth>12)return null;
+      if(node.type==='ArrayExpression')return node.elements;
+      if(node.type!=='Identifier')return null;
+      const variable=bindingForIdentifier(node);
+      if(!variable||active.has(variable))return null;
+      const definition=(variable.defs||[]).find(item=>item.type==='Variable');
+      if(!definition||definition.parent?.kind!=='const'||definition.node?.init?.type!=='ArrayExpression')return null;
+      const next=new Set(active);next.add(variable);
+      return staticArrayElements(definition.node.init,next,depth+1);
+    };
     const staticStringValue=(node,active=new Set(),depth=0)=>{
       if(!node||depth>12)return null;
       const direct=literalString(node,file,pathModuleVariables,unboundIdentifiers,variableForIdentifier);
@@ -1577,19 +1588,49 @@ function analyzeDynamicExecution(root,files,graph){
     }
     const childProcessMethod=childProcessMethodForCall(n);
     if(childProcessMethod&&['fork','spawn','spawnSync','execFile','execFileSync','exec','execSync'].includes(childProcessMethod)){
-      const command=literalString(n.arguments[0],file);let candidate=null,kind=null;
+      const command=staticStringValue(n.arguments[0]);let candidate=null,kind=null,nonLocalCertainty=null;
+      const processExecPath=n.arguments[0]?.type==='MemberExpression'&&!n.arguments[0].computed
+        &&n.arguments[0].object?.type==='Identifier'&&n.arguments[0].object.name==='process'
+        &&n.arguments[0].property?.type==='Identifier'&&n.arguments[0].property.name==='execPath'
+        &&isUnboundGlobal(n.arguments[0].object);
+      const nodeExecutable=processExecPath||!!command&&['node','nodejs','node.exe','nodejs.exe'].includes(path.basename(command).toLowerCase());
       if(childProcessMethod==='fork'&&command){candidate=path.resolve(path.dirname(file),command);kind='fork-script';}
-      else if(command&&/^(?:\.{1,2}\/|\/)/.test(command)){candidate=path.resolve(path.dirname(file),command);kind='direct-script-path';}
-      else if(command&&/^(?:node|nodejs)$/.test(command)&&n.arguments[1]?.type==='ArrayExpression'){
-        const arg=literalString(n.arguments[1].elements[0],file);if(arg){candidate=path.resolve(path.dirname(file),arg);kind='node-argv-script';}
-      } else if(command&&/^(?:node|nodejs)\s+/.test(command)){
-        const m=/^(?:node|nodejs)\s+["']?([^ "';]+)/.exec(command);if(m){candidate=path.resolve(path.dirname(file),m[1]);kind='shell-node-command';}
+      else if(command&&/^(?:.{1,2}\/|\/)/.test(command)){candidate=path.resolve(path.dirname(file),command);kind='direct-script-path';}
+      else if(nodeExecutable){
+        const nodeArguments=staticArrayElements(n.arguments[1]);
+        const scriptArgument=nodeArguments?.[0];
+        const scriptValue=staticStringValue(scriptArgument);
+        if(scriptValue==='--check'||scriptValue==='-c'){
+          nonLocalCertainty='syntax-check';
+        }else if(scriptValue&&!scriptValue.startsWith('-')){
+          const options=n.arguments[2];
+          const cwdProperty=options?.type==='ObjectExpression'
+            ? options.properties.find(property=>property.type==='Property'&&!property.computed
+              &&property.key?.type==='Identifier'&&property.key.name==='cwd') : null;
+          const hasUnknownCwdSpread=options?.type==='ObjectExpression'
+            &&options.properties.some(property=>property.type==='SpreadElement');
+          const cwd=cwdProperty?staticStringValue(cwdProperty.value)
+            :hasUnknownCwdSpread?null:root;
+          if(path.isAbsolute(scriptValue))candidate=path.resolve(scriptValue);
+          else if(cwd!==null)candidate=path.resolve(cwd,scriptValue);
+          if(candidate){
+            const relative=path.relative(root,candidate);
+            const outsideRoot=relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative);
+            const insideNodeModules=relative.split(path.sep).includes('node_modules');
+            if(outsideRoot||insideNodeModules||! /\.(?:js|cjs|mjs)$/.test(candidate))
+              nonLocalCertainty='external-command';
+            else kind='node-argv-script';
+          }
+        }
+      }else if(command&&/^(?:node|nodejs)\s+/.test(command)){
+        const m=/^(?:node|nodejs)\s+["']?([^ "';]+)/.exec(command);
+        if(m){candidate=path.resolve(path.dirname(file),m[1]);kind='shell-node-command';}
       }
       const target=candidate&&set.has(candidate)?candidate:null;
       // Known native/tool executables do not identify a local JavaScript module
       // target. Keep them in the launch census, but not as unresolved JS roots.
       const externalCommand=!!command&&EXTERNAL_PROCESS_COMMANDS.has(path.basename(command).toLowerCase());
-      launches.push({file:path.relative(root,file),line:n.loc.start.line,kind:'child-process-launch',method:childProcessMethod,command,resolved:target?path.relative(root,target):null,certainty:target?kind:externalCommand?'external-command':'unresolved-process-target'});
+      launches.push({file:path.relative(root,file),line:n.loc.start.line,kind:'child-process-launch',method:childProcessMethod,command,resolved:target?path.relative(root,target):null,certainty:target?kind:externalCommand?'external-command':nonLocalCertainty||'unresolved-process-target'});
       if(target)extra.push({from:file,to:target});
     }
     });
