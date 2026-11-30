@@ -4036,6 +4036,31 @@ test('propagates nested fixture cleanupKeys arrays through a const loop and eval
   ), false);
 });
 
+test('does not propagate fixture cleanup keys after the const-loop object is mutated', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const cases = [{ cleanupKey: '__staleCleanup' }];",
+      'async function exercise(extensionWorker, dynamicCleanupKey) {',
+      '  for (const fixture of cases) {',
+      '    fixture.cleanupKey = dynamicCleanupKey;',
+      '    await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '      await chrome.scripting.executeScript({ func: key => globalThis[key](), args: [cleanupKey] });',
+      '    }, { cleanupKey: fixture.cleanupKey });',
+      '  }',
+      '}'
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'constant-computed-property' &&
+    site.expression === '__staleCleanup'
+  ), false);
+  assert.ok(result.uncertainty.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'unresolved-computed-property' &&
+    site.expression === 'globalThis[key]'
+  ), JSON.stringify(result.uncertainty));
+});
+
 test('keeps nested executeScript cleanup keys uncertain when fixture properties are dynamic', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
