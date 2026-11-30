@@ -2651,3 +2651,28 @@ test('records side-effect-only static imports as cross-module execution links',(
   assert.ok(result.links.some(item=>item.from==='consumer.js'&&item.to==='side-effect.js'&&item.imported==='*'));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+
+test('classifies known native tool commands separately from unresolved local process targets', () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'external-process-targets-'));
+  try {
+    fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+    fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
+    fs.writeFileSync(path.join(root,'scripts/main.js'),[
+      "const { execFileSync } = require('node:child_process');",
+      "execFileSync('git', ['status']);",
+      "execFileSync('tar', ['-tf', 'archive.tar']);",
+      "execFileSync('xdotool', ['key', 'A']);",
+      "execFileSync(process.env.UNKNOWN_TOOL, ['--dynamic']);"
+    ].join('\n'));
+    const files=[path.join(root,'scripts/main.js')],graph=buildModuleGraph(root);
+    const result=analyzeDynamicExecution(root,files,graph);
+    assert.deepEqual(result.launches.map(site=>site.certainty),[
+      'external-command','external-command','external-command','unresolved-process-target'
+    ]);
+    assert.equal(result.unresolvedReachable.length,1);
+    assert.equal(result.unresolvedReachable[0].certainty,'unresolved-process-target');
+  } finally {
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
