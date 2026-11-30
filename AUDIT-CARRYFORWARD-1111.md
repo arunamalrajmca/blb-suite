@@ -286,3 +286,12 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 
 - [x] Selected unified-runtime report on head `44a983eeb5a72d6fdb42b7caaa7185a0ad51bcee`: **1,370 total uncertainty observations** — 581 unresolved computed properties, 262 `require`, 166 reflective property enumeration, 159 static import, 148 prototype/descriptor mutation, 47 dynamic-execution boundaries, and 7 unresolved external callback owners.
 - [x] These are analyzer-specific observations, not unique sites across the repository; keep the cross-module process census and owner-aware module census separate.
+
+
+### Script-element generated-source coverage follow-up
+
+- [x] Identify a gap in the DOM script loader audit: `script.src = ...` classifies `data:` and native Blob URLs as generated source, but equivalent `script.setAttribute('src', ...)` paths were only recorded as generic unresolved script injection.
+- [x] Add generated-source classification for `setAttribute('src', dataUrl)` and the directly bounded native `URL.createObjectURL(new Blob(...))` form. This adds no executable-source edge and leaves both sites unresolved.
+- [x] Add a paired regression covering data-URL and Blob-backed script sources through `setAttribute`; assert both remain generated-source uncertainty.
+- [ ] Validate the focused unified-runtime audit test and selected repository AST audits on this PR head.
+- [ ] Continue with alias/mutation and shadowed-global negatives for generated-source constructor chains; do not infer native URL/Blob behavior when those globals are shadowed or values escape.
