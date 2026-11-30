@@ -65,6 +65,14 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [ ] Runtime-generated module maps, import maps, and environment-selected module targets: classify evidence without promoting unresolved targets to roots.
 - [ ] Reconcile dynamic-import uncertainty with worker, blob/data URL, script-loader, and cross-module census reports without double-counting or claiming dead code.
 
+## Manifest-derived validation runner provenance (2026-11-30)
+
+- Added a bounded resolver for the exact `scripts/run-validation-tests.js` pattern: a const test path built from `__dirname` and the loop variable's `test.script`, where the loop iterates a const JSON.parse(fs.readFileSync(path.join(__dirname, 'validation-test-manifest.json')))` manifest.
+- The analyzer parses the actual manifest, requires unique literal script names, requires every target to exist in the analyzed repository file set and remain inside the repository, and emits one resolved local launch edge per manifest entry.
+- The rule is restricted to the exact runner path and validated AST shape. It does not infer targets from arbitrary JSON manifests, dynamic manifest paths, duplicate entries, missing targets, or unproven sources.
+- Added positive fixture coverage for multiple entries (including a nested ESM script) and a negative fixture where the manifest source comes from an environment variable; the latter must remain unresolved.
+- Targeted tests and current-head CI are pending; do not update the dynamic-site inventory until those tests pass and the analyzer output is rerun on the full repository.
+
 ## CI browser-suite routing correction (2026-11-30)
 
 - Root cause: the root-level `AUDIT-CARRYFORWARD-1107.md` checklist was not included in the non-runtime documentation path policy. The selector conservatively treated it as an unknown runtime path, which set `full_browser_suite=true` and launched the complete References & Double-click matrix plus unrelated feature groups.
