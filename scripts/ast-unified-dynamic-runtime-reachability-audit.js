@@ -637,6 +637,60 @@ function analyze(root = path.resolve(__dirname, '..')) {
     computedFunctionArgumentValuesByFile.set(file, argumentValues);
   }
 
+  // Resolve finite arguments for the two browser callback APIs whose argument
+  // contracts are explicit: Playwright page.evaluate(fn, ...args), and
+  // chrome.scripting.executeScript({ func, args }). Every observed invocation
+  // of the same inline callback must provide a finite primitive value.
+  const computedCallbackArgumentValuesByFile = new Map();
+  for (const [file, ast] of asts) {
+    const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
+    const callsByFunction = new Map();
+    visit(ast, node => {
+      if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
+          node.callee.computed || node.callee.property?.type !== 'Identifier') return;
+      const method = node.callee.property.name;
+      let callback = null, args = null;
+      if (method === 'evaluate' && node.callee.object?.type === 'Identifier' &&
+          node.callee.object.name === 'page' && bindings.get(node.callee.object)) {
+        callback = node.arguments[0];
+        args = node.arguments.slice(1);
+      } else if (method === 'executeScript' && node.callee.object?.type === 'MemberExpression' &&
+          !node.callee.object.computed && node.callee.object.property?.name === 'scripting' &&
+          node.callee.object.object?.type === 'Identifier' &&
+          node.callee.object.object.name === 'chrome' && !bindings.get(node.callee.object.object)) {
+        const options = node.arguments[0];
+        if (options?.type === 'ObjectExpression') {
+          callback = options.properties.find(property =>
+            property.type === 'Property' && !property.computed && property.key?.name === 'func'
+          )?.value;
+          args = options.properties.find(property =>
+            property.type === 'Property' && !property.computed && property.key?.name === 'args'
+          )?.value?.elements;
+        }
+      }
+      if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(callback?.type) ||
+          !Array.isArray(args)) return;
+      const observations = callsByFunction.get(callback) || [];
+      observations.push(args.map(argument => staticValue(argument, constants, 0, bindings)));
+      callsByFunction.set(callback, observations);
+    });
+    const argumentValues = new Map();
+    for (const [callback, observations] of callsByFunction) {
+      if (!observations.length) continue;
+      for (let index = 0; index < (callback.params || []).length; index++) {
+        const parameter = callback.params[index];
+        if (parameter.type !== 'Identifier') continue;
+        const key = bindings.get(parameter);
+        if (!key) continue;
+        const values = observations.map(args => args[index]);
+        if (values.some(value => value === undefined ||
+            !['string', 'number', 'boolean'].includes(typeof value))) continue;
+        argumentValues.set(key, [...new Set(values)]);
+      }
+    }
+    computedCallbackArgumentValuesByFile.set(file, argumentValues);
+  }
+
   const exportsByFile = new Map();
   const reExportsByFile = new Map();
   const exportStarsByFile = new Map();
@@ -3261,7 +3315,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const finiteArgumentKeys = node.property.type === 'Identifier'
           ? computedFunctionArgumentValuesByFile.get(file)?.get(bindings.get(node.property))
           : null;
-        const finiteKeys = Array.isArray(finiteLoopKeys) ? finiteLoopKeys : finiteArgumentKeys;
+        const finiteCallbackKeys = node.property.type === 'Identifier'
+          ? computedCallbackArgumentValuesByFile.get(file)?.get(bindings.get(node.property))
+          : null;
+        const finiteKeys = Array.isArray(finiteLoopKeys) ? finiteLoopKeys
+          : Array.isArray(finiteArgumentKeys) ? finiteArgumentKeys : finiteCallbackKeys;
         if (key === undefined && Array.isArray(finiteKeys) && finiteKeys.length) {
           for (const finiteKey of finiteKeys) sites.push({
             file: rel(root, file), line: node.loc.start.line, kind: 'constant-computed-property',
