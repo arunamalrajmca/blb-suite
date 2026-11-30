@@ -196,3 +196,20 @@ Scope: recognize only inline callback functions passed to Playwright `page.evalu
 - [x] Unresolved computed-property observations decreased from 583 to 581. The call/construct inventory decreased from four to two; only the runtime-random syntax[next(syntax.length)] lookup and window.__permissionResolvers[name] remain.
 - [ ] Continue with the seven unresolved external callback-owner observations: four queue.then parameter callbacks and three spread-forwarded gate.then / gate.catch callbacks. Preserve uncertainty for the custom thenable/spread-forwarding boundary unless its owner can be proven.
 - [ ] Continue worker/worklet and generated-source boundary reconciliation, including Blob/data-URL source handling, script insertion, and import-map/module-map interactions.
+
+### External callback-owner investigation — classified, retained as unresolved
+
+- [x] Inspected all seven observations. Four queue.then entries are two callback arguments at each of two ScriptTagger test-harness helper sites; the queue is initialized with Promise.resolve(), but the operation callback enters from vm.runInNewContext and its originating function cannot be statically connected across that host/VM boundary.
+- [x] The remaining three entries are gate.then / gate.catch rest-spread forwarding inside the trackedLock custom thenable in service-worker-lifecycle.spec.js. The Promise-backed gate is visible, but the forwarded callback slots are not statically known.
+- [x] Retained all seven as unresolved. A native-Promise-only classification was deliberately rejected because the existing tests require callback-target evidence and preserve uncertainty for opaque queue parameters and spread-forwarded thenables.
+
+### Worker/worklet and generated-source execution boundaries — inventoried
+
+- [x] Added generated-source uncertainty for data: URLs used by script src, Worker constructors, and Worklet addModule, and for Blob-backed Worklet modules; retained existing inline-script, document.write, and Blob-worker boundaries.
+- [x] Added report inventories for execution-boundary types, generated-source boundaries, and worker/worklet loader sites.
+- [x] Added conservative fixture-object mutation/escape checks so const-loop object properties are propagated only while the fixture binding remains unescaped and unmutated.
+- [x] Selected repository AST audits passed on code head 3984a1caa7829e565a779c6839e26bfd3cf0cf35 (HARD-GATE run 46386406870). Tests 46 and 200–205 passed, including data-URL/Blob source, both nested cleanup-key paths, dynamic fixture negatives, and fixture mutation negative.
+- [x] Repository-wide dynamic execution inventory: 47 observations total — 46 node-vm and one function-constructor. All 47 originate in scripts/test-* or tests/ harness files; no production extension file has an eval, string-timer, WebAssembly, module-compile, or dynamic Function execution boundary in this inventory.
+- [x] Worker/worklet inventory: 13 importScripts sites in extension/background.js, all resolved-local. No Worker, SharedWorker, ServiceWorker registration, or Worklet module site is present in the production repository inventory.
+- [x] Generated-source uncertainty inventory is empty in the current repository scan. Blob/data-URL generated-source cases are covered by synthetic regression fixtures to guard against future additions.
+- [ ] Continue remaining runtime-generated source census reconciliation only if a new production generated-source site appears; retain the 47 test-harness VM/function-constructor observations as explicit boundaries rather than treating them as production dynamic execution.
