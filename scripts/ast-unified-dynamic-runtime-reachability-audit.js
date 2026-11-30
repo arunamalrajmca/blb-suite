@@ -2131,7 +2131,58 @@ function analyze(root = path.resolve(__dirname, '..')) {
         else boundCallbackOwners.delete(targetKey);
       } else boundCallbackOwners.delete(targetKey);
     });
-    const callbackRecord = (callback, api, line, expression) => {
+    // Identify only proven native Promise bindings. This lets Promise.then/catch
+    // own callback invocation without treating arbitrary thenables as native.
+    const nativePromiseBindings = new Set();
+    const promiseChainMethods = new Set(['then', 'catch', 'finally']);
+    const isNativePromiseFactory = node => {
+      if (node?.type === 'NewExpression' && node.callee?.type === 'Identifier' &&
+          node.callee.name === 'Promise' && !bindings.get(node.callee)) return true;
+      if (node?.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
+          node.callee.object?.type !== 'Identifier' || node.callee.object.name !== 'Promise' ||
+          bindings.get(node.callee.object)) return false;
+      const method = node.callee.computed
+        ? staticValue(node.callee.property, constants, 0, bindings)
+        : node.callee.property.name;
+      return ['resolve', 'reject', 'all', 'allSettled', 'race', 'any'].includes(method);
+    };
+    const isNativePromiseChain = node => node?.type === 'CallExpression' &&
+      node.callee?.type === 'MemberExpression' &&
+      promiseChainMethods.has(node.callee.computed
+        ? staticValue(node.callee.property, constants, 0, bindings)
+        : node.callee.property.name) &&
+      node.callee.object?.type === 'Identifier' &&
+      nativePromiseBindings.has(bindings.get(node.callee.object));
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          node.init && isNativePromiseFactory(node.init)) {
+        const key = bindings.get(node.id);
+        if (key) nativePromiseBindings.add(key);
+      }
+    });
+    let promiseBindingsChanged = true;
+    while (promiseBindingsChanged) {
+      promiseBindingsChanged = false;
+      visit(ast, node => {
+        let target = null, source = null;
+        if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
+          target = bindings.get(node.id);
+          if (node.init.type === 'Identifier') source = bindings.get(node.init);
+          else if (isNativePromiseChain(node.init)) source = true;
+        } else if (node.type === 'AssignmentExpression' && node.operator === '=' &&
+            node.left.type === 'Identifier') {
+          target = bindings.get(node.left);
+          if (node.right.type === 'Identifier') source = bindings.get(node.right);
+          else if (isNativePromiseChain(node.right)) source = true;
+        }
+        if (target && source && (source === true || nativePromiseBindings.has(source)) &&
+            !nativePromiseBindings.has(target)) {
+          nativePromiseBindings.add(target);
+          promiseBindingsChanged = true;
+        }
+      });
+    }
+    const callbackRecord = (callback, api, line, expression, knownNativePromiseOwner = false) => {
       // Chrome's runtime message listener contract supplies sendResponse as
       // its third callback parameter. Mark only that exact API contract; a
       // similarly named parameter in an arbitrary function is not external.
@@ -2180,6 +2231,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
           callbackTarget = rel(root, definition.file) + '::' + resolvedKey;
           callbackTargets = [callbackTarget];
           certainty = 'resolved-function-binding';
+        } else if (knownNativePromiseOwner) {
+          callbackName = '[native Promise callback parameter]';
+          certainty = 'resolved-native-promise-callback-owner';
+          knownExternalCallback = true;
         } else if (callbackKey && externalCallbackParameterBindings.has(file + '::' + callbackKey)) {
           callbackName = '[external API callback parameter]';
           certainty = 'resolved-external-api-callback-parameter';
@@ -2718,8 +2773,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
           // Record the canonical resolved API path, not merely the source
           // spelling. A direct alias such as queryTabs(...) must remain
           // attributable to chrome.tabs.query in the reachability inventory.
+          const nativePromiseCallbackOwner = ['then', 'catch', 'finally'].includes(method) &&
+            callee.type === 'MemberExpression' && callee.object.type === 'Identifier' &&
+            nativePromiseBindings.has(bindings.get(callee.object));
           callbackRecord(callback, pathName || method, node.loc.start.line,
-            pathName || sourceText.slice(callee.start, callee.end).slice(0, 160));
+            pathName || sourceText.slice(callee.start, callee.end).slice(0, 160),
+            nativePromiseCallbackOwner);
         }
         const reflectApplyTargetMethod = callee.type === 'MemberExpression' &&
           callee.object?.type === 'Identifier' && callee.object.name === 'Reflect' && !bindings.get(callee.object)
