@@ -1907,7 +1907,7 @@ test('traces dynamic imports through static object-literal config properties and
     f.write('extension/background.js', [
       "import(({ worker: './config-property.js' }).worker);",
       "import(({ ['computed-worker']: './computed-config-property.js' })['computed-worker']);"
-    ].join('\\n'));
+    ].join('\n'));
     f.write('extension/config-property.js', 'self.loaded = true;');
     f.write('extension/computed-config-property.js', 'self.loaded = true;');
 
