@@ -170,3 +170,16 @@ The remaining `pending[index]` and `resolvers[index]` callsites have exact local
 - [x] The report's unresolved computed-property observations decreased from **585 to 583**. The computed-property call/construct inventory decreased from **6 to 4**: `pending[index]` and `resolvers[index]` are now finite-key resolved.
 - [x] Updated uncertainty observation total: **1,372** (583 unresolved computed-property, 262 require, 166 reflective enumeration, 159 static import, 148 prototype/descriptor mutation, 47 dynamic-execution boundaries, 7 unresolved external callback owners).
 - [ ] Continue with the four remaining computed-property call/construct sites; keep the random resolver index `syntax[next(...)]` uncertain and separately investigate `executeScript` serialized-function args and the Playwright evaluate callback parameter.
+
+
+### Browser callback argument provenance — new bounded stage
+
+Scope: recognize only inline callback functions passed to Playwright `page.evaluate(fn, ...args)` where `page` is a bound identifier, and Chrome `chrome.scripting.executeScript({ func, args })` with the unshadowed Chrome global. A callback parameter is finite only when its corresponding argument is a statically known primitive. Unknown, missing, or non-primitive arguments remain unresolved. This does not infer values through enclosing wrapper callbacks, fixture objects, or serialized closures.
+
+- [x] Add finite-argument propagation for these two explicit browser callback APIs.
+- [x] Add positive Playwright `page.evaluate` regression for finite indices 0 and 1.
+- [x] Add positive `chrome.scripting.executeScript` regression for finite `args` indices 0 and 1.
+- [x] Add negative `page.evaluate` regression proving a dynamic argument remains unresolved.
+- [ ] Run focused unified-runtime tests and selected AST audits on the current PR head.
+- [ ] Reconcile whether the three browser callback callsites in the repository are resolvable; `extension-lifecycle.spec.js` currently passes `cleanupKey` through an outer `extensionWorker.evaluate` wrapper and fixture object, which this stage intentionally does not unwrap.
+- [ ] Keep the runtime-random syntax formatter index unresolved.
