@@ -91,7 +91,7 @@ The selected repository AST audit job completed successfully on this exact head.
 
 ### Focused computed-property / callback-owner triage
 
-The unified-runtime report contains **1,139 uncertainty observations** in total across its seven reported kinds. The following counts are observations, not unique source files or unique runtime paths:
+The unified-runtime report contains **1,391 uncertainty observations** in total across its seven reported kinds. The following counts are observations, not unique source files or unique runtime paths:
 
 | Kind | Observations |
 |---|---:|
