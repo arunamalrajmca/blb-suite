@@ -571,6 +571,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
     loopValuesByFile.set(file, loopValues);
   }
 
+  // A const loop binding over a literal finite key list has a statically
+  // bounded value set. Keep this separate from the broader importScripts
+  // loop summary: only direct literal arrays qualify, so mutable array aliases
+  // and reassigned let/var loop bindings remain uncertain.
+  const immutableLiteralLoopValuesByFile = new Map();
+  for (const [file, ast] of asts) {
+    const bindings = bindingByFile.get(file), loopValues = new Map();
+    visit(ast, node => {
+      if (node.type !== 'ForOfStatement' || node.left.type !== 'VariableDeclaration' ||
+          node.left.kind !== 'const' || node.left.declarations.length !== 1 ||
+          node.left.declarations[0].id.type !== 'Identifier' || node.right.type !== 'ArrayExpression') return;
+      const values = node.right.elements.map(element =>
+        element && element.type !== 'SpreadElement' && element.type === 'Literal' &&
+        (typeof element.value === 'string' || typeof element.value === 'number') ? element.value : undefined);
+      if (!values.length || values.some(value => value === undefined)) return;
+      const key = bindings.get(node.left.declarations[0].id);
+      if (key) loopValues.set(key, [...new Set(values)]);
+    });
+    immutableLiteralLoopValuesByFile.set(file, loopValues);
+  }
+
   const exportsByFile = new Map();
   const reExportsByFile = new Map();
   const exportStarsByFile = new Map();
@@ -3189,7 +3210,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'MemberExpression' && node.computed) {
         const key = staticValue(node.property, constants, 0, bindings);
-        if (key === undefined) {
+        const finiteLoopKeys = node.property.type === 'Identifier'
+          ? immutableLiteralLoopValuesByFile.get(file)?.get(bindings.get(node.property))
+          : null;
+        if (key === undefined && Array.isArray(finiteLoopKeys) && finiteLoopKeys.length) {
+          for (const finiteKey of finiteLoopKeys) sites.push({
+            file: rel(root, file), line: node.loc.start.line, kind: 'constant-computed-property',
+            expression: String(finiteKey), resolved: null, certainty: 'resolved-constant-key', affectedRoots: []
+          });
+        } else if (key === undefined) {
           const accessRole = parent && parent.type === 'CallExpression' && parent.callee === node ? 'call' :
             parent && parent.type === 'NewExpression' && parent.callee === node ? 'construct' :
             computedValueRoles.get(node) ||
