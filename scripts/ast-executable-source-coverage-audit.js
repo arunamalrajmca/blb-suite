@@ -1115,6 +1115,24 @@ function discover(root) {
       }
       return null;
     };
+    const dynamicImportUrlInfo = node => {
+      let urlNode = node;
+      if (urlNode?.type === 'MemberExpression' &&
+          !urlNode.computed && urlNode.property?.type === 'Identifier' &&
+          urlNode.property.name === 'href') urlNode = urlNode.object;
+      if (urlNode?.type !== 'NewExpression' ||
+          urlNode.callee?.type !== 'Identifier' || urlNode.callee.name !== 'URL' ||
+          declarationCounts.has('URL')) return null;
+      const request = dynamicImportSpecifierValue(urlNode.arguments[0]);
+      const base = urlNode.arguments[1];
+      const importMetaUrl = base?.type === 'MemberExpression' &&
+        !base.computed && base.property?.type === 'Identifier' &&
+        base.property.name === 'url' && base.object?.type === 'MetaProperty' &&
+        base.object.meta?.name === 'import' && base.object.property?.name === 'meta';
+      if (request === null || !(request.startsWith('./') || request.startsWith('../') || request.startsWith('/')) ||
+          !importMetaUrl) return null;
+      return { request, baseDirectory: path.dirname(file) };
+    };
     const loopLiteralArrays = new Map();
     visit(ast, node => {
       if (node.type !== 'ForOfStatement' || node.left.type !== 'VariableDeclaration' ||
@@ -1520,8 +1538,9 @@ function discover(root) {
         // Reuse the bounded immutable-string provenance already collected for
         // loader URLs. A later unknown assignment removes the binding proof.
         const request = dynamicImportSpecifierValue(node.source);
-        const urlInfo = node.source?.type === 'Identifier' && declarationCounts.get(node.source.name) === 1
-          ? workerUrlAliases.get(node.source.name) : null;
+        const urlInfo = dynamicImportUrlInfo(node.source) ||
+          (node.source?.type === 'Identifier' && declarationCounts.get(node.source.name) === 1
+            ? workerUrlAliases.get(node.source.name) : null);
         if (urlInfo) {
           const target = addRequest(urlInfo.request, urlInfo.baseDirectory,
             normalize(root, file), 'static-dynamic-import-url');
