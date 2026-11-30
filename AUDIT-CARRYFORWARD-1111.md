@@ -333,3 +333,13 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 - [x] Confirm module Worker entrypoint resolution remains independent of its `{ type: 'module' }` option; the existing positive test covers a module Worker URL based on `import.meta.url`.
 - [ ] Validate the new immutable `importScripts` alias boundary test and the alias classifier on the same current PR head.
 - [ ] Continue mutation/escape cases for message-driven loader aliases and option-object provenance; retain uncertainty for dynamic message payloads, mutable aliases, and opaque URL bases.
+
+
+### Mutable message-driven importScripts alias provenance
+
+- [x] Extend alias recognition to `let` aliases initialized from the native worker global and aliases assigned from that global after declaration.
+- [x] Keep mutable aliases explicitly unresolved, including a value passed through an opaque reassignment helper; do not infer that the alias still refers to the native loader with enough certainty to resolve its payload.
+- [x] Add regression coverage for both mutable initialization and post-declaration assignment in message handlers receiving `event.data`; assert no local executable-file edges are created from posted path strings.
+- [ ] Validate the mutable-alias regressions and the unified dynamic-runtime audit on the same current PR head.
+- [ ] Continue tracing message payload provenance across `postMessage`, worker message handlers, and nested worker creation. Keep sender-side values, receiver-side values, and loader capabilities as separate evidence; do not resolve dynamic payloads from string-shaped fixtures alone.
+- [ ] Audit `SharedWorker`, module Worker options, and nested worker/worklet execution contexts separately; no loader-family conclusions should be transferred without paired evidence.
