@@ -260,3 +260,13 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 ### Fixture-object escape provenance follow-up
 - [ ] Add and validate a negative regression proving a const-loop fixture object's finite property is invalidated when the object is passed to an opaque helper before nested `extensionWorker.evaluate` / `executeScript` provenance is derived.
 - [ ] Re-run the unified dynamic-runtime audit test and selected repository AST audits on the corrected PR head; preserve uncertainty if the fixture object escapes.
+
+
+### External callback-owner boundary audit — reviewed on consolidated head
+
+- [x] Inspect the exact seven unified-runtime callback-owner observations from the selected AST-audit job on PR head `44a983eeb5a72d6fdb42b7caaa7185a0ad51bcee`; retain the full per-site evidence rather than treating the count as seven independent owners.
+- [x] Reconcile four `queue.then` observations at `tests/browser/scripttagger-global-injection.spec.js:289,354`. Both test harnesses initialize a local queue with `Promise.resolve()`, pass the same injected `operation` parameter as fulfillment and rejection callback, and replace the queue with `result.catch(() => {})`. However, `enqueueBlbTabCreation` is supplied into the VM context and its operation argument crosses that host/VM harness boundary; the analyzer cannot prove every caller or the exact callback owner from the extracted source alone.
+- [x] Reconcile three `gate.then`/`gate.catch` observations at `tests/browser/service-worker-lifecycle.spec.js:3368,3371`. The `trackedLock` is a custom thenable whose methods forward rest arguments to a local Promise, but the callback slots are forwarded through a user-defined thenable contract. Do not treat the method name or forwarding shape alone as a native Promise contract.
+- [x] Keep all seven observations unresolved. This is a supported conservative disposition, not an analyzer omission; do not globally resolve callback arguments for arbitrary `.then`, `.catch`, or thenable methods.
+- [x] Confirm the selected repository AST audit job passed on this head (HARD-GATE run `46391018650`, repository AST audit job `141753278600`); References & Double-click, browser concurrency equivalence, and latest-main ancestry also passed. Selector-skipped regression/package stages remain skipped.
+- [ ] Next audit: worker/worklet/service-worker, Blob/data-URL, import-map/module-map, script insertion, and generated-source boundaries. Start from the exact unresolved dynamic-execution observations, group by source-construction and execution API, and add only bounded source-owner rules with paired opaque/mutation negatives.
