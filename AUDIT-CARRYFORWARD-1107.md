@@ -6,7 +6,7 @@
 - [x] Extend export provenance from direct named exports to named re-export barrels and `export *` chains.
 - [x] Use a bounded fixed-point pass across local module graphs so export cycles can converge without unbounded traversal.
 - [x] Keep conflicting export names unresolved rather than choosing one candidate.
-- [x] Verify the new re-export/cycle/ambiguity regression fixture and the complete selected executable-source AST audits on PR head `d07ca9c5a78c3dfb675ff802cda030887f0735ef`; direct named re-export and the new barrel/cycle/ambiguity fixture passed, with zero parse errors in the relevant audit outputs.
+- [x] Prior validation snapshot `d07ca9c5a78c3dfb675ff802cda030887f0735ef` passed the named re-export and barrel/cycle/ambiguity fixtures plus the selected repository AST audit (this does not validate subsequent commits).
 - [ ] Recompute the reachable-module uncertainty inventory and reconcile all 55 carried-forward sites with newly proven roots.
 
 
@@ -40,6 +40,13 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 - [x] Latest-main ancestry: completed successfully.
 - [x] Keep selector-skipped workflow jobs explicitly classified as skipped, not passed; no full manual AST run was selected by the selector.
 
+## Current-head follow-up (2026-11-30)
+
+- [x] Fix the object-property fixture's escaped newline so the generated JavaScript contains separate valid statements (commit `609796245314586ac5999f0d941d3faa4e9f92e4`).
+- [x] Prevent namespace re-export descriptors (`export * as ns`) from being flattened into named string exports; retain uncertainty for namespace-object members (commit `c9ffb4c3c9639ce983fceec9bf0f51cfec27e654`).
+- [x] Add a regression asserting a namespace-only member does not become a dynamic-import root (commit `3ed61fa3468c2a7bfe77901fff5d3f3f243da7a6`).
+- [ ] Re-run tests and required CI on `3ed61fa3468c2a7bfe77901fff5d3f3f243da7a6`. The GitHub workflow/status lookup currently returns no runs or statuses for this head; earlier passing checks were attached to the older validation snapshot and must not be counted as current-head passes.
+
 ## Unresolved dynamic-site carry-forward baseline
 
 - **55 unresolved dynamic sites** remain recorded in reachable modules from the preceding cross-module census. This is a count of unresolved call/import sites, not a count of files or proof of unused code.
@@ -50,7 +57,9 @@ Continues the executable-source audit after merged PR #1107. This stage improves
 
 - [x] Direct cross-module provenance for imported/exported string constants and bounded named/`export *` re-export chains; verify cycles and conflicting exports in focused tests. Preserve unresolved module identities and ambiguous exports.
 - [ ] Extend cross-module provenance to additional module-resolution cases (extension/index resolution, query/hash suffixes, aliases, and import cycles with ambiguous bindings).
-- [ ] Statically bounded object/config property provenance used to construct dynamic-import specifiers, including computed literal keys and shadowed receivers.
+- [x] Add bounded direct object-literal property provenance for static and computed literal keys, including parenthesized receivers; add focused regression coverage.
+- [x] Correct the generated-source fixture newline and avoid flattening `export * as namespace` into named exports; add a negative regression fixture.
+- [ ] Run the focused executable-source audit suite and repository AST audits against final head `3ed61fa3468c2a7bfe77901fff5d3f3f243da7a6`; current-head validation is not yet evidenced.
 - [ ] Dynamic import targets derived from supported URL APIs beyond the currently proven `new URL(..., import.meta.url/runtime.getURL)` paths.
 - [ ] Runtime-generated module maps, import maps, and environment-selected module targets: classify evidence without promoting unresolved targets to roots.
 - [ ] Reconcile dynamic-import uncertainty with worker, blob/data URL, script-loader, and cross-module census reports without double-counting or claiming dead code.
