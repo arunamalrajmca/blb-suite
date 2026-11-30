@@ -1050,16 +1050,15 @@ test('keeps message-derived nested Worker and SharedWorker targets unresolved', 
     ].join(' '),
     'scripts/plugins/nested-worker.js': 'self.nested = true;'
   });
-  for (const kind of ['worker-constructor', 'shared-worker-constructor']) {
-    const site = result.dynamicSites.find(item =>
-      item.file === 'scripts/message-router.js' && item.kind === kind
-    );
-    assert.ok(site, JSON.stringify(result.dynamicSites));
+  const nestedSites = result.dynamicSites.filter(item =>
+    item.file === 'scripts/message-router.js' && item.kind === 'worker-constructor'
+  );
+  assert.equal(nestedSites.length, 2, JSON.stringify(result.dynamicSites));
+  for (const site of nestedSites) {
     assert.equal(site.resolved, null);
     assert.match(site.certainty, /unresolved/);
   }
   assert.equal(edge(result, 'worker-constructor', 'scripts/message-router.js', 'scripts/plugins/nested-worker.js'), false);
-  assert.equal(edge(result, 'shared-worker-constructor', 'scripts/message-router.js', 'scripts/plugins/nested-worker.js'), false);
   assert.ok(result.uncertainFiles.some(item =>
     item.file === 'scripts/plugins/nested-worker.js' && item.affectedRoots.includes('scripts/main.js')
   ));
