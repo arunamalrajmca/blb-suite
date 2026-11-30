@@ -1498,7 +1498,9 @@ function analyzeDynamicExecution(root,files,graph){
       return targets;
     };
     const resolveAstAuditInventoryTargets=call=>{
-      if(path.relative(root,file)!=='scripts/verify-ast-audit-concurrency-equivalence.mjs')return null;
+      const debugFail=reason=>{console.log('[ast-inventory-debug] '+reason);return debugFail('path');};
+      console.log('[ast-inventory-debug] entered '+path.relative(root,file));
+      if(path.relative(root,file)!=='scripts/verify-ast-audit-concurrency-equivalence.mjs')return debugFail('source-shape');
       const sourceText=fs.readFileSync(file,'utf8');
       const required=[
         "const root = path.resolve(__dirname, '..');",
@@ -1514,32 +1516,32 @@ function analyzeDynamicExecution(root,files,graph){
         "const auditName = auditNames.has(key + '.js') ? key + '.js' : null;",
         "auditFile: auditName ? path.join(root, 'scripts', auditName) : null"
       ];
-      if(required.some(fragment=>!sourceText.includes(fragment)))return null;
+      if(required.some(fragment=>!sourceText.includes(fragment)))return debugFail('spawn-args');
       let runFunction=null,executeTaskFunction=null;
       visit(ast,node=>{
         if(node.type==='FunctionDeclaration'&&node.id?.name==='run')runFunction=node;
         if(node.type==='FunctionDeclaration'&&node.id?.name==='executeTask')executeTaskFunction=node;
       });
       if(!runFunction||!executeTaskFunction||runFunction.params[0]?.name!=='command'||
-        runFunction.params[1]?.name!=='args'||executeTaskFunction.params[0]?.name!=='task')return null;
+        runFunction.params[1]?.name!=='args'||executeTaskFunction.params[0]?.name!=='task')return debugFail('functions');
       let containsSpawn=false;
       visit(runFunction.body,node=>{
         if(node.type==='CallExpression'&&node.callee?.type==='Identifier'&&
           node.callee.name==='spawn'&&node.arguments[0]?.name==='command'&&node.arguments[1]?.name==='args')
           containsSpawn=true;
       });
-      if(!containsSpawn)return null;
+      if(!containsSpawn)return debugFail('spawn-wrapper');
       const inventoryDirectory=path.join(root,'scripts');
       let directoryNames;
-      try{directoryNames=fs.readdirSync(inventoryDirectory);}catch{return null;}
+      try{directoryNames=fs.readdirSync(inventoryDirectory);}catch{return debugFail('inventory-directory');}
       const testNames=directoryNames.filter(name=>/^ast-.*-audit\\.test\\.js$/.test(name));
       const auditNames=directoryNames.filter(name=>/^ast-.*-audit\\.js$/.test(name));
-      if(!testNames.length&&!auditNames.length)return null;
+      if(!testNames.length&&!auditNames.length)return debugFail('empty-inventory');
       const targetsByKind={
         testFile:testNames.map(name=>path.resolve(inventoryDirectory,name)),
         auditFile:auditNames.map(name=>path.resolve(inventoryDirectory,name))
       };
-      if([...targetsByKind.testFile,...targetsByKind.auditFile].some(target=>!set.has(target)))return null;
+      if([...targetsByKind.testFile,...targetsByKind.auditFile].some(target=>!set.has(target)))return debugFail('target-not-in-scan');
       const launches=[],edges=[],seenKinds=new Set();
       visit(executeTaskFunction.body,node=>{
         if(node.type!=='CallExpression'||node.callee?.type!=='Identifier'||node.callee.name!=='run')return;
