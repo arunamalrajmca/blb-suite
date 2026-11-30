@@ -295,3 +295,12 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 - [x] Add a paired regression covering data-URL and Blob-backed script sources through `setAttribute`; assert both remain generated-source uncertainty.
 - [ ] Validate the focused unified-runtime audit test and selected repository AST audits on this PR head.
 - [ ] Continue with alias/mutation and shadowed-global negatives for generated-source constructor chains; do not infer native URL/Blob behavior when those globals are shadowed or values escape.
+
+
+### Generated script-source alias and mutation boundary follow-up
+
+- [x] Add a negative regression for script.setAttribute('src', ...) with shadowed URL/Blob parameters; do not classify those constructor names as native browser globals.
+- [x] Add negative coverage for aliased URL.createObjectURL / Blob values. The current bounded recognizer intentionally does not follow those aliases, so they remain generic unresolved script-injection observations.
+- [x] Add negative coverage for a Blob URL value reassigned through an opaque helper before script insertion; do not retain a generated-source claim across that mutation.
+- [ ] Validate the focused unified-runtime audit test and selected repository AST audits on the current PR head. These are conservative non-recognition tests; they do not establish that the underlying runtime source is harmless or unused.
+- [ ] Continue the separate Worker/SharedWorker, ServiceWorker, Worklet, and module-worker source-construction census. Do not transfer this DOM script recognizer's evidence to other loader APIs without their own paired tests.
