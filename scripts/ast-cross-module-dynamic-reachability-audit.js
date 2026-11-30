@@ -1514,6 +1514,30 @@ function analyzeDynamicExecution(root,files,graph){
       });
     }
     const isRequireAlias=node=>node?.type==='Identifier'&&requireAliases.has(bindingForIdentifier(node));
+    const playwrightChromiumBindings=new Set();
+    visit(ast,node=>{
+      if(node.type!=='VariableDeclarator'||node.id?.type!=='ObjectPattern'||
+        node.init?.type!=='CallExpression'||node.init.callee?.type!=='Identifier'||
+        !isRequireAlias(node.init.callee)||literalString(node.init.arguments[0],file)!=='@playwright/test')return;
+      for(const property of node.id.properties||[]){
+        if(property.type!=='Property')continue;
+        const key=property.computed?literalString(property.key,file):
+          property.key?.type==='Identifier'?property.key.name:literalString(property.key,file);
+        if(key==='chromium'&&property.value?.type==='Identifier'){
+          const variable=bindingForIdentifier(property.value);if(variable)playwrightChromiumBindings.add(variable);
+        }
+      }
+    });
+    const isPlaywrightChromiumExecutable=node=>{
+      if(!node)return false;
+      if(node.type==='Identifier'){
+        const variable=bindingForIdentifier(node),definition=(variable?.defs||[]).find(item=>item.type==='Variable');
+        return !!definition&&definition.parent?.kind==='const'&&isPlaywrightChromiumExecutable(definition.node?.init);
+      }
+      return node.type==='CallExpression'&&node.callee?.type==='MemberExpression'&&
+        !node.callee.computed&&node.callee.property?.name==='executablePath'&&
+        node.callee.object?.type==='Identifier'&&playwrightChromiumBindings.has(bindingForIdentifier(node.callee.object));
+    };
     const isResolvedPackageCli=node=>{
       if(!node)return false;
       if(node.type==='Identifier'){
@@ -1614,7 +1638,9 @@ function analyzeDynamicExecution(root,files,graph){
         &&n.arguments[0].property?.type==='Identifier'&&n.arguments[0].property.name==='execPath'
         &&isUnboundGlobal(n.arguments[0].object);
       const nodeExecutable=processExecPath||!!command&&['node','nodejs','node.exe','nodejs.exe'].includes(path.basename(command).toLowerCase());
-      if(childProcessMethod==='fork'&&command){candidate=path.resolve(path.dirname(file),command);kind='fork-script';}
+      if(isPlaywrightChromiumExecutable(n.arguments[0])){
+        nonLocalCertainty='external-command';
+      }else if(childProcessMethod==='fork'&&command){candidate=path.resolve(path.dirname(file),command);kind='fork-script';}
       else if(command&&/^(?:\.{1,2}\/|\/)/.test(command)){candidate=path.resolve(path.dirname(file),command);kind='direct-script-path';}
       else if(nodeExecutable&&childProcessMethod!=='fork'){
         const nodeArguments=staticArrayElements(n.arguments[1]);
