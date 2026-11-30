@@ -1338,7 +1338,7 @@ function buildModuleGraph(root) {
     file: relative(root, file),
     confidence: 'candidate-only',
     reason: dynamic.length || entrypoints.unresolvedEntrypoints.some(item => item.kind === 'unresolved-workflow-test-entrypoint')
-      ? 'No static path from a discovered entrypoint; unresolved dynamic module loading or workflow entrypoint arguments may reach this candidate.'
+      ? 'No static path from a discovered entrypoint; unresolved dynamic module loading may reach this candidate; unresolved workflow entrypoint arguments may also reach this candidate.'
       : 'No path from package scripts, workflow node commands, Playwright configuration, or discovered Playwright tests.'
   }));
   return {
