@@ -4275,3 +4275,23 @@ test('keeps Worker and Worklet generated-source aliases, shadowing, and mutation
     ['worker-constructor', 'worklet-module'].includes(item.kind) && item.from === 'scripts/main.js'
   ), false);
 });
+
+
+test('classifies generated ServiceWorker registration sources without resolving them as local files', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "navigator.serviceWorker.register('data:text/javascript,self.addEventListener(\\\"fetch\\\", () => {})');",
+      "navigator.serviceWorker.register(URL.createObjectURL(new Blob(['self.addEventListener(\\\"fetch\\\", () => {})'], { type: 'text/javascript' })));"
+    ].join(' ')
+  });
+  assert.equal(result.dynamicSites.filter(item =>
+    item.kind === 'service-worker-register' && item.certainty === 'unresolved-service-worker-target'
+  ).length, 2, JSON.stringify(result.dynamicSites));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'generated-service-worker-source' && item.affectedRoots.includes('scripts/main.js')
+  ).length, 2, JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
+  ), false);
+});
