@@ -10,6 +10,7 @@ test('AST audit tooling is validated in its separate job without package validat
     'scripts/ast-executable-source-coverage-audit.js',
     'scripts/ast-executable-source-coverage-audit.test.js',
     'scripts/verify-ast-audit-concurrency-equivalence.mjs',
+    'AUDIT-CARRYFORWARD-1107.md',
     'scripts/classify-ast-audit-scope.mjs',
     'scripts/classify-ast-audit-scope.test.mjs',
     'scripts/ast-audit-input-fingerprint.mjs',
