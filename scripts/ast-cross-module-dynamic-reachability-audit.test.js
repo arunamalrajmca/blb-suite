@@ -3034,3 +3034,40 @@ test('classifies Playwright-managed Chromium executable paths as external proces
   assert.equal(result.unresolvedReachable.length,0);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('resolves every reachable Node launch in the real selector fixture suites',()=>{
+ const root=path.resolve(__dirname,'..');
+ const relativeFiles=[
+  'tests/selector/browser-selector-decisions.test.mjs',
+  'tests/selector/contract-test-script-routing.test.mjs',
+  'tests/selector/deterministic-suite-routing.test.mjs',
+  'tests/selector/feature-fixture-routing.test.mjs',
+  'tests/selector/store-only-routing.test.mjs',
+  'tests/selector/version-only-routing.test.mjs',
+  'scripts/select-browser-specs.mjs',
+  'scripts/classify-ci-changes.mjs'
+ ];
+ const files=relativeFiles.map(name=>path.join(root,name));
+ const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+ const expected=[
+  ['tests/selector/browser-selector-decisions.test.mjs',148,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/browser-selector-decisions.test.mjs',753,'scripts/classify-ci-changes.mjs'],
+  ['tests/selector/browser-selector-decisions.test.mjs',781,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/browser-selector-decisions.test.mjs',913,'scripts/classify-ci-changes.mjs'],
+  ['tests/selector/contract-test-script-routing.test.mjs',50,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/contract-test-script-routing.test.mjs',51,'scripts/classify-ci-changes.mjs'],
+  ['tests/selector/deterministic-suite-routing.test.mjs',46,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/deterministic-suite-routing.test.mjs',47,'scripts/classify-ci-changes.mjs'],
+  ['tests/selector/feature-fixture-routing.test.mjs',42,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/store-only-routing.test.mjs',38,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/version-only-routing.test.mjs',44,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/version-only-routing.test.mjs',45,'scripts/classify-ci-changes.mjs']
+ ];
+ for(const [file,line,target] of expected){
+  const launch=result.launches.find(item=>item.file===file&&item.line===line&&item.method==='execFileSync');
+  assert.ok(launch,'expected selector fixture launch at '+file+':'+line);
+  assert.equal(launch.resolved,target,'fixture launch must resolve to the copied local script at '+file+':'+line+'; observed '+JSON.stringify(launch));
+  assert.equal(launch.certainty,'resolved-local');
+  assert.equal(launch.provenance,'temporary-fixture-copy');
+ }
+});
