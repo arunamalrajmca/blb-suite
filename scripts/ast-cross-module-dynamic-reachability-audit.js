@@ -1513,7 +1513,7 @@ function analyzeDynamicExecution(root,files,graph){
         }
       });
     }
-    const isRequireAlias=node=>node?.type==='Identifier'&&requireAliases.has(bindingForIdentifier(node));
+    const isRequireAlias=node=>node?.type==='Identifier'&&((node.name==='require'&&isUnboundGlobal(node))||requireAliases.has(bindingForIdentifier(node)));
     const playwrightChromiumBindings=new Set();
     visit(ast,node=>{
       if(node.type!=='VariableDeclarator'||node.id?.type!=='ObjectPattern'||
