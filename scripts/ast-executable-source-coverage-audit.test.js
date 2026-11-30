@@ -1995,6 +1995,8 @@ test('traces dynamic imports through static URL objects based on import.meta.url
     }));
     f.write('extension/background.js', [
       "import(new URL('./url-object-import.js', import.meta.url));",
+      "import(new URL('bare-relative-url-import.js', import.meta.url));",
+      "function unrelatedShadow(URL) { return URL; }",
       "import(new URL('./url-href-import.js', import.meta.url).href);",
       "const staticRequest = './url-aliased-request.js';",
       "import(new URL(staticRequest, import.meta.url).href);",
@@ -2007,7 +2009,7 @@ test('traces dynamic imports through static URL objects based on import.meta.url
       "function shadowedChrome(chrome) { import(new URL('./shadowed-runtime-url-import.js', chrome.runtime.getURL(''))); }"
     ].join('\n'));
     for (const name of [
-      'url-object-import.js', 'url-href-import.js', 'url-aliased-request.js',
+      'url-object-import.js', 'bare-relative-url-import.js', 'url-href-import.js', 'url-aliased-request.js',
       'runtime-url-import.js', 'runtime-url-href-import.js',
       'shadowed-url-import.js', 'shadowed-runtime-url-import.js'
     ]) f.write('extension/' + name, 'self.loaded = true;');
