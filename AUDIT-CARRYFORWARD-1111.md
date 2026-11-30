@@ -132,3 +132,6 @@ The 47 unresolved dynamic-execution observations are a separate boundary invento
 - [x] Add a positive regression for `for (const level of ['warn', 'error']) console[level](...)`.
 - [x] Add a negative regression for a mutable `let level` loop binding.
 - [ ] Validate both regressions and the unified-runtime audit on the new PR head; only then update the seven-site triage table to mark `console[level]` resolved.
+
+- [x] First HARD-GATE exposed a test-harness assertion bug: the unified analyzer returns `dynamicSites`, not `sites`. Both new assertions were corrected to inspect the public `dynamicSites` result; the analyzer implementation itself was not changed for this failure.
+- [ ] Re-run the focused unified-runtime tests and selected AST audits after the test-harness correction.
