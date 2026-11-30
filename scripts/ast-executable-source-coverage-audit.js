@@ -1085,12 +1085,17 @@ function discover(root) {
         const alternate = dynamicImportSpecifierValue(node.alternate, depth + 1);
         return consequent !== null && consequent === alternate ? consequent : null;
       }
-      if (node.type === 'MemberExpression' && node.object?.type === 'ObjectExpression') {
+      if (node.type === 'MemberExpression') {
+        let receiver = node.object;
+        while (receiver?.type === 'ParenthesizedExpression' || receiver?.type === 'ChainExpression') {
+          receiver = receiver.expression;
+        }
+        if (receiver?.type !== 'ObjectExpression') return null;
         const key = node.computed
           ? dynamicImportSpecifierValue(node.property, depth + 1)
           : node.property?.type === 'Identifier' ? node.property.name : null;
         if (key === null) return null;
-        const matches = node.object.properties.filter(entry => {
+        const matches = receiver.properties.filter(entry => {
           if (entry.type !== 'Property' || entry.kind !== 'init' || entry.method) return false;
           const propertyKey = entry.computed
             ? dynamicImportSpecifierValue(entry.key, depth + 1)
