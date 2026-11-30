@@ -2752,7 +2752,7 @@ test('resolves ESM process.execPath and classifies createRequire package CLIs as
    "const cli = require.resolve('@playwright/test/cli');",
    "spawnSync(process.execPath, ['scripts/child.mjs']);",
    "spawnSync(process.execPath, [cli, 'test']);"
-  ].join('\\n'));
+  ].join('\n'));
   fs.writeFileSync(path.join(root,'scripts/child.mjs'),'export const child = true;');
   const files=['scripts/main.mjs','scripts/child.mjs'].map(name=>path.join(root,name));
   const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
