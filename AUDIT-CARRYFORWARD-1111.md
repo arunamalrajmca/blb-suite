@@ -304,3 +304,12 @@ The report shows 0 files in the definite-unreachable inventory on this code head
 - [x] Add negative coverage for a Blob URL value reassigned through an opaque helper before script insertion; do not retain a generated-source claim across that mutation.
 - [ ] Validate the focused unified-runtime audit test and selected repository AST audits on the current PR head. These are conservative non-recognition tests; they do not establish that the underlying runtime source is harmless or unused.
 - [ ] Continue the separate Worker/SharedWorker, ServiceWorker, Worklet, and module-worker source-construction census. Do not transfer this DOM script recognizer's evidence to other loader APIs without their own paired tests.
+
+
+### Worker and Worklet generated-source alias boundary follow-up
+
+- [x] Add paired negative coverage for shadowed URL/Blob globals inside Worker and Worklet loader calls.
+- [x] Add paired negative coverage for aliased URL.createObjectURL and Blob values passed to Worker and Worklet loaders; retain unresolved loader observations rather than promoting aliases to generated-source certainty.
+- [x] Add paired negative coverage for Blob URL values reassigned through an opaque helper before Worker and Worklet loading.
+- [ ] Run the unified-runtime test file and selected repository AST audit on the same current PR head; do not infer that unresolved Worker/Worklet inputs are harmless or unused.
+- [ ] Continue the source-owner census for module workers, service-worker registration, and worklet loading separately. Static relative URLs, data URLs, Blob URLs, and opaque computed inputs require distinct provenance evidence.
