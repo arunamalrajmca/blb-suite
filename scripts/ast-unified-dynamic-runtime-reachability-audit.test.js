@@ -4118,3 +4118,36 @@ test('keeps browser callback computed keys uncertain when callback arguments are
     site.expression === 'callbacks[index]'
   ), true);
 });
+
+test('scopes Node VM uncertainty to an exact immutable readFileSync source file', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "const source = fs.readFileSync(path.join(__dirname, '../extension/known-source.js'), 'utf8');",
+      'vm.runInNewContext(source, {});'
+    ].join('\\n'),
+    'extension/known-source.js': 'globalThis.knownSourceExecuted = true;',
+    'scripts/unrelated-module.js': 'module.exports = 1;'
+  });
+  assert.ok(edge(result, 'node-vm-source', 'scripts/main.js', 'extension/known-source.js'));
+  assert.equal(result.uncertainFiles.some(item => item.file === 'scripts/unrelated-module.js'), false);
+});
+
+test('keeps Node VM source uncertainty broad when the readFileSync path is dynamic', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "const source = fs.readFileSync(path.join(__dirname, process.env.SOURCE_FILE), 'utf8');",
+      'vm.runInNewContext(source, {});'
+    ].join('\\n'),
+    'scripts/unrelated-module.js': 'module.exports = 1;'
+  });
+  assert.equal(edge(result, 'node-vm-source', 'scripts/main.js', 'scripts/unrelated-module.js'), false);
+  assert.ok(result.uncertainFiles.some(item => item.file === 'scripts/unrelated-module.js'));
+});
