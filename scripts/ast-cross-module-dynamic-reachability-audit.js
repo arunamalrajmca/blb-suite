@@ -1534,8 +1534,8 @@ function analyzeDynamicExecution(root,files,graph){
       const inventoryDirectory=path.join(root,'scripts');
       let directoryNames;
       try{directoryNames=fs.readdirSync(inventoryDirectory);}catch{return debugFail('inventory-directory');}
-      const testNames=directoryNames.filter(name=>/^ast-.*-audit\\.test\\.js$/.test(name));
-      const auditNames=directoryNames.filter(name=>/^ast-.*-audit\\.js$/.test(name));
+      const testNames=directoryNames.filter(name=>/^ast-.*-audit\.test\.js$/.test(name));
+      const auditNames=directoryNames.filter(name=>/^ast-.*-audit\.js$/.test(name));
       if(!testNames.length&&!auditNames.length)return debugFail('empty-inventory');
       const targetsByKind={
         testFile:testNames.map(name=>path.resolve(inventoryDirectory,name)),
