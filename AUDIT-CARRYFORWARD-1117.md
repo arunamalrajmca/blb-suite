@@ -100,3 +100,11 @@ The census and 270/270 unified suite were confirmed on the noted audit head afte
 - Added positive coverage for immutable multi-hop aliases, Promise-valued replacement, deletion, and fallback retrieval; added negative coverage for opaque replacement writes and opaque constructor entries, alongside existing escape/pass/clear cases.
 - Added cross-script initializer tests for one exact published initializer call forwarded through a single helper parameter, plus negative cases for an aliased publication and duplicate callsites. The earlier multi-caller nested-helper test continues to require uncertainty when one caller supplies an opaque thenable.
 - These are analyzer/test-only changes. The latest head's CI is still pending; no new targeted test pass or fresh repository census is claimed until the relevant current-head job completes.
+
+
+### Follow-on key and publication identity coverage
+
+- Extended the immutable Map alias regression with an object-key alias: insertion uses the alias, deletion uses the original binding, and a later guarded lookup after deletion must be treated as the explicit Promise fallback. The inserted value is independently Promise-proven; the test checks its callback separately from the deleted-key fallback callback.
+- The Map family remains globally conservative for any opaque constructor value, opaque replacement write, alias escape, reassignment, or unsupported mutation. No key spelling or matching expression is used as proof that an opaque value is safe.
+- Added initializer negatives for mutation of the published `FeatureModule.initialize` property by a later script and for a second script publishing a competing `FeatureModule.initialize`. Neither case may inherit the first publisher's callback/parameter identity.
+- Current validation must be read from the newest PR head only. Earlier runs exposed the Promise-binding initialization-order defect and then an expected-count mismatch after valid Map callbacks became resolvable; those earlier failures are not considered final validation.
