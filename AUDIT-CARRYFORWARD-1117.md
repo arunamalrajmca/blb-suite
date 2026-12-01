@@ -54,3 +54,13 @@ Keep the follow-up broad and connected in one draft PR. Add compatible audit too
 - Added a paired conservative regression for message-derived Worker, SharedWorker, ServiceWorker, Worklet, `importScripts`, dynamic-import, and DOM script targets. The fixture asserts each API retains its own unresolved certainty and creates no local execution edge from the payload.
 - Added a nested exported-wrapper callback regression: locally observed callback targets remain visible, while the exported entrypoint's unknown external callers remain represented as uncertainty.
 - These are test expectations only; the GitHub connector has not executed the Node test suite. Keep validation pending until an actual run reports completion.
+
+
+## Callback census reconciliation and immutable loader alias continuation
+
+- Callback-owner observations now carry the registration AST node's zero-based column and source offset in addition to file/line/API. Census grouping and source-expression uniqueness include these coordinates, preventing separate same-line registrations from being collapsed into one apparent duplicate. Per-file census output also retains the exact coordinates.
+- Added a regression with two unresolved event callback expressions on one line; it expects two distinct source locations and no duplicate observation count.
+- Added positive regression coverage for proven multi-hop immutable aliases of Worker, ServiceWorker, and Worklet capabilities, with exact local target edges.
+- Added positive/negative `importScripts` alias coverage: nested immutable aliases resolve a static local path; a mutable alias reassigned from message data must remain unresolved and must not create an edge.
+- Fresh full-repository callback-owner census is still not available in this session: no analyzer execution or current-head workflow result has been obtained. The change improves reconciliation output but does not claim the current repository observations have been reconciled.
+- Current-head tests and AST audit remain pending until an actual completed run is available; no test result is inferred from authored fixtures.
