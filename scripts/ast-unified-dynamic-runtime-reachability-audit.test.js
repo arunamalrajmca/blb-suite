@@ -6771,3 +6771,66 @@ test('traces cross-script initializer Promise identity through one nested helper
   false, JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('resolves fallback Promise Map reads only under an exact synchronous has guard', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'const key = { id: "same" };',
+      'locks.set(key, Promise.resolve());',
+      'if (locks.has(key)) {',
+      '  const present = locks.get(key);',
+      '  present.catch(onPresent);',
+      '}',
+      'function onPresent() {}'
+    ].join('\\n')
+  });
+  const resolved = result.dynamicSites.filter(site => site.file === 'scripts/main.js' &&
+    site.callback === 'onPresent');
+  assert.equal(resolved.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(resolved[0].certainty.startsWith('resolved-'), JSON.stringify(resolved[0]));
+  assert.equal(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('does not infer guarded Promise Map reads from a different key, Map, or negated has test', () => {
+  const cases = [
+    [
+      'const locks = new Map();',
+      'const key = { id: "same" };',
+      'const otherKey = { id: "other" };',
+      'locks.set(key, Promise.resolve());',
+      'if (locks.has(otherKey)) { const present = locks.get(key); present.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const otherLocks = new Map();',
+      'const key = { id: "same" };',
+      'locks.set(key, Promise.resolve());',
+      'if (otherLocks.has(key)) { const present = locks.get(key); present.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const key = { id: "same" };',
+      'locks.set(key, Promise.resolve());',
+      'if (!locks.has(key)) { const present = locks.get(key); present.catch(onSettled); }'
+    ]
+  ];
+  for (const lines of cases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+    });
+    assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.dynamicSites.some(site => site.callback === 'onSettled' &&
+      site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
