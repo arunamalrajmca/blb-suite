@@ -4255,7 +4255,7 @@ test('invalidates Promise-Map provenance when native Promise chaining methods ar
       'const locks = new Map();',
       'function read(key) { const previous = locks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
       'function onSettled() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.ok(reflectiveCrossScript.uncertainty.some(site =>
     site.file === 'extension/queue.js' && site.line === 2 &&
