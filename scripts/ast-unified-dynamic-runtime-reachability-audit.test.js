@@ -4138,7 +4138,8 @@ test('traces immutable Promise parameters through a unique manifest-ordered clas
       'const suiteSettingsReadyPromise = chrome.storage.local.get({enabled:true}).then(value => value);',
       'const readyAlias = suiteSettingsReadyPromise;',
       'function initializeFeature(ready) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready }); }',
-      'initializeFeature(readyAlias);'
+      'const initializeAlias = initializeFeature;',
+      'initializeAlias(readyAlias);'
     ].join('\n')
   });
   const resolved = result.dynamicSites.filter(item =>

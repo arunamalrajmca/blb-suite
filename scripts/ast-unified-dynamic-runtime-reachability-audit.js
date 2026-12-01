@@ -1681,9 +1681,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if ((assignedFunctionWrites.get(sourceFile + '::' + owner.key) || []).length ||
           (functionName && assignedFunctionWriteNames.has(sourceFile + '::' + functionName))) return false;
       const calls = [];
+      const resolveFunctionAlias = key => {
+        const seen = new Set();
+        while (key && functionAliasesByFile.get(sourceFile)?.has(key) && !seen.has(key)) {
+          seen.add(key);
+          if ((assignedFunctionWrites.get(sourceFile + '::' + key) || []).length) return null;
+          key = functionAliasesByFile.get(sourceFile).get(key);
+        }
+        return key;
+      };
       visit(sourceAst, node => {
         if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' &&
-            sourceBindings.get(node.callee) === owner.key) calls.push(node);
+            resolveFunctionAlias(sourceBindings.get(node.callee)) === owner.key) calls.push(node);
       });
       if (calls.length !== 1 || calls[0].arguments.some(argument => argument?.type === 'SpreadElement')) return false;
       const forwarded = calls[0].arguments[owner.index];
