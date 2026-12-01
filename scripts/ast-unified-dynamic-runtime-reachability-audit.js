@@ -2202,15 +2202,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const blobValueBindings = new Set();
     const generatedBlobUrlBindings = new Set();
     let globalCreateObjectUrlMutated = false;
+    let globalUrlConstructorMutated = false;
+    let globalBlobConstructorMutated = false;
     const fileParents = parentByFile.get(file);
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
         node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
-      if (target?.type === 'MemberExpression' && memberPath(target) === 'URL.createObjectURL') {
+      if (target?.type === 'Identifier' && !bindings.get(target)) {
+        if (target.name === 'URL') globalUrlConstructorMutated = true;
+        if (target.name === 'Blob') globalBlobConstructorMutated = true;
+      }
+      if (target?.type === 'MemberExpression') {
+        const targetPath = memberPath(target);
         let root = target;
         while (root?.type === 'MemberExpression') root = root.object;
-        if (root?.type === 'Identifier' && root.name === 'URL' && !bindings.get(root)) {
+        const globalRoot = root?.type === 'Identifier' &&
+          ['window', 'globalThis', 'self'].includes(root.name) && !bindings.get(root);
+        if (targetPath === 'URL.createObjectURL' &&
+            root?.type === 'Identifier' && root.name === 'URL' && !bindings.get(root)) {
           globalCreateObjectUrlMutated = true;
+        }
+        if (globalRoot && /^(?:window|globalThis|self)\.URL$/.test(targetPath)) {
+          globalUrlConstructorMutated = true;
+        }
+        if (globalRoot && /^(?:window|globalThis|self)\.Blob$/.test(targetPath)) {
+          globalBlobConstructorMutated = true;
         }
       }
       if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' || !node.init) return;
@@ -2226,16 +2242,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
       if (node.init.type === 'NewExpression' && node.init.callee?.type === 'Identifier' &&
-          node.init.callee.name === 'Blob' && !bindings.get(node.init.callee)) {
+          node.init.callee.name === 'Blob' && !bindings.get(node.init.callee) && !globalBlobConstructorMutated) {
         blobValueBindings.add(key);
       }
     });
     const isBlobObjectExpression = node =>
       node?.type === 'NewExpression' && node.callee?.type === 'Identifier' &&
-        node.callee.name === 'Blob' && !bindings.get(node.callee) ||
+        node.callee.name === 'Blob' && !bindings.get(node.callee) && !globalBlobConstructorMutated ||
       node?.type === 'Identifier' && blobValueBindings.has(bindings.get(node));
     const isCreateObjectUrlCall = node => {
-      if (globalCreateObjectUrlMutated || node?.type !== 'CallExpression') return false;
+      if (globalCreateObjectUrlMutated || globalUrlConstructorMutated || node?.type !== 'CallExpression') return false;
       const callee = node.callee;
       if (callee?.type === 'MemberExpression' && memberPath(callee) === 'URL.createObjectURL') {
         let root = callee;
@@ -2246,7 +2262,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         createObjectUrlMethodBindings.has(bindings.get(callee));
     };
     const isGeneratedBlobUrlExpression = node => {
-      if (globalCreateObjectUrlMutated) return false;
+      if (globalCreateObjectUrlMutated || globalUrlConstructorMutated || globalBlobConstructorMutated) return false;
       if (node?.type === 'Identifier' && generatedBlobUrlBindings.has(bindings.get(node))) return true;
       return isCreateObjectUrlCall(node) && isBlobObjectExpression(node.arguments[0]);
     };
