@@ -193,3 +193,154 @@ The latest-head unified audit log identifies seven observations at three source 
 - The helper extension is bounded and test-only; it does not claim the browser executes every executeScript call or convert inline function bodies into packaged-file edges.
 
 - Added a multiple-caller negative regression for the local-helper transfer: when the same helper also has a callsite outside the evaluate callback, the helper is no longer considered uniquely owned and the cleanup key remains unresolved.
+
+
+### Second local-helper boundary: current conservative limit — 2026-12-01
+
+- Added a regression for `extensionWorker.evaluate` → uniquely called `forwardCleanup(cleanupKey)` → `executeCleanup(cleanupKey)` → `chrome.scripting.executeScript({ args: [cleanupKey] })`.
+- The analyzer currently follows only one local helper boundary from the evaluate callback. The second helper remains opaque: `globalThis[key]` must remain an unresolved computed-property observation, and the matching fixture filename must not become an executeScript file edge.
+- This is a measured analysis limit, not evidence that the nested callback executes. A future expansion must prove each helper's unique local declaration/callsite, primitive argument transfer, parameter-only safe use, and absence of aliasing, mutation, escape, or additional callers at every hop before resolving the final key.
+
+
+### MessagePort receiver loader-family coverage — 2026-12-01
+
+- Added a receiver-side regression for a transferred MessagePort whose worker-side receiver consumes `event.data` through classic `importScripts()` and dynamic `import()`, then forwards the ServiceWorker URL to a window-side MessagePort receiver for `navigator.serviceWorker.register()`.
+- Each site must remain unresolved and none of the matching fixture files may become a local dependency edge. The test keeps the API contexts valid: `importScripts()` and dynamic `import()` run in the Worker; ServiceWorker registration runs in the Window. Sender-side message construction and transferred-port ownership do not establish that either receiver event is delivered or that any loader call executes.
+- This complements existing Worker/SharedWorker/Worklet, DOM script insertion, structured-clone, and multi-hop MessagePort negative coverage without conflating their loader semantics.
+
+
+### Validation correction — second-hop helper fixture — 2026-12-01
+
+- The first CI attempt exposed a fixture-construction error in the new second-helper regression: its source-line array was joined with a literal backslash-plus-`n`, not actual newline separators. The analyzer therefore received malformed/nonrepresentative fixture text and the expected unresolved computed-property observation was absent.
+- Corrected the fixture to use the same newline join convention as adjacent regression tests. No analyzer behavior or uncertainty policy was weakened.
+
+
+### Native Promise provenance from async function calls — 2026-12-01
+
+- Extended the bounded native-Promise proof to cover immediately invoked async function expressions and statically resolved async function bindings (including imported/local callable owners supported by the existing resolver).
+- JavaScript async functions always return native Promises, including when their returned values are thenables that are assimilated by async semantics. This does not make a normal function returning a thenable native or transparent.
+- Added positive callback-owner regressions for async function declarations, async arrow bindings, and async IIFEs, plus a negative ordinary function returning a custom thenable. The latter must remain `unresolved-opaque-thenable-callback-owner`.
+- No dynamic callback arguments, non-async function return values, or opaque thenables are promoted.
+
+
+### Async Promise regression fixture correction — 2026-12-01
+
+- Corrected the new async-Promise test fixture's source-line join to use actual newline separators. The analyzer change remains limited to async function return semantics; this correction affects only fixture construction.
+
+
+### Async callback owner test hardening — 2026-12-01
+
+- The first CI attempt showed that the analyzer intentionally labels native Promise callback registrations by method (for example `.then`), rather than embedding the entire chained expression. The test had filtered on full expressions and therefore selected zero records even though all four async callbacks were resolved.
+- Updated the assertion to verify the four callback identities directly.
+- Added a reassigned async-function negative case. A declaration whose binding has any observed assignment is not accepted as a stable async Promise source; its subsequent `.then` remains opaque/unresolved.
+- Tightened the analyzer to accept only stable identifier-bound async function owners (or direct async IIFEs), rejecting member-expression guesses and any binding/alias with observed writes.
+
+
+### Async function reassignment guard — 2026-12-01
+
+- The second CI run exposed an ESLint-scope global-script case: the callsite resolver used its exact-name fallback when no identifier binding was available, so the binding-key-only mutation guard did not see a reassignment of the async function declaration.
+- Added a file-and-name write census alongside the binding-key write census. The async Promise proof now rejects a function name if any same-file assignment to that name is observed, including when scope analysis cannot supply a binding key. This is intentionally conservative for same-named shadowed declarations.
+- The regression asserts the reassigned async function remains opaque, while stable async declarations, async arrows, and async IIFEs retain native-Promise callback ownership.
+
+
+### Synchronous local Promise-return wrapper provenance — 2026-12-01
+
+- Added a bounded return-summary rule for a statically resolved, stable same-file function identifier when its body has exactly one direct top-level `return` and that return expression is already proven to be a native Promise.
+- This covers wrappers such as `runStudyMutation(...)` returning a locally tracked queue Promise without assuming arbitrary synchronous functions are Promise-producing.
+- Added negative cases for a function returning a custom thenable and a conditional return whose Promise result does not cover every control-flow path. Both remain unresolved.
+- Reassigned function names, imported/opaque return summaries, nested/conditional returns, multiple return sites, and non-Promise values are not promoted by this rule.
+
+
+### Synchronous wrapper fixture newline correction — 2026-12-01
+
+- Corrected the local Promise-return wrapper regression fixture to join its source lines with actual newline separators, matching the analyzer's other source fixtures. The proof rule is unchanged.
+
+
+### Chrome MV3 Promise API return contracts — 2026-12-01
+
+- Added a small exact-path allowlist for the observed Promise-returning Chrome APIs `chrome.tabs.query`, `chrome.windows.getLastFocused`, and `chrome.storage.local.get`, with their Promise overload arities.
+- Promise inference is rejected when a callback argument is present, the global `chrome` identifier is shadowed, the member path is computed, or the method is assigned/deleted in the same file.
+- Added positive Promise callback ownership tests for each API, a callback-overload case, an unknown API negative case, a shadowed-global negative case, and a same-file method-mutation negative case.
+- This is a narrow MV3 API contract, not a blanket assumption that arbitrary Chrome/browser methods return Promises.
+
+
+### Chrome API test isolation correction — 2026-12-01
+
+- Isolated the method-mutation and shadowed-global negative cases into separate fixture files. The analyzer correctly invalidates a Promise API method for the entire source file if that method is reassigned anywhere in the file, so the positive API cases must not share a fixture file with the deliberate mutation.
+- Corrected all fixture joins to actual newlines.
+
+
+### Guarded Promise-valued Map provenance — 2026-12-01
+
+- Added a conservative proof for const, empty `new Map()` bindings that do not escape and whose only uses are direct `get`, `set`, and `delete` calls. Every `set` value must already be proven to be a native Promise.
+- A `Map.get()` result is not treated as always-present: it is recognized as a Promise only when assigned once to a local binding and used within a truthy `if` consequent (or the left side of a positive `&&` guard) for that exact binding.
+- Added positive coverage for guarded Promise-lock reads, plus negative coverage for unguarded reads and Maps that escape through a return. Custom thenables, aliasing, mutation, computed method names, and other Map operations remain opaque.
+
+
+### Promise-valued Map fixture correction — 2026-12-01
+
+- Corrected the guarded Map regression's source-line joins to actual newlines and aligned the two negative assertions with their fixture line numbers. No inference rule changed.
+
+
+### Promise Map scope-name correction — 2026-12-01
+
+- The first CI attempt found a duplicate block-scoped `parents` declaration in the analyzer's enclosing per-file scope. Renamed the new Map-specific parent lookup to `promiseMapParents`; no provenance rule or test expectation changed.
+
+
+### Additional Chrome MV3 Promise API contracts — 2026-12-01
+
+- Expanded the exact-path allowlist for Promise-returning MV3 APIs observed in the lifecycle fixtures: `tabs.remove`, `storage.local.set/remove/clear`, `alarms.clear`, `scripting.unregisterContentScripts`, and `runtime.sendMessage`.
+- Added direct callback-argument detection so the Promise overload is not selected when a function callback is passed, including the two-argument `runtime.sendMessage(message, callback)` overload.
+- Existing guards remain: unshadowed global `chrome`, static dot-member path, no same-file method reassignment/deletion, and exact per-method argument ranges.
+
+
+### Expanded Chrome API assertion correction — 2026-12-01
+
+- Updated the positive `onStorage` callback count to account for all seven API methods in the expanded fixture and moved the unknown-API negative assertion to its actual fixture line. No analyzer behavior changed.
+
+
+### Playwright extensionWorker.evaluate Promise provenance — 2026-12-01
+
+- Added a narrowly scoped Promise return contract for `extensionWorker.evaluate(pageFunction[, arg])` in browser spec files, matching the existing execution-boundary model for that Playwright fixture.
+- Requires a bound `extensionWorker` identifier, one or two non-spread arguments, and a function-valued pageFunction (inline or statically resolved). Same-file reassignment/deletion of `extensionWorker.evaluate` invalidates the proof.
+- Added positive tests for inline and locally named page functions, plus negative cases for a differently named worker, a non-browser script, and a reassigned evaluate method.
+
+
+### Playwright fixture negative-case isolation — 2026-12-01
+
+- Separated the deliberate `extensionWorker.evaluate` reassignment into its own fixture file because the method-write guard intentionally invalidates the method for the entire file. Added an explicit bound-parameter shape for both positive and negative fixtures; the non-browser and differently named worker cases remain unresolved.
+- Corrected the fixture source joins to actual newlines.
+
+
+### Additional Chrome MV3 Promise API contracts — tabs, windows, and scripting — 2026-12-01
+
+- Extended the exact-path Promise contract inventory for `chrome.tabs.get/create/update`, `chrome.windows.update`, and `chrome.scripting.executeScript/registerContentScripts/getRegisteredContentScripts`.
+- Each entry has an explicit accepted argument count. Callback-overload calls remain outside Promise inference; same-file method reassignment/deletion and shadowed `chrome` roots remain rejected.
+- Added paired positive callback-owner tests for all seven API methods and negative cases for callback overloads, a mutated scripting method, and a shadowed `chrome` binding.
+- This extends callback-owner evidence only for documented MV3 Promise-returning APIs actually used by the suite. It does not generalize Promise semantics to unknown browser methods, thenables, or dynamic API names.
+
+
+### Playwright page.evaluate Promise callback ownership — 2026-12-01
+
+- Added a narrowly scoped Promise-return contract for bound `page.evaluate(pageFunction[, arg])` calls in browser spec files, parallel to the existing `extensionWorker.evaluate` rule.
+- The page receiver must be a bound identifier named `page`; pageFunction must be inline or statically resolved; one or two non-spread arguments are allowed.
+- Any same-file assignment/deletion of that receiver's `evaluate` method invalidates the inference. Other receiver names, production scripts, opaque thenables, and mutated methods remain unresolved.
+- Added positive inline/named page-function callback tests and negative non-browser, differently named receiver, and reassigned-method cases.
+
+
+### Playwright Promise scope-root correction — 2026-12-01
+
+- The focused HARD-GATE run exposed that the Playwright `evaluate` Promise contract was never eligible: the analyzer stores absolute file paths, but the scope guard tested them with `file.startsWith('tests/')`.
+- Corrected the guard to test the repository-relative path via `rel(root, file)`. This restores the intended `extensionWorker.evaluate` proof and applies the same bounded rule to `page.evaluate`.
+- The rule still requires a bound named receiver in a browser `.spec.js`, a static function-valued first argument, no spread arguments, and no same-file mutation/deletion of that receiver's `evaluate` method. No production-script or arbitrary-object inference is added.
+
+
+### Playwright fixture binding-map limitation — 2026-12-01
+
+- The unified AST regression showed that the parser's binding map does not expose the custom `extensionWorker` fixture parameter in the synthetic browser-spec fixture, despite the exact receiver and page-function shape.
+- Removed only that unsupported binding-map prerequisite. The rule remains limited to browser spec files, exact `extensionWorker`/ `page` receiver names, function-valued pageFunction arguments, one or two non-spread arguments, and no same-file method reassignment/deletion. Non-browser and differently named receiver cases remain unresolved.
+
+
+### Playwright fixture assertion line correction — 2026-12-01
+
+- The next CI run confirmed the two browser-spec `extensionWorker.evaluate` Promise registrations resolve. The remaining failure was only an off-by-one line assertion for the non-browser negative fixture (the call is on line 2, not line 3); corrected the expected line without changing analyzer behavior.
