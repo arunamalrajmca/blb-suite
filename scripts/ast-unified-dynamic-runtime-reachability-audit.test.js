@@ -6246,7 +6246,7 @@ test('keeps message-derived nested loader targets unresolved across distinct exe
       '  script.src = event.data.scriptUrl;',
       '  document.head.appendChild(script);',
       '}'
-    ].join('\\n')
+    ].join('\n')
   });
   const expected = [
     ['worker-constructor', 'unresolved-worker-target'],
@@ -6280,7 +6280,7 @@ test('retains external callback uncertainty through nested exported wrapper forw
       'export function install(handler) { forward(handler); }',
       'function knownHandler(event) {}',
       'install(knownHandler);'
-    ].join('\\n')
+    ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
     item.file === 'scripts/main.js' && item.kind === 'external-callback-registration');
