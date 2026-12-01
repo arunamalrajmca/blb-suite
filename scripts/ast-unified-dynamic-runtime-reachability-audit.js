@@ -1693,8 +1693,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
         return key;
       };
       visit(sourceAst, node => {
-        if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' &&
-            resolveFunctionAlias(sourceBindings.get(node.callee)) === owner.key) calls.push(node);
+        if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
+          const rawKey = sourceBindings.get(node.callee);
+          const resolvedKey = resolveFunctionAlias(rawKey);
+          if (contentScriptOrder.size === 2 && (node.callee.name.includes('initialize') || node.callee.name === functionName)) {
+            console.log('[xscript-debug] nested candidate', node.callee.name, rawKey, resolvedKey, owner.key,
+              [...(functionAliasesByFile.get(sourceFile) || new Map()).entries()]);
+          }
+          if (resolvedKey === owner.key) calls.push(node);
+        }
       });
       if (contentScriptOrder.size === 2) console.log('[xscript-debug] nested calls', identifier.name, calls.length, calls.map(call => call.callee.name), 'forwarded', calls[0]?.arguments[owner.index]?.type, calls[0]?.arguments[owner.index]?.name);
       if (calls.length !== 1 || calls[0].arguments.some(argument => argument?.type === 'SpreadElement')) return false;
@@ -1792,6 +1799,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       let sourceKey = callerBindings.get(supplied[0].value);
       const seenFunctionAliases = new Set();
       let stableFunctionAlias = Boolean(sourceKey);
+      if (contentScriptOrder.size === 2) console.log('[xscript-debug] caller aliases before', [...(functionAliasesByFile.get(callerFile) || new Map()).entries()], 'sourceKey', sourceKey);
       while (sourceKey && functionAliasesByFile.get(callerFile)?.has(sourceKey) &&
           !seenFunctionAliases.has(sourceKey)) {
         seenFunctionAliases.add(sourceKey);
