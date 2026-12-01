@@ -6374,3 +6374,37 @@ test('resolves nested immutable importScripts aliases but retains mutable loader
     JSON.stringify(result.dynamicSites));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('does not preserve loader capability identity after mutable alias reassignment', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'let mutableWorker = Worker;',
+      'mutableWorker = event.data.workerConstructor;',
+      "new mutableWorker('./worker.js');",
+      'let mutableServiceWorker = navigator.serviceWorker;',
+      'mutableServiceWorker = event.data.serviceWorkerContainer;',
+      "mutableServiceWorker.register('./service-worker.js');",
+      'let mutableWorklet = audioContext.audioWorklet;',
+      'mutableWorklet = event.data.worklet;',
+      "mutableWorklet.addModule('./processor.js');"
+    ].join('\\n'),
+    'scripts/worker.js': 'self.ready = true;',
+    'scripts/service-worker.js': 'self.addEventListener("fetch", () => {});',
+    'scripts/processor.js': 'registerProcessor("test", class {});'
+  });
+  for (const [kind, certainty] of [
+    ['worker-constructor', 'unresolved-worker-target'],
+    ['service-worker-register', 'unresolved-service-worker-target'],
+    ['worklet-module', 'unresolved-worklet-module']
+  ]) {
+    assert.ok(result.dynamicSites.some(site =>
+      site.file === 'scripts/main.js' && site.kind === kind && site.certainty === certainty),
+    kind + ': ' + JSON.stringify(result.dynamicSites));
+  }
+  assert.equal(result.edges.some(edge => edge.from === 'scripts/main.js' &&
+    ['worker-constructor', 'service-worker-register', 'worklet-module'].includes(edge.kind)), false,
+    JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
