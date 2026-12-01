@@ -3795,6 +3795,299 @@ test('distinguishes statically owned Promise queue callbacks from opaque queue a
 });
 
 
+test('recognizes native Promise returns from async functions and async IIFEs but not ordinary thenables', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'async function loadValue() { return { then(resolve) { resolve(true); } }; }',
+      'const asyncArrow = async () => true;',
+      'function maybeThenable() { return { then(resolve) { resolve(true); } }; }',
+      'async function replacedAsync() { return true; }',
+      'replacedAsync = function() { return { then(resolve) { resolve(true); } }; };',
+      'function onReady() {}',
+      'function onFailure() {}',
+      'function onFinally() {}',
+      'loadValue().then(onReady, onFailure);',
+      'asyncArrow().catch(onFailure);',
+      '(async () => true)().finally(onFinally);',
+      'maybeThenable().then(onReady);',
+      'replacedAsync().then(onReady);'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
+  const native = registrations.filter(item =>
+    ['onReady', 'onFailure', 'onFinally'].includes(item.callback));
+  assert.equal(native.length, 4, JSON.stringify(registrations));
+  assert.ok(native.every(item => item.certainty.startsWith('resolved-') &&
+    item.callbackTargets.length === 1), JSON.stringify(native));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/main.js' && item.expression === '.then' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/main.js' && item.line === 13 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('recognizes the Playwright extensionWorker.evaluate Promise contract only in stable browser fixtures', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function onEvaluated() {}',
+      'function run(extensionWorker) { extensionWorker.evaluate(() => true).then(onEvaluated); }'
+    ].join('\n'),
+    'tests/browser/worker-evaluate.spec.js': [
+      'function onEvaluated() {}',
+      'function evaluatePage() { return true; }',
+      'function run(extensionWorker) {',
+      '  extensionWorker.evaluate(() => true).then(onEvaluated);',
+      '  extensionWorker.evaluate(evaluatePage, {value:1}).catch(onEvaluated);',
+      '}',
+      'function runOther(otherWorker) { otherWorker.evaluate(() => true).then(onEvaluated); }'
+    ].join('\n'),
+    'tests/browser/worker-evaluate-mutated.spec.js': [
+      'function onEvaluated() {}',
+      'function run(extensionWorker) {',
+      '  extensionWorker.evaluate = function() { return {then() {}}; };',
+      '  extensionWorker.evaluate(() => true).then(onEvaluated);',
+      '}'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration');
+  const browserCallbacks = registrations.filter(item =>
+    item.file === 'tests/browser/worker-evaluate.spec.js' && item.callback === 'onEvaluated');
+  assert.equal(browserCallbacks.length, 2, JSON.stringify(registrations));
+  assert.ok(browserCallbacks.every(item => item.certainty.startsWith('resolved-')),
+    JSON.stringify(browserCallbacks));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === 2 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'tests/browser/worker-evaluate-mutated.spec.js' &&
+    item.line === 4 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+
+test('recognizes additional documented MV3 tabs, windows, and scripting Promise contracts conservatively', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function onTab() {}',
+      'function onWindow() {}',
+      'function onScript() {}',
+      'function onCallback() {}',
+      'chrome.tabs.get(1).then(onTab);',
+      'chrome.tabs.create({url:"https://example.test"}).then(onTab);',
+      'chrome.tabs.update(1, {active:true}).then(onTab);',
+      'chrome.windows.update(1, {focused:true}).then(onWindow);',
+      'chrome.scripting.executeScript({target:{tabId:1}, func:() => true}).then(onScript);',
+      'chrome.scripting.registerContentScripts([{id:"fixture", matches:["https://example.test/*"], js:["fixture.js"]}]).then(onScript);',
+      'chrome.scripting.getRegisteredContentScripts().then(onScript);',
+      'chrome.tabs.update(1, {active:true}, onCallback);',
+      'chrome.windows.update(1, {focused:true}, onCallback);',
+      'chrome.scripting.executeScript({target:{tabId:1}, func:() => true}, onCallback);'
+    ].join('\n'),
+    'scripts/mutated-mv3.js': [
+      'chrome.scripting.executeScript = function() { return {then() {}}; };',
+      'chrome.scripting.executeScript({target:{tabId:1}, func:() => true}).then(() => {});'
+    ].join('\n'),
+    'scripts/shadowed-mv3.js': [
+      'function run(chrome) { chrome.tabs.update(1, {active:true}).then(() => {}); }'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration');
+  for (const callback of ['onTab', 'onWindow', 'onScript']) {
+    const matches = registrations.filter(item =>
+      item.file === 'scripts/main.js' && item.callback === callback);
+    assert.equal(matches.length, callback === 'onTab' ? 3 : callback === 'onWindow' ? 1 : 3,
+      JSON.stringify(registrations));
+    assert.ok(matches.every(item => item.certainty.startsWith('resolved-')),
+      JSON.stringify(matches));
+  }
+  const callbackOverloads = registrations.filter(item =>
+    item.file === 'scripts/main.js' && item.callback === 'onCallback');
+  assert.equal(callbackOverloads.length, 3, JSON.stringify(registrations));
+  assert.ok(callbackOverloads.every(item => item.certainty === 'resolved-function-binding'),
+    JSON.stringify(callbackOverloads));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/mutated-mv3.js' && item.line === 2 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/shadowed-mv3.js' && item.line === 1 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('recognizes page.evaluate Promise ownership only for stable Playwright page fixtures', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function onEvaluated() {}',
+      'function run(page) { page.evaluate(() => true).then(onEvaluated); }'
+    ].join('\n'),
+    'tests/browser/page-evaluate.spec.js': [
+      'function onEvaluated() {}',
+      'function evaluatePage() { return true; }',
+      'function run(page) {',
+      '  page.evaluate(() => true).then(onEvaluated);',
+      '  page.evaluate(evaluatePage, {value:1}).catch(onEvaluated);',
+      '}',
+      'function runOther(otherPage) { otherPage.evaluate(() => true).then(onEvaluated); }'
+    ].join('\n'),
+    'tests/browser/page-evaluate-mutated.spec.js': [
+      'function onEvaluated() {}',
+      'function run(page) {',
+      '  page.evaluate = function() { return {then() {}}; };',
+      '  page.evaluate(() => true).then(onEvaluated);',
+      '}'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration');
+  const pageCallbacks = registrations.filter(item =>
+    item.file === 'tests/browser/page-evaluate.spec.js' && item.callback === 'onEvaluated');
+  assert.equal(pageCallbacks.length, 2, JSON.stringify(registrations));
+  assert.ok(pageCallbacks.every(item => item.certainty.startsWith('resolved-')),
+    JSON.stringify(pageCallbacks));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/main.js' && item.line === 2 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'tests/browser/page-evaluate-mutated.spec.js' && item.line === 4 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('tracks only guarded values from non-escaping Promise-only Maps', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'const unguardedLocks = new Map();',
+      'const escapedLocks = new Map();',
+      'function fill(key) { const operation = (async () => true)(); locks.set(key, operation); }',
+      'function fillUnguarded(key) { const operation = (async () => true)(); unguardedLocks.set(key, operation); }',
+      'function fillEscaped(key) { const operation = (async () => true)(); escapedLocks.set(key, operation); return escapedLocks; }',
+      'function onGuarded() {}',
+      'function onUnguarded() {}',
+      'function onEscaped() {}',
+      'function waitForLock(key) { const current = locks.get(key); if (current) current.catch(onGuarded); }',
+      'function waitWithoutGuard(key) { const current = unguardedLocks.get(key); current.catch(onUnguarded); }',
+      'function waitForEscapedLock(key) { const current = escapedLocks.get(key); if (current) current.catch(onEscaped); }'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
+  const guarded = registrations.filter(item => item.callback === 'onGuarded');
+  assert.equal(guarded.length, 1, JSON.stringify(registrations));
+  assert.ok(guarded[0].certainty.startsWith('resolved-'), JSON.stringify(guarded[0]));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.line === 11 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.line === 12 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('recognizes only documented Chrome Promise API overloads without callbacks or method mutation', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function onTabs() {}',
+      'function onWindow() {}',
+      'function onStorage() {}',
+      'function onCallback() {}',
+      'function onSendMessage() {}',
+      'function onSendCallback() {}',
+      'function onUnknown() {}',
+      'chrome.tabs.query({active:true}).then(onTabs);',
+      'chrome.windows.getLastFocused().then(onWindow);',
+      'chrome.storage.local.get({}).then(onStorage);',
+      'chrome.storage.local.set({enabled:true}).then(onStorage);',
+      'chrome.storage.local.remove("enabled").then(onStorage);',
+      'chrome.storage.local.clear().then(onStorage);',
+      'chrome.alarms.clear("test-alarm").then(onStorage);',
+      'chrome.scripting.unregisterContentScripts({ids:["test"]}).then(onStorage);',
+      'chrome.tabs.remove(1).then(onStorage);',
+      'chrome.runtime.sendMessage({type:"test"}).then(onSendMessage);',
+      'chrome.tabs.query({active:true}, onCallback);',
+      'chrome.runtime.sendMessage({type:"test"}, onSendCallback);',
+      'chrome.unknown.query().then(onUnknown);'
+    ].join('\n'),
+    'scripts/mutated.js': [
+      'chrome.tabs.query = function() { return {then() {}}; };',
+      'chrome.tabs.query({}).then(() => {});'
+    ].join('\n'),
+    'scripts/shadowed.js': [
+      'function shadowed(chrome) { chrome.tabs.query({}).then(() => {}); }'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
+  for (const callback of ['onTabs', 'onWindow', 'onStorage']) {
+    const matches = registrations.filter(item => item.callback === callback);
+    assert.equal(matches.length, callback === 'onStorage' ? 7 : 1, JSON.stringify(registrations));
+    assert.ok(matches[0].certainty.startsWith('resolved-'), JSON.stringify(matches[0]));
+  }
+  assert.ok(registrations.some(item => item.callback === 'onCallback' &&
+    item.certainty === 'resolved-function-binding'), JSON.stringify(registrations));
+  assert.ok(registrations.some(item => item.callback === 'onSendMessage' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(registrations));
+  assert.ok(registrations.some(item => item.callback === 'onSendCallback' &&
+    item.certainty === 'resolved-function-binding'), JSON.stringify(registrations));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === 20 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/shadowed.js' && item.line === 1 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/mutated.js' && item.line === 2 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('recognizes synchronous wrappers with one direct native-Promise return only', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const queue = Promise.resolve();',
+      'function enqueue() { const result = queue.then(() => true); return result; }',
+      'function customThenable() { return { then(resolve) { resolve(true); } }; }',
+      'function maybePromise(flag) { if (flag) return Promise.resolve(true); }',
+      'function onReturnedPromise() {}',
+      'function onOpaqueThenable() {}',
+      'function onMaybePromise() {}',
+      'enqueue().catch(onReturnedPromise);',
+      'customThenable().then(onOpaqueThenable);',
+      'maybePromise(true).then(onMaybePromise);'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
+  const returned = registrations.filter(item => item.callback === 'onReturnedPromise');
+  assert.equal(returned.length, 1, JSON.stringify(registrations));
+  assert.ok(returned.every(item => item.certainty.startsWith('resolved-') &&
+    item.callbackTargets.length === 1), JSON.stringify(returned));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.line === 9 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.line === 10 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('tracks bounded mutable native Promise chains without resolving opaque thenables', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
@@ -4328,6 +4621,35 @@ test('does not propagate nested cleanup keys through helpers with multiple calls
   assert.ok(result.uncertainty.some(item =>
     item.file === 'scripts/main.js' && item.kind === 'unresolved-computed-property' &&
     item.expression === 'globalThis[key]'), JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('keeps nested executeScript cleanup keys unresolved across a second local-helper boundary', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function executeCleanup(cleanupKey) {',
+      '  chrome.scripting.executeScript({ func: key => globalThis[key](), args: [cleanupKey] });',
+      '}',
+      'function forwardCleanup(cleanupKey) {',
+      '  executeCleanup(cleanupKey);',
+      '}',
+      'async function runFixture(extensionWorker) {',
+      '  await extensionWorker.evaluate(async ({ cleanupKey }) => {',
+      '    forwardCleanup(cleanupKey);',
+      "  }, { cleanupKey: '__nestedCleanupFixture' });",
+      '}'
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(item =>
+    item.file === 'scripts/main.js' && item.kind === 'constant-computed-property' &&
+    item.expression === '__nestedCleanupFixture'), false, JSON.stringify(result.dynamicSites));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/main.js' && item.kind === 'unresolved-computed-property' &&
+    item.expression === 'globalThis[key]'), JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    item.kind === 'chrome.scripting.executeScript.files' &&
+    item.to.endsWith('__nestedCleanupFixture.js')), false);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
@@ -4939,6 +5261,52 @@ test('keeps module Worker static imports distinct from classic worker importScri
   assert.ok(edge(result, 'static-import', 'scripts/module-worker-entry.js', 'scripts/module-worker-dependency.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/classic-worker-entry.js'));
   assert.ok(edge(result, 'importScripts', 'scripts/classic-worker-entry.js', 'scripts/classic-worker-dependency.js'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('keeps MessagePort payloads unresolved across worker loaders and window ServiceWorker registration', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const worker = new Worker('./port-loader-router.js');",
+      'const channel = new MessageChannel();',
+      'worker.postMessage({ relay: true }, [channel.port2]);',
+      'channel.port1.addEventListener(\'message\', portEvent => {',
+      '  navigator.serviceWorker.register(portEvent.data.serviceWorker);',
+      '});',
+      'channel.port1.start();',
+      "channel.port1.postMessage({ script: './plugins/port-script.js', module: './plugins/port-module.js', serviceWorker: './plugins/port-service-worker.js' });"
+    ].join(' '),
+    'scripts/port-loader-router.js': [
+      'self.onmessage = event => {',
+      '  const port = event.ports[0];',
+      '  if (!port) return;',
+      "  port.addEventListener('message', async portEvent => {",
+      '    importScripts(portEvent.data.script);',
+      '    await import(portEvent.data.module);',
+      '    port.postMessage({ serviceWorker: portEvent.data.serviceWorker });',
+      '  });',
+      '  port.start();',
+      '};'
+    ].join(' '),
+    'scripts/plugins/port-script.js': 'self.portScript = true;',
+    'scripts/plugins/port-module.js': 'export const portModule = true;',
+    'scripts/plugins/port-service-worker.js': 'self.portServiceWorker = true;'
+  });
+  const sites = result.dynamicSites.filter(item =>
+    ['scripts/main.js', 'scripts/port-loader-router.js'].includes(item.file) &&
+    ['importScripts', 'dynamic-import', 'service-worker-register'].includes(item.kind));
+  assert.equal(sites.length, 3, JSON.stringify(result.dynamicSites));
+  assert.deepEqual(
+    sites.map(item => item.kind).sort(),
+    ['dynamic-import', 'importScripts', 'service-worker-register'].sort(),
+    JSON.stringify(sites)
+  );
+  assert.ok(sites.every(item => item.resolved === null &&
+    String(item.certainty || '').startsWith('unresolved')), JSON.stringify(sites));
+  assert.equal(result.edges.some(item =>
+    ['scripts/plugins/port-script.js', 'scripts/plugins/port-module.js',
+      'scripts/plugins/port-service-worker.js'].includes(item.to)), false, JSON.stringify(result.edges));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
