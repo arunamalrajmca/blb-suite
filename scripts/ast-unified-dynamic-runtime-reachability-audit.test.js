@@ -5389,10 +5389,17 @@ test('does not carry sender object identity through structured-clone and message
   const loaders = result.dynamicSites.filter(item =>
     item.file === 'scripts/clone-provenance-router.js' && item.kind === 'worker-constructor'
   );
-  assert.equal(loaders.length, 3, JSON.stringify(result.dynamicSites));
+  const sharedLoaders = result.dynamicSites.filter(item =>
+    item.file === 'scripts/clone-provenance-router.js' && item.kind === 'shared-worker-constructor'
+  );
+  assert.equal(loaders.length, 2, JSON.stringify(result.dynamicSites));
+  assert.equal(sharedLoaders.length, 1, JSON.stringify(result.dynamicSites));
   assert.ok(loaders.every(item =>
     item.certainty === 'unresolved-worker-target' && item.resolved === null
   ), JSON.stringify(loaders));
+  assert.ok(sharedLoaders.every(item =>
+    item.certainty === 'unresolved-shared-worker-target' && item.resolved === null
+  ), JSON.stringify(sharedLoaders));
   for (const fixture of [
     'scripts/plugins/cloned-worker.js',
     'scripts/plugins/cloned-shared.js',
