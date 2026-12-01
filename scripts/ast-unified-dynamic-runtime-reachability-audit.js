@@ -3075,6 +3075,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const parent = parents?.get(node);
         const key = bindings.get(node);
         if (key === functionKey && functionDefs.get(file + '::' + functionKey)?.node?.id === node) return;
+        if (parent?.type === 'VariableDeclarator' && parent.id === node &&
+            localFunctionAliases.has(key) && parents?.get(parent)?.kind === 'const') return;
         if (parent?.type === 'VariableDeclarator' && parent.init === node &&
             parent.id?.type === 'Identifier' && localFunctionAliases.get(bindings.get(parent.id)) === key &&
             parents?.get(parent)?.kind === 'const') return;
