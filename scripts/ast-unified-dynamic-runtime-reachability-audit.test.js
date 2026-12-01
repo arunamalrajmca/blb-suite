@@ -6544,8 +6544,9 @@ test('traces cross-script initializer Promise identity through one exact publish
     ].join('\n'),
     'extension/content.js': [
       'const ready = chrome.storage.local.get({a:true}).then(value => value);',
-      'function forwardReady(promise) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: promise }); }',
-      'forwardReady(ready);'
+      'function forwardReady(suiteSettingsReadyPromise) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise }); }',
+      'const forwardReadyAlias = forwardReady;',
+      'forwardReadyAlias(ready);'
     ].join('\n')
   });
   const ready = result.dynamicSites.filter(item =>
