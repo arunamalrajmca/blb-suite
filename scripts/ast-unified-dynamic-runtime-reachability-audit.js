@@ -3026,7 +3026,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const method = member?.property?.name;
         if (!call || !['get', 'set', 'delete'].includes(method) ||
             (method === 'set' && (call.arguments.length !== 2 ||
-              call.arguments.some(argument => argument?.type === 'SpreadElement')))) safeShape = false;
+              call.arguments.some(argument => argument?.type === 'SpreadElement') ||
+              !isNativePromiseExpression(call.arguments[1])))) safeShape = false;
       });
       if (safeShape) for (const aliasKey of mapAliasKeys) promiseQueueFallbackMapCandidates.add(aliasKey);
     });
