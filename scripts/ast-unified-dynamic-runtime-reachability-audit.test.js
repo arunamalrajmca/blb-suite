@@ -5590,9 +5590,17 @@ test('resolves explicit callback ownership through a transparent Promise-backed 
   ), JSON.stringify(registrations));
   assert.match(registrations.find(item => item.expression === 'gate.then').callbackTargets[0], /::onReady@/);
   assert.match(registrations.find(item => item.expression === 'gate.catch').callbackTargets[0], /::onFailure@/);
-  assert.equal(result.uncertainty.filter(item =>
-    item.kind === 'unresolved-external-callback-owner'
-  ).length, 0, JSON.stringify(result.uncertainty));
+  const opaqueWrapperCalls = result.uncertainty.filter(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    ['trackedLock.then', 'trackedLock.catch'].includes(item.expression)
+  );
+  assert.equal(opaqueWrapperCalls.length, 2, JSON.stringify(result.uncertainty));
+  assert.ok(opaqueWrapperCalls.every(item =>
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'
+  ), JSON.stringify(opaqueWrapperCalls));
+  assert.equal(result.uncertainty.some(item =>
+    ['gate.then', 'gate.catch'].includes(item.expression)
+  ), false, JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
