@@ -1606,9 +1606,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const contentScriptOrder = new Map();
   try {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'extension', 'manifest.json'), 'utf8'));
-    for (const group of manifest.content_scripts || []) {
-      for (let index = 0; index < (group.js || []).length; index++) {
-        const script = path.resolve(root, 'extension', group.js[index]);
+    const groups = manifest.content_scripts || [];
+    // Cross-group execution ordering is not inferred. The classic-script
+    // sequence is usable only when the manifest supplies one ordered group.
+    if (groups.length === 1) {
+      for (let index = 0; index < (groups[0].js || []).length; index++) {
+        const script = path.resolve(root, 'extension', groups[0].js[index]);
         if (!contentScriptOrder.has(script)) contentScriptOrder.set(script, index);
       }
     }
@@ -1726,8 +1729,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (call.type !== 'CallExpression' || call.arguments.length !== 1 ||
           call.arguments[0]?.type !== 'ObjectExpression') return;
       const calleePath = staticMemberPath(call.callee, constantsByFile.get(callerFile), callerBindings);
-      if (typeof calleePath !== 'string' || !calleePath.startsWith('globalThis.') ||
-          !calleePath.endsWith('.initialize')) return;
+      let calleeRoot = call.callee;
+      while (calleeRoot?.type === 'MemberExpression') calleeRoot = calleeRoot.object;
+      if (calleeRoot?.type !== 'Identifier' || calleeRoot.name !== 'globalThis' ||
+          callerBindings.get(calleeRoot) || typeof calleePath !== 'string' ||
+          !calleePath.startsWith('globalThis.') || !calleePath.endsWith('.initialize')) return;
       const moduleName = calleePath.slice('globalThis.'.length, -'.initialize'.length);
       if (!moduleName || moduleName.includes('.')) return;
       if (!initializerCallSites.has(moduleName)) initializerCallSites.set(moduleName, []);
@@ -1736,7 +1742,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
   for (const publication of initializerPublications) {
     const callSites = initializerCallSites.get(publication.moduleName) || [];
-    if (callSites.length !== 1 || callSites[0].file === publication.file ||
+    const publications = initializerPublications.filter(item => item.moduleName === publication.moduleName);
+    if (publications.length !== 1 || callSites.length !== 1 ||
+        callSites[0].file === publication.file ||
         contentScriptOrder.get(callSites[0].file) <= publication.order) continue;
     const callerFile = callSites[0].file, call = callSites[0].call;
     const callerBindings = bindingByFile.get(callerFile);
