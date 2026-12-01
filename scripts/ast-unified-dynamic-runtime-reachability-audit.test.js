@@ -6430,7 +6430,7 @@ test('traces fallback Promise Map reads through bounded immutable const alias ch
       'function onQueued() {}',
       'function onSettled() {}',
       'enqueue("alias-key").catch(onSettled);'
-    ].join('\\n')
+    ].join('\n')
   });
   const settled = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' && item.callback === 'onSettled');
@@ -6466,7 +6466,7 @@ test('keeps fallback Promise Map aliases uncertain after alias escape or unsuppo
   for (const lines of cases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
     });
     assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
       item.certainty === 'unresolved-opaque-thenable-callback-owner'),
@@ -6492,14 +6492,14 @@ test('keeps cross-script initializer Promise parameters opaque when a nested hel
       '  global.FeatureModule = { initialize };',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'function forwardReady(promise) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: promise }); }',
       'function initializeFromA() { forwardReady(chrome.storage.local.get({a:true}).then(value => value)); }',
       'function initializeFromB() { forwardReady(customThenable); }',
       'initializeFromA();',
       'initializeFromB();'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.ok(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
     item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
