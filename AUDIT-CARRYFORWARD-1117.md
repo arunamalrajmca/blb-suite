@@ -64,3 +64,8 @@ Keep the follow-up broad and connected in one draft PR. Add compatible audit too
 - Added positive/negative `importScripts` alias coverage: nested immutable aliases resolve a static local path; a mutable alias reassigned from message data must remain unresolved and must not create an edge.
 - Fresh full-repository callback-owner census is still not available in this session: no analyzer execution or current-head workflow result has been obtained. The change improves reconciliation output but does not claim the current repository observations have been reconciled.
 - Current-head tests and AST audit remain pending until an actual completed run is available; no test result is inferred from authored fixtures.
+
+
+- Loader capability bindings are now pre-scanned for reassignment, update/delete, and non-`const` declarations. A capability proven by an initializer or immutable alias chain is not used to resolve a local loader edge if its binding is mutable or written; the corresponding Worker, ServiceWorker, or Worklet site remains unresolved.
+- Added a negative regression that reassigns `let` Worker, ServiceWorker-container, and Worklet aliases from message-derived values before invoking them. The expected result is distinct unresolved loader sites and no local execution edges.
+- Callback census metrics now keep unique source-expression counts distinct from exact source-location counts; exact file/line/column/source-offset coordinates are retained in grouped and per-file output.
