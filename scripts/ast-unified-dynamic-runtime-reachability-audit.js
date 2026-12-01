@@ -3007,6 +3007,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         });
       }
       let safeShape = true;
+      const initialEntries = node.init.arguments[0]?.elements || [];
+      if (initialEntries.some(entry => entry?.type !== 'ArrayExpression' ||
+          entry.elements.length !== 2 ||
+          entry.elements.some(value => value?.type === 'SpreadElement') ||
+          !isNativePromiseExpression(entry.elements[1]))) safeShape = false;
       visit(ast, use => {
         if (use.type === 'AssignmentExpression' && use.left?.type === 'Identifier' &&
             mapAliasKeys.has(bindings.get(use.left))) safeShape = false;
