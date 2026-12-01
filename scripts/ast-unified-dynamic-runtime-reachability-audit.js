@@ -3370,22 +3370,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
     }
-    const isGuardedNativePromiseMapValue = (identifier, useNode) => {
-      if (identifier?.type !== 'Identifier') return false;
-      const valueKey = bindings.get(identifier);
-      if (!valueKey || (assignedFunctionWrites.get(file + '::' + valueKey) || []).length) return false;
-      const initializers = promiseInitializers.get(valueKey) || [];
-      if (initializers.length !== 1) return false;
-      const init = initializers[0];
-      if (init?.type !== 'CallExpression' || init.callee?.type !== 'MemberExpression' ||
-          init.callee.computed || init.callee.property?.name !== 'get' ||
-          init.callee.object?.type !== 'Identifier' ||
-          !nativePromiseMapBindings.has(bindings.get(init.callee.object))) return false;
-      const getMap = bindings.get(init.callee.object);
-      const getKey = init.arguments[0];
+    const isGuardedNativePromiseMapValue = (valueExpression, useNode) => {
+      let getCall = null;
+      if (valueExpression?.type === 'CallExpression') {
+        getCall = valueExpression;
+      } else if (valueExpression?.type === 'Identifier') {
+        const valueKey = bindings.get(valueExpression);
+        if (!valueKey || (assignedFunctionWrites.get(file + '::' + valueKey) || []).length) return false;
+        const initializers = promiseInitializers.get(valueKey) || [];
+        if (initializers.length !== 1) return false;
+        getCall = initializers[0];
+      } else return false;
+      if (getCall?.type !== 'CallExpression' || getCall.callee?.type !== 'MemberExpression' ||
+          getCall.callee.computed || getCall.callee.property?.name !== 'get' ||
+          getCall.callee.object?.type !== 'Identifier' || getCall.arguments.length !== 1 ||
+          getCall.arguments.some(argument => argument?.type === 'SpreadElement')) return false;
+      const getMap = bindings.get(getCall.callee.object);
+      if (!getMap || !nativePromiseMapBindings.has(getMap)) return false;
+      const getKey = getCall.arguments[0];
       const sameKey = (left, right) => {
         if (!left || !right || left.type !== right.type) return false;
-        if (left.type === 'Identifier') return bindings.get(left) === bindings.get(right);
+        if (left.type === 'Identifier') return Boolean(bindings.get(left)) && bindings.get(left) === bindings.get(right);
         if (left.type === 'Literal') return Object.is(left.value, right.value);
         return false;
       };
@@ -3394,18 +3399,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const parent = promiseMapParents?.get(current);
         if (parent?.type === 'IfStatement' && parent.consequent === current) {
           const test = parent.test;
-          if (test?.type === 'Identifier' && bindings.get(test) === valueKey) return true;
-          if (test?.type === 'LogicalExpression' && test.operator === '&&' &&
-              test.left?.type === 'Identifier' && bindings.get(test.left) === valueKey) return true;
-          // A synchronous Map.has(key) guard proves the immediately selected
-          // get(key) is present only when both the Map binding and key identity
-          // match exactly. Do not infer through negation, aliases of the key,
-          // computed/opaque keys, or a different Map instance.
+          if (valueExpression.type === 'Identifier' && test?.type === 'Identifier' &&
+              bindings.get(test) === bindings.get(valueExpression)) return true;
+          if (valueExpression.type === 'Identifier' && test?.type === 'LogicalExpression' &&
+              test.operator === '&&' && test.left?.type === 'Identifier' &&
+              bindings.get(test.left) === bindings.get(valueExpression)) return true;
+          // A synchronous Map.has(key) guard proves the selected get(key) is
+          // present only when both Map identity and key identity match exactly.
           if (test?.type === 'CallExpression' && test.callee?.type === 'MemberExpression' &&
               !test.callee.computed && test.callee.property?.name === 'has' &&
               test.callee.object?.type === 'Identifier' &&
               bindings.get(test.callee.object) === getMap &&
-              sameKey(test.arguments[0], getKey) && test.arguments.length === 1) return true;
+              test.arguments.length === 1 && sameKey(test.arguments[0], getKey)) return true;
         }
         current = parent;
       }
