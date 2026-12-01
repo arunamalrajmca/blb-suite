@@ -6467,6 +6467,11 @@ test('keeps fallback Promise Map aliases uncertain after alias escape or unsuppo
       'function readAlias(key) { const previous = alias.get(key) || Promise.resolve(); previous.catch(onSettled); }'
     ],
     [
+      'const locks = new Map([["seed", customThenable]]);',
+      'const alias = locks;',
+      'function readAlias(key) { const previous = alias.get(key) || Promise.resolve(); previous.catch(onSettled); }'
+    ],
+    [
       'const locks = new Map();',
       'const alias = locks;',
       'function passAlias(unknown) { unknown(alias); }',
