@@ -3040,6 +3040,98 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
     const nativePromiseBindings = new Set();
     for (const key of crossScriptInitializerPromiseParameters.get(file) || []) nativePromiseBindings.add(key);
+    // Carry a proven cross-script initializer Promise through a nested helper
+    // only when the helper is lexically inside the initializer, has one direct
+    // callsite (including immutable const aliases), and its function binding
+    // does not escape or mutate. This deliberately does not generalize to
+    // callbacks, returned helpers, computed calls, or multiple callers.
+    const localFunctionAliases = functionAliasesByFile.get(file) || new Map();
+    const resolveLocalFunctionAlias = initialKey => {
+      let key = initialKey;
+      const seen = new Set();
+      while (key && localFunctionAliases.has(key) && !seen.has(key)) {
+        seen.add(key);
+        if ((assignedFunctionWrites.get(file + '::' + key) || []).length) return null;
+        key = localFunctionAliases.get(key);
+      }
+      return seen.has(key) ? null : key;
+    };
+    const isNestedInFunction = (node, ownerNode) => {
+      let current = parents?.get(node);
+      while (current) {
+        if (current === ownerNode) return true;
+        current = parents?.get(current);
+      }
+      return false;
+    };
+    const hasOnlyLocalFunctionUses = functionKey => {
+      const family = new Set([functionKey]);
+      for (const aliasKey of localFunctionAliases.keys()) {
+        if (resolveLocalFunctionAlias(aliasKey) === functionKey) family.add(aliasKey);
+      }
+      let safe = true;
+      visit(ast, node => {
+        if (node.type !== 'Identifier' || !family.has(bindings.get(node))) return;
+        const parent = parents?.get(node);
+        const key = bindings.get(node);
+        if (key === functionKey && functionDefs.get(file + '::' + functionKey)?.node?.id === node) return;
+        if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+            parent.id?.type === 'Identifier' && localFunctionAliases.get(bindings.get(parent.id)) === key &&
+            parents?.get(parent)?.kind === 'const') return;
+        if (parent?.type === 'CallExpression' && parent.callee === node) return;
+        safe = false;
+      });
+      return safe;
+    };
+    for (let pass = 0; pass < 8; pass++) {
+      let changed = false;
+      const provenParameterOwners = [];
+      for (const [identity, candidate] of functionDefs) {
+        if (!identity.startsWith(file + '::')) continue;
+        const ownerKey = identity.slice(file.length + 2);
+        for (const parameter of candidate.node?.params || []) {
+          if (parameter?.type === 'Identifier' && nativePromiseBindings.has(bindings.get(parameter))) {
+            provenParameterOwners.push({ ownerKey, candidate });
+            break;
+          }
+        }
+      }
+      for (const owner of provenParameterOwners) {
+        for (const [identity, helper] of functionDefs) {
+          if (!identity.startsWith(file + '::') || helper === owner.candidate ||
+              !isNestedInFunction(helper.node, owner.candidate.node)) continue;
+          const helperKey = identity.slice(file.length + 2);
+          const helperName = helper.node?.id?.name || '';
+          if ((assignedFunctionWrites.get(file + '::' + helperKey) || []).length ||
+              (helperName && assignedFunctionWriteNames.has(file + '::' + helperName)) ||
+              !hasOnlyLocalFunctionUses(helperKey)) continue;
+          const calls = [];
+          visit(ast, node => {
+            if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
+            if (resolveLocalFunctionAlias(bindings.get(node.callee)) === helperKey) calls.push(node);
+          });
+          if (calls.length !== 1 || !isNestedInFunction(calls[0], owner.candidate.node) ||
+              calls[0].arguments.some(argument => argument?.type === 'SpreadElement')) continue;
+          for (let index = 0; index < (helper.node.params || []).length; index++) {
+            const parameter = helper.node.params[index], argument = calls[0].arguments[index];
+            if (parameter?.type !== 'Identifier' || argument?.type !== 'Identifier') continue;
+            const parameterKey = bindings.get(parameter), argumentKey = bindings.get(argument);
+            if (!parameterKey || !nativePromiseBindings.has(argumentKey)) continue;
+            let reassigned = false;
+            visit(ast, node => {
+              const target = node.type === 'AssignmentExpression' ? node.left :
+                node.type === 'UpdateExpression' ? node.argument : null;
+              if (target?.type === 'Identifier' && bindings.get(target) === parameterKey) reassigned = true;
+            });
+            if (!reassigned && !nativePromiseBindings.has(parameterKey)) {
+              nativePromiseBindings.add(parameterKey);
+              changed = true;
+            }
+          }
+        }
+      }
+      if (!changed) break;
+    }
     const chromePromiseApiArity = new Map([
       ['chrome.tabs.query', {min:1, max:1}],
       ['chrome.permissions.request', {min:1, max:1}],
