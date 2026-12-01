@@ -4106,7 +4106,7 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
     item.certainty.startsWith('resolved-')), JSON.stringify(registrations));
   assert.ok(registrations.some(item => item.callback === 'onSendCallback' &&
     item.certainty === 'resolved-function-binding'), JSON.stringify(registrations));
-  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === 20 &&
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === 23 &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/shadowed.js' && item.line === 1 &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
