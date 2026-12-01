@@ -3704,8 +3704,13 @@ const callbackRecord = (callback, api, line, expression) => {
           const sourceNode = node.arguments[0];
           const spec = staticLoaderSpecifier(sourceNode, constants, bindings);
           const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
-          addSite(file, node, 'worker-constructor', spec, target,
-            target ? 'resolved-local' : 'unresolved-worker-target', [], staticPrefix(sourceNode, constants, bindings));
+          const workerKind = constructorName === 'SharedWorker' ||
+            (globalMemberWorker && constructorPath.endsWith('.SharedWorker'))
+            ? 'shared-worker-constructor' : 'worker-constructor';
+          addSite(file, node, workerKind, spec, target,
+            target ? 'resolved-local' : (workerKind === 'shared-worker-constructor'
+              ? 'unresolved-shared-worker-target' : 'unresolved-worker-target'),
+            [], staticPrefix(sourceNode, constants, bindings));
           const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
             sourceNode.callee.type === 'MemberExpression' &&
             sourceNode.callee.object.type === 'Identifier' &&
@@ -4221,7 +4226,7 @@ const callbackRecord = (callback, api, line, expression) => {
   const unresolvedLoaderSites = uncertainty.filter(site => [
     'dynamic-import', 'importScripts', 'chrome.scripting.executeScript.files',
     'chrome.scripting.executeScript', 'chrome.scripting.registerContentScripts',
-    'worker-constructor', 'dom-script-src-injection', 'dom-script-setAttribute-injection', 'require'
+    'worker-constructor', 'shared-worker-constructor', 'dom-script-src-injection', 'dom-script-setAttribute-injection', 'require'
   ].includes(site.kind)).map(site => ({
     file: site.file, line: site.line, kind: site.kind, expression: site.expression,
     scopePath: site.scopePath || null, affectedRoots: site.affectedRoots
@@ -4244,7 +4249,7 @@ const callbackRecord = (callback, api, line, expression) => {
     affectedRoots: site.affectedRoots
   }));
   const workerWorkletSiteKinds = new Set([
-    'worker-constructor', 'service-worker-register', 'worklet-module', 'importScripts',
+    'worker-constructor', 'shared-worker-constructor', 'service-worker-register', 'worklet-module', 'importScripts',
     'generated-worker-source', 'generated-worklet-source', 'generated-service-worker-source'
   ]);
   const workerWorkletSites = sites.filter(site => workerWorkletSiteKinds.has(site.kind)).map(site => ({
