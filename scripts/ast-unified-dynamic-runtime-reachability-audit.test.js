@@ -847,12 +847,16 @@ test('resolves ServiceWorker registration and Worklet module loaders', () => {
   assert.ok(edge(result, 'worklet-module', 'scripts/main.js', 'scripts/layout-worklet.js'));
   assert.ok(edge(result, 'service-worker-register', 'scripts/main.js', 'scripts/aliased-service-worker.js'));
   assert.ok(edge(result, 'worklet-module', 'scripts/main.js', 'scripts/aliased-audio-processor.js'));
-  assert.ok(edge(result, 'service-worker-register', 'scripts/main.js', 'scripts/assigned-service-worker.js'));
-  assert.ok(edge(result, 'worklet-module', 'scripts/main.js', 'scripts/assigned-audio-processor.js'));
-  assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/assigned-window-worker.js'));
+  assert.equal(edge(result, 'service-worker-register', 'scripts/main.js', 'scripts/assigned-service-worker.js'), false);
+  assert.equal(edge(result, 'worklet-module', 'scripts/main.js', 'scripts/assigned-audio-processor.js'), false);
+  assert.equal(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/assigned-window-worker.js'), false);
   assert.equal(result.uncertainty.filter(item =>
-    ['service-worker-register', 'worklet-module'].includes(item.kind)
-  ).length, 0);
+    ['service-worker-register', 'worklet-module'].includes(item.kind) &&
+    item.file === 'scripts/main.js' && item.certainty.startsWith('unresolved-')
+  ).length, 2, JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'worker-constructor' && item.file === 'scripts/main.js' &&
+    item.certainty === 'unresolved-worker-target'), JSON.stringify(result.uncertainty));
 });
 
 
