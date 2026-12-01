@@ -4180,24 +4180,43 @@ const callbackRecord = (callback, api, line, expression) => {
   const callbackRegistrationByLocation = new Map();
   for (const site of callbackRegistrationSites) {
     const key = [site.file, site.line, site.expression, site.registrationApi || ''].join('::');
-    callbackRegistrationByLocation.set(key, site);
+    if (!callbackRegistrationByLocation.has(key)) callbackRegistrationByLocation.set(key, []);
+    callbackRegistrationByLocation.get(key).push(site);
   }
   const callbackObservationGroups = new Map();
   for (const observation of unresolvedExternalCallbackOwners) {
     const key = [observation.file, observation.line, observation.expression, observation.registrationApi || ''].join('::');
-    const registration = callbackRegistrationByLocation.get(key);
+    const registrations = callbackRegistrationByLocation.get(key) || [];
     if (!callbackObservationGroups.has(key)) callbackObservationGroups.set(key, {
       file: observation.file, line: observation.line, expression: observation.expression,
       registrationApi: observation.registrationApi || null, observationCount: 0,
-      certainty: observation.certainty || null,
-      callback: registration?.callback || null,
-      callbackTarget: registration?.callbackTarget || null,
-      callbackTargets: registration?.callbackTargets || [],
-      ownership: registration?.certainty || observation.certainty || 'unresolved'
+      certainty: observation.certainty || null, callbackNames: [], callbackTargets: [],
+      ownershipCertainties: []
     });
-    callbackObservationGroups.get(key).observationCount++;
+    const group = callbackObservationGroups.get(key);
+    group.observationCount++;
+    for (const registration of registrations) {
+      if (registration.callback && !group.callbackNames.includes(registration.callback)) {
+        group.callbackNames.push(registration.callback);
+      }
+      for (const target of registration.callbackTargets || []) {
+        if (target && !group.callbackTargets.includes(target)) group.callbackTargets.push(target);
+      }
+      if (registration.certainty && !group.ownershipCertainties.includes(registration.certainty)) {
+        group.ownershipCertainties.push(registration.certainty);
+      }
+    }
   }
-  const callbackGroups = [...callbackObservationGroups.values()].sort((a, b) =>
+  const callbackGroups = [...callbackObservationGroups.values()].map(group => ({
+    ...group,
+    callback: group.callbackNames.length === 1 ? group.callbackNames[0]
+      : group.callbackNames.length ? '[multiple callback expressions]' : null,
+    callbackTarget: group.callbackTargets.length === 1 ? group.callbackTargets[0] : null,
+    ownership: group.ownershipCertainties.length === 1 ? group.ownershipCertainties[0]
+      : group.ownershipCertainties.length ? 'multiple-registration-ownership-states'
+        : group.certainty || 'unresolved',
+    ownershipCertainties: group.ownershipCertainties
+  })).sort((a, b) =>
     a.file.localeCompare(b.file) || a.line - b.line || String(a.expression).localeCompare(String(b.expression)));
   const callbackGroupsByFile = new Map();
   for (const group of callbackGroups) {
