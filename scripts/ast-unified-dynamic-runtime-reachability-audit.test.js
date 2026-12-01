@@ -6687,10 +6687,17 @@ test('preserves Promise Map key and value identity across alias replacement and 
       'function onDeletedFallback() {}'
     ].join('\n')
   });
-  for (const callback of ['onInitial', 'onReplacement', 'onReplacementRead', 'onDeletedFallback']) {
+  for (const callback of ['onReplacement', 'onReplacementRead']) {
     assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
       site.callback === callback && site.certainty.startsWith('resolved-')),
     callback + ': ' + JSON.stringify(result.dynamicSites));
+  }
+  // An unguarded get() may return undefined; the || fallback does not prove
+  // that the selected value came from the Map, even when stored values are Promises.
+  for (const callback of ['onInitial', 'onDeletedFallback']) {
+    assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    callback + ': ' + JSON.stringify(result.uncertainty));
   }
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
