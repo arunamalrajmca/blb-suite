@@ -4936,8 +4936,9 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
     const entry = callbackGroupsByFile.get(group.file);
     entry.observations += group.observationCount;
     entry.uniqueSourceLocations++;
-    entry.sourceLocations.push({ line: group.line, expression: group.expression,
-      registrationApi: group.registrationApi, observationCount: group.observationCount,
+    entry.sourceLocations.push({ line: group.line, column: group.column, sourceOffset: group.sourceOffset,
+      expression: group.expression, registrationApi: group.registrationApi,
+      observationCount: group.observationCount,
       ownership: group.ownership, callbackTargets: group.callbackTargets });
   }
   const uniqueCallbackSourceExpressions = new Set(callbackGroups.map(group =>
