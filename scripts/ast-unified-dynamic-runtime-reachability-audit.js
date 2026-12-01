@@ -1616,6 +1616,70 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     }
   } catch {}
+  const hasMutatedNativeMapIntrinsics = (file, ast) => {
+    const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
+    const parents = parentByFile.get(file);
+    const globalRoots = new Set(['globalThis', 'window', 'self']);
+    const reflectiveWriters = new Set([
+      'Object.defineProperty', 'Object.defineProperties', 'Object.assign',
+      'Object.setPrototypeOf', 'Reflect.set', 'Reflect.defineProperty'
+    ]);
+    const isGlobalRoot = expression => expression?.type === 'Identifier' &&
+      globalRoots.has(expression.name) && !bindings.get(expression);
+    const isMapPrototypePath = value => value === 'Map.prototype' ||
+      value?.startsWith('Map.prototype.') ||
+      ['globalThis', 'window', 'self'].some(root =>
+        value === root + '.Map.prototype' || value?.startsWith(root + '.Map.prototype.'));
+    let mutated = false;
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UpdateExpression' ? node.argument :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target) {
+        if (target.type === 'Identifier' && target.name === 'Map' && !bindings.get(target)) mutated = true;
+        const targetPath = staticMemberPath(target, constants, bindings);
+        if (targetPath === 'Map.prototype' || targetPath?.startsWith('Map.prototype.') ||
+            ['globalThis', 'window', 'self'].some(root =>
+              targetPath === root + '.Map' || targetPath?.startsWith(root + '.Map.prototype'))) mutated = true;
+      }
+      if (node.type === 'CallExpression') {
+        const calleePath = staticMemberPath(node.callee, constants, bindings);
+        const first = node.arguments[0], firstPath = staticMemberPath(first, constants, bindings);
+        if (reflectiveWriters.has(calleePath) && isMapPrototypePath(firstPath)) mutated = true;
+        if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
+            isGlobalRoot(first) && node.arguments[1]?.type === 'Literal' &&
+            node.arguments[1].value === 'Map') mutated = true;
+        if (calleePath === 'Object.assign' && isGlobalRoot(first) &&
+            node.arguments[1]?.type === 'ObjectExpression' &&
+            node.arguments[1].properties.some(property =>
+              property.type === 'Property' && (property.key?.name ?? property.key?.value) === 'Map')) mutated = true;
+      }
+      if (node.type === 'Identifier' && node.name === 'Map' && !bindings.get(node)) {
+        const parent = parents?.get(node);
+        if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            parent?.type === 'ReturnStatement' ||
+            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+      }
+      if (node.type === 'MemberExpression' &&
+          staticMemberPath(node, constants, bindings) === 'Map.prototype') {
+        const parent = parents?.get(node);
+        if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            parent?.type === 'ReturnStatement' ||
+            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+      }
+    });
+    return mutated;
+  };
+  const mutatedNativeMapIntrinsicFiles = new Set();
+  for (const [candidateFile, candidateAst] of asts) {
+    if (hasMutatedNativeMapIntrinsics(candidateFile, candidateAst)) {
+      mutatedNativeMapIntrinsicFiles.add(candidateFile);
+    }
+  }
+  const contentScriptMapIntrinsicsMutated = [...contentScriptOrder.keys()]
+    .some(file => mutatedNativeMapIntrinsicFiles.has(file));
   // The binding index can omit references to top-level classic-script
   // function declarations in some script-global cases. Recover only immutable
   // aliases declared in the same Program scope as exactly one top-level
@@ -2801,10 +2865,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Track only locally proven native Promise values. Seeds must be direct,
     // unshadowed Promise factories; aliases and reassigned chains are admitted
     // only while every observed write preserves native Promise identity.
+    const nativeMapIntrinsicsSafe = !mutatedNativeMapIntrinsicFiles.has(file) &&
+      (!contentScriptOrder.has(file) || !contentScriptMapIntrinsicsMutated);
     const promiseQueueFallbackMapCandidates = new Set();
     const promiseQueueMapParents = parentByFile.get(file);
     visit(ast, node => {
-      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+      if (!nativeMapIntrinsicsSafe || node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
           node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
           node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
           (node.init.arguments.length > 1 ||
@@ -3082,7 +3148,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const promiseMapCandidates = new Map();
     const promiseMapParents = parentByFile.get(file);
     visit(ast, node => {
-      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
+      if (!nativeMapIntrinsicsSafe || node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
           node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
           node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
           (node.init.arguments.length > 1 ||

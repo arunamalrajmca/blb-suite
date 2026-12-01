@@ -4124,6 +4124,32 @@ test('tracks Promise-queue fallback Maps through native Promise writes, replacem
 });
 
 
+test('keeps Promise-queue Map retrieval uncertain when another classic script mutates Map intrinsics', () => {
+  const mutations = [
+    'Map.prototype.get = function() { return customThenable; };',
+    'globalThis.Map = CustomMap;'
+  ];
+  for (const mutation of mutations) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+        'mutate-map.js', 'queue.js'
+      ] }] }),
+      'extension/mutate-map.js': mutation,
+      'extension/queue.js': [
+        'const locks = new Map();',
+        'function read(key) { const previous = locks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+        'function onSettled() {}'
+      ].join('\n')
+    });
+    assert.ok(result.uncertainty.some(item => item.file === 'extension/queue.js' &&
+      item.line === 2 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      JSON.stringify({ mutation, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
+
+
 test('traces immutable Promise parameters through a unique manifest-ordered classic-script initializer', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
