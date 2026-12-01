@@ -438,3 +438,34 @@ The new immutable Blob URL alias tracking covers direct and const-aliased `URL.c
 Current follow-on on the same draft PR:
 - Added guarded Promise Map provenance through chained `.then/.catch/.finally` methods, with a positive regression for a guarded Map value and negative controls for unguarded/escaped maps.
 - The current head is awaiting its next HARD-GATE and browser validation run. Keep PR #1116 draft and unmerged; no production changes, version bump, or release.
+
+
+## Latest verified callback and nested-loader state — 2026-12-01, head 8512147a
+
+The current unified runtime audit passed **255/255 tests**. The guarded Promise Map chain extension resolved the two `extension/background.js:7813` observations without weakening the negative cases for unguarded or escaped Maps. The reconciled callback-owner census is now:
+
+- **126 observations**, **31 unique source expressions**, **123 unique source locations**, and **3 duplicate observations at already-counted locations**.
+- Ownership: **120 opaque thenable**, **4 unresolved callback-owner**, **2 unresolved spread-callback-owner**.
+- 20 files: **6 extension production observations**, 10 in `scripts/test-popup-cross-browser-rendering.js`, and 110 in browser tests.
+- The 4 callback-owner observations remain the two `queue.then(operation, operation)` VM-boundary sites at ScriptTagger lines 289 and 354. The 2 spread observations remain `trackedLock.then(...args)` and `trackedLock.catch(...args)` at service-worker-lifecycle lines 3368 and 3371.
+
+The remaining 6 production observations are exactly:
+- `extension/background.js:3236`: `runtimeContentScriptRegistrationLocks` uses `map.get(id) || Promise.resolve()`; its Promise queue value still needs bounded fallback-Map provenance.
+- `extension/blb-page-selection-button.js:562`: injected `refreshDoubleClickBlb` callback/Promise provenance.
+- `extension/blb-page-selection-button.js:680`: injected `suiteSettingsReadyPromise` chain (the `.then` and downstream `.catch` observations).
+- `extension/content.js:3556`: `ensureDoubleClickSettingsReady()` returns a nullable Promise cache that is assigned before use; no cache-dominance proof has been added yet.
+
+The current nested loader inventory has 16 observations:
+- 13 local `importScripts` startup imports in `extension/background.js:21`.
+- 1 unresolved outer Worker constructor and 1 generated Blob-backed Worker source at `tests/browser/message-port-forwarding.spec.js:43`.
+- 1 unresolved generated Blob URL payload (`sinkUrl`) at `tests/browser/message-port-forwarding.spec.js:55`, reported as `generated-worker-message-payload`.
+- The generated source string contains the nested `new Worker(event.data.sinkUrl)`; it is intentionally not parsed as static execution. The Blob URL payload is recorded but remains unresolved until runtime provenance is proven. The browser fixture separately exercises the nested Worker and transferred-port path.
+- Generated-source classification remains distinct from payload classification. No generated source is promoted to a local file edge.
+
+Latest checks at head 8512147a:
+- HARD-GATE succeeded; unified runtime audit 255/255 passed.
+- Latest-main ancestry succeeded; PR base still matches current `main`.
+- Full Browser Concurrency Equivalence succeeded: checkpoint recovery validator and focused retired content-bundle listener race regression passed; the complete inventory/deep repetition stages were selector-skipped.
+- References & Double-click workflow succeeded at the selector/gating level, but the individual feature groups and focused behavior tests were skipped.
+- Package validation and general regression matrix were selector-skipped. Skipped jobs are not test passes.
+- PR #1116 remains draft and unmerged. No production behavior changes, version bump, or release.
