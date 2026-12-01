@@ -1721,8 +1721,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
             globalRoots.has(first?.name) && first?.type === 'Identifier' && !bindings.get(first) &&
             node.arguments[1]?.type === 'Literal' && node.arguments[1].value === 'Promise') mutated = true;
-        if (calleePath === 'Object.assign' && first?.type === 'Identifier' &&
-            globalRoots.has(first.name) && !bindings.get(first) &&
+        if (['Object.assign', 'Object.defineProperties'].includes(calleePath) &&
+            first?.type === 'Identifier' && globalRoots.has(first.name) && !bindings.get(first) &&
             node.arguments[1]?.type === 'ObjectExpression' &&
             node.arguments[1].properties.some(property =>
               property.type === 'Property' && (property.key?.name ?? property.key?.value) === 'Promise')) mutated = true;
@@ -3515,8 +3515,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const key = bindings.get(first);
           if (key) mutatedPromiseMethodBindings.add(key);
         }
-        if (path === 'Object.assign' && first?.type === 'Identifier' &&
-            node.arguments[1]?.type === 'ObjectExpression') {
+        if (['Object.assign', 'Object.defineProperties'].includes(path) &&
+            first?.type === 'Identifier' && node.arguments[1]?.type === 'ObjectExpression') {
           const changesPromiseMethod = node.arguments[1].properties.some(item =>
             item.type === 'Property' &&
             promiseMethodNames.has(item.key?.name ?? item.key?.value));
