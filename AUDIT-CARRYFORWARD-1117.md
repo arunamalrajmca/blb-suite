@@ -145,3 +145,11 @@ These fixtures were authored on the current PR continuation; their pass/fail sta
 - Added a negative cross-script initializer regression where the nested forwarding helper is called once with a native Promise and then returned and invoked with an opaque thenable. The initializer callback must remain unresolved.
 - This is audit tooling/test-only. The latest completed repository AST audit and callback census predate this change (the census is tied to commit `294f0643149f1a8c7277b0e2f6dd1a32f75bc899`: 124 observations, 121 exact locations, 29 unique expressions). The new test and implementation change still require a fresh targeted test and current-head AST audit; no pass is claimed yet.
 - Continue Map value/key provenance and cross-script initializer publication/parameter ownership only with the same closed-caller and non-escape requirements. Preserve uncertainty for any alias family with opaque writes, mutable publication, or unbounded callers.
+
+## Native Promise method mutation and Map-value identity — current continuation
+
+- Extended Promise-Map provenance to invalidate native Promise assumptions when the global Promise constructor/prototype or its chaining methods are observably replaced. This check is separate from Map-intrinsic mutation and is shared conservatively across the manifest-ordered content-script set.
+- Added instance-level invalidation for own `then`, `catch`, `finally`, or `constructor` overrides, including direct property writes and reflective property definition. The invalidated Promise binding is propagated through immutable aliases before Map constructor entries and replacement writes are validated.
+- Added negative regressions for a mutated Promise instance stored through an alias, a reflective `then` override, and a preceding classic script that replaces `Promise.prototype.catch`. These cases must not promote the Map retrieval callback.
+- The previous section's escaped nested initializer-helper check is also in the current audit continuation. Both additions are tooling/tests only. No test result is claimed until a current-head run executes the unified suite and repository AST audits.
+- The callback-owner census remains pinned to the completed audit at commit `294f0643149f1a8c7277b0e2f6dd1a32f75bc899`; refresh it after the new logic passes because Promise-owner classifications may change.
