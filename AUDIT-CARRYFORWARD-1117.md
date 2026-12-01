@@ -116,3 +116,24 @@ The census and 270/270 unified suite were confirmed on the noted audit head afte
 - Added negative Map regressions for extracting Map.prototype.set, extracting an instance get method, and replacing an instance get method through Object.defineProperty. These cases must not inherit native Map semantics merely because the source expression resembles a Map operation.
 - Added a positive cross-script initializer regression where a single manifest-ordered caller reaches the published initializer through a uniquely called helper, a helper-parameter alias, and an immutable function alias.
 - These are newly authored expectations only. The current PR head must complete the targeted unified runtime suite and selected AST audits before any of these cases are reported as passing. The callback-owner census also remains a separate fresh-output requirement; no new census count is claimed by these fixtures.
+
+
+## Source-location and callback-owner reconciliation — head `6f709da505cf532fb78824785fe363491ea1d5cc`
+
+The current-head repository AST audit log was parsed from the complete grouped census, not inferred from the earlier carry-forward text:
+
+- 124 callback-argument observations, 121 exact source-location groups, and 29 unique source expressions.
+- 118 observations at 117 source-location groups are `unresolved-opaque-thenable-callback-owner`. These are `.then`/`.catch` receiver sites for which the analyzer does not establish the receiver's native-Promise identity at that location. No callback target was promoted from method spelling, variable naming, or a nearby Promise constructor alone.
+- Four observations at two locations are `queue.then(operation, operation)` in `tests/browser/scripttagger-global-injection.spec.js:289` and `:354`. The queue itself is locally initialized with `Promise.resolve()`, but the callback parameter `operation` crosses the externally supplied `enqueueBlbTabCreation` VM-context function boundary. The harness does not prove the complete caller set or callback ownership, so both callback slots remain unresolved rather than being attributed from the test's current callers.
+- Two observations are spread callback arguments at `tests/browser/service-worker-lifecycle.spec.js:3368` (`gate.then(...args)`) and `:3371` (`gate.catch(...args)`). The receiver is an intentionally constructed wrapper around a native Promise, but the callback identities are hidden by spread arguments. Keep both unresolved; do not expand the spread based on the wrapper's local `gate`.
+- The three additional observations beyond the 121 unique source expressions are multiple callback argument slots at already represented locations, not duplicate source locations: the two callbacks at `tests/browser/extension-lifecycle.spec.js:1709`, plus the second `operation` slot at each of the two queue callsites. The report's duplicate-observation count is 3; exact location grouping remains 121.
+- Therefore the 6 non-opaque observations are explained by two distinct boundary classes (externally supplied callback parameters and spread callback lists). They are not proven native-Promise callback owners. The remaining 118 stay opaque because receiver provenance is not statically closed. No census item is reclassified as definitely unreachable or proven local solely from naming.
+
+## Further cross-script and generated-source regressions — current head continuation
+
+Added two audit-only regressions after the census head:
+
+- A mixed-payload Blob source test composes Worker and AudioWorklet source with message-derived body fragments, creates Blob URLs, invokes the respective loader APIs, and revokes the URLs. Expected behavior is to retain the distinct unresolved Worker/Worklet target and generated-source classifications and emit no local execution edge from partially dynamic source.
+- A cross-script initializer test publishes the initializer in the first manifest-ordered classic script, forwards its Promise parameter through a uniquely called nested registration helper and immutable function alias, and supplies one native Promise from the following script. It expects the callback owner to resolve only through that unique caller/parameter chain.
+
+These fixtures were authored on the current PR continuation; their pass/fail status is pending the latest-head HARD-GATE run. The prior census is explicitly tied to `6f709da...`; it must not be presented as a fresh census for later heads. Keep opaque Promise receivers, external callback parameters, and spread callbacks uncertain unless a subsequent analyzer run proves their identity.
