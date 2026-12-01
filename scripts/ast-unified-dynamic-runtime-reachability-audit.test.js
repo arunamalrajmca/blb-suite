@@ -5651,7 +5651,9 @@ test('reports the complete unresolved callback-owner census grouped by source lo
   const census = result.uncertaintySummary.unresolvedExternalCallbackSites;
   assert.equal(census.total, 1, JSON.stringify(census));
   assert.equal(census.uniqueSourceLocations, 1, JSON.stringify(census));
-  assert.equal(census.duplicateObservations, 0, JSON.stringify(census));
+  assert.equal(census.uniqueSourceExpressions, 1, JSON.stringify(census));
+  assert.equal(census.additionalObservationsBeyondUniqueExpressions, 0, JSON.stringify(census));
+  assert.equal(census.duplicateObservationsAtSameLocation, 0, JSON.stringify(census));
   assert.equal(census.groups.length, 1, JSON.stringify(census));
   assert.equal(census.groups[0].file, 'scripts/main.js');
   assert.equal(census.groups[0].line, 2);
