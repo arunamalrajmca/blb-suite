@@ -4257,11 +4257,8 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
           if (source && createElementMethodBindings.has(source)) createElementMethodBindings.add(target);
           if (source && appendChildMethodBindings.has(source)) appendChildMethodBindings.add(target);
           if (source && workerConstructorBindings.has(source)) workerConstructorBindings.add(target);
-          if (source && mutableLoaderCapabilityBindings.has(source)) mutableLoaderCapabilityBindings.add(target);
           if (source && sharedWorkerConstructorBindings.has(source)) sharedWorkerConstructorBindings.add(target);
-          if (source && mutableLoaderCapabilityBindings.has(source)) mutableLoaderCapabilityBindings.add(target);
           if (source && serviceWorkerContainerBindings.has(source)) serviceWorkerContainerBindings.add(target);
-          if (source && mutableLoaderCapabilityBindings.has(source)) mutableLoaderCapabilityBindings.add(target);
           if (source && workletBindings.has(source)) workletBindings.add(target);
           if (source && mutableLoaderCapabilityBindings.has(source)) mutableLoaderCapabilityBindings.add(target);
           if (source && scriptElementBindings.has(source)) scriptElementBindings.add(target);
