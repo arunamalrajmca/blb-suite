@@ -5742,14 +5742,14 @@ test('recognizes navigator.clipboard.writeText as a native Promise only for the 
       'function onDone() {}',
       'function onFailure() {}',
       "navigator.clipboard.writeText('copied').then(onDone).catch(onFailure);"
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/mutated-clipboard.js': [
       'navigator.clipboard.writeText = function() { return {then() {}}; };',
       "navigator.clipboard.writeText('copied').then(() => {});"
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/shadowed-clipboard.js': [
       "function copy(navigator) { navigator.clipboard.writeText('copied').then(() => {}); }"
-    ].join('\\n')
+    ].join('\n')
   });
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
