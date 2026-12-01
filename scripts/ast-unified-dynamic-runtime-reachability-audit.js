@@ -2376,6 +2376,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const nativePromiseBindings = new Set();
     const chromePromiseApiArity = new Map([
       ['chrome.tabs.query', {min:1, max:1}],
+      ['chrome.permissions.request', {min:1, max:1}],
+      ['chrome.permissions.contains', {min:1, max:1}],
       ['chrome.tabs.remove', {min:1, max:1}],
       ['chrome.tabs.get', {min:1, max:1}],
       ['chrome.tabs.create', {min:1, max:1}],
@@ -2393,6 +2395,34 @@ function analyze(root = path.resolve(__dirname, '..')) {
       ['chrome.scripting.unregisterContentScripts', {min:0, max:1}],
       ['chrome.runtime.sendMessage', {min:1, max:2}]
     ]);
+    const browserPromiseApiArity = new Map([
+      ['navigator.clipboard.writeText', {min:1, max:1}]
+    ]);
+    const mutatedBrowserPromiseApis = new Set();
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target?.type === 'MemberExpression') {
+        const path = memberPath(target);
+        if (browserPromiseApiArity.has(path)) mutatedBrowserPromiseApis.add(path);
+      }
+    });
+    const isNativeBrowserPromiseApi = expression => {
+      if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return false;
+      let root = expression.callee;
+      while (root?.type === 'MemberExpression') {
+        if (root.computed) return false;
+        root = root.object;
+      }
+      if (root?.type !== 'Identifier' || root.name !== 'navigator' || bindings.get(root)) return false;
+      const path = memberPath(expression.callee);
+      const arity = browserPromiseApiArity.get(path);
+      const hasCallbackArgument = expression.arguments.some(argument =>
+        ['ArrowFunctionExpression', 'FunctionExpression'].includes(argument?.type) ||
+        (argument?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, argument))));
+      return Boolean(arity && !mutatedBrowserPromiseApis.has(path) && !hasCallbackArgument &&
+        expression.arguments.length >= arity.min && expression.arguments.length <= arity.max);
+    };
     const mutatedChromePromiseApis = new Set();
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
@@ -2443,7 +2473,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         expression.arguments.length >= arity.min && expression.arguments.length <= arity.max);
     };
     const isNativePromiseFactory = expression => {
-      if (isNativeChromePromiseApi(expression) || isNativePlaywrightEvaluate(expression)) return true;
+      if (isNativeChromePromiseApi(expression) || isNativeBrowserPromiseApi(expression) || isNativePlaywrightEvaluate(expression)) return true;
       if (expression?.type === 'NewExpression' && expression.callee.type === 'Identifier' &&
           expression.callee.name === 'Promise' && !bindings.get(expression.callee)) return true;
       if (expression?.type !== 'CallExpression' || expression.callee.type !== 'MemberExpression') return false;
@@ -2498,8 +2528,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
               }
               if (parent === owner.node) returns.push(child);
             });
-            if (returns.length === 1 && parents?.get(returns[0]) === owner.node.body &&
-                returns[0].argument && isNativePromiseExpression(returns[0].argument, depth + 1)) return true;
+            const finalStatement = owner.node.body.body[owner.node.body.body.length - 1];
+            const hasTerminalReturn = finalStatement?.type === 'ReturnStatement';
+            if (hasTerminalReturn && returns.length > 0 &&
+                returns.every(statement => statement.argument &&
+                  isNativePromiseExpression(statement.argument, depth + 1))) return true;
           }
         }
       }
