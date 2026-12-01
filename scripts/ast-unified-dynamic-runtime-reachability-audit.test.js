@@ -4938,7 +4938,7 @@ test('keeps Worker and Worklet generated-source aliases, shadowing, and mutation
   );
   assert.equal(generatedSources.length, 2, JSON.stringify(result.uncertainty));
   assert.deepEqual(generatedSources.map(item => item.kind).sort(),
-    ['generated-worklet-source', 'generated-worker-source']);
+    ['generated-worker-source', 'generated-worklet-source']);
   assert.equal(result.edges.some(item =>
     ['worker-constructor', 'worklet-module'].includes(item.kind) && item.from === 'scripts/main.js'
   ), false);
