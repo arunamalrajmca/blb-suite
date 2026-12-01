@@ -2563,7 +2563,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         !bindings.get(callee.object) &&
         ['resolve', 'reject', 'all', 'allSettled', 'race', 'any'].includes(methodName);
     };
-    const isNativePromiseExpression = (expression, depth = 0) => {
+    const isNativePromiseExpression = (expression, depth = 0, useNode = null) => {
       if (!expression || depth > 8) return false;
       if (isNativePromiseFactory(expression)) return true;
       if (expression.type === 'CallExpression') {
@@ -2619,7 +2619,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const methodName = expression.callee.computed
           ? staticValue(expression.callee.property, constants, 0, bindings) : expression.callee.property.name;
         if (['then', 'catch', 'finally'].includes(methodName)) {
-          return isNativePromiseExpression(expression.callee.object, depth + 1);
+          return isNativePromiseExpression(expression.callee.object, depth + 1, useNode) ||
+            Boolean(useNode && isGuardedNativePromiseMapValue(expression.callee.object, useNode));
         }
       }
       if (expression.type === 'Identifier') return nativePromiseBindings.has(bindings.get(expression));
@@ -2752,7 +2753,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const methodName = node.callee.computed
         ? staticValue(node.callee.property, constants, 0, bindings) : node.callee.property.name;
       return ['then', 'catch', 'finally'].includes(methodName) &&
-        (isNativePromiseExpression(node.callee.object) ||
+        (isNativePromiseExpression(node.callee.object, 0, node) ||
           isGuardedNativePromiseMapValue(node.callee.object, node));
     };
     const opaqueThenableMethod = node => {
