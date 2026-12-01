@@ -5679,14 +5679,14 @@ test('keeps SharedWorker, importScripts, dynamic import, DOM script insertion, a
   });
   const sites = result.dynamicSites.filter(site => site.file === 'scripts/main.js');
   for (const kind of [
-    'worker-constructor', 'importScripts', 'dynamic-import',
+    'shared-worker-constructor', 'importScripts', 'dynamic-import',
     'dom-script-src-injection', 'dom-script-append',
     'dom-script-inline-source', 'worklet-module'
   ]) {
     assert.ok(sites.some(site => site.kind === kind), kind + ': ' + JSON.stringify(sites));
   }
-  assert.ok(sites.some(site => site.kind === 'worker-constructor' &&
-    site.certainty === 'unresolved-worker-target'), JSON.stringify(sites));
+  assert.ok(sites.some(site => site.kind === 'shared-worker-constructor' &&
+    site.certainty === 'unresolved-shared-worker-target'), JSON.stringify(sites));
   assert.ok(sites.some(site => site.kind === 'worklet-module' &&
     site.certainty === 'unresolved-worklet-module'), JSON.stringify(sites));
   assert.equal(result.edges.some(edge =>
