@@ -108,3 +108,11 @@ The census and 270/270 unified suite were confirmed on the noted audit head afte
 - The Map family remains globally conservative for any opaque constructor value, opaque replacement write, alias escape, reassignment, or unsupported mutation. No key spelling or matching expression is used as proof that an opaque value is safe.
 - Added initializer negatives for mutation of the published `FeatureModule.initialize` property by a later script and for a second script publishing a competing `FeatureModule.initialize`. Neither case may inherit the first publisher's callback/parameter identity.
 - Current validation must be read from the newest PR head only. Earlier runs exposed the Promise-binding initialization-order defect and then an expected-count mismatch after valid Map callbacks became resolvable; those earlier failures are not considered final validation.
+
+
+## Additional Map key/value and nested initializer regressions
+
+- Added a positive Map regression that uses immutable aliases for the Map instance, object key, and native Promise value; it checks lookup through the original/aliased key, Promise-valued replacement, and fallback after deletion.
+- Added negative Map regressions for extracting Map.prototype.set, extracting an instance get method, and replacing an instance get method through Object.defineProperty. These cases must not inherit native Map semantics merely because the source expression resembles a Map operation.
+- Added a positive cross-script initializer regression where a single manifest-ordered caller reaches the published initializer through a uniquely called helper, a helper-parameter alias, and an immutable function alias.
+- These are newly authored expectations only. The current PR head must complete the targeted unified runtime suite and selected AST audits before any of these cases are reported as passing. The callback-owner census also remains a separate fresh-output requirement; no new census count is claimed by these fixtures.
