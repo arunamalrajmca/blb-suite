@@ -6229,3 +6229,68 @@ test('preserves uncertainty for Promise-queue fallback Maps reached through alia
     item.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('keeps message-derived nested loader targets unresolved across distinct execution APIs', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function loadFromMessage(event) {',
+      '  new Worker(event.data.workerUrl);',
+      '  new SharedWorker(event.data.sharedWorkerUrl);',
+      '  navigator.serviceWorker.register(event.data.serviceWorkerUrl);',
+      '  audioContext.audioWorklet.addModule(event.data.workletUrl);',
+      '  importScripts(event.data.importScriptsUrl);',
+      '  import(event.data.moduleUrl);',
+      "  const script = document.createElement('script');",
+      '  script.src = event.data.scriptUrl;',
+      '  document.head.appendChild(script);',
+      '}'
+    ].join('\\n')
+  });
+  const expected = [
+    ['worker-constructor', 'unresolved-worker-target'],
+    ['shared-worker-constructor', 'unresolved-shared-worker-target'],
+    ['service-worker-register', 'unresolved-service-worker-target'],
+    ['worklet-module', 'unresolved-worklet-module'],
+    ['importScripts', 'unresolved-importScripts'],
+    ['dynamic-import', 'unresolved-dynamic-import'],
+    ['dom-script-src-injection', 'unresolved-dom-script-injection']
+  ];
+  for (const [kind, certainty] of expected) {
+    assert.ok(result.dynamicSites.some(site =>
+      site.file === 'scripts/main.js' && site.kind === kind && site.certainty === certainty),
+    kind + ': ' + JSON.stringify(result.dynamicSites));
+  }
+  assert.equal(result.edges.some(edge => edge.from === 'scripts/main.js' &&
+    /worker|worklet|script|module|import/i.test(edge.kind)), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('retains external callback uncertainty through nested exported wrapper forwarding', () => {
+  const result = run({
+    'package.json': JSON.stringify({
+      main: 'scripts/main.js',
+      scripts: { audit: 'node scripts/main.js' }
+    }),
+    'scripts/main.js': [
+      'function attach(callback) { self.addEventListener("message", callback); }',
+      'function forward(handler) { const localAlias = handler; attach(localAlias); }',
+      'export function install(handler) { forward(handler); }',
+      'function knownHandler(event) {}',
+      'install(knownHandler);'
+    ].join('\\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'scripts/main.js' && item.kind === 'external-callback-registration');
+  assert.ok(site, JSON.stringify(result.dynamicSites));
+  assert.ok(site.certainty.includes('partially-resolved'), JSON.stringify(site));
+  assert.ok(site.callbackTargets.some(target => target.includes('knownHandler')),
+    JSON.stringify(site.callbackTargets));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.line === site.line), JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
