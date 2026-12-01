@@ -734,12 +734,16 @@ test('resolves Worker and SharedWorker entrypoints, including constructor aliase
       "new Worker('./worker.js');",
       "const WorkerAlias = Worker; new WorkerAlias(new URL('./module-worker.js', import.meta.url), { type: 'module' });",
       "new SharedWorker('./shared-worker.js');",
+      "const SharedWorkerAlias = SharedWorker; new SharedWorkerAlias('./shared-alias-worker.js');",
+      "const GlobalSharedWorkerAlias = globalThis.SharedWorker; new GlobalSharedWorkerAlias('./global-shared-worker.js');",
       "new window.Worker('./window-worker.js');",
       "const GlobalWorkerAlias = globalThis.Worker; new GlobalWorkerAlias('./global-worker.js');"
     ].join(' '),
     'scripts/worker.js': 'self.onmessage = () => {};',
     'scripts/module-worker.js': 'importScripts("./worker-dependency.js");',
     'scripts/shared-worker.js': 'onconnect = () => {};',
+    'scripts/shared-alias-worker.js': 'onconnect = () => {};',
+    'scripts/global-shared-worker.js': 'onconnect = () => {};',
     'scripts/window-worker.js': 'self.windowWorker = true;',
     'scripts/global-worker.js': 'self.globalWorker = true;',
     'scripts/worker-dependency.js': 'self.dependency = true;'
@@ -747,6 +751,8 @@ test('resolves Worker and SharedWorker entrypoints, including constructor aliase
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/worker.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/module-worker.js'));
   assert.ok(edge(result, 'shared-worker-constructor', 'scripts/main.js', 'scripts/shared-worker.js'));
+  assert.ok(edge(result, 'shared-worker-constructor', 'scripts/main.js', 'scripts/shared-alias-worker.js'));
+  assert.ok(edge(result, 'shared-worker-constructor', 'scripts/main.js', 'scripts/global-shared-worker.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/window-worker.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/global-worker.js'));
   assert.ok(edge(result, 'importScripts', 'scripts/module-worker.js', 'scripts/worker-dependency.js'));
