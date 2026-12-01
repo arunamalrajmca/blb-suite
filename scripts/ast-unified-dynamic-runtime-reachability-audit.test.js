@@ -6428,7 +6428,7 @@ test('traces fallback Promise Map reads through bounded immutable const alias ch
       '  const operation = previous.catch(() => {}).then(onQueued);',
       '  queueLocksAlias.set(key, operation);',
       '  queueLocksAlias.set(key, operation.catch(() => {}));',
-      '  queueLocksAlias.set(queueKeyAlias, Promise.resolve().then(onSettled));',
+      '  queueLocksAlias.set(queueKeyAlias, Promise.resolve().then(onKeyValue));',
       '  queueLocksAlias.delete(queueKey);',
       '  const current = queueLocksAlias.get(key) || Promise.resolve();',
       '  current.catch(onSettled);',
@@ -6436,6 +6436,7 @@ test('traces fallback Promise Map reads through bounded immutable const alias ch
       '}',
       'function onQueued() {}',
       'function onSettled() {}',
+      'function onKeyValue() {}',
       'enqueue("alias-key").catch(onSettled);',
       'const afterKeyDelete = queueLocksAlias.get(queueKey) || Promise.resolve();',
       'afterKeyDelete.catch(onSettled);'
