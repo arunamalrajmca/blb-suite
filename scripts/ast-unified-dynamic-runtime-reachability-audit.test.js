@@ -6437,15 +6437,20 @@ test('traces fallback Promise Map reads through bounded immutable const alias ch
       'function onQueued() {}',
       'function onSettled() {}',
       'function onKeyValue() {}',
+      'function onKeyDeleted() {}',
       'enqueue("alias-key").catch(onSettled);',
       'const afterKeyDelete = queueLocksAlias.get(queueKey) || Promise.resolve();',
-      'afterKeyDelete.catch(onSettled);'
+      'afterKeyDelete.catch(onKeyDeleted);'
     ].join('\n')
   });
   const settled = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' && item.callback === 'onSettled');
-  assert.equal(settled.length, 1, JSON.stringify(result.dynamicSites));
-  assert.ok(settled[0].certainty.startsWith('resolved-'), JSON.stringify(settled[0]));
+  assert.equal(settled.length, 2, JSON.stringify(result.dynamicSites));
+  assert.ok(settled.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(settled));
+  assert.ok(result.dynamicSites.some(item => item.callback === 'onKeyValue' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(item => item.callback === 'onKeyDeleted' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
   assert.ok(result.dynamicSites.some(item => item.callback === 'onQueued' &&
     item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
