@@ -47,3 +47,10 @@ Keep the follow-up broad and connected in one draft PR. Add compatible audit too
 - No production behavior change, version bump, release, or merge.
 - Keep the PR draft while this cumulative audit continues.
 - Do not claim dead code or unused code from candidate-only or uncertain classifications.
+
+
+## Added in the current continuation
+
+- Added a paired conservative regression for message-derived Worker, SharedWorker, ServiceWorker, Worklet, `importScripts`, dynamic-import, and DOM script targets. The fixture asserts each API retains its own unresolved certainty and creates no local execution edge from the payload.
+- Added a nested exported-wrapper callback regression: locally observed callback targets remain visible, while the exported entrypoint's unknown external callers remain represented as uncertainty.
+- These are test expectations only; the GitHub connector has not executed the Node test suite. Keep validation pending until an actual run reports completion.
