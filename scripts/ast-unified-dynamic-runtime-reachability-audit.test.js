@@ -5646,7 +5646,7 @@ test('reports the complete unresolved callback-owner census grouped by source lo
       '  chrome.runtime.onMessage.addListener(runtimeHandler);',
       '}',
       'register(callbackFromOutside);'
-    ].join('\\n')
+    ].join('\n')
   });
   const census = result.uncertaintySummary.unresolvedExternalCallbackSites;
   assert.equal(census.total, 1, JSON.stringify(census));
@@ -5675,7 +5675,7 @@ test('keeps SharedWorker, importScripts, dynamic import, DOM script insertion, a
       'document.head.appendChild(script);',
       "script.textContent = 'globalThis.generatedBoundary = true;';",
       "audioContext.audioWorklet.addModule('./plugins/audio-worklet.js');"
-    ].join('\\n')
+    ].join('\n')
   });
   const sites = result.dynamicSites.filter(site => site.file === 'scripts/main.js');
   for (const kind of [
