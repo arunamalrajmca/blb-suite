@@ -469,3 +469,14 @@ Latest checks at head 8512147a:
 - References & Double-click workflow succeeded at the selector/gating level, but the individual feature groups and focused behavior tests were skipped.
 - Package validation and general regression matrix were selector-skipped. Skipped jobs are not test passes.
 - PR #1116 remains draft and unmerged. No production behavior changes, version bump, or release.
+
+
+## Promise fallback Map and classic-script initializer provenance — 2026-12-01
+
+- Added bounded Promise-queue fallback Map recognition for map.get(key) || Promise.resolve().
+- A Map is eligible only when it is a non-escaping const native Map whose observed uses are limited to get, set, and delete; every insertion/replacement and every initial iterable entry must carry a proven native Promise. Deletion is safe because the fallback path supplies a native Promise when the key is absent.
+- Rejected Map escapes, method replacement, spread/opaque writes, unsupported constructor iterables, non-Promise initial entries, and direct unguarded get() without a Promise fallback. If post-scan write validation rejects a candidate, dependent Promise aliases/chains are invalidated.
+- Added regressions for an empty queue, seeded Map initialization, insert/replace/delete, fallback retrieval, escaping and mutated Maps, opaque and non-Promise initial values, and direct unguarded retrieval.
+- Added a classic-script initializer prepass constrained to one manifest content-script group, script execution order, one IIFE-published initializer, one unique later callsite, exact destructured-property/argument mapping, and immutable caller provenance. It follows const Promise aliases and unique non-spread nested helper parameter forwarding; it also maps immutable function aliases to their actual function declarations.
+- Added positive regressions for nested helper forwarding, Promise aliases, and async function aliases. Negative controls retain uncertainty for name-only matches, reassignment, conflicting callers, and reversed manifest order.
+- This implementation is committed on PR #1116. HARD-GATE and the unified runtime audit still require a fresh execution on the new head; no CI result is inferred from prior checkpoints. No production behavior, version metadata, or release artifact changes.

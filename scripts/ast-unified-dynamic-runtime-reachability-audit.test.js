@@ -4152,6 +4152,38 @@ test('traces immutable Promise parameters through a unique manifest-ordered clas
 });
 
 
+test('traces async function aliases passed through classic-script initializer parameters', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ refreshDoubleClickBlb }) {',
+      '    refreshDoubleClickBlb().catch(onRefreshComplete);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onRefreshComplete() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'async function refreshDoubleClickBlb() { return true; }',
+      'const refreshAlias = refreshDoubleClickBlb;',
+      'globalThis.FeatureModule.initialize({ refreshDoubleClickBlb: refreshAlias });'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(item =>
+    item.file === 'extension/initializer.js' && item.callback === 'onRefreshComplete');
+  assert.equal(resolved.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(resolved[0].certainty.startsWith('resolved-'), JSON.stringify(resolved[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+    item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    false, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('keeps cross-script initializer parameters unresolved for same-name globals, conflicting callers, reassignment, and wrong order', () => {
   const makeFiles = (order, content) => ({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
