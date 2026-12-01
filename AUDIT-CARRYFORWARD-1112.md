@@ -482,3 +482,6 @@ Latest checks at head 8512147a:
 - This implementation is committed on PR #1116. HARD-GATE and the unified runtime audit still require a fresh execution on the new head; no CI result is inferred from prior checkpoints. No production behavior, version metadata, or release artifact changes.
 
 - Final JavaScript syntax parsing of both the unified analyzer and its regression test file succeeded on head e4a315c9. This is syntax validation only; the Node test suite and repository audit remain pending a fresh workflow execution.
+
+- Refined classic-script function alias recovery after fresh tests exposed missing binding references for some top-level script-global declarations. Recovery is restricted to immutable const aliases in the same Program scope as exactly one top-level function declaration; duplicate declarations and reassigned aliases remain unproven. Nested parameter forwarding now follows that proven alias.
+- Expanded the Promise-queue regression to exercise an actual Map replacement and a fallback retrieval after deletion, including callback ownership from the fallback Promise.

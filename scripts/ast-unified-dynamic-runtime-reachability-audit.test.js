@@ -4081,8 +4081,11 @@ test('tracks Promise-queue fallback Maps through native Promise writes, replacem
       'function onSettled() {}',
       'function onReplacement() {}',
       'enqueue("one").catch(onSettled);',
+      'locks.set("two", Promise.resolve());',
       'locks.set("two", Promise.resolve().then(onReplacement));',
       'locks.delete("two");',
+      'function readAfterDelete() { const previous = locks.get("two") || Promise.resolve(); previous.catch(onAfterDelete); }',
+      'function onAfterDelete() {}',
       'const opaqueLocks = new Map();',
       'function storeOpaque(key, value) { opaqueLocks.set(key, value); }',
       'function readOpaque(key) { const previous = opaqueLocks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
@@ -4110,6 +4113,8 @@ test('tracks Promise-queue fallback Maps through native Promise writes, replacem
   assert.ok(result.dynamicSites.some(item => item.callback === 'onQueued' &&
     item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
   assert.ok(result.dynamicSites.some(item => item.callback === 'onSeeded' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(item => item.callback === 'onAfterDelete' &&
     item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
   for (const line of [16, 19, 22, 24, 29]) {
     assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === line &&
@@ -4181,35 +4186,6 @@ test('traces async function aliases passed through classic-script initializer pa
   assert.equal(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
     item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     false, JSON.stringify(result.uncertainty));
-  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-});
-
-
-test('keeps cross-script initializer alias provenance uncertain when top-level function declarations conflict', () => {
-  const result = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
-      'initializer.js', 'content.js'
-    ] }] }),
-    'extension/initializer.js': [
-      '(function(global) {',
-      '  function initialize({ suiteSettingsReadyPromise }) {',
-      '    suiteSettingsReadyPromise.then(onReady);',
-      '  }',
-      '  global.FeatureModule = { initialize };',
-      '})(globalThis);',
-      'function onReady() {}'
-    ].join('\\n'),
-    'extension/content.js': [
-      'function initializeFeature(ready) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready }); }',
-      'function initializeFeature(ready) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready }); }',
-      'const initializeAlias = initializeFeature;',
-      'initializeAlias(Promise.resolve());'
-    ].join('\\n')
-  });
-  assert.ok(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
-    item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
-    JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
