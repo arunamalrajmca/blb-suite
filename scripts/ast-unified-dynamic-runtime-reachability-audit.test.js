@@ -5809,6 +5809,11 @@ test('classifies immutable Blob URL aliases across nested loader and generated-s
       "  const localUrl = URL.createObjectURL(new Blob(['self.shadowed = true;'], {type:'text/javascript'}));",
       '  new Worker(localUrl);',
       '}'
+    ].join('\n'),
+    'scripts/mutated-url.js': [
+      "URL.createObjectURL = function() { return 'blob:mutated'; };",
+      "const localUrl = URL.createObjectURL(new Blob(['self.mutated = true;'], {type:'text/javascript'}));",
+      'new Worker(localUrl);'
     ].join('\n')
   });
   const generatedKinds = [
@@ -5845,6 +5850,8 @@ test('classifies immutable Blob URL aliases across nested loader and generated-s
     site.kind === 'worker-constructor' && site.expression === null &&
     site.certainty === 'unresolved-worker-target'), JSON.stringify(result.dynamicSites));
   assert.equal(result.dynamicSites.some(site => site.file === 'scripts/shadowed-url.js' &&
+    site.kind === 'generated-worker-source'), false, JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.some(site => site.file === 'scripts/mutated-url.js' &&
     site.kind === 'generated-worker-source'), false, JSON.stringify(result.dynamicSites));
   assert.equal(result.edges.some(edge => /worker|worklet|script|module/i.test(edge.kind) &&
     edge.from === 'scripts/main.js'), false, JSON.stringify(result.edges));
