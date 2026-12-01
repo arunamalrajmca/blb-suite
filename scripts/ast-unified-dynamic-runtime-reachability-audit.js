@@ -3721,7 +3721,8 @@ const callbackRecord = (callback, api, line, expression) => {
             sourceNode.arguments[0].callee.name === 'Blob' &&
             !bindings.get(sourceNode.arguments[0].callee);
           const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
-          if (generatedBlobUrl || generatedDataUrl) addSite(file, node, 'generated-worker-source',
+          if (generatedBlobUrl || generatedDataUrl) addSite(file, node,
+            workerKind === 'shared-worker-constructor' ? 'generated-shared-worker-source' : 'generated-worker-source',
             generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
             generatedDataUrl ? staticPrefix(sourceNode, constants, bindings) : null);
         }
@@ -4264,7 +4265,7 @@ const callbackRecord = (callback, api, line, expression) => {
     executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
   }
   const generatedSourceKinds = new Set([
-    'generated-script-source', 'generated-worker-source', 'generated-worklet-source',
+    'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source',
     'generated-service-worker-source', 'dom-script-inline-source',
     'document-write-script-injection'
   ]);
@@ -4274,7 +4275,7 @@ const callbackRecord = (callback, api, line, expression) => {
   }));
   const workerWorkletSiteKinds = new Set([
     'worker-constructor', 'shared-worker-constructor', 'service-worker-register', 'worklet-module', 'importScripts',
-    'generated-worker-source', 'generated-worklet-source', 'generated-service-worker-source'
+    'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-service-worker-source'
   ]);
   const workerWorkletSites = sites.filter(site => workerWorkletSiteKinds.has(site.kind)).map(site => ({
     file: site.file, line: site.line, kind: site.kind, expression: site.expression || null,
