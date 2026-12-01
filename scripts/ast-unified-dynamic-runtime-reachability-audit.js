@@ -1165,6 +1165,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const bindings = bindingByFile.get(file);
     const imported = new Map();
     const aliases = new Map();
+    const generatedWorkerInstanceBindings = new Set();
     visit(ast, node => {
       if (node.type === 'ImportDeclaration' && node.source.value) {
         const target = resolveModuleFile(file, node.source.value, fileSet, root, 'import');
@@ -3805,6 +3806,12 @@ const callbackRecord = (callback, api, line, expression) => {
               ? 'unresolved-shared-worker-target' : 'unresolved-worker-target'),
             [], staticPrefix(sourceNode, constants, bindings));
           const generatedBlobUrl = isGeneratedBlobUrlExpression(sourceNode);
+          if (generatedBlobUrl) {
+            const declaration = fileParents?.get(node);
+            const instanceKey = declaration?.type === 'VariableDeclarator' && declaration.id?.type === 'Identifier'
+              ? bindings.get(declaration.id) : null;
+            if (instanceKey) generatedWorkerInstanceBindings.add(instanceKey);
+          }
           const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
           if (generatedBlobUrl || generatedDataUrl) addSite(file, node,
             workerKind === 'shared-worker-constructor' ? 'generated-shared-worker-source' : 'generated-worker-source',
@@ -3831,6 +3838,22 @@ const callbackRecord = (callback, api, line, expression) => {
         const callee = node.callee;
         const memberPath = n => { const parts = []; while (n && n.type === 'MemberExpression') { parts.unshift(n.computed ? staticValue(n.property, constants, 0, bindings) : n.property.name); n = n.object; } if (n && n.type === 'Identifier') { const key = bindings.get(n); parts.unshift(key && scriptingNamespaceBindings.has(key) ? 'chrome.scripting' : n.name); } return parts.filter(Boolean).join('.'); };
         const fullPath = memberPath(callee);
+        const postMessageMethod = callee.type === 'MemberExpression' &&
+          (callee.computed ? staticValue(callee.property, constants, 0, bindings) : callee.property.name) === 'postMessage';
+        const workerReceiverKey = callee.type === 'MemberExpression' &&
+          callee.object?.type === 'Identifier' ? bindings.get(callee.object) : null;
+        if (postMessageMethod && workerReceiverKey && generatedWorkerInstanceBindings.has(workerReceiverKey)) {
+          for (const argument of node.arguments) {
+            if (argument?.type !== 'ObjectExpression') continue;
+            for (const property of argument.properties) {
+              if (property.type !== 'Property' || property.value?.type !== 'Identifier' ||
+                  !generatedBlobUrlBindings.has(bindings.get(property.value))) continue;
+              const payloadName = property.key?.name || property.key?.value || property.value.name;
+              addSite(file, property, 'generated-worker-message-payload', payloadName, null,
+                'unresolved-generated-source-payload', [], null);
+            }
+          }
+        }
         const documentWrite = ['document.write', 'document.writeln', 'window.document.write',
           'window.document.writeln', 'globalThis.document.write', 'globalThis.document.writeln'].includes(fullPath);
         if (documentWrite) {
@@ -4346,7 +4369,7 @@ const callbackRecord = (callback, api, line, expression) => {
     executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
   }
   const generatedSourceKinds = new Set([
-    'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-module-source', 'generated-importScripts-source',
+    'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-module-source', 'generated-importScripts-source', 'generated-worker-message-payload', 'generated-worker-message-payload',
     'generated-service-worker-source', 'dom-script-inline-source',
     'document-write-script-injection'
   ]);
