@@ -5636,3 +5636,63 @@ test('keeps rest-forwarded trackedLock callbacks unresolved for explicit calls a
   ).length, 2, JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('reports the complete unresolved callback-owner census grouped by source location and ownership', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function register(runtimeHandler) {',
+      '  chrome.runtime.onMessage.addListener(runtimeHandler);',
+      '}',
+      'register(callbackFromOutside);'
+    ].join('\\n')
+  });
+  const census = result.uncertaintySummary.unresolvedExternalCallbackSites;
+  assert.equal(census.total, 1, JSON.stringify(census));
+  assert.equal(census.uniqueSourceLocations, 1, JSON.stringify(census));
+  assert.equal(census.duplicateObservations, 0, JSON.stringify(census));
+  assert.equal(census.groups.length, 1, JSON.stringify(census));
+  assert.equal(census.groups[0].file, 'scripts/main.js');
+  assert.equal(census.groups[0].line, 2);
+  assert.equal(census.groups[0].registrationApi, 'chrome.runtime.onMessage.addListener');
+  assert.equal(census.groups[0].ownership, 'unresolved-callback-owner');
+  assert.equal(census.groups[0].callbackTargets.length, 0);
+  assert.equal(census.byFile['scripts/main.js'].uniqueSourceLocations, 1);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps SharedWorker, importScripts, dynamic import, DOM script insertion, and Worklet boundaries distinct', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "new SharedWorker('./plugins/shared-worker.js');",
+      "importScripts('./plugins/imported-worker.js');",
+      "import('./plugins/lazy-module.js');",
+      "const script = document.createElement('script');",
+      "script.src = './plugins/dom-injected.js';",
+      'document.head.appendChild(script);',
+      "script.textContent = 'globalThis.generatedBoundary = true;';",
+      "audioContext.audioWorklet.addModule('./plugins/audio-worklet.js');"
+    ].join('\\n')
+  });
+  const sites = result.dynamicSites.filter(site => site.file === 'scripts/main.js');
+  for (const kind of [
+    'worker-constructor', 'importScripts', 'dynamic-import',
+    'dom-script-src-injection', 'dom-script-append',
+    'dom-script-inline-source', 'worklet-module'
+  ]) {
+    assert.ok(sites.some(site => site.kind === kind), kind + ': ' + JSON.stringify(sites));
+  }
+  assert.ok(sites.some(site => site.kind === 'worker-constructor' &&
+    site.certainty === 'unresolved-worker-target'), JSON.stringify(sites));
+  assert.ok(sites.some(site => site.kind === 'worklet-module' &&
+    site.certainty === 'unresolved-worklet-module'), JSON.stringify(sites));
+  assert.equal(result.edges.some(edge =>
+    ['scripts/plugins/shared-worker.js', 'scripts/plugins/imported-worker.js',
+      'scripts/plugins/lazy-module.js', 'scripts/plugins/dom-injected.js',
+      'scripts/plugins/audio-worklet.js'].includes(edge.to)
+  ), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
