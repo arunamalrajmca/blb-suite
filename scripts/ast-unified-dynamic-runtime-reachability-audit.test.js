@@ -6425,6 +6425,10 @@ test('traces fallback Promise Map reads through bounded immutable const alias ch
       '  const previous = queueLocksAlias.get(key) || Promise.resolve();',
       '  const operation = previous.catch(() => {}).then(onQueued);',
       '  queueLocksAlias.set(key, operation);',
+      '  queueLocksAlias.set(key, operation.catch(() => {}));',
+      '  queueLocksAlias.delete(key);',
+      '  const current = queueLocksAlias.get(key) || Promise.resolve();',
+      '  current.catch(onSettled);',
       '  return operation;',
       '}',
       'function onQueued() {}',
@@ -6454,6 +6458,12 @@ test('keeps fallback Promise Map aliases uncertain after alias escape or unsuppo
       'const locks = new Map();',
       'const alias = locks;',
       'alias.clear();',
+      'function readAlias(key) { const previous = alias.get(key) || Promise.resolve(); previous.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const alias = locks;',
+      'function writeOpaque(key) { alias.set(key, customThenable); }',
       'function readAlias(key) { const previous = alias.get(key) || Promise.resolve(); previous.catch(onSettled); }'
     ],
     [
@@ -6508,4 +6518,80 @@ test('keeps cross-script initializer Promise parameters opaque when a nested hel
     item.callback === 'onReady' && item.certainty.startsWith('resolved-')), false,
     JSON.stringify(result.dynamicSites));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+
+test('traces cross-script initializer Promise identity through one exact published caller and helper parameter', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      'const ready = chrome.storage.local.get({a:true}).then(value => value);',
+      'function forwardReady(promise) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: promise }); }',
+      'forwardReady(ready);'
+    ].join('\\n')
+  });
+  const ready = result.dynamicSites.filter(item =>
+    item.file === 'extension/initializer.js' && item.callback === 'onReady');
+  assert.equal(ready.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(ready[0].certainty.startsWith('resolved-'), JSON.stringify(ready[0]));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('does not attribute cross-script initializer parameters when publication is aliased or caller is duplicated', () => {
+  const cases = [
+    {
+      initializer: [
+        '(function(global) {',
+        '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+        '  const published = { initialize };',
+        '  global.FeatureModule = published;',
+        '})(globalThis);',
+        'function onReady() {}'
+      ],
+      caller: [
+        'const ready = chrome.storage.local.get({a:true}).then(value => value);',
+        'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
+      ]
+    },
+    {
+      initializer: [
+        '(function(global) {',
+        '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+        '  global.FeatureModule = { initialize };',
+        '})(globalThis);',
+        'function onReady() {}'
+      ],
+      caller: [
+        'const ready = chrome.storage.local.get({a:true}).then(value => value);',
+        'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });',
+        'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
+      ]
+    }
+  ];
+  for (const item of cases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['initializer.js', 'content.js'] }] }),
+      'extension/initializer.js': item.initializer.join('\\n'),
+      'extension/content.js': item.caller.join('\\n')
+    });
+    assert.equal(result.dynamicSites.some(site =>
+      site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
+      site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
 });
