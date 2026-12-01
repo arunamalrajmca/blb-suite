@@ -3991,10 +3991,12 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
               const certainty = callback?.type === 'SpreadElement'
                 ? 'unresolved-spread-callback-owner' : 'reflective-apply-callback-arguments-uncertain';
               sites.push({ file: rel(root, file), line: node.loc.start.line,
+                column: node.loc.start.column, sourceOffset: node.start,
                 kind: 'external-callback-registration', expression: targetPath,
                 callback: '[Reflect.apply callback argument]', callbackTarget: null, callbackTargets: [],
                 certainty, resolved: null, affectedRoots: [] });
               uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
+                column: node.loc.start.column, sourceOffset: node.start,
                 kind: 'unresolved-external-callback-owner', certainty,
                 expression: 'Reflect.apply -> ' + targetPath, registrationApi: targetPath, affectedRoots: [] });
             }
@@ -4057,7 +4059,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
           ['Identifier', 'ArrowFunctionExpression', 'FunctionExpression', 'MemberExpression',
             'CallExpression', 'ObjectExpression'].includes(node.arguments[2]?.type)) {
         callbackRecord(node.arguments[2], 'event-property-reflect-set:' + node.arguments[1].value,
-          node.loc.start.line, memberPath(node.callee));
+          node.loc.start.line, memberPath(node.callee), node);
       }
       // Object.assign can copy statically named event handlers onto a target.
       if (node.type === 'CallExpression' &&
@@ -4072,7 +4074,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
                   'CallExpression', 'ObjectExpression'].includes(property.value?.type)) continue;
             const eventName = property.key.name || property.key.value;
             callbackRecord(property.value, 'event-property-assign:' + eventName,
-              node.loc.start.line, memberPath(node.callee));
+              node.loc.start.line, memberPath(node.callee), node);
           }
         }
       }
