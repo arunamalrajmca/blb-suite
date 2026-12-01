@@ -71,7 +71,7 @@ Keep the follow-up broad and connected in one draft PR. Add compatible audit too
 - Callback census metrics now keep unique source-expression counts distinct from exact source-location counts; exact file/line/column/source-offset coordinates are retained in grouped and per-file output.
 
 
-## Fresh callback-owner census — PR #1117 head `b6ce3fb4def5641636aa8991426e069db572a6cb`
+## Fresh callback-owner census — PR #1117 head `69239d75d5e390c10ea76fc7de025e866a7da6af`
 
 The selected repository AST audit completed successfully on this head; the unified runtime suite passed 270/270 with zero parse errors. Fresh analyzer census:
 
@@ -82,4 +82,4 @@ The selected repository AST audit completed successfully on this head; the unifi
 - The three extra observations at an already-counted source location are separate callback argument observations, not duplicate analyzer emissions: one two-callback `.then` in `tests/browser/extension-lifecycle.spec.js:1709`, and the two `operation` callback slots at the two `queue.then` callsites above.
 - No owner was promoted from matching names alone. Opaque thenables, spread arguments, and externally callable VM boundary parameters remain unresolved.
 
-The census is current for the noted audit head; after the fixture correction commit below, rerun and record the new head's output before treating these counts as final.
+The census and 270/270 unified suite were confirmed on the noted audit head after the mutable-alias fixture was corrected. The subsequent commit changes only this carry-forward documentation.
