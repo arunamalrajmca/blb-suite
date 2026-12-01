@@ -2663,6 +2663,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
     for (const key of reassignedLoaderWrapperBindings) loaderWrapperBindings.delete(key);
     const imported = new Map(), scriptElementBindings = new Set(), documentNamespaceBindings = new Set(), createElementMethodBindings = new Set(), appendChildMethodBindings = new Set(), workerConstructorBindings = new Set(), sharedWorkerConstructorBindings = new Set(), serviceWorkerContainerBindings = new Set(), workletBindings = new Set();
+    // Loader capabilities are valid only while their binding is immutable.
+    // Pre-scan writes so later uses cannot inherit a capability from an earlier
+    // initializer or from an alias that is reassigned anywhere in this scope.
+    const mutableLoaderCapabilityBindings = new Set();
+    visit(ast, (node, parent) => {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+          parent?.type === 'VariableDeclaration' && parent.kind !== 'const') {
+        const key = bindings.get(node.id);
+        if (key) mutableLoaderCapabilityBindings.add(key);
+      }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
+        const key = bindings.get(node.left);
+        if (key) mutableLoaderCapabilityBindings.add(key);
+      }
+      if ((node.type === 'UpdateExpression' || node.type === 'UnaryExpression' && node.operator === 'delete') &&
+          node.argument?.type === 'Identifier') {
+        const key = bindings.get(node.argument);
+        if (key) mutableLoaderCapabilityBindings.add(key);
+      }
+    });
     const parents = new Map(), aliases = new Map(), computedValueBindings = new Map();
     const generatedWorkerInstanceBindings = new Set();
     const calledBindings = new Set(), constructedBindings = new Set(), callbackBindings = new Set();
@@ -4237,9 +4257,13 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
           if (source && createElementMethodBindings.has(source)) createElementMethodBindings.add(target);
           if (source && appendChildMethodBindings.has(source)) appendChildMethodBindings.add(target);
           if (source && workerConstructorBindings.has(source)) workerConstructorBindings.add(target);
+          if (source && mutableLoaderCapabilityBindings.has(source)) mutableLoaderCapabilityBindings.add(target);
           if (source && sharedWorkerConstructorBindings.has(source)) sharedWorkerConstructorBindings.add(target);
+          if (source && mutableLoaderCapabilityBindings.has(source)) mutableLoaderCapabilityBindings.add(target);
           if (source && serviceWorkerContainerBindings.has(source)) serviceWorkerContainerBindings.add(target);
+          if (source && mutableLoaderCapabilityBindings.has(source)) mutableLoaderCapabilityBindings.add(target);
           if (source && workletBindings.has(source)) workletBindings.add(target);
+          if (source && mutableLoaderCapabilityBindings.has(source)) mutableLoaderCapabilityBindings.add(target);
           if (source && scriptElementBindings.has(source)) scriptElementBindings.add(target);
         }
         if (target && node.init.type === 'MemberExpression') {
@@ -4384,13 +4408,16 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
         const globalMemberWorker = constructorRoot?.type === 'Identifier' &&
           ['window', 'globalThis', 'self'].includes(constructorRoot.name) && !bindings.get(constructorRoot) &&
           /^(?:window|globalThis|self)\.(?:Worker|SharedWorker)$/.test(constructorPath);
+        const workerCapabilityBinding = constructorBinding &&
+          (workerConstructorBindings.has(constructorBinding) || sharedWorkerConstructorBindings.has(constructorBinding));
+        const workerCapabilityMutable = Boolean(workerCapabilityBinding &&
+          mutableLoaderCapabilityBindings.has(constructorBinding));
         const isWorker = (['Worker', 'SharedWorker'].includes(constructorName) && !bindings.get(node.callee)) ||
-          globalMemberWorker || (constructorBinding && (workerConstructorBindings.has(constructorBinding) ||
-            sharedWorkerConstructorBindings.has(constructorBinding)));
+          globalMemberWorker || (workerCapabilityBinding && !workerCapabilityMutable) || workerCapabilityMutable;
         if (isWorker) {
           const sourceNode = node.arguments[0];
           const spec = staticLoaderSpecifier(sourceNode, constants, bindings);
-          const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
+          const target = !workerCapabilityMutable && typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
           const workerKind = constructorName === 'SharedWorker' ||
             (globalMemberWorker && constructorPath.endsWith('.SharedWorker')) ||
             (constructorBinding && sharedWorkerConstructorBindings.has(constructorBinding))
@@ -4508,19 +4535,29 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
         const serviceWorkerGlobalRoot = serviceWorkerRoot?.type === 'Identifier' &&
           ['navigator', 'window', 'globalThis', 'self'].includes(serviceWorkerRoot.name) &&
           !bindings.get(serviceWorkerRoot);
-        const serviceWorkerAlias = callee.type === 'MemberExpression' &&
-          callee.object.type === 'Identifier' && serviceWorkerContainerBindings.has(bindings.get(callee.object));
-        const serviceWorkerRegister = method === 'register' && (serviceWorkerAlias ||
+        const serviceWorkerAliasBinding = callee.type === 'MemberExpression' &&
+          callee.object.type === 'Identifier' ? bindings.get(callee.object) : null;
+        const serviceWorkerAliasCandidate = Boolean(serviceWorkerAliasBinding &&
+          serviceWorkerContainerBindings.has(serviceWorkerAliasBinding));
+        const serviceWorkerAliasMutable = Boolean(serviceWorkerAliasCandidate &&
+          mutableLoaderCapabilityBindings.has(serviceWorkerAliasBinding));
+        const serviceWorkerAlias = serviceWorkerAliasCandidate && !serviceWorkerAliasMutable;
+        const serviceWorkerRegister = method === 'register' && (serviceWorkerAlias || serviceWorkerAliasMutable ||
           (serviceWorkerGlobalRoot && ['navigator.serviceWorker.register', 'window.navigator.serviceWorker.register',
             'globalThis.navigator.serviceWorker.register', 'self.navigator.serviceWorker.register'].includes(fullPath)));
-        const workletAlias = callee.type === 'MemberExpression' &&
-          callee.object.type === 'Identifier' && workletBindings.has(bindings.get(callee.object));
-        const workletModule = method === 'addModule' && (workletAlias ||
+        const workletAliasBinding = callee.type === 'MemberExpression' &&
+          callee.object.type === 'Identifier' ? bindings.get(callee.object) : null;
+        const workletAliasCandidate = Boolean(workletAliasBinding && workletBindings.has(workletAliasBinding));
+        const workletAliasMutable = Boolean(workletAliasCandidate &&
+          mutableLoaderCapabilityBindings.has(workletAliasBinding));
+        const workletAlias = workletAliasCandidate && !workletAliasMutable;
+        const workletModule = method === 'addModule' && (workletAlias || workletAliasMutable ||
           /(?:^|\.)(?:audioWorklet|paintWorklet|layoutWorklet)\.addModule$/.test(fullPath));
         if (serviceWorkerRegister || workletModule) {
           const sourceNode = node.arguments[0];
           const spec = staticLoaderSpecifier(sourceNode, constants, bindings);
-          const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
+          const loaderAliasMutable = serviceWorkerAliasMutable || workletAliasMutable;
+          const target = !loaderAliasMutable && typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
           const kind = serviceWorkerRegister ? 'service-worker-register' : 'worklet-module';
           addSite(file, node, kind, spec, target,
             target ? 'resolved-local' : (serviceWorkerRegister
