@@ -83,3 +83,11 @@ The selected repository AST audit completed successfully on this head; the unifi
 - No owner was promoted from matching names alone. Opaque thenables, spread arguments, and externally callable VM boundary parameters remain unresolved.
 
 The census and 270/270 unified suite were confirmed on the noted audit head after the mutable-alias fixture was corrected. The subsequent commit changes only this carry-forward documentation.
+
+## Promise-Map alias and cross-script initializer follow-on
+
+- Extended the fallback-Promise Map candidate boundary to follow only `const` identifier aliases through bounded chains. The alias family is accepted only when every observed use remains in the local `get`/`set`/`delete` protocol; return/passing/other escape, reassignment, update, unsupported method calls (including `clear`), and spread `set` arguments invalidate inference.
+- Each alias binding is included in the candidate set only after the whole family passes the bounded-use check. This permits the `get(key) || Promise.resolve()` fallback proof through immutable aliases without treating arbitrary Map references as safe.
+- Added positive coverage for a two-hop immutable alias read/write chain and negative cases for returned, passed, and `clear()`-mutated aliases.
+- Added a cross-script initializer negative case where a nested helper parameter has multiple callers, one supplying a native Promise and another supplying an opaque thenable. The caller-to-parameter mapping must not select the native Promise from only one observed invocation.
+- This change is audit tooling/tests only. Current targeted test execution and selected AST audit workflow are pending; do not treat the authored expectations as passing evidence. Continue examining Map key/value identity and cross-script initializer publication/alias boundaries after validation.
