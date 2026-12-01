@@ -5577,7 +5577,7 @@ test('resolves explicit callback ownership through a transparent Promise-backed 
       'function onFailure() {}',
       'trackedLock.then(onReady);',
       'trackedLock.catch(onFailure);'
-    ].join('\\n')
+    ].join('\n')
   });
   const registrations = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' &&
@@ -5611,7 +5611,7 @@ test('keeps rest-forwarded trackedLock callbacks unresolved for explicit calls a
       'trackedLock.catch(onReady);',
       'async function consumeLock() { await trackedLock; }',
       'consumeLock();'
-    ].join('\\n')
+    ].join('\n')
   });
   const forwarded = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' &&
