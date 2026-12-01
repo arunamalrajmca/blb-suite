@@ -6412,3 +6412,100 @@ test('does not preserve loader capability identity after mutable alias reassignm
     JSON.stringify(result.edges));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces fallback Promise Map reads through bounded immutable const alias chains', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'const firstLocksAlias = locks;',
+      'const queueLocksAlias = firstLocksAlias;',
+      'function enqueue(key) {',
+      '  const previous = queueLocksAlias.get(key) || Promise.resolve();',
+      '  const operation = previous.catch(() => {}).then(onQueued);',
+      '  queueLocksAlias.set(key, operation);',
+      '  return operation;',
+      '}',
+      'function onQueued() {}',
+      'function onSettled() {}',
+      'enqueue("alias-key").catch(onSettled);'
+    ].join('\\n')
+  });
+  const settled = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' && item.callback === 'onSettled');
+  assert.equal(settled.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(settled[0].certainty.startsWith('resolved-'), JSON.stringify(settled[0]));
+  assert.ok(result.dynamicSites.some(item => item.callback === 'onQueued' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps fallback Promise Map aliases uncertain after alias escape or unsupported mutation', () => {
+  const cases = [
+    [
+      'const locks = new Map();',
+      'const alias = locks;',
+      'function escapeAlias() { return alias; }',
+      'function readAlias(key) { const previous = alias.get(key) || Promise.resolve(); previous.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const alias = locks;',
+      'alias.clear();',
+      'function readAlias(key) { const previous = alias.get(key) || Promise.resolve(); previous.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const alias = locks;',
+      'function passAlias(unknown) { unknown(alias); }',
+      'function readAlias(key) { const previous = alias.get(key) || Promise.resolve(); previous.catch(onSettled); }'
+    ]
+  ];
+  for (const lines of cases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+    });
+    assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+      item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      JSON.stringify({ lines, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.dynamicSites.some(item => item.callback === 'onSettled' &&
+      item.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
+
+
+test('keeps cross-script initializer Promise parameters opaque when a nested helper has multiple callers', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      'function forwardReady(promise) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: promise }); }',
+      'function initializeFromA() { forwardReady(chrome.storage.local.get({a:true}).then(value => value)); }',
+      'function initializeFromB() { forwardReady(customThenable); }',
+      'initializeFromA();',
+      'initializeFromB();'
+    ].join('\\n')
+  });
+  assert.ok(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+    item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.equal(result.dynamicSites.some(item => item.file === 'extension/initializer.js' &&
+    item.callback === 'onReady' && item.certainty.startsWith('resolved-')), false,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
