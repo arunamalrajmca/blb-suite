@@ -746,7 +746,7 @@ test('resolves Worker and SharedWorker entrypoints, including constructor aliase
   });
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/worker.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/module-worker.js'));
-  assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/shared-worker.js'));
+  assert.ok(edge(result, 'shared-worker-constructor', 'scripts/main.js', 'scripts/shared-worker.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/window-worker.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/global-worker.js'));
   assert.ok(edge(result, 'importScripts', 'scripts/module-worker.js', 'scripts/worker-dependency.js'));
@@ -1051,13 +1051,17 @@ test('keeps message-derived nested Worker and SharedWorker targets unresolved', 
     'scripts/plugins/nested-worker.js': 'self.nested = true;'
   });
   const nestedSites = result.dynamicSites.filter(item =>
-    item.file === 'scripts/message-router.js' && item.kind === 'worker-constructor'
+    item.file === 'scripts/message-router.js' &&
+    ['worker-constructor', 'shared-worker-constructor'].includes(item.kind)
   );
-  assert.equal(nestedSites.length, 2, JSON.stringify(result.dynamicSites));
-  for (const site of nestedSites) {
-    assert.equal(site.resolved, null);
-    assert.match(site.certainty, /unresolved/);
-  }
+  const dedicated = nestedSites.filter(item => item.kind === 'worker-constructor');
+  const shared = nestedSites.filter(item => item.kind === 'shared-worker-constructor');
+  assert.equal(dedicated.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(shared.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(dedicated.every(site => site.resolved === null &&
+    site.certainty === 'unresolved-worker-target'), JSON.stringify(dedicated));
+  assert.ok(shared.every(site => site.resolved === null &&
+    site.certainty === 'unresolved-shared-worker-target'), JSON.stringify(shared));
   assert.equal(edge(result, 'worker-constructor', 'scripts/message-router.js', 'scripts/plugins/nested-worker.js'), false);
   assert.ok(result.uncertainFiles.some(item =>
     item.file === 'scripts/plugins/nested-worker.js' && item.affectedRoots.includes('scripts/main.js')
@@ -4926,14 +4930,14 @@ test('keeps SharedWorker data-URL and Blob-generated sources unresolved across a
       'new SharedWorker(mutableSharedSource);'
     ].join(' ')
   });
-  const sites = result.dynamicSites.filter(item => item.kind === 'worker-constructor');
+  const sites = result.dynamicSites.filter(item => item.kind === 'shared-worker-constructor');
   assert.equal(sites.length, 4, JSON.stringify(result.dynamicSites));
-  assert.ok(sites.every(item => item.certainty === 'unresolved-worker-target'), JSON.stringify(sites));
+  assert.ok(sites.every(item => item.certainty === 'unresolved-shared-worker-target'), JSON.stringify(sites));
   assert.equal(result.edges.some(item =>
-    item.kind === 'worker-constructor' && item.from === 'scripts/main.js'
+    item.kind === 'shared-worker-constructor' && item.from === 'scripts/main.js'
   ), false);
   assert.ok(result.uncertainty.some(item =>
-    item.kind === 'generated-worker-source' && item.affectedRoots.includes('scripts/main.js')
+    item.kind === 'generated-shared-worker-source' && item.affectedRoots.includes('scripts/main.js')
   ), JSON.stringify(result.uncertainty));
 });
 
@@ -5007,12 +5011,15 @@ test('keeps structured-clone and MessagePort payloads unresolved across nested l
     'scripts/plugins/port-worker.js': 'self.portWorker = true;'
   });
   const nestedLoaders = result.dynamicSites.filter(item =>
-    item.file === 'scripts/message-router.js' && item.kind === 'worker-constructor'
+    item.file === 'scripts/message-router.js' &&
+    ['worker-constructor', 'shared-worker-constructor'].includes(item.kind)
   );
-  assert.equal(nestedLoaders.length, 3, JSON.stringify(result.dynamicSites));
-  assert.ok(nestedLoaders.every(item =>
-    item.certainty === 'unresolved-worker-target' && item.resolved === null
-  ), JSON.stringify(nestedLoaders));
+  assert.equal(nestedLoaders.filter(item => item.kind === 'worker-constructor').length, 2,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(nestedLoaders.filter(item => item.kind === 'shared-worker-constructor').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.ok(nestedLoaders.every(item => item.certainty.startsWith('unresolved-') && item.resolved === null),
+    JSON.stringify(nestedLoaders));
   for (const fixture of ['scripts/plugins/object-worker.js', 'scripts/plugins/port-worker.js']) {
     assert.equal(result.edges.some(item =>
       item.kind === 'worker-constructor' && item.to === fixture
@@ -5046,9 +5053,11 @@ test('keeps aliased, destructured, and optional-chain message payloads unresolve
   });
   const nestedSites = result.dynamicSites.filter(item =>
     item.file === 'scripts/message-alias-router.js' &&
-    ['worker-constructor', 'worklet-module'].includes(item.kind)
+    ['worker-constructor', 'shared-worker-constructor', 'worklet-module'].includes(item.kind)
   );
-  assert.equal(nestedSites.filter(item => item.kind === 'worker-constructor').length, 2,
+  assert.equal(nestedSites.filter(item => item.kind === 'worker-constructor').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(nestedSites.filter(item => item.kind === 'shared-worker-constructor').length, 1,
     JSON.stringify(result.dynamicSites));
   assert.equal(nestedSites.filter(item => item.kind === 'worklet-module').length, 1,
     JSON.stringify(result.dynamicSites));
@@ -5169,9 +5178,11 @@ test('keeps opaque message helpers and MessagePort listener payloads unresolved'
   });
   const nested = result.dynamicSites.filter(item =>
     item.file === 'scripts/message-port-router.js' &&
-    ['worker-constructor', 'worklet-module'].includes(item.kind)
+    ['worker-constructor', 'shared-worker-constructor', 'worklet-module'].includes(item.kind)
   );
-  assert.equal(nested.filter(item => item.kind === 'worker-constructor').length, 3,
+  assert.equal(nested.filter(item => item.kind === 'worker-constructor').length, 2,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(nested.filter(item => item.kind === 'shared-worker-constructor').length, 1,
     JSON.stringify(result.dynamicSites));
   assert.equal(nested.filter(item => item.kind === 'worklet-module').length, 1,
     JSON.stringify(result.dynamicSites));
