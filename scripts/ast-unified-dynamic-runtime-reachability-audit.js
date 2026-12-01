@@ -2973,6 +2973,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const nativeMapIntrinsicsSafe = !mutatedNativeMapIntrinsicFiles.has(file) &&
       (!contentScriptFilesForMapIntrinsics.has(file) || !contentScriptMapIntrinsicsMutated);
     const promiseQueueFallbackMapCandidates = new Set();
+    const promiseQueueFallbackMapFamilies = [];
     const promiseQueueMapParents = parentByFile.get(file);
     visit(ast, node => {
       if (!nativeMapIntrinsicsSafe || node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
@@ -3032,7 +3033,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             (method === 'set' && (call.arguments.length !== 2 ||
               call.arguments.some(argument => argument?.type === 'SpreadElement')))) safeShape = false;
       });
-      if (safeShape) for (const aliasKey of mapAliasKeys) promiseQueueFallbackMapCandidates.add(aliasKey);
+      if (safeShape) {
+        for (const aliasKey of mapAliasKeys) promiseQueueFallbackMapCandidates.add(aliasKey);
+        promiseQueueFallbackMapFamilies.push({ keys: new Set(mapAliasKeys), initializer: node.init });
+      }
     });
     const nativePromiseBindings = new Set();
     for (const key of crossScriptInitializerPromiseParameters.get(file) || []) nativePromiseBindings.add(key);
@@ -3218,6 +3222,25 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (expression.type === 'Identifier') return nativePromiseBindings.has(bindings.get(expression));
       return false;
     };
+    // The alias candidate pass above is structural and runs before this
+    // classifier exists. Validate every initial and replacement value now,
+    // with the complete alias family available for fallback-chain analysis.
+    for (const family of promiseQueueFallbackMapFamilies) {
+      let valuesSafe = true;
+      const initialEntries = family.initializer.arguments[0]?.elements || [];
+      if (initialEntries.some(entry => !isNativePromiseExpression(entry.elements[1]))) valuesSafe = false;
+      visit(ast, use => {
+        if (!valuesSafe || use.type !== 'Identifier' || !family.keys.has(bindings.get(use))) return;
+        const member = promiseQueueMapParents?.get(use);
+        const call = member?.type === 'MemberExpression' && member.object === use &&
+          !member.computed && promiseQueueMapParents?.get(member)?.type === 'CallExpression' &&
+          promiseQueueMapParents.get(member).callee === member
+          ? promiseQueueMapParents.get(member) : null;
+        if (call && member.property?.name === 'set' &&
+            !isNativePromiseExpression(call.arguments[1])) valuesSafe = false;
+      });
+      if (!valuesSafe) for (const aliasKey of family.keys) promiseQueueFallbackMapCandidates.delete(aliasKey);
+    }
     const promiseWrites = new Map();
     const promiseInitializers = new Map();
     visit(ast, node => {
