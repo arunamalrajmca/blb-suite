@@ -1,0 +1,49 @@
+# Continued runtime provenance audit — 2026-12-01 (after merged PR #1116)
+
+## Starting point
+
+PR #1116 was merged to `main`. It extended the unified dynamic-runtime audit with:
+
+- Promise-queue fallback Map provenance, including safe insertion/replacement/deletion and fallback retrieval.
+- Classic-script initializer parameter provenance constrained by manifest group and execution order.
+- Immutable local `importScripts` path aliases through alias chains; message-derived paths and mutable aliases remain unresolved.
+- External-caller markers for package-public entrypoints and explicit module/global publication, while internal imported/re-exported wrappers remain eligible for complete local tracing.
+- Positive and negative regressions for these boundaries.
+
+The latest verified results recorded before merge included unified runtime 261/261, HARD-GATE, Full Browser Concurrency Equivalence, References & Double-click, and latest-main ancestry passing. Selector-skipped package validation and focused regression groups are not counted as passes.
+
+## Consolidated next audit scope
+
+Keep the follow-up broad and connected in one draft PR. Add compatible audit tooling, regressions, and carry-forward findings to the same PR rather than splitting into narrow PRs.
+
+1. **Refresh the post-merge callback-owner census.**
+   - Run the analyzer against current `main` and reconcile every unresolved observation by exact file, line, expression, registration API, and callback ownership classification.
+   - Separate duplicate callback argument observations from unique source locations.
+   - Do not reuse historical counts from #1116 without matching current report output.
+
+2. **Continue Promise queue and Map provenance.**
+   - Exercise fallback Map initialization, aliases, replacement, deletion, guarded retrieval, and escape/mutation invalidation.
+   - Follow immutable aliases only when all writes and retrievals are bounded and proven.
+   - Preserve uncertainty for unguarded possibly-undefined retrieval, opaque initial values, mutated/escaped Maps, and ambiguous ownership.
+
+3. **Continue classic-script and cross-script initializer provenance.**
+   - Trace exact manifest group and script order, initializer declaration/publication, caller-to-parameter mapping, and nested helper forwarding.
+   - Investigate additional immutable alias and parameter boundaries where actual repository sites justify them.
+   - Keep unknown/external callers for package-public entrypoints and explicit global publication; do not infer exhaustive callers from observed local calls.
+
+4. **Continue nested loader and generated-source boundaries.**
+   - Keep Worker, SharedWorker, ServiceWorker registration, Worklet, `importScripts`, dynamic `import()`, DOM script insertion, Blob/data URLs, and runtime-generated source as distinct kinds.
+   - Trace statically known immutable local script-path aliases where execution order and loader API are proven.
+   - Keep message-derived targets, opaque generated source, and unexecuted payload paths unresolved; fixture names and matching strings are not execution evidence.
+
+5. **Add paired regressions and report evidence.**
+   - Positive tests must assert exact source location and resolved target/callback identity.
+   - Negative tests cover mutation, reassignment, escaping aliases, unknown callers, opaque values, dynamic paths, and ambiguous execution order.
+   - Report inventory and uncertainty counts only from a fresh completed run, with selector-skipped stages explicitly marked skipped.
+
+## Guardrails
+
+- Audit tooling/tests/checklist only unless a separately verified production defect is found.
+- No production behavior change, version bump, release, or merge.
+- Keep the PR draft while this cumulative audit continues.
+- Do not claim dead code or unused code from candidate-only or uncertain classifications.
