@@ -4208,7 +4208,7 @@ test('invalidates Promise-Map provenance when native Promise chaining methods ar
   for (const lines of instanceCases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
     });
     assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
       site.certainty === 'unresolved-opaque-thenable-callback-owner'),
@@ -4228,7 +4228,7 @@ test('invalidates Promise-Map provenance when native Promise chaining methods ar
       'const locks = new Map();',
       'function read(key) { const previous = locks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
       'function onSettled() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.ok(crossScript.uncertainty.some(site => site.file === 'extension/queue.js' &&
     site.line === 2 && site.certainty === 'unresolved-opaque-thenable-callback-owner'),
