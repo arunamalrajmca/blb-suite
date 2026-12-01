@@ -3334,7 +3334,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return ['then', 'catch', 'finally'].includes(methodName) &&
         !nativePromiseMethod(node);
     };
-const callbackRecord = (callback, api, line, expression) => {
+const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
+      const sourceColumn = sourceNode?.loc?.start?.column ?? null;
+      const sourceOffset = Number.isInteger(sourceNode?.start) ? sourceNode.start : null;
       // Chrome's runtime message listener contract supplies sendResponse as
       // its third callback parameter. Mark only that exact API contract; a
       // similarly named parameter in an arbitrary function is not external.
@@ -3539,13 +3541,13 @@ const callbackRecord = (callback, api, line, expression) => {
       const unresolved = unresolvedCallbackOwner ||
         (!knownExternalCallback && !callbackTarget && callbackTargets.length === 0);
       sites.push({
-        file: rel(root, file), line, kind: 'external-callback-registration',
+        file: rel(root, file), line, column: sourceColumn, sourceOffset, kind: 'external-callback-registration',
         expression, registrationApi: api, callback: callbackName, callbackTarget, callbackTargets, certainty,
         resolved: callbackTarget, affectedRoots: []
       });
       if (unresolved) {
         uncertainty.push({
-          file: rel(root, file), line, kind: 'unresolved-external-callback-owner',
+          file: rel(root, file), line, column: sourceColumn, sourceOffset, kind: 'unresolved-external-callback-owner',
           certainty, expression, registrationApi: api, affectedRoots: []
         });
       }
@@ -3559,7 +3561,7 @@ const callbackRecord = (callback, api, line, expression) => {
       if (!methods) return;
       for (const [methodName, method] of methods) {
         callbackRecord(method, 'custom-element-lifecycle:' + methodName,
-          node.loc.start.line, 'customElements.define');
+          node.loc.start.line, 'customElements.define', node);
       }
     });
     visit(ast, (node, parent) => {
@@ -3948,7 +3950,7 @@ const callbackRecord = (callback, api, line, expression) => {
           // spelling. A direct alias such as queryTabs(...) must remain
           // attributable to chrome.tabs.query in the reachability inventory.
           callbackRecord(callback, pathName || method, node.loc.start.line,
-            pathName || sourceText.slice(callee.start, callee.end).slice(0, 160));
+            pathName || sourceText.slice(callee.start, callee.end).slice(0, 160), node);
         }
         const reflectApplyTargetMethod = callee.type === 'MemberExpression' &&
           callee.object?.type === 'Identifier' && callee.object.name === 'Reflect' && !bindings.get(callee.object)
@@ -3984,7 +3986,7 @@ const callbackRecord = (callback, api, line, expression) => {
             const callback = callbackArgs?.type === 'ArrayExpression'
               ? callbackArgs.elements[callbackArgs.elements.length - 1] : null;
             if (callback && callback.type !== 'SpreadElement' && isCallbackCandidate(callback)) {
-              callbackRecord(callback, targetPath, node.loc.start.line, targetPath);
+              callbackRecord(callback, targetPath, node.loc.start.line, targetPath, node);
             } else {
               const certainty = callback?.type === 'SpreadElement'
                 ? 'unresolved-spread-callback-owner' : 'reflective-apply-callback-arguments-uncertain';
@@ -4022,7 +4024,7 @@ const callbackRecord = (callback, api, line, expression) => {
         if (/^on[a-z0-9_]+$/i.test(eventName) &&
             ['Identifier', 'ArrowFunctionExpression', 'FunctionExpression', 'MemberExpression', 'CallExpression', 'ObjectExpression'].includes(node.right.type)) {
           callbackRecord(node.right, 'event-property:' + eventName, node.loc.start.line,
-            sourceText.slice(node.left.start, node.left.end).slice(0, 160));
+            sourceText.slice(node.left.start, node.left.end).slice(0, 160), node);
         }
       }
       // Property-descriptor APIs can install event handlers without a direct
@@ -4041,7 +4043,7 @@ const callbackRecord = (callback, api, line, expression) => {
             ['Identifier', 'ArrowFunctionExpression', 'FunctionExpression', 'MemberExpression',
               'CallExpression', 'ObjectExpression'].includes(valueProperty.value.type)) {
           callbackRecord(valueProperty.value, 'event-property-descriptor:' + node.arguments[1].value,
-            node.loc.start.line, memberPath(node.callee));
+            node.loc.start.line, memberPath(node.callee), node);
         }
       }
       // Reflect.set is another event-property assignment path. Only recognize
@@ -4884,16 +4886,17 @@ const callbackRecord = (callback, api, line, expression) => {
   const callbackRegistrationSites = sites.filter(site => site.kind === 'external-callback-registration');
   const callbackRegistrationByLocation = new Map();
   for (const site of callbackRegistrationSites) {
-    const key = [site.file, site.line, site.expression, site.registrationApi || ''].join('::');
+    const key = [site.file, site.line, site.column ?? '', site.sourceOffset ?? '', site.expression, site.registrationApi || ''].join('::');
     if (!callbackRegistrationByLocation.has(key)) callbackRegistrationByLocation.set(key, []);
     callbackRegistrationByLocation.get(key).push(site);
   }
   const callbackObservationGroups = new Map();
   for (const observation of unresolvedExternalCallbackOwners) {
-    const key = [observation.file, observation.line, observation.expression, observation.registrationApi || ''].join('::');
+    const key = [observation.file, observation.line, observation.column ?? '', observation.sourceOffset ?? '', observation.expression, observation.registrationApi || ''].join('::');
     const registrations = callbackRegistrationByLocation.get(key) || [];
     if (!callbackObservationGroups.has(key)) callbackObservationGroups.set(key, {
-      file: observation.file, line: observation.line, expression: observation.expression,
+      file: observation.file, line: observation.line, column: observation.column ?? null,
+      sourceOffset: observation.sourceOffset ?? null, expression: observation.expression,
       registrationApi: observation.registrationApi || null, observationCount: 0,
       certainty: observation.certainty || null, callbackNames: [], callbackTargets: [],
       ownershipCertainties: []
@@ -4936,7 +4939,7 @@ const callbackRecord = (callback, api, line, expression) => {
       ownership: group.ownership, callbackTargets: group.callbackTargets });
   }
   const uniqueCallbackSourceExpressions = new Set(callbackGroups.map(group =>
-    [group.file, group.expression, group.registrationApi || ''].join('::')));
+    [group.file, group.line, group.column ?? '', group.sourceOffset ?? '', group.expression, group.registrationApi || ''].join('::')));
   const unresolvedExternalCallbackSites = {
     total: unresolvedExternalCallbackOwners.length,
     uniqueSourceExpressions: uniqueCallbackSourceExpressions.size,
