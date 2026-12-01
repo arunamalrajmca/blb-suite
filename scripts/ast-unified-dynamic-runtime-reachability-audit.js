@@ -1771,8 +1771,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         crossScriptInitializerPromiseParameters.get(publication.file).add(targetKey);
       }
-      const sourceKey = callerBindings.get(supplied[0].value);
-      const sourceOwner = sourceKey && functionDefs.get(callerFile + '::' + sourceKey);
+      let sourceKey = callerBindings.get(supplied[0].value);
+      const seenFunctionAliases = new Set();
+      let stableFunctionAlias = Boolean(sourceKey);
+      while (sourceKey && functionAliasesByFile.get(callerFile)?.has(sourceKey) &&
+          !seenFunctionAliases.has(sourceKey)) {
+        seenFunctionAliases.add(sourceKey);
+        if ((assignedFunctionWrites.get(callerFile + '::' + sourceKey) || []).length) {
+          stableFunctionAlias = false;
+          break;
+        }
+        sourceKey = functionAliasesByFile.get(callerFile).get(sourceKey);
+      }
+      const sourceOwner = stableFunctionAlias && sourceKey && functionDefs.get(callerFile + '::' + sourceKey);
       if (sourceOwner?.node?.type === 'FunctionDeclaration' &&
           !assignedFunctionWriteNames.has(callerFile + '::' + supplied[0].value.name)) {
         if (!crossScriptInitializerFunctionOwners.has(publication.file)) {
@@ -2643,7 +2654,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
           node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
           node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
-          node.init.arguments.length !== 0) return;
+          (node.init.arguments.length > 1 ||
+          (node.init.arguments.length === 1 &&
+            (node.init.arguments[0]?.type !== 'ArrayExpression' ||
+              node.init.arguments[0].elements.some(entry =>
+                entry?.type !== 'ArrayExpression' || entry.elements.length !== 2 ||
+                entry.elements.some(value => value?.type === 'SpreadElement'))))) return;
       const key = bindings.get(node.id), declaration = promiseQueueMapParents?.get(node);
       if (!key || declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
           (assignedFunctionWrites.get(file + '::' + key) || []).length) return;
@@ -2916,7 +2932,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
           node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
           node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
-          node.init.arguments.length !== 0) return;
+          (node.init.arguments.length > 1 ||
+          (node.init.arguments.length === 1 &&
+            (node.init.arguments[0]?.type !== 'ArrayExpression' ||
+              node.init.arguments[0].elements.some(entry =>
+                entry?.type !== 'ArrayExpression' || entry.elements.length !== 2 ||
+                entry.elements.some(value => value?.type === 'SpreadElement'))))) return;
       const key = bindings.get(node.id);
       const declaration = promiseMapParents?.get(node);
       if (key && declaration?.type === 'VariableDeclaration' && declaration.kind === 'const') {
@@ -2926,6 +2947,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
     for (const [key] of promiseMapCandidates) {
       if ((assignedFunctionWrites.get(file + '::' + key) || []).length) continue;
       let safe = true;
+      const mapInitializer = promiseMapCandidates.get(key)?.init;
+      if (mapInitializer?.arguments.length === 1) {
+        const entries = mapInitializer.arguments[0]?.elements || [];
+        if (entries.some(entry => entry?.type !== 'ArrayExpression' ||
+            entry.elements.length !== 2 || entry.elements[0]?.type === 'SpreadElement' ||
+            entry.elements[1]?.type === 'SpreadElement' ||
+            !isNativePromiseExpression(entry.elements[1]))) safe = false;
+      }
       visit(ast, node => {
         if (!safe || node.type !== 'Identifier' || bindings.get(node) !== key) return;
         const parent = promiseMapParents?.get(node);

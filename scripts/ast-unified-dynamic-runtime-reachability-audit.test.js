@@ -4093,7 +4093,13 @@ test('tracks Promise-queue fallback Maps through native Promise writes, replacem
       'mutatedLocks.set = function() {};',
       'function readMutated(key) { const previous = mutatedLocks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
       'const directLocks = new Map();',
-      'function readDirect(key) { const previous = directLocks.get(key); previous.catch(onSettled); }'
+      'function readDirect(key) { const previous = directLocks.get(key); previous.catch(onSettled); }',
+      'const seededLocks = new Map([["seed", Promise.resolve()]]);',
+      'function readSeeded() { const previous = seededLocks.get("seed") || Promise.resolve(); previous.catch(onSeeded); }',
+      'function onSeeded() {}',
+      'const opaqueInitLocks = new Map([["bad", customThenable]]);',
+      'function readOpaqueInit() { const previous = opaqueInitLocks.get("bad") || Promise.resolve(); previous.catch(onInitOpaque); }',
+      'function onInitOpaque() {}'
     ].join('\n')
   });
   const registrations = result.dynamicSites.filter(item =>
@@ -4103,7 +4109,9 @@ test('tracks Promise-queue fallback Maps through native Promise writes, replacem
   assert.ok(settled[0].certainty.startsWith('resolved-'), JSON.stringify(settled[0]));
   assert.ok(result.dynamicSites.some(item => item.callback === 'onQueued' &&
     item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
-  for (const line of [16, 19, 22, 24]) {
+  assert.ok(result.dynamicSites.some(item => item.callback === 'onSeeded' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+  for (const line of [16, 19, 22, 24, 29]) {
     assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === line &&
       item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   }
@@ -4128,8 +4136,9 @@ test('traces immutable Promise parameters through a unique manifest-ordered clas
     ].join('\n'),
     'extension/content.js': [
       'const suiteSettingsReadyPromise = chrome.storage.local.get({enabled:true}).then(value => value);',
+      'const readyAlias = suiteSettingsReadyPromise;',
       'function initializeFeature(ready) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready }); }',
-      'initializeFeature(suiteSettingsReadyPromise);'
+      'initializeFeature(readyAlias);'
     ].join('\n')
   });
   const resolved = result.dynamicSites.filter(item =>
