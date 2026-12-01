@@ -3718,15 +3718,7 @@ const callbackRecord = (callback, api, line, expression) => {
           const spec = staticValue(node.right, constants, 0, bindings);
           const target = typeof spec === 'string' ? resolveInjected(spec) : null;
           addSite(file, node, 'dom-script-src-injection', spec, target, target ? 'resolved-local' : 'unresolved-dom-script-injection', [], staticPrefix(node.right, constants, bindings));
-          const generatedBlobUrl = node.right.type === 'CallExpression' &&
-            node.right.callee.type === 'MemberExpression' &&
-            node.right.callee.object.type === 'Identifier' &&
-            node.right.callee.object.name === 'URL' && !bindings.get(node.right.callee.object) &&
-            node.right.callee.property.name === 'createObjectURL' &&
-            node.right.arguments[0]?.type === 'NewExpression' &&
-            node.right.arguments[0].callee.type === 'Identifier' &&
-            node.right.arguments[0].callee.name === 'Blob' &&
-            !bindings.get(node.right.arguments[0].callee);
+          const generatedBlobUrl = isGeneratedBlobUrlExpression(node.right);
           const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
           if (generatedBlobUrl || generatedDataUrl) addSite(file, node, 'generated-script-source',
             generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
@@ -3806,15 +3798,7 @@ const callbackRecord = (callback, api, line, expression) => {
             target ? 'resolved-local' : (workerKind === 'shared-worker-constructor'
               ? 'unresolved-shared-worker-target' : 'unresolved-worker-target'),
             [], staticPrefix(sourceNode, constants, bindings));
-          const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
-            sourceNode.callee.type === 'MemberExpression' &&
-            sourceNode.callee.object.type === 'Identifier' &&
-            sourceNode.callee.object.name === 'URL' && !bindings.get(sourceNode.callee.object) &&
-            sourceNode.callee.property.name === 'createObjectURL' &&
-            sourceNode.arguments[0]?.type === 'NewExpression' &&
-            sourceNode.arguments[0].callee.type === 'Identifier' &&
-            sourceNode.arguments[0].callee.name === 'Blob' &&
-            !bindings.get(sourceNode.arguments[0].callee);
+          const generatedBlobUrl = isGeneratedBlobUrlExpression(sourceNode);
           const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
           if (generatedBlobUrl || generatedDataUrl) addSite(file, node,
             workerKind === 'shared-worker-constructor' ? 'generated-shared-worker-source' : 'generated-worker-source',
@@ -3905,15 +3889,7 @@ const callbackRecord = (callback, api, line, expression) => {
             target ? 'resolved-local' : (serviceWorkerRegister
               ? 'unresolved-service-worker-target' : 'unresolved-worklet-module'),
             [], staticPrefix(sourceNode, constants, bindings));
-          const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
-            sourceNode.callee?.type === 'MemberExpression' &&
-            sourceNode.callee.object?.type === 'Identifier' &&
-            sourceNode.callee.object.name === 'URL' && !bindings.get(sourceNode.callee.object) &&
-            sourceNode.callee.property?.name === 'createObjectURL' &&
-            sourceNode.arguments[0]?.type === 'NewExpression' &&
-            sourceNode.arguments[0].callee?.type === 'Identifier' &&
-            sourceNode.arguments[0].callee.name === 'Blob' &&
-            !bindings.get(sourceNode.arguments[0].callee);
+          const generatedBlobUrl = isGeneratedBlobUrlExpression(sourceNode);
           const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
           if (generatedBlobUrl || generatedDataUrl) {
             const generatedKind = workletModule ? 'generated-worklet-source' : 'generated-service-worker-source';
