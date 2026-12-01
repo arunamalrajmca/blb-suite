@@ -4203,6 +4203,13 @@ test('invalidates Promise-Map provenance when native Promise chaining methods ar
       'Object.defineProperty(pending, "then", { value: customThen });',
       'locks.set("key", pending);',
       'function read() { const previous = locks.get("key") || Promise.resolve(); previous.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const pending = Promise.resolve();',
+      'Object.defineProperties(pending, { then: { value: customThen } });',
+      'locks.set("key", pending);',
+      'function read() { const previous = locks.get("key") || Promise.resolve(); previous.catch(onSettled); }'
     ]
   ];
   for (const lines of instanceCases) {
@@ -4237,6 +4244,29 @@ test('invalidates Promise-Map provenance when native Promise chaining methods ar
     site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
   JSON.stringify(crossScript.dynamicSites));
   assert.equal(crossScript.parseErrors.length, 0, JSON.stringify(crossScript.parseErrors));
+
+  const reflectiveCrossScript = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'mutate-promise.js', 'queue.js'
+    ] }] }),
+    'extension/mutate-promise.js': 'Object.defineProperties(globalThis, { Promise: { value: CustomPromise } });',
+    'extension/queue.js': [
+      'const locks = new Map();',
+      'function read(key) { const previous = locks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+      'function onSettled() {}'
+    ].join('\\n')
+  });
+  assert.ok(reflectiveCrossScript.uncertainty.some(site =>
+    site.file === 'extension/queue.js' && site.line === 2 &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(reflectiveCrossScript.uncertainty));
+  assert.equal(reflectiveCrossScript.dynamicSites.some(site =>
+    site.file === 'extension/queue.js' && site.callback === 'onSettled' &&
+    site.certainty.startsWith('resolved-')), false,
+  JSON.stringify(reflectiveCrossScript.dynamicSites));
+  assert.equal(reflectiveCrossScript.parseErrors.length, 0,
+    JSON.stringify(reflectiveCrossScript.parseErrors));
 });
 
 
