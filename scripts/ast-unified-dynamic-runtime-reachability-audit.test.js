@@ -6685,7 +6685,7 @@ test('preserves Promise Map key and value identity across alias replacement and 
       'function onReplacement() {}',
       'function onReplacementRead() {}',
       'function onDeletedFallback() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   for (const callback of ['onInitial', 'onReplacement', 'onReplacementRead', 'onDeletedFallback']) {
     assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
@@ -6718,7 +6718,7 @@ test('keeps Promise Map inference uncertain when native Map methods are invoked 
   for (const lines of cases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
     });
     assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
       site.certainty === 'unresolved-opaque-thenable-callback-owner'),
@@ -6744,7 +6744,7 @@ test('traces cross-script initializer Promise identity through one nested helper
       '  global.FeatureModule = { initialize };',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const ready = Promise.resolve();',
       'function forward(input) {',
@@ -6753,7 +6753,7 @@ test('traces cross-script initializer Promise identity through one nested helper
       '}',
       'const forwardAlias = forward;',
       'forwardAlias(ready);'
-    ].join('\\n')
+    ].join('\n')
   });
   const sites = result.dynamicSites.filter(site =>
     site.file === 'extension/initializer.js' && site.callback === 'onReady');
