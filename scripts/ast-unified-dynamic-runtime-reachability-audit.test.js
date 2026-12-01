@@ -5562,3 +5562,69 @@ test('keeps ServiceWorker data, Blob, aliased, and reassigned sources distinct a
   ), false, JSON.stringify(result.edges));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('resolves explicit callback ownership through a transparent Promise-backed object wrapper only when the wrapper passes a direct callback', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const gate = Promise.resolve();',
+      'const trackedLock = {',
+      '  then(callback) { return gate.then(callback); },',
+      '  catch(callback) { return gate.catch(callback); }',
+      '};',
+      'function onReady() {}',
+      'function onFailure() {}',
+      'trackedLock.then(onReady);',
+      'trackedLock.catch(onFailure);'
+    ].join('\\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' &&
+    ['gate.then', 'gate.catch'].includes(item.expression)
+  );
+  assert.equal(registrations.length, 2, JSON.stringify(result.dynamicSites));
+  assert.ok(registrations.every(item =>
+    item.certainty === 'resolved-interprocedural-callback-argument' &&
+    item.callbackTargets.length === 1
+  ), JSON.stringify(registrations));
+  assert.match(registrations.find(item => item.expression === 'gate.then').callbackTargets[0], /::onReady@/);
+  assert.match(registrations.find(item => item.expression === 'gate.catch').callbackTargets[0], /::onFailure@/);
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'unresolved-external-callback-owner'
+  ).length, 0, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps rest-forwarded trackedLock callbacks unresolved for explicit calls and await assimilation', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const gate = Promise.resolve();',
+      'const trackedLock = {',
+      '  then: (...args) => gate.then(...args),',
+      '  catch: (...args) => gate.catch(...args)',
+      '};',
+      'function onReady() {}',
+      'trackedLock.then(onReady);',
+      'trackedLock.catch(onReady);',
+      'async function consumeLock() { await trackedLock; }',
+      'consumeLock();'
+    ].join('\\n')
+  });
+  const forwarded = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' &&
+    ['gate.then', 'gate.catch'].includes(item.expression)
+  );
+  assert.equal(forwarded.length, 2, JSON.stringify(result.dynamicSites));
+  assert.ok(forwarded.every(item =>
+    item.certainty === 'unresolved-spread-callback-owner' &&
+    item.callbackTargets.length === 0
+  ), JSON.stringify(forwarded));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    ['gate.then', 'gate.catch'].includes(item.expression)
+  ).length, 2, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
