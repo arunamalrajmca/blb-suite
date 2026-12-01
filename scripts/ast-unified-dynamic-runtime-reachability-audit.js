@@ -1667,7 +1667,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const ownerKey = moduleBindings.get(initialize[0].value);
         const owner = ownerKey && functionDefs.get(moduleFile + '::' + ownerKey);
         if (owner?.node?.type === 'FunctionDeclaration') {
-          initializerPublications.push({ file: moduleFile, moduleName, owner, order: contentScriptOrder.get(moduleFile) });
+          initializerPublications.push({ file: moduleFile, moduleName, owner, order: contentScriptOrder.get(moduleFile), assignment });
         }
       });
     });
@@ -1854,7 +1854,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const moduleName = parts[1];
       if (!moduleName) return;
       if (parts.length === 2) {
-        const initializeMember = callerParents?.get(node);
+        const parent = callerParents?.get(node);
+        const knownPublication = parent?.type === 'AssignmentExpression' && parent.left === node &&
+          initializerPublications.some(publication => publication.file === callerFile &&
+            publication.moduleName === moduleName && publication.assignment === parent);
+        if (knownPublication) return;
+        const initializeMember = parent;
         const call = initializeMember?.type === 'MemberExpression' &&
           !initializeMember.computed && initializeMember.property?.name === 'initialize'
           ? callerParents.get(initializeMember) : null;
