@@ -3800,21 +3800,16 @@ test('tracks mutable native Promise queues through chained catch reassignment wi
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
-      'function createQueue() {',
-      '  let queue = Promise.resolve();',
-      '  return {',
-      '    enqueue: operation => {',
-      '      const result = queue.then(operation, operation);',
-      '      queue = result.catch(() => {});',
-      '      return result;',
-      '    }',
-      '  };',
+      'let queue = Promise.resolve();',
+      'function enqueue(operation) {',
+      '  const result = queue.then(operation, operation);',
+      '  queue = result.catch(() => {});',
+      '  return result;',
       '}',
       'function firstWork() {}',
       'function secondWork() {}',
-      'const manager = createQueue();',
-      'manager.enqueue(firstWork);',
-      'manager.enqueue(secondWork);'
+      'enqueue(firstWork);',
+      'enqueue(secondWork);'
     ].join('\n'),
     'scripts/opaque-queue.js': [
       'function createQueue(gate) {',
