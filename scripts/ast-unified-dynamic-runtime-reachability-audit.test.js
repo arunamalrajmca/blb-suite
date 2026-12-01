@@ -3815,7 +3815,7 @@ test('tracks mutable native Promise queues through chained catch reassignment wi
       'const manager = createQueue();',
       'manager.enqueue(firstWork);',
       'manager.enqueue(secondWork);'
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/opaque-queue.js': [
       'function createQueue(gate) {',
       '  let queue = gate;',
@@ -3829,7 +3829,7 @@ test('tracks mutable native Promise queues through chained catch reassignment wi
       '}',
       'const manager = createQueue({ then(resolve) { resolve(); } });',
       'manager.enqueue(() => {});'
-    ].join('\\n')
+    ].join('\n')
   });
   const known = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' &&
