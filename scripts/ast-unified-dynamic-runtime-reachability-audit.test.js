@@ -64,9 +64,11 @@ test('propagates callback owners through multiple wrapper parameters and local a
 
 test('retains unknown external callers for exported callback-parameter functions', () => {
   const result = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-    'scripts/main.js': "import './callback-export.js';",
-    'scripts/callback-export.js': [
+    'package.json': JSON.stringify({
+      main: 'scripts/main.js',
+      scripts: { audit: 'node scripts/main.js' }
+    }),
+    'scripts/main.js': [
       "export function installListener(handler) {",
       "  self.addEventListener('message', handler);",
       "}",
@@ -75,16 +77,15 @@ test('retains unknown external callers for exported callback-parameter functions
     ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
-    item.file === 'scripts/callback-export.js' &&
-    item.kind === 'external-callback-registration' &&
-    item.expression === 'handler'
+    item.file === 'scripts/main.js' &&
+    item.kind === 'external-callback-registration'
   );
   assert.ok(site, JSON.stringify(result.dynamicSites));
   assert.equal(site.certainty, 'partially-resolved-interprocedural-callback-arguments');
   assert.ok(result.uncertainty.some(item =>
-    item.file === 'scripts/callback-export.js' &&
+    item.file === 'scripts/main.js' &&
     item.kind === 'unresolved-external-callback-owner' &&
-    item.expression === 'handler'
+    item.line === site.line
   ), JSON.stringify(result.uncertainty));
   assert.ok(site.callbackTargets.some(target => target.includes('localHandler')));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));

@@ -2039,6 +2039,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
   for (const key of reassignedListenerObjects) listenerObjectOwners.delete(key);
 
+  const packagePublicEntrypointFiles = new Set();
+  try {
+    const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const packagePath = path.join(root, 'package.json');
+    const collectPackageEntrypoints = value => {
+      if (typeof value === 'string') {
+        if (value.startsWith('./') || !path.isAbsolute(value)) {
+          const target = resolveFile(packagePath, value, fileSet);
+          if (target) packagePublicEntrypointFiles.add(target);
+        }
+      } else if (Array.isArray(value)) {
+        for (const item of value) collectPackageEntrypoints(item);
+      } else if (value && typeof value === 'object') {
+        for (const item of Object.values(value)) collectPackageEntrypoints(item);
+      }
+    };
+    for (const field of ['main', 'module', 'browser', 'exports']) {
+      collectPackageEntrypoints(packageJson[field]);
+    }
+  } catch {}
   const callbackParameterOwners = new Map();
   const callbackParameterFlows = new Map();
   const parameterSlots = new Set();
@@ -2072,16 +2092,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, node => {
       if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
         const parent = parents?.get(node);
-        if (parent?.type === 'ExportNamedDeclaration' || parent?.type === 'ExportDefaultDeclaration') {
+        if (packagePublicEntrypointFiles.has(file) &&
+            (parent?.type === 'ExportNamedDeclaration' || parent?.type === 'ExportDefaultDeclaration')) {
           markUnknownCallbackCallers(file, node);
         }
       }
       if (node.type === 'AssignmentExpression') {
         const right = node.right;
         const leftPath = staticMemberPath(node.left, constantsByFile.get(file), bindingByFile.get(file)) || '';
-        const exportedTarget = leftPath === 'module.exports' || leftPath.startsWith('module.exports.') ||
-          leftPath === 'exports' || leftPath.startsWith('exports.') ||
-          ['globalThis', 'window', 'self'].some(root => leftPath.startsWith(root + '.'));
+        const publishedGlobally = ['globalThis', 'window', 'self'].some(root => leftPath.startsWith(root + '.'));
+        const publishedAsPackage = packagePublicEntrypointFiles.has(file) &&
+          (leftPath === 'module.exports' || leftPath.startsWith('module.exports.') ||
+            leftPath === 'exports' || leftPath.startsWith('exports.'));
+        const exportedTarget = publishedGlobally || publishedAsPackage;
         if (!exportedTarget) return;
         if (['FunctionExpression', 'ArrowFunctionExpression'].includes(right.type)) {
           markUnknownCallbackCallers(file, right);
