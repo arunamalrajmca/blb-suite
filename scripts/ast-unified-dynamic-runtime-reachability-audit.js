@@ -4369,7 +4369,7 @@ const callbackRecord = (callback, api, line, expression) => {
     executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
   }
   const generatedSourceKinds = new Set([
-    'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-module-source', 'generated-importScripts-source', 'generated-worker-message-payload', 'generated-worker-message-payload',
+    'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-module-source', 'generated-importScripts-source',
     'generated-service-worker-source', 'dom-script-inline-source',
     'document-write-script-injection'
   ]);
@@ -4379,7 +4379,7 @@ const callbackRecord = (callback, api, line, expression) => {
   }));
   const workerWorkletSiteKinds = new Set([
     'worker-constructor', 'shared-worker-constructor', 'service-worker-register', 'worklet-module', 'importScripts',
-    'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-service-worker-source', 'generated-module-source', 'generated-importScripts-source'
+    'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-service-worker-source', 'generated-module-source', 'generated-importScripts-source', 'generated-worker-message-payload'
   ]);
   const workerWorkletSites = sites.filter(site => workerWorkletSiteKinds.has(site.kind)).map(site => ({
     file: site.file, line: site.line, kind: site.kind, expression: site.expression || null,
