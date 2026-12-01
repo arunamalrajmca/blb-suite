@@ -820,8 +820,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
           for (const property of firstParam.properties || []) {
             if (property.type !== 'Property' || property.computed || property.key?.type !== 'Identifier' ||
                 property.value?.type !== 'Identifier') continue;
-            const suppliedProperty = supplied.properties.find(item =>
-              item.type === 'Property' && !item.computed && item.key?.name === property.key.name);
+            // A direct property literal is authoritative only when the
+            // supplied object has no spread and exactly one matching data
+            // property. Duplicate keys use last-write-wins semantics; spreads
+            // may overwrite an earlier literal from an opaque object.
+            const hasSpread = supplied.properties.some(item => item.type === 'SpreadElement');
+            const matchingProperties = supplied.properties.filter(item =>
+              item.type === 'Property' && item.kind === 'init' && !item.computed &&
+              !item.method && item.key?.name === property.key.name);
+            const suppliedProperty = !hasSpread && matchingProperties.length === 1
+              ? matchingProperties[0] : null;
             const value = suppliedProperty && (
               staticValue(suppliedProperty.value, constants, 0, bindings) ??
               (suppliedProperty.value.type === 'Identifier'
@@ -854,6 +862,111 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const nestedObservations = callsByFunction.get(func) || [];
           nestedObservations.push(values);
           callsByFunction.set(func, nestedObservations);
+        });
+        // Follow one uniquely called local helper from the evaluate callback.
+        // This is deliberately limited to primitive parameters used only as
+        // direct executeScript args; object aliases, helper escapes, multiple
+        // callsites, and mutations stay opaque.
+        const helperCallCounts = new Map(), helperCallCountsByName = new Map();
+        visit(ast, candidate => {
+          if (candidate.type !== 'CallExpression' || candidate.callee?.type !== 'Identifier') return;
+          const key = bindings.get(candidate.callee);
+          if (key) helperCallCounts.set(key, (helperCallCounts.get(key) || 0) + 1);
+          const name = candidate.callee.name;
+          helperCallCountsByName.set(name, (helperCallCountsByName.get(name) || 0) + 1);
+        });
+        visit(callback.body, helperCall => {
+          if (helperCall.type !== 'CallExpression' || helperCall.callee?.type !== 'Identifier') return;
+          const helperKey = bindings.get(helperCall.callee);
+          const helperName = helperCall.callee.name;
+          // eslint-scope normally gives declaration and call identifiers the
+          // same key. Retain a name-based fallback only when the name has one
+          // callsite and exactly one matching local declaration; this handles
+          // scope-manager gaps without widening to shadowed or overloaded names.
+          if (helperCallCountsByName.get(helperName) !== 1 &&
+              (!helperKey || helperCallCounts.get(helperKey) !== 1)) return;
+          let helperDefinition = null;
+          let matchingDefinitions = 0;
+          visit(ast, candidate => {
+            if (candidate.type !== 'FunctionDeclaration' || !candidate.id ||
+                candidate.id.name !== helperName) return;
+            const candidateKey = bindings.get(candidate.id);
+            if (helperKey && candidateKey && candidateKey !== helperKey) return;
+            matchingDefinitions++;
+            helperDefinition = candidate;
+          });
+          if (matchingDefinitions !== 1 || !helperDefinition ||
+              helperDefinition.params.some(param => param.type !== 'Identifier')) return;
+          const helperConstants = new Map(wrapperConstants);
+          const helperParameterKeys = new Set();
+          for (let index = 0; index < helperDefinition.params.length; index++) {
+            const parameter = helperDefinition.params[index];
+            const key = bindings.get(parameter);
+            const value = staticValue(helperCall.arguments[index], wrapperConstants, 0, bindings);
+            if (!key || !(['string', 'number', 'boolean'].includes(typeof value) ||
+                (Array.isArray(value) && value.length && value.every(item =>
+                  ['string', 'number', 'boolean'].includes(typeof item))))) return;
+            helperConstants.set(key, value);
+            helperParameterKeys.add(key);
+          }
+          const helperParents = new WeakMap();
+          visit(helperDefinition.body, (child, parent) => { if (parent) helperParents.set(child, parent); });
+          let unsafeParameterUse = false;
+          visit(helperDefinition.body, (child, parent) => {
+            if (child.type !== 'Identifier' || !helperParameterKeys.has(bindings.get(child))) return;
+            const argsArray = parent;
+            const argsProperty = helperParents.get(argsArray);
+            const options = helperParents.get(argsProperty);
+            const executeCall = helperParents.get(options);
+            const directExecuteArgs = argsArray?.type === 'ArrayExpression' &&
+              argsProperty?.type === 'Property' && !argsProperty.computed &&
+              argsProperty.key?.name === 'args' && argsProperty.value === argsArray &&
+              options?.type === 'ObjectExpression' && executeCall?.type === 'CallExpression' &&
+              executeCall.callee?.type === 'MemberExpression' &&
+              executeCall.callee.property?.name === 'executeScript' &&
+              executeCall.callee.object?.type === 'MemberExpression' &&
+              executeCall.callee.object.property?.name === 'scripting' &&
+              executeCall.callee.object.object?.type === 'Identifier' &&
+              executeCall.callee.object.object.name === 'chrome' &&
+              !bindings.get(executeCall.callee.object.object);
+            if (!directExecuteArgs) unsafeParameterUse = true;
+          });
+          if (unsafeParameterUse) return;
+          visit(helperDefinition.body, nested => {
+            if (nested.type !== 'CallExpression' || nested.callee?.type !== 'MemberExpression' ||
+                nested.callee.computed || nested.callee.property?.name !== 'executeScript' ||
+                nested.callee.object?.type !== 'MemberExpression' ||
+                nested.callee.object.property?.name !== 'scripting' ||
+                nested.callee.object.object?.type !== 'Identifier' ||
+                nested.callee.object.object.name !== 'chrome' || bindings.get(nested.callee.object.object)) return;
+            const options = nested.arguments[0];
+            if (options?.type !== 'ObjectExpression') return;
+            const func = options.properties.find(item => item.type === 'Property' && !item.computed && item.key?.name === 'func')?.value;
+            const argArray = options.properties.find(item => item.type === 'Property' && !item.computed && item.key?.name === 'args')?.value;
+            if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(func?.type) || argArray?.type !== 'ArrayExpression') return;
+            const values = argArray.elements.flatMap(argument => {
+              const value = staticValue(argument, helperConstants, 0, bindings);
+              // A helper parameter's array here is the bounded set of values
+              // proven at its unique callsite, not an array payload being
+              // forwarded to executeScript. Keep literal/other array payloads
+              // intact; unwrap only the helper parameter's finite value set.
+              return argument.type === 'Identifier' &&
+                helperParameterKeys.has(bindings.get(argument)) && Array.isArray(value)
+                ? value : [value];
+            });
+            const finitePrimitive = value => ['string', 'number', 'boolean'].includes(typeof value);
+            if (values.some(value => !(
+              finitePrimitive(value) ||
+              (Array.isArray(value) && value.length > 0 && value.every(finitePrimitive))
+            ))) return;
+            wrappedExecuteScriptCalls.add(nested);
+            // The generic executeScript scan may already have recorded this
+            // inline callback with unresolved helper parameters. The unique
+            // helper transfer is the stronger, bounded callsite evidence, so
+            // replace that provisional observation rather than combining it
+            // with a false unresolved duplicate.
+            callsByFunction.set(func, [values]);
+          });
         });
       } else {
         const observations = callsByFunction.get(callback) || [];
@@ -2255,7 +2368,108 @@ function analyze(root = path.resolve(__dirname, '..')) {
         else boundCallbackOwners.delete(targetKey);
       } else boundCallbackOwners.delete(targetKey);
     });
-    const callbackRecord = (callback, api, line, expression) => {
+    // Track only locally proven native Promise values. Seeds must be direct,
+    // unshadowed Promise factories; aliases and reassigned chains are admitted
+    // only while every observed write preserves native Promise identity.
+    const nativePromiseBindings = new Set();
+    const isNativePromiseFactory = expression => {
+      if (expression?.type === 'NewExpression' && expression.callee.type === 'Identifier' &&
+          expression.callee.name === 'Promise' && !bindings.get(expression.callee)) return true;
+      if (expression?.type !== 'CallExpression' || expression.callee.type !== 'MemberExpression') return false;
+      const callee = expression.callee;
+      const methodName = callee.computed
+        ? staticValue(callee.property, constants, 0, bindings) : callee.property.name;
+      return callee.object.type === 'Identifier' && callee.object.name === 'Promise' &&
+        !bindings.get(callee.object) &&
+        ['resolve', 'reject', 'all', 'allSettled', 'race', 'any'].includes(methodName);
+    };
+    const isNativePromiseExpression = (expression, depth = 0) => {
+      if (!expression || depth > 8) return false;
+      if (isNativePromiseFactory(expression)) return true;
+      if (expression.type === 'CallExpression' && expression.callee.type === 'MemberExpression') {
+        const methodName = expression.callee.computed
+          ? staticValue(expression.callee.property, constants, 0, bindings) : expression.callee.property.name;
+        if (['then', 'catch', 'finally'].includes(methodName)) {
+          return isNativePromiseExpression(expression.callee.object, depth + 1);
+        }
+      }
+      if (expression.type === 'Identifier') return nativePromiseBindings.has(bindings.get(expression));
+      return false;
+    };
+    const promiseWrites = new Map();
+    const promiseInitializers = new Map();
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+        const key = bindings.get(node.id);
+        if (!key) return;
+        if (!promiseInitializers.has(key)) promiseInitializers.set(key, []);
+        if (node.init) promiseInitializers.get(key).push(node.init);
+        if (node.init && isNativePromiseFactory(node.init)) nativePromiseBindings.add(key);
+      }
+      if (node.type === 'AssignmentExpression' && node.operator === '=' &&
+          node.left.type === 'Identifier') {
+        const key = bindings.get(node.left);
+        if (!key) return;
+        if (!promiseWrites.has(key)) promiseWrites.set(key, []);
+        promiseWrites.get(key).push(node.right);
+        if (isNativePromiseFactory(node.right)) nativePromiseBindings.add(key);
+      }
+    });
+    let promiseBindingsChanged = true;
+    for (let pass = 0; pass < 8 && promiseBindingsChanged; pass++) {
+      promiseBindingsChanged = false;
+      visit(ast, node => {
+        if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
+          const key = bindings.get(node.id);
+          if (key && isNativePromiseExpression(node.init) && !nativePromiseBindings.has(key)) {
+            nativePromiseBindings.add(key);
+            promiseBindingsChanged = true;
+          }
+        }
+        if (node.type === 'AssignmentExpression' && node.operator === '=' &&
+            node.left.type === 'Identifier' && isNativePromiseExpression(node.right)) {
+          const key = bindings.get(node.left);
+          if (key && !nativePromiseBindings.has(key)) {
+            nativePromiseBindings.add(key);
+            promiseBindingsChanged = true;
+          }
+        }
+      });
+    }
+    // Any observed non-Promise write invalidates that binding. Then remove
+    // aliases/chains whose provenance depended on an invalidated binding.
+    let invalidationChanged = true;
+    for (let pass = 0; pass < 8 && invalidationChanged; pass++) {
+      invalidationChanged = false;
+      for (const [key, writes] of promiseWrites) {
+        if (nativePromiseBindings.has(key) && writes.some(value => !isNativePromiseExpression(value))) {
+          nativePromiseBindings.delete(key);
+          invalidationChanged = true;
+        }
+      }
+      for (const [key, initializers] of promiseInitializers) {
+        if (!nativePromiseBindings.has(key)) continue;
+        if (initializers.some(value => !isNativePromiseExpression(value))) {
+          nativePromiseBindings.delete(key);
+          invalidationChanged = true;
+        }
+      }
+    }
+    const nativePromiseMethod = node => {
+      if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
+      const methodName = node.callee.computed
+        ? staticValue(node.callee.property, constants, 0, bindings) : node.callee.property.name;
+      return ['then', 'catch', 'finally'].includes(methodName) &&
+        isNativePromiseExpression(node.callee.object);
+    };
+    const opaqueThenableMethod = node => {
+      if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
+      const methodName = node.callee.computed
+        ? staticValue(node.callee.property, constants, 0, bindings) : node.callee.property.name;
+      return ['then', 'catch', 'finally'].includes(methodName) &&
+        !isNativePromiseExpression(node.callee.object);
+    };
+const callbackRecord = (callback, api, line, expression) => {
       // Chrome's runtime message listener contract supplies sendResponse as
       // its third callback parameter. Mark only that exact API contract; a
       // similarly named parameter in an arbitrary function is not external.
@@ -2726,7 +2940,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             definition.file === file && definition.node.id?.name === callee.name);
         const callbackApis = new Set([
           'addListener', 'addEventListener', 'on', 'once', 'subscribe',
-          'then', 'catch', 'finally', 'setTimeout', 'setInterval',
+          'setTimeout', 'setInterval',
           'useEffect', 'useLayoutEffect', 'useMemo', 'useCallback'
         ]);
         const vueLifecycleHooks = new Set([
@@ -2832,8 +3046,23 @@ function analyze(root = path.resolve(__dirname, '..')) {
         else if (['on', 'once', 'addListener'].includes(method)) {
           const candidates = node.arguments.map((argument, index) => isCallbackCandidate(argument) ? index : -1).filter(index => index >= 0);
           if (candidates.length) callbackIndices = [candidates[candidates.length - 1]];
-        } else if (method === 'then') {
+        } else if (nativePromiseMethod(node)) {
           callbackIndices = node.arguments.map((argument, index) => isCallbackCandidate(argument) ? index : -1).filter(index => index >= 0);
+        } else if (opaqueThenableMethod(node)) {
+          // Keep custom thenables visible but never assign their callback
+          // ownership from a matching function name or forwarded native gate.
+          const callbacks = node.arguments.filter(isCallbackCandidate);
+          for (const callback of callbacks) {
+            const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
+            sites.push({ file: rel(root, file), line: node.loc.start.line,
+              kind: 'external-callback-registration', expression,
+              callback: '[opaque thenable callback]', callbackTarget: null, callbackTargets: [],
+              certainty: 'unresolved-opaque-thenable-callback-owner', resolved: null, affectedRoots: [] });
+            uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
+              kind: 'unresolved-external-callback-owner',
+              certainty: 'unresolved-opaque-thenable-callback-owner',
+              expression, registrationApi: expression, affectedRoots: [] });
+          }
         } else if (extensionCallback) callbackIndices = [node.arguments.length - 1];
         else if ((callbackApis.has(method) &&
           !['queueMicrotask', 'requestAnimationFrame', 'requestIdleCallback'].includes(method) &&
@@ -2906,7 +3135,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const hasSpreadCallbackArgument = node.arguments.some(argument => argument?.type === 'SpreadElement');
         const extensionCallbackPath = /^(?:chrome|browser)\.(?:tabs\.(?:query|get|update|create|sendMessage)|runtime\.(?:sendMessage|sendNativeMessage)|storage\.(?:local|sync|session)\.(?:get|set|remove|clear)|scripting\.executeScript|downloads\.download|windows\.(?:get|getAll|create|update))$/.test(pathName);
         const spreadCallbackContract = isObserver || isPromiseExecutor || isNativeTaskScheduler ||
-          isNativeNodeScheduler || method === 'then' || callbackApis.has(method) || extensionCallbackPath;
+          isNativeNodeScheduler || ['then', 'catch', 'finally'].includes(method) ||
+          callbackApis.has(method) || extensionCallbackPath;
         if (hasSpreadCallbackArgument && spreadCallbackContract) {
           const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
           const certainty = 'unresolved-spread-callback-owner';
