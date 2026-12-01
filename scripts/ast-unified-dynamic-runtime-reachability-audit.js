@@ -2987,11 +2987,41 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const key = bindings.get(node.id), declaration = promiseQueueMapParents?.get(node);
       if (!key || declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
           (assignedFunctionWrites.get(file + '::' + key) || []).length) return;
+      // Include immutable const aliases, but only when every alias use stays
+      // within this Map's bounded get/set/delete protocol. Returning, passing,
+      // destructuring, or mutating an alias makes the Map escape and disables
+      // fallback-Promise inference for the whole alias family.
+      const mapAliasKeys = new Set([key]);
+      let aliasesChanged = true;
+      while (aliasesChanged) {
+        aliasesChanged = false;
+        visit(ast, (aliasNode, aliasParent) => {
+          if (aliasNode.type !== 'VariableDeclarator' || aliasNode.id?.type !== 'Identifier' ||
+              aliasNode.init?.type !== 'Identifier' || aliasParent?.type !== 'VariableDeclaration' ||
+              aliasParent.kind !== 'const') return;
+          const sourceKey = bindings.get(aliasNode.init), targetKey = bindings.get(aliasNode.id);
+          if (!mapAliasKeys.has(sourceKey) || !targetKey || mapAliasKeys.has(targetKey)) return;
+          mapAliasKeys.add(targetKey);
+          aliasesChanged = true;
+        });
+      }
       let safeShape = true;
+      const aliasDeclarationNodes = new Set();
       visit(ast, use => {
-        if (!safeShape || use.type !== 'Identifier' || bindings.get(use) !== key) return;
+        if (use.type === 'VariableDeclarator' && use.id?.type === 'Identifier' &&
+            mapAliasKeys.has(bindings.get(use.id))) aliasDeclarationNodes.add(use);
+        if (use.type === 'AssignmentExpression' && use.left?.type === 'Identifier' &&
+            mapAliasKeys.has(bindings.get(use.left))) safeShape = false;
+        if (use.type === 'UpdateExpression' && use.argument?.type === 'Identifier' &&
+            mapAliasKeys.has(bindings.get(use.argument))) safeShape = false;
+      });
+      visit(ast, use => {
+        if (!safeShape || use.type !== 'Identifier' || !mapAliasKeys.has(bindings.get(use))) return;
         const parent = promiseQueueMapParents?.get(use);
         if (parent?.type === 'VariableDeclarator' && parent.id === use) return;
+        if (parent?.type === 'VariableDeclarator' && parent.init === use &&
+            parent.id?.type === 'Identifier' &&
+            mapAliasKeys.has(bindings.get(parent.id))) return;
         const member = parent?.type === 'MemberExpression' && parent.object === use && !parent.computed ? parent : null;
         const call = member && promiseQueueMapParents?.get(member)?.type === 'CallExpression' &&
           promiseQueueMapParents.get(member).callee === member ? promiseQueueMapParents.get(member) : null;
@@ -3000,7 +3030,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             (method === 'set' && (call.arguments.length !== 2 ||
               call.arguments.some(argument => argument?.type === 'SpreadElement')))) safeShape = false;
       });
-      if (safeShape) promiseQueueFallbackMapCandidates.add(key);
+      if (safeShape) for (const aliasKey of mapAliasKeys) promiseQueueFallbackMapCandidates.add(aliasKey);
     });
     const nativePromiseBindings = new Set();
     for (const key of crossScriptInitializerPromiseParameters.get(file) || []) nativePromiseBindings.add(key);
