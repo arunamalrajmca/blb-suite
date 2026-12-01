@@ -1730,6 +1730,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
     return isPromiseExpression(declaration.init);
   };
+  if (contentScriptOrder.size === 2) console.log('[xscript-debug] manifest order', [...contentScriptOrder].map(([file, order]) => [rel(root, file), order]), 'publications', initializerPublications.map(item => ({file: rel(root, item.file), moduleName: item.moduleName, order: item.order, owner: item.owner.node.id?.name})));
   const initializerCallSites = new Map();
   for (const [callerFile, callerAst] of asts) {
     if (!contentScriptOrder.has(callerFile)) continue;
@@ -1756,6 +1757,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         callSites[0].file === publication.file ||
         contentScriptOrder.get(callSites[0].file) <= publication.order) continue;
     const callerFile = callSites[0].file, call = callSites[0].call;
+    if (contentScriptOrder.size === 2) console.log('[xscript-debug] selected call', publication.moduleName, rel(root, publication.file), rel(root, callerFile), call.arguments[0].properties.map(p => ({key:p.key?.name ?? p.key?.value, value:p.value?.name, type:p.value?.type})));
     const callerBindings = bindingByFile.get(callerFile);
     const params = publication.owner.node.params || [];
     if (params.length !== 1 || params[0]?.type !== 'ObjectPattern' ||
@@ -1774,7 +1776,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (supplied.length !== 1 || supplied[0].value?.type !== 'Identifier') continue;
       const targetKey = bindingByFile.get(publication.file)?.get(targetIdentifier);
       if (!targetKey) continue;
-      if (stableNativePromiseSource(callerFile, supplied[0].value)) {
+      const stablePromiseDebug = stableNativePromiseSource(callerFile, supplied[0].value);
+      if (contentScriptOrder.size === 2) console.log('[xscript-debug] promise arg', name, supplied[0].value.name, stablePromiseDebug);
+      if (stablePromiseDebug) {
         if (!crossScriptInitializerPromiseParameters.has(publication.file)) {
           crossScriptInitializerPromiseParameters.set(publication.file, new Set());
         }
