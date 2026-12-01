@@ -6660,3 +6660,107 @@ test('does not attribute cross-script initializer parameters when publication is
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('preserves Promise Map key and value identity across alias replacement and deletion', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'const locksAlias = locks;',
+      'const queueKey = { id: "queue" };',
+      'const queueKeyAlias = queueKey;',
+      'const initialPromise = Promise.resolve();',
+      'const initialPromiseAlias = initialPromise;',
+      'locksAlias.set(queueKeyAlias, initialPromiseAlias);',
+      'const first = locks.get(queueKey) || Promise.resolve();',
+      'first.catch(onInitial);',
+      'locks.set(queueKey, Promise.resolve().then(onReplacement));',
+      'const replaced = locksAlias.get(queueKeyAlias) || Promise.resolve();',
+      'replaced.catch(onReplacementRead);',
+      'locksAlias.delete(queueKeyAlias);',
+      'const missing = locks.get(queueKey) || Promise.resolve();',
+      'missing.catch(onDeletedFallback);',
+      'function onInitial() {}',
+      'function onReplacement() {}',
+      'function onReplacementRead() {}',
+      'function onDeletedFallback() {}'
+    ].join('\\n')
+  });
+  for ( (const callback of ['onInitial', 'onReplacement', 'onReplacementRead', 'onDeletedFallback']) {
+    assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+      site.callback === callback && site.certainty.startsWith('resolved-')),
+    callback + ': ' + JSON.stringify(result.dynamicSites));
+  }
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps Promise Map inference uncertain when native Map methods are invoked through escaped intrinsic aliases', () => {
+  const cases = [
+    [
+      'const locks = new Map();',
+      'const nativeSet = Map.prototype.set;',
+      'nativeSet.call(locks, "key", Promise.resolve());',
+      'function read(key) { const previous = locks.get(key) || Promise.resolve(); previous.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const get = locks.get;',
+      'function read(key) { const previous = get.call(locks, key) || Promise.resolve(); previous.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'Object.defineProperty(locks, "get", { value: customGet });',
+      'function read(key) { const previous = locks.get(key) || Promise.resolve(); previous.catch(onSettled); }'
+    ]
+  ];
+  for (const lines of cases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+    });
+    assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.dynamicSites.some(site => site.callback === 'onSettled' &&
+      site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
+
+
+test('traces cross-script initializer Promise identity through one nested helper and immutable forwarding aliases', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      'const ready = Promise.resolve();',
+      'function forward(input) {',
+      '  const forwarded = input;',
+      '  globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: forwarded });',
+      '}',
+      'const forwardAlias = forward;',
+      'forwardAlias(ready);'
+    ].join('\\n')
+  });
+  const sites = result.dynamicSites.filter(site =>
+    site.file === 'extension/initializer.js' && site.callback === 'onReady');
+  assert.equal(sites.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(sites[0].certainty.startsWith('resolved-'), JSON.stringify(sites[0]));
+  assert.equal(result.uncertainty.some(site => site.file === 'extension/initializer.js' &&
+    site.line === 3 && site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  false, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
