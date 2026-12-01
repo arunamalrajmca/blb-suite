@@ -1604,9 +1604,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const crossScriptInitializerPromiseParameters = new Map();
   const crossScriptInitializerFunctionOwners = new Map();
   const contentScriptOrder = new Map();
+  const contentScriptFilesForMapIntrinsics = new Set();
   try {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'extension', 'manifest.json'), 'utf8'));
     const groups = manifest.content_scripts || [];
+    for (const group of groups) {
+      for (const script of group.js || []) {
+        contentScriptFilesForMapIntrinsics.add(path.resolve(root, 'extension', script));
+      }
+    }
     // Cross-group execution ordering is not inferred. The classic-script
     // sequence is usable only when the manifest supplies one ordered group.
     if (groups.length === 1) {
@@ -1678,7 +1684,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       mutatedNativeMapIntrinsicFiles.add(candidateFile);
     }
   }
-  const contentScriptMapIntrinsicsMutated = [...contentScriptOrder.keys()]
+  const contentScriptMapIntrinsicsMutated = [...contentScriptFilesForMapIntrinsics]
     .some(file => mutatedNativeMapIntrinsicFiles.has(file));
   // The binding index can omit references to top-level classic-script
   // function declarations in some script-global cases. Recover only immutable
@@ -2866,7 +2872,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // unshadowed Promise factories; aliases and reassigned chains are admitted
     // only while every observed write preserves native Promise identity.
     const nativeMapIntrinsicsSafe = !mutatedNativeMapIntrinsicFiles.has(file) &&
-      (!contentScriptOrder.has(file) || !contentScriptMapIntrinsicsMutated);
+      (!contentScriptFilesForMapIntrinsics.has(file) || !contentScriptMapIntrinsicsMutated);
     const promiseQueueFallbackMapCandidates = new Set();
     const promiseQueueMapParents = parentByFile.get(file);
     visit(ast, node => {
