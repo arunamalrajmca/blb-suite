@@ -1831,8 +1831,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type !== 'Identifier' || !resolveGlobalRoot(node)) return;
       const parent = callerParents?.get(node);
       if (parent?.type === 'MemberExpression' && parent.object === node) return;
-      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
-          callerParents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'VariableDeclarator' &&
+          (parent.id === node || (parent.init === node &&
+            callerParents?.get(parent)?.kind === 'const'))) return;
+      if (['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(parent?.type) &&
+          (parent.params || []).includes(node)) return;
       if (parent?.type === 'CallExpression' && parent.arguments.includes(node) &&
           ['FunctionExpression', 'ArrowFunctionExpression'].includes(parent.callee?.type)) return;
       unknownGlobalInitializerAccess = true;
