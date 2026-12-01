@@ -3823,13 +3823,13 @@ const callbackRecord = (callback, api, line, expression) => {
               ? 'unresolved-shared-worker-target' : 'unresolved-worker-target'),
             [], staticPrefix(sourceNode, constants, bindings));
           const generatedBlobUrl = isGeneratedBlobUrlExpression(sourceNode);
-          if (generatedBlobUrl) {
+          const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
+          if (generatedBlobUrl || generatedDataUrl) {
             const declaration = fileParents?.get(node);
             const instanceKey = declaration?.type === 'VariableDeclarator' && declaration.id?.type === 'Identifier'
               ? bindings.get(declaration.id) : null;
             if (instanceKey) generatedWorkerInstanceBindings.add(instanceKey);
           }
-          const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
           if (generatedBlobUrl || generatedDataUrl) addSite(file, node,
             workerKind === 'shared-worker-constructor' ? 'generated-shared-worker-source' : 'generated-worker-source',
             generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
