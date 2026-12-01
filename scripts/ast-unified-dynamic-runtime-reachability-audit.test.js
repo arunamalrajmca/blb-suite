@@ -6301,7 +6301,7 @@ test('reconciles callback-owner observations by exact callsite, not just line an
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
       "self.addEventListener('message', event.data.first); self.addEventListener('message', event.data.second);"
-    ].join('\\n')
+    ].join('\n')
   });
   const summary = result.uncertaintySummary.unresolvedExternalCallbackSites;
   const locations = summary.groups.filter(group => group.file === 'scripts/main.js');
@@ -6330,7 +6330,7 @@ test('resolves proven multi-hop immutable Worker, ServiceWorker, and Worklet ali
       'const firstAudioWorkletAlias = nativeAudioWorklet;',
       'const audioWorkletAlias = firstAudioWorkletAlias;',
       "audioWorkletAlias.addModule('./processor.js');"
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/worker.js': 'self.ready = true;',
     'scripts/service-worker.js': 'self.addEventListener("fetch", () => {});',
     'scripts/processor.js': 'registerProcessor("test", class {});'
