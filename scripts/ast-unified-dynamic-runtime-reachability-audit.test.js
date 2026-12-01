@@ -6208,3 +6208,24 @@ test('keeps nested Worker code inside generated Blob source opaque until an exec
     /worker|script|module/i.test(edge.kind)), false, JSON.stringify(result.edges));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('preserves uncertainty for Promise-queue fallback Maps reached through alias chains and escaped aliases', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const seedLocks = new Map();',
+      'const firstLocks = seedLocks;',
+      'const queueLocks = firstLocks;',
+      'function readAliased(key) { const previous = queueLocks.get(key) || Promise.resolve(); previous.catch(onAliasSettled); }',
+      'function escapeQueueLocks() { return queueLocks; }',
+      'function onAliasSettled() {}',
+      'function mutateQueueLocks() { queueLocks.clear(); }'
+    ].join('\\n')
+  });
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.equal(result.dynamicSites.some(item => item.callback === 'onAliasSettled' &&
+    item.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
