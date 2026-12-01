@@ -3831,9 +3831,12 @@ test('tracks mutable native Promise queues through chained catch reassignment wi
     item.kind === 'external-callback-registration' &&
     item.expression === 'queue.then');
   assert.equal(known.length, 2, JSON.stringify(result.dynamicSites));
+  const expectedTargets = known.length === 2
+    ? known[0].callbackTargets.slice().sort() : [];
+  assert.deepEqual(expectedTargets.map(target => target.split('::').pop().split('@')[0]),
+    ['firstWork', 'secondWork']);
   assert.ok(known.every(item => item.certainty.startsWith('resolved-') &&
-    item.callbackTargets.length === 1 &&
-    /::(?:firstWork|secondWork)@/.test(item.callbackTargets[0])),
+    item.callbackTargets.slice().sort().join('|') === expectedTargets.join('|')),
     JSON.stringify(known));
   assert.ok(result.uncertainty.some(item =>
     item.file === 'scripts/opaque-queue.js' &&
