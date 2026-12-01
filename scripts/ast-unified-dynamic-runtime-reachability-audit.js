@@ -2164,7 +2164,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     });
     for (const key of reassignedLoaderWrapperBindings) loaderWrapperBindings.delete(key);
-    const imported = new Map(), scriptElementBindings = new Set(), documentNamespaceBindings = new Set(), createElementMethodBindings = new Set(), appendChildMethodBindings = new Set(), workerConstructorBindings = new Set(), serviceWorkerContainerBindings = new Set(), workletBindings = new Set();
+    const imported = new Map(), scriptElementBindings = new Set(), documentNamespaceBindings = new Set(), createElementMethodBindings = new Set(), appendChildMethodBindings = new Set(), workerConstructorBindings = new Set(), sharedWorkerConstructorBindings = new Set(), serviceWorkerContainerBindings = new Set(), workletBindings = new Set();
     const parents = new Map(), aliases = new Map(), computedValueBindings = new Map();
     const calledBindings = new Set(), constructedBindings = new Set(), callbackBindings = new Set();
     const dynamicCallableBindings = new Map(), vmNamespaceBindings = new Set(), vmMethodBindings = new Map();
@@ -3637,11 +3637,14 @@ const callbackRecord = (callback, api, line, expression) => {
         const target = bindings.get(node.id);
         if (target && node.init.type === 'Identifier') {
           const source = bindings.get(node.init);
-          if (['Worker', 'SharedWorker'].includes(node.init.name) && !bindings.get(node.init)) workerConstructorBindings.add(target);
+          if (node.init.name === 'Worker' && !bindings.get(node.init)) workerConstructorBindings.add(target);
+          if (node.init.name === 'SharedWorker' && !bindings.get(node.init)) sharedWorkerConstructorBindings.add(target);
           if (node.init.name === 'document' || (source && documentNamespaceBindings.has(source))) documentNamespaceBindings.add(target);
           if (source && createElementMethodBindings.has(source)) createElementMethodBindings.add(target);
           if (source && appendChildMethodBindings.has(source)) appendChildMethodBindings.add(target);
           if (source && workerConstructorBindings.has(source)) workerConstructorBindings.add(target);
+           if (source && sharedWorkerConstructorBindings.has(source)) sharedWorkerConstructorBindings.add(target);
+          if (source && sharedWorkerConstructorBindings.has(source)) sharedWorkerConstructorBindings.add(target);
           if (source && serviceWorkerContainerBindings.has(source)) serviceWorkerContainerBindings.add(target);
           if (source && workletBindings.has(source)) workletBindings.add(target);
           if (source && scriptElementBindings.has(source)) scriptElementBindings.add(target);
@@ -3663,8 +3666,11 @@ const callbackRecord = (callback, api, line, expression) => {
             serviceWorkerContainerBindings.add(target);
           }
           if (/(?:^|\.)(?:audioWorklet|paintWorklet|layoutWorklet)$/.test(initPath)) workletBindings.add(target);
-          if (initRootIsGlobal && /^(?:window|globalThis|self)\.(?:Worker|SharedWorker)$/.test(initPath)) {
+          if (initRootIsGlobal && /^(?:window|globalThis|self)\.Worker$/.test(initPath)) {
             workerConstructorBindings.add(target);
+          }
+          if (initRootIsGlobal && /^(?:window|globalThis|self)\.SharedWorker$/.test(initPath)) {
+            sharedWorkerConstructorBindings.add(target);
           }
         }
         if (target && node.init.type === 'CallExpression') {
@@ -3698,8 +3704,11 @@ const callbackRecord = (callback, api, line, expression) => {
             serviceWorkerContainerBindings.add(target);
           }
           if (/(?:^|\.)(?:audioWorklet|paintWorklet|layoutWorklet)$/.test(rightPath)) workletBindings.add(target);
-          if (rightRootIsGlobal && /^(?:window|globalThis|self)\.(?:Worker|SharedWorker)$/.test(rightPath)) {
+          if (rightRootIsGlobal && /^(?:window|globalThis|self)\.Worker$/.test(rightPath)) {
             workerConstructorBindings.add(target);
+          }
+          if (rightRootIsGlobal && /^(?:window|globalThis|self)\.SharedWorker$/.test(rightPath)) {
+            sharedWorkerConstructorBindings.add(target);
           }
         }
       }
@@ -3782,13 +3791,15 @@ const callbackRecord = (callback, api, line, expression) => {
           ['window', 'globalThis', 'self'].includes(constructorRoot.name) && !bindings.get(constructorRoot) &&
           /^(?:window|globalThis|self)\.(?:Worker|SharedWorker)$/.test(constructorPath);
         const isWorker = (['Worker', 'SharedWorker'].includes(constructorName) && !bindings.get(node.callee)) ||
-          globalMemberWorker || (constructorBinding && workerConstructorBindings.has(constructorBinding));
+          globalMemberWorker || (constructorBinding && (workerConstructorBindings.has(constructorBinding) ||
+            sharedWorkerConstructorBindings.has(constructorBinding)));
         if (isWorker) {
           const sourceNode = node.arguments[0];
           const spec = staticLoaderSpecifier(sourceNode, constants, bindings);
           const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
           const workerKind = constructorName === 'SharedWorker' ||
-            (globalMemberWorker && constructorPath.endsWith('.SharedWorker'))
+            (globalMemberWorker && constructorPath.endsWith('.SharedWorker')) ||
+            (constructorBinding && sharedWorkerConstructorBindings.has(constructorBinding))
             ? 'shared-worker-constructor' : 'worker-constructor';
           addSite(file, node, workerKind, spec, target,
             target ? 'resolved-local' : (workerKind === 'shared-worker-constructor'
