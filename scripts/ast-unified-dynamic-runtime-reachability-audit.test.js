@@ -4187,6 +4187,59 @@ test('tracks Promise-queue fallback Maps through native Promise writes, replacem
 });
 
 
+test('invalidates Promise-Map provenance when native Promise chaining methods are mutated', () => {
+  const instanceCases = [
+    [
+      'const locks = new Map();',
+      'const pending = Promise.resolve();',
+      'const pendingAlias = pending;',
+      'pending.catch = customCatch;',
+      'locks.set("key", pendingAlias);',
+      'function read() { const previous = locks.get("key") || Promise.resolve(); previous.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const pending = Promise.resolve();',
+      'Object.defineProperty(pending, "then", { value: customThen });',
+      'locks.set("key", pending);',
+      'function read() { const previous = locks.get("key") || Promise.resolve(); previous.catch(onSettled); }'
+    ]
+  ];
+  for (const lines of instanceCases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+    });
+    assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.dynamicSites.some(site => site.callback === 'onSettled' &&
+      site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+
+  const crossScript = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'mutate-promise.js', 'queue.js'
+    ] }] }),
+    'extension/mutate-promise.js': 'Promise.prototype.catch = function(callback) { return callback(); };',
+    'extension/queue.js': [
+      'const locks = new Map();',
+      'function read(key) { const previous = locks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+      'function onSettled() {}'
+    ].join('\\n')
+  });
+  assert.ok(crossScript.uncertainty.some(site => site.file === 'extension/queue.js' &&
+    site.line === 2 && site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(crossScript.uncertainty));
+  assert.equal(crossScript.dynamicSites.some(site => site.file === 'extension/queue.js' &&
+    site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
+  JSON.stringify(crossScript.dynamicSites));
+  assert.equal(crossScript.parseErrors.length, 0, JSON.stringify(crossScript.parseErrors));
+});
+
+
 test('keeps Promise-queue Map retrieval uncertain when another classic script mutates Map intrinsics', () => {
   const mutations = [
     'Map.prototype.get = function() { return customThenable; };',
