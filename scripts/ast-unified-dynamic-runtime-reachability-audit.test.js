@@ -6294,3 +6294,56 @@ test('retains external callback uncertainty through nested exported wrapper forw
     item.line === site.line), JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('reconciles callback-owner observations by exact callsite, not just line and API', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "self.addEventListener('message', event.data.first); self.addEventListener('message', event.data.second);"
+    ].join('\\n')
+  });
+  const summary = result.uncertaintySummary.unresolvedExternalCallbackSites;
+  const locations = summary.groups.filter(group => group.file === 'scripts/main.js');
+  assert.equal(locations.length, 2, JSON.stringify(summary.groups));
+  assert.equal(summary.uniqueSourceLocations, 2, JSON.stringify(summary));
+  assert.equal(summary.duplicateObservationsAtSameLocation, 0, JSON.stringify(summary));
+  assert.equal(new Set(locations.map(group => group.sourceOffset)).size, 2,
+    JSON.stringify(locations));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('resolves proven multi-hop immutable Worker, ServiceWorker, and Worklet aliases', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const NativeWorker = Worker;',
+      'const FirstWorkerAlias = NativeWorker;',
+      'const WorkerAlias = FirstWorkerAlias;',
+      "new WorkerAlias('./worker.js');",
+      'const nativeServiceWorker = navigator.serviceWorker;',
+      'const firstServiceWorkerAlias = nativeServiceWorker;',
+      'const serviceWorkerAlias = firstServiceWorkerAlias;',
+      "serviceWorkerAlias.register('./service-worker.js');",
+      'const nativeAudioWorklet = audioContext.audioWorklet;',
+      'const firstAudioWorkletAlias = nativeAudioWorklet;',
+      'const audioWorkletAlias = firstAudioWorkletAlias;',
+      "audioWorkletAlias.addModule('./processor.js');"
+    ].join('\\n'),
+    'scripts/worker.js': 'self.ready = true;',
+    'scripts/service-worker.js': 'self.addEventListener("fetch", () => {});',
+    'scripts/processor.js': 'registerProcessor("test", class {});'
+  });
+  assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/worker.js'),
+    JSON.stringify(result.dynamicSites));
+  assert.ok(edge(result, 'service-worker-register', 'scripts/main.js', 'scripts/service-worker.js'),
+    JSON.stringify(result.dynamicSites));
+  assert.ok(edge(result, 'worklet-module', 'scripts/main.js', 'scripts/processor.js'),
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' &&
+    ['worker-constructor', 'service-worker-register', 'worklet-module'].includes(site.kind) &&
+    site.certainty.startsWith('unresolved-')), false, JSON.stringify(result.dynamicSites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
