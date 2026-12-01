@@ -3086,17 +3086,25 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       return safe;
     };
+    const parameterCarriesNativePromise = parameter => {
+      if (!parameter) return false;
+      if (parameter.type === 'Identifier') return nativePromiseBindings.has(bindings.get(parameter));
+      if (parameter.type === 'AssignmentPattern') return parameterCarriesNativePromise(parameter.left);
+      if (parameter.type === 'RestElement') return parameterCarriesNativePromise(parameter.argument);
+      if (parameter.type === 'ArrayPattern') return parameter.elements.some(parameterCarriesNativePromise);
+      if (parameter.type === 'ObjectPattern') return parameter.properties.some(property =>
+        property?.type === 'RestElement' ? parameterCarriesNativePromise(property.argument) :
+          property?.type === 'Property' && parameterCarriesNativePromise(property.value));
+      return false;
+    };
     for (let pass = 0; pass < 8; pass++) {
       let changed = false;
       const provenParameterOwners = [];
       for (const [identity, candidate] of functionDefs) {
         if (!identity.startsWith(file + '::')) continue;
         const ownerKey = identity.slice(file.length + 2);
-        for (const parameter of candidate.node?.params || []) {
-          if (parameter?.type === 'Identifier' && nativePromiseBindings.has(bindings.get(parameter))) {
-            provenParameterOwners.push({ ownerKey, candidate });
-            break;
-          }
+        if ((candidate.node?.params || []).some(parameterCarriesNativePromise)) {
+          provenParameterOwners.push({ ownerKey, candidate });
         }
       }
       for (const owner of provenParameterOwners) {
