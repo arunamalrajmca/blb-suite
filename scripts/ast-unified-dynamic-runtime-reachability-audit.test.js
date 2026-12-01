@@ -6833,3 +6833,40 @@ test('does not infer guarded Promise Map reads from a different key, Map, or neg
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('keeps partially message-derived Blob source opaque through nested Worker and Worklet loaders', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function installNestedRuntime(event, audioContext) {',
+      "  const workerSource = 'self.onmessage = event => {' + event.data.workerBody + '};';",
+      "  const workerBlob = new Blob([workerSource], {type:'text/javascript'});",
+      '  const workerUrl = URL.createObjectURL(workerBlob);',
+      '  const worker = new Worker(workerUrl);',
+      "  const workletSource = 'class RuntimeProcessor extends AudioWorkletProcessor {' + event.data.workletBody + '}; registerProcessor(\"runtime\", RuntimeProcessor);';",
+      "  const workletUrl = URL.createObjectURL(new Blob([workletSource], {type:'text/javascript'}));",
+      '  audioContext.audioWorklet.addModule(workletUrl);',
+      '  URL.revokeObjectURL(workerUrl);',
+      '  URL.revokeObjectURL(workletUrl);',
+      '}'
+    ].join('\\n')
+  });
+  const workers = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'worker-constructor');
+  const worklets = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'worklet-module');
+  const generated = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' &&
+    ['generated-worker-source', 'generated-worklet-source'].includes(site.kind));
+  assert.equal(workers.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(worklets.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(workers[0].certainty, 'unresolved-worker-target', JSON.stringify(workers[0]));
+  assert.equal(worklets[0].certainty, 'unresolved-worklet-module', JSON.stringify(worklets[0]));
+  assert.equal(generated.length, 2, JSON.stringify(result.dynamicSites));
+  assert.ok(generated.every(site => site.certainty === 'unresolved-generated-source'),
+    JSON.stringify(generated));
+  assert.equal(result.edges.some(edge => edge.from === 'scripts/main.js' &&
+    /worker|worklet|script|module/i.test(edge.kind)), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
