@@ -6850,7 +6850,7 @@ test('keeps partially message-derived Blob source opaque through nested Worker a
       '  URL.revokeObjectURL(workerUrl);',
       '  URL.revokeObjectURL(workletUrl);',
       '}'
-    ].join('\\n')
+    ].join('\n')
   });
   const workers = result.dynamicSites.filter(site =>
     site.file === 'scripts/main.js' && site.kind === 'worker-constructor');
