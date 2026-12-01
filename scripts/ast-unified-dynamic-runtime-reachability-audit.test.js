@@ -5875,8 +5875,13 @@ test('keeps nested Worker code inside generated Blob source opaque until an exec
     site.file === 'scripts/main.js' && site.kind === 'worker-constructor');
   const generated = result.dynamicSites.filter(site =>
     site.file === 'scripts/main.js' && site.kind === 'generated-worker-source');
+  const payloads = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'generated-worker-message-payload');
   assert.equal(workers.length, 1, JSON.stringify(result.dynamicSites));
   assert.equal(generated.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(payloads.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(payloads[0].expression, 'sinkUrl');
+  assert.equal(payloads[0].certainty, 'unresolved-generated-source-payload');
   assert.equal(workers[0].certainty, 'unresolved-worker-target');
   assert.equal(generated[0].certainty, 'unresolved-generated-source');
   assert.equal(result.edges.some(edge => edge.from === 'scripts/main.js' &&
