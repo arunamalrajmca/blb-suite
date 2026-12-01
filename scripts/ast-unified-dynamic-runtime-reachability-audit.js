@@ -1598,6 +1598,425 @@ function analyze(root = path.resolve(__dirname, '..')) {
   // Resolve named listener objects before callback registration sites are
   // visited, so declaration order does not affect the result. Mutable bindings
   // are excluded rather than assuming their original object survives.
+  // Cross-script initializer transfer is accepted only through one published
+  // classic-script initializer, one later manifest-ordered callsite, exact
+  // object-property mapping, and immutable caller provenance.
+  const crossScriptInitializerPromiseParameters = new Map();
+  const crossScriptInitializerFunctionOwners = new Map();
+  const contentScriptOrder = new Map();
+  const contentScriptFilesForMapIntrinsics = new Set();
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'extension', 'manifest.json'), 'utf8'));
+    const groups = manifest.content_scripts || [];
+    for (const group of groups) {
+      for (const script of group.js || []) {
+        contentScriptFilesForMapIntrinsics.add(path.resolve(root, 'extension', script));
+      }
+    }
+    // Cross-group execution ordering is not inferred. The classic-script
+    // sequence is usable only when the manifest supplies one ordered group.
+    if (groups.length === 1) {
+      for (let index = 0; index < (groups[0].js || []).length; index++) {
+        const script = path.resolve(root, 'extension', groups[0].js[index]);
+        if (!contentScriptOrder.has(script)) contentScriptOrder.set(script, index);
+      }
+    }
+  } catch {}
+  const hasMutatedNativeMapIntrinsics = (file, ast) => {
+    const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
+    const parents = parentByFile.get(file);
+    const globalRoots = new Set(['globalThis', 'window', 'self']);
+    const reflectiveWriters = new Set([
+      'Object.defineProperty', 'Object.defineProperties', 'Object.assign',
+      'Object.setPrototypeOf', 'Reflect.set', 'Reflect.defineProperty'
+    ]);
+    const isGlobalRoot = expression => expression?.type === 'Identifier' &&
+      globalRoots.has(expression.name) && !bindings.get(expression);
+    const isMapPrototypePath = value => value === 'Map.prototype' ||
+      value?.startsWith('Map.prototype.') ||
+      ['globalThis', 'window', 'self'].some(root =>
+        value === root + '.Map.prototype' || value?.startsWith(root + '.Map.prototype.'));
+    let mutated = false;
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UpdateExpression' ? node.argument :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target) {
+        if (target.type === 'Identifier' && target.name === 'Map' && !bindings.get(target)) mutated = true;
+        const targetPath = staticMemberPath(target, constants, bindings);
+        if (targetPath === 'Map.prototype' || targetPath?.startsWith('Map.prototype.') ||
+            ['globalThis', 'window', 'self'].some(root =>
+              targetPath === root + '.Map' || targetPath?.startsWith(root + '.Map.prototype'))) mutated = true;
+      }
+      if (node.type === 'CallExpression') {
+        const calleePath = staticMemberPath(node.callee, constants, bindings);
+        const first = node.arguments[0], firstPath = staticMemberPath(first, constants, bindings);
+        if (reflectiveWriters.has(calleePath) && isMapPrototypePath(firstPath)) mutated = true;
+        if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
+            isGlobalRoot(first) && node.arguments[1]?.type === 'Literal' &&
+            node.arguments[1].value === 'Map') mutated = true;
+        if (calleePath === 'Object.assign' && isGlobalRoot(first) &&
+            node.arguments[1]?.type === 'ObjectExpression' &&
+            node.arguments[1].properties.some(property =>
+              property.type === 'Property' && (property.key?.name ?? property.key?.value) === 'Map')) mutated = true;
+      }
+      if (node.type === 'Identifier' && node.name === 'Map' && !bindings.get(node)) {
+        const parent = parents?.get(node);
+        if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            parent?.type === 'ReturnStatement' ||
+            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+      }
+      if (node.type === 'MemberExpression' &&
+          staticMemberPath(node, constants, bindings) === 'Map.prototype') {
+        const parent = parents?.get(node);
+        if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            parent?.type === 'ReturnStatement' ||
+            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+      }
+    });
+    return mutated;
+  };
+  const mutatedNativeMapIntrinsicFiles = new Set();
+  for (const [candidateFile, candidateAst] of asts) {
+    if (hasMutatedNativeMapIntrinsics(candidateFile, candidateAst)) {
+      mutatedNativeMapIntrinsicFiles.add(candidateFile);
+    }
+  }
+  const contentScriptMapIntrinsicsMutated = [...contentScriptFilesForMapIntrinsics]
+    .some(file => mutatedNativeMapIntrinsicFiles.has(file));
+  // The binding index can omit references to top-level classic-script
+  // function declarations in some script-global cases. Recover only immutable
+  // aliases declared in the same Program scope as exactly one top-level
+  // declaration; never bridge files or infer identity from a shared name alone.
+  for (const [callerFile, callerAst] of asts) {
+    if (!contentScriptOrder.has(callerFile)) continue;
+    const bindings = bindingByFile.get(callerFile);
+    const parents = parentByFile.get(callerFile);
+    const aliases = functionAliasesByFile.get(callerFile);
+    visit(callerAst, (node, parent) => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'Identifier' || parent?.type !== 'VariableDeclaration' ||
+          parent.kind !== 'const' || parents?.get(parent) !== callerAst) return;
+      const targetKey = bindings.get(node.id);
+      if (!targetKey || aliases.has(targetKey) ||
+          (assignedFunctionWrites.get(callerFile + '::' + targetKey) || []).length ||
+          assignedFunctionWriteNames.has(callerFile + '::' + node.id.name)) return;
+      const candidates = (functionDefsByFileAndName.get(callerFile)?.get(node.init.name) || [])
+        .filter(candidate => parents?.get(candidate.node) === callerAst);
+      if (candidates.length !== 1) return;
+      const sourceKey = bindings.get(candidates[0].node.id);
+      if (!sourceKey || !functionDefs.has(callerFile + '::' + sourceKey) ||
+          (assignedFunctionWrites.get(callerFile + '::' + sourceKey) || []).length ||
+          assignedFunctionWriteNames.has(callerFile + '::' + node.init.name)) return;
+      aliases.set(targetKey, sourceKey);
+    });
+  }
+  const initializerPublications = [];
+  for (const [moduleFile, moduleAst] of asts) {
+    if (!contentScriptOrder.has(moduleFile)) continue;
+    const moduleBindings = bindingByFile.get(moduleFile);
+    visit(moduleAst, call => {
+      if (call.type !== 'CallExpression' ||
+          !['FunctionExpression', 'ArrowFunctionExpression'].includes(call.callee?.type) ||
+          call.arguments.length !== 1 || call.arguments[0]?.type !== 'Identifier' ||
+          call.arguments[0].name !== 'globalThis' || moduleBindings.get(call.arguments[0])) return;
+      const globalParameter = call.callee.params?.[0];
+      if (globalParameter?.type !== 'Identifier') return;
+      visit(call.callee.body, assignment => {
+        if (assignment.type !== 'AssignmentExpression' || assignment.operator !== '=' ||
+            assignment.left?.type !== 'MemberExpression' || assignment.left.computed ||
+            assignment.left.object?.type !== 'Identifier' ||
+            moduleBindings.get(assignment.left.object) !== moduleBindings.get(globalParameter) ||
+            assignment.right?.type !== 'ObjectExpression') return;
+        const moduleName = assignment.left.property?.name;
+        const initialize = assignment.right.properties.filter(property =>
+          property.type === 'Property' && !property.computed && property.key?.name === 'initialize');
+        if (!moduleName || initialize.length !== 1 || initialize[0].value?.type !== 'Identifier') return;
+        const ownerKey = moduleBindings.get(initialize[0].value);
+        const owner = ownerKey && functionDefs.get(moduleFile + '::' + ownerKey);
+        if (owner?.node?.type === 'FunctionDeclaration') {
+          initializerPublications.push({ file: moduleFile, moduleName, owner, order: contentScriptOrder.get(moduleFile), assignment });
+        }
+      });
+    });
+  }
+  const stableNativePromiseSource = (sourceFile, identifier, seen = new Set()) => {
+    if (identifier?.type !== 'Identifier') return false;
+    const sourceBindings = bindingByFile.get(sourceFile);
+    const sourceKey = sourceBindings?.get(identifier);
+    if (!sourceKey || seen.has(sourceKey)) return false;
+    seen.add(sourceKey);
+    const sourceAst = asts.get(sourceFile), sourceParents = parentByFile.get(sourceFile);
+    let declaration = null, unsafeWrite = false;
+    visit(sourceAst, node => {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+          sourceBindings.get(node.id) === sourceKey) {
+        const parent = sourceParents?.get(node);
+        if (parent?.type !== 'VariableDeclaration' || parent.kind !== 'const' || declaration) unsafeWrite = true;
+        else declaration = node;
+      }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier' &&
+          sourceBindings.get(node.left) === sourceKey) unsafeWrite = true;
+      if (node.type === 'UpdateExpression' && node.argument?.type === 'Identifier' &&
+          sourceBindings.get(node.argument) === sourceKey) unsafeWrite = true;
+    });
+    if (unsafeWrite) return false;
+    if (!declaration) {
+      // Follow nested helper parameters only when each hop has one direct,
+      // non-spread caller and the helper binding itself is not reassigned.
+      const owners = [];
+      for (const [identity, candidate] of functionDefs) {
+        if (!identity.startsWith(sourceFile + '::')) continue;
+        const index = (candidate.node?.params || []).findIndex(parameter =>
+          parameter?.type === 'Identifier' && sourceBindings.get(parameter) === sourceKey);
+        if (index >= 0) owners.push({ key: identity.slice(sourceFile.length + 2), index, candidate });
+      }
+      if (owners.length !== 1) return false;
+      const owner = owners[0], functionName = owner.candidate.node.id?.name || '';
+      if ((assignedFunctionWrites.get(sourceFile + '::' + owner.key) || []).length ||
+          (functionName && assignedFunctionWriteNames.has(sourceFile + '::' + functionName))) return false;
+      const calls = [];
+      const resolveFunctionAlias = key => {
+        const seen = new Set();
+        while (key && functionAliasesByFile.get(sourceFile)?.has(key) && !seen.has(key)) {
+          seen.add(key);
+          if ((assignedFunctionWrites.get(sourceFile + '::' + key) || []).length) return null;
+          key = functionAliasesByFile.get(sourceFile).get(key);
+        }
+        return key;
+      };
+      visit(sourceAst, node => {
+        if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
+          const rawKey = sourceBindings.get(node.callee);
+          const resolvedKey = resolveFunctionAlias(rawKey);
+          if (resolvedKey === owner.key) calls.push(node);
+        }
+      });
+      if (calls.length !== 1 || calls[0].arguments.some(argument => argument?.type === 'SpreadElement')) return false;
+      const forwarded = calls[0].arguments[owner.index];
+      return forwarded?.type === 'Identifier' && stableNativePromiseSource(sourceFile, forwarded, seen);
+    }
+    if (!declaration.init) return false;
+    const isPromiseExpression = expression => {
+      if (!expression) return false;
+      if (expression.type === 'NewExpression' && expression.callee?.type === 'Identifier' &&
+          expression.callee.name === 'Promise' && !sourceBindings.get(expression.callee)) return true;
+      if (expression.type === 'CallExpression' && expression.callee?.type === 'MemberExpression') {
+        const method = expression.callee.computed
+          ? staticValue(expression.callee.property, constantsByFile.get(sourceFile), 0, sourceBindings)
+          : expression.callee.property?.name;
+        if (['then', 'catch', 'finally'].includes(method)) return isPromiseExpression(expression.callee.object);
+        if (expression.callee.object?.type === 'Identifier' &&
+            expression.callee.object.name === 'Promise' && !sourceBindings.get(expression.callee.object) &&
+            ['resolve', 'reject', 'all', 'allSettled', 'race', 'any'].includes(method)) return true;
+        if (staticMemberPath(expression.callee, constantsByFile.get(sourceFile), sourceBindings) === 'chrome.storage.local.get') {
+          let rootNode = expression.callee;
+          while (rootNode?.type === 'MemberExpression') rootNode = rootNode.object;
+          if (rootNode?.type !== 'Identifier' || rootNode.name !== 'chrome' || sourceBindings.get(rootNode)) return false;
+          let mutated = false;
+          visit(sourceAst, node => {
+            if (node.type === 'AssignmentExpression' &&
+                staticMemberPath(node.left, constantsByFile.get(sourceFile), sourceBindings) === 'chrome.storage.local.get') mutated = true;
+            if (node.type === 'UpdateExpression' &&
+                staticMemberPath(node.argument, constantsByFile.get(sourceFile), sourceBindings) === 'chrome.storage.local.get') mutated = true;
+          });
+          return !mutated;
+        }
+      }
+      if (expression.type === 'Identifier') return stableNativePromiseSource(sourceFile, expression, seen);
+      return false;
+    };
+    return isPromiseExpression(declaration.init);
+  };
+  const initializerCallSites = new Map();
+  const initializerUnknownCallers = new Set();
+  let unknownGlobalInitializerAccess = false;
+  const initializerGlobalRoots = new Set(['globalThis', 'window', 'self']);
+  for (const [callerFile, callerAst] of asts) {
+    if (!contentScriptOrder.has(callerFile)) continue;
+    const callerBindings = bindingByFile.get(callerFile);
+    const callerParents = parentByFile.get(callerFile);
+    const globalRootAliases = new Map();
+    const reassignedRootAliases = new Set();
+    visit(callerAst, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UpdateExpression' ? node.argument : null;
+      if (target?.type === 'Identifier') {
+        const key = callerBindings.get(target);
+        if (key) reassignedRootAliases.add(key);
+      }
+    });
+    const resolveGlobalRoot = identifier => {
+      if (identifier?.type !== 'Identifier') return null;
+      const key = callerBindings.get(identifier);
+      if (!key && initializerGlobalRoots.has(identifier.name)) return identifier.name;
+      return key && !reassignedRootAliases.has(key) ? globalRootAliases.get(key) || null : null;
+    };
+    // Track only immutable aliases of the actual global object, including
+    // immediately-invoked function parameters. A passed/returned/reassigned
+    // global object is opaque and blocks cross-script initializer attribution.
+    for (let pass = 0; pass < 8; pass++) {
+      let changed = false;
+      visit(callerAst, (node, parent) => {
+        if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+            node.init?.type === 'Identifier' && parent?.type === 'VariableDeclaration' &&
+            parent.kind === 'const') {
+          const targetKey = callerBindings.get(node.id);
+          const sourceRoot = resolveGlobalRoot(node.init);
+          if (sourceRoot && targetKey) {
+            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccess = true;
+            else if (!globalRootAliases.has(targetKey)) {
+              globalRootAliases.set(targetKey, sourceRoot);
+              changed = true;
+            }
+          }
+        }
+        if (node.type === 'CallExpression' &&
+            ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.callee?.type)) {
+          for (let index = 0; index < (node.callee.params || []).length; index++) {
+            const parameter = node.callee.params[index], argument = node.arguments[index];
+            if (parameter?.type !== 'Identifier' || argument?.type !== 'Identifier') continue;
+            const targetKey = callerBindings.get(parameter), sourceRoot = resolveGlobalRoot(argument);
+            if (!targetKey || !sourceRoot) continue;
+            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccess = true;
+            else if (!globalRootAliases.has(targetKey)) {
+              globalRootAliases.set(targetKey, sourceRoot);
+              changed = true;
+            }
+          }
+        }
+      });
+      if (!changed) break;
+    }
+    const rootIdentifier = expression => {
+      let current = expression;
+      while (current?.type === 'MemberExpression') current = current.object;
+      return current?.type === 'Identifier' ? current : null;
+    };
+    // Passing or otherwise escaping the global object can hide an indirect
+    // module lookup. IIFE arguments are the one bounded forwarding case above.
+    visit(callerAst, node => {
+      if (node.type !== 'Identifier' || !resolveGlobalRoot(node)) return;
+      const parent = callerParents?.get(node);
+      if (parent?.type === 'MemberExpression' && parent.object === node) return;
+      if (parent?.type === 'VariableDeclarator' &&
+          (parent.id === node || (parent.init === node &&
+            callerParents?.get(parent)?.kind === 'const'))) return;
+      if (['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(parent?.type) &&
+          (parent.params || []).includes(node)) return;
+      if (parent?.type === 'CallExpression' && parent.arguments.includes(node) &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(parent.callee?.type)) return;
+      unknownGlobalInitializerAccess = true;
+    });
+    // Any published module-object or initialize-function escape can hide an
+    // additional caller. Only direct, statically named calls are attributed.
+    visit(callerAst, node => {
+      if (node.type !== 'MemberExpression') return;
+      const root = resolveGlobalRoot(rootIdentifier(node));
+      if (!root) return;
+      const memberPath = staticMemberPath(node, constantsByFile.get(callerFile), callerBindings);
+      if (!memberPath) {
+        const parent = callerParents?.get(node);
+        if (node.computed && parent?.type === 'MemberExpression' &&
+            parent.property?.name === 'initialize') unknownGlobalInitializerAccess = true;
+        return;
+      }
+      const parts = memberPath.split('.');
+      const moduleName = parts[1];
+      if (!moduleName) return;
+      if (parts.length === 2) {
+        const parent = callerParents?.get(node);
+        const knownPublication = parent?.type === 'AssignmentExpression' && parent.left === node &&
+          initializerPublications.some(publication => publication.file === callerFile &&
+            publication.moduleName === moduleName && publication.assignment === parent);
+        if (knownPublication) return;
+        const initializeMember = parent;
+        const call = initializeMember?.type === 'MemberExpression' &&
+          !initializeMember.computed && initializeMember.property?.name === 'initialize'
+          ? callerParents.get(initializeMember) : null;
+        const direct = call?.type === 'CallExpression' && call.callee === initializeMember &&
+          call.arguments.length === 1 && call.arguments[0]?.type === 'ObjectExpression';
+        if (!direct) initializerUnknownCallers.add(moduleName);
+      } else if (parts.length === 3 && parts[2] === 'initialize') {
+        const parent = callerParents?.get(node);
+        const direct = parent?.type === 'CallExpression' && parent.callee === node &&
+          parent.arguments.length === 1 && parent.arguments[0]?.type === 'ObjectExpression';
+        if (!direct) initializerUnknownCallers.add(moduleName);
+      } else if (parts.length > 2) {
+        initializerUnknownCallers.add(moduleName);
+      }
+    });
+    visit(callerAst, call => {
+      if (call.type !== 'CallExpression' || call.arguments.length !== 1 ||
+          call.arguments[0]?.type !== 'ObjectExpression') return;
+      const calleePath = staticMemberPath(call.callee, constantsByFile.get(callerFile), callerBindings);
+      const calleeRoot = rootIdentifier(call.callee);
+      const root = resolveGlobalRoot(calleeRoot);
+      if (!root || typeof calleePath !== 'string') return;
+      const parts = calleePath.split('.');
+      if (parts.length !== 3 || parts[2] !== 'initialize') return;
+      const moduleName = parts[1];
+      if (!moduleName) return;
+      if (!initializerCallSites.has(moduleName)) initializerCallSites.set(moduleName, []);
+      initializerCallSites.get(moduleName).push({ file: callerFile, call });
+    });
+  }  for (const publication of initializerPublications) {
+    const callSites = initializerCallSites.get(publication.moduleName) || [];
+    const publications = initializerPublications.filter(item => item.moduleName === publication.moduleName);
+    if (unknownGlobalInitializerAccess || initializerUnknownCallers.has(publication.moduleName) ||
+        publications.length !== 1 || callSites.length !== 1 ||
+        callSites[0].file === publication.file ||
+        contentScriptOrder.get(callSites[0].file) <= publication.order) continue;
+    const callerFile = callSites[0].file, call = callSites[0].call;
+    const callerBindings = bindingByFile.get(callerFile);
+    const params = publication.owner.node.params || [];
+    if (params.length !== 1 || params[0]?.type !== 'ObjectPattern' ||
+        params[0].properties.some(property => property.type !== 'Property' || property.computed)) continue;
+    const suppliedProperties = call.arguments[0].properties;
+    if (suppliedProperties.some(property => property.type !== 'Property' || property.computed) ||
+        suppliedProperties.some((property, index) =>
+          suppliedProperties.findIndex(other => (other.key?.name ?? other.key?.value) ===
+            (property.key?.name ?? property.key?.value)) !== index)) continue;
+    for (const targetProperty of params[0].properties) {
+      const name = targetProperty.key?.name ?? targetProperty.key?.value;
+      const targetIdentifier = targetProperty.value;
+      if (typeof name !== 'string' || targetIdentifier?.type !== 'Identifier') continue;
+      const supplied = suppliedProperties.filter(property =>
+        (property.key?.name ?? property.key?.value) === name);
+      if (supplied.length !== 1 || supplied[0].value?.type !== 'Identifier') continue;
+      const targetKey = bindingByFile.get(publication.file)?.get(targetIdentifier);
+      if (!targetKey) continue;
+      if (stableNativePromiseSource(callerFile, supplied[0].value)) {
+        if (!crossScriptInitializerPromiseParameters.has(publication.file)) {
+          crossScriptInitializerPromiseParameters.set(publication.file, new Set());
+        }
+        crossScriptInitializerPromiseParameters.get(publication.file).add(targetKey);
+      }
+      let sourceKey = callerBindings.get(supplied[0].value);
+      const seenFunctionAliases = new Set();
+      let stableFunctionAlias = Boolean(sourceKey);
+      while (sourceKey && functionAliasesByFile.get(callerFile)?.has(sourceKey) &&
+          !seenFunctionAliases.has(sourceKey)) {
+        seenFunctionAliases.add(sourceKey);
+        if ((assignedFunctionWrites.get(callerFile + '::' + sourceKey) || []).length) {
+          stableFunctionAlias = false;
+          break;
+        }
+        sourceKey = functionAliasesByFile.get(callerFile).get(sourceKey);
+      }
+      const sourceOwner = stableFunctionAlias && sourceKey && functionDefs.get(callerFile + '::' + sourceKey);
+      if (sourceOwner?.node?.type === 'FunctionDeclaration' &&
+          !assignedFunctionWriteNames.has(callerFile + '::' + supplied[0].value.name)) {
+        if (!crossScriptInitializerFunctionOwners.has(publication.file)) {
+          crossScriptInitializerFunctionOwners.set(publication.file, new Map());
+        }
+        crossScriptInitializerFunctionOwners.get(publication.file).set(targetKey, sourceOwner);
+      }
+    }
+  }
+
   const listenerObjectOwners = new Map();
   const reassignedListenerObjects = new Set();
   for (const [file, ast] of asts) {
@@ -1620,6 +2039,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
   for (const key of reassignedListenerObjects) listenerObjectOwners.delete(key);
 
+  const packagePublicEntrypointFiles = new Set();
+  try {
+    const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const packagePath = path.join(root, 'package.json');
+    const collectPackageEntrypoints = value => {
+      if (typeof value === 'string') {
+        if (value.startsWith('./') || !path.isAbsolute(value)) {
+          const target = resolveFile(packagePath, value, fileSet);
+          if (target) packagePublicEntrypointFiles.add(target);
+        }
+      } else if (Array.isArray(value)) {
+        for (const item of value) collectPackageEntrypoints(item);
+      } else if (value && typeof value === 'object') {
+        for (const item of Object.values(value)) collectPackageEntrypoints(item);
+      }
+    };
+    for (const field of ['main', 'module', 'browser', 'exports']) {
+      collectPackageEntrypoints(packageJson[field]);
+    }
+  } catch {}
   const callbackParameterOwners = new Map();
   const callbackParameterFlows = new Map();
   const parameterSlots = new Set();
@@ -1637,6 +2076,45 @@ function analyze(root = path.resolve(__dirname, '..')) {
     if (!callbackParameterOwners.has(slot)) callbackParameterOwners.set(slot, new Map());
     callbackParameterOwners.get(slot).set(key, owner);
   };
+  // Exported/global function boundaries admit callers outside the repository's
+  // statically observed call graph. Preserve that unknown caller alongside
+  // known local callback arguments rather than treating the local set as closed.
+  const markUnknownCallbackCallers = (file, functionNode) => {
+    if (!functionNode || !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(functionNode.type)) return;
+    for (const parameter of functionNode.params || []) {
+      if (parameter.type !== 'Identifier') continue;
+      const key = bindingByFile.get(file)?.get(parameter);
+      if (key) addCallbackOwner(file + '::' + key, '[unresolved-external-caller]', { unresolved: true });
+    }
+  };
+  for (const [file, ast] of asts) {
+    const parents = parentByFile.get(file);
+    visit(ast, node => {
+      if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
+        const parent = parents?.get(node);
+        if (packagePublicEntrypointFiles.has(file) &&
+            (parent?.type === 'ExportNamedDeclaration' || parent?.type === 'ExportDefaultDeclaration')) {
+          markUnknownCallbackCallers(file, node);
+        }
+      }
+      if (node.type === 'AssignmentExpression') {
+        const right = node.right;
+        const leftPath = staticMemberPath(node.left, constantsByFile.get(file), bindingByFile.get(file)) || '';
+        const publishedGlobally = ['globalThis', 'window', 'self'].some(root => leftPath.startsWith(root + '.'));
+        const publishedAsPackage = packagePublicEntrypointFiles.has(file) &&
+          (leftPath === 'module.exports' || leftPath.startsWith('module.exports.') ||
+            leftPath === 'exports' || leftPath.startsWith('exports.'));
+        const exportedTarget = publishedGlobally || publishedAsPackage;
+        if (!exportedTarget) return;
+        if (['FunctionExpression', 'ArrowFunctionExpression'].includes(right.type)) {
+          markUnknownCallbackCallers(file, right);
+        } else if (right.type === 'Identifier') {
+          const owner = resolveFunctionOwner(file, right);
+          if (owner) markUnknownCallbackCallers(owner.file, owner.node);
+        }
+      }
+    });
+  }
   for (const [file, ast] of asts) {
     visit(ast, node => {
       if (node.type !== 'CallExpression') return;
@@ -1907,6 +2385,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       });
     }
+    // Propagate only immutable const aliases of an already proven native
+    // importScripts capability. Fixed-point iteration supports nested aliases
+    // independent of declaration order; mutable aliases stay unresolved.
+    if (!hasLocalImportScriptsBinding) {
+      for (let pass = 0; pass < bindings.size + 1; pass++) {
+        let changed = false;
+        visit(ast, (node, parent) => {
+          if (node.type !== 'VariableDeclarator' || parent?.type !== 'VariableDeclaration' ||
+              parent.kind !== 'const' || node.id?.type !== 'Identifier' ||
+              node.init?.type !== 'Identifier') return;
+          const target = bindings.get(node.id), source = bindings.get(node.init);
+          if (!target || !source || !importScriptsAliasBindings.has(source) ||
+              mutableImportScriptsAliasBindings.has(source) ||
+              importScriptsAliasBindings.has(target)) return;
+          importScriptsAliasBindings.add(target);
+          changed = true;
+        });
+        if (!changed) break;
+      }
+    }
     // Identify lexical aliases of the CommonJS loader and createRequire factory.
     // Bindings are scope-aware, so locally shadowed require/module names do not
     // become loader capabilities.
@@ -2164,8 +2662,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     });
     for (const key of reassignedLoaderWrapperBindings) loaderWrapperBindings.delete(key);
-    const imported = new Map(), scriptElementBindings = new Set(), documentNamespaceBindings = new Set(), createElementMethodBindings = new Set(), appendChildMethodBindings = new Set(), workerConstructorBindings = new Set(), serviceWorkerContainerBindings = new Set(), workletBindings = new Set();
+    const imported = new Map(), scriptElementBindings = new Set(), documentNamespaceBindings = new Set(), createElementMethodBindings = new Set(), appendChildMethodBindings = new Set(), workerConstructorBindings = new Set(), sharedWorkerConstructorBindings = new Set(), serviceWorkerContainerBindings = new Set(), workletBindings = new Set();
     const parents = new Map(), aliases = new Map(), computedValueBindings = new Map();
+    const generatedWorkerInstanceBindings = new Set();
     const calledBindings = new Set(), constructedBindings = new Set(), callbackBindings = new Set();
     const dynamicCallableBindings = new Map(), vmNamespaceBindings = new Set(), vmMethodBindings = new Map();
     const scriptingNamespaceBindings = new Set(), scriptingLoaderMethodBindings = new Map();
@@ -2197,6 +2696,84 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'SequenceExpression' && node.expressions.length) return memberPath(node.expressions[node.expressions.length - 1]);
       return '';
     };
+    const createObjectUrlMethodBindings = new Set();
+    const blobValueBindings = new Set();
+    const generatedBlobUrlBindings = new Set();
+    let globalCreateObjectUrlMutated = false;
+    let globalUrlConstructorMutated = false;
+    let globalBlobConstructorMutated = false;
+    const fileParents = parentByFile.get(file);
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target?.type === 'Identifier' && !bindings.get(target)) {
+        if (target.name === 'URL') globalUrlConstructorMutated = true;
+        if (target.name === 'Blob') globalBlobConstructorMutated = true;
+      }
+      if (target?.type === 'MemberExpression') {
+        const targetPath = memberPath(target);
+        let root = target;
+        while (root?.type === 'MemberExpression') root = root.object;
+        const globalRoot = root?.type === 'Identifier' &&
+          ['window', 'globalThis', 'self'].includes(root.name) && !bindings.get(root);
+        if (targetPath === 'URL.createObjectURL' &&
+            root?.type === 'Identifier' && root.name === 'URL' && !bindings.get(root)) {
+          globalCreateObjectUrlMutated = true;
+        }
+        if (globalRoot && /^(?:window|globalThis|self)\.URL$/.test(targetPath)) {
+          globalUrlConstructorMutated = true;
+        }
+        if (globalRoot && /^(?:window|globalThis|self)\.Blob$/.test(targetPath)) {
+          globalBlobConstructorMutated = true;
+        }
+      }
+      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' || !node.init) return;
+      const declaration = fileParents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+      const key = bindings.get(node.id);
+      if (!key) return;
+      if (node.init.type === 'MemberExpression' && memberPath(node.init) === 'URL.createObjectURL') {
+        let root = node.init;
+        while (root?.type === 'MemberExpression') root = root.object;
+        if (root?.type === 'Identifier' && root.name === 'URL' && !bindings.get(root)) {
+          createObjectUrlMethodBindings.add(key);
+        }
+      }
+      if (node.init.type === 'NewExpression' && node.init.callee?.type === 'Identifier' &&
+          node.init.callee.name === 'Blob' && !bindings.get(node.init.callee) && !globalBlobConstructorMutated) {
+        blobValueBindings.add(key);
+      }
+    });
+    const isBlobObjectExpression = node =>
+      node?.type === 'NewExpression' && node.callee?.type === 'Identifier' &&
+        node.callee.name === 'Blob' && !bindings.get(node.callee) && !globalBlobConstructorMutated ||
+      node?.type === 'Identifier' && blobValueBindings.has(bindings.get(node));
+    const isCreateObjectUrlCall = node => {
+      if (globalCreateObjectUrlMutated || globalUrlConstructorMutated || node?.type !== 'CallExpression') return false;
+      const callee = node.callee;
+      if (callee?.type === 'MemberExpression' && memberPath(callee) === 'URL.createObjectURL') {
+        let root = callee;
+        while (root?.type === 'MemberExpression') root = root.object;
+        return root?.type === 'Identifier' && root.name === 'URL' && !bindings.get(root);
+      }
+      return callee?.type === 'Identifier' &&
+        createObjectUrlMethodBindings.has(bindings.get(callee));
+    };
+    const isGeneratedBlobUrlExpression = node => {
+      if (globalCreateObjectUrlMutated || globalUrlConstructorMutated || globalBlobConstructorMutated) return false;
+      if (node?.type === 'Identifier' && generatedBlobUrlBindings.has(bindings.get(node))) return true;
+      return isCreateObjectUrlCall(node) && isBlobObjectExpression(node.arguments[0]);
+    };
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
+          !node.init || !isCreateObjectUrlCall(node.init) ||
+          !isBlobObjectExpression(node.init.arguments[0])) return;
+      const declaration = fileParents?.get(node);
+      const key = bindings.get(node.id);
+      if (declaration?.type === 'VariableDeclaration' && declaration.kind === 'const' && key) {
+        generatedBlobUrlBindings.add(key);
+      }
+    });
     const runtimeMetaPath = node => {
       if (!node) return '';
       if (node.type === 'Identifier') {
@@ -2373,9 +2950,44 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Track only locally proven native Promise values. Seeds must be direct,
     // unshadowed Promise factories; aliases and reassigned chains are admitted
     // only while every observed write preserves native Promise identity.
+    const nativeMapIntrinsicsSafe = !mutatedNativeMapIntrinsicFiles.has(file) &&
+      (!contentScriptFilesForMapIntrinsics.has(file) || !contentScriptMapIntrinsicsMutated);
+    const promiseQueueFallbackMapCandidates = new Set();
+    const promiseQueueMapParents = parentByFile.get(file);
+    visit(ast, node => {
+      if (!nativeMapIntrinsicsSafe || node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
+          node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
+          (node.init.arguments.length > 1 ||
+          (node.init.arguments.length === 1 &&
+            (node.init.arguments[0]?.type !== 'ArrayExpression' ||
+              node.init.arguments[0].elements.some(entry =>
+                entry?.type !== 'ArrayExpression' || entry.elements.length !== 2 ||
+                entry.elements.some(value => value?.type === 'SpreadElement')))))) return;
+      const key = bindings.get(node.id), declaration = promiseQueueMapParents?.get(node);
+      if (!key || declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
+          (assignedFunctionWrites.get(file + '::' + key) || []).length) return;
+      let safeShape = true;
+      visit(ast, use => {
+        if (!safeShape || use.type !== 'Identifier' || bindings.get(use) !== key) return;
+        const parent = promiseQueueMapParents?.get(use);
+        if (parent?.type === 'VariableDeclarator' && parent.id === use) return;
+        const member = parent?.type === 'MemberExpression' && parent.object === use && !parent.computed ? parent : null;
+        const call = member && promiseQueueMapParents?.get(member)?.type === 'CallExpression' &&
+          promiseQueueMapParents.get(member).callee === member ? promiseQueueMapParents.get(member) : null;
+        const method = member?.property?.name;
+        if (!call || !['get', 'set', 'delete'].includes(method) ||
+            (method === 'set' && (call.arguments.length !== 2 ||
+              call.arguments.some(argument => argument?.type === 'SpreadElement')))) safeShape = false;
+      });
+      if (safeShape) promiseQueueFallbackMapCandidates.add(key);
+    });
     const nativePromiseBindings = new Set();
+    for (const key of crossScriptInitializerPromiseParameters.get(file) || []) nativePromiseBindings.add(key);
     const chromePromiseApiArity = new Map([
       ['chrome.tabs.query', {min:1, max:1}],
+      ['chrome.permissions.request', {min:1, max:1}],
+      ['chrome.permissions.contains', {min:1, max:1}],
       ['chrome.tabs.remove', {min:1, max:1}],
       ['chrome.tabs.get', {min:1, max:1}],
       ['chrome.tabs.create', {min:1, max:1}],
@@ -2393,6 +3005,34 @@ function analyze(root = path.resolve(__dirname, '..')) {
       ['chrome.scripting.unregisterContentScripts', {min:0, max:1}],
       ['chrome.runtime.sendMessage', {min:1, max:2}]
     ]);
+    const browserPromiseApiArity = new Map([
+      ['navigator.clipboard.writeText', {min:1, max:1}]
+    ]);
+    const mutatedBrowserPromiseApis = new Set();
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target?.type === 'MemberExpression') {
+        const path = memberPath(target);
+        if (browserPromiseApiArity.has(path)) mutatedBrowserPromiseApis.add(path);
+      }
+    });
+    const isNativeBrowserPromiseApi = expression => {
+      if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return false;
+      let root = expression.callee;
+      while (root?.type === 'MemberExpression') {
+        if (root.computed) return false;
+        root = root.object;
+      }
+      if (root?.type !== 'Identifier' || root.name !== 'navigator' || bindings.get(root)) return false;
+      const path = memberPath(expression.callee);
+      const arity = browserPromiseApiArity.get(path);
+      const hasCallbackArgument = expression.arguments.some(argument =>
+        ['ArrowFunctionExpression', 'FunctionExpression'].includes(argument?.type) ||
+        (argument?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, argument))));
+      return Boolean(arity && !mutatedBrowserPromiseApis.has(path) && !hasCallbackArgument &&
+        expression.arguments.length >= arity.min && expression.arguments.length <= arity.max);
+    };
     const mutatedChromePromiseApis = new Set();
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
@@ -2443,7 +3083,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         expression.arguments.length >= arity.min && expression.arguments.length <= arity.max);
     };
     const isNativePromiseFactory = expression => {
-      if (isNativeChromePromiseApi(expression) || isNativePlaywrightEvaluate(expression)) return true;
+      if (isNativeChromePromiseApi(expression) || isNativeBrowserPromiseApi(expression) || isNativePlaywrightEvaluate(expression)) return true;
       if (expression?.type === 'NewExpression' && expression.callee.type === 'Identifier' &&
           expression.callee.name === 'Promise' && !bindings.get(expression.callee)) return true;
       if (expression?.type !== 'CallExpression' || expression.callee.type !== 'MemberExpression') return false;
@@ -2454,9 +3094,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
         !bindings.get(callee.object) &&
         ['resolve', 'reject', 'all', 'allSettled', 'race', 'any'].includes(methodName);
     };
-    const isNativePromiseExpression = (expression, depth = 0) => {
+    const isNativePromiseExpression = (expression, depth = 0, useNode = null) => {
       if (!expression || depth > 8) return false;
       if (isNativePromiseFactory(expression)) return true;
+      if (expression.type === 'LogicalExpression' && expression.operator === '||' &&
+          isNativePromiseFactory(expression.right) &&
+          expression.left?.type === 'CallExpression' &&
+          expression.left.callee?.type === 'MemberExpression' &&
+          !expression.left.callee.computed && expression.left.callee.property?.name === 'get' &&
+          expression.left.callee.object?.type === 'Identifier' &&
+          promiseQueueFallbackMapCandidates.has(bindings.get(expression.left.callee.object))) return true;
       if (expression.type === 'CallExpression') {
         // An async function invocation always returns a native Promise, even
         // when its returned value is a custom thenable (which async semantics
@@ -2466,7 +3113,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (['ArrowFunctionExpression', 'FunctionExpression'].includes(callee?.type) &&
             callee.async === true) return true;
         if (callee?.type === 'Identifier') {
-          const owner = resolveFunctionOwner(file, callee);
+          const owner = resolveFunctionOwner(file, callee) ||
+            crossScriptInitializerFunctionOwners.get(file)?.get(bindings.get(callee));
           let key = bindings.get(callee);
           const seen = new Set();
           // Script/global scopes can omit an identifier binding. In that case
@@ -2483,10 +3131,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
           if (stable && owner?.node?.async === true) return true;
           if (stable && owner?.file === file && owner.node?.body?.type === 'BlockStatement') {
-            // A synchronous wrapper is Promise-producing only when its sole
-            // return is a direct top-level return of an already proven native
-            // Promise. Conditional/early returns and custom thenables remain
-            // opaque; nested callback returns are not mistaken for this owner.
+            // A synchronous wrapper is Promise-producing only when its final
+            // top-level statement returns and every return owned by the wrapper
+            // yields an already proven native Promise. Conditional/early returns
+            // are accepted only when explicit and Promise-valued; fallthrough,
+            // custom thenables, and nested callback returns remain opaque.
             const parents = parentByFile.get(file);
             const returns = [];
             visit(owner.node.body, child => {
@@ -2498,8 +3147,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
               }
               if (parent === owner.node) returns.push(child);
             });
-            if (returns.length === 1 && parents?.get(returns[0]) === owner.node.body &&
-                returns[0].argument && isNativePromiseExpression(returns[0].argument, depth + 1)) return true;
+            const finalStatement = owner.node.body.body[owner.node.body.body.length - 1];
+            const hasTerminalReturn = finalStatement?.type === 'ReturnStatement';
+            if (hasTerminalReturn && returns.length > 0 &&
+                returns.every(statement => statement.argument &&
+                  isNativePromiseExpression(statement.argument, depth + 1))) return true;
           }
         }
       }
@@ -2507,7 +3159,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const methodName = expression.callee.computed
           ? staticValue(expression.callee.property, constants, 0, bindings) : expression.callee.property.name;
         if (['then', 'catch', 'finally'].includes(methodName)) {
-          return isNativePromiseExpression(expression.callee.object, depth + 1);
+          return isNativePromiseExpression(expression.callee.object, depth + 1, useNode) ||
+            Boolean(useNode && isGuardedNativePromiseMapValue(expression.callee.object, useNode));
         }
       }
       if (expression.type === 'Identifier') return nativePromiseBindings.has(bindings.get(expression));
@@ -2580,10 +3233,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const promiseMapCandidates = new Map();
     const promiseMapParents = parentByFile.get(file);
     visit(ast, node => {
-      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
+      if (!nativeMapIntrinsicsSafe || node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
           node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
           node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
-          node.init.arguments.length !== 0) return;
+          (node.init.arguments.length > 1 ||
+          (node.init.arguments.length === 1 &&
+            (node.init.arguments[0]?.type !== 'ArrayExpression' ||
+              node.init.arguments[0].elements.some(entry =>
+                entry?.type !== 'ArrayExpression' || entry.elements.length !== 2 ||
+                entry.elements.some(value => value?.type === 'SpreadElement')))))) return;
       const key = bindings.get(node.id);
       const declaration = promiseMapParents?.get(node);
       if (key && declaration?.type === 'VariableDeclaration' && declaration.kind === 'const') {
@@ -2593,6 +3251,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
     for (const [key] of promiseMapCandidates) {
       if ((assignedFunctionWrites.get(file + '::' + key) || []).length) continue;
       let safe = true;
+      const mapInitializer = promiseMapCandidates.get(key)?.init;
+      if (mapInitializer?.arguments.length === 1) {
+        const entries = mapInitializer.arguments[0]?.elements || [];
+        if (entries.some(entry => entry?.type !== 'ArrayExpression' ||
+            entry.elements.length !== 2 || entry.elements[0]?.type === 'SpreadElement' ||
+            entry.elements[1]?.type === 'SpreadElement' ||
+            !isNativePromiseExpression(entry.elements[1]))) safe = false;
+      }
       visit(ast, node => {
         if (!safe || node.type !== 'Identifier' || bindings.get(node) !== key) return;
         const parent = promiseMapParents?.get(node);
@@ -2610,6 +3276,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
             !isNativePromiseExpression(call.arguments[1]))) safe = false;
       });
       if (safe) nativePromiseMapBindings.add(key);
+      else promiseQueueFallbackMapCandidates.delete(key);
+    }
+    let fallbackInvalidationChanged = true;
+    for (let pass = 0; pass < 8 && fallbackInvalidationChanged; pass++) {
+      fallbackInvalidationChanged = false;
+      for (const [key, writes] of promiseWrites) {
+        if (nativePromiseBindings.has(key) && writes.some(value => !isNativePromiseExpression(value))) {
+          nativePromiseBindings.delete(key);
+          fallbackInvalidationChanged = true;
+        }
+      }
+      for (const [key, initializers] of promiseInitializers) {
+        if (nativePromiseBindings.has(key) &&
+            initializers.some(value => !isNativePromiseExpression(value))) {
+          nativePromiseBindings.delete(key);
+          fallbackInvalidationChanged = true;
+        }
+      }
     }
     const isGuardedNativePromiseMapValue = (identifier, useNode) => {
       if (identifier?.type !== 'Identifier') return false;
@@ -2640,7 +3324,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const methodName = node.callee.computed
         ? staticValue(node.callee.property, constants, 0, bindings) : node.callee.property.name;
       return ['then', 'catch', 'finally'].includes(methodName) &&
-        (isNativePromiseExpression(node.callee.object) ||
+        (isNativePromiseExpression(node.callee.object, 0, node) ||
           isGuardedNativePromiseMapValue(node.callee.object, node));
     };
     const opaqueThenableMethod = node => {
@@ -2648,7 +3332,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const methodName = node.callee.computed
         ? staticValue(node.callee.property, constants, 0, bindings) : node.callee.property.name;
       return ['then', 'catch', 'finally'].includes(methodName) &&
-        !isNativePromiseExpression(node.callee.object);
+        !nativePromiseMethod(node);
     };
 const callbackRecord = (callback, api, line, expression) => {
       // Chrome's runtime message listener contract supplies sendResponse as
@@ -2667,7 +3351,8 @@ const callbackRecord = (callback, api, line, expression) => {
           callbackKey = aliases.get(callbackKey) ?? precomputedCallbackAliases?.get(callbackKey);
         }
         let resolvedKey = callbackKey;
-        let definition = callbackKey && functionDefs.get(file + '::' + callbackKey);
+        let definition = callbackKey && (functionDefs.get(file + '::' + callbackKey) ||
+          crossScriptInitializerFunctionOwners.get(file)?.get(callbackKey));
         const boundOwner = callbackKey && boundCallbackOwners.get(callbackKey);
         if (boundOwner) {
           resolvedKey = boundOwner.key;
@@ -2855,7 +3540,7 @@ const callbackRecord = (callback, api, line, expression) => {
         (!knownExternalCallback && !callbackTarget && callbackTargets.length === 0);
       sites.push({
         file: rel(root, file), line, kind: 'external-callback-registration',
-        expression, callback: callbackName, callbackTarget, callbackTargets, certainty,
+        expression, registrationApi: api, callback: callbackName, callbackTarget, callbackTargets, certainty,
         resolved: callbackTarget, affectedRoots: []
       });
       if (unresolved) {
@@ -3542,11 +4227,13 @@ const callbackRecord = (callback, api, line, expression) => {
         const target = bindings.get(node.id);
         if (target && node.init.type === 'Identifier') {
           const source = bindings.get(node.init);
-          if (['Worker', 'SharedWorker'].includes(node.init.name) && !bindings.get(node.init)) workerConstructorBindings.add(target);
+          if (node.init.name === 'Worker' && !bindings.get(node.init)) workerConstructorBindings.add(target);
+          if (node.init.name === 'SharedWorker' && !bindings.get(node.init)) sharedWorkerConstructorBindings.add(target);
           if (node.init.name === 'document' || (source && documentNamespaceBindings.has(source))) documentNamespaceBindings.add(target);
           if (source && createElementMethodBindings.has(source)) createElementMethodBindings.add(target);
           if (source && appendChildMethodBindings.has(source)) appendChildMethodBindings.add(target);
           if (source && workerConstructorBindings.has(source)) workerConstructorBindings.add(target);
+          if (source && sharedWorkerConstructorBindings.has(source)) sharedWorkerConstructorBindings.add(target);
           if (source && serviceWorkerContainerBindings.has(source)) serviceWorkerContainerBindings.add(target);
           if (source && workletBindings.has(source)) workletBindings.add(target);
           if (source && scriptElementBindings.has(source)) scriptElementBindings.add(target);
@@ -3568,8 +4255,11 @@ const callbackRecord = (callback, api, line, expression) => {
             serviceWorkerContainerBindings.add(target);
           }
           if (/(?:^|\.)(?:audioWorklet|paintWorklet|layoutWorklet)$/.test(initPath)) workletBindings.add(target);
-          if (initRootIsGlobal && /^(?:window|globalThis|self)\.(?:Worker|SharedWorker)$/.test(initPath)) {
+          if (initRootIsGlobal && /^(?:window|globalThis|self)\.Worker$/.test(initPath)) {
             workerConstructorBindings.add(target);
+          }
+          if (initRootIsGlobal && /^(?:window|globalThis|self)\.SharedWorker$/.test(initPath)) {
+            sharedWorkerConstructorBindings.add(target);
           }
         }
         if (target && node.init.type === 'CallExpression') {
@@ -3591,6 +4281,7 @@ const callbackRecord = (callback, api, line, expression) => {
           if (source && serviceWorkerContainerBindings.has(source)) serviceWorkerContainerBindings.add(target);
           if (source && workletBindings.has(source)) workletBindings.add(target);
           if (source && workerConstructorBindings.has(source)) workerConstructorBindings.add(target);
+          if (source && sharedWorkerConstructorBindings.has(source)) sharedWorkerConstructorBindings.add(target);
         }
         if (target && node.right.type === 'MemberExpression') {
           const rightPath = staticMemberPath(node.right, constants, bindings);
@@ -3603,8 +4294,11 @@ const callbackRecord = (callback, api, line, expression) => {
             serviceWorkerContainerBindings.add(target);
           }
           if (/(?:^|\.)(?:audioWorklet|paintWorklet|layoutWorklet)$/.test(rightPath)) workletBindings.add(target);
-          if (rightRootIsGlobal && /^(?:window|globalThis|self)\.(?:Worker|SharedWorker)$/.test(rightPath)) {
+          if (rightRootIsGlobal && /^(?:window|globalThis|self)\.Worker$/.test(rightPath)) {
             workerConstructorBindings.add(target);
+          }
+          if (rightRootIsGlobal && /^(?:window|globalThis|self)\.SharedWorker$/.test(rightPath)) {
+            sharedWorkerConstructorBindings.add(target);
           }
         }
       }
@@ -3623,15 +4317,7 @@ const callbackRecord = (callback, api, line, expression) => {
           const spec = staticValue(node.right, constants, 0, bindings);
           const target = typeof spec === 'string' ? resolveInjected(spec) : null;
           addSite(file, node, 'dom-script-src-injection', spec, target, target ? 'resolved-local' : 'unresolved-dom-script-injection', [], staticPrefix(node.right, constants, bindings));
-          const generatedBlobUrl = node.right.type === 'CallExpression' &&
-            node.right.callee.type === 'MemberExpression' &&
-            node.right.callee.object.type === 'Identifier' &&
-            node.right.callee.object.name === 'URL' && !bindings.get(node.right.callee.object) &&
-            node.right.callee.property.name === 'createObjectURL' &&
-            node.right.arguments[0]?.type === 'NewExpression' &&
-            node.right.arguments[0].callee.type === 'Identifier' &&
-            node.right.arguments[0].callee.name === 'Blob' &&
-            !bindings.get(node.right.arguments[0].callee);
+          const generatedBlobUrl = isGeneratedBlobUrlExpression(node.right);
           const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
           if (generatedBlobUrl || generatedDataUrl) addSite(file, node, 'generated-script-source',
             generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
@@ -3652,15 +4338,7 @@ const callbackRecord = (callback, api, line, expression) => {
         addSite(file, node, 'dom-script-setAttribute-injection', spec, target, target ? 'resolved-local' : 'unresolved-dom-script-injection', [], staticPrefix(node.arguments[1], constants, bindings));
         const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
         const sourceNode = node.arguments[1];
-        const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
-          sourceNode.callee?.type === 'MemberExpression' &&
-          sourceNode.callee.object?.type === 'Identifier' &&
-          sourceNode.callee.object.name === 'URL' && !bindings.get(sourceNode.callee.object) &&
-          sourceNode.callee.property?.name === 'createObjectURL' &&
-          sourceNode.arguments[0]?.type === 'NewExpression' &&
-          sourceNode.arguments[0].callee?.type === 'Identifier' &&
-          sourceNode.arguments[0].callee.name === 'Blob' &&
-          !bindings.get(sourceNode.arguments[0].callee);
+        const generatedBlobUrl = isGeneratedBlobUrlExpression(sourceNode);
         if (generatedDataUrl || generatedBlobUrl) addSite(file, node, 'generated-script-source',
           generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
           generatedDataUrl ? staticPrefix(sourceNode, constants, bindings) : null);
@@ -3678,6 +4356,10 @@ const callbackRecord = (callback, api, line, expression) => {
       if (node.type === 'ImportExpression') {
         const spec = staticValue(node.source, constants, 0, bindings), target = typeof spec === 'string' ? resolveModuleFile(file, spec, fileSet, root, 'import') : null;
         addSite(file, node, 'dynamic-import', spec, target, target ? 'resolved-local' : 'unresolved-dynamic-import', [], staticPrefix(node.source, constants, bindings));
+        if (isGeneratedBlobUrlExpression(node.source) || (typeof spec === 'string' && /^data:/i.test(spec))) {
+          addSite(file, node, 'generated-module-source', typeof spec === 'string' ? spec : null, null,
+            'unresolved-generated-source', [], typeof spec === 'string' ? staticPrefix(node.source, constants, bindings) : null);
+        }
       }
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
           node.id.name === 'fallbackAssignments' && node.init && node.init.type === 'ObjectExpression') {
@@ -3699,24 +4381,30 @@ const callbackRecord = (callback, api, line, expression) => {
           ['window', 'globalThis', 'self'].includes(constructorRoot.name) && !bindings.get(constructorRoot) &&
           /^(?:window|globalThis|self)\.(?:Worker|SharedWorker)$/.test(constructorPath);
         const isWorker = (['Worker', 'SharedWorker'].includes(constructorName) && !bindings.get(node.callee)) ||
-          globalMemberWorker || (constructorBinding && workerConstructorBindings.has(constructorBinding));
+          globalMemberWorker || (constructorBinding && (workerConstructorBindings.has(constructorBinding) ||
+            sharedWorkerConstructorBindings.has(constructorBinding)));
         if (isWorker) {
           const sourceNode = node.arguments[0];
           const spec = staticLoaderSpecifier(sourceNode, constants, bindings);
           const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
-          addSite(file, node, 'worker-constructor', spec, target,
-            target ? 'resolved-local' : 'unresolved-worker-target', [], staticPrefix(sourceNode, constants, bindings));
-          const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
-            sourceNode.callee.type === 'MemberExpression' &&
-            sourceNode.callee.object.type === 'Identifier' &&
-            sourceNode.callee.object.name === 'URL' && !bindings.get(sourceNode.callee.object) &&
-            sourceNode.callee.property.name === 'createObjectURL' &&
-            sourceNode.arguments[0]?.type === 'NewExpression' &&
-            sourceNode.arguments[0].callee.type === 'Identifier' &&
-            sourceNode.arguments[0].callee.name === 'Blob' &&
-            !bindings.get(sourceNode.arguments[0].callee);
+          const workerKind = constructorName === 'SharedWorker' ||
+            (globalMemberWorker && constructorPath.endsWith('.SharedWorker')) ||
+            (constructorBinding && sharedWorkerConstructorBindings.has(constructorBinding))
+            ? 'shared-worker-constructor' : 'worker-constructor';
+          addSite(file, node, workerKind, spec, target,
+            target ? 'resolved-local' : (workerKind === 'shared-worker-constructor'
+              ? 'unresolved-shared-worker-target' : 'unresolved-worker-target'),
+            [], staticPrefix(sourceNode, constants, bindings));
+          const generatedBlobUrl = isGeneratedBlobUrlExpression(sourceNode);
           const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
-          if (generatedBlobUrl || generatedDataUrl) addSite(file, node, 'generated-worker-source',
+          if (generatedBlobUrl || generatedDataUrl) {
+            const declaration = fileParents?.get(node);
+            const instanceKey = declaration?.type === 'VariableDeclarator' && declaration.id?.type === 'Identifier'
+              ? bindings.get(declaration.id) : null;
+            if (instanceKey) generatedWorkerInstanceBindings.add(instanceKey);
+          }
+          if (generatedBlobUrl || generatedDataUrl) addSite(file, node,
+            workerKind === 'shared-worker-constructor' ? 'generated-shared-worker-source' : 'generated-worker-source',
             generatedDataUrl ? spec : null, null, 'unresolved-generated-source', [],
             generatedDataUrl ? staticPrefix(sourceNode, constants, bindings) : null);
         }
@@ -3740,6 +4428,22 @@ const callbackRecord = (callback, api, line, expression) => {
         const callee = node.callee;
         const memberPath = n => { const parts = []; while (n && n.type === 'MemberExpression') { parts.unshift(n.computed ? staticValue(n.property, constants, 0, bindings) : n.property.name); n = n.object; } if (n && n.type === 'Identifier') { const key = bindings.get(n); parts.unshift(key && scriptingNamespaceBindings.has(key) ? 'chrome.scripting' : n.name); } return parts.filter(Boolean).join('.'); };
         const fullPath = memberPath(callee);
+        const postMessageMethod = callee.type === 'MemberExpression' &&
+          (callee.computed ? staticValue(callee.property, constants, 0, bindings) : callee.property.name) === 'postMessage';
+        const workerReceiverKey = callee.type === 'MemberExpression' &&
+          callee.object?.type === 'Identifier' ? bindings.get(callee.object) : null;
+        if (postMessageMethod && workerReceiverKey && generatedWorkerInstanceBindings.has(workerReceiverKey)) {
+          for (const argument of node.arguments) {
+            if (argument?.type !== 'ObjectExpression') continue;
+            for (const property of argument.properties) {
+              if (property.type !== 'Property' || property.value?.type !== 'Identifier' ||
+                  !generatedBlobUrlBindings.has(bindings.get(property.value))) continue;
+              const payloadName = property.key?.name || property.key?.value || property.value.name;
+              addSite(file, property, 'generated-worker-message-payload', payloadName, null,
+                'unresolved-generated-source-payload', [], null);
+            }
+          }
+        }
         const documentWrite = ['document.write', 'document.writeln', 'window.document.write',
           'window.document.writeln', 'globalThis.document.write', 'globalThis.document.writeln'].includes(fullPath);
         if (documentWrite) {
@@ -3762,11 +4466,21 @@ const callbackRecord = (callback, api, line, expression) => {
           addSite(file, node, 'importScripts', null, null, 'unresolved-shadowed-importScripts', [], staticPrefix(node.arguments[0], constants, bindings));
         } else if (callee.type === 'Identifier' && importScriptsAliasBindings.has(bindings.get(callee))) {
           const aliasBinding = bindings.get(callee);
-          addSite(file, node, 'importScripts', null, null,
-            mutableImportScriptsAliasBindings.has(aliasBinding)
-              ? 'unresolved-mutable-aliased-importScripts'
-              : 'unresolved-aliased-importScripts',
-            [], staticPrefix(node.arguments[0], constants, bindings));
+          if (mutableImportScriptsAliasBindings.has(aliasBinding)) {
+            addSite(file, node, 'importScripts', null, null,
+              'unresolved-mutable-aliased-importScripts', [], staticPrefix(node.arguments[0], constants, bindings));
+          } else {
+            for (const arg of node.arguments) {
+              const boundedValues = arg.type === 'Identifier' ? loopValues.get(bindings.get(arg)) : null;
+              const specs = Array.isArray(boundedValues) ? boundedValues : [staticValue(arg, constants, 0, bindings)];
+              for (const spec of specs) {
+                const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
+                addSite(file, node, 'importScripts', spec, target,
+                  target ? 'resolved-local' : 'unresolved-aliased-importScripts',
+                  [], staticPrefix(arg, constants, bindings));
+              }
+            }
+          }
         } else if (callee.type === 'Identifier' && callee.name === 'importScripts') {
           for (const arg of node.arguments) {
             const boundedValues = arg.type === 'Identifier' ? loopValues.get(bindings.get(arg)) : null;
@@ -3774,6 +4488,10 @@ const callbackRecord = (callback, api, line, expression) => {
             for (const spec of specs) {
               const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
               addSite(file, node, 'importScripts', spec, target, target ? 'resolved-local' : 'unresolved-importScripts', [], staticPrefix(arg, constants, bindings));
+              if (isGeneratedBlobUrlExpression(arg) || (typeof spec === 'string' && /^data:/i.test(spec))) {
+                addSite(file, node, 'generated-importScripts-source', typeof spec === 'string' ? spec : null,
+                  null, 'unresolved-generated-source', [], typeof spec === 'string' ? staticPrefix(arg, constants, bindings) : null);
+              }
             }
           }
         }
@@ -3804,15 +4522,7 @@ const callbackRecord = (callback, api, line, expression) => {
             target ? 'resolved-local' : (serviceWorkerRegister
               ? 'unresolved-service-worker-target' : 'unresolved-worklet-module'),
             [], staticPrefix(sourceNode, constants, bindings));
-          const generatedBlobUrl = sourceNode?.type === 'CallExpression' &&
-            sourceNode.callee?.type === 'MemberExpression' &&
-            sourceNode.callee.object?.type === 'Identifier' &&
-            sourceNode.callee.object.name === 'URL' && !bindings.get(sourceNode.callee.object) &&
-            sourceNode.callee.property?.name === 'createObjectURL' &&
-            sourceNode.arguments[0]?.type === 'NewExpression' &&
-            sourceNode.arguments[0].callee?.type === 'Identifier' &&
-            sourceNode.arguments[0].callee.name === 'Blob' &&
-            !bindings.get(sourceNode.arguments[0].callee);
+          const generatedBlobUrl = isGeneratedBlobUrlExpression(sourceNode);
           const generatedDataUrl = typeof spec === 'string' && /^data:/i.test(spec);
           if (generatedBlobUrl || generatedDataUrl) {
             const generatedKind = workletModule ? 'generated-worklet-source' : 'generated-service-worker-source';
@@ -4171,17 +4881,81 @@ const callbackRecord = (callback, api, line, expression) => {
   const unresolvedExternalCallbackOwners = uncertainty.filter(site =>
     site.kind === 'unresolved-external-callback-owner'
   );
+  const callbackRegistrationSites = sites.filter(site => site.kind === 'external-callback-registration');
+  const callbackRegistrationByLocation = new Map();
+  for (const site of callbackRegistrationSites) {
+    const key = [site.file, site.line, site.expression, site.registrationApi || ''].join('::');
+    if (!callbackRegistrationByLocation.has(key)) callbackRegistrationByLocation.set(key, []);
+    callbackRegistrationByLocation.get(key).push(site);
+  }
+  const callbackObservationGroups = new Map();
+  for (const observation of unresolvedExternalCallbackOwners) {
+    const key = [observation.file, observation.line, observation.expression, observation.registrationApi || ''].join('::');
+    const registrations = callbackRegistrationByLocation.get(key) || [];
+    if (!callbackObservationGroups.has(key)) callbackObservationGroups.set(key, {
+      file: observation.file, line: observation.line, expression: observation.expression,
+      registrationApi: observation.registrationApi || null, observationCount: 0,
+      certainty: observation.certainty || null, callbackNames: [], callbackTargets: [],
+      ownershipCertainties: []
+    });
+    const group = callbackObservationGroups.get(key);
+    group.observationCount++;
+    for (const registration of registrations) {
+      if (registration.callback && !group.callbackNames.includes(registration.callback)) {
+        group.callbackNames.push(registration.callback);
+      }
+      for (const target of registration.callbackTargets || []) {
+        if (target && !group.callbackTargets.includes(target)) group.callbackTargets.push(target);
+      }
+      if (registration.certainty && !group.ownershipCertainties.includes(registration.certainty)) {
+        group.ownershipCertainties.push(registration.certainty);
+      }
+    }
+  }
+  const callbackGroups = [...callbackObservationGroups.values()].map(group => ({
+    ...group,
+    callback: group.callbackNames.length === 1 ? group.callbackNames[0]
+      : group.callbackNames.length ? '[multiple callback expressions]' : null,
+    callbackTarget: group.callbackTargets.length === 1 ? group.callbackTargets[0] : null,
+    ownership: group.ownershipCertainties.length === 1 ? group.ownershipCertainties[0]
+      : group.ownershipCertainties.length ? 'multiple-registration-ownership-states'
+        : group.certainty || 'unresolved',
+    ownershipCertainties: group.ownershipCertainties
+  })).sort((a, b) =>
+    a.file.localeCompare(b.file) || a.line - b.line || String(a.expression).localeCompare(String(b.expression)));
+  const callbackGroupsByFile = new Map();
+  for (const group of callbackGroups) {
+    if (!callbackGroupsByFile.has(group.file)) callbackGroupsByFile.set(group.file, {
+      observations: 0, uniqueSourceLocations: 0, sourceLocations: []
+    });
+    const entry = callbackGroupsByFile.get(group.file);
+    entry.observations += group.observationCount;
+    entry.uniqueSourceLocations++;
+    entry.sourceLocations.push({ line: group.line, expression: group.expression,
+      registrationApi: group.registrationApi, observationCount: group.observationCount,
+      ownership: group.ownership, callbackTargets: group.callbackTargets });
+  }
+  const uniqueCallbackSourceExpressions = new Set(callbackGroups.map(group =>
+    [group.file, group.expression, group.registrationApi || ''].join('::')));
   const unresolvedExternalCallbackSites = {
     total: unresolvedExternalCallbackOwners.length,
-    samples: unresolvedExternalCallbackOwners.slice(0, 40).map(site => ({
-      file: site.file, line: site.line, expression: site.expression,
-      registrationApi: site.registrationApi || null, affectedRoots: site.affectedRoots
-    }))
+    uniqueSourceExpressions: uniqueCallbackSourceExpressions.size,
+    uniqueSourceLocations: callbackGroups.length,
+    additionalObservationsBeyondUniqueExpressions:
+      unresolvedExternalCallbackOwners.length - uniqueCallbackSourceExpressions.size,
+    duplicateObservationsAtSameLocation: unresolvedExternalCallbackOwners.length - callbackGroups.length,
+    byOwnership: Object.fromEntries([...callbackGroups.reduce((counts, group) => {
+      counts.set(group.ownership, (counts.get(group.ownership) || 0) + group.observationCount);
+      return counts;
+    }, new Map())].sort((a, b) => b[1] - a[1])),
+    byFile: Object.fromEntries([...callbackGroupsByFile].sort((a, b) => a[0].localeCompare(b[0]))),
+    groups: callbackGroups,
+    samples: callbackGroups.slice(0, 40)
   };
   const unresolvedLoaderSites = uncertainty.filter(site => [
     'dynamic-import', 'importScripts', 'chrome.scripting.executeScript.files',
     'chrome.scripting.executeScript', 'chrome.scripting.registerContentScripts',
-    'worker-constructor', 'dom-script-src-injection', 'dom-script-setAttribute-injection', 'require'
+    'worker-constructor', 'shared-worker-constructor', 'dom-script-src-injection', 'dom-script-setAttribute-injection', 'require'
   ].includes(site.kind)).map(site => ({
     file: site.file, line: site.line, kind: site.kind, expression: site.expression,
     scopePath: site.scopePath || null, affectedRoots: site.affectedRoots
@@ -4195,7 +4969,7 @@ const callbackRecord = (callback, api, line, expression) => {
     executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
   }
   const generatedSourceKinds = new Set([
-    'generated-script-source', 'generated-worker-source', 'generated-worklet-source',
+    'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-module-source', 'generated-importScripts-source',
     'generated-service-worker-source', 'dom-script-inline-source',
     'document-write-script-injection'
   ]);
@@ -4204,8 +4978,8 @@ const callbackRecord = (callback, api, line, expression) => {
     affectedRoots: site.affectedRoots
   }));
   const workerWorkletSiteKinds = new Set([
-    'worker-constructor', 'service-worker-register', 'worklet-module', 'importScripts',
-    'generated-worker-source', 'generated-worklet-source', 'generated-service-worker-source'
+    'worker-constructor', 'shared-worker-constructor', 'service-worker-register', 'worklet-module', 'importScripts',
+    'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-service-worker-source', 'generated-module-source', 'generated-importScripts-source', 'generated-worker-message-payload'
   ]);
   const workerWorkletSites = sites.filter(site => workerWorkletSiteKinds.has(site.kind)).map(site => ({
     file: site.file, line: site.line, kind: site.kind, expression: site.expression || null,
@@ -4262,7 +5036,18 @@ function run(root) {
   console.log('Uncertainty observations by affected root: ' + JSON.stringify(result.uncertaintySummary.byAffectedRoot));
   console.log('Unresolved computed-property use roles: ' + JSON.stringify(result.uncertaintySummary.computedPropertyRoles));
   console.log('Unresolved computed-property call/construct sites: ' + JSON.stringify(result.uncertaintySummary.computedPropertyCallSites));
-  console.log('Unresolved external callback owners (first 40 of ' + result.uncertaintySummary.unresolvedExternalCallbackSites.total + '): ' + JSON.stringify(result.uncertaintySummary.unresolvedExternalCallbackSites.samples));
+  console.log('Unresolved external callback-owner census (observations, unique source locations, duplicate observations): ' + JSON.stringify({
+    total: result.uncertaintySummary.unresolvedExternalCallbackSites.total,
+    uniqueSourceExpressions: result.uncertaintySummary.unresolvedExternalCallbackSites.uniqueSourceExpressions,
+    uniqueSourceLocations: result.uncertaintySummary.unresolvedExternalCallbackSites.uniqueSourceLocations,
+    additionalObservationsBeyondUniqueExpressions:
+      result.uncertaintySummary.unresolvedExternalCallbackSites.additionalObservationsBeyondUniqueExpressions,
+    duplicateObservationsAtSameLocation:
+      result.uncertaintySummary.unresolvedExternalCallbackSites.duplicateObservationsAtSameLocation,
+    byOwnership: result.uncertaintySummary.unresolvedExternalCallbackSites.byOwnership
+  }));
+  console.log('Complete unresolved external callback-owner groups by source location: ' + JSON.stringify(result.uncertaintySummary.unresolvedExternalCallbackSites.groups));
+  console.log('Unresolved external callback-owner groups by file: ' + JSON.stringify(result.uncertaintySummary.unresolvedExternalCallbackSites.byFile));
   console.log('Dynamic execution boundaries by kind: ' + JSON.stringify(result.uncertaintySummary.executionBoundaryCounts));
   console.log('Dynamic execution boundary inventory: ' + JSON.stringify(result.uncertaintySummary.dynamicExecutionBoundaries));
   console.log('Generated-source boundary inventory: ' + JSON.stringify(result.uncertaintySummary.generatedSourceBoundaries));

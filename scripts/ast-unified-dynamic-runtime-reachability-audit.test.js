@@ -62,6 +62,36 @@ test('propagates callback owners through multiple wrapper parameters and local a
   assert.equal(result.uncertainty.filter(item => item.kind === 'unresolved-external-callback-owner').length, 0);
 });
 
+test('retains unknown external callers for exported callback-parameter functions', () => {
+  const result = run({
+    'package.json': JSON.stringify({
+      main: 'scripts/main.js',
+      scripts: { audit: 'node scripts/main.js' }
+    }),
+    'scripts/main.js': [
+      "export function installListener(handler) {",
+      "  self.addEventListener('message', handler);",
+      "}",
+      "function localHandler() {}",
+      "installListener(localHandler);"
+    ].join('\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'external-callback-registration'
+  );
+  assert.ok(site, JSON.stringify(result.dynamicSites));
+  assert.equal(site.certainty, 'partially-resolved-interprocedural-callback-arguments');
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.line === site.line
+  ), JSON.stringify(result.uncertainty));
+  assert.ok(site.callbackTargets.some(target => target.includes('localHandler')));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('keeps nested callback wrappers uncertain when an intermediate parameter has no known caller', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
@@ -734,19 +764,25 @@ test('resolves Worker and SharedWorker entrypoints, including constructor aliase
       "new Worker('./worker.js');",
       "const WorkerAlias = Worker; new WorkerAlias(new URL('./module-worker.js', import.meta.url), { type: 'module' });",
       "new SharedWorker('./shared-worker.js');",
+      "const SharedWorkerAlias = SharedWorker; new SharedWorkerAlias('./shared-alias-worker.js');",
+      "const GlobalSharedWorkerAlias = globalThis.SharedWorker; new GlobalSharedWorkerAlias('./global-shared-worker.js');",
       "new window.Worker('./window-worker.js');",
       "const GlobalWorkerAlias = globalThis.Worker; new GlobalWorkerAlias('./global-worker.js');"
     ].join(' '),
     'scripts/worker.js': 'self.onmessage = () => {};',
     'scripts/module-worker.js': 'importScripts("./worker-dependency.js");',
     'scripts/shared-worker.js': 'onconnect = () => {};',
+    'scripts/shared-alias-worker.js': 'onconnect = () => {};',
+    'scripts/global-shared-worker.js': 'onconnect = () => {};',
     'scripts/window-worker.js': 'self.windowWorker = true;',
     'scripts/global-worker.js': 'self.globalWorker = true;',
     'scripts/worker-dependency.js': 'self.dependency = true;'
   });
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/worker.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/module-worker.js'));
-  assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/shared-worker.js'));
+  assert.ok(edge(result, 'shared-worker-constructor', 'scripts/main.js', 'scripts/shared-worker.js'));
+  assert.ok(edge(result, 'shared-worker-constructor', 'scripts/main.js', 'scripts/shared-alias-worker.js'));
+  assert.ok(edge(result, 'shared-worker-constructor', 'scripts/main.js', 'scripts/global-shared-worker.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/window-worker.js'));
   assert.ok(edge(result, 'worker-constructor', 'scripts/main.js', 'scripts/global-worker.js'));
   assert.ok(edge(result, 'importScripts', 'scripts/module-worker.js', 'scripts/worker-dependency.js'));
@@ -998,6 +1034,35 @@ test('keeps immutable importScripts aliases as unresolved message-driven loader 
   assert.equal(edge(result, 'importScripts', 'scripts/alias-worker.js', 'scripts/plugins/runtime.js'), false);
 });
 
+test('resolves only static local paths through immutable nested importScripts aliases', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "new Worker('./alias-worker.js');",
+    'scripts/alias-worker.js': [
+      'const firstLoader = importScripts;',
+      'const nestedLoader = firstLoader;',
+      "const localPath = './plugins/static-import.js';",
+      "nestedLoader(localPath);",
+      'self.onmessage = event => nestedLoader(event.data);'
+    ].join('\n'),
+    'scripts/plugins/static-import.js': 'self.staticImport = true;'
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'scripts/alias-worker.js' && item.kind === 'importScripts'
+  );
+  assert.equal(sites.length, 2, JSON.stringify(result.dynamicSites));
+  const staticSite = sites.find(item => item.expression === './plugins/static-import.js');
+  const opaqueSite = sites.find(item => item.expression === null);
+  assert.ok(staticSite, JSON.stringify(sites));
+  assert.equal(staticSite.certainty, 'resolved-local');
+  assert.ok(edge(result, 'importScripts', 'scripts/alias-worker.js', 'scripts/plugins/static-import.js'));
+  assert.ok(opaqueSite, JSON.stringify(sites));
+  assert.equal(opaqueSite.certainty, 'unresolved-aliased-importScripts');
+  assert.equal(opaqueSite.resolved, null);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('keeps mutable and reassigned importScripts aliases unresolved for message payloads', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
@@ -1051,13 +1116,17 @@ test('keeps message-derived nested Worker and SharedWorker targets unresolved', 
     'scripts/plugins/nested-worker.js': 'self.nested = true;'
   });
   const nestedSites = result.dynamicSites.filter(item =>
-    item.file === 'scripts/message-router.js' && item.kind === 'worker-constructor'
+    item.file === 'scripts/message-router.js' &&
+    ['worker-constructor', 'shared-worker-constructor'].includes(item.kind)
   );
-  assert.equal(nestedSites.length, 2, JSON.stringify(result.dynamicSites));
-  for (const site of nestedSites) {
-    assert.equal(site.resolved, null);
-    assert.match(site.certainty, /unresolved/);
-  }
+  const dedicated = nestedSites.filter(item => item.kind === 'worker-constructor');
+  const shared = nestedSites.filter(item => item.kind === 'shared-worker-constructor');
+  assert.equal(dedicated.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(shared.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(dedicated.every(site => site.resolved === null &&
+    site.certainty === 'unresolved-worker-target'), JSON.stringify(dedicated));
+  assert.ok(shared.every(site => site.resolved === null &&
+    site.certainty === 'unresolved-shared-worker-target'), JSON.stringify(shared));
   assert.equal(edge(result, 'worker-constructor', 'scripts/message-router.js', 'scripts/plugins/nested-worker.js'), false);
   assert.ok(result.uncertainFiles.some(item =>
     item.file === 'scripts/plugins/nested-worker.js' && item.affectedRoots.includes('scripts/main.js')
@@ -4028,9 +4097,10 @@ test('tracks only guarded values from non-escaping Promise-only Maps', () => {
       'function fillUnguarded(key) { const operation = (async () => true)(); unguardedLocks.set(key, operation); }',
       'function fillEscaped(key) { const operation = (async () => true)(); escapedLocks.set(key, operation); return escapedLocks; }',
       'function onGuarded() {}',
+      'function onGuardedFailure() {}',
       'function onUnguarded() {}',
       'function onEscaped() {}',
-      'function waitForLock(key) { const current = locks.get(key); if (current) current.catch(onGuarded); }',
+      'function waitForLock(key) { const current = locks.get(key); if (current) current.catch(() => {}).then(onGuarded).catch(onGuardedFailure); }',
       'function waitWithoutGuard(key) { const current = unguardedLocks.get(key); current.catch(onUnguarded); }',
       'function waitForEscapedLock(key) { const current = escapedLocks.get(key); if (current) current.catch(onEscaped); }'
     ].join('\n')
@@ -4038,15 +4108,274 @@ test('tracks only guarded values from non-escaping Promise-only Maps', () => {
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
   const guarded = registrations.filter(item => item.callback === 'onGuarded');
+  const guardedFailure = registrations.filter(item => item.callback === 'onGuardedFailure');
   assert.equal(guarded.length, 1, JSON.stringify(registrations));
+  assert.equal(guardedFailure.length, 1, JSON.stringify(registrations));
   assert.ok(guarded[0].certainty.startsWith('resolved-'), JSON.stringify(guarded[0]));
-  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
-    item.line === 11 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
-    JSON.stringify(result.uncertainty));
+  assert.equal(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.line === 10 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    false, JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
     item.line === 12 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.line === 13 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('tracks Promise-queue fallback Maps through native Promise writes, replacement, and deletion', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'function enqueue(key) {',
+      '  const previous = locks.get(key) || Promise.resolve();',
+      '  const operation = previous.catch(() => {}).then(onQueued);',
+      '  locks.set(key, operation);',
+      '  return operation;',
+      '}',
+      'function onQueued() {}',
+      'function onSettled() {}',
+      'function onReplacement() {}',
+      'enqueue("one").catch(onSettled);',
+      'locks.set("two", Promise.resolve());',
+      'locks.set("two", Promise.resolve().then(onReplacement));',
+      'locks.delete("two");',
+      'function readAfterDelete() { const previous = locks.get("two") || Promise.resolve(); previous.catch(onAfterDelete); }',
+      'function onAfterDelete() {}',
+      'const opaqueLocks = new Map();',
+      'function storeOpaque(key, value) { opaqueLocks.set(key, value); }',
+      'function readOpaque(key) { const previous = opaqueLocks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+      'const escapedLocks = new Map();',
+      'function escapeLocks() { return escapedLocks; }',
+      'function readEscaped(key) { const previous = escapedLocks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+      'const mutatedLocks = new Map();',
+      'mutatedLocks.set = function() {};',
+      'function readMutated(key) { const previous = mutatedLocks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+      'const directLocks = new Map();',
+      'function readDirect(key) { const previous = directLocks.get(key); previous.catch(onSettled); }',
+      'const seededLocks = new Map([["seed", Promise.resolve()]]);',
+      'function readSeeded() { const previous = seededLocks.get("seed") || Promise.resolve(); previous.catch(onSeeded); }',
+      'function onSeeded() {}',
+      'const opaqueInitLocks = new Map([["bad", customThenable]]);',
+      'function readOpaqueInit() { const previous = opaqueInitLocks.get("bad") || Promise.resolve(); previous.catch(onInitOpaque); }',
+      'function onInitOpaque() {}'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
+  const settled = registrations.filter(item => item.callback === 'onSettled');
+  assert.equal(settled.length, 1, JSON.stringify(registrations));
+  assert.ok(settled[0].certainty.startsWith('resolved-'), JSON.stringify(settled[0]));
+  assert.ok(result.dynamicSites.some(item => item.callback === 'onQueued' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(item => item.callback === 'onSeeded' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(item => item.callback === 'onAfterDelete' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+  for (const line of [19, 22, 25, 27, 32]) {
+    assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === line &&
+      item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  }
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps Promise-queue Map retrieval uncertain when another classic script mutates Map intrinsics', () => {
+  const mutations = [
+    'Map.prototype.get = function() { return customThenable; };',
+    'globalThis.Map = CustomMap;'
+  ];
+  for (const mutation of mutations) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+        'mutate-map.js', 'queue.js'
+      ] }] }),
+      'extension/mutate-map.js': mutation,
+      'extension/queue.js': [
+        'const locks = new Map();',
+        'function read(key) { const previous = locks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+        'function onSettled() {}'
+      ].join('\n')
+    });
+    assert.ok(result.uncertainty.some(item => item.file === 'extension/queue.js' &&
+      item.line === 2 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      JSON.stringify({ mutation, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
+
+
+test('traces immutable Promise parameters through a unique manifest-ordered classic-script initializer', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'const suiteSettingsReadyPromise = chrome.storage.local.get({enabled:true}).then(value => value);',
+      'const readyAlias = suiteSettingsReadyPromise;',
+      'function initializeFeature(ready) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready }); }',
+      'const initializeAlias = initializeFeature;',
+      'initializeAlias(readyAlias);'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(item =>
+    item.file === 'extension/initializer.js' && item.callback === 'onReady');
+  assert.equal(resolved.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(resolved[0].certainty.startsWith('resolved-'), JSON.stringify(resolved[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+    item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    false, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('traces async function aliases passed through classic-script initializer parameters', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ refreshDoubleClickBlb }) {',
+      '    refreshDoubleClickBlb().catch(onRefreshComplete);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onRefreshComplete() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'async function refreshDoubleClickBlb() { return true; }',
+      'const refreshAlias = refreshDoubleClickBlb;',
+      'globalThis.FeatureModule.initialize({ refreshDoubleClickBlb: refreshAlias });'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(item =>
+    item.file === 'extension/initializer.js' && item.callback === 'onRefreshComplete');
+  assert.equal(resolved.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(resolved[0].certainty.startsWith('resolved-'), JSON.stringify(resolved[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+    item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    false, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps cross-script initializer provenance uncertain when its initializer escapes to unknown callers', () => {
+  const makeFiles = content => ({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': content
+  });
+  const cases = [
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      'const initializeAlias = globalThis.FeatureModule.initialize;',
+      'initializeAlias({ suiteSettingsReadyPromise: customThenable });'
+    ].join('\n'),
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      'const moduleAlias = globalThis.FeatureModule;',
+      'moduleAlias.initialize({ suiteSettingsReadyPromise: customThenable });'
+    ].join('\n'),
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      'window.FeatureModule.initialize({ suiteSettingsReadyPromise: customThenable });'
+    ].join('\n'),
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      'const root = globalThis;',
+      'const initializeAlias = root.FeatureModule.initialize;',
+      'initializeAlias({ suiteSettingsReadyPromise: customThenable });'
+    ].join('\n'),
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      '(function(root) { const initializeAlias = root.FeatureModule.initialize; initializeAlias({ suiteSettingsReadyPromise: customThenable }); })(globalThis);'
+    ].join('\n')
+  ];
+  for (const content of cases) {
+    const result = run(makeFiles(content));
+    assert.ok(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+      item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      JSON.stringify({ dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
+
+
+test('keeps cross-script initializer parameters unresolved for same-name globals, conflicting callers, reassignment, and wrong order', () => {
+  const makeFiles = (order, content) => ({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: order }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': content
+  });
+  const cases = [
+    makeFiles(['initializer.js', 'content.js'], [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'suiteSettingsReadyPromise = customThenable;',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n')),
+    makeFiles(['content.js', 'initializer.js'], [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n')),
+    makeFiles(['initializer.js', 'content.js'], [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise });',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n'))
+  ];
+  for (const files of cases) {
+    const result = run(files);
+    assert.ok(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+      item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      JSON.stringify(result.uncertainty));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+  const sameName = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/initializer.js': [
+      'function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': 'const suiteSettingsReadyPromise = Promise.resolve();'
+  });
+  assert.ok(sameName.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(sameName.uncertainty));
 });
 
 
@@ -4055,6 +4384,7 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
       'function onTabs() {}',
+      'function onPermissions() {}',
       'function onWindow() {}',
       'function onStorage() {}',
       'function onCallback() {}',
@@ -4062,6 +4392,8 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
       'function onSendCallback() {}',
       'function onUnknown() {}',
       'chrome.tabs.query({active:true}).then(onTabs);',
+      'chrome.permissions.request({origins:[\"https://example.test/*\"]}).then(onPermissions);',
+      'chrome.permissions.contains({origins:[\"https://example.test/*\"]}).then(onPermissions);',
       'chrome.windows.getLastFocused().then(onWindow);',
       'chrome.storage.local.get({}).then(onStorage);',
       'chrome.storage.local.set({enabled:true}).then(onStorage);',
@@ -4077,17 +4409,20 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
     ].join('\n'),
     'scripts/mutated.js': [
       'chrome.tabs.query = function() { return {then() {}}; };',
-      'chrome.tabs.query({}).then(() => {});'
+      'chrome.tabs.query({}).then(() => {});',
+      'chrome.permissions.request = function() { return {then() {}}; };',
+      'chrome.permissions.request({origins:[]}).then(() => {});'
     ].join('\n'),
     'scripts/shadowed.js': [
-      'function shadowed(chrome) { chrome.tabs.query({}).then(() => {}); }'
+      'function shadowed(chrome) { chrome.tabs.query({}).then(() => {}); }',
+      'function shadowedPermissions(chrome) { chrome.permissions.contains({origins:[]}).then(() => {}); }'
     ].join('\n')
   });
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
-  for (const callback of ['onTabs', 'onWindow', 'onStorage']) {
+  for (const callback of ['onTabs', 'onWindow', 'onStorage', 'onPermissions']) {
     const matches = registrations.filter(item => item.callback === callback);
-    assert.equal(matches.length, callback === 'onStorage' ? 7 : 1, JSON.stringify(registrations));
+    assert.equal(matches.length, callback === 'onStorage' ? 7 : callback === 'onPermissions' ? 2 : 1, JSON.stringify(registrations));
     assert.ok(matches[0].certainty.startsWith('resolved-'), JSON.stringify(matches[0]));
   }
   assert.ok(registrations.some(item => item.callback === 'onCallback' &&
@@ -4096,17 +4431,21 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
     item.certainty.startsWith('resolved-')), JSON.stringify(registrations));
   assert.ok(registrations.some(item => item.callback === 'onSendCallback' &&
     item.certainty === 'resolved-function-binding'), JSON.stringify(registrations));
-  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === 20 &&
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === 23 &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/shadowed.js' && item.line === 1 &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/mutated.js' && item.line === 2 &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/mutated.js' && item.line === 4 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/shadowed.js' && item.line === 2 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
 
-test('recognizes synchronous wrappers with one direct native-Promise return only', () => {
+test('recognizes synchronous wrappers only when every return path yields a native Promise', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
@@ -4114,10 +4453,13 @@ test('recognizes synchronous wrappers with one direct native-Promise return only
       'function enqueue() { const result = queue.then(() => true); return result; }',
       'function customThenable() { return { then(resolve) { resolve(true); } }; }',
       'function maybePromise(flag) { if (flag) return Promise.resolve(true); }',
+      'function allPathsPromise(flag) { if (flag) return Promise.resolve(true); return Promise.resolve(false); }',
+      'function onAllPathsPromise() {}',
       'function onReturnedPromise() {}',
       'function onOpaqueThenable() {}',
       'function onMaybePromise() {}',
       'enqueue().catch(onReturnedPromise);',
+      'allPathsPromise(true).then(onAllPathsPromise);',
       'customThenable().then(onOpaqueThenable);',
       'maybePromise(true).then(onMaybePromise);'
     ].join('\n')
@@ -4125,14 +4467,18 @@ test('recognizes synchronous wrappers with one direct native-Promise return only
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
   const returned = registrations.filter(item => item.callback === 'onReturnedPromise');
+  const allPaths = registrations.filter(item => item.callback === 'onAllPathsPromise');
   assert.equal(returned.length, 1, JSON.stringify(registrations));
+  assert.equal(allPaths.length, 1, JSON.stringify(registrations));
+  assert.ok(allPaths[0].certainty.startsWith('resolved-') && allPaths[0].callbackTargets.length === 1,
+    JSON.stringify(allPaths[0]));
   assert.ok(returned.every(item => item.certainty.startsWith('resolved-') &&
     item.callbackTargets.length === 1), JSON.stringify(returned));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
-    item.line === 9 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    item.line === 12 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
-    item.line === 10 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    item.line === 13 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
@@ -4865,9 +5211,10 @@ test('keeps shadowed, aliased, and mutated setAttribute script sources unresolve
   );
   assert.equal(scriptInjections.length, 3, JSON.stringify(result.dynamicSites));
   assert.ok(scriptInjections.every(item => item.certainty === 'unresolved-dom-script-injection'));
-  assert.equal(result.uncertainty.filter(item =>
+  const generatedScriptSources = result.uncertainty.filter(item =>
     item.kind === 'generated-script-source' && item.affectedRoots.includes('scripts/main.js')
-  ).length, 0, JSON.stringify(result.uncertainty));
+  );
+  assert.equal(generatedScriptSources.length, 1, JSON.stringify(result.uncertainty));
   assert.equal(result.edges.some(item =>
     item.kind === 'dom-script-setAttribute-injection' && item.to === 'scripts/main.js'
   ), false);
@@ -4901,10 +5248,13 @@ test('keeps Worker and Worklet generated-source aliases, shadowing, and mutation
   assert.ok(result.dynamicSites.filter(item =>
     ['worker-constructor', 'worklet-module'].includes(item.kind)
   ).every(item => item.certainty.startsWith('unresolved-')));
-  assert.equal(result.uncertainty.filter(item =>
+  const generatedSources = result.uncertainty.filter(item =>
     ['generated-worker-source', 'generated-worklet-source'].includes(item.kind) &&
     item.affectedRoots.includes('scripts/main.js')
-  ).length, 0, JSON.stringify(result.uncertainty));
+  );
+  assert.equal(generatedSources.length, 2, JSON.stringify(result.uncertainty));
+  assert.deepEqual(generatedSources.map(item => item.kind).sort(),
+    ['generated-worker-source', 'generated-worklet-source']);
   assert.equal(result.edges.some(item =>
     ['worker-constructor', 'worklet-module'].includes(item.kind) && item.from === 'scripts/main.js'
   ), false);
@@ -4926,14 +5276,17 @@ test('keeps SharedWorker data-URL and Blob-generated sources unresolved across a
       'new SharedWorker(mutableSharedSource);'
     ].join(' ')
   });
-  const sites = result.dynamicSites.filter(item => item.kind === 'worker-constructor');
+  const sites = result.dynamicSites.filter(item => item.kind === 'shared-worker-constructor');
   assert.equal(sites.length, 4, JSON.stringify(result.dynamicSites));
-  assert.ok(sites.every(item => item.certainty === 'unresolved-worker-target'), JSON.stringify(sites));
+  assert.ok(sites.every(item => item.certainty === 'unresolved-shared-worker-target'), JSON.stringify(sites));
   assert.equal(result.edges.some(item =>
-    item.kind === 'worker-constructor' && item.from === 'scripts/main.js'
+    item.kind === 'shared-worker-constructor' && item.from === 'scripts/main.js'
   ), false);
+  const generatedSources = result.dynamicSites.filter(item =>
+    item.kind === 'generated-shared-worker-source');
+  assert.equal(generatedSources.length, 3, JSON.stringify(result.dynamicSites));
   assert.ok(result.uncertainty.some(item =>
-    item.kind === 'generated-worker-source' && item.affectedRoots.includes('scripts/main.js')
+    item.kind === 'generated-shared-worker-source' && item.affectedRoots.includes('scripts/main.js')
   ), JSON.stringify(result.uncertainty));
 });
 
@@ -4977,7 +5330,7 @@ test('keeps ServiceWorker generated-source aliases, shadowing, and mutations unr
   ).length, 3, JSON.stringify(result.dynamicSites));
   assert.equal(result.uncertainty.filter(item =>
     item.kind === 'generated-service-worker-source' && item.affectedRoots.includes('scripts/main.js')
-  ).length, 0, JSON.stringify(result.uncertainty));
+  ).length, 1, JSON.stringify(result.uncertainty));
   assert.equal(result.edges.some(item =>
     item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
   ), false);
@@ -5007,12 +5360,15 @@ test('keeps structured-clone and MessagePort payloads unresolved across nested l
     'scripts/plugins/port-worker.js': 'self.portWorker = true;'
   });
   const nestedLoaders = result.dynamicSites.filter(item =>
-    item.file === 'scripts/message-router.js' && item.kind === 'worker-constructor'
+    item.file === 'scripts/message-router.js' &&
+    ['worker-constructor', 'shared-worker-constructor'].includes(item.kind)
   );
-  assert.equal(nestedLoaders.length, 3, JSON.stringify(result.dynamicSites));
-  assert.ok(nestedLoaders.every(item =>
-    item.certainty === 'unresolved-worker-target' && item.resolved === null
-  ), JSON.stringify(nestedLoaders));
+  assert.equal(nestedLoaders.filter(item => item.kind === 'worker-constructor').length, 2,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(nestedLoaders.filter(item => item.kind === 'shared-worker-constructor').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.ok(nestedLoaders.every(item => item.certainty.startsWith('unresolved-') && item.resolved === null),
+    JSON.stringify(nestedLoaders));
   for (const fixture of ['scripts/plugins/object-worker.js', 'scripts/plugins/port-worker.js']) {
     assert.equal(result.edges.some(item =>
       item.kind === 'worker-constructor' && item.to === fixture
@@ -5046,9 +5402,11 @@ test('keeps aliased, destructured, and optional-chain message payloads unresolve
   });
   const nestedSites = result.dynamicSites.filter(item =>
     item.file === 'scripts/message-alias-router.js' &&
-    ['worker-constructor', 'worklet-module'].includes(item.kind)
+    ['worker-constructor', 'shared-worker-constructor', 'worklet-module'].includes(item.kind)
   );
-  assert.equal(nestedSites.filter(item => item.kind === 'worker-constructor').length, 2,
+  assert.equal(nestedSites.filter(item => item.kind === 'worker-constructor').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(nestedSites.filter(item => item.kind === 'shared-worker-constructor').length, 1,
     JSON.stringify(result.dynamicSites));
   assert.equal(nestedSites.filter(item => item.kind === 'worklet-module').length, 1,
     JSON.stringify(result.dynamicSites));
@@ -5169,9 +5527,11 @@ test('keeps opaque message helpers and MessagePort listener payloads unresolved'
   });
   const nested = result.dynamicSites.filter(item =>
     item.file === 'scripts/message-port-router.js' &&
-    ['worker-constructor', 'worklet-module'].includes(item.kind)
+    ['worker-constructor', 'shared-worker-constructor', 'worklet-module'].includes(item.kind)
   );
-  assert.equal(nested.filter(item => item.kind === 'worker-constructor').length, 3,
+  assert.equal(nested.filter(item => item.kind === 'worker-constructor').length, 2,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(nested.filter(item => item.kind === 'shared-worker-constructor').length, 1,
     JSON.stringify(result.dynamicSites));
   assert.equal(nested.filter(item => item.kind === 'worklet-module').length, 1,
     JSON.stringify(result.dynamicSites));
@@ -5389,10 +5749,17 @@ test('does not carry sender object identity through structured-clone and message
   const loaders = result.dynamicSites.filter(item =>
     item.file === 'scripts/clone-provenance-router.js' && item.kind === 'worker-constructor'
   );
-  assert.equal(loaders.length, 3, JSON.stringify(result.dynamicSites));
+  const sharedLoaders = result.dynamicSites.filter(item =>
+    item.file === 'scripts/clone-provenance-router.js' && item.kind === 'shared-worker-constructor'
+  );
+  assert.equal(loaders.length, 2, JSON.stringify(result.dynamicSites));
+  assert.equal(sharedLoaders.length, 1, JSON.stringify(result.dynamicSites));
   assert.ok(loaders.every(item =>
     item.certainty === 'unresolved-worker-target' && item.resolved === null
   ), JSON.stringify(loaders));
+  assert.ok(sharedLoaders.every(item =>
+    item.certainty === 'unresolved-shared-worker-target' && item.resolved === null
+  ), JSON.stringify(sharedLoaders));
   for (const fixture of [
     'scripts/plugins/cloned-worker.js',
     'scripts/plugins/cloned-shared.js',
@@ -5555,10 +5922,289 @@ test('keeps ServiceWorker data, Blob, aliased, and reassigned sources distinct a
   const generated = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' && item.kind === 'generated-service-worker-source'
   );
-  assert.equal(generated.length, 2, JSON.stringify(result.dynamicSites));
+  assert.equal(generated.length, 3, JSON.stringify(result.dynamicSites));
   assert.ok(generated.every(item => item.certainty === 'unresolved-generated-source'));
   assert.equal(result.edges.some(item =>
     item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
   ), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('resolves explicit callback ownership through a transparent Promise-backed object wrapper only when the wrapper passes a direct callback', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const gate = Promise.resolve();',
+      'const trackedLock = {',
+      '  then(callback) { return gate.then(callback); },',
+      '  catch(callback) { return gate.catch(callback); }',
+      '};',
+      'function onReady() {}',
+      'function onFailure() {}',
+      'trackedLock.then(onReady);',
+      'trackedLock.catch(onFailure);'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' &&
+    ['gate.then', 'gate.catch'].includes(item.expression)
+  );
+  assert.equal(registrations.length, 2, JSON.stringify(result.dynamicSites));
+  assert.ok(registrations.every(item =>
+    item.certainty === 'resolved-interprocedural-callback-argument' &&
+    item.callbackTargets.length === 1
+  ), JSON.stringify(registrations));
+  assert.match(registrations.find(item => item.expression === 'gate.then').callbackTargets[0], /::onReady@/);
+  assert.match(registrations.find(item => item.expression === 'gate.catch').callbackTargets[0], /::onFailure@/);
+  const opaqueWrapperCalls = result.uncertainty.filter(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    ['trackedLock.then', 'trackedLock.catch'].includes(item.expression)
+  );
+  assert.equal(opaqueWrapperCalls.length, 2, JSON.stringify(result.uncertainty));
+  assert.ok(opaqueWrapperCalls.every(item =>
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'
+  ), JSON.stringify(opaqueWrapperCalls));
+  assert.equal(result.uncertainty.some(item =>
+    ['gate.then', 'gate.catch'].includes(item.expression)
+  ), false, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps rest-forwarded trackedLock callbacks unresolved for explicit calls and await assimilation', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const gate = Promise.resolve();',
+      'const trackedLock = {',
+      '  then: (...args) => gate.then(...args),',
+      '  catch: (...args) => gate.catch(...args)',
+      '};',
+      'function onReady() {}',
+      'trackedLock.then(onReady);',
+      'trackedLock.catch(onReady);',
+      'async function consumeLock() { await trackedLock; }',
+      'consumeLock();'
+    ].join('\n')
+  });
+  const forwarded = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' &&
+    ['gate.then', 'gate.catch'].includes(item.expression)
+  );
+  assert.equal(forwarded.length, 2, JSON.stringify(result.dynamicSites));
+  assert.ok(forwarded.every(item =>
+    item.certainty === 'unresolved-spread-callback-owner' &&
+    item.callbackTargets.length === 0
+  ), JSON.stringify(forwarded));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    ['gate.then', 'gate.catch'].includes(item.expression)
+  ).length, 2, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('reports the complete unresolved callback-owner census grouped by source location and ownership', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function register(runtimeHandler) {',
+      '  chrome.runtime.onMessage.addListener(runtimeHandler);',
+      '}',
+      'register(callbackFromOutside);'
+    ].join('\n')
+  });
+  const census = result.uncertaintySummary.unresolvedExternalCallbackSites;
+  assert.equal(census.total, 1, JSON.stringify(census));
+  assert.equal(census.uniqueSourceLocations, 1, JSON.stringify(census));
+  assert.equal(census.uniqueSourceExpressions, 1, JSON.stringify(census));
+  assert.equal(census.additionalObservationsBeyondUniqueExpressions, 0, JSON.stringify(census));
+  assert.equal(census.duplicateObservationsAtSameLocation, 0, JSON.stringify(census));
+  assert.equal(census.groups.length, 1, JSON.stringify(census));
+  assert.equal(census.groups[0].file, 'scripts/main.js');
+  assert.equal(census.groups[0].line, 2);
+  assert.equal(census.groups[0].registrationApi, 'chrome.runtime.onMessage.addListener');
+  assert.equal(census.groups[0].ownership, 'unresolved-callback-owner');
+  assert.equal(census.groups[0].callbackTargets.length, 0);
+  assert.equal(census.byFile['scripts/main.js'].uniqueSourceLocations, 1);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps SharedWorker, importScripts, dynamic import, DOM script insertion, and Worklet boundaries distinct', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "new SharedWorker('./plugins/shared-worker.js');",
+      "importScripts('./plugins/imported-worker.js');",
+      "import('./plugins/lazy-module.js');",
+      "const script = document.createElement('script');",
+      "script.src = './plugins/dom-injected.js';",
+      'document.head.appendChild(script);',
+      "script.textContent = 'globalThis.generatedBoundary = true;';",
+      "audioContext.audioWorklet.addModule('./plugins/audio-worklet.js');"
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(site => site.file === 'scripts/main.js');
+  for (const kind of [
+    'shared-worker-constructor', 'importScripts', 'dynamic-import',
+    'dom-script-src-injection', 'dom-script-append',
+    'dom-script-inline-source', 'worklet-module'
+  ]) {
+    assert.ok(sites.some(site => site.kind === kind), kind + ': ' + JSON.stringify(sites));
+  }
+  assert.ok(sites.some(site => site.kind === 'shared-worker-constructor' &&
+    site.certainty === 'unresolved-shared-worker-target'), JSON.stringify(sites));
+  assert.ok(sites.some(site => site.kind === 'worklet-module' &&
+    site.certainty === 'unresolved-worklet-module'), JSON.stringify(sites));
+  assert.equal(result.edges.some(edge =>
+    ['scripts/plugins/shared-worker.js', 'scripts/plugins/imported-worker.js',
+      'scripts/plugins/lazy-module.js', 'scripts/plugins/dom-injected.js',
+      'scripts/plugins/audio-worklet.js'].includes(edge.to)
+  ), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('recognizes navigator.clipboard.writeText as a native Promise only for the stable browser API', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function onDone() {}',
+      'function onFailure() {}',
+      "navigator.clipboard.writeText('copied').then(onDone).catch(onFailure);"
+    ].join('\n'),
+    'scripts/mutated-clipboard.js': [
+      'navigator.clipboard.writeText = function() { return {then() {}}; };',
+      "navigator.clipboard.writeText('copied').then(() => {});"
+    ].join('\n'),
+    'scripts/shadowed-clipboard.js': [
+      "function copy(navigator) { navigator.clipboard.writeText('copied').then(() => {}); }"
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
+  assert.deepEqual(registrations.map(item => item.callback).sort(), ['onDone', 'onFailure']);
+  assert.ok(registrations.every(item => item.certainty.startsWith('resolved-') &&
+    item.callbackTargets.length === 1), JSON.stringify(registrations));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/mutated-clipboard.js' &&
+    item.line === 2 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/shadowed-clipboard.js' &&
+    item.line === 1 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('classifies immutable Blob URL aliases across nested loader and generated-source boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const createObjectURL = URL.createObjectURL;',
+      "const workerBlob = new Blob(['self.onmessage = () => {};'], {type:'text/javascript'});",
+      'const workerUrl = createObjectURL(workerBlob);',
+      'new Worker(workerUrl);',
+      "const sharedUrl = URL.createObjectURL(new Blob(['onconnect = () => {};'], {type:'text/javascript'}));",
+      'new SharedWorker(sharedUrl);',
+      "const serviceWorkerUrl = createObjectURL(new Blob(['self.addEventListener(\"fetch\", () => {});'], {type:'text/javascript'}));",
+      'navigator.serviceWorker.register(serviceWorkerUrl);',
+      "const workletUrl = createObjectURL(new Blob(['registerProcessor(\"fixture\", class {});'], {type:'text/javascript'}));",
+      'audioContext.audioWorklet.addModule(workletUrl);',
+      "const scriptUrl = createObjectURL(new Blob(['globalThis.injected = true;'], {type:'text/javascript'}));",
+      "const script = document.createElement('script');",
+      'script.src = scriptUrl;',
+      'document.head.appendChild(script);',
+      "const moduleUrl = createObjectURL(new Blob(['export default true;'], {type:'text/javascript'}));",
+      'import(moduleUrl);',
+      "const importedUrl = createObjectURL(new Blob(['globalThis.imported = true;'], {type:'text/javascript'}));",
+      'importScripts(importedUrl);',
+      "let mutableUrl = URL.createObjectURL(new Blob(['self.mutable = true;'], {type:'text/javascript'}));",
+      'mutableUrl = rewriteUrl(mutableUrl);',
+      'new Worker(mutableUrl);'
+    ].join('\n'),
+    'scripts/shadowed-url.js': [
+      'function install(URL) {',
+      "  const localUrl = URL.createObjectURL(new Blob(['self.shadowed = true;'], {type:'text/javascript'}));",
+      '  new Worker(localUrl);',
+      '}'
+    ].join('\n'),
+    'scripts/mutated-url.js': [
+      "URL.createObjectURL = function() { return 'blob:mutated'; };",
+      "const localUrl = URL.createObjectURL(new Blob(['self.mutated = true;'], {type:'text/javascript'}));",
+      'new Worker(localUrl);'
+    ].join('\n')
+  });
+  const generatedKinds = [
+    'generated-worker-source', 'generated-shared-worker-source',
+    'generated-service-worker-source', 'generated-worklet-source',
+    'generated-script-source', 'generated-module-source',
+    'generated-importScripts-source'
+  ];
+  for (const kind of generatedKinds) {
+    assert.ok(result.dynamicSites.some(site => site.kind === kind && site.file === 'scripts/main.js'),
+      kind + ': ' + JSON.stringify(result.dynamicSites));
+  }
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-worker-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-shared-worker-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-service-worker-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-worklet-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-script-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-module-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-importScripts-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+    site.kind === 'worker-constructor' && site.certainty === 'unresolved-worker-target'),
+    JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+    site.kind === 'shared-worker-constructor' && site.certainty === 'unresolved-shared-worker-target'),
+    JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+    site.kind === 'worker-constructor' && site.expression === null &&
+    site.certainty === 'unresolved-worker-target'), JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.some(site => site.file === 'scripts/shadowed-url.js' &&
+    site.kind === 'generated-worker-source'), false, JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.some(site => site.file === 'scripts/mutated-url.js' &&
+    site.kind === 'generated-worker-source'), false, JSON.stringify(result.dynamicSites));
+  assert.equal(result.edges.some(edge => /worker|worklet|script|module/i.test(edge.kind) &&
+    edge.from === 'scripts/main.js'), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps nested Worker code inside generated Blob source opaque until an execution edge is proven', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const sinkSource = 'self.onmessage = event => self.postMessage(event.data);';",
+      "const relaySource = `self.onmessage = event => { if (event.data?.type === 'configure') { const sink = new Worker(event.data.sinkUrl); sink.onmessage = message => self.postMessage(message.data); } };`;",
+      "const sinkUrl = URL.createObjectURL(new Blob([sinkSource], {type:'text/javascript'}));",
+      "const relayUrl = URL.createObjectURL(new Blob([relaySource], {type:'text/javascript'}));",
+      'const relay = new Worker(relayUrl);',
+      "relay.postMessage({type:'configure', sinkUrl});"
+    ].join('\n')
+  });
+  const workers = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'worker-constructor');
+  const generated = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'generated-worker-source');
+  const payloads = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'generated-worker-message-payload');
+  assert.equal(workers.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(generated.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(payloads.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(payloads[0].expression, 'sinkUrl');
+  assert.equal(payloads[0].certainty, 'unresolved-generated-source-payload');
+  assert.equal(workers[0].certainty, 'unresolved-worker-target');
+  assert.equal(generated[0].certainty, 'unresolved-generated-source');
+  assert.equal(result.edges.some(edge => edge.from === 'scripts/main.js' &&
+    /worker|script|module/i.test(edge.kind)), false, JSON.stringify(result.edges));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });

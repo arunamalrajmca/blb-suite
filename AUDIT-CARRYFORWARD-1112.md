@@ -355,3 +355,136 @@ The latest-head unified audit log identifies seven observations at three source 
 - Continue the trackedLock wrapper separately: its `then(...args)` and `catch(...args)` forwarding is project-defined and must remain opaque unless its own wrapper implementation and callback ownership are independently proven.
 - The older seven-observation census in this document is historical. Refresh the current unified-runtime callback-owner count from the latest audit output before reporting any current total; do not substitute the previously reported 523 observation count without reconciling its source/report and counting semantics.
 - No production behavior, version metadata, or release artifact changes.
+
+
+## TrackedLock and refreshed callback-owner continuation — 2026-12-01 (after merged PR #1115)
+
+- PR #1115 was merged to `main` at merge commit `5349ff009742b68cad9542e9cc9f02e49463fd7e`. Its native Promise queue regression covers the mutable ScriptTagger queue chain `Promise.resolve() -> .then(operation, operation) -> .catch()` reassignment and verifies the exact statically supplied callback target set. This does not resolve the distinct `trackedLock` wrapper observations.
+- The concrete wrapper site remains in `tests/browser/service-worker-lifecycle.spec.js`: `trackedLock.then(...args)` forwards to `gate.then(...args)`, and `trackedLock.catch(...args)` forwards to `gate.catch(...args)`. The wrapper is installed in `contentScriptInjectionLocks` and consumed through the lifecycle's lock protocol. Do not infer that the wrapper's callbacks are repository-owned merely because its implementation forwards to a native Promise.
+- Next bounded question: can the analyzer prove a specific caller passes a known callback through this wrapper's rest parameter to the native Promise method? Calls made implicitly by Promise resolution / `await` do not expose statically authored callback identities and must remain unresolved. Explicit spread forwarding remains unresolved unless the spread array and each callback slot are proven with exact provenance.
+- Add paired regressions for a transparent wrapper with explicit known callbacks, an `await`/thenable assimilation consumer, opaque rest/spread arguments, mutated wrapper methods, reassigned gate aliases, and a custom thenable. Only the exact fully proven explicit-callback case may resolve; all opaque or runtime-supplied callback cases must remain unresolved.
+- Refresh the callback-owner report from a current full analyzer execution before quoting any total. Reconcile by exact `file:line:expression` observations and report duplicate callback-argument observations separately from unique source expressions. The older seven-observation and 523-observation counts are historical and not current baselines.
+- Continue the remaining nested loader/generated-source census independently of callback work. Preserve separate classifications for Worker, SharedWorker, ServiceWorker registration, Worklet modules, `importScripts`, dynamic `import()`, DOM script insertion, Blob/data URLs, and runtime-generated source. Static fixture names and message payload strings are not execution edges.
+- No production source, version metadata, or release artifact changes. Keep this cumulative PR draft and unmerged; selector-skipped checks are not passes.
+
+
+## Callback-owner census and nested loader continuation — 2026-12-01
+
+- Reworked the unified runtime report so it no longer emits only a 40-row sample. It now retains every unresolved callback-owner observation, groups observations by exact `file:line:expression:registrationApi` source location, reports duplicate observations separately, and includes per-file totals.
+- Each group is joined to the corresponding callback-registration record and reports the callback label, statically known callback targets (if any), and ownership certainty. This is a reporting reconciliation, not a new inference rule: unknown callback identities remain unresolved and are not promoted from matching names or API labels.
+- Added a regression for an interprocedurally forwarded but externally supplied callback. It asserts the exact source location, registration API, unresolved certainty, empty callback target set, and reconciled observation/location counts.
+- Added a cross-boundary regression that keeps SharedWorker, importScripts, dynamic import, DOM script src/append/inline source, and AudioWorklet module loading as distinct inventory kinds. These paths do not create local execution edges merely because a fixture-like target name is present.
+- Existing dedicated regressions continue to cover generated Worker Blob/data URLs and ServiceWorker Blob/data URLs, aliases, and reassigned URL values. Generated source remains unresolved; its embedded strings are not parsed as executable local modules.
+- The current 137-observation figure is not repeated as a reconciled total until the updated full analyzer output runs. The new report will provide the exact observation count, unique source-location count, duplicate count, complete location groups, and per-file breakdown.
+- No production source, version metadata, or release artifact changes. Keep PR #1116 draft and unmerged.
+
+
+## Reconciled callback-owner and loader census — 2026-12-01
+
+The unified runtime audit completed with 252/252 tests passing after SharedWorker was split into its own loader kind. Its refreshed callback-owner census reports:
+
+- 137 callback-owner observations.
+- 36 unique source expressions and 134 unique source locations.
+- 3 additional observations at already-counted source locations. They occur at `tests/browser/scripttagger-global-injection.spec.js:289` (two callback arguments named `operation`), `:354` (two `operation` callback arguments), and `tests/browser/extension-lifecycle.spec.js:1709` (two callback observations at the same expression).
+- Ownership classification: 131 opaque thenable callback owners, 4 unresolved callback-parameter owners, and 2 unresolved spread-forwarded callback owners.
+- The 4 callback-parameter observations are `queue.then(operation, operation)` at ScriptTagger fixture lines 289 and 354. The callback parameter is supplied through the VM context used to run the extracted background script; the test harness does not provide a statically traversable source edge back to the caller. Keep unresolved rather than inferring ownership from the identifier `operation`.
+- The 2 spread observations are `gate.then(...args)` and `gate.catch(...args)` at `tests/browser/service-worker-lifecycle.spec.js:3368` and `:3371`. These are the intentionally opaque `trackedLock` forwarding boundary.
+- By file, 17 observations are in extension production files, 10 in `scripts/test-popup-cross-browser-rendering.js`, and 110 in browser tests. The largest test concentrations are service-worker lifecycle (37), optional-host-permission lifecycle (28), and replaced-tab lifecycle races (14). The production locations are 5 in `extension/background.js`, 4 in `extension/popup.js`, 4 in `extension/Tutorial.js`, 3 in `extension/blb-page-selection-button.js`, and 1 in `extension/content.js`.
+- The 131 opaque thenable observations do not prove 131 custom thenables or defects. They are unresolved `.then/.catch` ownership sites, predominantly in test harnesses; exact API/Promise provenance is required before promotion.
+
+The nested loader/generated-source inventory on this revision found 14 recognized sites:
+- 13 `importScripts` startup imports in `extension/background.js:21`, each resolved to a local file.
+- 1 unresolved Worker launch in `tests/browser/message-port-forwarding.spec.js:43`.
+- 0 generated-source boundary observations in the repository inventory. This is a result of recognized patterns, not proof that no unrecognized runtime-generated execution exists.
+- No extension production Worker/SharedWorker/ServiceWorker/Worklet dynamic target remained unresolved in this inventory. Synthetic regressions still ensure message-derived Worker/SharedWorker/Worklet targets and Blob/data-URL generated sources are not promoted to local execution edges.
+- SharedWorker is now represented separately as `shared-worker-constructor` and generated SharedWorker sources as `generated-shared-worker-source`, rather than being merged into dedicated Worker categories.
+
+The same validation reported cross-module inventory: 150 JavaScript modules analyzed, 230 cross-module links, 0 unresolved import/export links, 445 dynamic loader/process sites, 128 resolved dynamic execution edges, 1 unresolved dynamic site in reachable modules (the MessagePort forwarding browser fixture), and 0 definite-unreachable candidates. These counts are evidence inventories, not a dead-code proof.
+
+Follow-on callback-owner work now targets the 17 production observations conservatively:
+- Exact Promise contracts are being added only for documented Chrome `permissions.request/contains` and Web `navigator.clipboard.writeText`, with mutation/shadowing negatives.
+- Synchronous wrappers are being widened only where every direct return path yields a proven native Promise and the function ends in a terminal return; wrappers with fallthrough or custom thenables remain unresolved.
+- The two production Promise-lock Map paths in `extension/background.js` (runtime content-script registration locks and content-script injection locks) still require bounded Map-value provenance; do not resolve them from variable names or a `Map.get` call alone.
+- The `suiteSettingsReadyPromise` and `refreshDoubleClickBlb` values injected into the page-selection module remain opaque across the module initializer parameter boundary unless the actual caller-to-parameter identity can be established.
+
+
+## Post-reconciliation Promise and generated-loader pass — verified at 2e755801
+
+The follow-up audit run completed **255/255 unified runtime tests** with zero failures. Relative to the earlier 137-observation baseline, exact Promise contracts and bounded synchronous-wrapper proof reduced the callback-owner census to:
+
+- **128 observations** across **32 unique source expressions** and **125 unique source locations**.
+- **3 additional observations at already-counted locations** (the two ScriptTagger queue lines each carry two callback arguments, plus the extension-lifecycle duplicate callback slot).
+- Ownership classification: **122 opaque thenable**, **4 unresolved callback-owner**, and **2 unresolved spread-callback-owner** observations.
+- 20 source files: 8 observations in extension production files, 10 in `scripts/test-popup-cross-browser-rendering.js`, and 110 in browser tests.
+- The exact Promise contracts resolved the 4 popup permissions observations (`chrome.permissions.request/contains`) and 4 Tutorial clipboard observations (`navigator.clipboard.writeText`). The all-return-path native Promise proof resolved the `handleReplacedTabIdentity(...).catch` observation in `extension/background.js`.
+- The four unresolved callback-owner observations remain the two `queue.then(operation, operation)` locations at ScriptTagger lines 289 and 354, where the callback parameter crosses the VM fixture boundary. The two spread-forwarding observations remain `trackedLock.then(...args)` / `trackedLock.catch(...args)` at service-worker-lifecycle lines 3368 and 3371.
+
+The remaining 8 production observations at that verified revision are:
+- `extension/background.js:3236`: the `runtimeContentScriptRegistrationLocks` queue's `previous.catch().then()` chain, whose Map value is reached through `map.get(id) || Promise.resolve()`.
+- `extension/background.js:7813`: the guarded `contentScriptInjectionLocks` value's chained `.catch().then()` use. A follow-on change now propagates guarded Map provenance through chained Promise methods; its focused regression and full audit are pending on the current PR head.
+- `extension/blb-page-selection-button.js:562`: a callback/Promise value injected through the page-selection module initializer.
+- `extension/blb-page-selection-button.js:680`: the injected `suiteSettingsReadyPromise` chain.
+- `extension/content.js:3556`: `ensureDoubleClickSettingsReady()`, whose Promise cache begins as `null` and is assigned a Promise before the returned cache is consumed. The analyzer has not yet proven that nullable-cache control flow.
+
+The refreshed nested loader census at 2e755801 found 16 sites:
+- 13 `importScripts` startup imports in `extension/background.js:21`, all resolved locally.
+- One unresolved Worker constructor at `tests/browser/message-port-forwarding.spec.js:43`.
+- One generated Blob-backed Worker source at the same location.
+- One generated Blob URL message payload, `sinkUrl`, at `tests/browser/message-port-forwarding.spec.js:55`. It remains `unresolved-generated-source-payload`; the nested `new Worker(event.data.sinkUrl)` is inside generated source text and is deliberately not parsed as an executed static edge.
+- This test already provides a real browser execution path for the nested Worker and transferred-port forwarding. The AST inventory records the outer generated Worker and the transferred nested Blob URL without claiming static reachability into the generated source.
+
+The new immutable Blob URL alias tracking covers direct and const-aliased `URL.createObjectURL(new Blob(...))` and const Blob-value aliases across Worker, SharedWorker, ServiceWorker, Worklet, DOM script, dynamic import, and `importScripts`. Mutable aliases, shadowed URL/Blob globals, and same-file method mutation remain unresolved. SharedWorker constructors and generated SharedWorker sources remain distinct from dedicated Worker kinds.
+
+Current follow-on on the same draft PR:
+- Added guarded Promise Map provenance through chained `.then/.catch/.finally` methods, with a positive regression for a guarded Map value and negative controls for unguarded/escaped maps.
+- The current head is awaiting its next HARD-GATE and browser validation run. Keep PR #1116 draft and unmerged; no production changes, version bump, or release.
+
+
+## Latest verified callback and nested-loader state — 2026-12-01, head 8512147a
+
+The current unified runtime audit passed **255/255 tests**. The guarded Promise Map chain extension resolved the two `extension/background.js:7813` observations without weakening the negative cases for unguarded or escaped Maps. The reconciled callback-owner census is now:
+
+- **126 observations**, **31 unique source expressions**, **123 unique source locations**, and **3 duplicate observations at already-counted locations**.
+- Ownership: **120 opaque thenable**, **4 unresolved callback-owner**, **2 unresolved spread-callback-owner**.
+- 20 files: **6 extension production observations**, 10 in `scripts/test-popup-cross-browser-rendering.js`, and 110 in browser tests.
+- The 4 callback-owner observations remain the two `queue.then(operation, operation)` VM-boundary sites at ScriptTagger lines 289 and 354. The 2 spread observations remain `trackedLock.then(...args)` and `trackedLock.catch(...args)` at service-worker-lifecycle lines 3368 and 3371.
+
+The remaining 6 production observations are exactly:
+- `extension/background.js:3236`: `runtimeContentScriptRegistrationLocks` uses `map.get(id) || Promise.resolve()`; its Promise queue value still needs bounded fallback-Map provenance.
+- `extension/blb-page-selection-button.js:562`: injected `refreshDoubleClickBlb` callback/Promise provenance.
+- `extension/blb-page-selection-button.js:680`: injected `suiteSettingsReadyPromise` chain (the `.then` and downstream `.catch` observations).
+- `extension/content.js:3556`: `ensureDoubleClickSettingsReady()` returns a nullable Promise cache that is assigned before use; no cache-dominance proof has been added yet.
+
+The current nested loader inventory has 16 observations:
+- 13 local `importScripts` startup imports in `extension/background.js:21`.
+- 1 unresolved outer Worker constructor and 1 generated Blob-backed Worker source at `tests/browser/message-port-forwarding.spec.js:43`.
+- 1 unresolved generated Blob URL payload (`sinkUrl`) at `tests/browser/message-port-forwarding.spec.js:55`, reported as `generated-worker-message-payload`.
+- The generated source string contains the nested `new Worker(event.data.sinkUrl)`; it is intentionally not parsed as static execution. The Blob URL payload is recorded but remains unresolved until runtime provenance is proven. The browser fixture separately exercises the nested Worker and transferred-port path.
+- Generated-source classification remains distinct from payload classification. No generated source is promoted to a local file edge.
+
+Latest checks at head 8512147a:
+- HARD-GATE succeeded; unified runtime audit 255/255 passed.
+- Latest-main ancestry succeeded; PR base still matches current `main`.
+- Full Browser Concurrency Equivalence succeeded: checkpoint recovery validator and focused retired content-bundle listener race regression passed; the complete inventory/deep repetition stages were selector-skipped.
+- References & Double-click workflow succeeded at the selector/gating level, but the individual feature groups and focused behavior tests were skipped.
+- Package validation and general regression matrix were selector-skipped. Skipped jobs are not test passes.
+- PR #1116 remains draft and unmerged. No production behavior changes, version bump, or release.
+
+
+## Promise fallback Map and classic-script initializer provenance — 2026-12-01
+
+- Added bounded Promise-queue fallback Map recognition for map.get(key) || Promise.resolve().
+- A Map is eligible only when it is a non-escaping const native Map whose observed uses are limited to get, set, and delete; every insertion/replacement and every initial iterable entry must carry a proven native Promise. Deletion is safe because the fallback path supplies a native Promise when the key is absent.
+- Rejected Map escapes, method replacement, spread/opaque writes, unsupported constructor iterables, non-Promise initial entries, and direct unguarded get() without a Promise fallback. If post-scan write validation rejects a candidate, dependent Promise aliases/chains are invalidated.
+- Added regressions for an empty queue, seeded Map initialization, insert/replace/delete, fallback retrieval, escaping and mutated Maps, opaque and non-Promise initial values, and direct unguarded retrieval.
+- Added a classic-script initializer prepass constrained to one manifest content-script group, script execution order, one IIFE-published initializer, one unique later callsite, exact destructured-property/argument mapping, and immutable caller provenance. It follows const Promise aliases and unique non-spread nested helper parameter forwarding; it also maps immutable function aliases to their actual function declarations.
+- Added positive regressions for nested helper forwarding, Promise aliases, and async function aliases. Negative controls retain uncertainty for name-only matches, reassignment, conflicting callers, and reversed manifest order.
+- This implementation is committed on PR #1116. Latest fresh validation on head c1728c7: the unified dynamic-runtime suite passed 261/261 tests; repository, symbol, owner, computed, cross-module, metaprogramming, runtime, and unified AST audit sections completed and checkpointed; HARD-GATE passed; Full Browser Concurrency Equivalence passed; References & Double-click passed; latest-main ancestry passed. Package validation and focused regression groups were skipped by the selector and are not claimed as executed. No production behavior, version metadata, or release artifact changes.
+
+- Final JavaScript syntax parsing of both the unified analyzer and its regression test file succeeded on head e4a315c9. This is syntax validation only; the Node test suite and repository audit remain pending a fresh workflow execution.
+
+- Refined classic-script function alias recovery after fresh tests exposed missing binding references for some top-level script-global declarations. Recovery is restricted to immutable const aliases in the same Program scope as exactly one top-level function declaration; duplicate declarations and reassigned aliases remain unproven. Nested parameter forwarding now follows that proven alias.
+- Expanded the Promise-queue regression to exercise an actual Map replacement and a fallback retrieval after deletion, including callback ownership from the fallback Promise.
+
+- Unknown initializer callers are now conservatively detected through escaped globalThis/window/self module objects and initializer-function aliases. Immutable global-root aliases and immediately-invoked parameter forwarding are traced by binding identity; ambiguous or escaping access blocks transfer.
+- Promise-queue Map proofs are invalidated when Map constructors or relevant prototype methods are reassigned or reflectively mutated in any manifest content-script group, not just in the file containing the Map instance.
