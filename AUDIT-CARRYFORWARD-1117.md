@@ -91,3 +91,12 @@ The census and 270/270 unified suite were confirmed on the noted audit head afte
 - Added positive coverage for a two-hop immutable alias read/write chain and negative cases for returned, passed, and `clear()`-mutated aliases.
 - Added a cross-script initializer negative case where a nested helper parameter has multiple callers, one supplying a native Promise and another supplying an opaque thenable. The caller-to-parameter mapping must not select the native Promise from only one observed invocation.
 - This change is audit tooling/tests only. Current targeted test execution and selected AST audit workflow are pending; do not treat the authored expectations as passing evidence. Continue examining Map key/value identity and cross-script initializer publication/alias boundaries after validation.
+
+
+## Map value provenance and initializer caller identity — current continuation
+
+- Tightened fallback-Promise Map alias acceptance: every observed `set(key, value)` must store a value independently proven to be a native Promise, and every constructor-supplied entry must have exactly two non-spread elements with a proven native-Promise value. This closes the prior gap where an escaped-looking opaque thenable could be inserted/replaced while a later `get(key) || Promise.resolve()` was treated as a native Promise solely because the fallback branch was native.
+- Replacement and deletion remain valid only inside the bounded local Map protocol. A deleted/missing key may safely use the explicit Promise fallback; a replacement must itself be Promise-proven. Unknown values, unsupported methods, alias escape, and reassignment invalidate the candidate family.
+- Added positive coverage for immutable multi-hop aliases, Promise-valued replacement, deletion, and fallback retrieval; added negative coverage for opaque replacement writes and opaque constructor entries, alongside existing escape/pass/clear cases.
+- Added cross-script initializer tests for one exact published initializer call forwarded through a single helper parameter, plus negative cases for an aliased publication and duplicate callsites. The earlier multi-caller nested-helper test continues to require uncertainty when one caller supplies an opaque thenable.
+- These are analyzer/test-only changes. The latest head's CI is still pending; no new targeted test pass or fresh repository census is claimed until the relevant current-head job completes.
