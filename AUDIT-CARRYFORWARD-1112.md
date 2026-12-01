@@ -344,3 +344,14 @@ The latest-head unified audit log identifies seven observations at three source 
 ### Playwright fixture assertion line correction — 2026-12-01
 
 - The next CI run confirmed the two browser-spec `extensionWorker.evaluate` Promise registrations resolve. The remaining failure was only an off-by-one line assertion for the non-browser negative fixture (the call is on line 2, not line 3); corrected the expected line without changing analyzer behavior.
+
+
+## Callback-owner continuation — 2026-12-01 (PR #1115)
+
+- Re-open the two ScriptTagger queue sites as one repeated implementation pattern, while retaining each source location as a distinct observation.
+- The queue starts as `Promise.resolve()`, passes an operation to both `.then()` branches, and is reassigned to the returned Promise's `.catch()` chain. The focused regression now models the mutable queue inside a returned object method and checks both positive callback identities.
+- A separate custom-thenable queue fixture is a negative control. It must remain unresolved; no generic `.then()`/ `.catch()` promotion is allowed.
+- This stage is pending HARD-GATE / selected AST validation. Do not count the regression as passed until CI confirms it.
+- Continue the trackedLock wrapper separately: its `then(...args)` and `catch(...args)` forwarding is project-defined and must remain opaque unless its own wrapper implementation and callback ownership are independently proven.
+- The older seven-observation census in this document is historical. Refresh the current unified-runtime callback-owner count from the latest audit output before reporting any current total; do not substitute the previously reported 523 observation count without reconciling its source/report and counting semantics.
+- No production behavior, version metadata, or release artifact changes.
