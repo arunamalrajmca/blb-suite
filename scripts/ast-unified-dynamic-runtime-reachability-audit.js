@@ -1686,6 +1686,76 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
   const contentScriptMapIntrinsicsMutated = [...contentScriptFilesForMapIntrinsics]
     .some(file => mutatedNativeMapIntrinsicFiles.has(file));
+  // Promise identity is not sufficient when the native constructor or its
+  // chaining methods can be replaced. Keep this separate from Map intrinsic
+  // mutation because either boundary can independently invalidate a queue.
+  const hasMutatedNativePromiseIntrinsics = (file, ast) => {
+    const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
+    const parents = parentByFile.get(file);
+    const globalRoots = new Set(['globalThis', 'window', 'self']);
+    const reflectiveWriters = new Set([
+      'Object.defineProperty', 'Object.defineProperties', 'Object.assign',
+      'Object.setPrototypeOf', 'Reflect.set', 'Reflect.defineProperty'
+    ]);
+    const isGlobalPromise = expression =>
+      expression?.type === 'Identifier' && expression.name === 'Promise' && !bindings.get(expression);
+    const isPromisePrototypePath = value => value === 'Promise.prototype' ||
+      value?.startsWith('Promise.prototype.') ||
+      [...globalRoots].some(root => value === root + '.Promise.prototype' ||
+        value?.startsWith(root + '.Promise.prototype.'));
+    let mutated = false;
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UpdateExpression' ? node.argument :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target) {
+        if (isGlobalPromise(target)) mutated = true;
+        const targetPath = staticMemberPath(target, constants, bindings);
+        if (isPromisePrototypePath(targetPath) ||
+            [...globalRoots].some(root => targetPath === root + '.Promise')) mutated = true;
+      }
+      if (node.type === 'CallExpression') {
+        const calleePath = staticMemberPath(node.callee, constants, bindings);
+        const first = node.arguments[0], firstPath = staticMemberPath(first, constants, bindings);
+        if (reflectiveWriters.has(calleePath) && isPromisePrototypePath(firstPath)) mutated = true;
+        if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
+            globalRoots.has(first?.name) && first?.type === 'Identifier' && !bindings.get(first) &&
+            node.arguments[1]?.type === 'Literal' && node.arguments[1].value === 'Promise') mutated = true;
+        if (calleePath === 'Object.assign' && first?.type === 'Identifier' &&
+            globalRoots.has(first.name) && !bindings.get(first) &&
+            node.arguments[1]?.type === 'ObjectExpression' &&
+            node.arguments[1].properties.some(property =>
+              property.type === 'Property' && (property.key?.name ?? property.key?.value) === 'Promise')) mutated = true;
+      }
+      if (isGlobalPromise(node)) {
+        const parent = parents?.get(node);
+        if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            parent?.type === 'ReturnStatement' ||
+            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+      }
+      if (node.type === 'MemberExpression' && isPromisePrototypePath(
+        staticMemberPath(node, constants, bindings))) {
+        const parent = parents?.get(node);
+        if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            parent?.type === 'ReturnStatement' ||
+            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+      }
+    });
+    return mutated;
+  };
+  const mutatedNativePromiseIntrinsicFiles = new Set();
+  for (const [candidateFile, candidateAst] of asts) {
+    if (hasMutatedNativePromiseIntrinsics(candidateFile, candidateAst)) {
+      mutatedNativePromiseIntrinsicFiles.add(candidateFile);
+    }
+  }
+  const contentScriptPromiseIntrinsicsMutated = [...contentScriptFilesForMapIntrinsics]
+    .some(file => mutatedNativePromiseIntrinsicFiles.has(file));
+  const nativePromiseIntrinsicsSafeForFile = file =>
+    !mutatedNativePromiseIntrinsicFiles.has(file) &&
+    (!contentScriptFilesForMapIntrinsics.has(file) || !contentScriptPromiseIntrinsicsMutated);
   // The binding index can omit references to top-level classic-script
   // function declarations in some script-global cases. Recover only immutable
   // aliases declared in the same Program scope as exactly one top-level
@@ -1743,7 +1813,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
   }
   const stableNativePromiseSource = (sourceFile, identifier, seen = new Set()) => {
-    if (identifier?.type !== 'Identifier') return false;
+    if (!nativePromiseIntrinsicsSafeForFile(sourceFile) || identifier?.type !== 'Identifier') return false;
     const sourceBindings = bindingByFile.get(sourceFile);
     const sourceKey = sourceBindings?.get(identifier);
     if (!sourceKey || seen.has(sourceKey)) return false;
@@ -3275,7 +3345,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return Boolean(arity && !mutatedChromePromiseApis.has(path) && !hasCallbackArgument &&
         expression.arguments.length >= arity.min && expression.arguments.length <= arity.max);
     };
+    const nativePromiseIntrinsicsSafe = nativePromiseIntrinsicsSafeForFile(file);
     const isNativePromiseFactory = expression => {
+      if (!nativePromiseIntrinsicsSafe) return false;
       if (isNativeChromePromiseApi(expression) || isNativeBrowserPromiseApi(expression) || isNativePlaywrightEvaluate(expression)) return true;
       if (expression?.type === 'NewExpression' && expression.callee.type === 'Identifier' &&
           expression.callee.name === 'Promise' && !bindings.get(expression.callee)) return true;
@@ -3415,6 +3487,53 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (initializers.some(value => !isNativePromiseExpression(value))) {
           nativePromiseBindings.delete(key);
           invalidationChanged = true;
+        }
+      }
+    }
+    // An own then/catch/finally/constructor override changes the behavior of
+    // a native Promise instance even though its constructor identity is intact.
+    // Invalidate that binding and every alias whose initializer depended on it.
+    const mutatedPromiseMethodBindings = new Set();
+    const promiseMethodNames = new Set(['then', 'catch', 'finally', 'constructor']);
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UpdateExpression' ? node.argument :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target?.type === 'MemberExpression' && !target.computed &&
+          target.object?.type === 'Identifier' && promiseMethodNames.has(target.property?.name)) {
+        const key = bindings.get(target.object);
+        if (key) mutatedPromiseMethodBindings.add(key);
+      }
+      if (node.type === 'CallExpression') {
+        const path = staticMemberPath(node.callee, constants, bindings);
+        const first = node.arguments[0];
+        const property = node.arguments[1];
+        if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set',
+             'Reflect.defineProperty'].includes(path) &&
+            first?.type === 'Identifier' && property?.type === 'Literal' &&
+            promiseMethodNames.has(property.value)) {
+          const key = bindings.get(first);
+          if (key) mutatedPromiseMethodBindings.add(key);
+        }
+        if (path === 'Object.assign' && first?.type === 'Identifier' &&
+            node.arguments[1]?.type === 'ObjectExpression') {
+          const changesPromiseMethod = node.arguments[1].properties.some(item =>
+            item.type === 'Property' &&
+            promiseMethodNames.has(item.key?.name ?? item.key?.value));
+          const key = bindings.get(first);
+          if (changesPromiseMethod && key) mutatedPromiseMethodBindings.add(key);
+        }
+      }
+    });
+    for (const key of mutatedPromiseMethodBindings) nativePromiseBindings.delete(key);
+    let mutatedAliasInvalidationChanged = true;
+    for (let pass = 0; pass < 8 && mutatedAliasInvalidationChanged; pass++) {
+      mutatedAliasInvalidationChanged = false;
+      for (const [key, initializers] of promiseInitializers) {
+        if (!nativePromiseBindings.has(key)) continue;
+        if (initializers.some(value => !isNativePromiseExpression(value))) {
+          nativePromiseBindings.delete(key);
+          mutatedAliasInvalidationChanged = true;
         }
       }
     }
