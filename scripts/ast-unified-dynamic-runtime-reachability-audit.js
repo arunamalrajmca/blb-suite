@@ -1665,6 +1665,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'UpdateExpression' && node.argument?.type === 'Identifier' &&
           sourceBindings.get(node.argument) === sourceKey) unsafeWrite = true;
     });
+    if (contentScriptOrder.size === 2) console.log('[xscript-debug] stable source', rel(root, sourceFile), identifier.name, sourceKey, {unsafeWrite, declaration: declaration?.init?.type, initText: declaration?.init ? sourceFile.slice?.(0,0) : null});
     if (unsafeWrite) return false;
     if (!declaration) {
       // Follow nested helper parameters only when each hop has one direct,
@@ -1676,6 +1677,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           parameter?.type === 'Identifier' && sourceBindings.get(parameter) === sourceKey);
         if (index >= 0) owners.push({ key: identity.slice(sourceFile.length + 2), index, candidate });
       }
+      if (contentScriptOrder.size === 2) console.log('[xscript-debug] nested owners', identifier.name, owners.map(owner => ({key:owner.key,index:owner.index,name:owner.candidate.node.id?.name})));
       if (owners.length !== 1) return false;
       const owner = owners[0], functionName = owner.candidate.node.id?.name || '';
       if ((assignedFunctionWrites.get(sourceFile + '::' + owner.key) || []).length ||
@@ -1694,6 +1696,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' &&
             resolveFunctionAlias(sourceBindings.get(node.callee)) === owner.key) calls.push(node);
       });
+      if (contentScriptOrder.size === 2) console.log('[xscript-debug] nested calls', identifier.name, calls.length, calls.map(call => call.callee.name), 'forwarded', calls[0]?.arguments[owner.index]?.type, calls[0]?.arguments[owner.index]?.name);
       if (calls.length !== 1 || calls[0].arguments.some(argument => argument?.type === 'SpreadElement')) return false;
       const forwarded = calls[0].arguments[owner.index];
       return forwarded?.type === 'Identifier' && stableNativePromiseSource(sourceFile, forwarded, seen);
@@ -1728,7 +1731,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (expression.type === 'Identifier') return stableNativePromiseSource(sourceFile, expression, seen);
       return false;
     };
-    return isPromiseExpression(declaration.init);
+    const promiseExpressionResult = isPromiseExpression(declaration.init);
+    if (contentScriptOrder.size === 2) console.log('[xscript-debug] promise expression', identifier.name, declaration.init.type, declaration.init.callee?.type, declaration.init.callee?.property?.name, promiseExpressionResult);
+    return promiseExpressionResult;
   };
   if (contentScriptOrder.size === 2) console.log('[xscript-debug] manifest order', [...contentScriptOrder].map(([file, order]) => [rel(root, file), order]), 'publications', initializerPublications.map(item => ({file: rel(root, item.file), moduleName: item.moduleName, order: item.order, owner: item.owner.node.id?.name})));
   const initializerCallSites = new Map();
@@ -1797,6 +1802,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         sourceKey = functionAliasesByFile.get(callerFile).get(sourceKey);
       }
       const sourceOwner = stableFunctionAlias && sourceKey && functionDefs.get(callerFile + '::' + sourceKey);
+      if (contentScriptOrder.size === 2) console.log('[xscript-debug] function owner', name, supplied[0].value.name, callerBindings.get(supplied[0].value), sourceKey, stableFunctionAlias, sourceOwner?.node?.id?.name, sourceOwner?.node?.async);
       if (sourceOwner?.node?.type === 'FunctionDeclaration' &&
           !assignedFunctionWriteNames.has(callerFile + '::' + supplied[0].value.name)) {
         if (!crossScriptInitializerFunctionOwners.has(publication.file)) {
