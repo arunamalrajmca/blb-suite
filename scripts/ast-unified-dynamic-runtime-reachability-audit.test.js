@@ -6536,12 +6536,12 @@ test('traces cross-script initializer Promise identity through one exact publish
       '  global.FeatureModule = { initialize };',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const ready = chrome.storage.local.get({a:true}).then(value => value);',
       'function forwardReady(promise) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: promise }); }',
       'forwardReady(ready);'
-    ].join('\\n')
+    ].join('\n')
   });
   const ready = result.dynamicSites.filter(item =>
     item.file === 'extension/initializer.js' && item.callback === 'onReady');
@@ -6586,8 +6586,8 @@ test('does not attribute cross-script initializer parameters when publication is
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
       'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['initializer.js', 'content.js'] }] }),
-      'extension/initializer.js': item.initializer.join('\\n'),
-      'extension/content.js': item.caller.join('\\n')
+      'extension/initializer.js': item.initializer.join('\n'),
+      'extension/content.js': item.caller.join('\n')
     });
     assert.equal(result.dynamicSites.some(site =>
       site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
