@@ -2056,6 +2056,42 @@ function analyze(root = path.resolve(__dirname, '..')) {
     if (!callbackParameterOwners.has(slot)) callbackParameterOwners.set(slot, new Map());
     callbackParameterOwners.get(slot).set(key, owner);
   };
+  // Exported/global function boundaries admit callers outside the repository's
+  // statically observed call graph. Preserve that unknown caller alongside
+  // known local callback arguments rather than treating the local set as closed.
+  const markUnknownCallbackCallers = (file, functionNode) => {
+    if (!functionNode || !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(functionNode.type)) return;
+    for (const parameter of functionNode.params || []) {
+      if (parameter.type !== 'Identifier') continue;
+      const key = bindingByFile.get(file)?.get(parameter);
+      if (key) addCallbackOwner(file + '::' + key, '[unresolved-external-caller]', { unresolved: true });
+    }
+  };
+  for (const [file, ast] of asts) {
+    const parents = parentByFile.get(file);
+    visit(ast, node => {
+      if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
+        const parent = parents?.get(node);
+        if (parent?.type === 'ExportNamedDeclaration' || parent?.type === 'ExportDefaultDeclaration') {
+          markUnknownCallbackCallers(file, node);
+        }
+      }
+      if (node.type === 'AssignmentExpression') {
+        const right = node.right;
+        const leftPath = staticMemberPath(node.left, constantsByFile.get(file), bindingByFile.get(file)) || '';
+        const exportedTarget = leftPath === 'module.exports' || leftPath.startsWith('module.exports.') ||
+          leftPath === 'exports' || leftPath.startsWith('exports.') ||
+          ['globalThis', 'window', 'self'].some(root => leftPath.startsWith(root + '.'));
+        if (!exportedTarget) return;
+        if (['FunctionExpression', 'ArrowFunctionExpression'].includes(right.type)) {
+          markUnknownCallbackCallers(file, right);
+        } else if (right.type === 'Identifier') {
+          const owner = resolveFunctionOwner(file, right);
+          if (owner) markUnknownCallbackCallers(owner.file, owner.node);
+        }
+      }
+    });
+  }
   for (const [file, ast] of asts) {
     visit(ast, node => {
       if (node.type !== 'CallExpression') return;
