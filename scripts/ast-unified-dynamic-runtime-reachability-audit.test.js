@@ -6347,3 +6347,30 @@ test('resolves proven multi-hop immutable Worker, ServiceWorker, and Worklet ali
     site.certainty.startsWith('unresolved-')), false, JSON.stringify(result.dynamicSites));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('resolves nested immutable importScripts aliases but retains mutable loader uncertainty', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const nativeImportScripts = importScripts;',
+      'const firstImportScriptsAlias = nativeImportScripts;',
+      'const nestedImportScriptsAlias = firstImportScriptsAlias;',
+      "nestedImportScriptsAlias('./worker-extra.js');",
+      'let mutableImportScriptsAlias = importScripts;',
+      'mutableImportScriptsAlias = event.data.loader;',
+      "mutableImportScriptsAlias('./untrusted-worker.js');"
+    ].join('\\n'),
+    'scripts/worker-extra.js': 'self.ready = true;',
+    'scripts/untrusted-worker.js': 'self.untrusted = true;'
+  });
+  assert.ok(edge(result, 'importScripts', 'scripts/main.js', 'scripts/worker-extra.js'),
+    JSON.stringify(result.dynamicSites));
+  assert.equal(edge(result, 'importScripts', 'scripts/main.js', 'scripts/untrusted-worker.js'), false,
+    JSON.stringify(result.edges));
+  assert.ok(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'importScripts' &&
+    site.certainty === 'unresolved-mutable-aliased-importScripts'),
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
