@@ -6784,7 +6784,7 @@ test('resolves fallback Promise Map reads only under an exact synchronous has gu
       '  locks.get(key).catch(onPresent);',
       '}',
       'function onPresent() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   const resolved = result.dynamicSites.filter(site => site.file === 'scripts/main.js' &&
     site.callback === 'onPresent');
@@ -6823,7 +6823,7 @@ test('does not infer guarded Promise Map reads from a different key, Map, or neg
   for (const lines of cases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
     });
     assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
       site.certainty === 'unresolved-opaque-thenable-callback-owner'),
