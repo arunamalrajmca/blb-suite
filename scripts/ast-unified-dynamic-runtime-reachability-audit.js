@@ -1165,7 +1165,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const bindings = bindingByFile.get(file);
     const imported = new Map();
     const aliases = new Map();
-    const generatedWorkerInstanceBindings = new Set();
     visit(ast, node => {
       if (node.type === 'ImportDeclaration' && node.source.value) {
         const target = resolveModuleFile(file, node.source.value, fileSet, root, 'import');
@@ -2167,6 +2166,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     for (const key of reassignedLoaderWrapperBindings) loaderWrapperBindings.delete(key);
     const imported = new Map(), scriptElementBindings = new Set(), documentNamespaceBindings = new Set(), createElementMethodBindings = new Set(), appendChildMethodBindings = new Set(), workerConstructorBindings = new Set(), sharedWorkerConstructorBindings = new Set(), serviceWorkerContainerBindings = new Set(), workletBindings = new Set();
     const parents = new Map(), aliases = new Map(), computedValueBindings = new Map();
+    const generatedWorkerInstanceBindings = new Set();
     const calledBindings = new Set(), constructedBindings = new Set(), callbackBindings = new Set();
     const dynamicCallableBindings = new Map(), vmNamespaceBindings = new Set(), vmMethodBindings = new Map();
     const scriptingNamespaceBindings = new Set(), scriptingLoaderMethodBindings = new Map();
