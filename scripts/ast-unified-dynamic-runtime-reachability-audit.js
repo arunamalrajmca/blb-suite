@@ -4230,10 +4230,15 @@ const callbackRecord = (callback, api, line, expression) => {
       registrationApi: group.registrationApi, observationCount: group.observationCount,
       ownership: group.ownership, callbackTargets: group.callbackTargets });
   }
+  const uniqueCallbackSourceExpressions = new Set(callbackGroups.map(group =>
+    [group.file, group.expression, group.registrationApi || ''].join('::')));
   const unresolvedExternalCallbackSites = {
     total: unresolvedExternalCallbackOwners.length,
+    uniqueSourceExpressions: uniqueCallbackSourceExpressions.size,
     uniqueSourceLocations: callbackGroups.length,
-    duplicateObservations: unresolvedExternalCallbackOwners.length - callbackGroups.length,
+    additionalObservationsBeyondUniqueExpressions:
+      unresolvedExternalCallbackOwners.length - uniqueCallbackSourceExpressions.size,
+    duplicateObservationsAtSameLocation: unresolvedExternalCallbackOwners.length - callbackGroups.length,
     byOwnership: Object.fromEntries([...callbackGroups.reduce((counts, group) => {
       counts.set(group.ownership, (counts.get(group.ownership) || 0) + group.observationCount);
       return counts;
@@ -4328,8 +4333,12 @@ function run(root) {
   console.log('Unresolved computed-property call/construct sites: ' + JSON.stringify(result.uncertaintySummary.computedPropertyCallSites));
   console.log('Unresolved external callback-owner census (observations, unique source locations, duplicate observations): ' + JSON.stringify({
     total: result.uncertaintySummary.unresolvedExternalCallbackSites.total,
+    uniqueSourceExpressions: result.uncertaintySummary.unresolvedExternalCallbackSites.uniqueSourceExpressions,
     uniqueSourceLocations: result.uncertaintySummary.unresolvedExternalCallbackSites.uniqueSourceLocations,
-    duplicateObservations: result.uncertaintySummary.unresolvedExternalCallbackSites.duplicateObservations,
+    additionalObservationsBeyondUniqueExpressions:
+      result.uncertaintySummary.unresolvedExternalCallbackSites.additionalObservationsBeyondUniqueExpressions,
+    duplicateObservationsAtSameLocation:
+      result.uncertaintySummary.unresolvedExternalCallbackSites.duplicateObservationsAtSameLocation,
     byOwnership: result.uncertaintySummary.unresolvedExternalCallbackSites.byOwnership
   }));
   console.log('Complete unresolved external callback-owner groups by source location: ' + JSON.stringify(result.uncertaintySummary.unresolvedExternalCallbackSites.groups));
