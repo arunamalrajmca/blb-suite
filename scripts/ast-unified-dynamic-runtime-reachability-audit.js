@@ -1721,8 +1721,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
           const rawKey = sourceBindings.get(node.callee);
           const resolvedKey = resolveFunctionAlias(rawKey);
-          if (contentScriptOrder.size === 2 && (node.callee.name.includes('initialize') || node.callee.name === functionName)) {
-          }
           if (resolvedKey === owner.key) calls.push(node);
         }
       });
@@ -1763,19 +1761,55 @@ function analyze(root = path.resolve(__dirname, '..')) {
     return isPromiseExpression(declaration.init);
   };
   const initializerCallSites = new Map();
+  const initializerUnknownCallers = new Set();
+  let unknownGlobalInitializerAccess = false;
+  const initializerGlobalRoots = new Set(['globalThis', 'window', 'self']);
   for (const [callerFile, callerAst] of asts) {
     if (!contentScriptOrder.has(callerFile)) continue;
     const callerBindings = bindingByFile.get(callerFile);
+    const callerParents = parentByFile.get(callerFile);
+    // Any published module-object or initialize-function escape can hide an
+    // additional caller. Only the direct, statically named call form is safe.
+    visit(callerAst, node => {
+      if (node.type !== 'MemberExpression') return;
+      const memberPath = staticMemberPath(node, constantsByFile.get(callerFile), callerBindings);
+      if (!memberPath) {
+        const parent = callerParents?.get(node);
+        if (node.computed && node.object?.type === 'Identifier' &&
+            initializerGlobalRoots.has(node.object.name) &&
+            parent?.type === 'MemberExpression' && parent.property?.name === 'initialize') {
+          unknownGlobalInitializerAccess = true;
+        }
+        return;
+      }
+      const parts = memberPath.split('.');
+      if (!initializerGlobalRoots.has(parts[0])) return;
+      if (parts.length === 2) {
+        const moduleName = parts[1];
+        const initializeMember = callerParents?.get(node);
+        const call = initializeMember?.type === 'MemberExpression' &&
+          !initializeMember.computed && initializeMember.property?.name === 'initialize'
+          ? callerParents.get(initializeMember) : null;
+        const direct = call?.type === 'CallExpression' && call.callee === initializeMember &&
+          call.arguments.length === 1 && call.arguments[0]?.type === 'ObjectExpression';
+        if (!direct) initializerUnknownCallers.add(moduleName);
+      } else if (parts.length === 3 && parts[2] === 'initialize') {
+        const parent = callerParents?.get(node);
+        const direct = parent?.type === 'CallExpression' && parent.callee === node &&
+          parent.arguments.length === 1 && parent.arguments[0]?.type === 'ObjectExpression';
+        if (!direct) initializerUnknownCallers.add(parts[1]);
+      }
+    });
     visit(callerAst, call => {
       if (call.type !== 'CallExpression' || call.arguments.length !== 1 ||
           call.arguments[0]?.type !== 'ObjectExpression') return;
       const calleePath = staticMemberPath(call.callee, constantsByFile.get(callerFile), callerBindings);
       let calleeRoot = call.callee;
       while (calleeRoot?.type === 'MemberExpression') calleeRoot = calleeRoot.object;
-      if (calleeRoot?.type !== 'Identifier' || calleeRoot.name !== 'globalThis' ||
+      if (calleeRoot?.type !== 'Identifier' || !initializerGlobalRoots.has(calleeRoot.name) ||
           callerBindings.get(calleeRoot) || typeof calleePath !== 'string' ||
-          !calleePath.startsWith('globalThis.') || !calleePath.endsWith('.initialize')) return;
-      const moduleName = calleePath.slice('globalThis.'.length, -'.initialize'.length);
+          !calleePath.startsWith(calleeRoot.name + '.') || !calleePath.endsWith('.initialize')) return;
+      const moduleName = calleePath.slice(calleeRoot.name.length + 1, -'.initialize'.length);
       if (!moduleName || moduleName.includes('.')) return;
       if (!initializerCallSites.has(moduleName)) initializerCallSites.set(moduleName, []);
       initializerCallSites.get(moduleName).push({ file: callerFile, call });
@@ -1784,7 +1818,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
   for (const publication of initializerPublications) {
     const callSites = initializerCallSites.get(publication.moduleName) || [];
     const publications = initializerPublications.filter(item => item.moduleName === publication.moduleName);
-    if (publications.length !== 1 || callSites.length !== 1 ||
+    if (unknownGlobalInitializerAccess || initializerUnknownCallers.has(publication.moduleName) ||
+        publications.length !== 1 || callSites.length !== 1 ||
         callSites[0].file === publication.file ||
         contentScriptOrder.get(callSites[0].file) <= publication.order) continue;
     const callerFile = callSites[0].file, call = callSites[0].call;

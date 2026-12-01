@@ -4190,6 +4190,49 @@ test('traces async function aliases passed through classic-script initializer pa
 });
 
 
+test('keeps cross-script initializer provenance uncertain when its initializer escapes to unknown callers', () => {
+  const makeFiles = content => ({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': content
+  });
+  const cases = [
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      'const initializeAlias = globalThis.FeatureModule.initialize;',
+      'initializeAlias({ suiteSettingsReadyPromise: customThenable });'
+    ].join('\n'),
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      'const moduleAlias = globalThis.FeatureModule;',
+      'moduleAlias.initialize({ suiteSettingsReadyPromise: customThenable });'
+    ].join('\n'),
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      'window.FeatureModule.initialize({ suiteSettingsReadyPromise: customThenable });'
+    ].join('\n')
+  ];
+  for (const content of cases) {
+    const result = run(makeFiles(content));
+    assert.ok(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+      item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      JSON.stringify({ dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
+
+
 test('keeps cross-script initializer parameters unresolved for same-name globals, conflicting callers, reassignment, and wrong order', () => {
   const makeFiles = (order, content) => ({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
