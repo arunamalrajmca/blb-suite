@@ -2326,6 +2326,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       });
     }
+    // Propagate only immutable const aliases of an already proven native
+    // importScripts capability. Fixed-point iteration supports nested aliases
+    // independent of declaration order; mutable aliases stay unresolved.
+    if (!hasLocalImportScriptsBinding) {
+      for (let pass = 0; pass < bindings.size + 1; pass++) {
+        let changed = false;
+        visit(ast, (node, parent) => {
+          if (node.type !== 'VariableDeclarator' || parent?.type !== 'VariableDeclaration' ||
+              parent.kind !== 'const' || node.id?.type !== 'Identifier' ||
+              node.init?.type !== 'Identifier') return;
+          const target = bindings.get(node.id), source = bindings.get(node.init);
+          if (!target || !source || !importScriptsAliasBindings.has(source) ||
+              mutableImportScriptsAliasBindings.has(source) ||
+              importScriptsAliasBindings.has(target)) return;
+          importScriptsAliasBindings.add(target);
+          changed = true;
+        });
+        if (!changed) break;
+      }
+    }
     // Identify lexical aliases of the CommonJS loader and createRequire factory.
     // Bindings are scope-aware, so locally shadowed require/module names do not
     // become loader capabilities.
@@ -4387,11 +4407,21 @@ const callbackRecord = (callback, api, line, expression) => {
           addSite(file, node, 'importScripts', null, null, 'unresolved-shadowed-importScripts', [], staticPrefix(node.arguments[0], constants, bindings));
         } else if (callee.type === 'Identifier' && importScriptsAliasBindings.has(bindings.get(callee))) {
           const aliasBinding = bindings.get(callee);
-          addSite(file, node, 'importScripts', null, null,
-            mutableImportScriptsAliasBindings.has(aliasBinding)
-              ? 'unresolved-mutable-aliased-importScripts'
-              : 'unresolved-aliased-importScripts',
-            [], staticPrefix(node.arguments[0], constants, bindings));
+          if (mutableImportScriptsAliasBindings.has(aliasBinding)) {
+            addSite(file, node, 'importScripts', null, null,
+              'unresolved-mutable-aliased-importScripts', [], staticPrefix(node.arguments[0], constants, bindings));
+          } else {
+            for (const arg of node.arguments) {
+              const boundedValues = arg.type === 'Identifier' ? loopValues.get(bindings.get(arg)) : null;
+              const specs = Array.isArray(boundedValues) ? boundedValues : [staticValue(arg, constants, 0, bindings)];
+              for (const spec of specs) {
+                const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
+                addSite(file, node, 'importScripts', spec, target,
+                  target ? 'resolved-local' : 'unresolved-aliased-importScripts',
+                  [], staticPrefix(arg, constants, bindings));
+              }
+            }
+          }
         } else if (callee.type === 'Identifier' && callee.name === 'importScripts') {
           for (const arg of node.arguments) {
             const boundedValues = arg.type === 'Identifier' ? loopValues.get(bindings.get(arg)) : null;

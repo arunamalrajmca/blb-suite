@@ -1004,6 +1004,35 @@ test('keeps immutable importScripts aliases as unresolved message-driven loader 
   assert.equal(edge(result, 'importScripts', 'scripts/alias-worker.js', 'scripts/plugins/runtime.js'), false);
 });
 
+test('resolves only static local paths through immutable nested importScripts aliases', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "new Worker('./alias-worker.js');",
+    'scripts/alias-worker.js': [
+      'const firstLoader = importScripts;',
+      'const nestedLoader = firstLoader;',
+      "const localPath = './plugins/static-import.js';",
+      "nestedLoader(localPath);",
+      'self.onmessage = event => nestedLoader(event.data);'
+    ].join('\n'),
+    'scripts/plugins/static-import.js': 'self.staticImport = true;'
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'scripts/alias-worker.js' && item.kind === 'importScripts'
+  );
+  assert.equal(sites.length, 2, JSON.stringify(result.dynamicSites));
+  const staticSite = sites.find(item => item.expression === './plugins/static-import.js');
+  const opaqueSite = sites.find(item => item.expression === null);
+  assert.ok(staticSite, JSON.stringify(sites));
+  assert.equal(staticSite.certainty, 'resolved-local');
+  assert.ok(edge(result, 'importScripts', 'scripts/alias-worker.js', 'scripts/plugins/static-import.js'));
+  assert.ok(opaqueSite, JSON.stringify(sites));
+  assert.equal(opaqueSite.certainty, 'unresolved-aliased-importScripts');
+  assert.equal(opaqueSite.resolved, null);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('keeps mutable and reassigned importScripts aliases unresolved for message payloads', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
