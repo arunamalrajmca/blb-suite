@@ -4059,6 +4059,7 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
       'function onTabs() {}',
+      'function onPermissions() {}',
       'function onWindow() {}',
       'function onStorage() {}',
       'function onCallback() {}',
@@ -4066,6 +4067,8 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
       'function onSendCallback() {}',
       'function onUnknown() {}',
       'chrome.tabs.query({active:true}).then(onTabs);',
+      'chrome.permissions.request({origins:[\"https://example.test/*\"]}).then(onPermissions);',
+      'chrome.permissions.contains({origins:[\"https://example.test/*\"]}).then(onPermissions);',
       'chrome.windows.getLastFocused().then(onWindow);',
       'chrome.storage.local.get({}).then(onStorage);',
       'chrome.storage.local.set({enabled:true}).then(onStorage);',
@@ -4081,17 +4084,20 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
     ].join('\n'),
     'scripts/mutated.js': [
       'chrome.tabs.query = function() { return {then() {}}; };',
-      'chrome.tabs.query({}).then(() => {});'
+      'chrome.tabs.query({}).then(() => {});',
+      'chrome.permissions.request = function() { return {then() {}}; };',
+      'chrome.permissions.request({origins:[]}).then(() => {});'
     ].join('\n'),
     'scripts/shadowed.js': [
-      'function shadowed(chrome) { chrome.tabs.query({}).then(() => {}); }'
+      'function shadowed(chrome) { chrome.tabs.query({}).then(() => {}); }',
+      'function shadowedPermissions(chrome) { chrome.permissions.contains({origins:[]}).then(() => {}); }'
     ].join('\n')
   });
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
-  for (const callback of ['onTabs', 'onWindow', 'onStorage']) {
+  for (const callback of ['onTabs', 'onWindow', 'onStorage', 'onPermissions']) {
     const matches = registrations.filter(item => item.callback === callback);
-    assert.equal(matches.length, callback === 'onStorage' ? 7 : 1, JSON.stringify(registrations));
+    assert.equal(matches.length, callback === 'onStorage' ? 7 : callback === 'onPermissions' ? 2 : 1, JSON.stringify(registrations));
     assert.ok(matches[0].certainty.startsWith('resolved-'), JSON.stringify(matches[0]));
   }
   assert.ok(registrations.some(item => item.callback === 'onCallback' &&
@@ -4106,11 +4112,15 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/mutated.js' && item.line === 2 &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/mutated.js' && item.line === 4 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/shadowed.js' && item.line === 2 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
 
-test('recognizes synchronous wrappers with one direct native-Promise return only', () => {
+test('recognizes synchronous wrappers only when every return path yields a native Promise', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
@@ -4118,10 +4128,13 @@ test('recognizes synchronous wrappers with one direct native-Promise return only
       'function enqueue() { const result = queue.then(() => true); return result; }',
       'function customThenable() { return { then(resolve) { resolve(true); } }; }',
       'function maybePromise(flag) { if (flag) return Promise.resolve(true); }',
+      'function allPathsPromise(flag) { if (flag) return Promise.resolve(true); return Promise.resolve(false); }',
+      'function onAllPathsPromise() {}',
       'function onReturnedPromise() {}',
       'function onOpaqueThenable() {}',
       'function onMaybePromise() {}',
       'enqueue().catch(onReturnedPromise);',
+      'allPathsPromise(true).then(onAllPathsPromise);',
       'customThenable().then(onOpaqueThenable);',
       'maybePromise(true).then(onMaybePromise);'
     ].join('\n')
@@ -4129,7 +4142,11 @@ test('recognizes synchronous wrappers with one direct native-Promise return only
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
   const returned = registrations.filter(item => item.callback === 'onReturnedPromise');
+  const allPaths = registrations.filter(item => item.callback === 'onAllPathsPromise');
   assert.equal(returned.length, 1, JSON.stringify(registrations));
+  assert.equal(allPaths.length, 1, JSON.stringify(registrations));
+  assert.ok(allPaths[0].certainty.startsWith('resolved-') && allPaths[0].callbackTargets.length === 1,
+    JSON.stringify(allPaths[0]));
   assert.ok(returned.every(item => item.certainty.startsWith('resolved-') &&
     item.callbackTargets.length === 1), JSON.stringify(returned));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
@@ -5714,5 +5731,36 @@ test('keeps SharedWorker, importScripts, dynamic import, DOM script insertion, a
       'scripts/plugins/lazy-module.js', 'scripts/plugins/dom-injected.js',
       'scripts/plugins/audio-worklet.js'].includes(edge.to)
   ), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('recognizes navigator.clipboard.writeText as a native Promise only for the stable browser API', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function onDone() {}',
+      'function onFailure() {}',
+      "navigator.clipboard.writeText('copied').then(onDone).catch(onFailure);"
+    ].join('\\n'),
+    'scripts/mutated-clipboard.js': [
+      'navigator.clipboard.writeText = function() { return {then() {}}; };',
+      "navigator.clipboard.writeText('copied').then(() => {});"
+    ].join('\\n'),
+    'scripts/shadowed-clipboard.js': [
+      "function copy(navigator) { navigator.clipboard.writeText('copied').then(() => {}); }"
+    ].join('\\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
+  assert.deepEqual(registrations.map(item => item.callback).sort(), ['onDone', 'onFailure']);
+  assert.ok(registrations.every(item => item.certainty.startsWith('resolved-') &&
+    item.callbackTargets.length === 1), JSON.stringify(registrations));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/mutated-clipboard.js' &&
+    item.line === 2 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/shadowed-clipboard.js' &&
+    item.line === 1 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
