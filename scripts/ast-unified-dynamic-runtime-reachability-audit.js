@@ -1661,7 +1661,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
               property.type === 'Property' && (property.key?.name ?? property.key?.value) === 'Map')) mutated = true;
       }
       if (node.type === 'Identifier' && node.name === 'Map' && !bindings.get(node)) {
-        const parent = parents?.get(node);
+        const parent = localFunctionParents?.get(node);
         if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
             (parent?.type === 'VariableDeclarator' && parent.init === node) ||
             parent?.type === 'ReturnStatement' ||
@@ -3046,6 +3046,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // does not escape or mutate. This deliberately does not generalize to
     // callbacks, returned helpers, computed calls, or multiple callers.
     const localFunctionAliases = functionAliasesByFile.get(file) || new Map();
+    const localFunctionParents = parentByFile.get(file);
     const resolveLocalFunctionAlias = initialKey => {
       let key = initialKey;
       const seen = new Set();
@@ -3079,7 +3080,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             localFunctionAliases.has(key) && parents?.get(parent)?.kind === 'const') return;
         if (parent?.type === 'VariableDeclarator' && parent.init === node &&
             parent.id?.type === 'Identifier' && localFunctionAliases.get(bindings.get(parent.id)) === key &&
-            parents?.get(parent)?.kind === 'const') return;
+            localFunctionParents?.get(parent)?.kind === 'const') return;
         if (parent?.type === 'CallExpression' && parent.callee === node) return;
         safe = false;
       });
