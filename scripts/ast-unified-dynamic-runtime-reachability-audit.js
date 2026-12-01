@@ -2197,6 +2197,68 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'SequenceExpression' && node.expressions.length) return memberPath(node.expressions[node.expressions.length - 1]);
       return '';
     };
+    const createObjectUrlMethodBindings = new Set();
+    const blobValueBindings = new Set();
+    const generatedBlobUrlBindings = new Set();
+    let globalCreateObjectUrlMutated = false;
+    const fileParents = parentByFile.get(file);
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target?.type === 'MemberExpression' && memberPath(target) === 'URL.createObjectURL') {
+        let root = target;
+        while (root?.type === 'MemberExpression') root = root.object;
+        if (root?.type === 'Identifier' && root.name === 'URL' && !bindings.get(root)) {
+          globalCreateObjectUrlMutated = true;
+        }
+      }
+      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' || !node.init) return;
+      const declaration = fileParents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+      const key = bindings.get(node.id);
+      if (!key) return;
+      if (node.init.type === 'MemberExpression' && memberPath(node.init) === 'URL.createObjectURL') {
+        let root = node.init;
+        while (root?.type === 'MemberExpression') root = root.object;
+        if (root?.type === 'Identifier' && root.name === 'URL' && !bindings.get(root)) {
+          createObjectUrlMethodBindings.add(key);
+        }
+      }
+      if (node.init.type === 'NewExpression' && node.init.callee?.type === 'Identifier' &&
+          node.init.callee.name === 'Blob' && !bindings.get(node.init.callee)) {
+        blobValueBindings.add(key);
+      }
+    });
+    const isBlobObjectExpression = node =>
+      node?.type === 'NewExpression' && node.callee?.type === 'Identifier' &&
+        node.callee.name === 'Blob' && !bindings.get(node.callee) ||
+      node?.type === 'Identifier' && blobValueBindings.has(bindings.get(node));
+    const isCreateObjectUrlCall = node => {
+      if (globalCreateObjectUrlMutated || node?.type !== 'CallExpression') return false;
+      const callee = node.callee;
+      if (callee?.type === 'MemberExpression' && memberPath(callee) === 'URL.createObjectURL') {
+        let root = callee;
+        while (root?.type === 'MemberExpression') root = root.object;
+        return root?.type === 'Identifier' && root.name === 'URL' && !bindings.get(root);
+      }
+      return callee?.type === 'Identifier' &&
+        createObjectUrlMethodBindings.has(bindings.get(callee));
+    };
+    const isGeneratedBlobUrlExpression = node => {
+      if (globalCreateObjectUrlMutated) return false;
+      if (node?.type === 'Identifier' && generatedBlobUrlBindings.has(bindings.get(node))) return true;
+      return isCreateObjectUrlCall(node) && isBlobObjectExpression(node.arguments[0]);
+    };
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
+          !node.init || !isCreateObjectUrlCall(node.init) ||
+          !isBlobObjectExpression(node.init.arguments[0])) return;
+      const declaration = fileParents?.get(node);
+      const key = bindings.get(node.id);
+      if (declaration?.type === 'VariableDeclaration' && declaration.kind === 'const' && key) {
+        generatedBlobUrlBindings.add(key);
+      }
+    });
     const runtimeMetaPath = node => {
       if (!node) return '';
       if (node.type === 'Identifier') {
