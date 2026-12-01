@@ -6687,7 +6687,7 @@ test('preserves Promise Map key and value identity across alias replacement and 
       'function onDeletedFallback() {}'
     ].join('\\n')
   });
-  for ( (const callback of ['onInitial', 'onReplacement', 'onReplacementRead', 'onDeletedFallback']) {
+  for (const callback of ['onInitial', 'onReplacement', 'onReplacementRead', 'onDeletedFallback']) {
     assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
       site.callback === callback && site.certainty.startsWith('resolved-')),
     callback + ': ' + JSON.stringify(result.dynamicSites));
