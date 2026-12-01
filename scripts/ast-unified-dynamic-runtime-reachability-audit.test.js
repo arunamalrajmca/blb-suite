@@ -6538,6 +6538,45 @@ test('keeps cross-script initializer Promise parameters opaque when a nested hel
 
 
 
+test('keeps cross-script initializer Promise identity uncertain when its nested forwarding helper escapes', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      'const ready = Promise.resolve();',
+      'function registerReady(value) {',
+      '  function forward(input) {',
+      '    globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: input });',
+      '  }',
+      '  forward(value);',
+      '  return forward;',
+      '}',
+      'const escapedForward = registerReady(ready);',
+      'escapedForward(customThenable);'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
+    site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+  assert.ok(result.uncertainty.some(site =>
+    site.file === 'extension/initializer.js' && site.line === 3 &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('traces cross-script initializer Promise identity through one exact published caller and helper parameter', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
