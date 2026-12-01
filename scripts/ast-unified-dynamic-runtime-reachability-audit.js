@@ -2668,7 +2668,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             (node.init.arguments[0]?.type !== 'ArrayExpression' ||
               node.init.arguments[0].elements.some(entry =>
                 entry?.type !== 'ArrayExpression' || entry.elements.length !== 2 ||
-                entry.elements.some(value => value?.type === 'SpreadElement'))))) return;
+                entry.elements.some(value => value?.type === 'SpreadElement')))))) return;
       const key = bindings.get(node.id), declaration = promiseQueueMapParents?.get(node);
       if (!key || declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
           (assignedFunctionWrites.get(file + '::' + key) || []).length) return;
@@ -2946,7 +2946,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             (node.init.arguments[0]?.type !== 'ArrayExpression' ||
               node.init.arguments[0].elements.some(entry =>
                 entry?.type !== 'ArrayExpression' || entry.elements.length !== 2 ||
-                entry.elements.some(value => value?.type === 'SpreadElement'))))) return;
+                entry.elements.some(value => value?.type === 'SpreadElement')))))) return;
       const key = bindings.get(node.id);
       const declaration = promiseMapParents?.get(node);
       if (key && declaration?.type === 'VariableDeclaration' && declaration.kind === 'const') {
