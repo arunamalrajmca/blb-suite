@@ -6389,7 +6389,7 @@ test('does not preserve loader capability identity after mutable alias reassignm
       'let mutableWorklet = audioContext.audioWorklet;',
       'mutableWorklet = event.data.worklet;',
       "mutableWorklet.addModule('./processor.js');"
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/worker.js': 'self.ready = true;',
     'scripts/service-worker.js': 'self.addEventListener("fetch", () => {});',
     'scripts/processor.js': 'registerProcessor("test", class {});'
