@@ -4044,6 +4044,9 @@ test('tracks only guarded values from non-escaping Promise-only Maps', () => {
   const guarded = registrations.filter(item => item.callback === 'onGuarded');
   assert.equal(guarded.length, 1, JSON.stringify(registrations));
   assert.ok(guarded[0].certainty.startsWith('resolved-'), JSON.stringify(guarded[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.line === 10 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    false, JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
     item.line === 11 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
