@@ -6421,19 +6421,24 @@ test('traces fallback Promise Map reads through bounded immutable const alias ch
       'const locks = new Map();',
       'const firstLocksAlias = locks;',
       'const queueLocksAlias = firstLocksAlias;',
+      'const queueKey = { id: "stable" };',
+      'const queueKeyAlias = queueKey;',
       'function enqueue(key) {',
       '  const previous = queueLocksAlias.get(key) || Promise.resolve();',
       '  const operation = previous.catch(() => {}).then(onQueued);',
       '  queueLocksAlias.set(key, operation);',
       '  queueLocksAlias.set(key, operation.catch(() => {}));',
-      '  queueLocksAlias.delete(key);',
+      '  queueLocksAlias.set(queueKeyAlias, Promise.resolve().then(onSettled));',
+      '  queueLocksAlias.delete(queueKey);',
       '  const current = queueLocksAlias.get(key) || Promise.resolve();',
       '  current.catch(onSettled);',
       '  return operation;',
       '}',
       'function onQueued() {}',
       'function onSettled() {}',
-      'enqueue("alias-key").catch(onSettled);'
+      'enqueue("alias-key").catch(onSettled);',
+      'const afterKeyDelete = queueLocksAlias.get(queueKey) || Promise.resolve();',
+      'afterKeyDelete.catch(onSettled);'
     ].join('\n')
   });
   const settled = result.dynamicSites.filter(item =>
@@ -6554,6 +6559,54 @@ test('traces cross-script initializer Promise identity through one exact publish
   assert.equal(ready.length, 1, JSON.stringify(result.dynamicSites));
   assert.ok(ready[0].certainty.startsWith('resolved-'), JSON.stringify(ready[0]));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps cross-script initializer identity uncertain after publication replacement or competing publisher', () => {
+  const baseInitializer = [
+    '(function(global) {',
+    '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+    '  global.FeatureModule = { initialize };',
+    '})(globalThis);',
+    'function onReady() {}'
+  ].join('\\n');
+  const caller = [
+    'const ready = chrome.storage.local.get({a:true}).then(value => value);',
+    'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
+  ].join('\\n');
+  const replaced = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['initializer.js', 'content.js'] }] }),
+    'extension/initializer.js': baseInitializer,
+    'extension/content.js': [
+      'globalThis.FeatureModule.initialize = replacementInitializer;',
+      caller
+    ].join('\\n')
+  });
+  assert.equal(replaced.dynamicSites.some(site =>
+    site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
+    site.certainty.startsWith('resolved-')), false, JSON.stringify(replaced.dynamicSites));
+  assert.equal(replaced.parseErrors.length, 0, JSON.stringify(replaced.parseErrors));
+
+  const competing = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'other.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': baseInitializer,
+    'extension/other.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onOtherReady); }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onOtherReady() {}'
+    ].join('\\n'),
+    'extension/content.js': caller
+  });
+  assert.equal(competing.dynamicSites.some(site =>
+    site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
+    site.certainty.startsWith('resolved-')), false, JSON.stringify(competing.dynamicSites));
+  assert.equal(competing.parseErrors.length, 0, JSON.stringify(competing.parseErrors));
 });
 
 
