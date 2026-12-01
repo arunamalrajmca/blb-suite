@@ -3943,10 +3943,12 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
           for (const callback of callbacks) {
             const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
             sites.push({ file: rel(root, file), line: node.loc.start.line,
+              column: node.loc.start.column, sourceOffset: node.start,
               kind: 'external-callback-registration', expression,
               callback: '[opaque thenable callback]', callbackTarget: null, callbackTargets: [],
               certainty: 'unresolved-opaque-thenable-callback-owner', resolved: null, affectedRoots: [] });
             uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
+              column: node.loc.start.column, sourceOffset: node.start,
               kind: 'unresolved-external-callback-owner',
               certainty: 'unresolved-opaque-thenable-callback-owner',
               expression, registrationApi: expression, affectedRoots: [] });
@@ -4031,10 +4033,12 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
           const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
           const certainty = 'unresolved-spread-callback-owner';
           sites.push({ file: rel(root, file), line: node.loc.start.line,
+            column: node.loc.start.column, sourceOffset: node.start,
             kind: 'external-callback-registration', expression,
             callback: '[spread callback argument]', callbackTarget: null, callbackTargets: [],
             certainty, resolved: null, affectedRoots: [] });
           uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
+            column: node.loc.start.column, sourceOffset: node.start,
             kind: 'unresolved-external-callback-owner', certainty, expression,
             registrationApi: pathName || method, affectedRoots: [] });
         }
