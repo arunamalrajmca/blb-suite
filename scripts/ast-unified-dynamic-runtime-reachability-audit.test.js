@@ -4066,6 +4066,134 @@ test('tracks only guarded values from non-escaping Promise-only Maps', () => {
 });
 
 
+test('tracks Promise-queue fallback Maps through native Promise writes, replacement, and deletion', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'function enqueue(key) {',
+      '  const previous = locks.get(key) || Promise.resolve();',
+      '  const operation = previous.catch(() => {}).then(onQueued);',
+      '  locks.set(key, operation);',
+      '  return operation;',
+      '}',
+      'function onQueued() {}',
+      'function onSettled() {}',
+      'function onReplacement() {}',
+      'enqueue("one").catch(onSettled);',
+      'locks.set("two", Promise.resolve().then(onReplacement));',
+      'locks.delete("two");',
+      'const opaqueLocks = new Map();',
+      'function storeOpaque(key, value) { opaqueLocks.set(key, value); }',
+      'function readOpaque(key) { const previous = opaqueLocks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+      'const escapedLocks = new Map();',
+      'function escapeLocks() { return escapedLocks; }',
+      'function readEscaped(key) { const previous = escapedLocks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+      'const mutatedLocks = new Map();',
+      'mutatedLocks.set = function() {};',
+      'function readMutated(key) { const previous = mutatedLocks.get(key) || Promise.resolve(); previous.catch(onSettled); }',
+      'const directLocks = new Map();',
+      'function readDirect(key) { const previous = directLocks.get(key); previous.catch(onSettled); }'
+    ].join('\n')
+  });
+  const registrations = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
+  const settled = registrations.filter(item => item.callback === 'onSettled');
+  assert.equal(settled.length, 1, JSON.stringify(registrations));
+  assert.ok(settled[0].certainty.startsWith('resolved-'), JSON.stringify(settled[0]));
+  assert.ok(result.dynamicSites.some(item => item.callback === 'onQueued' &&
+    item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+  for (const line of [16, 19, 22, 24]) {
+    assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === line &&
+      item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  }
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('traces immutable Promise parameters through a unique manifest-ordered classic-script initializer', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'const suiteSettingsReadyPromise = chrome.storage.local.get({enabled:true}).then(value => value);',
+      'function initializeFeature(ready) { globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready }); }',
+      'initializeFeature(suiteSettingsReadyPromise);'
+    ].join('\n')
+  });
+  const resolved = result.dynamicSites.filter(item =>
+    item.file === 'extension/initializer.js' && item.callback === 'onReady');
+  assert.equal(resolved.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(resolved[0].certainty.startsWith('resolved-'), JSON.stringify(resolved[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+    item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    false, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps cross-script initializer parameters unresolved for same-name globals, conflicting callers, reassignment, and wrong order', () => {
+  const makeFiles = (order, content) => ({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: order }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': content
+  });
+  const cases = [
+    makeFiles(['initializer.js', 'content.js'], [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'suiteSettingsReadyPromise = customThenable;',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n')),
+    makeFiles(['content.js', 'initializer.js'], [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n')),
+    makeFiles(['initializer.js', 'content.js'], [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise });',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n'))
+  ];
+  for (const files of cases) {
+    const result = run(files);
+    assert.ok(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+      item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      JSON.stringify(result.uncertainty));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+  const sameName = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/initializer.js': [
+      'function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': 'const suiteSettingsReadyPromise = Promise.resolve();'
+  });
+  assert.ok(sameName.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(sameName.uncertainty));
+});
+
+
 test('recognizes only documented Chrome Promise API overloads without callbacks or method mutation', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),

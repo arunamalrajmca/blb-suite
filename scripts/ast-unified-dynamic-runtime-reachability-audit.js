@@ -2452,7 +2452,33 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Track only locally proven native Promise values. Seeds must be direct,
     // unshadowed Promise factories; aliases and reassigned chains are admitted
     // only while every observed write preserves native Promise identity.
+    const promiseQueueFallbackMapCandidates = new Set();
+    const promiseQueueMapParents = parentByFile.get(file);
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
+          node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
+          node.init.arguments.length !== 0) return;
+      const key = bindings.get(node.id), declaration = promiseQueueMapParents?.get(node);
+      if (!key || declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
+          (assignedFunctionWrites.get(file + '::' + key) || []).length) return;
+      let safeShape = true;
+      visit(ast, use => {
+        if (!safeShape || use.type !== 'Identifier' || bindings.get(use) !== key) return;
+        const parent = promiseQueueMapParents?.get(use);
+        if (parent?.type === 'VariableDeclarator' && parent.id === use) return;
+        const member = parent?.type === 'MemberExpression' && parent.object === use && !parent.computed ? parent : null;
+        const call = member && promiseQueueMapParents?.get(member)?.type === 'CallExpression' &&
+          promiseQueueMapParents.get(member).callee === member ? promiseQueueMapParents.get(member) : null;
+        const method = member?.property?.name;
+        if (!call || !['get', 'set', 'delete'].includes(method) ||
+            (method === 'set' && (call.arguments.length !== 2 ||
+              call.arguments.some(argument => argument?.type === 'SpreadElement')))) safeShape = false;
+      });
+      if (safeShape) promiseQueueFallbackMapCandidates.add(key);
+    });
     const nativePromiseBindings = new Set();
+    for (const key of crossScriptInitializerPromiseParameters.get(file) || []) nativePromiseBindings.add(key);
     const chromePromiseApiArity = new Map([
       ['chrome.tabs.query', {min:1, max:1}],
       ['chrome.permissions.request', {min:1, max:1}],
@@ -2535,6 +2561,183 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return ['ArrowFunctionExpression', 'FunctionExpression'].includes(pageFunction?.type) ||
         (pageFunction?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, pageFunction)));
     };
+  // Cross-script initializer transfer is accepted only through one published
+  // classic-script initializer, one later manifest-ordered callsite, exact
+  // object-property mapping, and immutable caller provenance.
+  const crossScriptInitializerPromiseParameters = new Map();
+  const crossScriptInitializerFunctionOwners = new Map();
+  const contentScriptOrder = new Map();
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'extension', 'manifest.json'), 'utf8'));
+    for (const group of manifest.content_scripts || []) {
+      for (let index = 0; index < (group.js || []).length; index++) {
+        const script = path.resolve(root, 'extension', group.js[index]);
+        if (!contentScriptOrder.has(script)) contentScriptOrder.set(script, index);
+      }
+    }
+  } catch {}
+  const initializerPublications = [];
+  for (const [moduleFile, moduleAst] of asts) {
+    if (!contentScriptOrder.has(moduleFile)) continue;
+    const moduleBindings = bindingByFile.get(moduleFile);
+    visit(moduleAst, call => {
+      if (call.type !== 'CallExpression' ||
+          !['FunctionExpression', 'ArrowFunctionExpression'].includes(call.callee?.type) ||
+          call.arguments.length !== 1 || call.arguments[0]?.type !== 'Identifier' ||
+          call.arguments[0].name !== 'globalThis' || moduleBindings.get(call.arguments[0])) return;
+      const globalParameter = call.callee.params?.[0];
+      if (globalParameter?.type !== 'Identifier') return;
+      visit(call.callee.body, assignment => {
+        if (assignment.type !== 'AssignmentExpression' || assignment.operator !== '=' ||
+            assignment.left?.type !== 'MemberExpression' || assignment.left.computed ||
+            assignment.left.object?.type !== 'Identifier' ||
+            moduleBindings.get(assignment.left.object) !== moduleBindings.get(globalParameter) ||
+            assignment.right?.type !== 'ObjectExpression') return;
+        const moduleName = assignment.left.property?.name;
+        const initialize = assignment.right.properties.filter(property =>
+          property.type === 'Property' && !property.computed && property.key?.name === 'initialize');
+        if (!moduleName || initialize.length !== 1 || initialize[0].value?.type !== 'Identifier') return;
+        const ownerKey = moduleBindings.get(initialize[0].value);
+        const owner = ownerKey && functionDefs.get(moduleFile + '::' + ownerKey);
+        if (owner?.node?.type === 'FunctionDeclaration') {
+          initializerPublications.push({ file: moduleFile, moduleName, owner, order: contentScriptOrder.get(moduleFile) });
+        }
+      });
+    });
+  }
+  const stableNativePromiseSource = (sourceFile, identifier, seen = new Set()) => {
+    if (identifier?.type !== 'Identifier') return false;
+    const sourceBindings = bindingByFile.get(sourceFile);
+    const sourceKey = sourceBindings?.get(identifier);
+    if (!sourceKey || seen.has(sourceKey)) return false;
+    seen.add(sourceKey);
+    const sourceAst = asts.get(sourceFile), sourceParents = parentByFile.get(sourceFile);
+    let declaration = null, unsafeWrite = false;
+    visit(sourceAst, node => {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+          sourceBindings.get(node.id) === sourceKey) {
+        const parent = sourceParents?.get(node);
+        if (parent?.type !== 'VariableDeclaration' || parent.kind !== 'const' || declaration) unsafeWrite = true;
+        else declaration = node;
+      }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier' &&
+          sourceBindings.get(node.left) === sourceKey) unsafeWrite = true;
+      if (node.type === 'UpdateExpression' && node.argument?.type === 'Identifier' &&
+          sourceBindings.get(node.argument) === sourceKey) unsafeWrite = true;
+    });
+    if (unsafeWrite) return false;
+    if (!declaration) {
+      // Follow nested helper parameters only when each hop has one direct,
+      // non-spread caller and the helper binding itself is not reassigned.
+      const owners = [];
+      for (const [identity, candidate] of functionDefs) {
+        if (!identity.startsWith(sourceFile + '::')) continue;
+        const index = (candidate.node?.params || []).findIndex(parameter =>
+          parameter?.type === 'Identifier' && sourceBindings.get(parameter) === sourceKey);
+        if (index >= 0) owners.push({ key: identity.slice(sourceFile.length + 2), index, candidate });
+      }
+      if (owners.length !== 1) return false;
+      const owner = owners[0], functionName = owner.candidate.node.id?.name || '';
+      if ((assignedFunctionWrites.get(sourceFile + '::' + owner.key) || []).length ||
+          (functionName && assignedFunctionWriteNames.has(sourceFile + '::' + functionName))) return false;
+      const calls = [];
+      visit(sourceAst, node => {
+        if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' &&
+            sourceBindings.get(node.callee) === owner.key) calls.push(node);
+      });
+      if (calls.length !== 1 || calls[0].arguments.some(argument => argument?.type === 'SpreadElement')) return false;
+      const forwarded = calls[0].arguments[owner.index];
+      return forwarded?.type === 'Identifier' && stableNativePromiseSource(sourceFile, forwarded, seen);
+    }
+    if (!declaration.init) return false;
+    const isPromiseExpression = expression => {
+      if (!expression) return false;
+      if (expression.type === 'NewExpression' && expression.callee?.type === 'Identifier' &&
+          expression.callee.name === 'Promise' && !sourceBindings.get(expression.callee)) return true;
+      if (expression.type === 'CallExpression' && expression.callee?.type === 'MemberExpression') {
+        const method = expression.callee.computed
+          ? staticValue(expression.callee.property, constantsByFile.get(sourceFile), 0, sourceBindings)
+          : expression.callee.property?.name;
+        if (['then', 'catch', 'finally'].includes(method)) return isPromiseExpression(expression.callee.object);
+        if (expression.callee.object?.type === 'Identifier' &&
+            expression.callee.object.name === 'Promise' && !sourceBindings.get(expression.callee.object) &&
+            ['resolve', 'reject', 'all', 'allSettled', 'race', 'any'].includes(method)) return true;
+        if (staticMemberPath(expression.callee, constantsByFile.get(sourceFile), sourceBindings) === 'chrome.storage.local.get') {
+          let rootNode = expression.callee;
+          while (rootNode?.type === 'MemberExpression') rootNode = rootNode.object;
+          if (rootNode?.type !== 'Identifier' || rootNode.name !== 'chrome' || sourceBindings.get(rootNode)) return false;
+          let mutated = false;
+          visit(sourceAst, node => {
+            if (node.type === 'AssignmentExpression' &&
+                staticMemberPath(node.left, constantsByFile.get(sourceFile), sourceBindings) === 'chrome.storage.local.get') mutated = true;
+            if (node.type === 'UpdateExpression' &&
+                staticMemberPath(node.argument, constantsByFile.get(sourceFile), sourceBindings) === 'chrome.storage.local.get') mutated = true;
+          });
+          return !mutated;
+        }
+      }
+      if (expression.type === 'Identifier') return stableNativePromiseSource(sourceFile, expression, seen);
+      return false;
+    };
+    return isPromiseExpression(declaration.init);
+  };
+  const initializerCallSites = new Map();
+  for (const [callerFile, callerAst] of asts) {
+    if (!contentScriptOrder.has(callerFile)) continue;
+    const callerBindings = bindingByFile.get(callerFile);
+    visit(callerAst, call => {
+      if (call.type !== 'CallExpression' || call.arguments.length !== 1 ||
+          call.arguments[0]?.type !== 'ObjectExpression') return;
+      const calleePath = staticMemberPath(call.callee, constantsByFile.get(callerFile), callerBindings);
+      if (typeof calleePath !== 'string' || !calleePath.startsWith('globalThis.') ||
+          !calleePath.endsWith('.initialize')) return;
+      const moduleName = calleePath.slice('globalThis.'.length, -'.initialize'.length);
+      if (!moduleName || moduleName.includes('.')) return;
+      if (!initializerCallSites.has(moduleName)) initializerCallSites.set(moduleName, []);
+      initializerCallSites.get(moduleName).push({ file: callerFile, call });
+    });
+  }
+  for (const publication of initializerPublications) {
+    const callSites = initializerCallSites.get(publication.moduleName) || [];
+    if (callSites.length !== 1 || callSites[0].file === publication.file ||
+        contentScriptOrder.get(callSites[0].file) <= publication.order) continue;
+    const callerFile = callSites[0].file, call = callSites[0].call;
+    const callerBindings = bindingByFile.get(callerFile);
+    const params = publication.owner.node.params || [];
+    if (params.length !== 1 || params[0]?.type !== 'ObjectPattern' ||
+        params[0].properties.some(property => property.type !== 'Property' || property.computed)) continue;
+    const suppliedProperties = call.arguments[0].properties;
+    if (suppliedProperties.some(property => property.type !== 'Property' || property.computed) ||
+        suppliedProperties.some((property, index) =>
+          suppliedProperties.findIndex(other => (other.key?.name ?? other.key?.value) ===
+            (property.key?.name ?? property.key?.value)) !== index)) continue;
+    for (const targetProperty of params[0].properties) {
+      const name = targetProperty.key?.name ?? targetProperty.key?.value;
+      const targetIdentifier = targetProperty.value;
+      if (typeof name !== 'string' || targetIdentifier?.type !== 'Identifier') continue;
+      const supplied = suppliedProperties.filter(property =>
+        (property.key?.name ?? property.key?.value) === name);
+      if (supplied.length !== 1 || supplied[0].value?.type !== 'Identifier') continue;
+      const targetKey = bindingByFile.get(publication.file)?.get(targetIdentifier);
+      if (!targetKey) continue;
+      if (stableNativePromiseSource(callerFile, supplied[0].value)) {
+        if (!crossScriptInitializerPromiseParameters.has(publication.file)) {
+          crossScriptInitializerPromiseParameters.set(publication.file, new Set());
+        }
+        crossScriptInitializerPromiseParameters.get(publication.file).add(targetKey);
+      }
+      const sourceKey = callerBindings.get(supplied[0].value);
+      const sourceOwner = sourceKey && functionDefs.get(callerFile + '::' + sourceKey);
+      if (sourceOwner?.node?.type === 'FunctionDeclaration' &&
+          !assignedFunctionWriteNames.has(callerFile + '::' + supplied[0].value.name)) {
+        if (!crossScriptInitializerFunctionOwners.has(publication.file)) {
+          crossScriptInitializerFunctionOwners.set(publication.file, new Map());
+        }
+        crossScriptInitializerFunctionOwners.get(publication.file).set(targetKey, sourceOwner);
+      }
+    }
+  }
+
     const isNativeChromePromiseApi = expression => {
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return false;
       let root = expression.callee;
@@ -2566,6 +2769,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const isNativePromiseExpression = (expression, depth = 0, useNode = null) => {
       if (!expression || depth > 8) return false;
       if (isNativePromiseFactory(expression)) return true;
+      if (expression.type === 'LogicalExpression' && expression.operator === '||' &&
+          isNativePromiseFactory(expression.right) &&
+          expression.left?.type === 'CallExpression' &&
+          expression.left.callee?.type === 'MemberExpression' &&
+          !expression.left.callee.computed && expression.left.callee.property?.name === 'get' &&
+          expression.left.callee.object?.type === 'Identifier' &&
+          promiseQueueFallbackMapCandidates.has(bindings.get(expression.left.callee.object))) return true;
       if (expression.type === 'CallExpression') {
         // An async function invocation always returns a native Promise, even
         // when its returned value is a custom thenable (which async semantics
@@ -2575,7 +2785,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (['ArrowFunctionExpression', 'FunctionExpression'].includes(callee?.type) &&
             callee.async === true) return true;
         if (callee?.type === 'Identifier') {
-          const owner = resolveFunctionOwner(file, callee);
+          const owner = resolveFunctionOwner(file, callee) ||
+            crossScriptInitializerFunctionOwners.get(file)?.get(bindings.get(callee));
           let key = bindings.get(callee);
           const seen = new Set();
           // Script/global scopes can omit an identifier binding. In that case
@@ -2724,6 +2935,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
             !isNativePromiseExpression(call.arguments[1]))) safe = false;
       });
       if (safe) nativePromiseMapBindings.add(key);
+      else promiseQueueFallbackMapCandidates.delete(key);
+    }
+    let fallbackInvalidationChanged = true;
+    for (let pass = 0; pass < 8 && fallbackInvalidationChanged; pass++) {
+      fallbackInvalidationChanged = false;
+      for (const [key, writes] of promiseWrites) {
+        if (nativePromiseBindings.has(key) && writes.some(value => !isNativePromiseExpression(value))) {
+          nativePromiseBindings.delete(key);
+          fallbackInvalidationChanged = true;
+        }
+      }
+      for (const [key, initializers] of promiseInitializers) {
+        if (nativePromiseBindings.has(key) &&
+            initializers.some(value => !isNativePromiseExpression(value))) {
+          nativePromiseBindings.delete(key);
+          fallbackInvalidationChanged = true;
+        }
+      }
     }
     const isGuardedNativePromiseMapValue = (identifier, useNode) => {
       if (identifier?.type !== 'Identifier') return false;
@@ -2781,7 +3010,8 @@ const callbackRecord = (callback, api, line, expression) => {
           callbackKey = aliases.get(callbackKey) ?? precomputedCallbackAliases?.get(callbackKey);
         }
         let resolvedKey = callbackKey;
-        let definition = callbackKey && functionDefs.get(file + '::' + callbackKey);
+        let definition = callbackKey && (functionDefs.get(file + '::' + callbackKey) ||
+          crossScriptInitializerFunctionOwners.get(file)?.get(callbackKey));
         const boundOwner = callbackKey && boundCallbackOwners.get(callbackKey);
         if (boundOwner) {
           resolvedKey = boundOwner.key;
