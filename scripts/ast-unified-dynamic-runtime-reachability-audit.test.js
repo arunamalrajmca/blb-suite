@@ -3795,6 +3795,58 @@ test('distinguishes statically owned Promise queue callbacks from opaque queue a
 });
 
 
+
+test('tracks mutable native Promise queues through chained catch reassignment without promoting thenables', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function createQueue() {',
+      '  let queue = Promise.resolve();',
+      '  return {',
+      '    enqueue: operation => {',
+      '      const result = queue.then(operation, operation);',
+      '      queue = result.catch(() => {});',
+      '      return result;',
+      '    }',
+      '  };',
+      '}',
+      'function firstWork() {}',
+      'function secondWork() {}',
+      'const manager = createQueue();',
+      'manager.enqueue(firstWork);',
+      'manager.enqueue(secondWork);'
+    ].join('\\n'),
+    'scripts/opaque-queue.js': [
+      'function createQueue(gate) {',
+      '  let queue = gate;',
+      '  return {',
+      '    enqueue: operation => {',
+      '      const result = queue.then(operation, operation);',
+      '      queue = result.catch(() => {});',
+      '      return result;',
+      '    }',
+      '  };',
+      '}',
+      'const manager = createQueue({ then(resolve) { resolve(); } });',
+      'manager.enqueue(() => {});'
+    ].join('\\n')
+  });
+  const known = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'queue.then');
+  assert.equal(known.length, 2, JSON.stringify(result.dynamicSites));
+  assert.ok(known.every(item => item.certainty.startsWith('resolved-') &&
+    item.callbackTargets.length === 1 &&
+    /::(?:firstWork|secondWork)@/.test(item.callbackTargets[0])),
+    JSON.stringify(known));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/opaque-queue.js' &&
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.expression === 'queue.then'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('recognizes native Promise returns from async functions and async IIFEs but not ordinary thenables', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
