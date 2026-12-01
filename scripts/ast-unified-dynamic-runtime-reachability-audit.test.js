@@ -6552,7 +6552,7 @@ test('keeps cross-script initializer Promise identity uncertain when its nested 
       '  global.FeatureModule = { initialize };',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const ready = Promise.resolve();',
       'function registerReady(value) {',
@@ -6564,7 +6564,7 @@ test('keeps cross-script initializer Promise identity uncertain when its nested 
       '}',
       'const escapedForward = registerReady(ready);',
       'escapedForward(customThenable);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site =>
     site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
