@@ -5797,13 +5797,13 @@ test('classifies immutable Blob URL aliases across nested loader and generated-s
       "let mutableUrl = URL.createObjectURL(new Blob(['self.mutable = true;'], {type:'text/javascript'}));",
       'mutableUrl = rewriteUrl(mutableUrl);',
       'new Worker(mutableUrl);'
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/shadowed-url.js': [
       'function install(URL) {',
       "  const localUrl = URL.createObjectURL(new Blob(['self.shadowed = true;'], {type:'text/javascript'}));",
       '  new Worker(localUrl);',
       '}'
-    ].join('\\n')
+    ].join('\n')
   });
   const generatedKinds = [
     'generated-worker-source', 'generated-shared-worker-source',
