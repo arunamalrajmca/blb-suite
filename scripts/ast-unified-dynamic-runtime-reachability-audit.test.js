@@ -6221,7 +6221,7 @@ test('preserves uncertainty for Promise-queue fallback Maps reached through alia
       'function escapeQueueLocks() { return queueLocks; }',
       'function onAliasSettled() {}',
       'function mutateQueueLocks() { queueLocks.clear(); }'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
