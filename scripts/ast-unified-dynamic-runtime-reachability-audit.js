@@ -2592,10 +2592,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
           if (stable && owner?.node?.async === true) return true;
           if (stable && owner?.file === file && owner.node?.body?.type === 'BlockStatement') {
-            // A synchronous wrapper is Promise-producing only when its sole
-            // return is a direct top-level return of an already proven native
-            // Promise. Conditional/early returns and custom thenables remain
-            // opaque; nested callback returns are not mistaken for this owner.
+            // A synchronous wrapper is Promise-producing only when its final
+            // top-level statement returns and every return owned by the wrapper
+            // yields an already proven native Promise. Conditional/early returns
+            // are accepted only when explicit and Promise-valued; fallthrough,
+            // custom thenables, and nested callback returns remain opaque.
             const parents = parentByFile.get(file);
             const returns = [];
             visit(owner.node.body, child => {
