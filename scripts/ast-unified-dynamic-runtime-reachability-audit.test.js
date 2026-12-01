@@ -4159,10 +4159,10 @@ test('recognizes synchronous wrappers only when every return path yields a nativ
   assert.ok(returned.every(item => item.certainty.startsWith('resolved-') &&
     item.callbackTargets.length === 1), JSON.stringify(returned));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
-    item.line === 9 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    item.line === 12 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
-    item.line === 10 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    item.line === 13 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
@@ -4895,9 +4895,10 @@ test('keeps shadowed, aliased, and mutated setAttribute script sources unresolve
   );
   assert.equal(scriptInjections.length, 3, JSON.stringify(result.dynamicSites));
   assert.ok(scriptInjections.every(item => item.certainty === 'unresolved-dom-script-injection'));
-  assert.equal(result.uncertainty.filter(item =>
+  const generatedScriptSources = result.uncertainty.filter(item =>
     item.kind === 'generated-script-source' && item.affectedRoots.includes('scripts/main.js')
-  ).length, 0, JSON.stringify(result.uncertainty));
+  );
+  assert.equal(generatedScriptSources.length, 1, JSON.stringify(result.uncertainty));
   assert.equal(result.edges.some(item =>
     item.kind === 'dom-script-setAttribute-injection' && item.to === 'scripts/main.js'
   ), false);
@@ -4931,10 +4932,13 @@ test('keeps Worker and Worklet generated-source aliases, shadowing, and mutation
   assert.ok(result.dynamicSites.filter(item =>
     ['worker-constructor', 'worklet-module'].includes(item.kind)
   ).every(item => item.certainty.startsWith('unresolved-')));
-  assert.equal(result.uncertainty.filter(item =>
+  const generatedSources = result.uncertainty.filter(item =>
     ['generated-worker-source', 'generated-worklet-source'].includes(item.kind) &&
     item.affectedRoots.includes('scripts/main.js')
-  ).length, 0, JSON.stringify(result.uncertainty));
+  );
+  assert.equal(generatedSources.length, 2, JSON.stringify(result.uncertainty));
+  assert.deepEqual(generatedSources.map(item => item.kind).sort(),
+    ['generated-worklet-source', 'generated-worker-source']);
   assert.equal(result.edges.some(item =>
     ['worker-constructor', 'worklet-module'].includes(item.kind) && item.from === 'scripts/main.js'
   ), false);
@@ -5010,7 +5014,7 @@ test('keeps ServiceWorker generated-source aliases, shadowing, and mutations unr
   ).length, 3, JSON.stringify(result.dynamicSites));
   assert.equal(result.uncertainty.filter(item =>
     item.kind === 'generated-service-worker-source' && item.affectedRoots.includes('scripts/main.js')
-  ).length, 0, JSON.stringify(result.uncertainty));
+  ).length, 1, JSON.stringify(result.uncertainty));
   assert.equal(result.edges.some(item =>
     item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
   ), false);
@@ -5602,7 +5606,7 @@ test('keeps ServiceWorker data, Blob, aliased, and reassigned sources distinct a
   const generated = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' && item.kind === 'generated-service-worker-source'
   );
-  assert.equal(generated.length, 2, JSON.stringify(result.dynamicSites));
+  assert.equal(generated.length, 3, JSON.stringify(result.dynamicSites));
   assert.ok(generated.every(item => item.certainty === 'unresolved-generated-source'));
   assert.equal(result.edges.some(item =>
     item.kind === 'service-worker-register' && item.from === 'scripts/main.js'
