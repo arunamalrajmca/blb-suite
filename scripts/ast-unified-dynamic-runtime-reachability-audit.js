@@ -4171,12 +4171,52 @@ const callbackRecord = (callback, api, line, expression) => {
   const unresolvedExternalCallbackOwners = uncertainty.filter(site =>
     site.kind === 'unresolved-external-callback-owner'
   );
+  const callbackRegistrationSites = sites.filter(site => site.kind === 'external-callback-registration');
+  const callbackRegistrationByLocation = new Map();
+  for (const site of callbackRegistrationSites) {
+    const key = [site.file, site.line, site.expression, site.registrationApi || ''].join('::');
+    callbackRegistrationByLocation.set(key, site);
+  }
+  const callbackObservationGroups = new Map();
+  for (const observation of unresolvedExternalCallbackOwners) {
+    const key = [observation.file, observation.line, observation.expression, observation.registrationApi || ''].join('::');
+    const registration = callbackRegistrationByLocation.get(key);
+    if (!callbackObservationGroups.has(key)) callbackObservationGroups.set(key, {
+      file: observation.file, line: observation.line, expression: observation.expression,
+      registrationApi: observation.registrationApi || null, observationCount: 0,
+      certainty: observation.certainty || null,
+      callback: registration?.callback || null,
+      callbackTarget: registration?.callbackTarget || null,
+      callbackTargets: registration?.callbackTargets || [],
+      ownership: registration?.certainty || observation.certainty || 'unresolved'
+    });
+    callbackObservationGroups.get(key).observationCount++;
+  }
+  const callbackGroups = [...callbackObservationGroups.values()].sort((a, b) =>
+    a.file.localeCompare(b.file) || a.line - b.line || String(a.expression).localeCompare(String(b.expression)));
+  const callbackGroupsByFile = new Map();
+  for (const group of callbackGroups) {
+    if (!callbackGroupsByFile.has(group.file)) callbackGroupsByFile.set(group.file, {
+      observations: 0, uniqueSourceLocations: 0, sourceLocations: []
+    });
+    const entry = callbackGroupsByFile.get(group.file);
+    entry.observations += group.observationCount;
+    entry.uniqueSourceLocations++;
+    entry.sourceLocations.push({ line: group.line, expression: group.expression,
+      registrationApi: group.registrationApi, observationCount: group.observationCount,
+      ownership: group.ownership, callbackTargets: group.callbackTargets });
+  }
   const unresolvedExternalCallbackSites = {
     total: unresolvedExternalCallbackOwners.length,
-    samples: unresolvedExternalCallbackOwners.slice(0, 40).map(site => ({
-      file: site.file, line: site.line, expression: site.expression,
-      registrationApi: site.registrationApi || null, affectedRoots: site.affectedRoots
-    }))
+    uniqueSourceLocations: callbackGroups.length,
+    duplicateObservations: unresolvedExternalCallbackOwners.length - callbackGroups.length,
+    byOwnership: Object.fromEntries([...callbackGroups.reduce((counts, group) => {
+      counts.set(group.ownership, (counts.get(group.ownership) || 0) + group.observationCount);
+      return counts;
+    }, new Map())].sort((a, b) => b[1] - a[1])),
+    byFile: Object.fromEntries([...callbackGroupsByFile].sort((a, b) => a[0].localeCompare(b[0]))),
+    groups: callbackGroups,
+    samples: callbackGroups.slice(0, 40)
   };
   const unresolvedLoaderSites = uncertainty.filter(site => [
     'dynamic-import', 'importScripts', 'chrome.scripting.executeScript.files',
@@ -4262,7 +4302,14 @@ function run(root) {
   console.log('Uncertainty observations by affected root: ' + JSON.stringify(result.uncertaintySummary.byAffectedRoot));
   console.log('Unresolved computed-property use roles: ' + JSON.stringify(result.uncertaintySummary.computedPropertyRoles));
   console.log('Unresolved computed-property call/construct sites: ' + JSON.stringify(result.uncertaintySummary.computedPropertyCallSites));
-  console.log('Unresolved external callback owners (first 40 of ' + result.uncertaintySummary.unresolvedExternalCallbackSites.total + '): ' + JSON.stringify(result.uncertaintySummary.unresolvedExternalCallbackSites.samples));
+  console.log('Unresolved external callback-owner census (observations, unique source locations, duplicate observations): ' + JSON.stringify({
+    total: result.uncertaintySummary.unresolvedExternalCallbackSites.total,
+    uniqueSourceLocations: result.uncertaintySummary.unresolvedExternalCallbackSites.uniqueSourceLocations,
+    duplicateObservations: result.uncertaintySummary.unresolvedExternalCallbackSites.duplicateObservations,
+    byOwnership: result.uncertaintySummary.unresolvedExternalCallbackSites.byOwnership
+  }));
+  console.log('Complete unresolved external callback-owner groups by source location: ' + JSON.stringify(result.uncertaintySummary.unresolvedExternalCallbackSites.groups));
+  console.log('Unresolved external callback-owner groups by file: ' + JSON.stringify(result.uncertaintySummary.unresolvedExternalCallbackSites.byFile));
   console.log('Dynamic execution boundaries by kind: ' + JSON.stringify(result.uncertaintySummary.executionBoundaryCounts));
   console.log('Dynamic execution boundary inventory: ' + JSON.stringify(result.uncertaintySummary.dynamicExecutionBoundaries));
   console.log('Generated-source boundary inventory: ' + JSON.stringify(result.uncertaintySummary.generatedSourceBoundaries));
