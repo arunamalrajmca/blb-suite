@@ -2855,7 +2855,7 @@ const callbackRecord = (callback, api, line, expression) => {
         (!knownExternalCallback && !callbackTarget && callbackTargets.length === 0);
       sites.push({
         file: rel(root, file), line, kind: 'external-callback-registration',
-        expression, callback: callbackName, callbackTarget, callbackTargets, certainty,
+        expression, registrationApi: api, callback: callbackName, callbackTarget, callbackTargets, certainty,
         resolved: callbackTarget, affectedRoots: []
       });
       if (unresolved) {
