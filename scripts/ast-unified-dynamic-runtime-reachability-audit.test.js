@@ -6870,3 +6870,37 @@ test('keeps partially message-derived Blob source opaque through nested Worker a
     /worker|worklet|script|module/i.test(edge.kind)), false, JSON.stringify(result.edges));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces cross-script initializer Promise identity through a uniquely called nested registration helper', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    function registerReady(input) { input.then(onReady); }',
+      '    const registerAlias = registerReady;',
+      '    registerAlias(suiteSettingsReadyPromise);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'const ready = Promise.resolve();',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(site =>
+    site.file === 'extension/initializer.js' && site.callback === 'onReady');
+  assert.equal(sites.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(sites[0].certainty.startsWith('resolved-'), JSON.stringify(sites[0]));
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'extension/initializer.js' &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
