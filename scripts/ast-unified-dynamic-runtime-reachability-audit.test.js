@@ -6569,11 +6569,11 @@ test('keeps cross-script initializer identity uncertain after publication replac
     '  global.FeatureModule = { initialize };',
     '})(globalThis);',
     'function onReady() {}'
-  ].join('\\n');
+  ].join('\n');
   const caller = [
     'const ready = chrome.storage.local.get({a:true}).then(value => value);',
     'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
-  ].join('\\n');
+  ].join('\n');
   const replaced = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['initializer.js', 'content.js'] }] }),
@@ -6581,7 +6581,7 @@ test('keeps cross-script initializer identity uncertain after publication replac
     'extension/content.js': [
       'globalThis.FeatureModule.initialize = replacementInitializer;',
       caller
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(replaced.dynamicSites.some(site =>
     site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
@@ -6600,7 +6600,7 @@ test('keeps cross-script initializer identity uncertain after publication replac
       '  global.FeatureModule = { initialize };',
       '})(globalThis);',
       'function onOtherReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': caller
   });
   assert.equal(competing.dynamicSites.some(site =>
