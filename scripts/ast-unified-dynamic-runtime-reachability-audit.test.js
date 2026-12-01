@@ -5857,3 +5857,29 @@ test('classifies immutable Blob URL aliases across nested loader and generated-s
     edge.from === 'scripts/main.js'), false, JSON.stringify(result.edges));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('keeps nested Worker code inside generated Blob source opaque until an execution edge is proven', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const sinkSource = 'self.onmessage = event => self.postMessage(event.data);';",
+      "const relaySource = `self.onmessage = event => { if (event.data?.type === 'configure') { const sink = new Worker(event.data.sinkUrl); sink.onmessage = message => self.postMessage(message.data); } };`;",
+      "const sinkUrl = URL.createObjectURL(new Blob([sinkSource], {type:'text/javascript'}));",
+      "const relayUrl = URL.createObjectURL(new Blob([relaySource], {type:'text/javascript'}));",
+      'const relay = new Worker(relayUrl);',
+      "relay.postMessage({type:'configure', sinkUrl});"
+    ].join('\n')
+  });
+  const workers = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'worker-constructor');
+  const generated = result.dynamicSites.filter(site =>
+    site.file === 'scripts/main.js' && site.kind === 'generated-worker-source');
+  assert.equal(workers.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(generated.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(workers[0].certainty, 'unresolved-worker-target');
+  assert.equal(generated[0].certainty, 'unresolved-generated-source');
+  assert.equal(result.edges.some(edge => edge.from === 'scripts/main.js' &&
+    /worker|script|module/i.test(edge.kind)), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
