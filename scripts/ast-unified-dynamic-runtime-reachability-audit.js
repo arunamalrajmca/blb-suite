@@ -1768,24 +1768,92 @@ function analyze(root = path.resolve(__dirname, '..')) {
     if (!contentScriptOrder.has(callerFile)) continue;
     const callerBindings = bindingByFile.get(callerFile);
     const callerParents = parentByFile.get(callerFile);
+    const globalRootAliases = new Map();
+    const reassignedRootAliases = new Set();
+    visit(callerAst, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UpdateExpression' ? node.argument : null;
+      if (target?.type === 'Identifier') {
+        const key = callerBindings.get(target);
+        if (key) reassignedRootAliases.add(key);
+      }
+    });
+    const resolveGlobalRoot = identifier => {
+      if (identifier?.type !== 'Identifier') return null;
+      const key = callerBindings.get(identifier);
+      if (!key && initializerGlobalRoots.has(identifier.name)) return identifier.name;
+      return key && !reassignedRootAliases.has(key) ? globalRootAliases.get(key) || null : null;
+    };
+    // Track only immutable aliases of the actual global object, including
+    // immediately-invoked function parameters. A passed/returned/reassigned
+    // global object is opaque and blocks cross-script initializer attribution.
+    for (let pass = 0; pass < 8; pass++) {
+      let changed = false;
+      visit(callerAst, (node, parent) => {
+        if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+            node.init?.type === 'Identifier' && parent?.type === 'VariableDeclaration' &&
+            parent.kind === 'const') {
+          const targetKey = callerBindings.get(node.id);
+          const sourceRoot = resolveGlobalRoot(node.init);
+          if (sourceRoot && targetKey) {
+            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccess = true;
+            else if (!globalRootAliases.has(targetKey)) {
+              globalRootAliases.set(targetKey, sourceRoot);
+              changed = true;
+            }
+          }
+        }
+        if (node.type === 'CallExpression' &&
+            ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.callee?.type)) {
+          for (let index = 0; index < (node.callee.params || []).length; index++) {
+            const parameter = node.callee.params[index], argument = node.arguments[index];
+            if (parameter?.type !== 'Identifier' || argument?.type !== 'Identifier') continue;
+            const targetKey = callerBindings.get(parameter), sourceRoot = resolveGlobalRoot(argument);
+            if (!targetKey || !sourceRoot) continue;
+            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccess = true;
+            else if (!globalRootAliases.has(targetKey)) {
+              globalRootAliases.set(targetKey, sourceRoot);
+              changed = true;
+            }
+          }
+        }
+      });
+      if (!changed) break;
+    }
+    const rootIdentifier = expression => {
+      let current = expression;
+      while (current?.type === 'MemberExpression') current = current.object;
+      return current?.type === 'Identifier' ? current : null;
+    };
+    // Passing or otherwise escaping the global object can hide an indirect
+    // module lookup. IIFE arguments are the one bounded forwarding case above.
+    visit(callerAst, node => {
+      if (node.type !== 'Identifier' || !resolveGlobalRoot(node)) return;
+      const parent = callerParents?.get(node);
+      if (parent?.type === 'MemberExpression' && parent.object === node) return;
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          callerParents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'CallExpression' && parent.arguments.includes(node) &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(parent.callee?.type)) return;
+      unknownGlobalInitializerAccess = true;
+    });
     // Any published module-object or initialize-function escape can hide an
-    // additional caller. Only the direct, statically named call form is safe.
+    // additional caller. Only direct, statically named calls are attributed.
     visit(callerAst, node => {
       if (node.type !== 'MemberExpression') return;
+      const root = resolveGlobalRoot(rootIdentifier(node));
+      if (!root) return;
       const memberPath = staticMemberPath(node, constantsByFile.get(callerFile), callerBindings);
       if (!memberPath) {
         const parent = callerParents?.get(node);
-        if (node.computed && node.object?.type === 'Identifier' &&
-            initializerGlobalRoots.has(node.object.name) &&
-            parent?.type === 'MemberExpression' && parent.property?.name === 'initialize') {
-          unknownGlobalInitializerAccess = true;
-        }
+        if (node.computed && parent?.type === 'MemberExpression' &&
+            parent.property?.name === 'initialize') unknownGlobalInitializerAccess = true;
         return;
       }
       const parts = memberPath.split('.');
-      if (!initializerGlobalRoots.has(parts[0])) return;
+      const moduleName = parts[1];
+      if (!moduleName) return;
       if (parts.length === 2) {
-        const moduleName = parts[1];
         const initializeMember = callerParents?.get(node);
         const call = initializeMember?.type === 'MemberExpression' &&
           !initializeMember.computed && initializeMember.property?.name === 'initialize'
@@ -1797,25 +1865,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const parent = callerParents?.get(node);
         const direct = parent?.type === 'CallExpression' && parent.callee === node &&
           parent.arguments.length === 1 && parent.arguments[0]?.type === 'ObjectExpression';
-        if (!direct) initializerUnknownCallers.add(parts[1]);
+        if (!direct) initializerUnknownCallers.add(moduleName);
+      } else if (parts.length > 2) {
+        initializerUnknownCallers.add(moduleName);
       }
     });
     visit(callerAst, call => {
       if (call.type !== 'CallExpression' || call.arguments.length !== 1 ||
           call.arguments[0]?.type !== 'ObjectExpression') return;
       const calleePath = staticMemberPath(call.callee, constantsByFile.get(callerFile), callerBindings);
-      let calleeRoot = call.callee;
-      while (calleeRoot?.type === 'MemberExpression') calleeRoot = calleeRoot.object;
-      if (calleeRoot?.type !== 'Identifier' || !initializerGlobalRoots.has(calleeRoot.name) ||
-          callerBindings.get(calleeRoot) || typeof calleePath !== 'string' ||
-          !calleePath.startsWith(calleeRoot.name + '.') || !calleePath.endsWith('.initialize')) return;
-      const moduleName = calleePath.slice(calleeRoot.name.length + 1, -'.initialize'.length);
-      if (!moduleName || moduleName.includes('.')) return;
+      const calleeRoot = rootIdentifier(call.callee);
+      const root = resolveGlobalRoot(calleeRoot);
+      if (!root || typeof calleePath !== 'string') return;
+      const parts = calleePath.split('.');
+      if (parts.length !== 3 || parts[2] !== 'initialize') return;
+      const moduleName = parts[1];
+      if (!moduleName) return;
       if (!initializerCallSites.has(moduleName)) initializerCallSites.set(moduleName, []);
       initializerCallSites.get(moduleName).push({ file: callerFile, call });
     });
-  }
-  for (const publication of initializerPublications) {
+  }  for (const publication of initializerPublications) {
     const callSites = initializerCallSites.get(publication.moduleName) || [];
     const publications = initializerPublications.filter(item => item.moduleName === publication.moduleName);
     if (unknownGlobalInitializerAccess || initializerUnknownCallers.has(publication.moduleName) ||

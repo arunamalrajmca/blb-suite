@@ -4221,6 +4221,16 @@ test('keeps cross-script initializer provenance uncertain when its initializer e
     [
       'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
       'window.FeatureModule.initialize({ suiteSettingsReadyPromise: customThenable });'
+    ].join('\n'),
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      'const root = globalThis;',
+      'const initializeAlias = root.FeatureModule.initialize;',
+      'initializeAlias({ suiteSettingsReadyPromise: customThenable });'
+    ].join('\n'),
+    [
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: Promise.resolve() });',
+      '(function(root) { const initializeAlias = root.FeatureModule.initialize; initializeAlias({ suiteSettingsReadyPromise: customThenable }); })(globalThis);'
     ].join('\n')
   ];
   for (const content of cases) {
