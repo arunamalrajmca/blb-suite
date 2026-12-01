@@ -69,3 +69,17 @@ Keep the follow-up broad and connected in one draft PR. Add compatible audit too
 - Loader capability bindings are now pre-scanned for reassignment, update/delete, and non-`const` declarations. A capability proven by an initializer or immutable alias chain is not used to resolve a local loader edge if its binding is mutable or written; the corresponding Worker, ServiceWorker, or Worklet site remains unresolved.
 - Added a negative regression that reassigns `let` Worker, ServiceWorker-container, and Worklet aliases from message-derived values before invoking them. The expected result is distinct unresolved loader sites and no local execution edges.
 - Callback census metrics now keep unique source-expression counts distinct from exact source-location counts; exact file/line/column/source-offset coordinates are retained in grouped and per-file output.
+
+
+## Fresh callback-owner census — PR #1117 head `b6ce3fb4def5641636aa8991426e069db572a6cb`
+
+The selected repository AST audit completed successfully on this head; the unified runtime suite passed 270/270 with zero parse errors. Fresh analyzer census:
+
+- 124 unresolved callback-owner observations, 121 exact source locations, and 29 unique source expressions.
+- 118 observations are `unresolved-opaque-thenable-callback-owner` (117 source-location groups).
+- 4 observations are `unresolved-callback-owner` at two source locations in `tests/browser/scripttagger-global-injection.spec.js` (lines 289 and 354). Each is `queue.then(operation, operation)`; `operation` is supplied through the VM context/external enqueue callback boundary, so the analyzer does not assume all possible callers are local.
+- 2 observations are `unresolved-spread-callback-owner` in `tests/browser/service-worker-lifecycle.spec.js` at lines 3368 (`gate.then(...args)`) and 3371 (`gate.catch(...args)`). Spread callback identity remains opaque.
+- The three extra observations at an already-counted source location are separate callback argument observations, not duplicate analyzer emissions: one two-callback `.then` in `tests/browser/extension-lifecycle.spec.js:1709`, and the two `operation` callback slots at the two `queue.then` callsites above.
+- No owner was promoted from matching names alone. Opaque thenables, spread arguments, and externally callable VM boundary parameters remain unresolved.
+
+The census is current for the noted audit head; after the fixture correction commit below, rerun and record the new head's output before treating these counts as final.
