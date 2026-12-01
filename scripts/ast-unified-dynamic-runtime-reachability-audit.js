@@ -1661,7 +1661,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
               property.type === 'Property' && (property.key?.name ?? property.key?.value) === 'Map')) mutated = true;
       }
       if (node.type === 'Identifier' && node.name === 'Map' && !bindings.get(node)) {
-        const parent = localFunctionParents?.get(node);
+        const parent = parents?.get(node);
         if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
             (parent?.type === 'VariableDeclarator' && parent.init === node) ||
             parent?.type === 'ReturnStatement' ||
