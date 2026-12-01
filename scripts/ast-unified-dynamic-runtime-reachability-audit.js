@@ -1852,7 +1852,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       // to be either its declaration, an immutable local alias, or a direct
       // call. Returning/passing/storing the helper leaves external callers
       // possible and must not transfer Promise identity to its parameters.
-      const resolveFunctionAlias = key => {
+      const resolveFunctionAliasForEscape = key => {
         const seen = new Set();
         while (key && functionAliasesByFile.get(sourceFile)?.has(key) && !seen.has(key)) {
           seen.add(key);
@@ -1863,7 +1863,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       };
       const localFunctionFamily = new Set([owner.key]);
       for (const aliasKey of functionAliasesByFile.get(sourceFile)?.keys() || []) {
-        if (resolveFunctionAlias(aliasKey) === owner.key) localFunctionFamily.add(aliasKey);
+        if (resolveFunctionAliasForEscape(aliasKey) === owner.key) localFunctionFamily.add(aliasKey);
       }
       let functionEscapes = false;
       visit(sourceAst, use => {
@@ -1875,7 +1875,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             localFunctionFamily.has(key) && sourceParents?.get(parent)?.kind === 'const') return;
         if (parent?.type === 'VariableDeclarator' && parent.init === use &&
             parent.id?.type === 'Identifier' &&
-            resolveFunctionAlias(sourceBindings.get(parent.id)) === owner.key &&
+            resolveFunctionAliasForEscape(sourceBindings.get(parent.id)) === owner.key &&
             sourceParents?.get(parent)?.kind === 'const') return;
         if (parent?.type === 'CallExpression' && parent.callee === use) return;
         functionEscapes = true;
