@@ -2995,7 +2995,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       let aliasesChanged = true;
       while (aliasesChanged) {
         aliasesChanged = false;
-        visit(ast, (aliasNode, aliasParent) => {
+        visit(ast, aliasNode => {
+          const aliasParent = promiseQueueMapParents?.get(aliasNode);
           if (aliasNode.type !== 'VariableDeclarator' || aliasNode.id?.type !== 'Identifier' ||
               aliasNode.init?.type !== 'Identifier' || aliasParent?.type !== 'VariableDeclaration' ||
               aliasParent.kind !== 'const') return;
