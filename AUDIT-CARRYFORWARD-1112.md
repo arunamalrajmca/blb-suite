@@ -366,3 +366,14 @@ The latest-head unified audit log identifies seven observations at three source 
 - Refresh the callback-owner report from a current full analyzer execution before quoting any total. Reconcile by exact `file:line:expression` observations and report duplicate callback-argument observations separately from unique source expressions. The older seven-observation and 523-observation counts are historical and not current baselines.
 - Continue the remaining nested loader/generated-source census independently of callback work. Preserve separate classifications for Worker, SharedWorker, ServiceWorker registration, Worklet modules, `importScripts`, dynamic `import()`, DOM script insertion, Blob/data URLs, and runtime-generated source. Static fixture names and message payload strings are not execution edges.
 - No production source, version metadata, or release artifact changes. Keep this cumulative PR draft and unmerged; selector-skipped checks are not passes.
+
+
+## Callback-owner census and nested loader continuation — 2026-12-01
+
+- Reworked the unified runtime report so it no longer emits only a 40-row sample. It now retains every unresolved callback-owner observation, groups observations by exact `file:line:expression:registrationApi` source location, reports duplicate observations separately, and includes per-file totals.
+- Each group is joined to the corresponding callback-registration record and reports the callback label, statically known callback targets (if any), and ownership certainty. This is a reporting reconciliation, not a new inference rule: unknown callback identities remain unresolved and are not promoted from matching names or API labels.
+- Added a regression for an interprocedurally forwarded but externally supplied callback. It asserts the exact source location, registration API, unresolved certainty, empty callback target set, and reconciled observation/location counts.
+- Added a cross-boundary regression that keeps SharedWorker, importScripts, dynamic import, DOM script src/append/inline source, and AudioWorklet module loading as distinct inventory kinds. These paths do not create local execution edges merely because a fixture-like target name is present.
+- Existing dedicated regressions continue to cover generated Worker Blob/data URLs and ServiceWorker Blob/data URLs, aliases, and reassigned URL values. Generated source remains unresolved; its embedded strings are not parsed as executable local modules.
+- The current 137-observation figure is not repeated as a reconciled total until the updated full analyzer output runs. The new report will provide the exact observation count, unique source-location count, duplicate count, complete location groups, and per-file breakdown.
+- No production source, version metadata, or release artifact changes. Keep PR #1116 draft and unmerged.
