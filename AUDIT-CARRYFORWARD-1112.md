@@ -377,3 +377,32 @@ The latest-head unified audit log identifies seven observations at three source 
 - Existing dedicated regressions continue to cover generated Worker Blob/data URLs and ServiceWorker Blob/data URLs, aliases, and reassigned URL values. Generated source remains unresolved; its embedded strings are not parsed as executable local modules.
 - The current 137-observation figure is not repeated as a reconciled total until the updated full analyzer output runs. The new report will provide the exact observation count, unique source-location count, duplicate count, complete location groups, and per-file breakdown.
 - No production source, version metadata, or release artifact changes. Keep PR #1116 draft and unmerged.
+
+
+## Reconciled callback-owner and loader census — 2026-12-01
+
+The unified runtime audit completed with 252/252 tests passing after SharedWorker was split into its own loader kind. Its refreshed callback-owner census reports:
+
+- 137 callback-owner observations.
+- 36 unique source expressions and 134 unique source locations.
+- 3 additional observations at already-counted source locations. They occur at `tests/browser/scripttagger-global-injection.spec.js:289` (two callback arguments named `operation`), `:354` (two `operation` callback arguments), and `tests/browser/extension-lifecycle.spec.js:1709` (two callback observations at the same expression).
+- Ownership classification: 131 opaque thenable callback owners, 4 unresolved callback-parameter owners, and 2 unresolved spread-forwarded callback owners.
+- The 4 callback-parameter observations are `queue.then(operation, operation)` at ScriptTagger fixture lines 289 and 354. The callback parameter is supplied through the VM context used to run the extracted background script; the test harness does not provide a statically traversable source edge back to the caller. Keep unresolved rather than inferring ownership from the identifier `operation`.
+- The 2 spread observations are `gate.then(...args)` and `gate.catch(...args)` at `tests/browser/service-worker-lifecycle.spec.js:3368` and `:3371`. These are the intentionally opaque `trackedLock` forwarding boundary.
+- By file, 17 observations are in extension production files, 10 in `scripts/test-popup-cross-browser-rendering.js`, and 110 in browser tests. The largest test concentrations are service-worker lifecycle (37), optional-host-permission lifecycle (28), and replaced-tab lifecycle races (14). The production locations are 5 in `extension/background.js`, 4 in `extension/popup.js`, 4 in `extension/Tutorial.js`, 3 in `extension/blb-page-selection-button.js`, and 1 in `extension/content.js`.
+- The 131 opaque thenable observations do not prove 131 custom thenables or defects. They are unresolved `.then/.catch` ownership sites, predominantly in test harnesses; exact API/Promise provenance is required before promotion.
+
+The nested loader/generated-source inventory on this revision found 14 recognized sites:
+- 13 `importScripts` startup imports in `extension/background.js:21`, each resolved to a local file.
+- 1 unresolved Worker launch in `tests/browser/message-port-forwarding.spec.js:43`.
+- 0 generated-source boundary observations in the repository inventory. This is a result of recognized patterns, not proof that no unrecognized runtime-generated execution exists.
+- No extension production Worker/SharedWorker/ServiceWorker/Worklet dynamic target remained unresolved in this inventory. Synthetic regressions still ensure message-derived Worker/SharedWorker/Worklet targets and Blob/data-URL generated sources are not promoted to local execution edges.
+- SharedWorker is now represented separately as `shared-worker-constructor` and generated SharedWorker sources as `generated-shared-worker-source`, rather than being merged into dedicated Worker categories.
+
+The same validation reported cross-module inventory: 150 JavaScript modules analyzed, 230 cross-module links, 0 unresolved import/export links, 445 dynamic loader/process sites, 128 resolved dynamic execution edges, 1 unresolved dynamic site in reachable modules (the MessagePort forwarding browser fixture), and 0 definite-unreachable candidates. These counts are evidence inventories, not a dead-code proof.
+
+Follow-on callback-owner work now targets the 17 production observations conservatively:
+- Exact Promise contracts are being added only for documented Chrome `permissions.request/contains` and Web `navigator.clipboard.writeText`, with mutation/shadowing negatives.
+- Synchronous wrappers are being widened only where every direct return path yields a proven native Promise and the function ends in a terminal return; wrappers with fallthrough or custom thenables remain unresolved.
+- The two production Promise-lock Map paths in `extension/background.js` (runtime content-script registration locks and content-script injection locks) still require bounded Map-value provenance; do not resolve them from variable names or a `Map.get` call alone.
+- The `suiteSettingsReadyPromise` and `refreshDoubleClickBlb` values injected into the page-selection module remain opaque across the module initializer parameter boundary unless the actual caller-to-parameter identity can be established.
