@@ -3058,10 +3058,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return seen.has(key) ? null : key;
     };
     const isNestedInFunction = (node, ownerNode) => {
-      let current = parents?.get(node);
+      let current = localFunctionParents?.get(node);
       while (current) {
         if (current === ownerNode) return true;
-        current = parents?.get(current);
+        current = localFunctionParents?.get(current);
       }
       return false;
     };
@@ -3073,11 +3073,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       let safe = true;
       visit(ast, node => {
         if (node.type !== 'Identifier' || !family.has(bindings.get(node))) return;
-        const parent = parents?.get(node);
+        const parent = localFunctionParents?.get(node);
         const key = bindings.get(node);
         if (key === functionKey && functionDefs.get(file + '::' + functionKey)?.node?.id === node) return;
         if (parent?.type === 'VariableDeclarator' && parent.id === node &&
-            localFunctionAliases.has(key) && parents?.get(parent)?.kind === 'const') return;
+            localFunctionAliases.has(key) && localFunctionParents?.get(parent)?.kind === 'const') return;
         if (parent?.type === 'VariableDeclarator' && parent.init === node &&
             parent.id?.type === 'Identifier' && localFunctionAliases.get(bindings.get(parent.id)) === key &&
             localFunctionParents?.get(parent)?.kind === 'const') return;
