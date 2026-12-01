@@ -4956,6 +4956,9 @@ test('keeps SharedWorker data-URL and Blob-generated sources unresolved across a
   assert.equal(result.edges.some(item =>
     item.kind === 'shared-worker-constructor' && item.from === 'scripts/main.js'
   ), false);
+  const generatedSources = result.dynamicSites.filter(item =>
+    item.kind === 'generated-shared-worker-source');
+  assert.equal(generatedSources.length, 3, JSON.stringify(result.dynamicSites));
   assert.ok(result.uncertainty.some(item =>
     item.kind === 'generated-shared-worker-source' && item.affectedRoots.includes('scripts/main.js')
   ), JSON.stringify(result.uncertainty));
@@ -5765,5 +5768,79 @@ test('recognizes navigator.clipboard.writeText as a native Promise only for the 
   assert.ok(result.uncertainty.some(item => item.file === 'scripts/shadowed-clipboard.js' &&
     item.line === 1 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('classifies immutable Blob URL aliases across nested loader and generated-source boundaries', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const createObjectURL = URL.createObjectURL;',
+      "const workerBlob = new Blob(['self.onmessage = () => {};'], {type:'text/javascript'});",
+      'const workerUrl = createObjectURL(workerBlob);',
+      'new Worker(workerUrl);',
+      "const sharedUrl = URL.createObjectURL(new Blob(['onconnect = () => {};'], {type:'text/javascript'}));",
+      'new SharedWorker(sharedUrl);',
+      "const serviceWorkerUrl = createObjectURL(new Blob(['self.addEventListener(\"fetch\", () => {});'], {type:'text/javascript'}));",
+      'navigator.serviceWorker.register(serviceWorkerUrl);',
+      "const workletUrl = createObjectURL(new Blob(['registerProcessor(\"fixture\", class {});'], {type:'text/javascript'}));",
+      'audioContext.audioWorklet.addModule(workletUrl);',
+      "const scriptUrl = createObjectURL(new Blob(['globalThis.injected = true;'], {type:'text/javascript'}));",
+      "const script = document.createElement('script');",
+      'script.src = scriptUrl;',
+      'document.head.appendChild(script);',
+      "const moduleUrl = createObjectURL(new Blob(['export default true;'], {type:'text/javascript'}));",
+      'import(moduleUrl);',
+      "const importedUrl = createObjectURL(new Blob(['globalThis.imported = true;'], {type:'text/javascript'}));",
+      'importScripts(importedUrl);',
+      "let mutableUrl = URL.createObjectURL(new Blob(['self.mutable = true;'], {type:'text/javascript'}));",
+      'mutableUrl = rewriteUrl(mutableUrl);',
+      'new Worker(mutableUrl);'
+    ].join('\\n'),
+    'scripts/shadowed-url.js': [
+      'function install(URL) {',
+      "  const localUrl = URL.createObjectURL(new Blob(['self.shadowed = true;'], {type:'text/javascript'}));",
+      '  new Worker(localUrl);',
+      '}'
+    ].join('\\n')
+  });
+  const generatedKinds = [
+    'generated-worker-source', 'generated-shared-worker-source',
+    'generated-service-worker-source', 'generated-worklet-source',
+    'generated-script-source', 'generated-module-source',
+    'generated-importScripts-source'
+  ];
+  for (const kind of generatedKinds) {
+    assert.ok(result.dynamicSites.some(site => site.kind === kind && site.file === 'scripts/main.js'),
+      kind + ': ' + JSON.stringify(result.dynamicSites));
+  }
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-worker-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-shared-worker-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-service-worker-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-worklet-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-script-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-module-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.filter(site => site.kind === 'generated-importScripts-source').length, 1,
+    JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+    site.kind === 'worker-constructor' && site.certainty === 'unresolved-worker-target'),
+    JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+    site.kind === 'shared-worker-constructor' && site.certainty === 'unresolved-shared-worker-target'),
+    JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+    site.kind === 'worker-constructor' && site.expression === null &&
+    site.certainty === 'unresolved-worker-target'), JSON.stringify(result.dynamicSites));
+  assert.equal(result.dynamicSites.some(site => site.file === 'scripts/shadowed-url.js' &&
+    site.kind === 'generated-worker-source'), false, JSON.stringify(result.dynamicSites));
+  assert.equal(result.edges.some(edge => /worker|worklet|script|module/i.test(edge.kind) &&
+    edge.from === 'scripts/main.js'), false, JSON.stringify(result.edges));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
