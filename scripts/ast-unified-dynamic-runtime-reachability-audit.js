@@ -4942,7 +4942,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
       ownership: group.ownership, callbackTargets: group.callbackTargets });
   }
   const uniqueCallbackSourceExpressions = new Set(callbackGroups.map(group =>
-    [group.file, group.line, group.column ?? '', group.sourceOffset ?? '', group.expression, group.registrationApi || ''].join('::')));
+    [group.file, group.expression, group.registrationApi || ''].join('::')));
   const unresolvedExternalCallbackSites = {
     total: unresolvedExternalCallbackOwners.length,
     uniqueSourceExpressions: uniqueCallbackSourceExpressions.size,
