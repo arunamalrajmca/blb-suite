@@ -3006,10 +3006,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         });
       }
       let safeShape = true;
-      const aliasDeclarationNodes = new Set();
       visit(ast, use => {
-        if (use.type === 'VariableDeclarator' && use.id?.type === 'Identifier' &&
-            mapAliasKeys.has(bindings.get(use.id))) aliasDeclarationNodes.add(use);
         if (use.type === 'AssignmentExpression' && use.left?.type === 'Identifier' &&
             mapAliasKeys.has(bindings.get(use.left))) safeShape = false;
         if (use.type === 'UpdateExpression' && use.argument?.type === 'Identifier' &&
