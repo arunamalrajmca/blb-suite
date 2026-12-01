@@ -3029,7 +3029,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const call = member && promiseQueueMapParents?.get(member)?.type === 'CallExpression' &&
           promiseQueueMapParents.get(member).callee === member ? promiseQueueMapParents.get(member) : null;
         const method = member?.property?.name;
-        if (!call || !['get', 'set', 'delete'].includes(method) ||
+        if (!call || !['get', 'set', 'delete', 'has'].includes(method) ||
             (method === 'set' && (call.arguments.length !== 2 ||
               call.arguments.some(argument => argument?.type === 'SpreadElement')))) safeShape = false;
       });
@@ -3342,7 +3342,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !parent.computed && promiseMapParents?.get(parent)?.type === 'CallExpression' &&
           promiseMapParents.get(parent).callee === parent ? promiseMapParents.get(parent) : null;
         const method = call ? parent.property?.name : null;
-        if (!call || !['get', 'set', 'delete'].includes(method)) {
+        if (!call || !['get', 'set', 'delete', 'has'].includes(method)) {
           safe = false;
           return;
         }
@@ -3381,6 +3381,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
           init.callee.computed || init.callee.property?.name !== 'get' ||
           init.callee.object?.type !== 'Identifier' ||
           !nativePromiseMapBindings.has(bindings.get(init.callee.object))) return false;
+      const getMap = bindings.get(init.callee.object);
+      const getKey = init.arguments[0];
+      const sameKey = (left, right) => {
+        if (!left || !right || left.type !== right.type) return false;
+        if (left.type === 'Identifier') return bindings.get(left) === bindings.get(right);
+        if (left.type === 'Literal') return Object.is(left.value, right.value);
+        return false;
+      };
       let current = useNode;
       while (current) {
         const parent = promiseMapParents?.get(current);
@@ -3389,6 +3397,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (test?.type === 'Identifier' && bindings.get(test) === valueKey) return true;
           if (test?.type === 'LogicalExpression' && test.operator === '&&' &&
               test.left?.type === 'Identifier' && bindings.get(test.left) === valueKey) return true;
+          // A synchronous Map.has(key) guard proves the immediately selected
+          // get(key) is present only when both the Map binding and key identity
+          // match exactly. Do not infer through negation, aliases of the key,
+          // computed/opaque keys, or a different Map instance.
+          if (test?.type === 'CallExpression' && test.callee?.type === 'MemberExpression' &&
+              !test.callee.computed && test.callee.property?.name === 'has' &&
+              test.callee.object?.type === 'Identifier' &&
+              bindings.get(test.callee.object) === getMap &&
+              sameKey(test.arguments[0], getKey) && test.arguments.length === 1) return true;
         }
         current = parent;
       }
