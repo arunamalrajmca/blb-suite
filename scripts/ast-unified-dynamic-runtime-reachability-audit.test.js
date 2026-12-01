@@ -6781,8 +6781,7 @@ test('resolves fallback Promise Map reads only under an exact synchronous has gu
       'const key = { id: "same" };',
       'locks.set(key, Promise.resolve());',
       'if (locks.has(key)) {',
-      '  const present = locks.get(key);',
-      '  present.catch(onPresent);',
+      '  locks.get(key).catch(onPresent);',
       '}',
       'function onPresent() {}'
     ].join('\\n')
@@ -6805,20 +6804,20 @@ test('does not infer guarded Promise Map reads from a different key, Map, or neg
       'const key = { id: "same" };',
       'const otherKey = { id: "other" };',
       'locks.set(key, Promise.resolve());',
-      'if (locks.has(otherKey)) { const present = locks.get(key); present.catch(onSettled); }'
+      'if (locks.has(otherKey)) { locks.get(key).catch(onSettled); }'
     ],
     [
       'const locks = new Map();',
       'const otherLocks = new Map();',
       'const key = { id: "same" };',
       'locks.set(key, Promise.resolve());',
-      'if (otherLocks.has(key)) { const present = locks.get(key); present.catch(onSettled); }'
+      'if (otherLocks.has(key)) { locks.get(key).catch(onSettled); }'
     ],
     [
       'const locks = new Map();',
       'const key = { id: "same" };',
       'locks.set(key, Promise.resolve());',
-      'if (!locks.has(key)) { const present = locks.get(key); present.catch(onSettled); }'
+      'if (!locks.has(key)) { locks.get(key).catch(onSettled); }'
     ]
   ];
   for (const lines of cases) {
