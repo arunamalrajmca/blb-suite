@@ -4116,7 +4116,7 @@ test('tracks Promise-queue fallback Maps through native Promise writes, replacem
     item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
   assert.ok(result.dynamicSites.some(item => item.callback === 'onAfterDelete' &&
     item.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
-  for (const line of [16, 19, 22, 24, 29]) {
+  for (const line of [19, 22, 25, 27, 32]) {
     assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' && item.line === line &&
       item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   }
