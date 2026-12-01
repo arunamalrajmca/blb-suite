@@ -4038,9 +4038,10 @@ test('tracks only guarded values from non-escaping Promise-only Maps', () => {
       'function fillUnguarded(key) { const operation = (async () => true)(); unguardedLocks.set(key, operation); }',
       'function fillEscaped(key) { const operation = (async () => true)(); escapedLocks.set(key, operation); return escapedLocks; }',
       'function onGuarded() {}',
+      'function onGuardedFailure() {}',
       'function onUnguarded() {}',
       'function onEscaped() {}',
-      'function waitForLock(key) { const current = locks.get(key); if (current) current.catch(onGuarded); }',
+      'function waitForLock(key) { const current = locks.get(key); if (current) current.catch(() => {}).then(onGuarded).catch(onGuardedFailure); }',
       'function waitWithoutGuard(key) { const current = unguardedLocks.get(key); current.catch(onUnguarded); }',
       'function waitForEscapedLock(key) { const current = escapedLocks.get(key); if (current) current.catch(onEscaped); }'
     ].join('\n')
@@ -4048,7 +4049,9 @@ test('tracks only guarded values from non-escaping Promise-only Maps', () => {
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
   const guarded = registrations.filter(item => item.callback === 'onGuarded');
+  const guardedFailure = registrations.filter(item => item.callback === 'onGuardedFailure');
   assert.equal(guarded.length, 1, JSON.stringify(registrations));
+  assert.equal(guardedFailure.length, 1, JSON.stringify(registrations));
   assert.ok(guarded[0].certainty.startsWith('resolved-'), JSON.stringify(guarded[0]));
   assert.equal(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
     item.line === 10 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
