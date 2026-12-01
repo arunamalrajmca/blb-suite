@@ -6360,7 +6360,7 @@ test('resolves nested immutable importScripts aliases but retains mutable loader
       'let mutableImportScriptsAlias = importScripts;',
       'mutableImportScriptsAlias = event.data.loader;',
       "mutableImportScriptsAlias('./untrusted-worker.js');"
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/worker-extra.js': 'self.ready = true;',
     'scripts/untrusted-worker.js': 'self.untrusted = true;'
   });
