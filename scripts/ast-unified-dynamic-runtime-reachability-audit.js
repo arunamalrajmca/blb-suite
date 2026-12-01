@@ -2681,7 +2681,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const methodName = node.callee.computed
         ? staticValue(node.callee.property, constants, 0, bindings) : node.callee.property.name;
       return ['then', 'catch', 'finally'].includes(methodName) &&
-        !isNativePromiseExpression(node.callee.object);
+        !nativePromiseMethod(node);
     };
 const callbackRecord = (callback, api, line, expression) => {
       // Chrome's runtime message listener contract supplies sendResponse as
