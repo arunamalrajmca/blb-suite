@@ -6759,14 +6759,14 @@ test('traces cross-script initializer identity through immutable global-root and
       '  global.FeatureModule = { initialize };',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const root = globalThis;',
       'const moduleAlias = root.FeatureModule;',
       'const initializeAlias = moduleAlias["initialize"];',
       'const ready = Promise.resolve();',
       'initializeAlias({ suiteSettingsReadyPromise: ready });'
-    ].join('\\n')
+    ].join('\n')
   });
   const ready = result.dynamicSites.filter(item =>
     item.file === 'extension/initializer.js' && item.callback === 'onReady');
