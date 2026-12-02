@@ -6383,6 +6383,34 @@ test('keeps message-derived nested loader targets unresolved across distinct exe
 });
 
 
+test('keeps a message-port relay Worker and its nested message-supplied Worker target opaque', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const sinkSource = 'self.onmessage = event => { /* sink */ };';",
+      "const relaySource = 'self.onmessage = event => { if (event.data.type === \\"configure\\") new Worker(event.data.sinkUrl); };';",
+      "const sinkUrl = URL.createObjectURL(new Blob([sinkSource], {type:'text/javascript'}));",
+      "const relayUrl = URL.createObjectURL(new Blob([relaySource], {type:'text/javascript'}));",
+      'const relay = new Worker(relayUrl);',
+      "relay.postMessage({type:'configure', sinkUrl});"
+    ].join('\\n')
+  });
+  assert.ok(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'worker-constructor' &&
+    site.certainty === 'unresolved-worker-target'), JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'generated-worker-source' &&
+    site.certainty === 'unresolved-generated-source'), JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'generated-worker-message-payload' &&
+    site.expression === 'sinkUrl' && site.certainty === 'unresolved-generated-source-payload'),
+  JSON.stringify(result.dynamicSites));
+  assert.equal(result.edges.some(edge => edge.from === 'scripts/main.js' &&
+    /worker|generated/i.test(edge.kind)), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('retains external callback uncertainty through nested exported wrapper forwarding', () => {
   const result = run({
     'package.json': JSON.stringify({
