@@ -372,3 +372,11 @@ Validated head before the next regression addition: `0267bf4393a1f4189b728b1f65a
 - Continue Map reflective mutation/key-value provenance and generated Worker/message payload boundaries only where a concrete source/test case demonstrates a tractable provenance join. Do not promote unresolved harness thenables based solely on API spelling.
 
 PR #1117 remains draft and unmerged. This remains audit tooling/tests/documentation only: no production behavior, version, or release change.
+
+
+### IIFE global-root regression fixture correction
+
+- The first IIFE global-root alias regression run failed at its expected dynamic-site assertion (311/312 unified tests passed).
+- The analyzer's bounded IIFE global-object parameter transfer is present; inspection found the new fixture repeated the prior test-authoring mistake by joining source lines with the literal two-character sequence `\\n`, rather than an actual newline.
+- Corrected both fixture snippets to use real newline separators. This changes only the regression fixture, not analyzer inference.
+- Re-run the unified suite on the corrected head before drawing any conclusion about IIFE parameter support. If the corrected fixture still fails, inspect the exact publication/caller proof path; do not broaden global-root transfer until the failure identifies the missing bounded case.
