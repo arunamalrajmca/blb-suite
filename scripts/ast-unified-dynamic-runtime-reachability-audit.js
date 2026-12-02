@@ -390,7 +390,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const directory = path.resolve(root, path.dirname(normalized));
         if (!fs.existsSync(directory)) return;
         const pattern = path.basename(normalized);
-      const matcher = new RegExp('^' + pattern.replace(/\./g, '\\.').replace(/\*/g, '.*').replace(/\?/g, '.') + String.fromCharCode(36));
+      const matcher = new RegExp('^' + pattern.replace(/\./g, '\.').replace(/\*/g, '.*').replace(/\?/g, '.') + String.fromCharCode(36));
         for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
           if (!entry.isFile() || !matcher.test(entry.name)) continue;
           const target = resolveFile(pkgPath, path.posix.join(path.dirname(normalized), entry.name), fileSet);
@@ -444,7 +444,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const directory = path.resolve(base, path.dirname(normalized));
       if (!fs.existsSync(directory)) continue;
       const pattern = path.basename(normalized);
-      const matcher = new RegExp('^' + pattern.replace(/\./g, '\\.').replace(/\*/g, '.*').replace(/\?/g, '.') + String.fromCharCode(36));
+      const matcher = new RegExp('^' + pattern.replace(/\./g, '\.').replace(/\*/g, '.*').replace(/\?/g, '.') + String.fromCharCode(36));
       for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
         if (!entry.isFile() || !matcher.test(entry.name)) continue;
         const target = resolveFile(path.join(base, 'package.json'), path.posix.join(path.dirname(normalized), entry.name), fileSet);
@@ -3779,14 +3779,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
               // above. Treat direct call/apply and Reflect.apply invocations
               // of Map.prototype mutators as mutations of this exact Map.
               const mutationPath = staticMemberPath(mutation.callee, constants, bindings);
-              const intrinsicMutation = /^Map\\.prototype\\.(?:set|delete|clear)\\.(?:call|apply)$/.test(mutationPath || '');
+              const intrinsicMutation = /^Map\.prototype\.(?:set|delete|clear)\.(?:call|apply)$/.test(mutationPath || '');
               if (intrinsicMutation && mutation.arguments[0]?.type === 'Identifier' &&
                   bindings.get(mutation.arguments[0]) === getMap) {
                 invalidated = true;
                 return;
               }
               if (mutationPath === 'Reflect.apply' &&
-                  /^Map\\.prototype\\.(?:set|delete|clear)$/.test(
+                  /^Map\.prototype\.(?:set|delete|clear)$/.test(
                     staticMemberPath(mutation.arguments[0], constants, bindings) || '') &&
                   mutation.arguments[1]?.type === 'Identifier' &&
                   bindings.get(mutation.arguments[1]) === getMap) {
