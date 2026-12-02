@@ -7451,7 +7451,7 @@ test('does not resolve guarded Promise Map reads after intrinsic mutation throug
   for (const lines of cases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
     });
     assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
       site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
