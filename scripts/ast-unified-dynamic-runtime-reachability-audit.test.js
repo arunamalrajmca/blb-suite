@@ -7825,3 +7825,57 @@ test('preserves Promise Map inference through read-only native Map constructor p
   JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces cross-script initializer identity through immutable module-object and initialize aliases', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['initializer.js', 'content.js'] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'const ready = chrome.storage.local.get({a:true}).then(value => value);',
+      'const moduleAlias = globalThis.FeatureModule;',
+      'const initializeAlias = moduleAlias.initialize;',
+      'initializeAlias({ suiteSettingsReadyPromise: ready });'
+    ].join('\n')
+  });
+  const ready = result.dynamicSites.filter(site =>
+    site.file === 'extension/initializer.js' && site.callback === 'onReady');
+  assert.equal(ready.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(ready[0].certainty.startsWith('resolved-'), JSON.stringify(ready[0]));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('does not attribute initializer Promise identity when an aliased module adds a second opaque caller', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['initializer.js', 'content.js'] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'const ready = Promise.resolve();',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });',
+      'const moduleAlias = globalThis.FeatureModule;',
+      'const opaque = { then(resolve) { resolve(); } };',
+      'moduleAlias.initialize({ suiteSettingsReadyPromise: opaque });'
+    ].join('\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
+    site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+  assert.ok(result.uncertainty.some(site => site.file === 'extension/initializer.js' &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
