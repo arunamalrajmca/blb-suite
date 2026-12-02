@@ -6790,7 +6790,7 @@ test('traces cross-script initializer identity through an IIFE global-root param
       '  global.FeatureModule = { initialize };',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       '((host) => {',
       '  const root = host;',
@@ -6799,7 +6799,7 @@ test('traces cross-script initializer identity through an IIFE global-root param
       '  const ready = Promise.resolve();',
       '  initializeAlias({ suiteSettingsReadyPromise: ready });',
       '})(globalThis);'
-    ].join('\\n')
+    ].join('\n')
   });
   const ready = result.dynamicSites.filter(item =>
     item.file === 'extension/initializer.js' && item.callback === 'onReady');
