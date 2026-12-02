@@ -7759,6 +7759,15 @@ test('keeps Promise Map inference opaque when a native Map constructor alias exp
     [
       'const NativeMap = Map;',
       'const locks = new NativeMap();',
+      'const prototype = NativeMap.prototype;',
+      'const prototypeAlias = prototype;',
+      'const clear = prototypeAlias.clear;',
+      'clear.call(locks);',
+      'function read(key) { if (locks.has(key)) locks.get(key).catch(onSettled); }'
+    ],
+    [
+      'const NativeMap = Map;',
+      'const locks = new NativeMap();',
       'consume(NativeMap);',
       'function read(key) { if (locks.has(key)) locks.get(key).catch(onSettled); }'
     ],
