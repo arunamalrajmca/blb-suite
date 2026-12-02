@@ -3527,11 +3527,39 @@ function analyze(root = path.resolve(__dirname, '..')) {
               }
               if (parent === owner.node) returns.push(child);
             });
-            const finalStatement = owner.node.body.body[owner.node.body.body.length - 1];
+            const bodyStatements = owner.node.body.body;
+            const finalStatement = bodyStatements[bodyStatements.length - 1];
             const hasTerminalReturn = finalStatement?.type === 'ReturnStatement';
+            const isGuardedPromiseCacheReturn = statement => {
+              const returned = statement.argument;
+              if (returned?.type !== 'Identifier') return false;
+              const binding = bindings.get(returned);
+              if (!binding) return false;
+              const initializers = promiseInitializers.get(binding) || [];
+              const writes = promiseWrites.get(binding) || [];
+              if (initializers.length !== 1 || initializers[0]?.type !== 'Literal' ||
+                  initializers[0].value !== null || writes.length !== 1 ||
+                  !isNativePromiseExpression(writes[0], depth + 1)) return false;
+              const returnIndex = bodyStatements.indexOf(statement);
+              if (returnIndex < 1) return false;
+              return bodyStatements.slice(0, returnIndex).some(previous => {
+                if (previous?.type !== 'IfStatement' || previous.alternate ||
+                    previous.test?.type !== 'UnaryExpression' || previous.test.operator !== '!' ||
+                    previous.test.argument?.type !== 'Identifier' ||
+                    bindings.get(previous.test.argument) !== binding) return false;
+                let guardedWrite = false;
+                visit(previous.consequent, child => {
+                  if (child.type === 'AssignmentExpression' && child.operator === '=' &&
+                      child.left?.type === 'Identifier' && bindings.get(child.left) === binding &&
+                      child.right === writes[0]) guardedWrite = true;
+                });
+                return guardedWrite;
+              });
+            };
             if (hasTerminalReturn && returns.length > 0 &&
                 returns.every(statement => statement.argument &&
-                  isNativePromiseExpression(statement.argument, depth + 1))) return true;
+                  (isNativePromiseExpression(statement.argument, depth + 1) ||
+                    (statement === finalStatement && isGuardedPromiseCacheReturn(statement))))) return true;
           }
         }
       }
