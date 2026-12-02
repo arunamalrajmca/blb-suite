@@ -3650,23 +3650,45 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (left.type === 'Literal') return Object.is(left.value, right.value);
         return false;
       };
-      let current = useNode;
+      let current = useNode, crossedFunctionBoundary = false;
       while (current) {
         const parent = promiseMapParents?.get(current);
-        if (parent?.type === 'IfStatement' && parent.consequent === current) {
+        if (parent && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(parent.type)) {
+          crossedFunctionBoundary = true;
+        }
+        if (parent?.type === 'IfStatement' && parent.consequent === current && !crossedFunctionBoundary) {
           const test = parent.test;
           if (valueExpression.type === 'Identifier' && test?.type === 'Identifier' &&
               bindings.get(test) === bindings.get(valueExpression)) return true;
           if (valueExpression.type === 'Identifier' && test?.type === 'LogicalExpression' &&
               test.operator === '&&' && test.left?.type === 'Identifier' &&
               bindings.get(test.left) === bindings.get(valueExpression)) return true;
-          // A synchronous Map.has(key) guard proves the selected get(key) is
-          // present only when both Map identity and key identity match exactly.
+          // A Map.has(key) guard must dominate the actual get(key), not merely
+          // the later callback use. A cached get from before the guard, a
+          // deferred closure, or a delete between has/get invalidates presence.
+          const getInsideConsequent = Number.isInteger(getCall.start) &&
+            Number.isInteger(getCall.end) && Number.isInteger(parent.consequent.start) &&
+            Number.isInteger(parent.consequent.end) &&
+            getCall.start >= parent.consequent.start && getCall.end <= parent.consequent.end;
           if (test?.type === 'CallExpression' && test.callee?.type === 'MemberExpression' &&
               !test.callee.computed && test.callee.property?.name === 'has' &&
               test.callee.object?.type === 'Identifier' &&
               bindings.get(test.callee.object) === getMap &&
-              test.arguments.length === 1 && sameKey(test.arguments[0], getKey)) return true;
+              test.arguments.length === 1 && sameKey(test.arguments[0], getKey) &&
+              getInsideConsequent && test.end < getCall.start) {
+            let invalidated = false;
+            visit(ast, mutation => {
+              if (invalidated || mutation.type !== 'CallExpression' ||
+                  mutation.start <= test.end || mutation.start >= getCall.start ||
+                  mutation.callee?.type !== 'MemberExpression' || mutation.callee.computed ||
+                  mutation.callee.object?.type !== 'Identifier' ||
+                  bindings.get(mutation.callee.object) !== getMap) return;
+              if (['set', 'delete', 'clear'].includes(mutation.callee.property?.name)) {
+                invalidated = true;
+              }
+            });
+            if (!invalidated) return true;
+          }
         }
         current = parent;
       }
