@@ -324,3 +324,5 @@ Exact validated head: `61415616eaf6bb7b8af59864cbee1b93c55e39b5`.
 - Alias use is deliberately bounded: direct construction through `new Alias()` and const alias forwarding are accepted; passing/returning the constructor or using mutating/unknown prototype methods invalidates Map inference for that file.
 - Added a positive regression for a two-hop constructor alias and negative regressions for prototype `clear` extraction, constructor escape, and reassignment to an unknown constructor.
 - These changes are analyzer/test-only. The current-head test and repository AST audit results are pending; no pass is claimed until the workflow executes on the resulting head.
+
+- Follow-up hardening also tracks immutable aliases of `NativeMap.prototype` and prototype-method aliases derived through those chains. Mutating methods reached indirectly through `const prototype = NativeMap.prototype; const clear = prototype.clear;` now invalidate the Map proof, rather than being mistaken for ordinary constructor alias use.
