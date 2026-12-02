@@ -187,3 +187,28 @@ These fixtures were authored on the current PR continuation; their pass/fail sta
 - Extended key identity through immutable `const` alias chains, including object identity and primitive aliases. Mutable/reassigned key aliases and unsupported patterns remain opaque. Added positive alias and negative mutable-alias coverage.
 - Tightened classic-script initializer publication: only a top-level immediately executed IIFE and a direct unconditional assignment expression in its body may establish publication. Nested/deferred publisher functions and conditional assignments do not establish that a later content script necessarily sees the initializer.
 - Added regression cases for stale/deferred Map guards, deletion between `has` and `get`, immutable versus mutable key aliases, and deferred/conditional initializer publication. These latest additions are committed in this same PR; their current-head CI is pending and must be checked before marking this continuation complete.
+
+
+## Current-head validation and next exact-owner reconciliation — 2026-12-02
+
+PR #1117 current head `bbb25d197b1ff72cfca9288ed27ba33939b4dced` remains draft and unmerged. The current-head workflow records were checked directly:
+
+- HARD-GATE — PR run 8973: **success**.
+- Latest-main ancestry run 7238: **success**.
+- Full Browser Concurrency Equivalence run 1989: **success** (selector-skipped deep groups remain skipped).
+- References & Double-click — PR run 8526: **success** (selector-skipped groups remain skipped).
+- Focused regressions — PR run 2436: **skipped**.
+- Master-Toggle Registration Diagnostics run 2140: **skipped**.
+- The latest unified dynamic/runtime suite reported in the PR audit record completed **288/288** with zero failures. This does not imply the skipped focused/browser/package groups ran.
+
+### Reconciliation decisions carried forward
+
+The 124-observation census is historical to its explicitly recorded analyzer head, not a fresh census of `bbb25d1`. The current workflow status confirms validation of the existing head, but no new full-repository census artifact was obtained during this continuation; therefore do not refresh the inventory counts or claim every observation has been newly reconciled.
+
+The two spread-callback sites at `service-worker-lifecycle.spec.js:3368` and `:3371` were inspected. They are deliberately forwarding `...args` through a custom thenable whose underlying `gate` is native Promise-backed. Native receiver provenance does not prove callback argument identity: caller-supplied spread elements may be absent, non-functions, or opaque. Keep both `unresolved-spread-callback-owner` rather than resolving from the local `gate` alone.
+
+The largest unresolved file groups remain lifecycle-test promise chains. In particular, the per-location census distinguishes receiver expressions and callback argument slots at a shared line; no same-line observations are collapsed. Opaque receiver/thenable identity remains unresolved until a source-specific proof establishes the actual native Promise chain and callback owner.
+
+### Next implementation boundary
+
+Continue with the Promise-Map and cross-script initializer work already scoped in this PR, but require full mutation/escape/caller closure before propagating identity. For callback-owner census work, obtain a fresh complete report from the selected repository AST audit, then reconcile exact source coordinates against receiver construction and callback parameter provenance. Keep this PR audit-only, draft, and unmerged; no production behavior, version, or release changes.
