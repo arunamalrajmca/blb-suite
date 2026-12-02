@@ -7734,7 +7734,7 @@ test('traces Promise Map provenance through immutable aliases of the native Map 
       'locks.set(key, Promise.resolve());',
       'function read() { if (locks.has(key)) locks.get(key).catch(onSettled); }',
       'function onSettled() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   const settled = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' && item.callback === 'onSettled');
@@ -7772,7 +7772,7 @@ test('keeps Promise Map inference opaque when a native Map constructor alias exp
   for (const lines of cases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
     });
     assert.equal(result.dynamicSites.some(item => item.file === 'scripts/main.js' &&
       item.callback === 'onSettled' && item.certainty.startsWith('resolved-')), false,
