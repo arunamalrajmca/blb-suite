@@ -7283,7 +7283,7 @@ test('traces the production BLB page-selection initializer settings Promise acro
       '  }',
       '  global.BLBPageSelectionButtonModule = { initialize };',
       '})(globalThis);'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'let suiteEnabled = false;',
       'let suiteSettingsReady = false;',
@@ -7311,7 +7311,7 @@ test('traces the production BLB page-selection initializer settings Promise acro
       '  makeBlbMultiVerseButtonDraggable: makeBlbMultiVerseButtonDraggable,',
       '  getPageSelectionSiteKey: getPageSelectionSiteKey',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const registrations = result.dynamicSites.filter(site =>
     site.file === 'extension/blb-page-selection-button.js' && site.callback === '[inline callback]');
@@ -7336,7 +7336,7 @@ test('keeps Promise Map values opaque when a Map alias replaces a guarded key wi
       'lockAlias.set(key, { then(resolve) { resolve(); } });',
       'if (locks.has(key)) { locks.get(key).catch(onSettled); }',
       'function onSettled() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
     site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
@@ -7361,7 +7361,7 @@ test('does not resolve guarded Promise Map values after deletion through an immu
       '  locks.get(key).catch(onSettled);',
       '}',
       'function onSettled() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
     site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
