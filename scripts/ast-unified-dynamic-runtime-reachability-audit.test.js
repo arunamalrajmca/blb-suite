@@ -7799,3 +7799,29 @@ test('keeps Promise Map inference opaque when a native Map constructor alias exp
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('preserves Promise Map inference through read-only native Map constructor prototype aliases', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const NativeMap = Map;',
+      'const prototype = NativeMap.prototype;',
+      'const nativeGet = prototype.get;',
+      'const nativeHas = prototype.has;',
+      'const locks = new NativeMap();',
+      'const key = "stable";',
+      'locks.set(key, Promise.resolve());',
+      'function read() { if (locks.has(key)) locks.get(key).catch(onSettled); }',
+      'function onSettled() {}'
+    ].join('\n')
+  });
+  const settled = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' && item.callback === 'onSettled');
+  assert.equal(settled.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(settled[0].certainty.startsWith('resolved-'), JSON.stringify(settled[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
