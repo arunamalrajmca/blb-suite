@@ -1778,6 +1778,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
       mutated = true;
     });
     visit(ast, node => {
+      if (node.type !== 'MemberExpression' || node.object?.type !== 'Identifier' ||
+          !mapConstructorAliases.has(bindings.get(node.object))) return;
+      const property = node.computed
+        ? staticValue(node.property, constants, 0, bindings) : node.property?.name;
+      if (property !== 'prototype') return;
+      const parent = parents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && mapConstructorPrototypeAliases.has(bindings.get(parent.id)) &&
+          parents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'MemberExpression' && parent.object === node) {
+        const method = parent.computed
+          ? staticValue(parent.property, constants, 0, bindings) : parent.property?.name;
+        if (['get', 'has', 'entries', 'keys', 'values', 'forEach'].includes(method) &&
+            !(parents?.get(parent)?.type === 'AssignmentExpression' && parents.get(parent).left === parent)) return;
+      }
+      mutated = true;
+    });
+    visit(ast, node => {
       if (node.type !== 'Identifier' || !mapConstructorPrototypeAliases.has(bindings.get(node))) return;
       const parent = parents?.get(node);
       if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
