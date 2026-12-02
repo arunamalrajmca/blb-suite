@@ -1772,6 +1772,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type !== 'Identifier' || !mapConstructorAliases.has(bindings.get(node))) return;
       const parent = parents?.get(node);
       if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && mapConstructorAliases.has(bindings.get(parent.id)) &&
+          parents?.get(parent)?.kind === 'const') return;
       if (parent?.type === 'NewExpression' && parent.callee === node) return;
       if (parent?.type === 'MemberExpression' && parent.object === node &&
           (parent.computed ? staticValue(parent.property, constants, 0, bindings) : parent.property?.name) === 'prototype') return;
