@@ -6859,6 +6859,48 @@ test('keeps Promise Map inference uncertain when native Map methods are invoked 
 });
 
 
+test('does not infer initializer publication from deferred or conditional assignments', () => {
+  const initializerCases = [
+    [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '  function publishLater() { global.FeatureModule = { initialize }; }',
+      '})(globalThis);',
+      'function onReady() {}'
+    ],
+    [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '  if (featureEnabled) { global.FeatureModule = { initialize }; }',
+      '})(globalThis);',
+      'function onReady() {}'
+    ]
+  ];
+  for (const initializer of initializerCases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+        'initializer.js', 'content.js'
+      ] }] }),
+      'extension/initializer.js': initializer.join('\n'),
+      'extension/content.js': [
+        'const ready = Promise.resolve();',
+        'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
+      ].join('\n')
+    });
+    assert.equal(result.dynamicSites.some(site =>
+      site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
+      site.certainty.startsWith('resolved-')), false,
+    JSON.stringify({ initializer, dynamicSites: result.dynamicSites }));
+    assert.ok(result.uncertainty.some(site =>
+      site.file === 'extension/initializer.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ initializer, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
+
+
 test('traces cross-script initializer Promise identity through one nested helper and immutable forwarding aliases', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
