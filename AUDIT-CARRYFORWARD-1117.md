@@ -338,3 +338,10 @@ Exact validated head: `61415616eaf6bb7b8af59864cbee1b93c55e39b5`.
 - Validation remains pending on the newest head. No current-head test or AST audit pass is claimed.
 
 - Adjusted the direct global-publication scan so a `const` alias declaration itself is not mistaken for an unknown caller; the alias-use census then decides whether that immutable alias is used only for a bounded initializer call or escapes. Mutable aliases remain unknown, and a second call through a const module/function alias is counted as a second caller.
+
+
+### First validation feedback and correction
+
+- The first current-head unified run reached 310 tests and found one failure in the new two-hop native Map constructor alias positive case (309 passed, 1 failed). The negative constructor/prototype cases and both cross-script module-alias caller tests passed.
+- Root cause: the alias safety scan accepted `new NativeMapAlias()` but initially treated the intermediate `NativeMap` identifier used to initialize `const NativeMapAlias = NativeMap` as an escape. The scan now explicitly permits that use only when the target is another immutable alias in the proven constructor family.
+- The correction is committed; all current-head validation must be rerun before this stage is reported as passing.
