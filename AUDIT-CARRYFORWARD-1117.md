@@ -262,3 +262,30 @@ Continue the same audit-only scope with:
 4. Keep nested generated Worker/message-payload targets unresolved unless source text and message provenance can be joined without guessing.
 
 No production behavior, version, release, or merge change is included. PR #1117 remains draft and unmerged.
+
+
+## Fresh callback-owner census and source-family reconciliation — PR #1117 head `f058194cf4a433182b9f97d33903a7f92a338325`
+
+The completed HARD-GATE Repository AST audit job for this exact head emitted a fresh grouped census. Do not reuse the earlier 124-observation census from `d4ae061`:
+
+- **121** unresolved callback-owner observations, **118** exact source-location groups, and **27** unique source expressions.
+- Ownership: **115** `unresolved-opaque-thenable-callback-owner`, **4** `unresolved-callback-owner`, and **2** `unresolved-spread-callback-owner`.
+- Three observations are additional callback slots at already represented source locations; they are not three additional source locations.
+- Largest groups by source location: `tests/browser/service-worker-lifecycle.spec.js` (37 groups, 37 observations, including the two spread sites); `tests/browser/optional-host-permission-lifecycle.spec.js` (28/28); `tests/browser/replaced-tab-lifecycle-races.spec.js` (14/14); `scripts/test-popup-cross-browser-rendering.js` (10/10); and `tests/browser/source-page-button-redirect-separation.spec.js` (7/7).
+- The two externally supplied `queue.then(operation, operation)` locations remain 4 unresolved callback-argument observations at `tests/browser/scripttagger-global-injection.spec.js:289` and `:354`. Their VM/enqueue callback parameter caller family is not closed.
+- The two spread sites remain `tests/browser/service-worker-lifecycle.spec.js:3368` (`gate.then(...args)`) and `:3371` (`gate.catch(...args)`). A native Promise-backed receiver does not prove the identity or validity of spread callback elements.
+
+### Receiver-provenance triage
+
+- The dominant lifecycle-test groups are Promise-like cleanup chains, including `page.close().catch(...)`, `reconcileRuntimeContentScriptRegistrations().catch(...)`, and related Playwright/browser harness operations. These APIs return asynchronous values, but the current repository analyzer does not have a complete trusted native-Promise contract for every external API and wrapper. Retain opaque-thenable ownership unless a particular call is traced through a local implementation or a narrowly verified API contract.
+- The `extension/content.js:3556` `.then` callback is a production-source observation and should be separately traced through its receiver construction; do not generalize from the test-harness Promise patterns.
+- Known local callback targets remain useful census data but do not resolve the receiver. The current grouped output deliberately records target identity separately from `unresolved-opaque-thenable-callback-owner`.
+
+### Promise-Map and initializer boundary review
+
+- Re-read the guarded Map value classifier and its tests on this head. Key identity follows immutable identifier aliases, stable object-producing const bindings, and primitive literal identity; the same Map binding and canonical key are required for `.has(key)` to guard `.get(key)`.
+- The guard is invalidated by `.set`, `.delete`, or `.clear` on the same Map between the `.has` and `.get`; deferred/cross-function uses do not qualify. The candidate Map protocol rejects unsupported methods, escapes, and unsafe writes. Existing regressions cover alias replacement with a custom thenable, deletion before guarded retrieval, escaped intrinsic aliases, and alias-chain mutation.
+- No new Map inference rule is justified by this review yet. Continue probing reflective mutation, intrinsic aliasing, helper boundaries, and key aliases with paired negative tests before broadening accepted cases.
+- The production-shaped `suiteSettingsReadyPromise` initializer case now passes with no initializer global-object escape blocker sites. The resolved `MouseEvent` `view: window` false positive was narrowly exempted only for an unshadowed `MouseEvent` construction. Continue with other publication/caller identity cases: publication replacement, aliasing of the published module/function, nested IIFE/global-root parameter transfer, conflicting callers, and external escape. Do not infer complete callers from one observed call.
+
+Validation for this exact head: HARD-GATE passed; unified dynamic/runtime suite passed 296/296 with zero parse errors; Full Browser Concurrency Equivalence, References & Double-click, and latest-main ancestry passed. Focused regressions and package validation were selector-skipped, not passed. PR #1117 remains draft and unmerged; audit-only scope, no production behavior, version, or release changes.
