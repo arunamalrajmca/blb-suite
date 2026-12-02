@@ -4042,6 +4042,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!getMap || !nativePromiseMapBindings.has(getMap)) return false;
       const getKey = getCall.arguments[0];
       const keyIdentity = (expression, seen = new Set()) => {
+        if (expression?.type === 'UnaryExpression' &&
+            ['+', '-'].includes(expression.operator) &&
+            expression.argument?.type === 'Literal' &&
+            typeof expression.argument.value === 'number') {
+          const value = expression.operator === '-' ? -expression.argument.value : +expression.argument.value;
+          // Map uses SameValueZero for primitive keys, so +0 and -0 share identity.
+          return 'primitive:number:' + String(value === 0 ? 0 : value);
+        }
         if (expression?.type === 'Literal') {
           const value = expression.value;
           if (typeof value === 'number' && Number.isNaN(value)) return 'primitive:number:NaN';
