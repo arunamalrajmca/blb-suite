@@ -3780,7 +3780,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return ['then', 'catch', 'finally'].includes(methodName) &&
         !nativePromiseMethod(node);
     };
-const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
+const callbackRecord = (callback, api, line, expression, sourceNode = null, certaintyOverride = null) => {
       const sourceColumn = sourceNode?.loc?.start?.column ?? null;
       const sourceOffset = Number.isInteger(sourceNode?.start) ? sourceNode.start : null;
       // Chrome's runtime message listener contract supplies sendResponse as
@@ -3984,7 +3984,8 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
         }
       }
       if (callbackTarget && !callbackTargets.length) callbackTargets = [callbackTarget];
-      const unresolved = unresolvedCallbackOwner ||
+      if (certaintyOverride) certainty = certaintyOverride;
+      const unresolved = Boolean(certaintyOverride) || unresolvedCallbackOwner ||
         (!knownExternalCallback && !callbackTarget && callbackTargets.length === 0);
       sites.push({
         file: rel(root, file), line, column: sourceColumn, sourceOffset, kind: 'external-callback-registration',
@@ -4363,21 +4364,14 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null) => {
         } else if (nativePromiseMethod(node)) {
           callbackIndices = node.arguments.map((argument, index) => isCallbackCandidate(argument) ? index : -1).filter(index => index >= 0);
         } else if (opaqueThenableMethod(node)) {
-          // Keep custom thenables visible but never assign their callback
-          // ownership from a matching function name or forwarded native gate.
+          // Reconcile callback identity independently from receiver provenance.
+          // A locally known callback target is useful census evidence, but an
+          // opaque thenable receiver still prevents ownership from being proven.
           const callbacks = node.arguments.filter(isCallbackCandidate);
           for (const callback of callbacks) {
             const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
-            sites.push({ file: rel(root, file), line: node.loc.start.line,
-              column: node.loc.start.column, sourceOffset: node.start,
-              kind: 'external-callback-registration', expression,
-              callback: '[opaque thenable callback]', callbackTarget: null, callbackTargets: [],
-              certainty: 'unresolved-opaque-thenable-callback-owner', resolved: null, affectedRoots: [] });
-            uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
-              column: node.loc.start.column, sourceOffset: node.start,
-              kind: 'unresolved-external-callback-owner',
-              certainty: 'unresolved-opaque-thenable-callback-owner',
-              expression, registrationApi: expression, affectedRoots: [] });
+            callbackRecord(callback, expression, node.loc.start.line, expression, node,
+              'unresolved-opaque-thenable-callback-owner');
           }
         } else if (extensionCallback) callbackIndices = [node.arguments.length - 1];
         else if ((callbackApis.has(method) &&
