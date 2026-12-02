@@ -7486,6 +7486,12 @@ test('keeps Promise Map inference opaque when Map.prototype escapes through immu
       'const clearAlias = clear;',
       'clearAlias.call(locks);',
       'function read(key) { const value = locks.get(key) || Promise.resolve(); value.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const apply = Reflect.apply;',
+      'apply(Map.prototype.clear, locks, []);',
+      'function read(key) { const value = locks.get(key) || Promise.resolve(); value.catch(onSettled); }'
     ]
   ];
   for (const lines of cases) {
