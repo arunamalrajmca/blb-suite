@@ -1792,6 +1792,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !['FunctionExpression', 'ArrowFunctionExpression'].includes(call.callee?.type) ||
           call.arguments.length !== 1 || call.arguments[0]?.type !== 'Identifier' ||
           call.arguments[0].name !== 'globalThis' || moduleBindings.get(call.arguments[0])) return;
+      const moduleParents = parentByFile.get(moduleFile);
+      // Only a top-level, immediately executed IIFE can publish an initializer
+      // during classic-script evaluation. Do not treat a nested/deferred IIFE
+      // or conditional call as a publication that necessarily happened.
+      const callStatement = moduleParents?.get(call);
+      if (callStatement?.type !== 'ExpressionStatement' ||
+          moduleParents?.get(callStatement)?.type !== 'Program') return;
       const globalParameter = call.callee.params?.[0];
       if (globalParameter?.type !== 'Identifier') return;
       visit(call.callee.body, assignment => {
@@ -1800,6 +1807,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             assignment.left.object?.type !== 'Identifier' ||
             moduleBindings.get(assignment.left.object) !== moduleBindings.get(globalParameter) ||
             assignment.right?.type !== 'ObjectExpression') return;
+        // The assignment must be a direct expression statement in the IIFE
+        // body. A nested function, branch, loop, or try block is not guaranteed
+        // to execute and therefore cannot establish cross-script publication.
+        const assignmentStatement = moduleParents?.get(assignment);
+        if (assignmentStatement?.type !== 'ExpressionStatement' ||
+            moduleParents?.get(assignmentStatement) !== call.callee.body) return;
         const moduleName = assignment.left.property?.name;
         const initialize = assignment.right.properties.filter(property =>
           property.type === 'Property' && !property.computed && property.key?.name === 'initialize');
