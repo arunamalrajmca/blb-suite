@@ -219,3 +219,12 @@ Continue with the Promise-Map and cross-script initializer work already scoped i
 The HARD-GATE AST audit failed only in the newly added Promise-static-mutation regression (288/289 unified tests passed). The failure was at the baseline assertion: the test fixture joined source lines with the literal two-character sequence `\\n`, so its synthetic script did not parse into the expected callback observation. Corrected both fixture joins to use actual newline separators. This was a test-fixture defect, not an analyzer assertion against production code.
 
 The static-Promise mutation analyzer changes remain in place. The corrected regression must be validated on the new head; do not mark the stage passed until the unified test and selected AST audit rerun successfully.
+
+
+## Callback-owner identity reconciliation — current continuation
+
+- Changed opaque-thenable callback reporting to record callback identity independently from receiver provenance. The census now retains a locally resolved callback name/target when available, while the observation and callback registration remain explicitly `unresolved-opaque-thenable-callback-owner`.
+- This separates two questions that were previously collapsed: whether the callback expression maps to a local function, and whether the receiver is proven to provide native Promise callback semantics. A known callback target does not promote an opaque thenable to a native Promise and does not create a resolved dynamic callback edge.
+- Added a focused positive/negative regression asserting that a known local callback is visible in the source-location census while ownership remains unresolved and no resolved callback site is emitted.
+- This is analyzer/test-only. The latest fresh census (124 observations, 121 locations, 29 expressions; ownership 118 opaque thenable, 4 unresolved external callback, 2 spread) is tied to head `eb6f1e814bb49f7457c7634a98523e61e2b0d970`. It must not be reused as the post-change census. Validate the new test and refresh all counts from the new head's completed repository AST audit.
+- Nested loader inventory on the previous head showed the production service-worker `importScripts` list resolving locally, while the remaining Worker/generated-source uncertainty was concentrated in `tests/browser/message-port-forwarding.spec.js` (Blob-backed relay Worker and message-provided sink URL). Keep that payload unresolved until its cross-message source identity and execution are actually proven; do not infer it from the variable name `sinkUrl`.
