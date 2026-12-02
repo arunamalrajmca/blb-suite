@@ -3773,6 +3773,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
                   bindings.get(mutation.callee.object) !== getMap) return;
               if (['set', 'delete', 'clear'].includes(mutation.callee.property?.name)) {
                 invalidated = true;
+                return;
+              }
+              // Intrinsic Map mutation can bypass the instance-member shape
+              // above. Treat direct call/apply and Reflect.apply invocations
+              // of Map.prototype mutators as mutations of this exact Map.
+              const mutationPath = staticMemberPath(mutation.callee, constants, bindings);
+              const intrinsicMutation = /^Map\\.prototype\\.(?:set|delete|clear)\\.(?:call|apply)$/.test(mutationPath || '');
+              if (intrinsicMutation && mutation.arguments[0]?.type === 'Identifier' &&
+                  bindings.get(mutation.arguments[0]) === getMap) {
+                invalidated = true;
+                return;
+              }
+              if (mutationPath === 'Reflect.apply' &&
+                  /^Map\\.prototype\\.(?:set|delete|clear)$/.test(
+                    staticMemberPath(mutation.arguments[0], constants, bindings) || '') &&
+                  mutation.arguments[1]?.type === 'Identifier' &&
+                  bindings.get(mutation.arguments[1]) === getMap) {
+                invalidated = true;
               }
             });
             if (!invalidated) return true;
