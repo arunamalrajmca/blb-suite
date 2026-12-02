@@ -2355,14 +2355,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
             if (aliasedModule && property === 'initialize') initializerName = aliasedModule;
           }
           if (!moduleName && !initializerName) {
-            const path = staticMemberPath(node.init, constantsByFile.get(callerFile), callerBindings);
-            const root = resolveGlobalRoot(rootIdentifier(node.init));
-            const parts = typeof path === 'string' ? path.split('.') : [];
-            if (root && parts.length === 2 && publishedModuleNames.has(parts[1])) {
-              moduleName = parts[1];
-            } else if (root && parts.length === 3 && parts[2] === 'initialize' &&
-                publishedModuleNames.has(parts[1])) {
-              initializerName = parts[1];
+            const parts = [];
+            let memberRoot = node.init;
+            while (memberRoot?.type === 'MemberExpression') {
+              const property = memberRoot.computed
+                ? staticValue(memberRoot.property, constantsByFile.get(callerFile), 0, callerBindings)
+                : memberRoot.property?.name;
+              if (typeof property !== 'string') { parts.length = 0; break; }
+              parts.unshift(property);
+              memberRoot = memberRoot.object;
+            }
+            const root = resolveGlobalRoot(memberRoot);
+            if (root && parts.length === 1 && publishedModuleNames.has(parts[0])) {
+              moduleName = parts[0];
+            } else if (root && parts.length === 2 && parts[1] === 'initialize' &&
+                publishedModuleNames.has(parts[0])) {
+              initializerName = parts[0];
             }
           }
         }
