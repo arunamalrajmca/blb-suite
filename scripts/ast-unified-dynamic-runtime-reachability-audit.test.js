@@ -4603,7 +4603,7 @@ test('tracks bounded mutable native Promise chains without resolving opaque then
   assert.equal(opaque.length, 2, JSON.stringify(result.dynamicSites));
   assert.ok(opaque.every(item =>
     item.certainty === 'unresolved-opaque-thenable-callback-owner' &&
-    item.callbackTargets.length === 1 && target => /::work@/.test(target)), JSON.stringify(opaque));
+    item.callbackTargets.some(target => /::work@/.test(target))), JSON.stringify(opaque));
   assert.equal(result.uncertainty.filter(item =>
     item.kind === 'unresolved-external-callback-owner' &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner').length, 3);
