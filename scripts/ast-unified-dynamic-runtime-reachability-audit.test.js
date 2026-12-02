@@ -7518,7 +7518,7 @@ test('traces cross-script initializer Promise identity through a closed two-help
       '  global.FeatureModule = { initialize };',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'function forwardToModule(value) {',
       '  globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: value });',
@@ -7526,7 +7526,7 @@ test('traces cross-script initializer Promise identity through a closed two-help
       'function forwardReady(input) { forwardToModule(input); }',
       'const ready = chrome.storage.local.get({a:true}).then(value => value);',
       'forwardReady(ready);'
-    ].join('\\n')
+    ].join('\n')
   });
   const ready = result.dynamicSites.filter(item =>
     item.file === 'extension/initializer.js' && item.callback === 'onReady');
