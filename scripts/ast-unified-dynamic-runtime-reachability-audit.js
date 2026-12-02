@@ -1682,6 +1682,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       });
     }
+    const reflectApplyAliases = new Set();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
+      const declaration = parents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+      if (staticMemberPath(node.init, constants, bindings) === 'Reflect.apply') {
+        const key = bindings.get(node.id);
+        if (key) reflectApplyAliases.add(key);
+      }
+    });
+    let reflectAliasesChanged = true;
+    while (reflectAliasesChanged) {
+      reflectAliasesChanged = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'Identifier') return;
+        const declaration = parents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = bindings.get(node.id), sourceKey = bindings.get(node.init);
+        if (targetKey && reflectApplyAliases.has(sourceKey) && !reflectApplyAliases.has(targetKey)) {
+          reflectApplyAliases.add(targetKey);
+          reflectAliasesChanged = true;
+        }
+      });
+    }
     let mutated = mapPrototypeMethodAliases.size > 0;
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
