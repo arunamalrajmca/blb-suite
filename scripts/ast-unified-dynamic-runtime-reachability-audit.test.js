@@ -7269,6 +7269,59 @@ test('invalidates native Promise identity when static factories are replaced dir
 });
 
 
+test('keeps cross-script initializer Promise attribution when Window is used only as MouseEvent view', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['module.js', 'content.js'] }] }),
+    'extension/module.js': [
+      '(function(global) {',
+      '  function initialize({ ready }) { ready.then(() => refresh()).catch(() => {}); }',
+      '  function refresh() {}',
+      '  global.BLBPageSelectionButtonModule = { initialize };',
+      '})(globalThis);'
+    ].join('\\n'),
+    'extension/content.js': [
+      'const ready = chrome.storage.local.get({}).then(() => true);',
+      'globalThis.BLBPageSelectionButtonModule.initialize({ ready });',
+      'new MouseEvent("mousedown", { bubbles: true, view: window });'
+    ].join('\\n')
+  });
+  assert.ok(result.dynamicSites.some(site =>
+    site.file === 'extension/module.js' && site.callback === '[inline callback]' &&
+    site.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+  assert.equal(result.initializerProvenanceDiagnostics.unknownGlobalInitializerAccessFiles.includes(
+    'extension/content.js'), false, JSON.stringify(result.initializerProvenanceDiagnostics));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps cross-script initializer attribution blocked by an actual opaque Window escape', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['module.js', 'content.js'] }] }),
+    'extension/module.js': [
+      '(function(global) {',
+      '  function initialize({ ready }) { ready.then(() => refresh()).catch(() => {}); }',
+      '  function refresh() {}',
+      '  global.BLBPageSelectionButtonModule = { initialize };',
+      '})(globalThis);'
+    ].join('\\n'),
+    'extension/content.js': [
+      'const ready = chrome.storage.local.get({}).then(() => true);',
+      'globalThis.BLBPageSelectionButtonModule.initialize({ ready });',
+      'opaqueConsumer(window);',
+      'new MouseEvent("mousedown", { bubbles: true, view: window });'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'extension/module.js' && site.callback === '[inline callback]' &&
+    site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+  assert.ok(result.initializerProvenanceDiagnostics.unknownGlobalInitializerAccessFiles.includes(
+    'extension/content.js'), JSON.stringify(result.initializerProvenanceDiagnostics));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('traces the production BLB page-selection initializer settings Promise across classic scripts', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
