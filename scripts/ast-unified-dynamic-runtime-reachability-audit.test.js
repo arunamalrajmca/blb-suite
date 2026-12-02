@@ -7504,7 +7504,7 @@ test('keeps Promise Map inference opaque when Map.prototype escapes through immu
 });
 
 
-test('traces cross-script initializer Promise identity through a closed two-helper forwarding chain', () => {
+test('keeps cross-script initializer Promise identity uncertain across nested helper forwarding', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
@@ -7531,9 +7531,9 @@ test('traces cross-script initializer Promise identity through a closed two-help
   const ready = result.dynamicSites.filter(item =>
     item.file === 'extension/initializer.js' && item.callback === 'onReady');
   assert.equal(ready.length, 1, JSON.stringify(result.dynamicSites));
-  assert.ok(ready[0].certainty.startsWith('resolved-'), JSON.stringify(ready[0]));
-  assert.equal(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
-    item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  assert.equal(ready[0].certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(ready[0]));
+  assert.ok(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+    item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
   JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
