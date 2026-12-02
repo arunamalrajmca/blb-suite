@@ -6999,6 +6999,52 @@ test('does not infer guarded Promise Map reads from a different key, Map, or neg
 });
 
 
+test('matches Map key identity through immutable aliases but not mutable aliases', () => {
+  const positiveCases = [
+    [
+      'const locks = new Map();',
+      'const key = { id: "same" };',
+      'const keyAlias = key;',
+      'locks.set(keyAlias, Promise.resolve());',
+      'if (locks.has(keyAlias)) { locks.get(key).catch(onPresent); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const key = 7;',
+      'const keyAlias = key;',
+      'locks.set(keyAlias, Promise.resolve());',
+      'if (locks.has(keyAlias)) { locks.get(key).catch(onPresent); }'
+    ]
+  ];
+  for (const lines of positiveCases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onPresent() {}'].join('\n')
+    });
+    assert.ok(result.dynamicSites.some(site => site.callback === 'onPresent' &&
+      site.certainty.startsWith('resolved-')), JSON.stringify(result.dynamicSites));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+  const mutableAlias = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'const key = { id: "same" };',
+      'let keyAlias = key;',
+      'locks.set(keyAlias, Promise.resolve());',
+      'if (locks.has(keyAlias)) { locks.get(key).catch(onPresent); }',
+      'function onPresent() {}'
+    ].join('\n')
+  });
+  assert.ok(mutableAlias.uncertainty.some(site => site.file === 'scripts/main.js' &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(mutableAlias.uncertainty));
+  assert.equal(mutableAlias.dynamicSites.some(site => site.callback === 'onPresent' &&
+    site.certainty.startsWith('resolved-')), false, JSON.stringify(mutableAlias.dynamicSites));
+  assert.equal(mutableAlias.parseErrors.length, 0, JSON.stringify(mutableAlias.parseErrors));
+});
+
+
 test('does not use a stale or deferred Map.has guard to prove Promise retrieval', () => {
   const cases = [
     [
