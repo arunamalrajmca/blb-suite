@@ -3657,11 +3657,44 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const getMap = bindings.get(getCall.callee.object);
       if (!getMap || !nativePromiseMapBindings.has(getMap)) return false;
       const getKey = getCall.arguments[0];
+      const keyIdentity = (expression, seen = new Set()) => {
+        if (expression?.type === 'Literal') {
+          const value = expression.value;
+          if (typeof value === 'number' && Number.isNaN(value)) return 'primitive:number:NaN';
+          if (typeof value === 'number' && value === 0) return 'primitive:number:0';
+          return 'primitive:' + typeof value + ':' + String(value);
+        }
+        if (expression?.type !== 'Identifier') return null;
+        const key = bindings.get(expression);
+        if (!key) return null;
+        if (seen.has(key)) return null;
+        seen.add(key);
+        let declaration = null, unsafe = false;
+        visit(ast, node => {
+          if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+              bindings.get(node.id) === key) {
+            const parent = promiseMapParents?.get(node);
+            if (parent?.type !== 'VariableDeclaration' || parent.kind !== 'const' || declaration) unsafe = true;
+            else declaration = node;
+          }
+          if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier' &&
+              bindings.get(node.left) === key) unsafe = true;
+          if (node.type === 'UpdateExpression' && node.argument?.type === 'Identifier' &&
+              bindings.get(node.argument) === key) unsafe = true;
+        });
+        if (unsafe) return null;
+        if (!declaration) return 'binding:' + key;
+        if (!declaration.init) return null;
+        if (declaration.init.type === 'Identifier') return keyIdentity(declaration.init, seen);
+        if (declaration.init.type === 'Literal') return keyIdentity(declaration.init, seen);
+        // A const initialized with an object-producing expression has stable
+        // identity for this binding; aliases resolve back to this same token.
+        return 'binding:' + key;
+      };
       const sameKey = (left, right) => {
-        if (!left || !right || left.type !== right.type) return false;
-        if (left.type === 'Identifier') return Boolean(bindings.get(left)) && bindings.get(left) === bindings.get(right);
-        if (left.type === 'Literal') return Object.is(left.value, right.value);
-        return false;
+        const leftIdentity = keyIdentity(left), rightIdentity = keyIdentity(right);
+        return leftIdentity !== null && rightIdentity !== null &&
+          leftIdentity === rightIdentity;
       };
       let current = useNode, crossedFunctionBoundary = false;
       while (current) {
