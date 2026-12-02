@@ -228,3 +228,11 @@ The static-Promise mutation analyzer changes remain in place. The corrected regr
 - Added a focused positive/negative regression asserting that a known local callback is visible in the source-location census while ownership remains unresolved and no resolved callback site is emitted.
 - This is analyzer/test-only. The latest fresh census (124 observations, 121 locations, 29 expressions; ownership 118 opaque thenable, 4 unresolved external callback, 2 spread) is tied to head `eb6f1e814bb49f7457c7634a98523e61e2b0d970`. It must not be reused as the post-change census. Validate the new test and refresh all counts from the new head's completed repository AST audit.
 - Nested loader inventory on the previous head showed the production service-worker `importScripts` list resolving locally, while the remaining Worker/generated-source uncertainty was concentrated in `tests/browser/message-port-forwarding.spec.js` (Blob-backed relay Worker and message-provided sink URL). Keep that payload unresolved until its cross-message source identity and execution are actually proven; do not infer it from the variable name `sinkUrl`.
+
+
+## Nested generated Worker/message-port boundary regression — current continuation
+
+- Added a focused fixture mirroring the browser MessagePort relay: a Blob-backed relay Worker receives a sinkUrl through postMessage, and its generated source constructs a second Worker from event.data.sinkUrl.
+- The audit expectation is intentionally conservative: retain the outer Worker constructor and generated-source classifications, record the message-supplied sinkUrl payload, and do not create a local execution edge for the nested Worker whose code exists only inside generated source.
+- This complements the real browser forwarding regression without treating successful runtime delivery as static proof of the generated nested target. The target remains opaque unless source text and message provenance can be joined soundly.
+- The new fixture must be validated with the latest-head unified suite before its result is considered established.
