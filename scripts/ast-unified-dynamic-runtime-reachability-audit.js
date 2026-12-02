@@ -2351,10 +2351,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             const path = staticMemberPath(node.init, constantsByFile.get(callerFile), callerBindings);
             const root = resolveGlobalRoot(rootIdentifier(node.init));
             const parts = typeof path === 'string' ? path.split('.') : [];
-            if (root && parts[0] === root && parts.length === 2 && publishedModuleNames.has(parts[1])) {
+            if (root && parts.length === 2 && publishedModuleNames.has(parts[1])) {
               moduleName = parts[1];
-            } else if (root && parts[0] === root && parts.length === 3 &&
-                parts[2] === 'initialize' && publishedModuleNames.has(parts[1])) {
+            } else if (root && parts.length === 3 && parts[2] === 'initialize' &&
+                publishedModuleNames.has(parts[1])) {
               initializerName = parts[1];
             }
           }
