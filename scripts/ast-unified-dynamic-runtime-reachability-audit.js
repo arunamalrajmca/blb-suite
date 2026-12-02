@@ -2044,7 +2044,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           (parent.params || []).includes(node)) return;
       if (parent?.type === 'CallExpression' && parent.arguments.includes(node) &&
           ['FunctionExpression', 'ArrowFunctionExpression'].includes(parent.callee?.type)) return;
-      unknownGlobalInitializerAccessFiles.add(rel(root, callerFile));
+      recordUnknownGlobalInitializerAccess(callerFile, node, 'global-root-reference-not-bounded');
     });
     // Any published module-object or initialize-function escape can hide an
     // additional caller. Only direct, statically named calls are attributed.
@@ -2056,7 +2056,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!memberPath) {
         const parent = callerParents?.get(node);
         if (node.computed && parent?.type === 'MemberExpression' &&
-            parent.property?.name === 'initialize') unknownGlobalInitializerAccessFiles.add(rel(root, callerFile));
+            parent.property?.name === 'initialize') recordUnknownGlobalInitializerAccess(callerFile, node, 'global-root-reference-not-bounded');
         return;
       }
       const parts = memberPath.split('.');
@@ -5488,6 +5488,7 @@ function run(root) {
   console.log('Dynamic/runtime sites: ' + result.dynamicSites.length);
   console.log('Scoped uncertainty sites: ' + result.uncertainty.length);
   console.log('Initializer global-object escape blockers by file: ' + JSON.stringify(result.initializerProvenanceDiagnostics.unknownGlobalInitializerAccessFiles));
+  console.log('Initializer global-object escape blocker sites: ' + JSON.stringify(result.initializerProvenanceDiagnostics.unknownGlobalInitializerAccessSites));
   console.log('Reachable files: ' + result.reachable.length);
   console.log('Unreachable inventory only (not deletion candidates): ' + result.unreachableInventory.length);
   console.log('Unreachable files scoped as uncertain dynamic targets: ' + result.uncertainFiles.length);
