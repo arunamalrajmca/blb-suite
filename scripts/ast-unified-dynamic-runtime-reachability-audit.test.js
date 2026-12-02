@@ -7462,3 +7462,43 @@ test('does not resolve guarded Promise Map reads after intrinsic mutation throug
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('keeps Promise Map inference opaque when Map.prototype escapes through immutable intrinsic aliases', () => {
+  const cases = [
+    [
+      'const locks = new Map();',
+      'const clear = Map.prototype.clear;',
+      'clear.call(locks);',
+      'function read(key) { const value = locks.get(key) || Promise.resolve(); value.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const mapPrototype = Map.prototype;',
+      'const clear = mapPrototype.clear;',
+      'clear.call(locks);',
+      'function read(key) { const value = locks.get(key) || Promise.resolve(); value.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const mapPrototype = Map.prototype;',
+      'const clear = mapPrototype.clear;',
+      'const clearAlias = clear;',
+      'clearAlias.call(locks);',
+      'function read(key) { const value = locks.get(key) || Promise.resolve(); value.catch(onSettled); }'
+    ]
+  ];
+  for (const lines of cases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+    });
+    assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+      site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites }));
+    assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ lines, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
