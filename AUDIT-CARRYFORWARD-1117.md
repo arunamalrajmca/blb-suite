@@ -380,3 +380,23 @@ PR #1117 remains draft and unmerged. This remains audit tooling/tests/documentat
 - The analyzer's bounded IIFE global-object parameter transfer is present; inspection found the new fixture repeated the prior test-authoring mistake by joining source lines with the literal two-character sequence `\\n`, rather than an actual newline.
 - Corrected both fixture snippets to use real newline separators. This changes only the regression fixture, not analyzer inference.
 - Re-run the unified suite on the corrected head before drawing any conclusion about IIFE parameter support. If the corrected fixture still fails, inspect the exact publication/caller proof path; do not broaden global-root transfer until the failure identifies the missing bounded case.
+
+
+## Signed numeric Map-key identity continuation — 2026-12-02
+
+Validated head before this continuation: `e28d00e122d2e4b4a7abe3a80fc522938ea7ab0e`.
+
+- The corrected IIFE global-root initializer regression passed; unified runtime was **312/312**, zero failures/skips/parse errors.
+- Computed-property **49/49**, metaprogramming **51/51**, owner-aware **50/50**, cross-module **147/147**, runtime **169/169**, repository **6/6**, and symbol **17/17** all passed.
+- HARD-GATE, References & Double-click, latest-main ancestry, and Full Browser Concurrency Equivalence passed. Focused regressions and package validation were selector-skipped, not passed.
+- Fresh callback-owner census remained **120 observations / 117 source locations / 26 source expressions**, with 114 opaque-thenable, 4 unresolved-callback-owner, and 2 unresolved-spread-callback-owner observations.
+
+### Concrete Map key identity gap
+
+- The guarded Promise-Map key classifier already handled literals and immutable identifier aliases, but treated unary numeric literal expressions such as `-7`, `+7`, and `-0` as unknown.
+- JavaScript Map key comparison uses SameValueZero: `+0` and `-0` are the same key. A bounded unary numeric literal is statically evaluable without executing code or following mutable state.
+- Added support only for unary `+` and `-` applied directly to numeric literals, normalizing signed zero to the same identity token as numeric zero.
+- Added positive tests for negative numeric keys, unary plus, and both directions of signed-zero matching. Added a negative control for `-key` where the operand is a binding; arithmetic over identifiers remains unresolved.
+- This is an analyzer/test-only extension. No Map mutation, custom coercion, dynamic expression, or computed arithmetic is accepted.
+
+Run the full selected AST audit on the new head. If the new tests expose a mismatch, fix the identity proof narrowly and preserve uncertainty for expressions whose runtime value depends on bindings or coercion.
