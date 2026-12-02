@@ -6388,12 +6388,12 @@ test('keeps a message-port relay Worker and its nested message-supplied Worker t
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
       "const sinkSource = 'self.onmessage = event => { /* sink */ };';",
-      "const relaySource = 'self.onmessage = event => { if (event.data.type === \\"configure\\") new Worker(event.data.sinkUrl); };';",
+      "const relaySource = 'self.onmessage = event => { if (event.data.type === \"configure\") new Worker(event.data.sinkUrl); };';",
       "const sinkUrl = URL.createObjectURL(new Blob([sinkSource], {type:'text/javascript'}));",
       "const relayUrl = URL.createObjectURL(new Blob([relaySource], {type:'text/javascript'}));",
       'const relay = new Worker(relayUrl);',
       "relay.postMessage({type:'configure', sinkUrl});"
-    ].join('\\n')
+    ].join('\n')
   });
   assert.ok(result.dynamicSites.some(site =>
     site.file === 'scripts/main.js' && site.kind === 'worker-constructor' &&
