@@ -1963,7 +1963,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   };
   const initializerCallSites = new Map();
   const initializerUnknownCallers = new Set();
-  let unknownGlobalInitializerAccess = false;
+  const unknownGlobalInitializerAccessFiles = new Set();
   const initializerGlobalRoots = new Set(['globalThis', 'window', 'self']);
   for (const [callerFile, callerAst] of asts) {
     if (!contentScriptOrder.has(callerFile)) continue;
@@ -1997,7 +1997,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const targetKey = callerBindings.get(node.id);
           const sourceRoot = resolveGlobalRoot(node.init);
           if (sourceRoot && targetKey) {
-            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccess = true;
+            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccessFiles.add(rel(root, callerFile));
             else if (!globalRootAliases.has(targetKey)) {
               globalRootAliases.set(targetKey, sourceRoot);
               changed = true;
@@ -2011,7 +2011,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             if (parameter?.type !== 'Identifier' || argument?.type !== 'Identifier') continue;
             const targetKey = callerBindings.get(parameter), sourceRoot = resolveGlobalRoot(argument);
             if (!targetKey || !sourceRoot) continue;
-            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccess = true;
+            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccessFiles.add(rel(root, callerFile));
             else if (!globalRootAliases.has(targetKey)) {
               globalRootAliases.set(targetKey, sourceRoot);
               changed = true;
@@ -2039,7 +2039,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           (parent.params || []).includes(node)) return;
       if (parent?.type === 'CallExpression' && parent.arguments.includes(node) &&
           ['FunctionExpression', 'ArrowFunctionExpression'].includes(parent.callee?.type)) return;
-      unknownGlobalInitializerAccess = true;
+      unknownGlobalInitializerAccessFiles.add(rel(root, callerFile));
     });
     // Any published module-object or initialize-function escape can hide an
     // additional caller. Only direct, statically named calls are attributed.
@@ -2051,7 +2051,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!memberPath) {
         const parent = callerParents?.get(node);
         if (node.computed && parent?.type === 'MemberExpression' &&
-            parent.property?.name === 'initialize') unknownGlobalInitializerAccess = true;
+            parent.property?.name === 'initialize') unknownGlobalInitializerAccessFiles.add(rel(root, callerFile));
         return;
       }
       const parts = memberPath.split('.');
@@ -2096,7 +2096,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }  for (const publication of initializerPublications) {
     const callSites = initializerCallSites.get(publication.moduleName) || [];
     const publications = initializerPublications.filter(item => item.moduleName === publication.moduleName);
-    if (unknownGlobalInitializerAccess || initializerUnknownCallers.has(publication.moduleName) ||
+    if (unknownGlobalInitializerAccessFiles.size || initializerUnknownCallers.has(publication.moduleName) ||
         publications.length !== 1 || callSites.length !== 1 ||
         callSites[0].file === publication.file ||
         contentScriptOrder.get(callSites[0].file) <= publication.order) continue;
@@ -5469,7 +5469,8 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
   return {
     filesAnalyzed: asts.size, parseErrors: errors, roots: [...roots].map(file => rel(root, file)).sort(),
     edges, dynamicSites: sites, uncertainty, uncertaintySummary, functionArraySummaries, reachable: [...reachable].map(file => rel(root, file)).sort(),
-    unresolvedByRoot, uncertainFiles, unreachableInventory, definiteUnreachable
+    unresolvedByRoot, uncertainFiles, unreachableInventory, definiteUnreachable,
+    initializerProvenanceDiagnostics: { unknownGlobalInitializerAccessFiles: [...unknownGlobalInitializerAccessFiles].sort() }
   };
 }
 function run(root) {
@@ -5481,6 +5482,7 @@ function run(root) {
   console.log('Graph edges: ' + result.edges.length);
   console.log('Dynamic/runtime sites: ' + result.dynamicSites.length);
   console.log('Scoped uncertainty sites: ' + result.uncertainty.length);
+  console.log('Initializer global-object escape blockers by file: ' + JSON.stringify(result.initializerProvenanceDiagnostics.unknownGlobalInitializerAccessFiles));
   console.log('Reachable files: ' + result.reachable.length);
   console.log('Unreachable inventory only (not deletion candidates): ' + result.unreachableInventory.length);
   console.log('Unreachable files scoped as uncertain dynamic targets: ' + result.uncertainFiles.length);
