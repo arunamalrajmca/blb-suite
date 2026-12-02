@@ -1622,9 +1622,40 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     }
   } catch {}
+  const nativeMapConstructorAliasesByFile = new Map();
   const hasMutatedNativeMapIntrinsics = (file, ast) => {
     const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
     const parents = parentByFile.get(file);
+    // Resolve immutable local aliases of the intrinsic Map constructor. The
+    // alias is usable for `new Alias()` only while it remains local; passing it
+    // elsewhere or reaching a mutating prototype method invalidates inference.
+    const mapConstructorAliases = new Set();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'Identifier') return;
+      const declaration = parents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+      const targetKey = bindings.get(node.id);
+      if (targetKey && node.init.name === 'Map' && !bindings.get(node.init)) {
+        mapConstructorAliases.add(targetKey);
+      }
+    });
+    let mapAliasesChanged = true;
+    while (mapAliasesChanged) {
+      mapAliasesChanged = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'Identifier') return;
+        const declaration = parents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = bindings.get(node.id), sourceKey = bindings.get(node.init);
+        if (targetKey && mapConstructorAliases.has(sourceKey) && !mapConstructorAliases.has(targetKey)) {
+          mapConstructorAliases.add(targetKey);
+          mapAliasesChanged = true;
+        }
+      });
+    }
+    nativeMapConstructorAliasesByFile.set(file, mapConstructorAliases);
     const globalRoots = new Set(['globalThis', 'window', 'self']);
     const reflectiveWriters = new Set([
       'Object.defineProperty', 'Object.defineProperties', 'Object.assign',
@@ -1709,6 +1740,30 @@ function analyze(root = path.resolve(__dirname, '..')) {
     }
     let mutated = mapPrototypeMethodAliases.size > 0;
     visit(ast, node => {
+      if (node.type !== 'Identifier' || !mapConstructorAliases.has(bindings.get(node))) return;
+      const parent = parents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+      if (parent?.type === 'NewExpression' && parent.callee === node) return;
+      if (parent?.type === 'MemberExpression' && parent.object === node &&
+          (parent.computed ? staticValue(parent.property, constants, 0, bindings) : parent.property?.name) === 'prototype') return;
+      mutated = true;
+    });
+    visit(ast, node => {
+      if (node.type !== 'MemberExpression' || node.object?.type !== 'MemberExpression' ||
+          node.object.object?.type !== 'Identifier' ||
+          !mapConstructorAliases.has(bindings.get(node.object.object))) return;
+      const prototype = node.object;
+      const prototypeProperty = prototype.computed
+        ? staticValue(prototype.property, constants, 0, bindings) : prototype.property?.name;
+      if (prototypeProperty !== 'prototype') return;
+      const method = node.computed
+        ? staticValue(node.property, constants, 0, bindings) : node.property?.name;
+      const parent = parents?.get(node);
+      const safeRead = ['get', 'has', 'entries', 'keys', 'values', 'forEach'].includes(method);
+      if (!safeRead || parent?.type === 'AssignmentExpression' && parent.left === node ||
+          parent?.type === 'UpdateExpression' || parent?.type === 'UnaryExpression' && parent.operator === 'delete') mutated = true;
+    });
+    visit(ast, node => {
       if (node.type !== 'Identifier' || !mapPrototypeAliases.has(bindings.get(node))) return;
       const parent = parents?.get(node);
       if (parent?.type === 'VariableDeclarator' && parent.id === node &&
@@ -1753,7 +1808,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'Identifier' && node.name === 'Map' && !bindings.get(node)) {
         const parent = parents?.get(node);
         if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
-            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node &&
+              !(parent.id?.type === 'Identifier' && mapConstructorAliases.has(bindings.get(parent.id)))) ||
             parent?.type === 'ReturnStatement' ||
             (parent?.type === 'Property' && parent.value === node)) mutated = true;
       }
@@ -3217,7 +3273,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, node => {
       if (!nativeMapIntrinsicsSafe || node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
           node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
-          node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
+          !(node.init.callee.name === 'Map' && !bindings.get(node.init.callee)) &&
+            !nativeMapConstructorAliasesByFile.get(file)?.has(bindings.get(node.init.callee)) ||
           (node.init.arguments.length > 1 ||
           (node.init.arguments.length === 1 &&
             (node.init.arguments[0]?.type !== 'ArrayExpression' ||
@@ -3729,7 +3786,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, node => {
       if (!nativeMapIntrinsicsSafe || node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
           node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
-          node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
+          !(node.init.callee.name === 'Map' && !bindings.get(node.init.callee)) &&
+            !nativeMapConstructorAliasesByFile.get(file)?.has(bindings.get(node.init.callee)) ||
           (node.init.arguments.length > 1 ||
           (node.init.arguments.length === 1 &&
             (node.init.arguments[0]?.type !== 'ArrayExpression' ||
