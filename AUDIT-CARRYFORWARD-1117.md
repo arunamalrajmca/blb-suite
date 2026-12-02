@@ -345,3 +345,10 @@ Exact validated head: `61415616eaf6bb7b8af59864cbee1b93c55e39b5`.
 - The first current-head unified run reached 310 tests and found one failure in the new two-hop native Map constructor alias positive case (309 passed, 1 failed). The negative constructor/prototype cases and both cross-script module-alias caller tests passed.
 - Root cause: the alias safety scan accepted `new NativeMapAlias()` but initially treated the intermediate `NativeMap` identifier used to initialize `const NativeMapAlias = NativeMap` as an escape. The scan now explicitly permits that use only when the target is another immutable alias in the proven constructor family.
 - The correction is committed; all current-head validation must be rerun before this stage is reported as passing.
+
+
+### Global-root alias validation correction
+
+- The new immutable global-root/computed-property initializer test initially failed (310/311 unified tests passed). The module alias census used a flattened static member path that did not recognize a bound immutable alias of `globalThis` as the path root.
+- Corrected path resolution to walk the member-expression chain, resolve its root through the conservative immutable global-root alias census, and inspect only the remaining static property segments. Computed static properties remain supported; unknown/dynamic segments remain unresolved.
+- Re-run the unified audit and inspect both positive attribution and existing opaque/escape safeguards before considering this correction complete.
