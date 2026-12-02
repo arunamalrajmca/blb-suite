@@ -212,3 +212,10 @@ The largest unresolved file groups remain lifecycle-test promise chains. In part
 ### Next implementation boundary
 
 Continue with the Promise-Map and cross-script initializer work already scoped in this PR, but require full mutation/escape/caller closure before propagating identity. For callback-owner census work, obtain a fresh complete report from the selected repository AST audit, then reconcile exact source coordinates against receiver construction and callback parameter provenance. Keep this PR audit-only, draft, and unmerged; no production behavior, version, or release changes.
+
+
+### CI failure and regression correction — 2026-12-02
+
+The HARD-GATE AST audit failed only in the newly added Promise-static-mutation regression (288/289 unified tests passed). The failure was at the baseline assertion: the test fixture joined source lines with the literal two-character sequence `\\n`, so its synthetic script did not parse into the expected callback observation. Corrected both fixture joins to use actual newline separators. This was a test-fixture defect, not an analyzer assertion against production code.
+
+The static-Promise mutation analyzer changes remain in place. The corrected regression must be validated on the new head; do not mark the stage passed until the unified test and selected AST audit rerun successfully.
