@@ -7557,11 +7557,11 @@ test('traces cross-script initializer Promise identity through nested initialize
       '  global.FeatureModule = { initialize };',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const suiteSettingsReadyPromise = chrome.storage.local.get({a:true}).then(value => value);',
       'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise });'
-    ].join('\\n')
+    ].join('\n')
   });
   const ready = result.dynamicSites.filter(item =>
     item.file === 'extension/initializer.js' && item.callback === 'onReady');
