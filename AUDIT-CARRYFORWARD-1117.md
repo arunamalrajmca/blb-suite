@@ -352,3 +352,23 @@ Exact validated head: `61415616eaf6bb7b8af59864cbee1b93c55e39b5`.
 - The new immutable global-root/computed-property initializer test initially failed (310/311 unified tests passed). The module alias census used a flattened static member path that did not recognize a bound immutable alias of `globalThis` as the path root.
 - Corrected path resolution to walk the member-expression chain, resolve its root through the conservative immutable global-root alias census, and inspect only the remaining static property segments. Computed static properties remain supported; unknown/dynamic segments remain unresolved.
 - Re-run the unified audit and inspect both positive attribution and existing opaque/escape safeguards before considering this correction complete.
+
+
+## Current-head validation and next provenance boundary — 2026-12-02
+
+Validated head before the next regression addition: `0267bf4393a1f4189b728b1f65aedf58b807d3b9`.
+
+- The corrected immutable global-root/computed-property initializer regression passed. The earlier failure was caused by the fixture joining source lines with a literal backslash-n sequence; the fixture now supplies real newlines.
+- HARD-GATE and Repository AST audits passed. Unified runtime provenance: **311/311**; computed-property: **49/49**; owner-aware: **50/50**; cross-module: **147/147**; runtime: **169/169**; repository: **6/6**; symbol: **17/17**. The other selected AST sections also completed successfully.
+- References & Double-click, latest-main ancestry, and Full Browser Concurrency Equivalence passed. Focused regressions and package validation were selector-skipped, not passed.
+- Fresh unresolved callback-owner census for this exact head: **120 observations**, **117 unique source locations**, **26 unique source expressions**, **3 duplicate observations at already represented locations**; ownership is **114 opaque-thenable**, **4 unresolved callback-owner**, and **2 unresolved-spread callback-owner**.
+- No production-source callback-owner observation remains in this census. The 114 opaque-thenable observations are in tests/harness code. The four VM-supplied callback-argument observations remain at `tests/browser/scripttagger-global-injection.spec.js:289` and `:354`; the two spread callback sites remain at `tests/browser/service-worker-lifecycle.spec.js:3368` and `:3371`. Keep these unresolved until enqueue/caller closure and spread-element identity are proven.
+
+### Next targeted initializer test
+
+- Added a positive regression for a single manifest-ordered initializer caller reached through an immediately-invoked arrow-function parameter, then an immutable local global-root alias, a module-object alias, and a computed `["initialize"]` alias.
+- This specifically tests the bounded IIFE global-object parameter transfer already implemented by the analyzer; it does not broaden the accepted rule beyond a direct IIFE argument and immutable alias chain.
+- Run the unified audit on the new head. If it fails, fix the analyzer only if the fixture demonstrates a real supported-boundary gap; retain uncertainty for opaque global-object escapes, non-IIFE forwarding, mutable aliases, dynamic properties, competing publishers, and additional callers.
+- Continue Map reflective mutation/key-value provenance and generated Worker/message payload boundaries only where a concrete source/test case demonstrates a tractable provenance join. Do not promote unresolved harness thenables based solely on API spelling.
+
+PR #1117 remains draft and unmerged. This remains audit tooling/tests/documentation only: no production behavior, version, or release change.
