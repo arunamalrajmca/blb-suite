@@ -2318,6 +2318,106 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!initializerCallSites.has(moduleName)) initializerCallSites.set(moduleName, []);
       initializerCallSites.get(moduleName).push({ file: callerFile, call });
     });
+    // Count immutable aliases of a published module object and its initialize
+    // function as real caller paths. Otherwise a second opaque alias call could
+    // be missed while one direct call incorrectly appears to be the sole caller.
+    const publishedModuleNames = new Set(initializerPublications.map(item => item.moduleName));
+    const moduleAliases = new Map();
+    const initializerAliases = new Map();
+    for (let pass = 0; pass < 8; pass++) {
+      let changed = false;
+      visit(callerAst, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
+        const declaration = callerParents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = callerBindings.get(node.id);
+        if (!targetKey) return;
+        let moduleName = null;
+        let initializerName = null;
+        if (node.init?.type === 'Identifier') {
+          const sourceKey = callerBindings.get(node.init);
+          moduleName = moduleAliases.get(sourceKey) || null;
+          initializerName = initializerAliases.get(sourceKey) || null;
+        } else if (node.init?.type === 'MemberExpression') {
+          const property = node.init.computed
+            ? staticValue(node.init.property, constantsByFile.get(callerFile), 0, callerBindings)
+            : node.init.property?.name;
+          if (node.init.object?.type === 'Identifier') {
+            const sourceKey = callerBindings.get(node.init.object);
+            const aliasedModule = moduleAliases.get(sourceKey);
+            if (aliasedModule && property === 'initialize') initializerName = aliasedModule;
+          }
+          if (!moduleName && !initializerName) {
+            const path = staticMemberPath(node.init, constantsByFile.get(callerFile), callerBindings);
+            const root = resolveGlobalRoot(rootIdentifier(node.init));
+            const parts = typeof path === 'string' ? path.split('.') : [];
+            if (root && parts[0] === root && parts.length === 2 && publishedModuleNames.has(parts[1])) {
+              moduleName = parts[1];
+            } else if (root && parts[0] === root && parts.length === 3 &&
+                parts[2] === 'initialize' && publishedModuleNames.has(parts[1])) {
+              initializerName = parts[1];
+            }
+          }
+        }
+        if (moduleName && !moduleAliases.has(targetKey)) {
+          moduleAliases.set(targetKey, moduleName);
+          changed = true;
+        }
+        if (initializerName && !initializerAliases.has(targetKey)) {
+          initializerAliases.set(targetKey, initializerName);
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
+    visit(callerAst, node => {
+      if (node.type !== 'CallExpression') return;
+      let moduleName = null;
+      if (node.callee?.type === 'MemberExpression' && node.callee.object?.type === 'Identifier') {
+        const property = node.callee.computed
+          ? staticValue(node.callee.property, constantsByFile.get(callerFile), 0, callerBindings)
+          : node.callee.property?.name;
+        if (property === 'initialize') moduleName = moduleAliases.get(callerBindings.get(node.callee.object)) || null;
+      } else if (node.callee?.type === 'Identifier') {
+        moduleName = initializerAliases.get(callerBindings.get(node.callee)) || null;
+      }
+      if (!moduleName) return;
+      if (node.arguments.length !== 1 || node.arguments[0]?.type !== 'ObjectExpression') {
+        initializerUnknownCallers.add(moduleName);
+        return;
+      }
+      if (!initializerCallSites.has(moduleName)) initializerCallSites.set(moduleName, []);
+      initializerCallSites.get(moduleName).push({ file: callerFile, call: node });
+    });
+    visit(callerAst, node => {
+      if (node.type !== 'Identifier') return;
+      const key = callerBindings.get(node);
+      const moduleName = moduleAliases.get(key);
+      const initializerName = initializerAliases.get(key);
+      if (!moduleName && !initializerName) return;
+      const parent = callerParents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier') {
+        const targetKey = callerBindings.get(parent.id);
+        if (moduleName && moduleAliases.get(targetKey) === moduleName) return;
+        if (initializerName && initializerAliases.get(targetKey) === initializerName) return;
+      }
+      if (moduleName && parent?.type === 'MemberExpression' && parent.object === node) {
+        const property = parent.computed
+          ? staticValue(parent.property, constantsByFile.get(callerFile), 0, callerBindings)
+          : parent.property?.name;
+        const next = callerParents?.get(parent);
+        if (property === 'initialize' && next?.type === 'CallExpression' && next.callee === parent &&
+            next.arguments.length === 1 && next.arguments[0]?.type === 'ObjectExpression') return;
+        if (property === 'initialize' && next?.type === 'VariableDeclarator' && next.init === parent &&
+            next.id?.type === 'Identifier' &&
+            initializerAliases.has(callerBindings.get(next.id))) return;
+      }
+      if (initializerName && parent?.type === 'CallExpression' && parent.callee === node &&
+          parent.arguments.length === 1 && parent.arguments[0]?.type === 'ObjectExpression') return;
+      initializerUnknownCallers.add(moduleName || initializerName);
+    });
   }  for (const publication of initializerPublications) {
     const callSites = initializerCallSites.get(publication.moduleName) || [];
     const publications = initializerPublications.filter(item => item.moduleName === publication.moduleName);
