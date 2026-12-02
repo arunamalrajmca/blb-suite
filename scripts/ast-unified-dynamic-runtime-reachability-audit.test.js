@@ -6092,6 +6092,34 @@ test('keeps rest-forwarded trackedLock callbacks unresolved for explicit calls a
 });
 
 
+test('records known callback targets while preserving opaque thenable receiver uncertainty', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const opaqueThenable = { then(callback) { callback(); } };',
+      'opaqueThenable.then(onKnownCallback);',
+      'function onKnownCallback() {}'
+    ].join('\\n')
+  });
+  const census = result.uncertaintySummary.unresolvedExternalCallbackSites;
+  const group = census.groups.find(item =>
+    item.file === 'scripts/main.js' && item.line === 2 && item.expression === 'opaqueThenable.then');
+  assert.ok(group, JSON.stringify(census));
+  assert.equal(group.ownership, 'unresolved-opaque-thenable-callback-owner');
+  assert.equal(group.callback, 'onKnownCallback');
+  assert.equal(group.callbackTargets.length, 1);
+  assert.match(group.callbackTargets[0], /scripts\\/main\\.js::/);
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/main.js' && item.line === 2 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.dynamicSites.some(item =>
+    item.file === 'scripts/main.js' && item.callback === 'onKnownCallback' &&
+    item.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('reports the complete unresolved callback-owner census grouped by source location and ownership', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
