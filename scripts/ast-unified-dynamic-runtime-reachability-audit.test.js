@@ -7167,6 +7167,59 @@ test('matches Map key identity through immutable aliases but not mutable aliases
 });
 
 
+test('matches negative numeric Map keys and SameValueZero signed-zero identity', () => {
+  const positiveCases = [
+    [
+      'const locks = new Map();',
+      'locks.set(-7, Promise.resolve());',
+      'if (locks.has(-7)) { locks.get(-7).catch(onPresent); }'
+    ],
+    [
+      'const locks = new Map();',
+      'locks.set(0, Promise.resolve());',
+      'if (locks.has(-0)) { locks.get(0).catch(onPresent); }'
+    ],
+    [
+      'const locks = new Map();',
+      'locks.set(-0, Promise.resolve());',
+      'if (locks.has(0)) { locks.get(-0).catch(onPresent); }'
+    ],
+    [
+      'const locks = new Map();',
+      'locks.set(+7, Promise.resolve());',
+      'if (locks.has(7)) { locks.get(+7).catch(onPresent); }'
+    ]
+  ];
+  for (const lines of positiveCases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onPresent() {}'].join('\\n')
+    });
+    assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+      site.callback === 'onPresent' && site.certainty.startsWith('resolved-')),
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+  const unsupportedArithmetic = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'locks.set(-7, Promise.resolve());',
+      'const key = 7;',
+      'if (locks.has(-key)) { locks.get(-7).catch(onPresent); }',
+      'function onPresent() {}'
+    ].join('\\n')
+  });
+  assert.equal(unsupportedArithmetic.dynamicSites.some(site =>
+    site.callback === 'onPresent' && site.certainty.startsWith('resolved-')), false,
+  JSON.stringify(unsupportedArithmetic.dynamicSites));
+  assert.ok(unsupportedArithmetic.uncertainty.some(site =>
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(unsupportedArithmetic.uncertainty));
+  assert.equal(unsupportedArithmetic.parseErrors.length, 0, JSON.stringify(unsupportedArithmetic.parseErrors));
+});
+
+
 test('does not use a stale or deferred Map.has guard to prove Promise retrieval', () => {
   const cases = [
     [
