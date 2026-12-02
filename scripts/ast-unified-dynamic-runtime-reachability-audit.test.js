@@ -6957,6 +6957,49 @@ test('does not infer guarded Promise Map reads from a different key, Map, or neg
 });
 
 
+test('does not use a stale or deferred Map.has guard to prove Promise retrieval', () => {
+  const cases = [
+    [
+      'const locks = new Map();',
+      'const key = { id: "same" };',
+      'locks.set(key, Promise.resolve());',
+      'const cached = locks.get(key);',
+      'if (locks.has(key)) { cached.catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const key = { id: "same" };',
+      'locks.set(key, Promise.resolve());',
+      'if (locks.has(key)) {',
+      '  locks.delete(key);',
+      '  locks.get(key).catch(onSettled);',
+      '}'
+    ],
+    [
+      'const locks = new Map();',
+      'const key = { id: "same" };',
+      'locks.set(key, Promise.resolve());',
+      'if (locks.has(key)) {',
+      '  function later() { locks.get(key).catch(onSettled); }',
+      '}',
+      'later();'
+    ]
+  ];
+  for (const lines of cases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
+    });
+    assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.dynamicSites.some(site => site.callback === 'onSettled' &&
+      site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
+
+
 test('keeps partially message-derived Blob source opaque through nested Worker and Worklet loaders', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
