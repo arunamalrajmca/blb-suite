@@ -6099,7 +6099,7 @@ test('records known callback targets while preserving opaque thenable receiver u
       'const opaqueThenable = { then(callback) { callback(); } };',
       'opaqueThenable.then(onKnownCallback);',
       'function onKnownCallback() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   const census = result.uncertaintySummary.unresolvedExternalCallbackSites;
   const group = census.groups.find(item =>
