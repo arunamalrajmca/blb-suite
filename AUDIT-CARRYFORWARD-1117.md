@@ -236,3 +236,29 @@ The static-Promise mutation analyzer changes remain in place. The corrected regr
 - The audit expectation is intentionally conservative: retain the outer Worker constructor and generated-source classifications, record the message-supplied sinkUrl payload, and do not create a local execution edge for the nested Worker whose code exists only inside generated source.
 - This complements the real browser forwarding regression without treating successful runtime delivery as static proof of the generated nested target. The target remains opaque unless source text and message provenance can be joined soundly.
 - The new fixture must be validated with the latest-head unified suite before its result is considered established.
+
+
+## Current-head validation and refreshed callback-owner census — 2026-12-02
+
+PR #1117 head `d4ae06145b4d4bfbb657c4e705e7d487510fc60c` completed HARD-GATE run 8988 successfully. The Repository AST audits job completed successfully; the scope selector and input-fingerprinting checks passed, and all selected AST audit sections passed or were restored from matching input checkpoints. The full-browser concurrency equivalence, References & Double-click, and latest-main ancestry workflows also passed. Focused regressions and package validation were selector-skipped; they are not counted as passes.
+
+The completed Repository AST audits log contains a fresh callback-owner census for this exact head:
+
+- 124 callback-argument observations, 121 exact source-location groups, 29 unique source expressions, and 3 additional callback observations at already represented locations.
+- Ownership remains 118 `unresolved-opaque-thenable-callback-owner`, 4 `unresolved-callback-owner`, and 2 `unresolved-spread-callback-owner`.
+- The four externally supplied `queue.then(operation, operation)` observations remain at `tests/browser/scripttagger-global-injection.spec.js:289` and `:354`; retain uncertainty because the callback parameter crosses the VM enqueue boundary and the complete caller set is not closed.
+- The two spread observations remain at `tests/browser/service-worker-lifecycle.spec.js:3368` (`gate.then(...args)`) and `:3371` (`gate.catch(...args)`); native Promise backing of the wrapper does not prove the identities or validity of spread callback arguments.
+- The two callback slots at `tests/browser/extension-lifecycle.spec.js:1709` remain two observations at one exact source location. The grouped report retains their distinct callback-expression names and one local target location.
+- The analyzer now records locally resolvable callback targets independently from opaque receiver ownership. A known target does not resolve a thenable receiver or create a resolved callback edge.
+
+The grouped census is present in the workflow log and includes exact file, line, column, source offset, registration expression/API, callback target, and ownership classification. The counts above are fresh for `d4ae061`; do not carry them forward as the next head's census without another completed run.
+
+### Next connected audit pass
+
+Continue the same audit-only scope with:
+1. Reconcile the 118 opaque-thenable observations by exact receiver construction and mutation/escape path, prioritizing groups where the local callback target is now known. Promote only when native Promise receiver provenance is closed at the registration site; keep custom thenables, unbounded aliases, and cross-realm/VM values unresolved.
+2. Continue Promise-Map identity through object/symbol/primitive keys, immutable Map aliases, guarded get results, and mutation through aliases or reflective/native intrinsic paths. Add a regression only for a demonstrated analyzer gap; retain uncertainty when alias use escapes or an intrinsic can be replaced.
+3. Continue cross-script initializer publication and caller identity through global-root aliases, IIFE parameter transfer, manifest ordering, publication replacement, and nested helper escape. Require one complete caller family and stable publication; do not infer closure from a single observed call.
+4. Keep nested generated Worker/message-payload targets unresolved unless source text and message provenance can be joined without guessing.
+
+No production behavior, version, release, or merge change is included. PR #1117 remains draft and unmerged.
