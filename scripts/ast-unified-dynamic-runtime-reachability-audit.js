@@ -2287,7 +2287,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const knownPublication = parent?.type === 'AssignmentExpression' && parent.left === node &&
           initializerPublications.some(publication => publication.file === callerFile &&
             publication.moduleName === moduleName && publication.assignment === parent);
-        if (knownPublication) return;
+        const immutableModuleAlias = parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && callerParents?.get(parent)?.kind === 'const';
+        if (knownPublication || immutableModuleAlias) return;
         const initializeMember = parent;
         const call = initializeMember?.type === 'MemberExpression' &&
           !initializeMember.computed && initializeMember.property?.name === 'initialize'
@@ -2299,7 +2301,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const parent = callerParents?.get(node);
         const direct = parent?.type === 'CallExpression' && parent.callee === node &&
           parent.arguments.length === 1 && parent.arguments[0]?.type === 'ObjectExpression';
-        if (!direct) initializerUnknownCallers.add(moduleName);
+        const immutableInitializerAlias = parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && callerParents?.get(parent)?.kind === 'const';
+        if (!direct && !immutableInitializerAlias) initializerUnknownCallers.add(moduleName);
       } else if (parts.length > 2) {
         initializerUnknownCallers.add(moduleName);
       }
