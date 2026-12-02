@@ -7193,7 +7193,7 @@ test('matches negative numeric Map keys and SameValueZero signed-zero identity',
   for (const lines of positiveCases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onPresent() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onPresent() {}'].join('\n')
     });
     assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
       site.callback === 'onPresent' && site.certainty.startsWith('resolved-')),
@@ -7208,7 +7208,7 @@ test('matches negative numeric Map keys and SameValueZero signed-zero identity',
       'const key = 7;',
       'if (locks.has(-key)) { locks.get(-7).catch(onPresent); }',
       'function onPresent() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(unsupportedArithmetic.dynamicSites.some(site =>
     site.callback === 'onPresent' && site.certainty.startsWith('resolved-')), false,
