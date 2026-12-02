@@ -7572,3 +7572,30 @@ test('traces cross-script initializer Promise identity through nested initialize
   JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('does not disable Promise Map inference for immutable non-mutating Map intrinsic aliases', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'const mapPrototype = Map.prototype;',
+      'const get = mapPrototype.get;',
+      'const has = Map.prototype.has;',
+      'const key = "stable";',
+      'locks.set(key, Promise.resolve());',
+      'function read() {',
+      '  if (locks.has(key)) locks.get(key).catch(onSettled);',
+      '}',
+      'function onSettled() {}'
+    ].join('\\n')
+  });
+  const settled = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' && item.callback === 'onSettled');
+  assert.equal(settled.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(settled[0].certainty.startsWith('resolved-'), JSON.stringify(settled[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
