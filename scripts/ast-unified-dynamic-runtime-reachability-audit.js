@@ -3670,6 +3670,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (seen.has(key)) return null;
         seen.add(key);
         let declaration = null, unsafe = false;
+        const targetContainsBinding = target => {
+          if (!target) return false;
+          if (target.type === 'Identifier') return bindings.get(target) === key;
+          if (target.type === 'RestElement') return targetContainsBinding(target.argument);
+          if (target.type === 'AssignmentPattern') return targetContainsBinding(target.left);
+          if (target.type === 'ArrayPattern') return target.elements.some(targetContainsBinding);
+          if (target.type === 'ObjectPattern') return target.properties.some(property =>
+            property.type === 'RestElement' ? targetContainsBinding(property.argument) :
+              targetContainsBinding(property.value));
+          return false;
+        };
         visit(ast, node => {
           if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
               bindings.get(node.id) === key) {
@@ -3677,10 +3688,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             if (parent?.type !== 'VariableDeclaration' || parent.kind !== 'const' || declaration) unsafe = true;
             else declaration = node;
           }
-          if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier' &&
-              bindings.get(node.left) === key) unsafe = true;
-          if (node.type === 'UpdateExpression' && node.argument?.type === 'Identifier' &&
-              bindings.get(node.argument) === key) unsafe = true;
+          if (node.type === 'AssignmentExpression' && targetContainsBinding(node.left)) unsafe = true;
+          if (node.type === 'UpdateExpression' && targetContainsBinding(node.argument)) unsafe = true;
+          if (['ForInStatement', 'ForOfStatement'].includes(node.type) &&
+              targetContainsBinding(node.left)) unsafe = true;
         });
         if (unsafe) return null;
         if (!declaration) return 'binding:' + key;
