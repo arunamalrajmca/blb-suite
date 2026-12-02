@@ -7502,3 +7502,38 @@ test('keeps Promise Map inference opaque when Map.prototype escapes through immu
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('traces cross-script initializer Promise identity through a closed two-helper forwarding chain', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      'function forwardToModule(value) {',
+      '  globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: value });',
+      '}',
+      'function forwardReady(input) { forwardToModule(input); }',
+      'const ready = chrome.storage.local.get({a:true}).then(value => value);',
+      'forwardReady(ready);'
+    ].join('\\n')
+  });
+  const ready = result.dynamicSites.filter(item =>
+    item.file === 'extension/initializer.js' && item.callback === 'onReady');
+  assert.equal(ready.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(ready[0].certainty.startsWith('resolved-'), JSON.stringify(ready[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'extension/initializer.js' &&
+    item.line === 3 && item.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
