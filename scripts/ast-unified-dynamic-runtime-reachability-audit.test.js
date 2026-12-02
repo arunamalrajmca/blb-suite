@@ -7588,7 +7588,7 @@ test('does not disable Promise Map inference for immutable non-mutating Map intr
       '  if (locks.has(key)) locks.get(key).catch(onSettled);',
       '}',
       'function onSettled() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   const settled = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' && item.callback === 'onSettled');
