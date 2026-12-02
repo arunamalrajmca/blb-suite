@@ -7166,7 +7166,7 @@ test('invalidates native Promise identity when static factories are replaced dir
     'scripts/main.js': [
       'Promise.resolve().then(onReady);',
       'function onReady() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.ok(baseline.dynamicSites.some(site =>
     site.file === 'scripts/main.js' && site.callback === 'onReady' &&
@@ -7198,7 +7198,7 @@ test('invalidates native Promise identity when static factories are replaced dir
         ...lines,
         'function customResolve() { return opaqueThenable; }',
         'function onReady() {}'
-      ].join('\\n')
+      ].join('\n')
     });
     assert.equal(result.dynamicSites.some(site =>
       site.file === 'scripts/main.js' && site.callback === 'onReady' &&
