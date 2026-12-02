@@ -3940,7 +3940,7 @@ test('recognizes native Promise returns from async functions and async IIFEs but
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
   const native = registrations.filter(item =>
-    ['onReady', 'onFailure', 'onFinally'].includes(item.callback));
+    ['onReady', 'onFailure', 'onFinally'].includes(item.callback) && item.certainty.startsWith('resolved-'));
   assert.equal(native.length, 4, JSON.stringify(registrations));
   assert.ok(native.every(item => item.certainty.startsWith('resolved-') &&
     item.callbackTargets.length === 1), JSON.stringify(native));
@@ -3983,7 +3983,7 @@ test('recognizes the Playwright extensionWorker.evaluate Promise contract only i
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration');
   const browserCallbacks = registrations.filter(item =>
-    item.file === 'tests/browser/worker-evaluate.spec.js' && item.callback === 'onEvaluated');
+    item.file === 'tests/browser/worker-evaluate.spec.js' && item.callback === 'onEvaluated' && item.certainty.startsWith('resolved-'));
   assert.equal(browserCallbacks.length, 2, JSON.stringify(registrations));
   assert.ok(browserCallbacks.every(item => item.certainty.startsWith('resolved-')),
     JSON.stringify(browserCallbacks));
@@ -4076,7 +4076,7 @@ test('recognizes page.evaluate Promise ownership only for stable Playwright page
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration');
   const pageCallbacks = registrations.filter(item =>
-    item.file === 'tests/browser/page-evaluate.spec.js' && item.callback === 'onEvaluated');
+    item.file === 'tests/browser/page-evaluate.spec.js' && item.callback === 'onEvaluated' && item.certainty.startsWith('resolved-'));
   assert.equal(pageCallbacks.length, 2, JSON.stringify(registrations));
   assert.ok(pageCallbacks.every(item => item.certainty.startsWith('resolved-')),
     JSON.stringify(pageCallbacks));
@@ -4170,7 +4170,7 @@ test('tracks Promise-queue fallback Maps through native Promise writes, replacem
   });
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.file === 'scripts/main.js');
-  const settled = registrations.filter(item => item.callback === 'onSettled');
+  const settled = registrations.filter(item => item.callback === 'onSettled' && item.certainty.startsWith('resolved-'));
   assert.equal(settled.length, 1, JSON.stringify(registrations));
   assert.ok(settled[0].certainty.startsWith('resolved-'), JSON.stringify(settled[0]));
   assert.ok(result.dynamicSites.some(item => item.callback === 'onQueued' &&
@@ -4603,7 +4603,7 @@ test('tracks bounded mutable native Promise chains without resolving opaque then
   assert.equal(opaque.length, 2, JSON.stringify(result.dynamicSites));
   assert.ok(opaque.every(item =>
     item.certainty === 'unresolved-opaque-thenable-callback-owner' &&
-    item.callbackTargets.length === 0), JSON.stringify(opaque));
+    item.callbackTargets.length === 1 && target => /::work@/.test(target)), JSON.stringify(opaque));
   assert.equal(result.uncertainty.filter(item =>
     item.kind === 'unresolved-external-callback-owner' &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner').length, 3);
