@@ -1709,6 +1709,25 @@ function analyze(root = path.resolve(__dirname, '..')) {
     }
     let mutated = mapPrototypeMethodAliases.size > 0;
     visit(ast, node => {
+      if (node.type !== 'Identifier' || !mapPrototypeAliases.has(bindings.get(node))) return;
+      const parent = parents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.id === node &&
+          parents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && mapPrototypeAliases.has(bindings.get(parent.id)) &&
+          parents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'MemberExpression' && parent.object === node) {
+        const property = parent.computed
+          ? staticValue(parent.property, constants, 0, bindings)
+          : parent.property?.name;
+        if (['set', 'delete', 'clear'].includes(property)) mutated = true;
+        else if (['get', 'has', 'entries', 'keys', 'values', 'forEach'].includes(property)) return;
+        else mutated = true;
+        return;
+      }
+      mutated = true;
+    });
+    visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
         node.type === 'UpdateExpression' ? node.argument :
         node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
@@ -1742,9 +1761,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
           staticMemberPath(node, constants, bindings) === 'Map.prototype') {
         const parent = parents?.get(node);
         if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
-            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
             parent?.type === 'ReturnStatement' ||
-            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+            (parent?.type === 'Property' && parent.value === node) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node &&
+              !mapPrototypeAliases.has(bindings.get(parent.id)))) mutated = true;
       }
     });
     return mutated;
