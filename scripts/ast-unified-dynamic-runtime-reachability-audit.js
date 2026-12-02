@@ -1642,26 +1642,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Promise-Map inference for this file rather than guessing at callsites.
     const mapPrototypeAliases = new Set();
     const mapPrototypeMethodAliases = new Set();
-    let aliasesChanged = true;
-    while (aliasesChanged) {
-      aliasesChanged = false;
-      visit(ast, node => {
-        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
-            node.init?.type !== 'Identifier') return;
-        const declaration = parents?.get(node);
-        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
-        const targetKey = bindings.get(node.id), sourceKey = bindings.get(node.init);
-        if (!targetKey || !sourceKey) return;
-        if (mapPrototypeAliases.has(sourceKey) && !mapPrototypeAliases.has(targetKey)) {
-          mapPrototypeAliases.add(targetKey);
-          aliasesChanged = true;
-        }
-        if (mapPrototypeMethodAliases.has(sourceKey) && !mapPrototypeMethodAliases.has(targetKey)) {
-          mapPrototypeMethodAliases.add(targetKey);
-          aliasesChanged = true;
-        }
-      });
-    }
     visit(ast, node => {
       if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
       const declaration = parents?.get(node);
@@ -1671,11 +1651,35 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const initPath = staticMemberPath(node.init, constants, bindings);
       if (initPath === 'Map.prototype') mapPrototypeAliases.add(targetKey);
       if (initPath?.startsWith('Map.prototype.')) mapPrototypeMethodAliases.add(targetKey);
-      if (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
-          mapPrototypeAliases.has(bindings.get(node.init.object))) {
-        mapPrototypeMethodAliases.add(targetKey);
-      }
     });
+    let aliasesChanged = true;
+    while (aliasesChanged) {
+      aliasesChanged = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
+        const declaration = parents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = bindings.get(node.id);
+        if (!targetKey) return;
+        if (node.init?.type === 'Identifier') {
+          const sourceKey = bindings.get(node.init);
+          if (mapPrototypeAliases.has(sourceKey) && !mapPrototypeAliases.has(targetKey)) {
+            mapPrototypeAliases.add(targetKey);
+            aliasesChanged = true;
+          }
+          if (mapPrototypeMethodAliases.has(sourceKey) && !mapPrototypeMethodAliases.has(targetKey)) {
+            mapPrototypeMethodAliases.add(targetKey);
+            aliasesChanged = true;
+          }
+        }
+        if (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
+            mapPrototypeAliases.has(bindings.get(node.init.object)) &&
+            !mapPrototypeMethodAliases.has(targetKey)) {
+          mapPrototypeMethodAliases.add(targetKey);
+          aliasesChanged = true;
+        }
+      });
+    }
     let mutated = mapPrototypeMethodAliases.size > 0;
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
