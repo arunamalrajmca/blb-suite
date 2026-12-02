@@ -1699,10 +1699,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
     ]);
     const isGlobalPromise = expression =>
       expression?.type === 'Identifier' && expression.name === 'Promise' && !bindings.get(expression);
+    const isGlobalPromiseObjectPath = value => value === 'Promise' ||
+      [...globalRoots].some(root => value === root + '.Promise');
     const isPromisePrototypePath = value => value === 'Promise.prototype' ||
       value?.startsWith('Promise.prototype.') ||
       [...globalRoots].some(root => value === root + '.Promise.prototype' ||
         value?.startsWith(root + '.Promise.prototype.'));
+    const promiseStaticMethods = new Set(['resolve', 'reject', 'all', 'allSettled', 'race', 'any']);
+    const isPromiseStaticMethodPath = value =>
+      [...promiseStaticMethods].some(method => value === 'Promise.' + method ||
+        value?.startsWith('Promise.' + method + '.') ||
+        [...globalRoots].some(root => value === root + '.Promise.' + method ||
+          value?.startsWith(root + '.Promise.' + method + '.')));
     let mutated = false;
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
@@ -1712,12 +1720,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (isGlobalPromise(target)) mutated = true;
         const targetPath = staticMemberPath(target, constants, bindings);
         if (isPromisePrototypePath(targetPath) ||
-            [...globalRoots].some(root => targetPath === root + '.Promise')) mutated = true;
+            isPromiseStaticMethodPath(targetPath) ||
+            isGlobalPromiseObjectPath(targetPath)) mutated = true;
       }
       if (node.type === 'CallExpression') {
         const calleePath = staticMemberPath(node.callee, constants, bindings);
         const first = node.arguments[0], firstPath = staticMemberPath(first, constants, bindings);
-        if (reflectiveWriters.has(calleePath) && isPromisePrototypePath(firstPath)) mutated = true;
+        // Reflection against the Promise constructor itself can replace static
+        // factories (resolve/reject/all/etc.), while prototype writes can
+        // replace chaining methods. Treat either target as an intrinsic
+        // mutation; do not rely on the reflective property name being literal.
+        if (reflectiveWriters.has(calleePath) &&
+            (isPromisePrototypePath(firstPath) || isGlobalPromiseObjectPath(firstPath))) mutated = true;
         if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
             globalRoots.has(first?.name) && first?.type === 'Identifier' && !bindings.get(first) &&
             node.arguments[1]?.type === 'Literal' && node.arguments[1].value === 'Promise') mutated = true;
