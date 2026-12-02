@@ -328,3 +328,11 @@ Exact validated head: `61415616eaf6bb7b8af59864cbee1b93c55e39b5`.
 - Follow-up hardening also tracks immutable aliases of `NativeMap.prototype` and prototype-method aliases derived through those chains. Mutating methods reached indirectly through `const prototype = NativeMap.prototype; const clear = prototype.clear;` now invalidate the Map proof, rather than being mistaken for ordinary constructor alias use.
 
 - Added a second invalidation boundary for constructor-derived prototype objects passed to reflective writers (for example `Object.defineProperty(prototype, "clear", ...)`), plus a positive control proving read-only `get`/`has` aliases do not disable a safe Map proof. The direct and indirect mutator paths are now paired with positive/negative fixtures.
+
+
+## Cross-script initializer module-alias caller identity — current continuation
+
+- Added bounded caller census for immutable aliases of published module objects and their `initialize` functions, including alias chains. Direct calls through these aliases now contribute to the same callsite inventory as direct `globalThis.Module.initialize(...)` calls.
+- Escaping, non-call, or malformed alias uses conservatively mark the initializer as having unknown callers. This prevents one known native-Promise call from being treated as the unique caller when a second opaque invocation is hidden behind a module/function alias.
+- Added paired regressions: a unique native-Promise caller through module-object and initializer-function aliases should resolve; a second aliased call supplying an opaque thenable must keep attribution unresolved.
+- Validation remains pending on the newest head. No current-head test or AST audit pass is claimed.
