@@ -7425,3 +7425,40 @@ test('does not resolve guarded Promise Map values after deletion through an immu
   JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('does not resolve guarded Promise Map reads after intrinsic mutation through call or Reflect.apply', () => {
+  const cases = [
+    [
+      'const locks = new Map();',
+      'const key = "stable";',
+      'locks.set(key, Promise.resolve());',
+      'if (locks.has(key)) {',
+      '  Map.prototype.clear.call(locks);',
+      '  locks.get(key).catch(onSettled);',
+      '}'
+    ],
+    [
+      'const locks = new Map();',
+      'const key = "stable";',
+      'locks.set(key, Promise.resolve());',
+      'if (locks.has(key)) {',
+      '  Reflect.apply(Map.prototype.delete, locks, [key]);',
+      '  locks.get(key).catch(onSettled);',
+      '}'
+    ]
+  ];
+  for (const lines of cases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+    });
+    assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+      site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites }));
+    assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ lines, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
