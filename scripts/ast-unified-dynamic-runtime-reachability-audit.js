@@ -1636,7 +1636,47 @@ function analyze(root = path.resolve(__dirname, '..')) {
       value?.startsWith('Map.prototype.') ||
       ['globalThis', 'window', 'self'].some(root =>
         value === root + '.Map.prototype' || value?.startsWith(root + '.Map.prototype.'));
-    let mutated = false;
+    // Immutable aliases of Map.prototype still expose mutating native
+    // methods. Resolve only const identifier aliases within this file; if a
+    // prototype or one of its methods escapes through such an alias, disable
+    // Promise-Map inference for this file rather than guessing at callsites.
+    const mapPrototypeAliases = new Set();
+    const mapPrototypeMethodAliases = new Set();
+    let aliasesChanged = true;
+    while (aliasesChanged) {
+      aliasesChanged = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'Identifier') return;
+        const declaration = parents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = bindings.get(node.id), sourceKey = bindings.get(node.init);
+        if (!targetKey || !sourceKey) return;
+        if (mapPrototypeAliases.has(sourceKey) && !mapPrototypeAliases.has(targetKey)) {
+          mapPrototypeAliases.add(targetKey);
+          aliasesChanged = true;
+        }
+        if (mapPrototypeMethodAliases.has(sourceKey) && !mapPrototypeMethodAliases.has(targetKey)) {
+          mapPrototypeMethodAliases.add(targetKey);
+          aliasesChanged = true;
+        }
+      });
+    }
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
+      const declaration = parents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+      const targetKey = bindings.get(node.id);
+      if (!targetKey) return;
+      const initPath = staticMemberPath(node.init, constants, bindings);
+      if (initPath === 'Map.prototype') mapPrototypeAliases.add(targetKey);
+      if (initPath?.startsWith('Map.prototype.')) mapPrototypeMethodAliases.add(targetKey);
+      if (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
+          mapPrototypeAliases.has(bindings.get(node.init.object))) {
+        mapPrototypeMethodAliases.add(targetKey);
+      }
+    });
+    let mutated = mapPrototypeMethodAliases.size > 0;
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
         node.type === 'UpdateExpression' ? node.argument :
