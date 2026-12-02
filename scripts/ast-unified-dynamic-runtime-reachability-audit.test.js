@@ -6108,7 +6108,7 @@ test('records known callback targets while preserving opaque thenable receiver u
   assert.equal(group.ownership, 'unresolved-opaque-thenable-callback-owner');
   assert.equal(group.callback, 'onKnownCallback');
   assert.equal(group.callbackTargets.length, 1);
-  assert.match(group.callbackTargets[0], /scripts\\/main\\.js::/);
+  assert.ok(group.callbackTargets[0].includes('scripts/main.js::'), group.callbackTargets[0]);
   assert.ok(result.uncertainty.some(item =>
     item.file === 'scripts/main.js' && item.line === 2 &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner'),
