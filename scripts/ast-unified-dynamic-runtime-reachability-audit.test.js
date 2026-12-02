@@ -7157,3 +7157,57 @@ test('traces cross-script initializer Promise identity through a uniquely called
   JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+
+test('invalidates native Promise identity when static factories are replaced directly or reflectively', () => {
+  const baseline = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'Promise.resolve().then(onReady);',
+      'function onReady() {}'
+    ].join('\\n')
+  });
+  assert.ok(baseline.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.callback === 'onReady' &&
+    site.certainty.startsWith('resolved-')), JSON.stringify(baseline.dynamicSites));
+  assert.equal(baseline.parseErrors.length, 0, JSON.stringify(baseline.parseErrors));
+
+  const mutationCases = [
+    [
+      'Promise.resolve = customResolve;',
+      'Promise.resolve().then(onReady);'
+    ],
+    [
+      "Object.defineProperty(Promise, 'resolve', { value: customResolve });",
+      'Promise.resolve().then(onReady);'
+    ],
+    [
+      "Reflect.set(Promise, 'resolve', customResolve);",
+      'Promise.resolve().then(onReady);'
+    ],
+    [
+      'Object.assign(Promise, { resolve: customResolve });',
+      'Promise.resolve().then(onReady);'
+    ]
+  ];
+  for (const lines of mutationCases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [
+        ...lines,
+        'function customResolve() { return opaqueThenable; }',
+        'function onReady() {}'
+      ].join('\\n')
+    });
+    assert.equal(result.dynamicSites.some(site =>
+      site.file === 'scripts/main.js' && site.callback === 'onReady' &&
+      site.certainty.startsWith('resolved-')), false,
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites }));
+    assert.ok(result.uncertainty.some(site =>
+      site.file === 'scripts/main.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ lines, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
