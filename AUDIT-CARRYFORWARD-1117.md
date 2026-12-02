@@ -336,3 +336,5 @@ Exact validated head: `61415616eaf6bb7b8af59864cbee1b93c55e39b5`.
 - Escaping, non-call, or malformed alias uses conservatively mark the initializer as having unknown callers. This prevents one known native-Promise call from being treated as the unique caller when a second opaque invocation is hidden behind a module/function alias.
 - Added paired regressions: a unique native-Promise caller through module-object and initializer-function aliases should resolve; a second aliased call supplying an opaque thenable must keep attribution unresolved.
 - Validation remains pending on the newest head. No current-head test or AST audit pass is claimed.
+
+- Adjusted the direct global-publication scan so a `const` alias declaration itself is not mistaken for an unknown caller; the alias-use census then decides whether that immutable alias is used only for a bounded initializer call or escapes. Mutable aliases remain unknown, and a second call through a const module/function alias is counted as a second caller.
