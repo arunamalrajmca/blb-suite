@@ -7267,3 +7267,107 @@ test('invalidates native Promise identity when static factories are replaced dir
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('traces the production BLB page-selection initializer settings Promise across classic scripts', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'blb-page-selection-button.js', 'content.js'
+    ] }] }),
+    'extension/blb-page-selection-button.js': [
+      '(function(global) {',
+      '  function initialize({ BLBShared, KJV_CORPUS_WORD_INDEX, isNumberedBookSuffixCandidate, getNumberedBookSuffixSearchText, resolveBibleReference, resolveBibleBook, resolveBibleReferenceText, normalizeSelectionText, normalizeDoubleClickToken, getContextualBibleReference, safeRuntimeSendMessage, isSensitiveSiteHostname, isSensitiveSiteUrl, refreshDoubleClickBlb, suiteSettingsReadyPromise, isSuiteEnabledNow, makeBlbMultiVerseButtonDraggable, getPageSelectionSiteKey }) {',
+      '    suiteSettingsReadyPromise.then(() => refreshBlbPageSelectionButton()).catch(() => {});',
+      '    function refreshBlbPageSelectionButton() {}',
+      '  }',
+      '  global.BLBPageSelectionButtonModule = { initialize };',
+      '})(globalThis);'
+    ].join('\\n'),
+    'extension/content.js': [
+      'let suiteEnabled = false;',
+      'let suiteSettingsReady = false;',
+      'const initialSuiteSettingsGeneration = 0;',
+      'const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, doubleClickBlbSites:{}}).then(data => {',
+      '  if (initialSuiteSettingsGeneration === 0) suiteEnabled = data.masterEnabled !== false;',
+      '  suiteSettingsReady = true;',
+      '  return suiteEnabled;',
+      '}).catch(() => {',
+      '  if (initialSuiteSettingsGeneration === 0) suiteEnabled = false;',
+      '  suiteSettingsReady = true;',
+      '  return suiteEnabled;',
+      '});',
+      'const blbPageSelectionButton = globalThis.BLBPageSelectionButtonModule.initialize({',
+      '  BLBShared: BLBShared, BOOKS: BOOKS, KJV_CORPUS_WORD_INDEX: KJV_CORPUS_WORD_INDEX,',
+      '  isNumberedBookSuffixCandidate: isNumberedBookSuffixCandidateToken,',
+      '  getNumberedBookSuffixSearchText: getSelectedNumberedBookSuffixSearchText,',
+      '  resolveBibleReference: resolveBibleReference, resolveBibleBook: resolveBibleBook,',
+      '  resolveBibleReferenceText: resolveBibleReferenceText, normalizeSelectionText: normalizeSelectionText,',
+      '  normalizeDoubleClickToken: normalizeDoubleClickToken, getContextualBibleReference: getContextualBibleReference,',
+      '  safeRuntimeSendMessage: safeRuntimeSendMessage, isSensitiveSiteHostname: isSensitiveSiteHostname,',
+      '  isSensitiveSiteUrl: isSensitiveSiteUrl, refreshDoubleClickBlb: refreshDoubleClickBlb,',
+      '  suiteSettingsReadyPromise: suiteSettingsReadyPromise,',
+      '  isSuiteEnabledNow: () => suiteEnabled,',
+      '  makeBlbMultiVerseButtonDraggable: makeBlbMultiVerseButtonDraggable,',
+      '  getPageSelectionSiteKey: getPageSelectionSiteKey',
+      '});'
+    ].join('\\n')
+  });
+  const registrations = result.dynamicSites.filter(site =>
+    site.file === 'extension/blb-page-selection-button.js' && site.callback === '[inline callback]');
+  assert.ok(registrations.some(site => site.certainty.startsWith('resolved-')),
+    JSON.stringify({ dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+  assert.equal(result.uncertainty.some(site =>
+    site.file === 'extension/blb-page-selection-button.js' && site.line === 3 &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps Promise Map values opaque when a Map alias replaces a guarded key with a custom thenable', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'const lockAlias = locks;',
+      'const key = { id: "stable" };',
+      'lockAlias.set(key, Promise.resolve());',
+      'lockAlias.set(key, { then(resolve) { resolve(); } });',
+      'if (locks.has(key)) { locks.get(key).catch(onSettled); }',
+      'function onSettled() {}'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+    site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
+  JSON.stringify(result.dynamicSites));
+  assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('does not resolve guarded Promise Map values after deletion through an immutable Map alias', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'const lockAlias = locks;',
+      'const key = Symbol.for("stable");',
+      'lockAlias.set(key, Promise.resolve());',
+      'if (locks.has(key)) {',
+      '  lockAlias.delete(key);',
+      '  locks.get(key).catch(onSettled);',
+      '}',
+      'function onSettled() {}'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+    site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
+  JSON.stringify(result.dynamicSites));
+  assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
