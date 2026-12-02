@@ -6778,6 +6778,40 @@ test('traces cross-script initializer identity through immutable global-root and
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('traces cross-script initializer identity through an IIFE global-root parameter alias chain', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'initializer.js', 'content.js'
+    ] }] }),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '  global.FeatureModule = { initialize };',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      '((host) => {',
+      '  const root = host;',
+      '  const moduleAlias = root.FeatureModule;',
+      '  const initializeAlias = moduleAlias["initialize"];',
+      '  const ready = Promise.resolve();',
+      '  initializeAlias({ suiteSettingsReadyPromise: ready });',
+      '})(globalThis);'
+    ].join('\\n')
+  });
+  const ready = result.dynamicSites.filter(item =>
+    item.file === 'extension/initializer.js' && item.callback === 'onReady');
+  assert.equal(ready.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(ready[0].certainty.startsWith('resolved-'), JSON.stringify(ready[0]));
+  assert.equal(result.uncertainty.some(item =>
+    item.file === 'extension/initializer.js' &&
+    item.kind === 'unresolved-opaque-thenable-callback-owner'), false, JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('keeps cross-script initializer identity uncertain after publication replacement or competing publisher', () => {
   const baseInitializer = [
     '(function(global) {',
