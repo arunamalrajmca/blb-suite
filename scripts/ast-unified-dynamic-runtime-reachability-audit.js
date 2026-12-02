@@ -1964,6 +1964,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const initializerCallSites = new Map();
   const initializerUnknownCallers = new Set();
   const unknownGlobalInitializerAccessFiles = new Set();
+  const unknownGlobalInitializerAccessSites = [];
+  const recordUnknownGlobalInitializerAccess = (file, node, reason) => {
+    unknownGlobalInitializerAccessFiles.add(rel(root, file));
+    unknownGlobalInitializerAccessSites.push({ file: rel(root, file), line: node?.loc?.start?.line || null, column: node?.loc?.start?.column ?? null, reason });
+  };
   const initializerGlobalRoots = new Set(['globalThis', 'window', 'self']);
   for (const [callerFile, callerAst] of asts) {
     if (!contentScriptOrder.has(callerFile)) continue;
@@ -1997,7 +2002,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const targetKey = callerBindings.get(node.id);
           const sourceRoot = resolveGlobalRoot(node.init);
           if (sourceRoot && targetKey) {
-            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccessFiles.add(rel(root, callerFile));
+            if (reassignedRootAliases.has(targetKey)) recordUnknownGlobalInitializerAccess(callerFile, node, 'reassigned-global-root-alias');
             else if (!globalRootAliases.has(targetKey)) {
               globalRootAliases.set(targetKey, sourceRoot);
               changed = true;
@@ -2011,7 +2016,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             if (parameter?.type !== 'Identifier' || argument?.type !== 'Identifier') continue;
             const targetKey = callerBindings.get(parameter), sourceRoot = resolveGlobalRoot(argument);
             if (!targetKey || !sourceRoot) continue;
-            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccessFiles.add(rel(root, callerFile));
+            if (reassignedRootAliases.has(targetKey)) recordUnknownGlobalInitializerAccess(callerFile, node, 'global-object-escape-or-indirect-access');
             else if (!globalRootAliases.has(targetKey)) {
               globalRootAliases.set(targetKey, sourceRoot);
               changed = true;
@@ -5470,7 +5475,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     filesAnalyzed: asts.size, parseErrors: errors, roots: [...roots].map(file => rel(root, file)).sort(),
     edges, dynamicSites: sites, uncertainty, uncertaintySummary, functionArraySummaries, reachable: [...reachable].map(file => rel(root, file)).sort(),
     unresolvedByRoot, uncertainFiles, unreachableInventory, definiteUnreachable,
-    initializerProvenanceDiagnostics: { unknownGlobalInitializerAccessFiles: [...unknownGlobalInitializerAccessFiles].sort() }
+    initializerProvenanceDiagnostics: { unknownGlobalInitializerAccessFiles: [...unknownGlobalInitializerAccessFiles].sort(), unknownGlobalInitializerAccessSites }
   };
 }
 function run(root) {
