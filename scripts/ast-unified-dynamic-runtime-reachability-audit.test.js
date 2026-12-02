@@ -7491,7 +7491,7 @@ test('keeps Promise Map inference opaque when Map.prototype escapes through immu
   for (const lines of cases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
     });
     assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
       site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
