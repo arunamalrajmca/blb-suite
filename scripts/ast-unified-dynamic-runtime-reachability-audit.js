@@ -2044,6 +2044,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
           (parent.params || []).includes(node)) return;
       if (parent?.type === 'CallExpression' && parent.arguments.includes(node) &&
           ['FunctionExpression', 'ArrowFunctionExpression'].includes(parent.callee?.type)) return;
+      // MouseEvent's standard view option is a bounded Window reference,
+      // not an escape that can conceal another initializer-module lookup.
+      const viewProperty = parent?.type === 'Property' && parent.value === node &&
+        !parent.computed && (parent.key?.name ?? parent.key?.value) === 'view';
+      const optionsObject = viewProperty ? callerParents?.get(parent) : null;
+      const construction = optionsObject?.type === 'ObjectExpression'
+        ? callerParents?.get(optionsObject) : null;
+      const mouseEventConstruction = construction?.type === 'NewExpression' &&
+        construction.arguments.includes(optionsObject) &&
+        construction.callee?.type === 'Identifier' && construction.callee.name === 'MouseEvent' &&
+        !callerBindings.get(construction.callee);
+      if (viewProperty && mouseEventConstruction) return;
       recordUnknownGlobalInitializerAccess(callerFile, node, 'global-root-reference-not-bounded');
     });
     // Any published module-object or initialize-function escape can hide an
