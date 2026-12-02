@@ -7605,3 +7605,54 @@ test('does not disable Promise Map inference for immutable non-mutating Map intr
   JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('resolves a synchronous wrapper returning a guarded native Promise cache', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'let cached = null;',
+      'function ensureReady() {',
+      '  if (!cached) {',
+      '    cached = suiteSettingsReadyPromise.then(() => {}).catch(() => {}).then(() => {});',
+      '  }',
+      '  return cached;',
+      '}',
+      'ensureReady().then(onReady);',
+      'function onReady() {}'
+    ].join('\\n')
+  });
+  const ready = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' && item.callback === 'onReady');
+  assert.equal(ready.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(ready[0].certainty.startsWith('resolved-'), JSON.stringify(ready[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('keeps synchronous wrappers opaque when a guarded Promise cache receives an unknown value', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'let cached = null;',
+      'function ensureReady() {',
+      '  if (!cached) { cached = getUnknownValue(); }',
+      '  return cached;',
+      '}',
+      'ensureReady().then(onReady);',
+      'function getUnknownValue() { return { then(resolve) { resolve(); } }; }',
+      'function onReady() {}'
+    ].join('\\n')
+  });
+  const ready = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' && item.callback === 'onReady');
+  assert.equal(ready.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(ready[0].certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(ready[0]));
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
