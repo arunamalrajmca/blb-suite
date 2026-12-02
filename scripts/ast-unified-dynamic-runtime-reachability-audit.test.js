@@ -7279,12 +7279,12 @@ test('keeps cross-script initializer Promise attribution when Window is used onl
       '  function refresh() {}',
       '  global.BLBPageSelectionButtonModule = { initialize };',
       '})(globalThis);'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const ready = chrome.storage.local.get({}).then(() => true);',
       'globalThis.BLBPageSelectionButtonModule.initialize({ ready });',
       'new MouseEvent("mousedown", { bubbles: true, view: window });'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.ok(result.dynamicSites.some(site =>
     site.file === 'extension/module.js' && site.callback === '[inline callback]' &&
@@ -7305,13 +7305,13 @@ test('keeps cross-script initializer attribution blocked by an actual opaque Win
       '  function refresh() {}',
       '  global.BLBPageSelectionButtonModule = { initialize };',
       '})(globalThis);'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const ready = chrome.storage.local.get({}).then(() => true);',
       'globalThis.BLBPageSelectionButtonModule.initialize({ ready });',
       'opaqueConsumer(window);',
       'new MouseEvent("mousedown", { bubbles: true, view: window });'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site =>
     site.file === 'extension/module.js' && site.callback === '[inline callback]' &&
@@ -7350,6 +7350,7 @@ test('traces the production BLB page-selection initializer settings Promise acro
       '  suiteSettingsReady = true;',
       '  return suiteEnabled;',
       '});',
+      'new MouseEvent("mousedown", { bubbles: true, view: window });',
       'const blbPageSelectionButton = globalThis.BLBPageSelectionButtonModule.initialize({',
       '  BLBShared: BLBShared, BOOKS: BOOKS, KJV_CORPUS_WORD_INDEX: KJV_CORPUS_WORD_INDEX,',
       '  isNumberedBookSuffixCandidate: isNumberedBookSuffixCandidateToken,',
