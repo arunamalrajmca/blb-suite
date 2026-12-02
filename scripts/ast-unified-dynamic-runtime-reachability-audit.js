@@ -1655,6 +1655,34 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       });
     }
+    const mapConstructorPrototypeAliases = new Set();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'MemberExpression' || node.init.object?.type !== 'Identifier') return;
+      const declaration = parents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
+          !mapConstructorAliases.has(bindings.get(node.init.object))) return;
+      const property = node.init.computed
+        ? staticValue(node.init.property, constants, 0, bindings) : node.init.property?.name;
+      const targetKey = bindings.get(node.id);
+      if (property === 'prototype' && targetKey) mapConstructorPrototypeAliases.add(targetKey);
+    });
+    let prototypeAliasesChanged = true;
+    while (prototypeAliasesChanged) {
+      prototypeAliasesChanged = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'Identifier') return;
+        const declaration = parents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = bindings.get(node.id), sourceKey = bindings.get(node.init);
+        if (targetKey && mapConstructorPrototypeAliases.has(sourceKey) &&
+            !mapConstructorPrototypeAliases.has(targetKey)) {
+          mapConstructorPrototypeAliases.add(targetKey);
+          prototypeAliasesChanged = true;
+        }
+      });
+    }
     nativeMapConstructorAliasesByFile.set(file, mapConstructorAliases);
     const globalRoots = new Set(['globalThis', 'window', 'self']);
     const reflectiveWriters = new Set([
@@ -1704,7 +1732,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         }
         if (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
-            mapPrototypeAliases.has(bindings.get(node.init.object)) &&
+            (mapPrototypeAliases.has(bindings.get(node.init.object)) ||
+              mapConstructorPrototypeAliases.has(bindings.get(node.init.object))) &&
             ['set', 'delete', 'clear'].includes(node.init.computed
               ? staticValue(node.init.property, constants, 0, bindings)
               : node.init.property?.name) && !mapPrototypeMethodAliases.has(targetKey)) {
@@ -1746,6 +1775,20 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (parent?.type === 'NewExpression' && parent.callee === node) return;
       if (parent?.type === 'MemberExpression' && parent.object === node &&
           (parent.computed ? staticValue(parent.property, constants, 0, bindings) : parent.property?.name) === 'prototype') return;
+      mutated = true;
+    });
+    visit(ast, node => {
+      if (node.type !== 'Identifier' || !mapConstructorPrototypeAliases.has(bindings.get(node))) return;
+      const parent = parents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && mapConstructorPrototypeAliases.has(bindings.get(parent.id)) &&
+          parents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'MemberExpression' && parent.object === node) {
+        const property = parent.computed
+          ? staticValue(parent.property, constants, 0, bindings) : parent.property?.name;
+        if (['get', 'has', 'entries', 'keys', 'values', 'forEach'].includes(property)) return;
+      }
       mutated = true;
     });
     visit(ast, node => {
