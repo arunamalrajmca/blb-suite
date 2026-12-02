@@ -7621,7 +7621,7 @@ test('resolves a synchronous wrapper returning a guarded native Promise cache', 
       '}',
       'ensureReady().then(onReady);',
       'function onReady() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   const ready = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' && item.callback === 'onReady');
@@ -7645,7 +7645,7 @@ test('keeps synchronous wrappers opaque when a guarded Promise cache receives an
       'ensureReady().then(onReady);',
       'function getUnknownValue() { return { then(resolve) { resolve(); } }; }',
       'function onReady() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   const ready = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' && item.callback === 'onReady');
