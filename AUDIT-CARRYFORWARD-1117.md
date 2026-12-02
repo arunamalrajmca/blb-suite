@@ -316,3 +316,11 @@ Exact validated head: `61415616eaf6bb7b8af59864cbee1b93c55e39b5`.
 - Full Browser Concurrency Equivalence, References & Double-click, and latest-main ancestry passed.
 - Focused regressions and package validation were selector-skipped, not passed.
 - PR #1117 remains draft and unmerged. Audit-only scope; no production behavior, version, or release changes.
+
+
+## Native Map constructor alias continuation — current PR head
+
+- Added immutable `const` alias-chain discovery for the intrinsic `Map` constructor, allowing Promise-Map candidate recognition when a local map is created with a proven alias rather than the global `Map` identifier.
+- Alias use is deliberately bounded: direct construction through `new Alias()` and const alias forwarding are accepted; passing/returning the constructor or using mutating/unknown prototype methods invalidates Map inference for that file.
+- Added a positive regression for a two-hop constructor alias and negative regressions for prototype `clear` extraction, constructor escape, and reassignment to an unknown constructor.
+- These changes are analyzer/test-only. The current-head test and repository AST audit results are pending; no pass is claimed until the workflow executes on the resulting head.
