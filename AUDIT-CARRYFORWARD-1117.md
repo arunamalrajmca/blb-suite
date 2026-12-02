@@ -288,4 +288,31 @@ The completed HARD-GATE Repository AST audit job for this exact head emitted a f
 - No new Map inference rule is justified by this review yet. Continue probing reflective mutation, intrinsic aliasing, helper boundaries, and key aliases with paired negative tests before broadening accepted cases.
 - The production-shaped `suiteSettingsReadyPromise` initializer case now passes with no initializer global-object escape blocker sites. The resolved `MouseEvent` `view: window` false positive was narrowly exempted only for an unshadowed `MouseEvent` construction. Continue with other publication/caller identity cases: publication replacement, aliasing of the published module/function, nested IIFE/global-root parameter transfer, conflicting callers, and external escape. Do not infer complete callers from one observed call.
 
-Validation for this exact head: HARD-GATE passed; unified dynamic/runtime suite passed 296/296 with zero parse errors; Full Browser Concurrency Equivalence, References & Double-click, and latest-main ancestry passed. Focused regressions and package validation were selector-skipped, not passed. PR #1117 remains draft and unmerged; audit-only scope, no production behavior, version, or release changes.
+## Current-head continuation — 2026-12-02
+
+Exact validated head: `61415616eaf6bb7b8af59864cbee1b93c55e39b5`.
+
+### Promise-Map intrinsic aliases
+- Track immutable aliases of `Map.prototype`, extracted mutator methods, and immutable aliases of `Reflect.apply`.
+- Treat `Map.prototype.set/delete/clear` aliases and aliased `Reflect.apply(Map.prototype.clear, map, ...)` as possible mutation paths. Keep Promise-Map inference opaque when these paths can mutate the candidate Map.
+- Distinguish non-mutating prototype aliases (`get`, `has`, `entries`, `keys`, `values`, `forEach`) from mutators. Bounded local prototype aliases no longer disable Promise-Map inference merely by existing; escaping aliases remain conservative.
+- Added regressions for direct and chained mutator aliases, aliased `Reflect.apply`, and safe non-mutating aliases.
+
+### Receiver and initializer provenance
+- Added a bounded synchronous-wrapper proof for a cached Promise initialized to `null`, assigned exactly once to a proven native Promise inside an `if (!cache)` guard, and returned as the function's terminal return. The paired negative test retains uncertainty when the guarded assignment comes from an unknown value.
+- This resolves the production `extension/content.js` receiver at `ensureDoubleClickSettingsReady().then(...)`; no production `extension/` callback-owner groups remain in the refreshed census.
+- Added positive coverage for nested initializer-local forwarding through two helpers and immutable helper aliases. Added negative coverage for top-level forwarding whose caller family is not closed and for initializer-local helpers that escape. The tests preserve uncertainty in those cases.
+
+### Fresh callback-owner census at this exact head
+- **120 observations**, **117 unique source locations**, **26 unique source expressions**, and **3 duplicate observations at already represented locations**.
+- Ownership: **114** `unresolved-opaque-thenable-callback-owner`, **4** `unresolved-callback-owner`, and **2** `unresolved-spread-callback-owner`.
+- All 114 opaque-thenable observations are in tests/harness code. The four externally supplied callback-argument observations remain at `tests/browser/scripttagger-global-injection.spec.js:289` and `:354`; the two spread sites remain at `tests/browser/service-worker-lifecycle.spec.js:3368` and `:3371`.
+- The dominant remaining receiver groups are Playwright/browser lifecycle cleanup chains and wrapper results whose exact native-Promise receiver contract is not closed. Do not infer native Promise identity from `.then`/`.catch` spelling, callback identity, or API naming alone.
+
+### Validation
+- HARD-GATE passed; Repository AST audits passed.
+- Unified dynamic/runtime suite: **305/305**, zero failures, zero skips, zero parse errors.
+- Computed-property 49/49; Metaprogramming 51/51; Owner-aware 50/50; Cross-module 147/147; Runtime 169/169.
+- Full Browser Concurrency Equivalence, References & Double-click, and latest-main ancestry passed.
+- Focused regressions and package validation were selector-skipped, not passed.
+- PR #1117 remains draft and unmerged. Audit-only scope; no production behavior, version, or release changes.
