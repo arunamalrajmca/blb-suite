@@ -1650,7 +1650,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!targetKey) return;
       const initPath = staticMemberPath(node.init, constants, bindings);
       if (initPath === 'Map.prototype') mapPrototypeAliases.add(targetKey);
-      if (initPath?.startsWith('Map.prototype.')) mapPrototypeMethodAliases.add(targetKey);
+      if (/^Map\\.prototype\\.(?:set|delete|clear)$/.test(initPath || '')) mapPrototypeMethodAliases.add(targetKey);
     });
     let aliasesChanged = true;
     while (aliasesChanged) {
@@ -1674,7 +1674,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         if (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
             mapPrototypeAliases.has(bindings.get(node.init.object)) &&
-            !mapPrototypeMethodAliases.has(targetKey)) {
+            ['set', 'delete', 'clear'].includes(node.init.computed
+              ? staticValue(node.init.property, constants, 0, bindings)
+              : node.init.property?.name) && !mapPrototypeMethodAliases.has(targetKey)) {
           mapPrototypeMethodAliases.add(targetKey);
           aliasesChanged = true;
         }
