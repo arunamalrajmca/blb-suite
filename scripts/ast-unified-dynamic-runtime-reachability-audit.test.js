@@ -7721,3 +7721,65 @@ test('keeps initializer-local helper Promise identity opaque when the helper esc
   JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces Promise Map provenance through immutable aliases of the native Map constructor', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const NativeMap = Map;',
+      'const NativeMapAlias = NativeMap;',
+      'const locks = new NativeMapAlias();',
+      'const key = "stable";',
+      'locks.set(key, Promise.resolve());',
+      'function read() { if (locks.has(key)) locks.get(key).catch(onSettled); }',
+      'function onSettled() {}'
+    ].join('\\n')
+  });
+  const settled = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' && item.callback === 'onSettled');
+  assert.equal(settled.length, 1, JSON.stringify(result.dynamicSites));
+  assert.ok(settled[0].certainty.startsWith('resolved-'), JSON.stringify(settled[0]));
+  assert.equal(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('keeps Promise Map inference opaque when a native Map constructor alias exposes mutating prototype methods', () => {
+  const cases = [
+    [
+      'const NativeMap = Map;',
+      'const locks = new NativeMap();',
+      'const clear = NativeMap.prototype.clear;',
+      'clear.call(locks);',
+      'function read(key) { if (locks.has(key)) locks.get(key).catch(onSettled); }'
+    ],
+    [
+      'const NativeMap = Map;',
+      'const locks = new NativeMap();',
+      'consume(NativeMap);',
+      'function read(key) { if (locks.has(key)) locks.get(key).catch(onSettled); }'
+    ],
+    [
+      'let NativeMap = Map;',
+      'NativeMap = getUnknownConstructor();',
+      'const locks = new NativeMap();',
+      'function read(key) { const value = locks.get(key) || Promise.resolve(); value.catch(onSettled); }'
+    ]
+  ];
+  for (const lines of cases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+    });
+    assert.equal(result.dynamicSites.some(item => item.file === 'scripts/main.js' &&
+      item.callback === 'onSettled' && item.certainty.startsWith('resolved-')), false,
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites }));
+    assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+      item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ lines, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
