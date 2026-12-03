@@ -4247,6 +4247,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       const queueDeclaration = queueDeclarations.length === 1 ? queueDeclarations[0] : null;
       const queueKey = queueDeclaration && bindings.get(queueDeclaration.id);
+      const reconcilerIsTopLevel = reconcileFunction &&
+        parentByFile.get(file)?.get(reconcileFunction)?.type === 'Program';
       const initial = queueDeclaration?.init;
       const nativeResolve = initial?.type === 'CallExpression' &&
         initial.callee?.type === 'MemberExpression' && !initial.callee.computed &&
@@ -4288,7 +4290,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         bindings.get(operationInit.callee.object.callee.object) === queueKey &&
         operationInit.callee.object.arguments.length === 1 &&
         operationInit.callee.object.arguments[0]?.type === 'ArrowFunctionExpression';
+      const operationIsDirectConst = operationDeclaration &&
+        promiseMapParents?.get(operationDeclaration)?.kind === 'const' &&
+        promiseMapParents?.get(promiseMapParents.get(operationDeclaration)) === reconcileFunction.body;
+      const assignmentStatement = assignment && parentByFile.get(file)?.get(assignment);
       const assignmentInReconciler = assignment && reconcileFunction &&
+        assignmentStatement?.type === 'ExpressionStatement' &&
+        parentByFile.get(file)?.get(assignmentStatement) === reconcileFunction.body &&
         assignment.left?.type === 'Identifier' &&
         assignment.right?.type === 'CallExpression' &&
         assignment.right.callee?.type === 'MemberExpression' &&
@@ -4305,9 +4313,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           while (parent && parent !== reconcileFunction) parent = parentByFile.get(file)?.get(parent);
           return parent === reconcileFunction;
         })();
-      if (queueKey && nativeResolve && reconcileFunction && operationKey &&
-          promiseMapParents?.get(operationDeclaration)?.kind === 'const' && queueCatch &&
-          assignmentInReconciler && queueIdentifierUses === 3) {
+      if (queueKey && nativeResolve && reconcilerIsTopLevel && operationKey &&
+          operationIsDirectConst && queueCatch && assignmentInReconciler &&
+          queueIdentifierUses === 3) {
         manifestWorkerNativePromiseBindingNames.add(queueName);
       }
     }
