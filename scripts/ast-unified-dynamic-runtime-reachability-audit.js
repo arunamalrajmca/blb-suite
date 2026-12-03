@@ -2890,6 +2890,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   // This is populated while analyzing the worker file and consumed only by verified serialized evaluate callbacks.
   const manifestWorkerNativePromiseMapNames = new Set();
   const manifestWorkerNativePromiseBindingNames = new Set();
+  const manifestWorkerNativePromiseFunctionNames = new Set();
 
   for (const [file, ast] of asts) {
     const constants = constantsByFile.get(file), bindings = bindingByFile.get(file);
@@ -3959,6 +3960,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (['ArrowFunctionExpression', 'FunctionExpression'].includes(callee?.type) &&
             callee.async === true) return true;
         if (callee?.type === 'Identifier') {
+          // A serialized worker callback has no test-realm closure. The exact
+          // manifest worker queue proof can additionally establish this one
+          // top-level reconciler as Promise-returning, but only for a free
+          // identifier (a local same-name binding must never inherit it).
+          if (serializedWorkerCallbackBoundary(useNode) && !bindings.get(callee) &&
+              manifestWorkerNativePromiseFunctionNames.has(callee.name)) return true;
           const owner = resolveFunctionOwner(file, callee) ||
             crossScriptInitializerFunctionOwners.get(file)?.get(bindings.get(callee));
           let key = bindings.get(callee);
@@ -4313,10 +4320,28 @@ function analyze(root = path.resolve(__dirname, '..')) {
           while (parent && parent !== reconcileFunction) parent = parentByFile.get(file)?.get(parent);
           return parent === reconcileFunction;
         })();
+      const reconcilerReturnsOnlyOperation = (() => {
+        if (!reconcileFunction?.body?.body) return false;
+        const returns = [];
+        visit(reconcileFunction.body, node => {
+          if (node.type !== 'ReturnStatement') return;
+          let owner = parentByFile.get(file)?.get(node);
+          while (owner && owner !== reconcileFunction &&
+              !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(owner.type)) {
+            owner = parentByFile.get(file)?.get(owner);
+          }
+          if (owner === reconcileFunction) returns.push(node);
+        });
+        return returns.length === 1 && returns[0].argument?.type === 'Identifier' &&
+          bindings.get(returns[0].argument) === operationKey;
+      })();
       if (queueKey && nativeResolve && reconcilerIsTopLevel && operationKey &&
           operationIsDirectConst && queueCatch && assignmentInReconciler &&
           queueIdentifierUses === 3) {
         manifestWorkerNativePromiseBindingNames.add(queueName);
+        if (reconcilerReturnsOnlyOperation) {
+          manifestWorkerNativePromiseFunctionNames.add(reconcileFunction.id.name);
+        }
       }
     }
     let fallbackInvalidationChanged = true;
