@@ -8266,3 +8266,56 @@ test('keeps Promise Map values iteration unresolved when iterator callback prove
   JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('keeps nested relay/sink Worker targets and transferred MessagePort payloads separate from generated source', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const sinkSource = `self.onmessage = event => {',
+      "  if (event.data?.type !== 'attach' || !event.ports[0]) return;",
+      '  const port = event.ports[0];',
+      "  port.onmessage = message => self.postMessage({type:'received', payload:message.data});",
+      '  port.start();',
+      '};`;',
+      'const relaySource = `let sink;',
+      'self.onmessage = event => {',
+      "  if (event.data?.type === 'configure') { sink = new Worker(event.data.sinkUrl); return; }",
+      "  if (event.data?.type !== 'attach' || !event.ports[0] || !sink) return;",
+      '  const inbound = event.ports[0];',
+      '  inbound.onmessage = message => {',
+      '    const forwardedPort = message.ports[0];',
+      "    if (forwardedPort) sink.postMessage({type:'attach'}, [forwardedPort]);",
+      '  };',
+      '  inbound.start();',
+      '};`;',
+      "const sinkUrl = URL.createObjectURL(new Blob([sinkSource], {type:'text/javascript'}));",
+      "const relayUrl = URL.createObjectURL(new Blob([relaySource], {type:'text/javascript'}));",
+      'const relay = new Worker(relayUrl);',
+      "relay.postMessage({type:'configure', sinkUrl});",
+      "relay.postMessage({type:'attach'}, [new MessageChannel().port2]);",
+      "port.postMessage('ordinary-data-payload');"
+    ].join('\\n'),
+    'scripts/relay.js': [
+      "self.onmessage = event => {",
+      "  if (event.data?.type === 'configure') new Worker(event.data.sinkUrl);",
+      "  if (event.data?.type === 'attach' && event.ports[0]) event.ports[0].postMessage('ordinary-data-payload');",
+      "};"
+    ].join('\\n'),
+    'scripts/plugins/sink.js': 'self.onmessage = event => { self.postMessage(event.data); };'
+  });
+  const nestedWorkers = result.dynamicSites.filter(item =>
+    item.file === 'scripts/relay.js' && item.kind === 'worker-constructor');
+  assert.equal(nestedWorkers.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(nestedWorkers[0].certainty, 'unresolved-worker-target', JSON.stringify(nestedWorkers));
+  assert.equal(nestedWorkers[0].resolved, null);
+  assert.equal(result.edges.some(item =>
+    item.kind === 'worker-constructor' && item.from === 'scripts/relay.js' &&
+    item.to === 'scripts/plugins/sink.js'), false, JSON.stringify(result.edges));
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'generated-worker-source' && item.file === 'scripts/main.js'),
+    JSON.stringify(result.uncertainty));
+  assert.equal(result.edges.some(item =>
+    item.to === 'scripts/plugins/sink.js' && item.from === 'scripts/main.js'), false);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
