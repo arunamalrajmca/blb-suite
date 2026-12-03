@@ -927,3 +927,33 @@ The nine automated P2 findings from merged PR #1118 are being addressed together
 The documentation-only follow-up commit records the completed analyzer/test evidence from the exact code/test tree above. The broader callback-owner audit remains incomplete; all four observations stay unresolved.
 
 Audit tooling, tests, and carry-forward documentation only. No production behavior change, version bump, release, or merge.
+
+
+## Optional-host-permission worker-global Promise provenance — 2026-12-03
+
+Latest validated analyzer/test head: `c71198a29bb0018891889e566a38bd985b074b15`.
+
+### Source-to-consumer proof
+
+The `optional-host-permission-lifecycle.spec.js:2103` observation is now resolved by a narrow cross-`extensionWorker.evaluate()` proof:
+
+- The producer and consumer are distinct serialized callbacks inside the same verified Playwright test callback.
+- The producer declares `injectionStarted` as a `const` initialized by an unshadowed native `new Promise(resolve => ...)` while the file's native Promise intrinsics remain safe.
+- That exact binding is published once through the explicit object literal assigned to the unshadowed `globalThis.__permissionRegrantRace`.
+- The consumer reads the exact published `injectionStarted` property and calls its native `.then()`.
+- The proof rejects custom thenables, different-test consumers, shadowed or mutated Promise intrinsics, replacement of the global object/property, and mutation through an object alias.
+- Invalidation is use-site-sensitive: the test's cleanup deletion occurs after the consumer and therefore cannot invalidate the earlier read. Writes to sibling properties such as `grantPromise` and `revocationPromise` do not replace `injectionStarted` and do not invalidate its proof.
+
+This is a test/analyzer provenance classification only. No production extension behavior changed.
+
+### Fresh validation and census
+
+- Focused unified dynamic-runtime regressions: **371/371 passed**, 0 failures, 0 skipped.
+- Unified analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,884 graph edges**, **4,797 dynamic/runtime sites**, **1,375 scoped uncertainty sites**, **178 reachable files**, and **14 uncertain dynamic-target inventory files**.
+- Fresh unresolved callback-owner census: **3 observations / 3 unique source locations / 3 unique source expressions** — **1 opaque thenable** and **2 unresolved spread-callback** observations.
+- The resolved observation is `optional-host-permission-lifecycle.spec.js:2103`.
+- Remaining opaque observation: `popup-master-toggle-regression.spec.js:399` — `originalQuery(...args).then(resolve)`.
+- Remaining spread observations: `service-worker-lifecycle.spec.js:3368` — `gate.then(...args)`; and `:3371` — `gate.catch(...args)`.
+- References & Double-click, latest-main ancestry, and Full Browser Concurrency Equivalence passed on this head. HARD-GATE repository AST audits were still running; package validation and browser feature/spec matrices were selector-skipped.
+
+This supersedes the earlier four-observation census above. Keep the three remaining observations unresolved until their own producer-to-consumer flows are source-proven. The broader audit remains incomplete; this is not a dead-code or unused-code conclusion.
