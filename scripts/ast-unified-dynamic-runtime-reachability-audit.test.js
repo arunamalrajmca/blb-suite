@@ -8842,7 +8842,9 @@ test('bridges only the exact ScriptTagger VM source-slice adapter callback into 
     item.file === 'tests/browser/scripttagger-global-injection.spec.js' &&
     item.kind === 'external-callback-registration' &&
     item.expression === 'queue.then');
-  assert.equal(sites.length, 4, JSON.stringify(sites));
+  assert.ok(result.roots.includes('tests/browser/scripttagger-global-injection.spec.js'),
+    JSON.stringify(result.roots));
+  assert.equal(sites.length, 4, JSON.stringify({sites, roots:result.roots, all:result.dynamicSites}));
   assert.ok(sites.every(site => site.certainty === 'resolved-interprocedural-callback-argument'),
     JSON.stringify(sites));
   assert.ok(sites.every(site => site.callbackTargets.some(target =>
@@ -8885,7 +8887,9 @@ test('does not bridge ScriptTagger VM adapter callbacks after an opaque queue re
     item.file === 'tests/browser/scripttagger-global-injection.spec.js' &&
     item.kind === 'external-callback-registration' &&
     item.expression === 'queue.then');
-  assert.ok(site, JSON.stringify(result.dynamicSites));
+  assert.ok(result.roots.includes('tests/browser/scripttagger-global-injection.spec.js'),
+    JSON.stringify(result.roots));
+  assert.ok(site, JSON.stringify({site, roots:result.roots, all:result.dynamicSites}));
   assert.equal(site.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
