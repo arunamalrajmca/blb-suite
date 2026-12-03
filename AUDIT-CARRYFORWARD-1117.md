@@ -539,3 +539,26 @@ Inspected the exact current-head source for the three remaining production consu
 The manifest order is explicit: Auto Hyperlinker and Passive New-tab Targets occur earlier in the `js` array; Verse-link Navigation also occurs before the final `content.js` entry. All are classic scripts in the same content-script declaration. The producer remains the single `chrome.storage.local.get(...).then(...).catch(...)` Promise created at `content.js` lines 120–133. No alias or wrapper intervenes at these three callsites.
 
 **Proof boundary:** this closes the source-level producer → direct argument property → destructured initializer parameter → local Promise wait path for these three concrete modules. It does not prove a repository-wide closed set of publishers or callers beyond the inspected source, nor does it establish that the existing analyzer's generic initializer fixture independently exercises each real production module. The page-selection module has its own production-shaped fixture; these three consumers still need corresponding source-shaped positive coverage, paired with negative cases for wrong manifest order, missing publication, competing caller, and opaque replacement. No production files changed.
+
+
+## Cross-realm lock-Map and nested message-port source review — 2026-12-03
+
+### Worker-local Promise Map reads from Playwright evaluation callbacks
+
+Revisited the concrete `extensionWorker.evaluate()` callsites in `tests/browser/service-worker-lifecycle.spec.js` and the worker-side producers in `extension/background.js`:
+
+- The service-worker test's `settleRegistrationWork` callback reads the worker-global `runtimeContentScriptReconciliationQueue` and snapshots `runtimeContentScriptRegistrationLocks.values()`. It awaits the queue and each value via `.catch(() => {})`, then checks queue identity and Map emptiness before continuing. This is a real Playwright evaluation callback intended to execute in the extension service-worker execution context; the source file containing the callback is not itself the runtime realm.
+- The same test later installs `trackedLock` into `contentScriptInjectionLocks`. That value is a deliberately constructed thenable forwarding to `gate`, not a native Promise. Its `then` and `catch` methods are local test-created behavior and must not be conflated with the production async-IIFE Promise values.
+- Production `runtimeContentScriptRegistrationLocks` values originate in `ensureRuntimeContentScriptRegistered` as `previous.catch(...).then(...)` chains. Production `contentScriptInjectionLocks` values originate in `ensureContentScriptInTab` as async-IIFE Promises. The reconciliation queue remains a separate scalar Promise chain.
+
+**Analyzer boundary:** runtime execution in the worker context is established by the Playwright fixture's API usage and worker fixture, but the static analyzer still needs an explicit model connecting the evaluated callback's serialized function body to the exact target worker realm and the lexical top-level declarations it can resolve. Do not resolve the test-file callback parameters from Map producer names alone. A safe model must distinguish: (1) an exact known extension worker target and exact evaluated callback; (2) unknown or variable worker targets; (3) worker-side lexical bindings from test-side locals; and (4) custom thenables inserted by the test from production Promise values. Until that bridge is implemented and paired with negative fixtures, keep the `Map.values()` → spread → array → `.map()` callback-owner chain unresolved in the static census.
+
+### Nested Worker and MessagePort payload boundary
+
+Inspected `tests/browser/message-port-forwarding.spec.js`. It creates two Blob-backed classic Worker sources as literal strings, constructs a relay Worker and a nested sink Worker from the `sinkUrl` delivered in a `configure` message, then transfers MessagePorts through the relay to the sink. The final string payload is delivered over the transferred port.
+
+This fixture demonstrates a real nested worker/MessagePort transport path, but the message-carried `sinkUrl` is a Blob URL created by the outer page and the worker source bodies are static source literals. The transferred payload is ordinary data; it is not concatenated into or evaluated as JavaScript source. Therefore it supports a nested worker-construction and message/port provenance regression, but it is not evidence of message-derived generated code. Keep those categories distinct.
+
+The unified analyzer tests already cover unresolved SharedWorker and ServiceWorker Blob-source generation where message-derived source fragments are concatenated, and assert that no generated execution edge is inferred. The next generated-source work should extend those cases to the real relay/sink shape above, including a negative case where the message-supplied URL is unknown and another where a payload is only data. No execution edge should be inferred from a MessagePort transfer or URL-shaped message field alone.
+
+No production files changed in this review. The existing 120 callback-owner observations / 117 source-location groups / 26 source expressions remain the last emitted census; this review does not reclassify or reduce those counts.
