@@ -4380,7 +4380,8 @@ test('bridges native Promise properties only across stable serialized worker-glo
     item.kind === 'external-callback-registration' && item.expression === '.then' &&
     item.callback === 'onInjectionStarted');
   assert.ok(positiveSite?.certainty.startsWith('resolved-'),
-    JSON.stringify({positiveSite, uncertainty:positive.uncertainty}));
+    JSON.stringify({positiveSite, sites:positive.dynamicSites.filter(item => item.file === 'tests/browser/worker-global-promise-property.spec.js'),
+      parseErrors:positive.parseErrors, uncertainty:positive.uncertainty}));
 
   const customThenable = run({
     ...fixtureFiles,
