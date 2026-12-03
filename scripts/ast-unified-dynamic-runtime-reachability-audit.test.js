@@ -9077,7 +9077,24 @@ test('recognizes native Promise returns from unique top-level async manifest-wor
     item.kind === 'external-callback-registration' && item.callback === 'onFailure');
   assert.equal(sites.length, 2, JSON.stringify(sites));
   assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
+
+  const directBase = run({
+    'tests/browser/direct-playwright-fixture.spec.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({});',
+      'function onFailure() {}',
+      'test("direct base fixture", async ({ page }) => {',
+      '  page.close().catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  const directSite = directBase.dynamicSites.find(item =>
+    item.file === 'tests/browser/direct-playwright-fixture.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.ok(directSite?.certainty.startsWith('resolved-'), JSON.stringify(directSite));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(directBase.parseErrors.length, 0, JSON.stringify(directBase.parseErrors));
 });
 
 test('does not bridge shadowed, duplicate, or reassigned async manifest-worker functions', () => {
@@ -9245,9 +9262,9 @@ test('does not infer Playwright Promise contracts from same-named local or reass
   });
   const unverifiedImport = run({
     'tests/browser/playwright-promise-provenance.spec.js': [
-      "const { test } = require('@playwright/test');",
+      'const test = (name, callback) => callback({ page: { close() { return { catch(callback) { return callback(); } }; } } });',
       'function onFailure() {}',
-      'test("direct Playwright import without shared fixture proof", async ({ page }) => {',
+      'test("custom test-like wrapper", async ({ page }) => {',
       '  page.close().catch(onFailure);',
       '});'
     ].join('\n')
