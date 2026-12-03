@@ -4063,6 +4063,7 @@ test('does not import test-realm callback declarations into serialized extension
     'tests/browser/worker-evaluate-realm.spec.js': [
       'const { test } = require("./fixtures");',
       'function onWorkerFailure() {}',
+      'function onInlineWorkerFailure() {}',
       'test("worker callback realm", async ({ extensionWorker }) => {',
       '  await extensionWorker.evaluate(() => Promise.resolve().catch(onWorkerFailure));',
       '  await extensionWorker.evaluate(() => Promise.resolve().catch(workerRealmFailure));',
@@ -4142,6 +4143,7 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
       '    if (pending.length === 0) return;',
       '    return Promise.all(pending.map(operation => operation.catch(onWorkerFailure)));',
       '  });',
+      '  await extensionWorker.evaluate(() => Promise.all([...runtimeContentScriptRegistrationLocks.values()].map(operation => operation.catch(onInlineWorkerFailure))));',
       '  await extensionWorker.evaluate(() => {',
       '    const pending = [...contentScriptInjectionLocks.values()];',
       '    return Promise.all(pending.map(operation => operation.catch(onInjectionFailure)));',
@@ -4164,11 +4166,13 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
     item.file === 'tests/browser/worker-promise-map.spec.js' &&
     item.kind === 'external-callback-registration');
   const registration = catches.find(item => item.callback === 'onWorkerFailure');
+  const inlineRegistration = catches.find(item => item.callback === 'onInlineWorkerFailure');
   const injection = catches.find(item => item.callback === 'onInjectionFailure');
   const shadowed = catches.find(item => item.callback === 'onShadowFailure');
   const escaped = catches.find(item => item.callback === 'onEscapedFailure');
   assert.ok(registration, JSON.stringify(catches));
   assert.ok(registration.certainty.startsWith('resolved-'), JSON.stringify(registration));
+  assert.ok(inlineRegistration?.certainty.startsWith('resolved-'), JSON.stringify(inlineRegistration));
   for (const item of [injection, shadowed, escaped]) {
     assert.ok(item, JSON.stringify(catches));
     assert.equal(item.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(item));
