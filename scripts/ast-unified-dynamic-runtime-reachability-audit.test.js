@@ -10936,3 +10936,91 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
   assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
 });
+
+
+test('keeps custom injection-lock Map ownership opaque after replacement, escape, or competing consumers', () => {
+  const base = {
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': [
+      'const contentScriptInjectionLocks = new Map();',
+      'function onFailure() {}',
+      'function ensureContentScriptInTab(tabId) {',
+      '  const existing = contentScriptInjectionLocks.get(tabId);',
+      '  if (existing) existing.catch(() => false);',
+      '}',
+      'chrome.tabs.onUpdated.addListener(async tabId => {',
+      '  const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+      '  if (earlierActivation) {',
+      '    earlierActivation.catch(() => {}).then(async () => {});',
+      '    return earlierActivation;',
+      '  }',
+      '});'
+    ].join('\\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\\n')
+  };
+  const makeTest = body => ({
+    'tests/browser/injection-lock-map.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("injected lock Map provenance", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(id => {',
+      '    const gate = new Promise(resolve => {});',
+      '    const trackedLock = {',
+      '      then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
+      '      catch: onRejected => gate.catch(onRejected)',
+      '    };',
+      ...body,
+      '  }, 42);',
+      '});'
+    ].join('\\n')
+  });
+  const cases = [
+    {
+      name: 'replacement',
+      body: [
+        '    contentScriptInjectionLocks.set(id, trackedLock);',
+        '    contentScriptInjectionLocks.set(id, Promise.resolve(false));'
+      ]
+    },
+    {
+      name: 'escape',
+      body: [
+        '    globalThis.retainedTrackedLock = trackedLock;',
+        '    contentScriptInjectionLocks.set(id, trackedLock);'
+      ]
+    },
+    {
+      name: 'competing consumers',
+      body: [
+        '    contentScriptInjectionLocks.set(id, trackedLock);',
+        '    const first = contentScriptInjectionLocks.get(id);',
+        '    const second = contentScriptInjectionLocks.get(id);',
+        '    first.catch(onFailure);',
+        '    second.catch(onFailure);'
+      ]
+    }
+  ];
+  for (const candidate of cases) {
+    const result = run({...base, ...makeTest(candidate.body)});
+    const sites = result.dynamicSites.filter(item =>
+      item.file === 'tests/browser/injection-lock-map.spec.js' &&
+      item.kind === 'external-callback-registration' &&
+      item.expression === 'gate.catch');
+    assert.ok(sites.length > 0, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.ok(sites.every(item => item.certainty === 'resolved-interprocedural-callback-argument' ||
+      item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      candidate.name + ': ' + JSON.stringify(sites));
+    assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
+  }
+});
