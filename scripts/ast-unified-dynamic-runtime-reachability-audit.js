@@ -5562,7 +5562,16 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
                 receiver.callee.type === 'Identifier' ? bindings.get(receiver.callee) || null : null,
               receiverCalleeImport: receiver.type === 'CallExpression' &&
                 receiver.callee.type === 'Identifier'
-                  ? importedFunctionsByFile.get(file)?.get(bindings.get(receiver.callee)) || null : null
+                  ? importedFunctionsByFile.get(file)?.get(bindings.get(receiver.callee)) || null : null,
+              receiverCalleeExportBinding: receiver.type === 'CallExpression' &&
+                receiver.callee.type === 'Identifier'
+                  ? (() => { const imported = importedFunctionsByFile.get(file)?.get(bindings.get(receiver.callee));
+                    return imported ? commonJsExportsByFile.get(imported.file)?.get(imported.importedName) || null : null; })() : null,
+              receiverCalleeExportIsAsync: receiver.type === 'CallExpression' &&
+                receiver.callee.type === 'Identifier'
+                  ? (() => { const imported = importedFunctionsByFile.get(file)?.get(bindings.get(receiver.callee));
+                    const key = imported && commonJsExportsByFile.get(imported.file)?.get(imported.importedName);
+                    return key ? functionDefs.get(imported.file + '::' + key)?.node?.async === true : null; })() : null
             };
             callbackRecord(callback, expression, node.loc.start.line, expression, node,
               'unresolved-opaque-thenable-callback-owner', receiverMetadata);
