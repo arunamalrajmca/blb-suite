@@ -738,3 +738,21 @@ Added source-shaped tests:
 The separate `runtimeContentScriptRegistrationLocks` Map proof is unchanged. The `contentScriptInjectionLocks` Map remains opaque because `service-worker-lifecycle.spec.js` writes a custom `trackedLock` thenable; its `.get()` and `.values()` consumers must not inherit the registration Map proof. The test-controlled spread callbacks `gate.then(...args)` and `gate.catch(...args)` also remain unresolved. Other Playwright cleanup/API Promise receivers and test-controlled Promise fields are not promoted by `.catch()` / `.then()` spelling alone.
 
 Current head `5c7c1c68932334e8948d571cea46c57c1acc7dcd`: the focused unified runtime regression-test step passed. The full analyzer command and selected HARD-GATE AST audit were still in progress when this note was written. Do not update the callback-owner census or claim the queue callsite reclassified until the analyzer completes and its report is inspected.
+
+
+## Reconciliation queue analyzer verification and next lifecycle boundary — 2026-12-03
+
+The exact mutable `runtimeContentScriptReconciliationQueue` bridge has now completed its first full analyzer run on PR #1118 head `1e702f195a51e5c94d2ff350a8ea10aa855a75d1`:
+
+- Focused unified runtime tests: **330/330 passed**, zero failures, zero skipped.
+- Unified analyzer: completed across **192 files**, **0 parse errors**, 144 execution roots, 54,556 graph edges, 4,688 dynamic/runtime sites, and 1,482 scoped uncertainty sites.
+- Fresh unresolved external callback-owner census: **113 observations / 110 unique source locations / 24 unique source expressions**; ownership = **107 opaque thenable / 4 unresolved callback / 2 unresolved spread callback**. Compared with the immediately preceding verified census (114 / 111 / 25; 108 / 4 / 2), one observation, one location, and one expression left the unresolved census. The reconciliation-queue consumer was the intended candidate; the report no longer contains the old queue-specific catch receiver. No broader Map or callback-owner reduction is claimed.
+- HARD-GATE — PR passed its selected repository AST audit section and checkpointed results. Package validation and browser regression matrix were selector-skipped. The separate Full Browser Concurrency Equivalence, References & Double-click, and latest-main ancestry workflows completed successfully; References & Double-click browser groups were selector-skipped for this audit-only change. Focused AST workflow passed both test and analyzer commands.
+
+### Next lifecycle owner boundary: ScriptTagger tab-creation queue
+
+The remaining `queue.then(operation, operation)` observations in `tests/browser/scripttagger-global-injection.spec.js` at lines 289 and 354 are a different boundary from the worker reconciliation queue. The production worker owns a top-level `let blbTabCreationQueue = Promise.resolve()`; `enqueueBlbTabCreation(operation)` chains the supplied operation with both fulfillment and rejection handlers, then replaces the queue with `run.catch(() => {})`. The tests construct a VM context with their own local `let queue = Promise.resolve()` and inject an `enqueueBlbTabCreation` function into that context; its `operation` parameter is a callback supplied by the extracted production ScriptTagger manager. This test harness is an external VM boundary, not proof that arbitrary same-named queue variables or callback parameters elsewhere are native-Promise-owned.
+
+Do not generalize the worker queue bridge to this VM harness. A future bridge must prove the exact VM context injection, the native queue initializer and sole reassignment in the harness, and the callback argument's producer from the extracted ScriptTagger manager. The two test callsites are observations of that harness callback parameter; the production function's own Promise queue is independently source-backed. Until a dedicated positive/negative source-shaped bridge proves every link, retain both observations as unresolved.
+
+The `contentScriptInjectionLocks` custom-`trackedLock` exclusion, spread callback lists, Playwright cleanup receivers, and externally controlled Promise fields remain unresolved. PR #1118 remains draft/open/unmerged; no production code, version bump, or release change.
