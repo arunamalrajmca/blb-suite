@@ -4054,7 +4054,7 @@ test('does not import test-realm callback declarations into serialized extension
       '    await use(worker);',
       '  }',
       '});'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/worker-evaluate-realm.spec.js': [
       'const { test } = require("./fixtures");',
       'function onWorkerFailure() {}',
@@ -4065,7 +4065,7 @@ test('does not import test-realm callback declarations into serialized extension
       '    return Promise.resolve().catch(localWorkerFailure);',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const catches = result.dynamicSites.filter(item =>
     item.file === 'tests/browser/worker-evaluate-realm.spec.js' &&
