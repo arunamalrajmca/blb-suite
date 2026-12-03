@@ -635,3 +635,17 @@ Fresh callback-owner census from that analyzer report:
 - `tests/browser/service-worker-lifecycle.spec.js` remains a major source of unresolved callback observations (37 in the per-file report). The source-backed `runtimeContentScriptRegistrationLocks` and `contentScriptInjectionLocks` flow is not yet reclassified by the analyzer. The fixture guard proves the Playwright worker target, but serialized callback free references are not yet rebound to the worker's lexical environment; therefore the Map values and downstream `.catch()` receivers remain unresolved where that proof is needed.
 
 This census supersedes the older 124-observation census for the checked analyzer run only. It is not a claim that the outstanding cross-realm worker/Map provenance work is complete. The next implementation must add a manifest-selected worker-realm binding bridge scoped strictly to a verified `extensionWorker.evaluate()` callback, then prove each Map's constructor, all insertions/replacements/deletions, iterator/spread values, and the `.map(operation => operation.catch(...))` receiver path. Negative cases must cover a different worker target, local shadowing, a custom thenable, an opaque write, and an escaped/mutated Map. Preserve unresolved classifications unless every link in that chain is proven.
+
+
+## Manifest-scoped serialized worker callback owner bridge — 2026-12-03
+
+Added the first narrow cross-realm owner bridge to the unified dynamic-runtime analyzer:
+
+- It reads the MV3 `background.service_worker` target from `extension/manifest.json` and resolves only that exact in-repository file.
+- Within an already verified `extensionWorker.evaluate()` callback, an otherwise-free callback identifier may resolve to a **unique top-level FunctionDeclaration** in that manifest-selected worker file.
+- A declaration in the Playwright test realm is still rejected as a closure that cannot cross serialization. A declaration local to the serialized callback keeps precedence. Nested worker functions, duplicate top-level declarations, names absent from the worker, non-fixture evaluate receivers, and ambiguous worker targets remain unresolved.
+- The paired synthetic regression now checks all four cases: test-realm-only callback remains unresolved; a unique manifest worker-global callback resolves to its exact source binding; a nested worker function remains unresolved; and a callback declared inside the serialized function resolves locally.
+
+This is a callback-owner binding bridge only. It does **not** yet prove the two production Promise Maps' values or iterator/spread/array propagation. In particular, `runtimeContentScriptRegistrationLocks` and `contentScriptInjectionLocks` remain separate Map families; no callback-owner census reduction is claimed from this change. The production source path still needs Map constructor/write/delete/escape analysis and the exact `values() -> spread -> map(operation => operation.catch(...))` chain. The custom `trackedLock` test thenable remains a separate negative boundary.
+
+Current-head focused AST CI must execute after this commit before the new regression or analyzer output is treated as passing. PR #1118 remains draft/open/unmerged on `main`; no production code, version bump, or release change.
