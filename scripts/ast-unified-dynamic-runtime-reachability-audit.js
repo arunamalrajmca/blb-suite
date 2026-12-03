@@ -4098,24 +4098,28 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Treat extensionWorker as the concrete shared Playwright fixture, not
     // an arbitrary same-named object. Verify the fixture's service-worker
     // acquisition/yield contract and require specs to import that fixture.
-    const hasVerifiedExtensionWorkerFixture = (() => {
+    const hasVerifiedPlaywrightBaseTest = (() => {
       const fixturePath = path.join(root, 'tests', 'browser', 'fixtures.js');
       const fixtureAst = asts.get(fixturePath);
       if (!fixtureAst) return false;
       const fixtureBindings = bindingByFile.get(fixturePath);
-      let importsPlaywrightBaseTest = false;
+      let verified = false;
       visit(fixtureAst, node => {
         if (node.type !== 'VariableDeclarator' || node.id?.type !== 'ObjectPattern' ||
             node.init?.type !== 'CallExpression' || node.init.callee?.type !== 'Identifier' ||
             node.init.callee.name !== 'require' || fixtureBindings?.get(node.init.callee) ||
             node.init.arguments[0]?.type !== 'Literal' ||
             node.init.arguments[0].value !== '@playwright/test') return;
-        importsPlaywrightBaseTest = (node.id.properties || []).some(property =>
+        verified = (node.id.properties || []).some(property =>
           property.type === 'Property' && !property.computed &&
           property.key?.name === 'test' && property.value?.type === 'Identifier' &&
           property.value.name === 'base');
       });
-      if (!importsPlaywrightBaseTest) return false;
+      return verified;
+    })();
+    const hasVerifiedExtensionWorkerFixture = (() => {
+      const fixtureAst = asts.get(path.join(root, 'tests', 'browser', 'fixtures.js'));
+      if (!fixtureAst) return false;
       let verified = false;
       visit(fixtureAst, declaration => {
         if (verified || declaration.type !== 'VariableDeclarator' ||
@@ -4192,11 +4196,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const key = bindings.get(property.value);
         if (property.key?.name === 'extensionWorker') {
           if (key) browserFixtureWorkerBindings.add(key);
-        } else if (property.key?.name === 'page') {
+        } else if (hasVerifiedPlaywrightBaseTest && property.key?.name === 'page') {
           addPlaywrightReceiverType(key, 'Page');
-        } else if (property.key?.name === 'context') {
+        } else if (hasVerifiedPlaywrightBaseTest && property.key?.name === 'context') {
           addPlaywrightReceiverType(key, 'BrowserContext');
-        } else if (property.key?.name === 'browser') {
+        } else if (hasVerifiedPlaywrightBaseTest && property.key?.name === 'browser') {
           addPlaywrightReceiverType(key, 'Browser');
         }
       }
@@ -4261,8 +4265,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
           (!bindings.get(expression.callee.object) ||
            !browserFixtureWorkerBindings.has(bindings.get(expression.callee.object)) ||
            !hasVerifiedExtensionWorkerFixture)) return false;
-      if (expression.callee.object.name === 'page' &&
-          playwrightReceiverTypes.get(bindings.get(expression.callee.object)) !== 'Page') return false;
       const pageFunction = expression.arguments[0];
       return ['ArrowFunctionExpression', 'FunctionExpression'].includes(pageFunction?.type) ||
         (pageFunction?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, pageFunction)));
