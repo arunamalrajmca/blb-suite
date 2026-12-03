@@ -562,3 +562,17 @@ This fixture demonstrates a real nested worker/MessagePort transport path, but t
 The unified analyzer tests already cover unresolved SharedWorker and ServiceWorker Blob-source generation where message-derived source fragments are concatenated, and assert that no generated execution edge is inferred. The next generated-source work should extend those cases to the real relay/sink shape above, including a negative case where the message-supplied URL is unknown and another where a payload is only data. No execution edge should be inferred from a MessagePort transfer or URL-shaped message field alone.
 
 No production files changed in this review. The existing 120 callback-owner observations / 117 source-location groups / 26 source expressions remain the last emitted census; this review does not reclassify or reduce those counts.
+
+
+## Playwright extension-worker fixture provenance gate — 2026-12-03
+
+The unified audit's native `extensionWorker.evaluate()` Promise contract is now guarded by a source-checked fixture precondition:
+
+- The spec must import the `test` binding from the shared `./fixtures` module.
+- The evaluated receiver must be the `extensionWorker` property binding from the first destructured parameter of a direct test callback invoked through that imported `test` binding. A same-named local, ordinary function parameter, or worker-like object created inside the callback is not accepted.
+- The actual `tests/browser/fixtures.js` AST must contain the `extensionWorker` fixture inside `base.extend(...)`, and that fixture must call `context.serviceWorkers()`, retain the `context.waitForEvent('serviceworker')` fallback, and yield `worker` through `use(worker)`.
+- Positive and negative synthetic fixtures cover the injected parameter, a same-named local/unbound object, and a deliberately mismatched fixture that yields a page.
+
+This establishes the exact Playwright fixture-to-worker-object precondition only. It does **not** yet connect the serialized callback body to worker-global lexical bindings in `extension/background.js`, nor does it prove the worker-side Map values through iterator/spread/array/Map callback propagation. The production Promise-Map and custom-thenable distinction remains unchanged. Do not reclassify the callback-owner census or reduce any unresolved observations until that separate cross-realm bridge is implemented and tested.
+
+CI for the current draft PR head is pending/in progress; the fixture regression tests are not yet reported as passed.
