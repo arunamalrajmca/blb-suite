@@ -516,8 +516,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, (node, parent) => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
           node.init?.type === 'CallExpression' && node.init.callee.type === 'Identifier' &&
-          node.init.callee.name === 'require' && !hasLocalRequireBinding &&
-          !bindings.get(node.init.callee) &&
+          node.init.callee.name === 'require' && !bindings.get(node.init.callee) &&
           !ast.body.some(statement =>
             statement.type === 'FunctionDeclaration' && statement.id?.name === 'require') &&
           node.init.arguments[0]?.type === 'Literal' && typeof node.init.arguments[0].value === 'string' &&
@@ -4181,7 +4180,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
           node.init?.type === 'CallExpression' && node.init.callee?.type === 'Identifier' &&
-          node.init.callee.name === 'require' && !bindings.get(node.init.callee) &&
+          node.init.callee.name === 'require' && !hasLocalRequireBinding &&
+          !bindings.get(node.init.callee) &&
           node.init.arguments[0]?.type === 'Literal' && node.init.arguments[0].value === '@playwright/test' &&
           parentByFile.get(file)?.get(node)?.kind === 'const') {
         for (const property of node.id.properties || []) {
