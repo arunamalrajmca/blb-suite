@@ -4046,6 +4046,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             !bindings.get(expression)) return 'primitive:number:NaN';
         if (expression?.type === 'UnaryExpression' &&
             ['+', '-'].includes(expression.operator) &&
+            expression.argument?.type === 'Identifier' &&
+            expression.argument.name === 'NaN' && !bindings.get(expression.argument)) {
+          return 'primitive:number:NaN';
+        }
+        if (expression?.type === 'UnaryExpression' &&
+            ['+', '-'].includes(expression.operator) &&
             expression.argument?.type === 'Literal' &&
             typeof expression.argument.value === 'number') {
           const value = expression.operator === '-' ? -expression.argument.value : +expression.argument.value;
