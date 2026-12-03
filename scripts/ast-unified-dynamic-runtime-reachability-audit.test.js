@@ -9153,3 +9153,102 @@ test('does not bridge shadowed, duplicate, or reassigned async manifest-worker f
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('resolves Playwright Promise methods only through verified built-in fixture and value provenance', () => {
+  const result = run({
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/playwright-promise-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("verified Playwright receiver types", async ({ page, context }) => {',
+      '  page.goto("https://example.com").catch(onFailure);',
+      '  page.evaluate(() => true).catch(onFailure);',
+      '  page.close().catch(onFailure);',
+      '  context.newPage().catch(onFailure);',
+      '  const observer = await context.newPage();',
+      '  observer.goto("https://example.com").catch(onFailure);',
+      '  observer.evaluate(() => true).catch(onFailure);',
+      '  observer.close().catch(onFailure);',
+      '  const browser = context.browser();',
+      '  browser.newBrowserCDPSession().catch(onFailure);',
+      '  const cdp = await browser.newBrowserCDPSession();',
+      '  cdp.send("Target.getTargets").catch(onFailure);',
+      '  cdp.detach().catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/playwright-promise-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(sites.length, 10, JSON.stringify(sites));
+  assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not infer Playwright Promise contracts from same-named local or reassigned receivers', () => {
+  const fixtures = {
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n')
+  };
+  const shadowed = run({
+    ...fixtures,
+    'tests/browser/playwright-promise-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("local page shadow", async ({ page }) => {',
+      '  function useLocal(page) { page.close().catch(onFailure); }',
+      '});'
+    ].join('\n')
+  });
+  const reassigned = run({
+    ...fixtures,
+    'tests/browser/playwright-promise-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("reassigned page value", async ({ context }) => {',
+      '  let observer;',
+      '  observer = await context.newPage();',
+      '  observer = { close() { return { catch(callback) { return callback(); } }; } };',
+      '  observer.close().catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  const unverifiedImport = run({
+    'tests/browser/playwright-promise-provenance.spec.js': [
+      "const { test } = require('@playwright/test');",
+      'function onFailure() {}',
+      'test("direct Playwright import without shared fixture proof", async ({ page }) => {',
+      '  page.close().catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  for (const result of [shadowed, reassigned, unverifiedImport]) {
+    const site = result.dynamicSites.find(item =>
+      item.file === 'tests/browser/playwright-promise-provenance.spec.js' &&
+      item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+      item.callback === 'onFailure');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});

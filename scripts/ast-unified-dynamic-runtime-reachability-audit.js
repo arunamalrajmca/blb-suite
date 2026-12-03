@@ -4099,8 +4099,23 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // an arbitrary same-named object. Verify the fixture's service-worker
     // acquisition/yield contract and require specs to import that fixture.
     const hasVerifiedExtensionWorkerFixture = (() => {
-      const fixtureAst = asts.get(path.join(root, 'tests', 'browser', 'fixtures.js'));
+      const fixturePath = path.join(root, 'tests', 'browser', 'fixtures.js');
+      const fixtureAst = asts.get(fixturePath);
       if (!fixtureAst) return false;
+      const fixtureBindings = bindingByFile.get(fixturePath);
+      let importsPlaywrightBaseTest = false;
+      visit(fixtureAst, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'ObjectPattern' ||
+            node.init?.type !== 'CallExpression' || node.init.callee?.type !== 'Identifier' ||
+            node.init.callee.name !== 'require' || fixtureBindings?.get(node.init.callee) ||
+            node.init.arguments[0]?.type !== 'Literal' ||
+            node.init.arguments[0].value !== '@playwright/test') return;
+        importsPlaywrightBaseTest = (node.id.properties || []).some(property =>
+          property.type === 'Property' && !property.computed &&
+          property.key?.name === 'test' && property.value?.type === 'Identifier' &&
+          property.value.name === 'base');
+      });
+      if (!importsPlaywrightBaseTest) return false;
       let verified = false;
       visit(fixtureAst, declaration => {
         if (verified || declaration.type !== 'VariableDeclarator' ||
@@ -4152,6 +4167,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     });
     const browserFixtureWorkerBindings = new Set();
+    const playwrightReceiverTypes = new Map();
+    const addPlaywrightReceiverType = (key, type) => {
+      if (!key || !type) return false;
+      if (!playwrightReceiverTypes.has(key)) {
+        playwrightReceiverTypes.set(key, type);
+        return true;
+      }
+      if (playwrightReceiverTypes.get(key) !== type) {
+        playwrightReceiverTypes.set(key, null);
+        return true;
+      }
+      return false;
+    };
     visit(ast, node => {
       if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier' ||
           !importedBrowserTestBindings.has(bindings.get(node.callee))) return;
@@ -4160,11 +4188,66 @@ function analyze(root = path.resolve(__dirname, '..')) {
           callback.params?.[0]?.type !== 'ObjectPattern') return;
       for (const property of callback.params[0].properties || []) {
         if (property.type !== 'Property' || property.computed ||
-            property.key?.name !== 'extensionWorker' || property.value?.type !== 'Identifier') continue;
+            property.value?.type !== 'Identifier') continue;
         const key = bindings.get(property.value);
-        if (key) browserFixtureWorkerBindings.add(key);
+        if (property.key?.name === 'extensionWorker') {
+          if (key) browserFixtureWorkerBindings.add(key);
+        } else if (property.key?.name === 'page') {
+          addPlaywrightReceiverType(key, 'Page');
+        } else if (property.key?.name === 'context') {
+          addPlaywrightReceiverType(key, 'BrowserContext');
+        } else if (property.key?.name === 'browser') {
+          addPlaywrightReceiverType(key, 'Browser');
+        }
       }
     });
+    const playwrightTypeOfExpression = (expression, depth = 0) => {
+      if (!expression || depth > 8) return null;
+      if (expression.type === 'AwaitExpression') return playwrightTypeOfExpression(expression.argument, depth + 1);
+      if (expression.type === 'Identifier') return playwrightReceiverTypes.get(bindings.get(expression)) || null;
+      if (expression.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return null;
+      const receiverType = playwrightTypeOfExpression(expression.callee.object, depth + 1);
+      const method = expression.callee.computed
+        ? staticValue(expression.callee.property, constants, 0, bindings)
+        : expression.callee.property?.name;
+      if (receiverType === 'BrowserContext' && method === 'newPage') return 'Page';
+      if (receiverType === 'BrowserContext' && method === 'browser') return 'Browser';
+      if (receiverType === 'Browser' && method === 'newPage') return 'Page';
+      if (receiverType === 'Browser' && method === 'newBrowserCDPSession') return 'CDPSession';
+      if (receiverType === 'Page' && method === 'context') return 'BrowserContext';
+      return null;
+    };
+    let playwrightTypeChanged = true;
+    for (let pass = 0; pass < 8 && playwrightTypeChanged; pass++) {
+      playwrightTypeChanged = false;
+      visit(ast, node => {
+        if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' && node.init) {
+          const key = bindings.get(node.id);
+          if (!key || (assignedFunctionWrites.get(file + '::' + key) || []).length) return;
+          const type = playwrightTypeOfExpression(node.init);
+          if (type && addPlaywrightReceiverType(key, type)) playwrightTypeChanged = true;
+        }
+        if (node.type === 'AssignmentExpression' && node.operator === '=' && node.left?.type === 'Identifier') {
+          const key = bindings.get(node.left);
+          const writes = key && assignedFunctionWrites.get(file + '::' + key) || [];
+          if (writes.length !== 1 || writes[0].node !== node) return;
+          const type = playwrightTypeOfExpression(node.right);
+          if (type && addPlaywrightReceiverType(key, type)) playwrightTypeChanged = true;
+        }
+      });
+    }
+    const playwrightPromiseMethods = {
+      Page: new Set(['goto', 'evaluate', 'close']),
+      BrowserContext: new Set(['newPage', 'close']),
+      Browser: new Set(['newPage', 'newBrowserCDPSession']),
+      CDPSession: new Set(['send', 'detach'])
+    };
+    const isNativePlaywrightPromiseExpression = expression => {
+      if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
+          expression.callee.computed || expression.callee.object?.type !== 'Identifier') return false;
+      const receiverType = playwrightReceiverTypes.get(bindings.get(expression.callee.object));
+      return Boolean(receiverType && playwrightPromiseMethods[receiverType]?.has(expression.callee.property?.name));
+    };
     const isNativePlaywrightEvaluate = expression => {
       if (!rel(root, file).startsWith('tests/') || !file.endsWith('.spec.js') ||
           expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
@@ -4178,6 +4261,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           (!bindings.get(expression.callee.object) ||
            !browserFixtureWorkerBindings.has(bindings.get(expression.callee.object)) ||
            !hasVerifiedExtensionWorkerFixture)) return false;
+      if (expression.callee.object.name === 'page' &&
+          playwrightReceiverTypes.get(bindings.get(expression.callee.object)) !== 'Page') return false;
       const pageFunction = expression.arguments[0];
       return ['ArrowFunctionExpression', 'FunctionExpression'].includes(pageFunction?.type) ||
         (pageFunction?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, pageFunction)));
@@ -4279,7 +4364,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
     const isNativePromiseExpression = (expression, depth = 0, useNode = null) => {
       if (!expression || depth > 8) return false;
-      if (isNativePromiseFactory(expression)) return true;
+      if (isNativePromiseFactory(expression) || isNativePlaywrightPromiseExpression(expression)) return true;
       if (expression.type === 'LogicalExpression' && expression.operator === '||' &&
           isNativePromiseFactory(expression.right) &&
           expression.left?.type === 'CallExpression' &&
