@@ -4122,7 +4122,7 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
       '  return operation;',
       '}',
       'function clearInjection(key) { contentScriptInjectionLocks.delete(key); }'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/fixtures.js': [
       'const test = base.extend({',
       '  extensionWorker: async ({ context }, use) => {',
@@ -4131,7 +4131,7 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
       '    await use(worker);',
       '  }',
       '});'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/worker-promise-map.spec.js': [
       'const { test } = require("./fixtures");',
       'test("worker Map values", async ({ extensionWorker }) => {',
@@ -4144,7 +4144,7 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
       '    return Promise.all(pending.map(operation => operation.catch(onInjectionFailure)));',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const catches = result.dynamicSites.filter(item =>
     item.file === 'tests/browser/worker-promise-map.spec.js' &&
@@ -4172,7 +4172,7 @@ test('does not bridge a manifest worker Promise Map after an opaque replacement 
       'function enqueueRegistration(key) { runtimeContentScriptRegistrationLocks.set(key, Promise.resolve()); }',
       'function replaceWithUnknown(key, value) { runtimeContentScriptRegistrationLocks.set(key, value); }',
       'function clearRegistration(key) { runtimeContentScriptRegistrationLocks.delete(key); }'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/fixtures.js': [
       'const test = base.extend({',
       '  extensionWorker: async ({ context }, use) => {',
@@ -4181,7 +4181,7 @@ test('does not bridge a manifest worker Promise Map after an opaque replacement 
       '    await use(worker);',
       '  }',
       '});'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/worker-promise-map-opaque.spec.js': [
       'const { test } = require("./fixtures");',
       'test("opaque worker Map write", async ({ extensionWorker }) => {',
@@ -4190,7 +4190,7 @@ test('does not bridge a manifest worker Promise Map after an opaque replacement 
       '    return Promise.all(pending.map(operation => operation.catch(onWorkerFailure)));',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.ok(result.uncertainty.some(item =>
     item.file === 'tests/browser/worker-promise-map-opaque.spec.js' &&
