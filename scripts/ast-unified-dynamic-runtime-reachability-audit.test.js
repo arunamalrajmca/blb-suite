@@ -10043,7 +10043,7 @@ test('traces optional Playwright Page close through one Page assignment and lite
       "const { test: base } = require('@playwright/test');",
       'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
       'module.exports = { test };'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/nullable-page-cleanup.spec.js': [
       "const { test } = require('./fixtures');",
       'function onFailure() {}',
@@ -10056,7 +10056,7 @@ test('traces optional Playwright Page close through one Page assignment and lite
       '  popup = null;',
       '  await popup?.close().catch(onFailure);',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
     item.file === 'tests/browser/nullable-page-cleanup.spec.js' &&
@@ -10074,7 +10074,7 @@ test('does not infer optional Page cleanup after unknown replacement or referenc
       "const { test: base } = require('@playwright/test');",
       'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
       'module.exports = { test };'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/nullable-page-cleanup.spec.js': [
       "const { test } = require('./fixtures');",
       'function onFailure() {}',
@@ -10085,7 +10085,7 @@ test('does not infer optional Page cleanup after unknown replacement or referenc
       '  popup = unknownPage();',
       '  await popup?.close().catch(onFailure);',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const escaped = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
@@ -10094,7 +10094,7 @@ test('does not infer optional Page cleanup after unknown replacement or referenc
       "const { test: base } = require('@playwright/test');",
       'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
       'module.exports = { test };'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/nullable-page-cleanup.spec.js': [
       "const { test } = require('./fixtures');",
       'function onFailure() {}',
@@ -10106,7 +10106,7 @@ test('does not infer optional Page cleanup after unknown replacement or referenc
       '  popup = null;',
       '  await popup?.close().catch(onFailure);',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   for (const candidate of [replaced, escaped]) {
     const site = candidate.dynamicSites.find(item =>
