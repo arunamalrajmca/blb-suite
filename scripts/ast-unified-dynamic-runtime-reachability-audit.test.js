@@ -9391,7 +9391,7 @@ test('verifies local Playwright context and page fixture producers before typing
       '  const button = page.locator("#button");',
       '  button.isVisible().catch(onFailure);',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const sites = result.dynamicSites.filter(item =>
     item.file === 'tests/browser/local-playwright-fixtures.spec.js' &&
@@ -9411,7 +9411,7 @@ test('keeps custom local Playwright page and context fixture values opaque when 
       '});',
       'const onFailure = globalThis.onFailure;',
       'test("custom page fixture", async ({ page }) => { page.close().catch(onFailure); });'
-    ].join('\\n')
+    ].join('\n')
   });
   const customContext = run({
     'tests/browser/local-playwright-fixtures.spec.js': [
@@ -9422,7 +9422,7 @@ test('keeps custom local Playwright page and context fixture values opaque when 
       '});',
       'const onFailure = globalThis.onFailure;',
       'test("custom context fixture", async ({ page }) => { page.close().catch(onFailure); });'
-    ].join('\\n')
+    ].join('\n')
   });
   for (const result of [customPage, customContext]) {
     const site = result.dynamicSites.find(item =>
