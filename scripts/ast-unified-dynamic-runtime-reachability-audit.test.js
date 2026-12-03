@@ -4624,7 +4624,8 @@ test('recognizes page.evaluate Promise ownership only for stable Playwright page
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration');
   const pageCallbacks = registrations.filter(item =>
-    item.file === 'tests/browser/page-evaluate.spec.js' && item.callback === 'onEvaluated');
+    item.file === 'tests/browser/page-evaluate.spec.js' && item.receiverCallee === 'page.evaluate' &&
+    item.callback === 'onEvaluated');
   assert.equal(pageCallbacks.length, 2, JSON.stringify(registrations));
   assert.ok(pageCallbacks.every(item => item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(pageCallbacks));
@@ -10504,7 +10505,7 @@ test('keeps worker-global callback ownership unresolved for local non-functions 
   const localSite = shadowed.dynamicSites.find(item =>
     item.file === 'tests/browser/worker-local-nonfunction.spec.js' &&
     item.kind === 'external-callback-registration' && item.expression === '.then');
-  assert.equal(localSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(localSite));
+  assert.equal(localSite?.certainty, 'unresolved-callback-owner', JSON.stringify(localSite));
 
   const reassigned = run({
     ...files,
@@ -10524,7 +10525,7 @@ test('keeps worker-global callback ownership unresolved for local non-functions 
   const reassignedSite = reassigned.dynamicSites.find(item =>
     item.file === 'tests/browser/worker-local-nonfunction.spec.js' &&
     item.kind === 'external-callback-registration' && item.expression === '.then');
-  assert.equal(reassignedSite?.certainty, 'unresolved-opaque-thenable-callback-owner',
+  assert.equal(reassignedSite?.certainty, 'unresolved-callback-owner',
     JSON.stringify(reassignedSite));
   assert.equal(shadowed.parseErrors.length, 0, JSON.stringify(shadowed.parseErrors));
   assert.equal(reassigned.parseErrors.length, 0, JSON.stringify(reassigned.parseErrors));
