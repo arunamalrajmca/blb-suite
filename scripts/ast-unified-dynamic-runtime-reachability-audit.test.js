@@ -4388,9 +4388,8 @@ test('propagates verified extensionWorker fixture identity through a non-escapin
     ].join('\n'),
     'tests/browser/worker-fixture-helper.spec.js': [
       "const { test } = require('./fixtures');",
-      'function onFailure() {}',
       'async function cleanup(extensionWorker) {',
-      '  await extensionWorker.evaluate(() => reconcile().catch(onFailure));',
+      '  await extensionWorker.evaluate(() => { function onFailure() {} return reconcile().catch(onFailure); });',
       '}',
       'test("local helper worker provenance", async ({ extensionWorker }) => {',
       '  await cleanup(extensionWorker);',
@@ -4422,9 +4421,8 @@ test('propagates verified extensionWorker fixture identity through a non-escapin
     ].join('\n'),
     'tests/browser/worker-fixture-helper.spec.js': [
       "const { test } = require('./fixtures');",
-      'function onFailure() {}',
       'async function cleanup(extensionWorker) {',
-      '  await extensionWorker.evaluate(() => reconcile().catch(onFailure));',
+      '  await extensionWorker.evaluate(() => { function onFailure() {} return reconcile().catch(onFailure); });',
       '}',
       'test("fixture caller", async ({ extensionWorker }) => { await cleanup(extensionWorker); });',
       'cleanup({ evaluate() { return Promise.resolve(); } });'
@@ -4455,9 +4453,8 @@ test('propagates verified extensionWorker fixture identity through a non-escapin
     ].join('\n'),
     'tests/browser/worker-fixture-helper.spec.js': [
       "const { test } = require('./fixtures');",
-      'function onFailure() {}',
       'async function cleanup(extensionWorker) {',
-      '  await extensionWorker.evaluate(() => reconcile().catch(onFailure));',
+      '  await extensionWorker.evaluate(() => { function onFailure() {} return reconcile().catch(onFailure); });',
       '}',
       'function retain(callback) {}',
       'retain(cleanup);',
