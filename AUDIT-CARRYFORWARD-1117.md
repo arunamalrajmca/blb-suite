@@ -1005,7 +1005,7 @@ Validated analyzer/test head: `2f0b68548960f786477ed46489d32ff58497862d`.
 ### Fresh callback-owner census and validation
 
 - Focused unified dynamic-runtime tests: **373/373 passed**, 0 failures, 0 skipped.
-- Unified analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,914 graph edges**, **4,798 dynamic/runtime sites**, **1,375 scoped uncertainty sites**, **178 reachable files**, and **14 files in the uncertain dynamic-target inventory**.
+- Unified analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,915 graph edges**, **4,798 dynamic/runtime sites**, **1,375 scoped uncertainty sites**, **178 reachable files**, and **14 files in the uncertain dynamic-target inventory**.
 - Fresh unresolved callback-owner census: **3 observations / 2 unique source locations / 2 unique source expressions**. All three are `unresolved-callback-owner`: two callback arguments at `tests/browser/service-worker-lifecycle.spec.js:3368` (`gate.then`, `onFulfilled` and `onRejected`) and one at `:3371` (`gate.catch`, `onRejected`). The former popup observation is resolved.
 - Focused browser behavior tests for `popup-master-toggle-regression.spec.js` and `service-worker-lifecycle.spec.js`: **64/64 passed**, 0 failures, 0 skipped.
 - HARD-GATE repository AST audits: all eight audit families (symbol, repository, owner, cross-module, runtime, unified, computed, and metaprogramming) completed and checkpointed successfully. Their input fingerprints did not match the older saved audit results, so the runner correctly reran them rather than reusing stale checkpoints. The repository AST section's final checkpoint passed.
@@ -1016,7 +1016,7 @@ This supersedes the prior three-observation / three-location census above. The b
 
 ## Latest callback-owner follow-up — 2026-12-03
 
-Latest validated analyzer/test head: `2f0b68548960f786477ed46489d32ff58497862d`.
+Latest validated analyzer/test head: `55c41e9931acb21d1ca18e41ac29cfb65c54a361`.
 
 ### Resolved since the three-observation census
 
@@ -1039,23 +1039,23 @@ This removes unrestricted spread forwarding but does **not** prove where the cal
 
 | Source location | Observations | Callback parameters |
 |---|---:|---|
-| `service-worker-lifecycle.spec.js:3368` — `gate.then` | 2 | `onFulfilled`, `onRejected` |
-| `service-worker-lifecycle.spec.js:3371` — `gate.catch` | 1 | `onRejected` |
+| `service-worker-lifecycle.spec.js:3370` — `gate.then` | 2 | `onFulfilled`, `onRejected` |
+| `service-worker-lifecycle.spec.js:3374` — `gate.catch` | 1 | `onRejected` |
 
 The producer-to-consumer trace remains:
 
 1. A native Promise `gate` is created inside the verified worker-evaluate callback.
 2. The custom `trackedLock` thenable is inserted into the production `contentScriptInjectionLocks` Map.
 3. The service worker reads the Map value in `ensureContentScriptInTab()` and in the `chrome.tabs.onUpdated` listener.
-4. Explicit `.catch()` consumers pass inline callbacks; returning `earlierActivation` from the async listener triggers thenable assimilation and supplies Promise resolver callbacks to `.then()`.
+4. Explicit `.catch()` consumers pass inline callbacks; returning `earlierActivation` from the async listener triggers thenable assimilation and supplies Promise resolver callbacks to `.then()`. The focused browser regression now sets and polls `thenObserved`, verifying that this implicit `.then()` invocation actually occurs.
 
 The analyzer's deliberate test-override guard still prevents treating the Map name alone as proof. The next required bridge is the exact test-created Map value to those worker consumers, including the async-return assimilation path and the explicit catch callback callsites. Until that bridge has positive and negative source-shaped tests, all three callback-owner observations remain unresolved.
 
-### Validation on `2f0b68548960f786477ed46489d32ff58497862d`
+### Validation on `55c41e9931acb21d1ca18e41ac29cfb65c54a361`
 
 - Focused unified dynamic-runtime regressions: **373/373 passed**, 0 failures, 0 skipped.
 - Unified analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,914 graph edges**, **4,798 dynamic/runtime sites**, **1,375 scoped uncertainty sites**, **178 reachable files**, and **14 uncertain dynamic-target inventory files**.
-- References & Double-click: passed.
+- References & Double-click: passed, including the focused changed-spec browser run: **64/64 passed**, 0 failures, 0 skipped. The selected specs were `popup-master-toggle-regression.spec.js` and `service-worker-lifecycle.spec.js`.
 - Latest-main ancestry: passed.
 - Full Browser Concurrency Equivalence: passed.
 - HARD-GATE: passed.
