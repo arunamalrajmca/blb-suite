@@ -916,8 +916,14 @@ The nine automated P2 findings from merged PR #1118 are being addressed together
 - Tightened the page-evaluate fixture regression: an arbitrary local `page` parameter remains unresolved. Existing positive coverage through a source-proven Playwright Page producer remains the positive control.
 - Existing positive and negative cases continue to cover unshadowed worker globals, immutable CommonJS async exports, valid Page fixture methods, stable Blob guards, and an unmutated ScriptTagger Promise queue.
 
-### Validation status
+### Validation status — analyzer/test tree at head 4f2e2e2801cd214843afc0f62c4d4e4a153cebaf
 
-The source and test changes have been committed to the existing PR #1119 branch. Authored regression cases are not counted as passing until the focused test workflow executes on the new head. The analyzer must then be rerun and its callback-owner census refreshed from that exact head; no observation reduction is claimed here.
+- Focused unified dynamic-runtime regression tests: **370/370 passed**, zero failures, zero skipped.
+- Unified dynamic/runtime analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,745 graph edges**, **4,793 dynamic/runtime sites**, **1,376 scoped uncertainty sites**, **178 reachable files**, and **14 files held in the uncertain dynamic-target inventory**.
+- Fresh unresolved callback-owner census: **4 observations / 4 unique source locations / 4 unique source expressions** — **2 opaque thenable** and **2 unresolved spread-callback** observations. The exact remaining sites are `optional-host-permission-lifecycle.spec.js:2103`, `popup-master-toggle-regression.spec.js:399`, and `service-worker-lifecycle.spec.js:3368` and `:3371`.
+- No callback-owner observation was promoted by name matching or weakened provenance. The nine soundness fixes did not justify reducing the remaining census.
+- References & Double-click workflow passed, with browser feature/spec groups selector-skipped. Full Browser Concurrency Equivalence passed, with complete-inventory screening and deep repetition stages selector-skipped. Latest-main ancestry passed. HARD-GATE repository AST audit section was still running at the time of this record; package validation and browser feature matrices were selector-skipped.
+
+The documentation-only follow-up commit records the completed analyzer/test evidence from the exact code/test tree above. The broader callback-owner audit remains incomplete; all four observations stay unresolved.
 
 Audit tooling, tests, and carry-forward documentation only. No production behavior change, version bump, release, or merge.
