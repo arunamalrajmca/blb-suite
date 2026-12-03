@@ -4151,6 +4151,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     })();
     const importedBrowserTestBindings = new Set();
     const importedPlaywrightBaseBindings = new Set();
+    const importedBrowserTypeBindings = new Set();
     // In script-style Playwright specs, eslint-scope may leave a Program-level
     // function declaration named require unresolved at callsites. Reject
     // CommonJS base imports throughout such a file rather than treating that
@@ -4171,11 +4172,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, node => {
       if (node.type === 'ImportDeclaration' && node.source?.value === '@playwright/test') {
         for (const specifier of node.specifiers || []) {
-          if (specifier.type !== 'ImportSpecifier' || specifier.imported?.name !== 'test') continue;
+          if (specifier.type !== 'ImportSpecifier') continue;
           const key = bindings.get(specifier.local);
-          if (key && !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
+          if (specifier.imported?.name === 'test' && key &&
+              !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
             importedPlaywrightBaseBindings.add(key);
           }
+          if (specifier.imported?.name === 'chromium' && key) importedBrowserTypeBindings.add(key);
         }
       }
       if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
@@ -4185,12 +4188,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
           node.init.arguments[0]?.type === 'Literal' && node.init.arguments[0].value === '@playwright/test' &&
           parentByFile.get(file)?.get(node)?.kind === 'const') {
         for (const property of node.id.properties || []) {
-          if (property.type !== 'Property' || property.computed || property.key?.name !== 'test' ||
-              property.value?.type !== 'Identifier') continue;
+          if (property.type !== 'Property' || property.computed || property.value?.type !== 'Identifier') continue;
           const key = bindings.get(property.value);
-          if (key && !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
+          if (property.key?.name === 'test' && key &&
+              !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
             importedPlaywrightBaseBindings.add(key);
           }
+          if (property.key?.name === 'chromium' && key) importedBrowserTypeBindings.add(key);
         }
       }
     });
@@ -4237,12 +4241,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
         playwrightReceiverTypes.set(key, type);
         return true;
       }
-      if (playwrightReceiverTypes.get(key) !== type) {
+      const current = playwrightReceiverTypes.get(key);
+      if (current === null) return false;
+      if (current !== type) {
         playwrightReceiverTypes.set(key, null);
         return true;
       }
       return false;
     };
+    for (const key of importedBrowserTypeBindings) addPlaywrightReceiverType(key, 'BrowserType');
     visit(ast, node => {
       if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier' ||
           !importedBrowserTestBindings.has(bindings.get(node.callee))) return;
@@ -4275,11 +4282,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (expression.type === 'ChainExpression') return playwrightTypeOfExpression(expression.expression, depth + 1);
       if (expression.type === 'AwaitExpression') return playwrightTypeOfExpression(expression.argument, depth + 1);
       if (expression.type === 'Identifier') return playwrightReceiverTypes.get(bindings.get(expression)) || null;
+      if (expression.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
+        const owner = resolveFunctionOwner(file, expression.callee);
+        if (owner?.file === file) {
+          if (owner.node.body?.type !== 'BlockStatement') {
+            return playwrightTypeOfExpression(owner.node.body, depth + 1);
+          }
+          const returns = owner.node.body.body.filter(statement => statement.type === 'ReturnStatement');
+          if (returns.length === 1 && returns[0].argument) {
+            return playwrightTypeOfExpression(returns[0].argument, depth + 1);
+          }
+        }
+        return null;
+      }
       if (expression.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return null;
       const receiverType = playwrightTypeOfExpression(expression.callee.object, depth + 1);
       const method = expression.callee.computed
         ? staticValue(expression.callee.property, constants, 0, bindings)
         : expression.callee.property?.name;
+      if (receiverType === 'BrowserType' && method === 'launch') return 'Browser';
+      if (receiverType === 'BrowserType' && method === 'launchPersistentContext') return 'BrowserContext';
+      if (receiverType === 'BrowserType' && ['connect', 'connectOverCDP'].includes(method)) return 'Browser';
       if (receiverType === 'BrowserContext' && method === 'newPage') return 'Page';
       if (receiverType === 'BrowserContext' && method === 'browser') return 'Browser';
       if (receiverType === 'Browser' && method === 'newPage') return 'Page';
@@ -4296,6 +4319,25 @@ function analyze(root = path.resolve(__dirname, '..')) {
     let playwrightTypeChanged = true;
     for (let pass = 0; pass < 8 && playwrightTypeChanged; pass++) {
       playwrightTypeChanged = false;
+      const parameterTypeCandidates = new Map();
+      visit(ast, node => {
+        if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
+        const owner = resolveFunctionOwner(file, node.callee);
+        if (owner?.file !== file) return;
+        const targetBindings = bindingByFile.get(owner.file);
+        for (let index = 0; index < Math.min(node.arguments.length, owner.node.params.length); index++) {
+          const parameter = owner.node.params[index];
+          if (parameter.type !== 'Identifier') continue;
+          const parameterKey = targetBindings?.get(parameter);
+          if (!parameterKey || parameterIsReassigned(file, owner.node, parameterKey)) continue;
+          if (!parameterTypeCandidates.has(parameterKey)) parameterTypeCandidates.set(parameterKey, []);
+          parameterTypeCandidates.get(parameterKey).push(playwrightTypeOfExpression(node.arguments[index]));
+        }
+      });
+      for (const [key, candidates] of parameterTypeCandidates) {
+        if (!candidates.length || !candidates[0] || candidates.some(type => type !== candidates[0])) continue;
+        if (addPlaywrightReceiverType(key, candidates[0])) playwrightTypeChanged = true;
+      }
       visit(ast, node => {
         if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' && node.init) {
           const key = bindings.get(node.id);
@@ -4313,6 +4355,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
     }
     const playwrightPromiseMethods = {
+      BrowserType: new Set(['launch', 'launchPersistentContext', 'connect', 'connectOverCDP']),
       Page: new Set([
         'goto', 'evaluate', 'close', 'waitForFunction', 'waitForLoadState',
         'waitForEvent', 'screenshot'

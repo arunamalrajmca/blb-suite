@@ -9314,3 +9314,63 @@ test('keeps direct Playwright base.extend inference conservative across shadowin
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('traces BrowserType launch results and unanimous Playwright helper parameter types', () => {
+  const result = run({
+    'scripts/playwright-browser-type.js': [
+      "const { chromium } = require('@playwright/test');",
+      'function launch() { return chromium.launchPersistentContext("/tmp/profile"); }',
+      'async function inspectContext(context) {',
+      '  const page = await context.newPage();',
+      '  page.screenshot().catch(onFailure);',
+      '  page.close().catch(onFailure);',
+      '}',
+      'function onFailure() {}',
+      'async function run() {',
+      '  const context = await launch();',
+      '  context.waitForEvent("serviceworker").catch(onFailure);',
+      '  context.close().catch(onFailure);',
+      '  await inspectContext(context);',
+      '}'
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'scripts/playwright-browser-type.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(sites.length, 4, JSON.stringify(sites));
+  assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not infer BrowserType or helper parameter types from shadowed or disagreeing callsites', () => {
+  const shadowed = run({
+    'scripts/playwright-browser-type.js': [
+      'const chromium = { launchPersistentContext() { return { close() { return { catch(callback) { return callback(); } }; } }; } };',
+      'function onFailure() {}',
+      'async function run() {',
+      '  const context = await chromium.launchPersistentContext("/tmp/profile");',
+      '  context.close().catch(onFailure);',
+      '}'
+    ].join('\n')
+  });
+  const disagreeing = run({
+    'scripts/playwright-browser-type.js': [
+      "const { chromium } = require('@playwright/test');",
+      'function onFailure() {}',
+      'function closeContext(context) { context.close().catch(onFailure); }',
+      'const realContext = chromium.launchPersistentContext("/tmp/profile");',
+      'closeContext(realContext);',
+      'closeContext({ close() { return { catch(callback) { return callback(); } }; } });'
+    ].join('\n')
+  });
+  for (const result of [shadowed, disagreeing]) {
+    const site = result.dynamicSites.find(item =>
+      item.file === 'scripts/playwright-browser-type.js' &&
+      item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+      item.callback === 'onFailure');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
