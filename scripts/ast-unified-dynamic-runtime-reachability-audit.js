@@ -4369,7 +4369,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
         // the exact manifest worker's unique top-level function declaration.
         // Local declarations/shadowing retain precedence; absent or ambiguous
         // worker names remain unresolved.
-        if (serializedBoundary && !definition && !callbackKey) {
+        if (serializedBoundary && !definition) {
           const workerOwners = serializedWorkerGlobalFunctions.get(callback.name) || [];
           if (workerOwners.length === 1) {
             definition = workerOwners[0];
