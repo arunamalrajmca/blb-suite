@@ -8423,7 +8423,7 @@ test('does not treat a locally shadowed Object.freeze as a cross-script initiali
   });
   assert.equal(result.dynamicSites.some(site =>
     site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
-    site.certainty.startsWith('resolved-'), false), JSON.stringify(result.dynamicSites));
+    site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
