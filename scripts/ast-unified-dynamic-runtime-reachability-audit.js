@@ -4233,6 +4233,20 @@ function analyze(root = path.resolve(__dirname, '..')) {
         serializedWorkerGlobalFunctions.get(statement.id.name).push({ file: manifestWorkerFile, node: statement, key });
       }
     }
+    // Any unique top-level async function in the exact manifest worker returns
+    // a native Promise by language semantics. Admit it only when the declaration
+    // binding has no observed reassignment; serialized callbacks must still use
+    // a free identifier so callback-local shadowing cannot inherit this proof.
+    if (file === manifestWorkerFile) {
+      for (const [name, candidates] of serializedWorkerGlobalFunctions) {
+        if (candidates.length !== 1) continue;
+        const candidate = candidates[0];
+        if (candidate.node.async !== true ||
+            (assignedFunctionWrites.get(manifestWorkerFile + '::' + candidate.key) || []).length ||
+            assignedFunctionWriteNames.has(manifestWorkerFile + '::' + name)) continue;
+        manifestWorkerNativePromiseFunctionNames.add(name);
+      }
+    }
     const isNativeChromePromiseApi = expression => {
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return false;
       let root = expression.callee;

@@ -9039,3 +9039,117 @@ test('keeps mutable, shadowed, custom-thenable, and replaced CommonJS exports un
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('recognizes native Promise returns from unique top-level async manifest-worker functions', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': [
+      'async function recoverConfiguredTabsOnStartup() { return true; }',
+      'async function unregisterRuntimeContentScriptForPattern(pattern) { return false; }'
+    ].join('\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\n'),
+    'tests/browser/worker-async-global-promises.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("async worker globals return native Promises", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    function onFailure() {}',
+      '    await recoverConfiguredTabsOnStartup().catch(onFailure);',
+      '    await unregisterRuntimeContentScriptForPattern("https://example.com/*").catch(onFailure);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/worker-async-global-promises.spec.js' &&
+    item.kind === 'external-callback-registration' && item.callback === 'onFailure');
+  assert.equal(sites.length, 2, JSON.stringify(sites));
+  assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not bridge shadowed, duplicate, or reassigned async manifest-worker functions', () => {
+  const fixtureFiles = {
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\n')
+  };
+  const shadowed = run({
+    ...fixtureFiles,
+    'extension/background.js': [
+      'async function recoverConfiguredTabsOnStartup() { return true; }'
+    ].join('\n'),
+    'tests/browser/worker-async-global-promises.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("local shadow", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    function onFailure() {}',
+      '    const recoverConfiguredTabsOnStartup = () => ({ catch(callback) { return callback(); } });',
+      '    await recoverConfiguredTabsOnStartup().catch(onFailure);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  const duplicate = run({
+    ...fixtureFiles,
+    'extension/background.js': [
+      'async function recoverConfiguredTabsOnStartup() { return true; }',
+      'async function recoverConfiguredTabsOnStartup() { return false; }'
+    ].join('\n'),
+    'tests/browser/worker-async-global-promises.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("duplicate worker declaration", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    function onFailure() {}',
+      '    await recoverConfiguredTabsOnStartup().catch(onFailure);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  const reassigned = run({
+    ...fixtureFiles,
+    'extension/background.js': [
+      'async function recoverConfiguredTabsOnStartup() { return true; }',
+      'recoverConfiguredTabsOnStartup = function() { return { catch(callback) { return callback(); } }; };'
+    ].join('\n'),
+    'tests/browser/worker-async-global-promises.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("reassigned worker declaration", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    function onFailure() {}',
+      '    await recoverConfiguredTabsOnStartup().catch(onFailure);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  for (const result of [shadowed, duplicate, reassigned]) {
+    const site = result.dynamicSites.find(item =>
+      item.file === 'tests/browser/worker-async-global-promises.spec.js' &&
+      item.kind === 'external-callback-registration' && item.callback === 'onFailure');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
