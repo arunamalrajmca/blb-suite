@@ -4043,6 +4043,44 @@ test('recognizes the Playwright extensionWorker.evaluate Promise contract only i
 
 
 
+test('does not import test-realm callback declarations into serialized extensionWorker.evaluate callbacks', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\\n'),
+    'tests/browser/worker-evaluate-realm.spec.js': [
+      'const { test } = require("./fixtures");',
+      'function onWorkerFailure() {}',
+      'test("worker callback realm", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => Promise.resolve().catch(onWorkerFailure));',
+      '  await extensionWorker.evaluate(() => {',
+      '    function localWorkerFailure() {}',
+      '    return Promise.resolve().catch(localWorkerFailure);',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const catches = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/worker-evaluate-realm.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch');
+  assert.equal(catches.length, 2, JSON.stringify(catches));
+  const testRealmOwner = catches.find(item => item.callback === 'onWorkerFailure');
+  const workerLocalOwner = catches.find(item => item.callback === 'localWorkerFailure');
+  assert.ok(testRealmOwner, JSON.stringify(catches));
+  assert.equal(testRealmOwner.certainty, 'unresolved-callback-owner', JSON.stringify(testRealmOwner));
+  assert.equal(testRealmOwner.callbackTargets.length, 0, JSON.stringify(testRealmOwner));
+  assert.ok(workerLocalOwner?.certainty.startsWith('resolved-'), JSON.stringify(workerLocalOwner));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('recognizes additional documented MV3 tabs, windows, and scripting Promise contracts conservatively', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
