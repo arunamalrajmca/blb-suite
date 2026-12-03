@@ -1029,6 +1029,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (statement.type === 'ExportAllDeclaration' && statement.source?.value) {
         exportStars.push(statement.source.value);
       }
+      // Resolve only explicit named function references in a direct
+      // module.exports object literal. Computed properties, getters, spreads,
+      // and arbitrary export expressions remain outside this bridge.
+      if (statement.type === 'ExpressionStatement' &&
+          statement.expression?.type === 'AssignmentExpression' &&
+          statement.expression.operator === '=' &&
+          statement.expression.left?.type === 'MemberExpression' &&
+          !statement.expression.left.computed &&
+          statement.expression.left.object?.type === 'Identifier' &&
+          statement.expression.left.object.name === 'module' &&
+          !bindings.get(statement.expression.left.object) &&
+          statement.expression.left.property?.name === 'exports' &&
+          statement.expression.right?.type === 'ObjectExpression') {
+        for (const property of statement.expression.right.properties || []) {
+          if (property.type !== 'Property' || property.kind !== 'init' ||
+              property.computed || property.value?.type !== 'Identifier') continue;
+          const name = property.key?.name ?? property.key?.value;
+          const key = bindings.get(property.value);
+          if (typeof name === 'string' && key) exported.set(name, key);
+        }
+      }
     }
     exportsByFile.set(file, exported);
     reExportsByFile.set(file, reExports);
