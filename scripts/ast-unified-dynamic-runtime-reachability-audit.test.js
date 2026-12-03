@@ -9513,3 +9513,89 @@ test('does not propagate Playwright object properties from multiple or mutable h
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('recognizes only the exact shared extensionStorage fixture async set and clear Promise methods', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/extension-storage-promise.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  extensionStorage: async ({ extensionWorker }, use) => {',
+      '    await use({',
+      '      set: async values => extensionWorker.evaluate(async data => chrome.storage.local.set(data), values),',
+      '      clear: async () => extensionWorker.evaluate(async () => chrome.storage.local.clear())',
+      '    });',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/extension-storage-promise.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("verified extension storage fixture", async ({ extensionStorage }) => {',
+      '  extensionStorage.set({ masterEnabled: false }).catch(onFailure);',
+      '  extensionStorage.clear().catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/extension-storage-promise.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(sites.length, 2, JSON.stringify({sites,uncertainty:result.uncertainty}));
+  assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not infer extensionStorage Promise methods from a custom thenable fixture or a mutated parameter', () => {
+  const custom = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/extension-storage-promise.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  extensionStorage: async ({ extensionWorker }, use) => {',
+      '    await use({ set: values => ({ catch(callback) { return callback(values); } }), clear: () => ({ catch(callback) { return callback(); } }) });',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/extension-storage-promise.spec.js': [
+      "const { test } = require('./fixtures');",
+      'const onFailure = globalThis.onFailure;',
+      'test("custom storage thenable", async ({ extensionStorage }) => {',
+      '  extensionStorage.set({ masterEnabled: false }).catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  const mutated = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/extension-storage-promise.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  extensionStorage: async ({ extensionWorker }, use) => {',
+      '    await use({ set: async values => extensionWorker.evaluate(data => chrome.storage.local.set(data), values), clear: async () => extensionWorker.evaluate(() => chrome.storage.local.clear()) });',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/extension-storage-promise.spec.js': [
+      "const { test } = require('./fixtures');",
+      'const onFailure = globalThis.onFailure;',
+      'test("mutated storage parameter", async ({ extensionStorage }) => {',
+      '  extensionStorage.set = () => ({ catch(callback) { return callback(); } });',
+      '  extensionStorage.set({ masterEnabled: false }).catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  for (const result of [custom, mutated]) {
+    const site = result.dynamicSites.find(item =>
+      item.file === 'tests/browser/extension-storage-promise.spec.js' &&
+      item.kind === 'external-callback-registration' && item.expression === '.catch');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});

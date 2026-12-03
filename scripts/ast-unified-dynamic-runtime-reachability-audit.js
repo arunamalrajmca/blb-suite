@@ -4149,6 +4149,65 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       return verified;
     })();
+    const hasVerifiedExtensionStorageFixture = (() => {
+      if (!hasVerifiedPlaywrightBaseTest) return false;
+      const fixturePath = path.join(root, 'tests', 'browser', 'fixtures.js');
+      const fixtureAst = asts.get(fixturePath);
+      if (!fixtureAst) return false;
+      const fixtureBindings = bindingByFile.get(fixturePath);
+      let verified = false;
+      visit(fixtureAst, declaration => {
+        if (verified || declaration.type !== 'VariableDeclarator' ||
+            declaration.id?.type !== 'Identifier' || declaration.id.name !== 'test' ||
+            declaration.init?.type !== 'CallExpression' ||
+            declaration.init.callee?.type !== 'MemberExpression' ||
+            declaration.init.callee.object?.name !== 'base' ||
+            declaration.init.callee.property?.name !== 'extend' ||
+            declaration.init.arguments[0]?.type !== 'ObjectExpression') return;
+        const testKey = fixtureBindings?.get(declaration.id);
+        if (!testKey || (assignedFunctionWrites.get(fixturePath + '::' + testKey) || []).length) return;
+        const fixture = declaration.init.arguments[0].properties.find(property =>
+          property.type === 'Property' && !property.computed &&
+          property.key?.type === 'Identifier' && property.key.name === 'extensionStorage');
+        const owner = fixture?.value;
+        if (!['ArrowFunctionExpression', 'FunctionExpression'].includes(owner?.type) ||
+            owner.params?.[0]?.type !== 'ObjectPattern' || owner.params?.[1]?.type !== 'Identifier') return;
+        const workerProperty = owner.params[0].properties.find(property =>
+          property.type === 'Property' && !property.computed &&
+          property.key?.name === 'extensionWorker' && property.value?.type === 'Identifier');
+        const workerKey = workerProperty && fixtureBindings?.get(workerProperty.value);
+        const useKey = fixtureBindings?.get(owner.params[1]);
+        if (!workerKey || !useKey) return;
+        let yieldedObject = null, useCalls = 0;
+        visit(owner.body, node => {
+          if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier' ||
+              fixtureBindings?.get(node.callee) !== useKey) return;
+          useCalls++;
+          if (node.arguments.length === 1 && node.arguments[0]?.type === 'ObjectExpression') {
+            yieldedObject = node.arguments[0];
+          }
+        });
+        if (useCalls !== 1 || !yieldedObject || yieldedObject.properties.length !== 2) return;
+        const methods = new Map();
+        for (const property of yieldedObject.properties) {
+          if (property.type !== 'Property' || property.computed || property.kind !== 'init' ||
+              !['set', 'clear'].includes(property.key?.name) ||
+              property.value?.type !== 'ArrowFunctionExpression' || property.value.async !== true ||
+              property.value.body?.type !== 'CallExpression' ||
+              property.value.body.callee?.type !== 'MemberExpression' ||
+              property.value.body.callee.computed ||
+              property.value.body.callee.property?.name !== 'evaluate' ||
+              property.value.body.callee.object?.type !== 'Identifier' ||
+              fixtureBindings?.get(property.value.body.callee.object) !== workerKey) return;
+          if (property.key.name === 'set' && (property.value.params.length !== 1 ||
+              property.value.params[0]?.type !== 'Identifier')) return;
+          if (property.key.name === 'clear' && property.value.params.length !== 0) return;
+          methods.set(property.key.name, true);
+        }
+        verified = methods.has('set') && methods.has('clear');
+      });
+      return verified;
+    })();
     const importedBrowserTestBindings = new Set();
     const importedPlaywrightBaseBindings = new Set();
     const importedBrowserTypeBindings = new Set();
@@ -4319,6 +4378,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     });
     const browserFixtureWorkerBindings = new Set();
+    const nativePromiseObjectMethodsByBinding = new Map();
     const playwrightReceiverTypes = new Map();
     const addPlaywrightReceiverType = (key, type) => {
       if (!key || !type) return false;
@@ -4347,6 +4407,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (property.type !== 'Property' || property.computed ||
             property.value?.type !== 'Identifier') continue;
         const key = bindings.get(property.value);
+        if (property.key?.name === 'extensionStorage') {
+          if (key && hasVerifiedExtensionStorageFixture &&
+              !parameterIsReassigned(file, callback, key) &&
+              !parameterIsMutated(file, callback, key)) {
+            nativePromiseObjectMethodsByBinding.set(key, new Set(['set', 'clear']));
+          }
+          continue;
+        }
         if (property.key?.name === 'extensionWorker') {
           if (key && !verifiedLocalPlaywrightTestBindings.has(testKey) &&
               hasVerifiedExtensionWorkerFixture) browserFixtureWorkerBindings.add(key);
@@ -4535,8 +4603,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (expression?.type === 'ChainExpression') expression = expression.expression;
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
           expression.callee.computed) return false;
-      const receiverType = playwrightTypeOfExpression(expression.callee.object);
-      return Boolean(receiverType && playwrightPromiseMethods[receiverType]?.has(expression.callee.property?.name));
+      const method = expression.callee.property?.name;
+      const receiver = expression.callee.object;
+      if (receiver?.type === 'Identifier' &&
+          nativePromiseObjectMethodsByBinding.get(bindings.get(receiver))?.has(method)) return true;
+      const receiverType = playwrightTypeOfExpression(receiver);
+      return Boolean(receiverType && playwrightPromiseMethods[receiverType]?.has(method));
     };
     const isNativePlaywrightEvaluate = expression => {
       if (!rel(root, file).startsWith('tests/') || !file.endsWith('.spec.js') ||
