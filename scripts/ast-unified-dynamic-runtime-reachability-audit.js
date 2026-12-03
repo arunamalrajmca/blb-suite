@@ -5496,7 +5496,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
 
       const publications = [];
       visit(ast, candidate => {
-        if (candidate.type === 'AssignmentExpression' && candidate.operator === '=' &&
+        if (candidate.start < useNode.start && candidate.type === 'AssignmentExpression' &&
+            candidate.operator === '=' &&
             staticMemberPath(candidate.left, constants, bindings) === rootPath) publications.push(candidate);
       });
       if (publications.length !== 1) return false;
@@ -5536,8 +5537,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const aliasKeys = new Set();
       let invalidated = false;
       visit(ast, candidate => {
-        if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
-            candidate.init?.type === 'MemberExpression' &&
+        if (candidate.start < useNode.start && candidate.type === 'VariableDeclarator' &&
+            candidate.id?.type === 'Identifier' && candidate.init?.type === 'MemberExpression' &&
             staticMemberPath(candidate.init, constants, bindings) === rootPath) {
           const key = bindings.get(candidate.id);
           const statement = parentByFile.get(file)?.get(candidate);
@@ -5546,6 +5547,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       });
       visit(ast, candidate => {
+        if (candidate.start >= useNode.start) return;
         const target = candidate.type === 'AssignmentExpression' ? candidate.left :
           candidate.type === 'UpdateExpression' ? candidate.argument :
           candidate.type === 'UnaryExpression' && candidate.operator === 'delete' ? candidate.argument : null;
