@@ -5576,9 +5576,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const isAliasDeclaration = parent?.type === 'VariableDeclarator' && parent.id === candidate &&
             parent.init?.type === 'MemberExpression' &&
             staticMemberPath(parent.init, constants, bindings) === rootPath;
-          if (!isAliasDeclaration && (parent?.type !== 'MemberExpression' || parent.object !== candidate)) {
-            invalidated = true;
-          }
+          const isAliasReceiver = parent?.type === 'MemberExpression' && parent.object === candidate;
+          if (!isAliasDeclaration && !isAliasReceiver) invalidated = true;
         }
         if (candidate.type === 'MemberExpression' && staticMemberPath(candidate, constants, bindings) === rootPath) {
           const parent = parentByFile.get(file)?.get(candidate);
