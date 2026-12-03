@@ -10284,3 +10284,49 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
   assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
 });
+
+
+test('scopes Chrome API mutations to the exact Playwright test callback', () => {
+  const files = {
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/chrome-api-test-scope.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/chrome-api-test-scope.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onUnregisterFailure() {}',
+      'test("unmodified API in this test", () => {',
+      '  chrome.scripting.unregisterContentScripts({ids:["old"]}).catch(onUnregisterFailure);',
+      '});',
+      'test("different test mutates the API", () => {',
+      '  chrome.scripting.unregisterContentScripts = () => ({catch(callback) { callback(); }});',
+      '});'
+    ].join('\n')
+  };
+  const positive = run(files);
+  const positiveSite = positive.dynamicSites.find(item =>
+    item.file === 'tests/browser/chrome-api-test-scope.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression.endsWith('.catch'));
+  assert.ok(positiveSite?.certainty.startsWith('resolved-'), JSON.stringify({positiveSite,uncertainty:positive.uncertainty}));
+
+  const negative = run({
+    ...files,
+    'tests/browser/chrome-api-test-scope.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onUnregisterFailure() {}',
+      'test("same test mutates before calling", () => {',
+      '  chrome.scripting.unregisterContentScripts = () => ({catch(callback) { callback(); }});',
+      '  chrome.scripting.unregisterContentScripts({ids:["old"]}).catch(onUnregisterFailure);',
+      '});'
+    ].join('\n')
+  });
+  const negativeSite = negative.dynamicSites.find(item =>
+    item.file === 'tests/browser/chrome-api-test-scope.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression.endsWith('.catch'));
+  assert.equal(negativeSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(negativeSite));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+  assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+});

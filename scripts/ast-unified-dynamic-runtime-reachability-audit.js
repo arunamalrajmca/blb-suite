@@ -4099,6 +4099,54 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return null;
     };
+    // A Playwright test's built-in BrowserContext is test-scoped. Mutations
+    // in another test therefore do not taint this test's extension worker.
+    const promiseApiTestBindings = new Set();
+    visit(ast, node => {
+      if (node.type === 'ImportDeclaration' &&
+          (node.source?.value === './fixtures' || node.source?.value === '@playwright/test')) {
+        for (const specifier of node.specifiers || []) {
+          if (specifier.type === 'ImportSpecifier' && specifier.imported?.name === 'test') {
+            const key = bindings.get(specifier.local);
+            if (key && !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
+              promiseApiTestBindings.add(key);
+            }
+          }
+        }
+      }
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
+          node.init?.type === 'CallExpression' && node.init.callee?.type === 'Identifier' &&
+          node.init.callee.name === 'require' && !bindings.get(node.init.callee) &&
+          (node.init.arguments[0]?.value === './fixtures' ||
+            node.init.arguments[0]?.value === '@playwright/test')) {
+        for (const property of node.id.properties || []) {
+          if (property.type === 'Property' && !property.computed &&
+              property.key?.name === 'test' && property.value?.type === 'Identifier') {
+            const key = bindings.get(property.value);
+            if (key && !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
+              promiseApiTestBindings.add(key);
+            }
+          }
+        }
+      }
+    });
+    const playwrightTestCallbackScopeForNode = candidate => {
+      if (!rel(root, file).startsWith('tests/browser/') || !file.endsWith('.spec.js')) return null;
+      const parents = parentByFile.get(file);
+      let current = candidate;
+      while (current) {
+        if (['ArrowFunctionExpression', 'FunctionExpression'].includes(current.type)) {
+          const call = parents?.get(current);
+          if (call?.type === 'CallExpression' && call.arguments[1] === current &&
+              call.callee?.type === 'Identifier' &&
+              promiseApiTestBindings.has(bindings.get(call.callee))) return current;
+        }
+        current = parents?.get(current);
+      }
+      return null;
+    };
+    const chromePromiseApiScopeForNode = candidate =>
+      injectedScriptFunctionForNode(candidate) || playwrightTestCallbackScopeForNode(candidate);
     const mutatedChromePromiseApiWrites = new Map();
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
@@ -4109,18 +4157,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!mutatedChromePromiseApiWrites.has(apiPath)) mutatedChromePromiseApiWrites.set(apiPath, []);
       mutatedChromePromiseApiWrites.get(apiPath).push({
         node,
-        scope: injectedScriptFunctionForNode(node)
+        scope: chromePromiseApiScopeForNode(node)
       });
     });
     const chromePromiseApiMutatedAt = (apiPath, expression) => {
-      const scope = injectedScriptFunctionForNode(expression);
+      const scope = chromePromiseApiScopeForNode(expression);
       return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
-        write.scope === null || write.scope === scope);
+        write.scope === null || (scope === null ? write.scope !== null : write.scope === scope));
     };
     const chromePromiseApiMutatedBefore = (apiPath, node) => {
-      const scope = injectedScriptFunctionForNode(node);
+      const scope = chromePromiseApiScopeForNode(node);
       return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
-        (write.scope === null || write.scope === scope) && write.node.start < node.start);
+        (write.scope === null || (scope === null ? write.scope !== null : write.scope === scope)) &&
+        write.node.start < node.start);
     };
     // A bound Chrome API method retains the native API function and receiver.
     // Accept only an immutable, non-escaping const alias with the exact original
