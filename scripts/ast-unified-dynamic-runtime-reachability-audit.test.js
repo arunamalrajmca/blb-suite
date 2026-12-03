@@ -8295,13 +8295,13 @@ test('keeps nested relay/sink Worker targets and transferred MessagePort payload
       "relay.postMessage({type:'configure', sinkUrl});",
       "relay.postMessage({type:'attach'}, [new MessageChannel().port2]);",
       "port.postMessage('ordinary-data-payload');"
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/relay.js': [
       "self.onmessage = event => {",
       "  if (event.data?.type === 'configure') new Worker(event.data.sinkUrl);",
       "  if (event.data?.type === 'attach' && event.ports[0]) event.ports[0].postMessage('ordinary-data-payload');",
       "};"
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/plugins/sink.js': 'self.onmessage = event => { self.postMessage(event.data); };'
   });
   const nestedWorkers = result.dynamicSites.filter(item =>
