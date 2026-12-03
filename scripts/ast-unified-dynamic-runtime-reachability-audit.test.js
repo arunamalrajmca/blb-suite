@@ -9378,6 +9378,8 @@ test('does not infer BrowserType or helper parameter types from shadowed or disa
 
 test('verifies local Playwright context and page fixture producers before typing overridden fixtures', () => {
   const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/local-playwright-fixtures.spec.js');",
     'tests/browser/local-playwright-fixtures.spec.js': [
       "const { test: base, chromium } = require('@playwright/test');",
       'const test = base.extend({',
@@ -9404,6 +9406,8 @@ test('verifies local Playwright context and page fixture producers before typing
 
 test('keeps custom local Playwright page and context fixture values opaque when their producers are not proven', () => {
   const customPage = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/local-playwright-fixtures.spec.js');",
     'tests/browser/local-playwright-fixtures.spec.js': [
       "const { test: base } = require('@playwright/test');",
       'const test = base.extend({',
@@ -9414,6 +9418,8 @@ test('keeps custom local Playwright page and context fixture values opaque when 
     ].join('\n')
   });
   const customContext = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/local-playwright-fixtures.spec.js');",
     'tests/browser/local-playwright-fixtures.spec.js': [
       "const { test: base } = require('@playwright/test');",
       'const test = base.extend({',
