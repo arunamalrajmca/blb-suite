@@ -8823,6 +8823,7 @@ test('bridges only the exact ScriptTagger VM source-slice adapter callback into 
       '    }',
       '  };',
       '  vm.runInNewContext(background.slice(start, end), context);',
+      "  context.openScriptTaggerDestination('https://example.org/');",
       '}',
       'function secondHarness() {',
       "  const start = background.indexOf('// ScriptTagger has a stricter destination identity');",
