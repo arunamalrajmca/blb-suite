@@ -857,3 +857,11 @@ Keep this `.catch()` observation unresolved until that bridge is source-proven a
 - At the time of this note, AST focused tests/analyzer, latest-main ancestry, References & Double-click, and Full Browser Concurrency Equivalence had passed. HARD-GATE repository AST audits/checkpoints were still running; package validation and feature/browser matrices were selector-skipped.
 
 No production behavior change, version bump, release, or merge. PR #1118 remains draft/open on `main`.
+
+
+## Additional MV3 Chrome Promise API receiver — 2026-12-03
+
+- The unresolved cleanup at `tests/browser/context-menu-visibility-event-lifecycle.spec.js:210` calls `chrome.windows.remove(id)` without a callback inside a `Promise.all(...map(...))` cleanup.
+- The official Chrome Extensions API reference documents `chrome.windows.remove(windowId, callback?)` as returning `Promise<void>` for Manifest V3 (Chrome 88+). The analyzer's MV3 Promise API registry already covered `chrome.windows.update` but omitted `chrome.windows.remove`.
+- Added the exact one-argument no-callback contract. Regression coverage also verifies that supplying the callback overload does not receive Promise ownership, and that mutation or local `chrome` shadowing remains opaque.
+- This is a static analyzer contract correction only; it does not change extension production code.

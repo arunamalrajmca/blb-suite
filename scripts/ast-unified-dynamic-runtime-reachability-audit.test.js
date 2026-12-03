@@ -4375,22 +4375,27 @@ test('recognizes additional documented MV3 tabs, windows, and scripting Promise 
     'scripts/main.js': [
       'function onTab() {}',
       'function onWindow() {}',
+      'function onWindowRemove() {}',
       'function onScript() {}',
       'function onCallback() {}',
       'chrome.tabs.get(1).then(onTab);',
       'chrome.tabs.create({url:"https://example.test"}).then(onTab);',
       'chrome.tabs.update(1, {active:true}).then(onTab);',
       'chrome.windows.update(1, {focused:true}).then(onWindow);',
+      'chrome.windows.remove(1).catch(onWindowRemove);',
       'chrome.scripting.executeScript({target:{tabId:1}, func:() => true}).then(onScript);',
       'chrome.scripting.registerContentScripts([{id:"fixture", matches:["https://example.test/*"], js:["fixture.js"]}]).then(onScript);',
       'chrome.scripting.getRegisteredContentScripts().then(onScript);',
       'chrome.tabs.update(1, {active:true}, onCallback);',
       'chrome.windows.update(1, {focused:true}, onCallback);',
+      'chrome.windows.remove(1, onCallback);',
       'chrome.scripting.executeScript({target:{tabId:1}, func:() => true}, onCallback);'
     ].join('\n'),
     'scripts/mutated-mv3.js': [
       'chrome.scripting.executeScript = function() { return {then() {}}; };',
-      'chrome.scripting.executeScript({target:{tabId:1}, func:() => true}).then(() => {});'
+      'chrome.scripting.executeScript({target:{tabId:1}, func:() => true}).then(() => {});',
+      'chrome.windows.remove = function() { return {then() {}}; };',
+      'chrome.windows.remove(1).catch(() => {});'
     ].join('\n'),
     'scripts/shadowed-mv3.js': [
       'function run(chrome) { chrome.tabs.update(1, {active:true}).then(() => {}); }'
@@ -4398,21 +4403,25 @@ test('recognizes additional documented MV3 tabs, windows, and scripting Promise 
   });
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration');
-  for (const callback of ['onTab', 'onWindow', 'onScript']) {
+  for (const callback of ['onTab', 'onWindow', 'onWindowRemove', 'onScript']) {
     const matches = registrations.filter(item =>
       item.file === 'scripts/main.js' && item.callback === callback);
-    assert.equal(matches.length, callback === 'onTab' ? 3 : callback === 'onWindow' ? 1 : 3,
+    assert.equal(matches.length, callback === 'onTab' ? 3 :
+      callback === 'onWindow' || callback === 'onWindowRemove' ? 1 : 3,
       JSON.stringify(registrations));
     assert.ok(matches.every(item => item.certainty.startsWith('resolved-')),
       JSON.stringify(matches));
   }
   const callbackOverloads = registrations.filter(item =>
     item.file === 'scripts/main.js' && item.callback === 'onCallback');
-  assert.equal(callbackOverloads.length, 3, JSON.stringify(registrations));
+  assert.equal(callbackOverloads.length, 4, JSON.stringify(registrations));
   assert.ok(callbackOverloads.every(item => item.certainty === 'resolved-function-binding'),
     JSON.stringify(callbackOverloads));
   assert.ok(result.uncertainty.some(item =>
     item.file === 'scripts/mutated-mv3.js' && item.line === 2 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'scripts/mutated-mv3.js' && item.line === 4 &&
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item =>
     item.file === 'scripts/shadowed-mv3.js' && item.line === 1 &&

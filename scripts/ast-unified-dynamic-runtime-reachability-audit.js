@@ -4035,6 +4035,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       ['chrome.tabs.create', {min:1, max:1}],
       ['chrome.tabs.update', {min:2, max:2}],
       ['chrome.windows.update', {min:2, max:2}],
+      ['chrome.windows.remove', {min:1, max:1}],
       ['chrome.scripting.executeScript', {min:1, max:1}],
       ['chrome.scripting.registerContentScripts', {min:1, max:1}],
       ['chrome.scripting.getRegisteredContentScripts', {min:0, max:1}],
