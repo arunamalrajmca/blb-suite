@@ -4356,7 +4356,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
       '  }',
       '});',
       'module.exports = { test };'
-    ].join('\\n')
+    ].join('\n')
   };
   const positive = run({
     ...fixtureFiles,
@@ -4373,7 +4373,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
       '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const positiveSite = positive.dynamicSites.find(item =>
     item.file === 'tests/browser/worker-global-promise-property.spec.js' &&
@@ -4397,7 +4397,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
       '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const overwrittenProperty = run({
     ...fixtureFiles,
@@ -4414,7 +4414,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
       '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const overwrittenRoot = run({
     ...fixtureFiles,
@@ -4431,7 +4431,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
       '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const differentTest = run({
     ...fixtureFiles,
@@ -4449,7 +4449,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
       '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   for (const result of [customThenable, overwrittenProperty, overwrittenRoot, differentTest]) {
     const site = result.dynamicSites.find(item =>
