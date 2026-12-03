@@ -3928,6 +3928,38 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
     const nativePromiseBindings = new Set();
     for (const key of crossScriptInitializerPromiseParameters.get(file) || []) nativePromiseBindings.add(key);
+    // A direct const Promise constructor result is a native Promise only while
+    // the binding remains an unaliased receiver for its native settlement
+    // methods. This bounded local proof supports Promise adapters that forward
+    // explicit callbacks without accepting arbitrary thenables or escaped
+    // Promise instances.
+    if (nativePromiseIntrinsicsSafeForFile(file)) {
+      const localPromiseParents = parentByFile.get(file);
+      const localPromiseCandidates = [];
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
+            node.init.callee.name !== 'Promise' || bindings.get(node.init.callee) ||
+            localPromiseParents?.get(node)?.kind !== 'const') return;
+        const key = bindings.get(node.id);
+        if (key) localPromiseCandidates.push(key);
+      });
+      for (const key of localPromiseCandidates) {
+        let stableReceiverOnly = true;
+        visit(ast, use => {
+          if (use.type !== 'Identifier' || bindings.get(use) !== key) return;
+          const parent = localPromiseParents?.get(use);
+          if (parent?.type === 'VariableDeclarator' && parent.id === use) return;
+          const method = parent?.type === 'MemberExpression' && parent.object === use &&
+            !parent.computed ? parent.property?.name : null;
+          const call = parent && localPromiseParents?.get(parent);
+          if (['then', 'catch', 'finally'].includes(method) &&
+              call?.type === 'CallExpression' && call.callee === parent) return;
+          stableReceiverOnly = false;
+        });
+        if (stableReceiverOnly) nativePromiseBindings.add(key);
+      }
+    }
     // Carry a proven cross-script initializer Promise through a nested helper
     // only when the helper is lexically inside the initializer, has one direct
     // callsite (including immutable const aliases), and its function binding
