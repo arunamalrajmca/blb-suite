@@ -8371,27 +8371,27 @@ test('traces suite-settings initializer identity through the three manifest-orde
       '  global.BLBAutoHyperlinkerModule = Object.freeze({ initialize });',
       '})(globalThis);',
       'function onAutoReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/blb-verse-link-navigation.js': [
       '(function(global) {',
       '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onVerseReady); }',
       '  global.BLBVerseLinkNavigationModule = { initialize };',
       '})(globalThis);',
       'function onVerseReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/blb-passive-new-tab-targets.js': [
       '(function(global) {',
       '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onPassiveReady); }',
       '  global.BLBPassiveNewTabTargetsModule = Object.freeze({ initialize });',
       '})(globalThis);',
       'function onPassiveReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true}).then(value => value);',
       'globalThis.BLBAutoHyperlinkerModule.initialize({ suiteSettingsReadyPromise });',
       'globalThis.BLBVerseLinkNavigationModule.initialize({ suiteSettingsReadyPromise });',
       'globalThis.BLBPassiveNewTabTargetsModule.initialize({ suiteSettingsReadyPromise });'
-    ].join('\\n')
+    ].join('\n')
   });
   for (const [file, callback] of [
     ['extension/blb-auto-hyperlinker.js', 'onAutoReady'],
@@ -8415,11 +8415,11 @@ test('does not treat a locally shadowed Object.freeze as a cross-script initiali
       '  global.FeatureModule = Object.freeze({ initialize });',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const ready = Promise.resolve();',
       'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site =>
     site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
