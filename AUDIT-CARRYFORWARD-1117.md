@@ -714,3 +714,27 @@ The full current-head analyzer report retains the following lifecycle observatio
 - **Latest-main ancestry:** passed.
 - Fresh callback-owner census from the completed analyzer report: **114 observations**, **111 exact source locations**, **25 unique source expressions**, **3 additional observations at already represented locations**; ownership = **108 opaque thenable**, **4 unresolved callback**, **2 unresolved spread callback**. This matches the preceding 114-observation census; the initializer publisher expansion did not change callback-owner classifications.
 - No production files changed. PR #1118 remains draft/open/unmerged on `main`; no version bump or release.
+
+
+## Mutable reconciliation queue provenance bridge — 2026-12-03
+
+The worker-global `runtimeContentScriptReconciliationQueue` is now treated as a separate scalar Promise binding, not as a lock-Map value.
+
+The analyzer exports this exact binding only when the manifest-selected service worker proves all of the following:
+
+1. A unique top-level `let runtimeContentScriptReconciliationQueue = Promise.resolve()` initializer with the unshadowed native Promise intrinsic.
+2. A unique top-level `reconcileRuntimeContentScriptRegistrations` function.
+3. One direct local `const operation` whose initializer is `runtimeContentScriptReconciliationQueue.catch(...).then(...)`.
+4. One direct assignment in that function: `runtimeContentScriptReconciliationQueue = operation.then(() => undefined, () => undefined)`.
+5. Exactly three worker-file identifier references to the queue binding: declaration, Promise receiver, and that one assignment. Additional reads, writes, aliases, or escapes invalidate this narrow proof.
+
+Inside a verified serialized `extensionWorker.evaluate()` callback, the only accepted consumer is a local `const reconciliation = runtimeContentScriptReconciliationQueue` snapshot. That alias must be used for the `.catch()` receiver and the exact strict identity comparison against the current worker queue; it cannot be reassigned, escaped, or used in other ways.
+
+Added source-shaped tests:
+- Positive: native worker queue producer, snapshot, `.catch(onReconciliationFailure)`, and identity comparison.
+- Negative: a same-named local custom thenable in the serialized callback.
+- Negative: the worker queue is reassigned from an opaque replacement instead of the exact `operation.then(...)` normalization.
+
+The separate `runtimeContentScriptRegistrationLocks` Map proof is unchanged. The `contentScriptInjectionLocks` Map remains opaque because `service-worker-lifecycle.spec.js` writes a custom `trackedLock` thenable; its `.get()` and `.values()` consumers must not inherit the registration Map proof. The test-controlled spread callbacks `gate.then(...args)` and `gate.catch(...args)` also remain unresolved. Other Playwright cleanup/API Promise receivers and test-controlled Promise fields are not promoted by `.catch()` / `.then()` spelling alone.
+
+Current head `5c7c1c68932334e8948d571cea46c57c1acc7dcd`: the focused unified runtime regression-test step passed. The full analyzer command and selected HARD-GATE AST audit were still in progress when this note was written. Do not update the callback-owner census or claim the queue callsite reclassified until the analyzer completes and its report is inspected.
