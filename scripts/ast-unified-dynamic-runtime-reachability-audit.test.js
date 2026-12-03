@@ -4913,6 +4913,35 @@ test('recognizes only documented Chrome Promise API overloads without callbacks 
 });
 
 
+test('recognizes immutable expression-bodied arrow helpers returning native Promises without promoting thenables', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const delay = ms => new Promise(resolve => setTimeout(resolve, ms));',
+      'const customDelay = ms => ({ then(resolve) { resolve(ms); } });',
+      'const reassignedDelay = ms => new Promise(resolve => resolve(ms));',
+      'reassignedDelay = customDelay;',
+      'function onDelay() {}',
+      'function onCustomDelay() {}',
+      'function onReassignedDelay() {}',
+      'delay(5000).then(onDelay);',
+      'customDelay(5000).then(onCustomDelay);',
+      'reassignedDelay(5000).then(onReassignedDelay);'
+    ].join('\\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' && item.kind === 'external-callback-registration' &&
+    item.expression === '.then');
+  const native = sites.find(item => item.callback === 'onDelay');
+  assert.ok(native?.certainty.startsWith('resolved-'), JSON.stringify({sites,uncertainty:result.uncertainty}));
+  for (const callback of ['onCustomDelay', 'onReassignedDelay']) {
+    const site = sites.find(item => item.callback === callback);
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  }
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('recognizes synchronous wrappers only when every return path yields a native Promise', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),

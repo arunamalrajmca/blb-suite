@@ -4886,6 +4886,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
             key = functionAliasesByFile.get(file)?.get(key);
           }
           if (stable && owner?.node?.async === true) return true;
+          if (stable && owner?.file === file && owner.node?.body?.type !== 'BlockStatement' &&
+              isNativePromiseExpression(owner.node.body, depth + 1)) return true;
           if (stable && owner?.file === file && owner.node?.body?.type === 'BlockStatement') {
             // A synchronous wrapper is Promise-producing only when its final
             // top-level statement returns and every return owned by the wrapper
