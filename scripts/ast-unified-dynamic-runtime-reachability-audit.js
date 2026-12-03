@@ -4154,34 +4154,43 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, node => {
       if (node.type === 'ImportDeclaration' && node.source?.value === '@playwright/test') {
         for (const specifier of node.specifiers || []) {
-          if (specifier.type === 'ImportSpecifier' && specifier.imported?.name === 'test') {
-            const key = bindings.get(specifier.local);
-            if (key) importedPlaywrightBaseBindings.add(key);
+          if (specifier.type !== 'ImportSpecifier' || specifier.imported?.name !== 'test') continue;
+          const key = bindings.get(specifier.local);
+          if (key && !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
+            importedPlaywrightBaseBindings.add(key);
           }
         }
       }
       if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
           node.init?.type === 'CallExpression' && node.init.callee?.type === 'Identifier' &&
           node.init.callee.name === 'require' && !bindings.get(node.init.callee) &&
-          node.init.arguments[0]?.type === 'Literal' && node.init.arguments[0].value === '@playwright/test') {
+          node.init.arguments[0]?.type === 'Literal' && node.init.arguments[0].value === '@playwright/test' &&
+          parentByFile.get(file)?.get(node)?.kind === 'const') {
         for (const property of node.id.properties || []) {
           if (property.type !== 'Property' || property.computed || property.key?.name !== 'test' ||
               property.value?.type !== 'Identifier') continue;
           const key = bindings.get(property.value);
-          if (key) importedPlaywrightBaseBindings.add(key);
+          if (key && !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
+            importedPlaywrightBaseBindings.add(key);
+          }
         }
       }
     });
+    const verifiedLocalPlaywrightTestBindings = new Set();
+    for (const key of importedPlaywrightBaseBindings) importedBrowserTestBindings.add(key);
     visit(ast, node => {
-      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' && node.init?.type === 'CallExpression' &&
-          node.init.callee?.type === 'MemberExpression' && !node.init.callee.computed &&
-          node.init.callee.property?.name === 'extend' && node.init.callee.object?.type === 'Identifier' &&
-          importedPlaywrightBaseBindings.has(bindings.get(node.init.callee.object))) {
-        const key = bindings.get(node.id);
-        if (key) importedBrowserTestBindings.add(key);
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'CallExpression' || node.init.callee?.type !== 'MemberExpression' ||
+          node.init.callee.computed || node.init.callee.property?.name !== 'extend' ||
+          node.init.callee.object?.type !== 'Identifier' ||
+          !importedPlaywrightBaseBindings.has(bindings.get(node.init.callee.object)) ||
+          parentByFile.get(file)?.get(node)?.kind !== 'const') return;
+      const key = bindings.get(node.id);
+      if (key && !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
+        importedBrowserTestBindings.add(key);
+        verifiedLocalPlaywrightTestBindings.add(key);
       }
     });
-    for (const key of importedPlaywrightBaseBindings) importedBrowserTestBindings.add(key);
     visit(ast, node => {
       if (node.type === 'ImportDeclaration' && node.source?.value === './fixtures') {
         for (const specifier of node.specifiers || []) {
@@ -4228,13 +4237,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const key = bindings.get(property.value);
         if (property.key?.name === 'extensionWorker') {
           if (key) browserFixtureWorkerBindings.add(key);
-        } else if ((hasVerifiedPlaywrightBaseTest || importedPlaywrightBaseBindings.size > 0) &&
+        } else if ((hasVerifiedPlaywrightBaseTest ||
+            verifiedLocalPlaywrightTestBindings.has(bindings.get(node.callee))) &&
             property.key?.name === 'page') {
           addPlaywrightReceiverType(key, 'Page');
-        } else if ((hasVerifiedPlaywrightBaseTest || importedPlaywrightBaseBindings.size > 0) &&
+        } else if ((hasVerifiedPlaywrightBaseTest ||
+            verifiedLocalPlaywrightTestBindings.has(bindings.get(node.callee))) &&
             property.key?.name === 'context') {
           addPlaywrightReceiverType(key, 'BrowserContext');
-        } else if ((hasVerifiedPlaywrightBaseTest || importedPlaywrightBaseBindings.size > 0) &&
+        } else if ((hasVerifiedPlaywrightBaseTest ||
+            verifiedLocalPlaywrightTestBindings.has(bindings.get(node.callee))) &&
             property.key?.name === 'browser') {
           addPlaywrightReceiverType(key, 'Browser');
         }

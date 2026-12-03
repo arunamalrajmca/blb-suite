@@ -9278,3 +9278,39 @@ test('does not infer Playwright Promise contracts from same-named local or reass
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('keeps direct Playwright base.extend inference conservative across shadowing and reassignment', () => {
+  const make = (lines) => run({
+    'tests/browser/direct-playwright-fixture.spec.js': lines
+  });
+  const shadowedRequire = make([
+    "const { test: base } = require('@playwright/test');",
+    'function require() { return { test: { extend() { return function() {}; } } }; }',
+    'const test = base.extend({});',
+    'function onFailure() {}',
+    'test("shadowed require", async ({ page }) => { page.close().catch(onFailure); });'
+  ].join('\n'));
+  const reassignedBase = make([
+    "const { test: base } = require('@playwright/test');",
+    'base = function() {};',
+    'const test = base.extend({});',
+    'function onFailure() {}',
+    'test("reassigned base", async ({ page }) => { page.close().catch(onFailure); });'
+  ].join('\n'));
+  const reassignedDerivedTest = make([
+    "const { test: base } = require('@playwright/test');",
+    'const test = base.extend({});',
+    'test = function() {};',
+    'function onFailure() {}',
+    'test("reassigned derived test", async ({ page }) => { page.close().catch(onFailure); });'
+  ].join('\n'));
+  for (const result of [shadowedRequire, reassignedBase, reassignedDerivedTest]) {
+    const site = result.dynamicSites.find(item =>
+      item.file === 'tests/browser/direct-playwright-fixture.spec.js' &&
+      item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+      item.callback === 'onFailure');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
