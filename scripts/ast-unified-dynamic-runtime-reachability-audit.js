@@ -5557,7 +5557,12 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
               receiverBinding: receiver.type === 'Identifier' ? bindings.get(receiver) || null : null,
               receiverCallee: receiver.type === 'CallExpression'
                 ? sourceText.slice(receiver.callee.start, receiver.callee.end).slice(0, 120)
-                : receiver.type === 'MemberExpression' ? memberPath(receiver) : null
+                : receiver.type === 'MemberExpression' ? memberPath(receiver) : null,
+              receiverCalleeBinding: receiver.type === 'CallExpression' &&
+                receiver.callee.type === 'Identifier' ? bindings.get(receiver.callee) || null : null,
+              receiverCalleeImport: receiver.type === 'CallExpression' &&
+                receiver.callee.type === 'Identifier'
+                  ? importedFunctionsByFile.get(file)?.get(bindings.get(receiver.callee)) || null : null
             };
             callbackRecord(callback, expression, node.loc.start.line, expression, node,
               'unresolved-opaque-thenable-callback-owner', receiverMetadata);
