@@ -4614,6 +4614,59 @@ function analyze(root = path.resolve(__dirname, '..')) {
         ? targetBindings?.get(parameter) || null : null);
       if (parameters.some(Boolean)) playwrightFunctionCallsites.push({ node, owner, parameters });
     });
+    // A shared extensionWorker fixture binding may flow through a local
+    // top-level helper only when every direct callsite supplies that same
+    // verified fixture binding (or an immutable alias), the helper never
+    // escapes, and the receiving parameter is neither reassigned nor mutated.
+    // Iterate to a fixed point so nested helper chains retain exact caller
+    // identity without accepting same-named worker parameters by themselves.
+    const hasOnlyDirectLocalPlaywrightHelperCalls = owner => {
+      if (owner?.node?.type !== 'FunctionDeclaration' || !owner.node.id ||
+          parentByFile.get(file)?.get(owner.node)?.type !== 'Program') return false;
+      const helperKey = bindings.get(owner.node.id);
+      if (!helperKey) return false;
+      let safe = true;
+      visit(ast, node => {
+        if (node.type !== 'Identifier' || bindings.get(node) !== helperKey ||
+            node === owner.node.id) return;
+        const parent = parentByFile.get(file)?.get(node);
+        if (parent?.type !== 'CallExpression' || parent.callee !== node) safe = false;
+      });
+      return safe;
+    };
+    const resolvePlaywrightWorkerAlias = identifier => {
+      if (identifier?.type !== 'Identifier') return null;
+      let key = bindings.get(identifier);
+      const aliases = functionAliasesByFile.get(file);
+      const seen = new Set();
+      while (key && aliases?.has(key) && !seen.has(key)) {
+        seen.add(key);
+        key = aliases.get(key);
+      }
+      return key && !seen.has(key) ? key : null;
+    };
+    let workerFixtureFlowChanged = true;
+    for (let pass = 0; pass < 8 && workerFixtureFlowChanged; pass++) {
+      workerFixtureFlowChanged = false;
+      const candidates = new Map();
+      for (const { node, owner, parameters } of playwrightFunctionCallsites) {
+        if (!hasOnlyDirectLocalPlaywrightHelperCalls(owner)) continue;
+        for (let index = 0; index < Math.min(node.arguments.length, parameters.length); index++) {
+          const parameterKey = parameters[index];
+          if (!parameterKey || parameterIsReassigned(file, owner.node, parameterKey) ||
+              parameterIsMutated(file, owner.node, parameterKey)) continue;
+          if (!candidates.has(parameterKey)) candidates.set(parameterKey, []);
+          const argumentKey = resolvePlaywrightWorkerAlias(node.arguments[index]);
+          candidates.get(parameterKey).push(Boolean(argumentKey && browserFixtureWorkerBindings.has(argumentKey)));
+        }
+      }
+      for (const [parameterKey, values] of candidates) {
+        if (values.length && values.every(Boolean) && !browserFixtureWorkerBindings.has(parameterKey)) {
+          browserFixtureWorkerBindings.add(parameterKey);
+          workerFixtureFlowChanged = true;
+        }
+      }
+    }
     const playwrightArrayElementTypes = new Map();
     const playwrightEmptyArrayBindings = new Map();
     visit(ast, node => {

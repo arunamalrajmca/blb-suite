@@ -4369,6 +4369,113 @@ test('does not bridge a manifest worker Promise Map after an opaque replacement 
 
 
 
+test('propagates verified extensionWorker fixture identity through non-escaping nested local helpers', () => {
+  const positive = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/worker-fixture-helper.spec.js');",
+    'extension/manifest.json': JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }),
+    'extension/background.js': 'async function reconcile() { return true; }',
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/worker-fixture-helper.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'async function cleanupInner(extensionWorker) {',
+      '  await extensionWorker.evaluate(() => reconcile().catch(onFailure));',
+      '}',
+      'async function cleanupOuter(extensionWorker) {',
+      '  await cleanupInner(extensionWorker);',
+      '}',
+      'test("nested helper worker provenance", async ({ extensionWorker }) => {',
+      '  await cleanupOuter(extensionWorker);',
+      '});'
+    ].join('\n')
+  });
+  const site = positive.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-fixture-helper.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.ok(site?.certainty.startsWith('resolved-'), JSON.stringify({site,uncertainty:positive.uncertainty}));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+
+  const mixedCaller = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/worker-fixture-helper.spec.js');",
+    'extension/manifest.json': JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }),
+    'extension/background.js': 'async function reconcile() { return true; }',
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/worker-fixture-helper.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'async function cleanup(extensionWorker) {',
+      '  await extensionWorker.evaluate(() => reconcile().catch(onFailure));',
+      '}',
+      'test("fixture caller", async ({ extensionWorker }) => { await cleanup(extensionWorker); });',
+      'cleanup({ evaluate() { return Promise.resolve(); } });'
+    ].join('\n')
+  });
+  const mixedSite = mixedCaller.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-fixture-helper.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(mixedSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(mixedSite));
+  assert.equal(mixedCaller.parseErrors.length, 0, JSON.stringify(mixedCaller.parseErrors));
+
+  const escaped = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/worker-fixture-helper.spec.js');",
+    'extension/manifest.json': JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }),
+    'extension/background.js': 'async function reconcile() { return true; }',
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/worker-fixture-helper.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'async function cleanup(extensionWorker) {',
+      '  await extensionWorker.evaluate(() => reconcile().catch(onFailure));',
+      '}',
+      'function retain(callback) {}',
+      'retain(cleanup);',
+      'test("escaped helper", async ({ extensionWorker }) => { await cleanup(extensionWorker); });'
+    ].join('\n')
+  });
+  const escapedSite = escaped.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-fixture-helper.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(escapedSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(escapedSite));
+  assert.equal(escaped.parseErrors.length, 0, JSON.stringify(escaped.parseErrors));
+});
+
+
 test('recognizes immutable bound Chrome Promise API aliases only with the original receiver and native bind', () => {
   const positive = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
