@@ -3363,9 +3363,12 @@ test('BLB destination activation is retried after an overlapping same-origin act
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const originalRetry = ensureContentScriptInTabWithRetry;
-    const state = {release, originalRetry, retryCalls:0, lockObserved:false};
+    const state = {release, originalRetry, retryCalls:0, lockObserved:false, thenObserved:false};
     const trackedLock = {
-      then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),
+      then: (onFulfilled, onRejected) => {
+        state.thenObserved = true;
+        return gate.then(onFulfilled, onRejected);
+      },
       catch: onRejected => {
         state.lockObserved = true;
         return gate.catch(onRejected);
@@ -3385,7 +3388,8 @@ test('BLB destination activation is retried after an overlapping same-origin act
     await expect.poll(() => extensionWorker.evaluate(async id => {
       const tab = await chrome.tabs.get(id);
       return tab.status === 'complete' &&
-        globalThis.__blbOverlappingActivation.lockObserved === true;
+        globalThis.__blbOverlappingActivation.lockObserved === true &&
+        globalThis.__blbOverlappingActivation.thenObserved === true;
     }, tabId), {timeout:10000}).toBe(true);
 
     await extensionWorker.evaluate(id => {
