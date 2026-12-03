@@ -2650,8 +2650,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const backgroundSource = fs.readFileSync(backgroundFile, 'utf8');
     const literal = node => node?.type === 'Literal' && typeof node.value === 'string'
       ? node.value : null;
-    const propertyName = property => property?.computed
-      ? literal(property.key) : property?.key?.name || literal(property?.key);
+    const propertyName = property => {
+      if (property?.type === 'MemberExpression') {
+        return property.computed ? literal(property.property) : property.property?.name;
+      }
+      return property?.computed
+        ? literal(property.key) : property?.key?.name || literal(property?.key);
+    };
     const moduleBindings = new Map();
     visit(testAst, node => {
       if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
