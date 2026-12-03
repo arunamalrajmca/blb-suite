@@ -3363,16 +3363,22 @@ test('BLB destination activation is retried after an overlapping same-origin act
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const originalRetry = ensureContentScriptInTabWithRetry;
-    const state = {release, originalRetry, retryCalls:0, lockObserved:false, thenObserved:false, catchStacks:[], thenStack:''};
+    const state = {release, originalRetry, retryCalls:0, lockObserved:false, thenObserved:false, catchObservations:[], thenObservation:null};
     const trackedLock = {
       then: (onFulfilled, onRejected) => {
         state.thenObserved = true;
-        state.thenStack = new Error('trackedLock.then').stack || '';
+        state.thenObservation = {
+          stack:new Error('trackedLock.then').stack || '',
+          mapIdentity:contentScriptInjectionLocks.get(id) === trackedLock
+        };
         return gate.then(onFulfilled, onRejected);
       },
       catch: onRejected => {
         state.lockObserved = true;
-        state.catchStacks.push(new Error('trackedLock.catch').stack || '');
+        state.catchObservations.push({
+          stack:new Error('trackedLock.catch').stack || '',
+          mapIdentity:contentScriptInjectionLocks.get(id) === trackedLock
+        });
         return gate.catch(onRejected);
       }
     };
@@ -3392,7 +3398,7 @@ test('BLB destination activation is retried after an overlapping same-origin act
       return tab.status === 'complete' &&
         globalThis.__blbOverlappingActivation.lockObserved === true &&
         globalThis.__blbOverlappingActivation.thenObserved === true &&
-        globalThis.__blbOverlappingActivation.catchStacks.length > 0;
+        globalThis.__blbOverlappingActivation.catchObservations.length > 0;
     }, tabId), {timeout:10000}).toBe(true);
 
     // Capture the actual production callsites, not merely a same-named Map write.
@@ -3400,10 +3406,13 @@ test('BLB destination activation is retried after an overlapping same-origin act
     // must originate at the earlierActivation read in the same listener.
     const consumerTrace = await extensionWorker.evaluate(() => {
       const state = globalThis.__blbOverlappingActivation;
-      return {thenStack:state.thenStack, catchStacks:state.catchStacks};
+      return {thenObservation:state.thenObservation, catchObservations:state.catchObservations};
     });
-    expect(consumerTrace.thenStack).toContain('background.js:7819');
-    expect(consumerTrace.catchStacks.some(stack => stack.includes('background.js:7813'))).toBe(true);
+    expect(consumerTrace.thenObservation.stack).toContain('background.js:7819');
+    expect(consumerTrace.thenObservation.mapIdentity).toBe(true);
+    expect(consumerTrace.catchObservations.some(observation =>
+      observation.stack.includes('background.js:7813') && observation.mapIdentity === true
+    )).toBe(true);
 
     await extensionWorker.evaluate(id => {
       const state = globalThis.__blbOverlappingActivation;
