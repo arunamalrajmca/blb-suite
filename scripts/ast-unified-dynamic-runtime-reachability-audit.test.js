@@ -8903,8 +8903,8 @@ test('does not bridge ScriptTagger VM adapter callbacks after an opaque queue re
 
 test('resolves native Promise callbacks through immutable CommonJS destructured async helper exports', () => {
   const result = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-    'scripts/main.js': "require('./consumer');",
+    'package.json': JSON.stringify({ scripts: { audit: 'node main.js' } }),
+    'main.js': "require('./consumer');",
     'helpers.js': [
       'async function waitForResult(value) { return value; }',
       'module.exports = { waitForResult };'
@@ -8924,8 +8924,8 @@ test('resolves native Promise callbacks through immutable CommonJS destructured 
 
 test('does not infer CommonJS destructured async ownership through mutable imports or custom thenables', () => {
   const mutable = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-    'scripts/main.js': "require('./consumer');",
+    'package.json': JSON.stringify({ scripts: { audit: 'node main.js' } }),
+    'main.js': "require('./consumer');",
     'helpers.js': [
       'async function waitForResult(value) { return value; }',
       'module.exports = { waitForResult };'
@@ -8942,8 +8942,8 @@ test('does not infer CommonJS destructured async ownership through mutable impor
   assert.equal(mutableSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(mutableSite));
 
   const thenable = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-    'scripts/main.js': "require('./consumer');",
+    'package.json': JSON.stringify({ scripts: { audit: 'node main.js' } }),
+    'main.js': "require('./consumer');",
     'helpers.js': [
       'function waitForResult(value) { return { catch(callback) { return callback(value); } }; }',
       'module.exports = { waitForResult };'
