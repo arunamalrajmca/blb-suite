@@ -2630,6 +2630,203 @@ function analyze(root = path.resolve(__dirname, '..')) {
     if (!callbackParameterOwners.has(slot)) callbackParameterOwners.set(slot, new Map());
     callbackParameterOwners.get(slot).set(key, owner);
   };
+
+  // The ScriptTagger browser harness evaluates an exact source slice from
+  // background.js in a VM and injects a local Promise-queue adapter. Bridge
+  // only that adapter's operation parameter to the one async callback passed
+  // by openScriptTaggerDestination, after proving the extraction boundaries,
+  // VM context property, queue initializer, and complete queue write shape.
+  const scriptTaggerVmNativePromiseQueueBindings = new Set();
+  const proveScriptTaggerVmAdapter = (testFile, testAst) => {
+    if (rel(root, testFile) !== 'tests/browser/scripttagger-global-injection.spec.js') return;
+    const testBindings = bindingByFile.get(testFile);
+    const testParents = parentByFile.get(testFile);
+    const testSource = fs.readFileSync(testFile, 'utf8');
+    const backgroundFile = [...asts.keys()].find(candidate =>
+      rel(root, candidate) === 'extension/background.js');
+    const backgroundAst = backgroundFile && asts.get(backgroundFile);
+    if (!backgroundFile || !backgroundAst) return;
+    const backgroundSource = fs.readFileSync(backgroundFile, 'utf8');
+    const literal = node => node?.type === 'Literal' && typeof node.value === 'string'
+      ? node.value : null;
+    const propertyName = property => property?.computed
+      ? literal(property.key) : property?.key?.name || literal(property?.key);
+    const backgroundBindings = testBindings;
+    const backgroundDeclarators = [];
+    visit(testAst, node => {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+          node.id.name === 'background' && node.init?.type === 'CallExpression' &&
+          node.init.callee?.type === 'MemberExpression' &&
+          propertyName(node.init.callee) === 'readFileSync' &&
+          node.init.arguments?.[0]?.type === 'CallExpression' &&
+          node.init.arguments[0].callee?.type === 'MemberExpression' &&
+          propertyName(node.init.arguments[0].callee) === 'resolve' &&
+          node.init.arguments[0].arguments?.some(argument =>
+            literal(argument) === '../../extension/background.js')) {
+        backgroundDeclarators.push(node);
+      }
+    });
+    if (backgroundDeclarators.length !== 1 ||
+        testParents.get(backgroundDeclarators[0])?.kind !== 'const') return;
+    const backgroundKey = testBindings.get(backgroundDeclarators[0].id);
+    if (!backgroundKey) return;
+    const functionNodes = [];
+    visit(backgroundAst, node => {
+      if (node.type === 'FunctionDeclaration' && node.id?.name === 'openScriptTaggerDestination') {
+        functionNodes.push(node);
+      }
+    });
+    if (functionNodes.length !== 1) return;
+    const destinationFunction = functionNodes[0];
+    const startMarker = '// ScriptTagger has a stricter destination identity';
+    const endMarker = 'async function openBlbDestination(';
+    if (!backgroundSource.includes(startMarker) || !backgroundSource.includes(endMarker)) return;
+    const startOffset = backgroundSource.indexOf(startMarker);
+    const endOffset = backgroundSource.indexOf(endMarker, startOffset);
+    if (startOffset < 0 || endOffset <= startOffset ||
+        destinationFunction.start < startOffset || destinationFunction.end > endOffset) return;
+    const enqueueCalls = [];
+    visit(destinationFunction, node => {
+      if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' &&
+          node.callee.name === 'enqueueBlbTabCreation' &&
+          node.arguments?.[0]?.type === 'ArrowFunctionExpression' &&
+          node.arguments[0].async === true) enqueueCalls.push(node);
+    });
+    if (enqueueCalls.length !== 1) return;
+    const workerOperation = enqueueCalls[0].arguments[0];
+    const workerOwner = {
+      file: backgroundFile,
+      key: 'function@' + workerOperation.loc.start.line,
+      node: workerOperation
+    };
+    const vmCalls = [];
+    visit(testAst, node => {
+      if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
+          node.callee.object?.type !== 'Identifier' || node.callee.object.name !== 'vm' ||
+          propertyName(node.callee) !== 'runInNewContext' || node.arguments?.length !== 2) return;
+      const sourceSlice = node.arguments[0];
+      if (sourceSlice.type !== 'CallExpression' || sourceSlice.callee?.type !== 'MemberExpression' ||
+          sourceSlice.callee.object?.type !== 'Identifier' ||
+          testBindings.get(sourceSlice.callee.object) !== backgroundKey ||
+          propertyName(sourceSlice.callee) !== 'slice' ||
+          sourceSlice.arguments?.length !== 2) return;
+      const startArg = sourceSlice.arguments[0], endArg = sourceSlice.arguments[1];
+      if (startArg.type !== 'Identifier' || endArg.type !== 'Identifier') return;
+      const startDecls = [], endDecls = [];
+      visit(testAst, candidate => {
+        if (candidate.type !== 'VariableDeclarator' || candidate.id?.type !== 'Identifier') return;
+        if (testBindings.get(candidate.id) === testBindings.get(startArg)) startDecls.push(candidate);
+        if (testBindings.get(candidate.id) === testBindings.get(endArg)) endDecls.push(candidate);
+      });
+      const isIndexOf = (declaration, expected, secondArgument) =>
+        declaration?.init?.type === 'CallExpression' &&
+        declaration.init.callee?.type === 'MemberExpression' &&
+        declaration.init.callee.object?.type === 'Identifier' &&
+        testBindings.get(declaration.init.callee.object) === backgroundKey &&
+        propertyName(declaration.init.callee) === 'indexOf' &&
+        literal(declaration.init.arguments?.[0]) === expected &&
+        (secondArgument
+          ? declaration.init.arguments?.[1]?.type === 'Identifier' &&
+            testBindings.get(declaration.init.arguments[1]) === testBindings.get(startArg)
+          : declaration.init.arguments?.length === 1);
+      if (startDecls.length !== 1 || endDecls.length !== 1 ||
+          !isIndexOf(startDecls[0], startMarker, false) ||
+          !isIndexOf(endDecls[0], endMarker, true)) return;
+      const contextArg = node.arguments[1];
+      if (contextArg.type !== 'Identifier') return;
+      const contextKey = testBindings.get(contextArg);
+      if (!contextKey) return;
+      const contextDeclarations = [];
+      visit(testAst, candidate => {
+        if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
+            testBindings.get(candidate.id) === contextKey && candidate.init?.type === 'ObjectExpression') {
+          contextDeclarations.push(candidate);
+        }
+      });
+      if (contextDeclarations.length !== 1) return;
+      const contextObject = contextDeclarations[0].init;
+      const adapters = contextObject.properties.filter(property =>
+        property.type === 'Property' && propertyName(property) === 'enqueueBlbTabCreation' &&
+        property.value?.type === 'ArrowFunctionExpression');
+      if (adapters.length !== 1) return;
+      const adapter = adapters[0].value;
+      if (adapter.params.length !== 1 || adapter.params[0].type !== 'Identifier' ||
+          adapter.body.type !== 'BlockStatement' || adapter.body.body.length !== 3) return;
+      const [resultDeclaration, queueAssignment, returnStatement] = adapter.body.body;
+      if (resultDeclaration.type !== 'VariableDeclaration' || resultDeclaration.kind !== 'const' ||
+          resultDeclaration.declarations.length !== 1 ||
+          resultDeclaration.declarations[0].id.type !== 'Identifier') return;
+      const resultId = resultDeclaration.declarations[0].id;
+      const resultKey = testBindings.get(resultId);
+      const operationId = adapter.params[0];
+      const operationKey = testBindings.get(operationId);
+      const resultInit = resultDeclaration.declarations[0].init;
+      const queueCall = resultInit?.type === 'CallExpression' &&
+        resultInit.callee?.type === 'MemberExpression' ? resultInit : null;
+      const queueId = queueCall?.callee.object;
+      if (!resultKey || !operationKey || queueId?.type !== 'Identifier' ||
+          propertyName(queueCall.callee) !== 'then' || queueCall.arguments.length !== 2 ||
+          queueCall.arguments.some(argument =>
+            argument.type !== 'Identifier' || testBindings.get(argument) !== operationKey)) return;
+      if (queueAssignment.type !== 'ExpressionStatement' ||
+          queueAssignment.expression?.type !== 'AssignmentExpression' ||
+          queueAssignment.expression.operator !== '=' ||
+          queueAssignment.expression.left?.type !== 'Identifier' ||
+          testBindings.get(queueAssignment.expression.left) !== testBindings.get(queueId)) return;
+      const replacement = queueAssignment.expression.right;
+      if (replacement?.type !== 'CallExpression' || replacement.callee?.type !== 'MemberExpression' ||
+          replacement.callee.object?.type !== 'Identifier' ||
+          testBindings.get(replacement.callee.object) !== resultKey ||
+          propertyName(replacement.callee) !== 'catch' || replacement.arguments.length !== 1 ||
+          !['ArrowFunctionExpression', 'FunctionExpression'].includes(replacement.arguments[0]?.type)) return;
+      if (returnStatement.type !== 'ReturnStatement' ||
+          returnStatement.argument?.type !== 'Identifier' ||
+          testBindings.get(returnStatement.argument) !== resultKey) return;
+      const queueKey = testBindings.get(queueId);
+      const queueDeclarations = [];
+      const queueWrites = [];
+      const queueReferences = [];
+      visit(testAst, candidate => {
+        if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
+            testBindings.get(candidate.id) === queueKey) queueDeclarations.push(candidate);
+        if (candidate.type === 'AssignmentExpression' && candidate.left?.type === 'Identifier' &&
+            testBindings.get(candidate.left) === queueKey) queueWrites.push(candidate);
+        if (candidate.type === 'Identifier' && testBindings.get(candidate) === queueKey) queueReferences.push(candidate);
+      });
+      const queueInit = queueDeclarations.length === 1 ? queueDeclarations[0].init : null;
+      const nativeQueueInit = queueInit?.type === 'CallExpression' &&
+        queueInit.callee?.type === 'MemberExpression' &&
+        queueInit.callee.object?.type === 'Identifier' &&
+        queueInit.callee.object.name === 'Promise' && !testBindings.get(queueInit.callee.object) &&
+        propertyName(queueInit.callee) === 'resolve' && queueInit.arguments.length === 0;
+      if (queueDeclarations.length !== 1 || queueWrites.length !== 1 || !nativeQueueInit ||
+          testParents.get(queueDeclarations[0])?.kind !== 'let' ||
+          queueWrites[0] !== queueAssignment.expression ||
+          queueReferences.length !== 3) return;
+      const contextReferences = [];
+      visit(testAst, candidate => {
+        if (candidate.type === 'Identifier' && testBindings.get(candidate) === contextKey &&
+            candidate !== contextArg && candidate !== contextDeclarations[0].id) contextReferences.push(candidate);
+      });
+      if (contextReferences.length !== 1 || contextReferences[0] !== contextArg) return;
+      const operationReferences = [];
+      visit(testAst, candidate => {
+        if (candidate.type === 'Identifier' && testBindings.get(candidate) === operationKey &&
+            candidate !== operationId) operationReferences.push(candidate);
+      });
+      if (operationReferences.length !== 2 ||
+          operationReferences.some(reference => !queueCall.arguments.includes(reference))) return;
+      const vmScope = testParents.get(node);
+      if (!vmScope) return;
+      vmCalls.push({ adapter, operationKey, queueKey });
+    });
+    for (const proof of vmCalls) {
+      scriptTaggerVmNativePromiseQueueBindings.add(testFile + '::' + proof.queueKey);
+      addCallbackOwner(testFile + '::' + proof.operationKey,
+        workerOwner.file + '::' + workerOwner.key, workerOwner);
+    }
+  };
+  for (const [testFile, testAst] of asts) proveScriptTaggerVmAdapter(testFile, testAst);
   // Exported/global function boundaries admit callers outside the repository's
   // statically observed call graph. Preserve that unknown caller alongside
   // known local callback arguments rather than treating the local set as closed.
@@ -4044,7 +4241,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
             Boolean(useNode && isGuardedNativePromiseMapValue(expression.callee.object, useNode));
         }
       }
-      if (expression.type === 'Identifier') return nativePromiseBindings.has(bindings.get(expression));
+      if (expression.type === 'Identifier') {
+        const binding = bindings.get(expression);
+        return nativePromiseBindings.has(binding) ||
+          scriptTaggerVmNativePromiseQueueBindings.has(file + '::' + binding);
+      }
       return false;
     };
     const promiseWrites = new Map();
