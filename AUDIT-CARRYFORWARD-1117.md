@@ -874,3 +874,11 @@ No production behavior change, version bump, release, or merge. PR #1118 remains
 - Corrected the predicate so a mutation affects a call only when it is global/unscoped or both mutation and call are proven to share the same non-null realm scope. Applied the same rule to prior-mutation checks for bound API aliases.
 - Added positive/negative source-shaped tests: an isolated-world mutation no longer taints a worker-realm API call; the same isolated-world call remains opaque; a truly global mutation still taints calls in every realm.
 - No production code or browser behavior changes. Callback ownership/census reduction is pending focused CI and a fresh analyzer run; do not count the line 132 observation as resolved until both pass.
+
+## Playwright BrowserContext nullable cleanup provenance — 2026-12-03
+
+- The remaining opaque `.catch()` sites at `tests/browser/service-worker-lifecycle.spec.js:1267` and `:1487` use optional `browserContext?.close()` cleanup.
+- The source shape at line 1267 creates the context through a local immutable `launch` arrow returning `chromium.launchPersistentContext(...)`, assigns it once to an uninitialized `let browserContext`, closes it, then sets the binding to `null`; the `finally` cleanup is optional.
+- The analyzer already traced BrowserContext values through single assignments and Page values through a single-value-plus-null lifecycle, but the latter lifecycle model was Page-only. Generalized the bounded lifecycle proof and added `BrowserContextOrNull` for a unique BrowserContext assignment plus literal-null clears, with only direct `close`, `serviceWorkers`, and `waitForEvent` uses allowed.
+- Positive source-shaped coverage reproduces the launch/helper/assignment/close/null/finally sequence. Negative cases retain uncertainty for a custom thenable context and for an escaped context reference.
+- The service-worker cleanup observation remains unresolved in the census until the focused regression suite and full analyzer both pass. No generic BrowserContext method-name inference is introduced.

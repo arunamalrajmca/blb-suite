@@ -4160,17 +4160,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
         scope: chromePromiseApiScopeForNode(node)
       });
     });
-    const chromePromiseApiMutationAffectsScope = (write, scope) =>
-      write.scope === null || (scope !== null && write.scope === scope);
     const chromePromiseApiMutatedAt = (apiPath, expression) => {
       const scope = chromePromiseApiScopeForNode(expression);
       return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
-        chromePromiseApiMutationAffectsScope(write, scope));
+        write.scope === null || (scope === null ? write.scope !== null : write.scope === scope));
     };
     const chromePromiseApiMutatedBefore = (apiPath, node) => {
       const scope = chromePromiseApiScopeForNode(node);
       return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
-        chromePromiseApiMutationAffectsScope(write, scope) && write.node.start < node.start);
+        (write.scope === null || (scope === null ? write.scope !== null : write.scope === scope)) &&
+        write.node.start < node.start);
     };
     // A bound Chrome API method retains the native API function and receiver.
     // Accept only an immutable, non-escaping const alias with the exact original
@@ -4729,13 +4728,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Track a nullable Page held in an uninitialized let only when its complete
     // write set is one proven Page value plus literal-null clears. Every read
     // must remain a direct Page-method call; aliases and escapes invalidate it.
-    const hasSinglePageNullClearLifecycle = key => {
+    const hasSinglePlaywrightNullClearLifecycle = (key, expectedType, allowedMethods) => {
       const writes = assignedFunctionWrites.get(file + '::' + key) || [];
       if (writes.length < 2) return false;
-      const pageWrites = writes.filter(write => playwrightTypeOfExpression(write.value) === 'Page');
+      const typedWrites = writes.filter(write => playwrightTypeOfExpression(write.value) === expectedType);
       const nullWrites = writes.filter(write =>
         write.value?.type === 'Literal' && write.value.value === null);
-      if (pageWrites.length !== 1 || pageWrites.length + nullWrites.length !== writes.length) return false;
+      if (typedWrites.length !== 1 || typedWrites.length + nullWrites.length !== writes.length) return false;
       let declaration = null;
       visit(ast, node => {
         if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
@@ -4743,7 +4742,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       if (!declaration || declaration.init ||
           parentByFile.get(file)?.get(declaration)?.kind !== 'let') return false;
-      const allowedMethods = new Set(['close', 'goto', 'evaluate']);
       let safeUses = true;
       visit(ast, node => {
         if (node.type !== 'Identifier' || bindings.get(node) !== key || node === declaration.id) return;
@@ -4759,6 +4757,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       return safeUses;
     };
+    const hasSinglePageNullClearLifecycle = key =>
+      hasSinglePlaywrightNullClearLifecycle(key, 'Page', new Set(['close', 'goto', 'evaluate']));
+    const hasSingleBrowserContextNullClearLifecycle = key =>
+      hasSinglePlaywrightNullClearLifecycle(key, 'BrowserContext',
+        new Set(['close', 'serviceWorkers', 'waitForEvent']));
     const playwrightObjectPropertiesOfCall = expression => {
       if (expression?.type === 'AwaitExpression') expression = expression.argument;
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'Identifier') return null;
@@ -5050,6 +5053,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           } else if (type === 'Page' && hasSinglePageNullClearLifecycle(key) &&
               addPlaywrightReceiverType(key, 'PageOrNull')) {
             playwrightTypeChanged = true;
+          } else if (type === 'BrowserContext' && hasSingleBrowserContextNullClearLifecycle(key) &&
+              addPlaywrightReceiverType(key, 'BrowserContextOrNull')) {
+            playwrightTypeChanged = true;
           }
         }
       });
@@ -5172,8 +5178,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (receiver?.type === 'Identifier' &&
           nativePromiseObjectMethodsByBinding.get(bindings.get(receiver))?.has(method)) return true;
       const receiverType = playwrightTypeOfExpression(receiver);
-      if (receiverType === 'PageOrNull' && method === 'close' &&
-          expression.callee.optional === true) return true;
+      if ((receiverType === 'PageOrNull' || receiverType === 'BrowserContextOrNull') &&
+          method === 'close' && expression.callee.optional === true) return true;
       return Boolean(receiverType && playwrightPromiseMethods[receiverType]?.has(method));
     };
     const isNativePlaywrightEvaluate = expression => {

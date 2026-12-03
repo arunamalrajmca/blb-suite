@@ -10376,3 +10376,88 @@ test('a global Chrome API mutation still taints calls in every realm', () => {
   assert.equal(thenSites.every(item =>
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), true, JSON.stringify(thenSites));
 });
+
+
+test('traces optional BrowserContext cleanup through one launch assignment and literal-null clear', () => {
+  const positive = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/browser-context-assignment.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/browser-context-assignment.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("nullable BrowserContext cleanup", async ({ extensionPath }) => {',
+      "  const { chromium } = require('@playwright/test');",
+      '  const launch = () => chromium.launchPersistentContext("/tmp/profile", {});',
+      '  let browserContext;',
+      '  try {',
+      '    browserContext = await launch();',
+      '    browserContext.serviceWorkers();',
+      '    await browserContext.waitForEvent("serviceworker");',
+      '    await browserContext.close();',
+      '    browserContext = null;',
+      '  } finally { await browserContext?.close().catch(onFailure); }',
+      '});'
+    ].join('\n')
+  });
+  const positiveSite = positive.dynamicSites.find(item =>
+    item.file === 'tests/browser/browser-context-assignment.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.ok(positiveSite?.certainty.startsWith('resolved-'),
+    JSON.stringify({positiveSite,uncertainty:positive.uncertainty}));
+
+  const replaced = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/browser-context-assignment.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/browser-context-assignment.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("unknown BrowserContext replacement", async ({ extensionPath }) => {',
+      '  const launch = () => ({ close() { return { catch(callback) { return callback(); } }; } });',
+      '  let browserContext;',
+      '  try { browserContext = await launch(); browserContext = null; }',
+      '  finally { await browserContext?.close().catch(onFailure); }',
+      '});'
+    ].join('\n')
+  });
+  const escaped = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/browser-context-assignment.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/browser-context-assignment.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'function retain(value) { globalThis.retained = value; }',
+      'test("escaped BrowserContext", async ({ extensionPath }) => {',
+      "  const { chromium } = require('@playwright/test');",
+      '  const launch = () => chromium.launchPersistentContext("/tmp/profile", {});',
+      '  let browserContext;',
+      '  try { browserContext = await launch(); retain(browserContext); browserContext = null; }',
+      '  finally { await browserContext?.close().catch(onFailure); }',
+      '});'
+    ].join('\n')
+  });
+  for (const candidate of [replaced, escaped]) {
+    const site = candidate.dynamicSites.find(item =>
+      item.file === 'tests/browser/browser-context-assignment.spec.js' &&
+      item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+      item.callback === 'onFailure');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(candidate.parseErrors.length, 0, JSON.stringify(candidate.parseErrors));
+  }
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+});
