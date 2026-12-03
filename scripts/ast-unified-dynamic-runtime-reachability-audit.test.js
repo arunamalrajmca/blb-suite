@@ -4198,7 +4198,7 @@ test('bridges only the exact manifest-worker reconciliation Promise queue into s
       '  runtimeContentScriptReconciliationQueue = operation.then(() => undefined, () => undefined);',
       '  return operation;',
       '}'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/fixtures.js': [
       'const test = base.extend({',
       '  extensionWorker: async ({ context }, use) => {',
@@ -4207,7 +4207,7 @@ test('bridges only the exact manifest-worker reconciliation Promise queue into s
       '    await use(worker);',
       '  }',
       '});'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/worker-reconciliation-queue.spec.js': [
       'const { test } = require("./fixtures");',
       'test("worker queue snapshot", async ({ extensionWorker }) => {',
@@ -4218,7 +4218,7 @@ test('bridges only the exact manifest-worker reconciliation Promise queue into s
       '    if (reconciliation === runtimeContentScriptReconciliationQueue && pending.length === 0) return;',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const catchSite = result.dynamicSites.find(item =>
     item.file === 'tests/browser/worker-reconciliation-queue.spec.js' &&
@@ -4244,7 +4244,7 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
       '  const operation = runtimeContentScriptReconciliationQueue.catch(() => {}).then(() => reconcileRuntimeContentScriptRegistrationsNow());',
       '  runtimeContentScriptReconciliationQueue = operation.then(() => undefined, () => undefined);',
       '}'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/fixtures.js': [
       'const test = base.extend({',
       '  extensionWorker: async ({ context }, use) => {',
@@ -4253,7 +4253,7 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
       '    await use(worker);',
       '  }',
       '});'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/worker-reconciliation-queue-shadow.spec.js': [
       'const { test } = require("./fixtures");',
       'test("shadowed worker queue", async ({ extensionWorker }) => {',
@@ -4263,7 +4263,7 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
       '    await reconciliation.catch(onQueueFailure);',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const shadowCatch = shadowed.dynamicSites.find(item =>
     item.file === 'tests/browser/worker-reconciliation-queue-shadow.spec.js' &&
@@ -4284,7 +4284,7 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
       '  const operation = runtimeContentScriptReconciliationQueue.catch(() => {}).then(() => reconcileRuntimeContentScriptRegistrationsNow());',
       '  runtimeContentScriptReconciliationQueue = unknownReplacement.then(() => undefined, () => undefined);',
       '}'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/fixtures.js': [
       'const test = base.extend({',
       '  extensionWorker: async ({ context }, use) => {',
@@ -4293,7 +4293,7 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
       '    await use(worker);',
       '  }',
       '});'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/worker-reconciliation-queue-replaced.spec.js': [
       'const { test } = require("./fixtures");',
       'test("replaced worker queue", async ({ extensionWorker }) => {',
@@ -4302,7 +4302,7 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
       '    await reconciliation.catch(onQueueFailure);',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const replacedCatch = replaced.dynamicSites.find(item =>
     item.file === 'tests/browser/worker-reconciliation-queue-replaced.spec.js' &&
