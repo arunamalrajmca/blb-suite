@@ -4208,7 +4208,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return ['then', 'catch', 'finally'].includes(methodName) &&
         !nativePromiseMethod(node);
     };
-const callbackRecord = (callback, api, line, expression, sourceNode = null, certaintyOverride = null) => {
+const callbackRecord = (callback, api, line, expression, sourceNode = null, certaintyOverride = null, receiverMetadata = null) => {
       const sourceColumn = sourceNode?.loc?.start?.column ?? null;
       const sourceOffset = Number.isInteger(sourceNode?.start) ? sourceNode.start : null;
       // Chrome's runtime message listener contract supplies sendResponse as
@@ -4418,12 +4418,12 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
       sites.push({
         file: rel(root, file), line, column: sourceColumn, sourceOffset, kind: 'external-callback-registration',
         expression, registrationApi: api, callback: callbackName, callbackTarget, callbackTargets, certainty,
-        resolved: callbackTarget, affectedRoots: []
+        ...(receiverMetadata || {}), resolved: callbackTarget, affectedRoots: []
       });
       if (unresolved) {
         uncertainty.push({
           file: rel(root, file), line, column: sourceColumn, sourceOffset, kind: 'unresolved-external-callback-owner',
-          certainty, expression, registrationApi: api, affectedRoots: []
+          certainty, expression, registrationApi: api, ...(receiverMetadata || {}), affectedRoots: []
         });
       }
     };
@@ -4798,8 +4798,17 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
           const callbacks = node.arguments.filter(isCallbackCandidate);
           for (const callback of callbacks) {
             const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
+            const receiver = node.callee.object;
+            const receiverMetadata = {
+              receiverExpression: sourceText.slice(receiver.start, receiver.end).slice(0, 200),
+              receiverNodeType: receiver.type,
+              receiverBinding: receiver.type === 'Identifier' ? bindings.get(receiver) || null : null,
+              receiverCallee: receiver.type === 'CallExpression'
+                ? sourceText.slice(receiver.callee.start, receiver.callee.end).slice(0, 120)
+                : receiver.type === 'MemberExpression' ? memberPath(receiver) : null
+            };
             callbackRecord(callback, expression, node.loc.start.line, expression, node,
-              'unresolved-opaque-thenable-callback-owner');
+              'unresolved-opaque-thenable-callback-owner', receiverMetadata);
           }
         } else if (extensionCallback) callbackIndices = [node.arguments.length - 1];
         else if ((callbackApis.has(method) &&
@@ -5787,10 +5796,23 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
       sourceOffset: observation.sourceOffset ?? null, expression: observation.expression,
       registrationApi: observation.registrationApi || null, observationCount: 0,
       certainty: observation.certainty || null, callbackNames: [], callbackTargets: [],
+      receiverExpressions: [], receiverNodeTypes: [], receiverBindings: [], receiverCallees: [],
       ownershipCertainties: []
     });
     const group = callbackObservationGroups.get(key);
     group.observationCount++;
+    if (observation.receiverExpression && !group.receiverExpressions.includes(observation.receiverExpression)) {
+      group.receiverExpressions.push(observation.receiverExpression);
+    }
+    if (observation.receiverNodeType && !group.receiverNodeTypes.includes(observation.receiverNodeType)) {
+      group.receiverNodeTypes.push(observation.receiverNodeType);
+    }
+    if (observation.receiverBinding && !group.receiverBindings.includes(observation.receiverBinding)) {
+      group.receiverBindings.push(observation.receiverBinding);
+    }
+    if (observation.receiverCallee && !group.receiverCallees.includes(observation.receiverCallee)) {
+      group.receiverCallees.push(observation.receiverCallee);
+    }
     for (const registration of registrations) {
       if (registration.callback && !group.callbackNames.includes(registration.callback)) {
         group.callbackNames.push(registration.callback);
@@ -5825,7 +5847,9 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     entry.sourceLocations.push({ line: group.line, column: group.column, sourceOffset: group.sourceOffset,
       expression: group.expression, registrationApi: group.registrationApi,
       observationCount: group.observationCount,
-      ownership: group.ownership, callbackTargets: group.callbackTargets });
+      ownership: group.ownership, callbackTargets: group.callbackTargets,
+      receiverExpressions: group.receiverExpressions, receiverNodeTypes: group.receiverNodeTypes,
+      receiverBindings: group.receiverBindings, receiverCallees: group.receiverCallees });
   }
   const uniqueCallbackSourceExpressions = new Set(callbackGroups.map(group =>
     [group.file, group.expression, group.registrationApi || ''].join('::')));

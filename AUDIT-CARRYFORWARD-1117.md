@@ -417,3 +417,11 @@ Run the full selected AST audit on the new head. If the new tests expose a misma
 - Updated key identity to consume the parser's BigInt literal representation, including unary-negative BigInt. Unary plus remains unresolved because it throws for BigInt.
 - Added a direct AST-structure fallback for reflective `Object.defineProperty(Map.prototype, ...)` and `Reflect.set(Map.prototype, ...)` method writes. It is restricted to the unshadowed intrinsic Map and known Map method names; it does not infer arbitrary reflective writes as Map mutation.
 - No test pass is claimed until a fresh selected AST run completes on the corrected head.
+
+
+## Receiver-provenance census detail and SharedWorker/ServiceWorker generated-source coverage — 2026-12-03
+
+- Opaque thenable callback observations now retain the exact receiver expression, AST node type, local binding identity when present, and direct receiver callee/member path. The grouped census and per-file source-location records carry these fields so the 114 opaque observations can be partitioned by actual receiver expression shape and binding, rather than method spelling alone.
+- This is diagnostic evidence only: receiver syntax and binding IDs do not prove native Promise identity. Existing uncertainty remains unchanged until a bounded producer/caller chain is proven.
+- Added a paired nested generated-source regression for SharedWorker Blob URLs and ServiceWorker registration Blob URLs. Both source kinds remain distinct and unresolved when their source includes message-derived content; no local execution edge is inferred.
+- Cross-script initializer publication, caller identity, and the 114-observation receiver census remain active investigation targets. Fresh counts and validation must come from a completed run on the exact current PR head.

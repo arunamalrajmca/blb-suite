@@ -8083,3 +8083,37 @@ test('does not attribute initializer Promise identity when an aliased module add
     site.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('keeps nested SharedWorker and generated ServiceWorker Blob sources distinct and opaque', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function installNestedWorkers(event) {',
+      "  const sharedSource = 'self.onconnect = event => { if (event.data.type === \"configure\") new SharedWorker(event.data.nextUrl); };' + event.data.sharedBody;",
+      "  const sharedUrl = URL.createObjectURL(new Blob([sharedSource], {type:'text/javascript'}));",
+      '  const shared = new SharedWorker(sharedUrl);',
+      "  const serviceSource = 'self.addEventListener(\"install\", event => {' + event.data.installBody + '});';",
+      "  const serviceUrl = URL.createObjectURL(new Blob([serviceSource], {type:'text/javascript'}));",
+      '  navigator.serviceWorker.register(serviceUrl);',
+      '  URL.revokeObjectURL(sharedUrl);',
+      '  URL.revokeObjectURL(serviceUrl);',
+      '}'
+    ].join('\n')
+  });
+  assert.ok(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'shared-worker-constructor' &&
+    site.certainty === 'unresolved-shared-worker-target'), JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'generated-shared-worker-source' &&
+    site.certainty === 'unresolved-generated-source'), JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'service-worker-register' &&
+    site.certainty === 'unresolved-service-worker-target'), JSON.stringify(result.dynamicSites));
+  assert.ok(result.dynamicSites.some(site =>
+    site.file === 'scripts/main.js' && site.kind === 'generated-service-worker-source' &&
+    site.certainty === 'unresolved-generated-source'), JSON.stringify(result.dynamicSites));
+  assert.equal(result.edges.some(edge => edge.from === 'scripts/main.js' &&
+    /worker|generated/i.test(edge.kind)), false, JSON.stringify(result.edges));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
