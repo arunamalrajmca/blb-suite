@@ -8793,7 +8793,8 @@ test('keeps nested relay/sink Worker targets and transferred MessagePort payload
 
 test('bridges only the exact ScriptTagger VM source-slice adapter callback into its native Promise queue', () => {
   const result = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js', test: 'playwright test' } }),
+    'playwright.config.js': "module.exports = { testDir: './tests/browser' };",
     'extension/background.js': [
       '// ScriptTagger has a stricter destination identity',
       'const pendingScriptTaggerDestinations = new Map();',
@@ -8851,7 +8852,8 @@ test('bridges only the exact ScriptTagger VM source-slice adapter callback into 
 
 test('does not bridge ScriptTagger VM adapter callbacks after an opaque queue replacement', () => {
   const result = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js', test: 'playwright test' } }),
+    'playwright.config.js': "module.exports = { testDir: './tests/browser' };",
     'extension/background.js': [
       '// ScriptTagger has a stricter destination identity',
       'async function openScriptTaggerDestination(url) {',
