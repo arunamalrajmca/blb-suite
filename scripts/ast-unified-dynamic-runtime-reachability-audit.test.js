@@ -7550,6 +7550,78 @@ test('traces the production BLB page-selection initializer settings Promise acro
 });
 
 
+test('traces the production settings Promise into Auto Hyperlinker, verse-link navigation, and passive new-tab initializers', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'blb-auto-hyperlinker.js',
+      'blb-passive-new-tab-targets.js',
+      'blb-verse-link-navigation.js',
+      'content.js'
+    ], run_at: 'document_start' }] }),
+    'extension/blb-auto-hyperlinker.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    Promise.resolve(suiteSettingsReadyPromise).catch(() => {}).then(() => installCopyHandler());',
+      '    function installCopyHandler() {}',
+      '  }',
+      '  global.BLBAutoHyperlinkerModule = Object.freeze({ initialize });',
+      '})(globalThis);'
+    ].join('\\n'),
+    'extension/blb-passive-new-tab-targets.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    Promise.resolve(suiteSettingsReadyPromise).catch(() => {}).then(() => scheduleInitialTargets());',
+      '    function scheduleInitialTargets() {}',
+      '  }',
+      '  global.BLBPassiveNewTabTargetsModule = Object.freeze({ initialize });',
+      '})(globalThis);'
+    ].join('\\n'),
+    'extension/blb-verse-link-navigation.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) {',
+      '    Promise.resolve(suiteSettingsReadyPromise).catch(() => {}).then(() => processExistingVerseLinks());',
+      '    function processExistingVerseLinks() {}',
+      '  }',
+      '  global.BLBVerseLinkNavigationModule = { initialize };',
+      '})(globalThis);'
+    ].join('\\n'),
+    'extension/content.js': [
+      'let suiteEnabled = false;',
+      'let suiteSettingsReady = false;',
+      'const initialSuiteSettingsGeneration = 0;',
+      'const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, doubleClickBlbSites:{}}).then(data => {',
+      '  if (initialSuiteSettingsGeneration === 0) suiteEnabled = data.masterEnabled !== false;',
+      '  suiteSettingsReady = true;',
+      '  return suiteEnabled;',
+      '}).catch(() => {',
+      '  if (initialSuiteSettingsGeneration === 0) suiteEnabled = false;',
+      '  suiteSettingsReady = true;',
+      '  return suiteEnabled;',
+      '});',
+      'globalThis.BLBAutoHyperlinkerModule?.initialize({ suiteSettingsReadyPromise });',
+      'globalThis.BLBVerseLinkNavigationModule?.initialize({ suiteSettingsReadyPromise });',
+      'globalThis.BLBPassiveNewTabTargetsModule?.initialize({ suiteSettingsReadyPromise });',
+      'new MouseEvent("mousedown", { bubbles: true, view: window });'
+    ].join('\\n')
+  });
+  for (const file of [
+    'extension/blb-auto-hyperlinker.js',
+    'extension/blb-verse-link-navigation.js',
+    'extension/blb-passive-new-tab-targets.js'
+  ]) {
+    const registrations = result.dynamicSites.filter(site =>
+      site.file === file && site.callback === '[inline callback]');
+    assert.ok(registrations.some(site => site.certainty.startsWith('resolved-')),
+      JSON.stringify({ file, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.uncertainty.some(site =>
+      site.file === file && site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    false, JSON.stringify({ file, uncertainty: result.uncertainty }));
+  }
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('keeps Promise Map values opaque when a Map alias replaces a guarded key with a custom thenable', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
