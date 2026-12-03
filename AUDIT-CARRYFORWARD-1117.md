@@ -786,3 +786,37 @@ The two remaining unresolved callback sites are test harness adapters, not the p
 - Latest-main ancestry: passed.
 
 PR #1118 remains draft/open/unmerged on `main`. Audit tooling/tests/docs only; no production code, version bump, or release change.
+
+
+## ScriptTagger VM adapter callback provenance bridge — 2026-12-03
+
+The two remaining ScriptTagger VM adapter sites have now been reconciled with a narrowly source-backed bridge.
+
+### Proven source-to-VM flow
+
+- The proof is restricted to `tests/browser/scripttagger-global-injection.spec.js`, with the actual `node:fs`, `node:path`, and `node:vm` imports.
+- The test's `background` source must be the immutable `readFileSync(path.resolve(__dirname, '../../extension/background.js'), 'utf8')` value.
+- Both VM calls must evaluate `background.slice(start, end)`, where the start marker is the ScriptTagger destination-manager comment and the end marker is `async function openBlbDestination(`; the exact `openScriptTaggerDestination` function must lie within that extracted source interval.
+- The second VM argument must be the exact local context object containing the injected `enqueueBlbTabCreation` adapter. The context may be passed to the VM, read only through `openScriptTaggerDestination`, or returned directly by the same helper; other context escapes or uses do not qualify.
+- The adapter's single `operation` parameter must be forwarded twice, unchanged, to `queue.then(operation, operation)`. Its local queue must be a `let` initialized by unshadowed native `Promise.resolve()`, with exactly one write replacing it by `result.catch(() => {})`; the queue and operation references must match the verified shape.
+- The extracted production function must contain exactly one `enqueueBlbTabCreation(async () => ...)` call. That inline async callback is the sole callback owner transferred to the adapter parameter.
+
+This is the test-local VM queue, not production `blbTabCreationQueue`. No ownership is inferred from a function name, VM context property name, or Promise method spelling alone.
+
+### Regression coverage and current analyzer result
+
+- Added a positive source-shaped regression covering both VM adapter contexts, including the helper-returned context.
+- Added a negative source-shaped regression where the queue replacement comes from an unknown value; the callback remains `unresolved-opaque-thenable-callback-owner`.
+- AST Audit Regressions passed **332/332 tests**, then the full analyzer completed with **192 files**, **0 parse errors**, **144 execution roots**, **54,768 graph edges**, **4,725 dynamic/runtime sites**, and **1,462 scoped uncertainty sites**.
+- The refreshed unresolved callback-owner census is **93 observations / 92 unique source locations / 23 unique source expressions**: **91 opaque thenable** and **2 unresolved spread callback**. There are now **zero unresolved callback-owner observations**. The four ScriptTagger observations (two source locations, two callback arguments at each) no longer appear in the unresolved callback-owner groups.
+- This reduces the prior census from 97 observations / 94 locations / 4 unresolved callbacks to 93 / 92 / 0 unresolved callbacks. The 91 opaque thenable and 2 spread-callback observations remain unresolved; no broader ownership inference is claimed.
+
+### Current selected CI
+
+- AST Audit Regressions: focused tests and full analyzer passed.
+- Latest-main ancestry: passed.
+- Full Browser Concurrency Equivalence: checkpoint validator and focused retired-listener race regression passed; complete-inventory screening and deep repetition stages were selector-skipped.
+- References & Double-click: workflow completed successfully; browser spec groups were selector-skipped.
+- HARD-GATE — PR: repository AST audit/checkpoint section is still running at the time of this update; package validation and browser regression matrix are selector-skipped.
+
+PR #1118 remains draft/open/unmerged on `main`. Audit tooling/tests/docs only; no production code, version bump, or release change.
