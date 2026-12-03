@@ -10995,7 +10995,7 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
     const mapConsumerSites = result.dynamicSites.filter(item =>
       item.file === 'scripts/main.js' &&
       item.kind === 'external-callback-registration' &&
-      /^(?:current|first|second)\\.catch$/.test(item.expression));
+      /^(?:current|first|second)\.catch$/.test(item.expression));
     assert.ok(mapConsumerSites.length > 0, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
     assert.ok(mapConsumerSites.every(item =>
       item.certainty === 'unresolved-opaque-thenable-callback-owner'),
