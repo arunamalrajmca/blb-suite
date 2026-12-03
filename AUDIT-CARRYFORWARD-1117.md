@@ -649,3 +649,15 @@ Added the first narrow cross-realm owner bridge to the unified dynamic-runtime a
 This is a callback-owner binding bridge only. It does **not** yet prove the two production Promise Maps' values or iterator/spread/array propagation. In particular, `runtimeContentScriptRegistrationLocks` and `contentScriptInjectionLocks` remain separate Map families; no callback-owner census reduction is claimed from this change. The production source path still needs Map constructor/write/delete/escape analysis and the exact `values() -> spread -> map(operation => operation.catch(...))` chain. The custom `trackedLock` test thenable remains a separate negative boundary.
 
 Current-head focused AST CI must execute after this commit before the new regression or analyzer output is treated as passing. PR #1118 remains draft/open/unmerged on `main`; no production code, version bump, or release change.
+
+
+## Manifest-worker Promise Map values bridge — 2026-12-03
+
+Added a first narrow cross-realm value-provenance bridge in the unified analyzer:
+
+- While analyzing the exact manifest-selected `background.service_worker`, the existing non-escaping `const Map` classifier must prove the Map's observed initial values and every `.set()` value are native Promises. A worker Map is exported to the cross-realm proof set only when its binding passes that classifier.
+- The first exported family is deliberately limited to `runtimeContentScriptRegistrationLocks`. In the verified serialized `extensionWorker.evaluate()` callback, the analyzer accepts only the exact shape `const pending = [...runtimeContentScriptRegistrationLocks.values()]` followed by `pending.map(operation => operation.catch(...))`. The pending array must be a local `const` inside the serialized callback, and the `catch` receiver must be the first parameter of that exact `map` callback.
+- `contentScriptInjectionLocks` is deliberately not exported through this bridge. Although its production writes are async-IIFE Promises, the lifecycle browser test writes a custom `trackedLock` thenable into it. The worker-source-only Promise proof is insufficient to override that test-side mutation boundary.
+- Added positive and negative regressions: the registration-lock `values() -> spread -> map(operation => operation.catch(...))` path resolves; the injection-lock path remains opaque; and an unknown replacement write to the registration Map prevents the cross-realm proof.
+
+This is a deliberately scoped bridge, not a general Map-iterator analysis. It does not yet cover other iterators, aliases, destructuring, `entries()`, helper-returned arrays, external mutation through additional evaluated snippets, or a complete callback-owner census. No census reduction is claimed until current-head CI passes and the full analyzer report is regenerated. PR #1118 remains draft/open/unmerged on `main`; audit tooling/tests/docs only, no production changes, version bump, or release.
