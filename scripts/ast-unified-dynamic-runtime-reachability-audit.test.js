@@ -9668,3 +9668,49 @@ test('keeps heterogeneous Playwright page arrays opaque instead of assigning a m
   assert.ok(sites.every(item => item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(sites));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces BrowserContext through an immutable arrow launch helper and a single let assignment', () => {
+  const positive = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('./playwright-context-assignment.js');",
+    'playwright-context-assignment.js': [
+      "const { chromium } = require('@playwright/test');",
+      'const launch = () => chromium.launchPersistentContext("/tmp/profile");',
+      'function onFailure() {}',
+      'async function run() {',
+      '  let browserContext;',
+      '  try { browserContext = await launch(); }',
+      '  finally { await browserContext?.close().catch(onFailure); }',
+      '}',
+      'run();'
+    ].join('\n')
+  });
+  const positiveSite = positive.dynamicSites.find(item =>
+    item.file === 'playwright-context-assignment.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.ok(positiveSite?.certainty.startsWith('resolved-'), JSON.stringify({positiveSite,uncertainty:positive.uncertainty}));
+
+  const negative = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('./playwright-context-assignment.js');",
+    'playwright-context-assignment.js': [
+      'const launch = () => ({ close() { return { catch(callback) { return callback(); } }; } });',
+      'function onFailure() {}',
+      'async function run() {',
+      '  let browserContext;',
+      '  try { browserContext = await launch(); }',
+      '  finally { await browserContext?.close().catch(onFailure); }',
+      '}',
+      'run();'
+    ].join('\n')
+  });
+  const negativeSite = negative.dynamicSites.find(item =>
+    item.file === 'playwright-context-assignment.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(negativeSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(negativeSite));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+  assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+});
