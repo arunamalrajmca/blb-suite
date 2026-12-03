@@ -8903,20 +8903,20 @@ test('does not bridge ScriptTagger VM adapter callbacks after an opaque queue re
 
 test('resolves native Promise callbacks through immutable CommonJS destructured async helper exports', () => {
   const result = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node main.js' } }),
-    'main.js': "require('./consumer');",
-    'helpers.js': [
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('./consumer');",
+    'scripts/helpers.js': [
       'async function waitForResult(value) { return value; }',
       'module.exports = { waitForResult };'
     ].join('\\n'),
-    'consumer.js': [
+    'scripts/consumer.js': [
       "const { waitForResult } = require('./helpers');",
       'function onFailure() {}',
       'waitForResult(true).catch(onFailure);'
     ].join('\\n')
   });
   const site = result.dynamicSites.find(item =>
-    item.file === 'consumer.js' && item.kind === 'external-callback-registration' &&
+    item.file === 'scripts/consumer.js' && item.kind === 'external-callback-registration' &&
     item.expression === '.catch' && item.callback === 'onFailure');
   assert.ok(site?.certainty.startsWith('resolved-'), JSON.stringify({site, uncertainty:result.uncertainty}));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
@@ -8924,38 +8924,38 @@ test('resolves native Promise callbacks through immutable CommonJS destructured 
 
 test('does not infer CommonJS destructured async ownership through mutable imports or custom thenables', () => {
   const mutable = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node main.js' } }),
-    'main.js': "require('./consumer');",
-    'helpers.js': [
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('./consumer');",
+    'scripts/helpers.js': [
       'async function waitForResult(value) { return value; }',
       'module.exports = { waitForResult };'
     ].join('\\n'),
-    'consumer.js': [
+    'scripts/consumer.js': [
       "let { waitForResult } = require('./helpers');",
       'function onFailure() {}',
       'waitForResult(true).catch(onFailure);'
     ].join('\\n')
   });
   const mutableSite = mutable.dynamicSites.find(item =>
-    item.file === 'consumer.js' && item.kind === 'external-callback-registration' &&
+    item.file === 'scripts/consumer.js' && item.kind === 'external-callback-registration' &&
     item.expression === '.catch' && item.callback === 'onFailure');
   assert.equal(mutableSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(mutableSite));
 
   const thenable = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node main.js' } }),
-    'main.js': "require('./consumer');",
-    'helpers.js': [
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('./consumer');",
+    'scripts/helpers.js': [
       'function waitForResult(value) { return { catch(callback) { return callback(value); } }; }',
       'module.exports = { waitForResult };'
     ].join('\\n'),
-    'consumer.js': [
+    'scripts/consumer.js': [
       "const { waitForResult } = require('./helpers');",
       'function onFailure() {}',
       'waitForResult(true).catch(onFailure);'
     ].join('\\n')
   });
   const thenableSite = thenable.dynamicSites.find(item =>
-    item.file === 'consumer.js' && item.kind === 'external-callback-registration' &&
+    item.file === 'scripts/consumer.js' && item.kind === 'external-callback-registration' &&
     item.expression === '.catch' && item.callback === 'onFailure');
   assert.equal(thenableSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(thenableSite));
   assert.equal(mutable.parseErrors.length, 0, JSON.stringify(mutable.parseErrors));
