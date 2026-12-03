@@ -1029,27 +1029,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (statement.type === 'ExportAllDeclaration' && statement.source?.value) {
         exportStars.push(statement.source.value);
       }
-      // Resolve only explicit named function references in a direct
-      // module.exports object literal. Computed properties, getters, spreads,
-      // and arbitrary export expressions remain outside this bridge.
-      if (statement.type === 'ExpressionStatement' &&
-          statement.expression?.type === 'AssignmentExpression' &&
-          statement.expression.operator === '=' &&
-          statement.expression.left?.type === 'MemberExpression' &&
-          !statement.expression.left.computed &&
-          statement.expression.left.object?.type === 'Identifier' &&
-          statement.expression.left.object.name === 'module' &&
-          !bindings.get(statement.expression.left.object) &&
-          statement.expression.left.property?.name === 'exports' &&
-          statement.expression.right?.type === 'ObjectExpression') {
-        for (const property of statement.expression.right.properties || []) {
-          if (property.type !== 'Property' || property.kind !== 'init' ||
-              property.computed || property.value?.type !== 'Identifier') continue;
-          const name = property.key?.name ?? property.key?.value;
-          const key = bindings.get(property.value);
-          if (typeof name === 'string' && key) exported.set(name, key);
-        }
-      }
     }
     exportsByFile.set(file, exported);
     reExportsByFile.set(file, reExports);
@@ -1184,7 +1163,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const functionAliasesByFile = new Map();
   for (const [file, ast] of asts) {
     const bindings = bindingByFile.get(file);
-    const parents = parentByFile.get(file);
     const imported = new Map();
     const aliases = new Map();
     visit(ast, node => {
@@ -1194,30 +1172,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
         for (const spec of node.specifiers || []) {
           const importedName = spec.imported ? (spec.imported.name || spec.imported.value) : 'default';
           imported.set(bindings.get(spec.local), { file: target, importedName });
-        }
-      }
-      // A const destructuring require is an equally concrete imported-function
-      // binding when its module target and exported property are statically
-      // known. Keep this narrow: no computed keys, defaults, rest elements,
-      // mutable declarations, aliased require, or arbitrary require wrappers.
-      if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
-          node.init?.type === 'CallExpression' &&
-          node.init.callee?.type === 'Identifier' && node.init.callee.name === 'require' &&
-          !bindings.get(node.init.callee) && node.init.arguments.length === 1 &&
-          node.init.arguments[0]?.type === 'Literal' &&
-          typeof node.init.arguments[0].value === 'string' &&
-          parents?.get(node)?.type === 'VariableDeclaration' &&
-          parents.get(node).kind === 'const') {
-        const target = resolveModuleFile(file, node.init.arguments[0].value, fileSet, root, 'require');
-        if (!target) return;
-        for (const property of node.id.properties || []) {
-          if (property.type !== 'Property' || property.computed || property.kind !== 'init' ||
-              property.value?.type !== 'Identifier' || property.key?.type === 'Literal' &&
-              typeof property.key.value !== 'string') continue;
-          const importedName = property.key.name || property.key.value;
-          if (typeof importedName === 'string') {
-            imported.set(bindings.get(property.value), { file: target, importedName });
-          }
         }
       }
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
