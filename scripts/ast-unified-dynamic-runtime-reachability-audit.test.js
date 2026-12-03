@@ -10834,3 +10834,97 @@ test('does not bridge ScriptTagger VM queue after Promise intrinsic mutation', (
   assert.equal(site.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces a bound Chrome tabs.query Promise through a one-argument wrapper', () => {
+  const files = {
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function installQueryWrapper() {',
+      '  const originalQuery = chrome.tabs.query.bind(chrome.tabs);',
+      '  Object.defineProperty(chrome.tabs, "query", {',
+      '    configurable:true,',
+      '    value: query => query?.active && query?.currentWindow',
+      '      ? new Promise(resolve => {',
+      '          globalThis.releaseQuery = () => originalQuery(query).then(resolve);',
+      '        })',
+      '      : originalQuery(query)',
+      '  });',
+      '}'
+    ].join('\\n')
+  };
+  const positive = run(files);
+  const positiveSite = positive.dynamicSites.find(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.expression === '.then' && item.callback === 'resolve');
+  assert.equal(positiveSite?.certainty, 'resolved-promise-resolver', JSON.stringify(positiveSite));
+
+  const negative = run({
+    ...files,
+    'scripts/main.js': [
+      'chrome.tabs.query = () => ({then(callback) { return callback(); }});',
+      'function installQueryWrapper() {',
+      '  const originalQuery = chrome.tabs.query.bind(chrome.tabs);',
+      '  globalThis.releaseQuery = () => originalQuery({active:true}).then(() => {});',
+      '}'
+    ].join('\\n')
+  });
+  const negativeSite = negative.dynamicSites.find(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.expression === '.then');
+  assert.equal(negativeSite?.certainty, 'unresolved-opaque-thenable-callback-owner',
+    JSON.stringify(negativeSite));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+  assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+});
+
+test('traces explicit Promise-gate then and catch adapter callbacks but rejects custom gates', () => {
+  const files = {
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function onFulfilled() {}',
+      'function onRejected() {}',
+      'const gate = new Promise(resolve => {});',
+      'const trackedLock = {',
+      '  then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
+      '  catch: onRejected => gate.catch(onRejected)',
+      '};',
+      'trackedLock.then(onFulfilled, onRejected);',
+      'trackedLock.catch(onRejected);'
+    ].join('\\n')
+  };
+  const positive = run(files);
+  const gateSites = positive.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'external-callback-registration' &&
+    (item.expression === 'gate.then' || item.expression === 'gate.catch'));
+  assert.equal(gateSites.length, 2, JSON.stringify(gateSites));
+  assert.ok(gateSites.every(item => item.certainty === 'resolved-interprocedural-callback-argument'),
+    JSON.stringify(gateSites));
+
+  const negative = run({
+    ...files,
+    'scripts/main.js': [
+      'function onFulfilled() {}',
+      'function onRejected() {}',
+      'const gate = makeOpaqueGate();',
+      'const trackedLock = {',
+      '  then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
+      '  catch: onRejected => gate.catch(onRejected)'
+      ,'}',
+      'trackedLock.then(onFulfilled, onRejected);',
+      'trackedLock.catch(onRejected);'
+    ].join('\\n')
+  });
+  const opaqueSites = negative.dynamicSites.filter(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'external-callback-registration' &&
+    (item.expression === 'gate.then' || item.expression === 'gate.catch'));
+  assert.equal(opaqueSites.length, 2, JSON.stringify(opaqueSites));
+  assert.ok(opaqueSites.every(item => item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(opaqueSites));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+  assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+});
