@@ -10236,7 +10236,7 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
     'module.exports = { test };'
   ].join('\n');
   const positive = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' }, devDependencies: { '@playwright/test': '1.52.0' } }),
     'scripts/main.js': "require('../tests/browser/injection-lock-map-provenance.spec.js');",
     'extension/manifest.json': manifest,
     'extension/background.js': worker,
@@ -10259,7 +10259,7 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
   assert.ok(positiveSites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(positiveSites));
 
   const negative = run({
-    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' }, devDependencies: { '@playwright/test': '1.52.0' } }),
     'scripts/main.js': "require('../tests/browser/injection-lock-map-provenance.spec.js');",
     'extension/manifest.json': manifest,
     'extension/background.js': worker,
