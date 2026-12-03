@@ -3809,7 +3809,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // the exact MV3 background target is a cross-realm owner candidate.
     const manifestWorkerFile = (() => {
       const manifestPath = path.join(root, 'extension', 'manifest.json');
-      if (!fileSet.has(manifestPath)) return null;
+      if (!fs.existsSync(manifestPath)) return null;
       try {
         const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
         const spec = manifest?.background?.service_worker;
