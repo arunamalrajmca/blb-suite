@@ -4355,31 +4355,26 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
         let definition = callbackKey && (functionDefs.get(file + '::' + callbackKey) ||
           crossScriptInitializerFunctionOwners.get(file)?.get(callbackKey));
         const serializedBoundary = serializedWorkerCallbackBoundary(callback);
+        // A callback declaration in the Playwright test realm is not callable
+        // from the serialized worker function. Discard it before looking for
+        // a worker-global owner; callback-local declarations remain eligible.
+        if (serializedBoundary && definition &&
+            !(definition.node.start >= serializedBoundary.start &&
+              definition.node.end <= serializedBoundary.end)) {
+          definition = null;
+          callbackKey = null;
+        }
         // A verified extensionWorker.evaluate callback has no closure over
-        // the Playwright spec. If its free callback identifier has no usable
-        // in-callback owner, consult only the exact manifest worker's unique
-        // top-level function declaration. Local declarations/shadowing retain
-        // precedence; absent or ambiguous worker names remain unresolved.
+        // the Playwright spec. If it has no in-callback owner, consult only
+        // the exact manifest worker's unique top-level function declaration.
+        // Local declarations/shadowing retain precedence; absent or ambiguous
+        // worker names remain unresolved.
         if (serializedBoundary && !definition && !callbackKey) {
           const workerOwners = serializedWorkerGlobalFunctions.get(callback.name) || [];
           if (workerOwners.length === 1) {
             definition = workerOwners[0];
             resolvedKey = workerOwners[0].key;
           }
-        }
-        // A callback declaration in the Playwright test realm is not callable
-        // from the serialized worker function, even when the spelling matches
-        // a free identifier in that function. Only declarations physically
-        // inside the serialized callback remain eligible until worker-global
-        // lexical provenance is independently bridged.
-        const isManifestWorkerGlobal = serializedBoundary && definition?.file === manifestWorkerFile &&
-          (serializedWorkerGlobalFunctions.get(callback.name) || []).some(owner =>
-            owner.node === definition.node);
-        if (serializedBoundary && definition && !isManifestWorkerGlobal &&
-            !(definition.node.start >= serializedBoundary.start &&
-              definition.node.end <= serializedBoundary.end)) {
-          definition = null;
-          callbackKey = null;
         }
         const boundOwner = callbackKey && boundCallbackOwners.get(callbackKey);
         if (boundOwner) {
