@@ -4109,6 +4109,8 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
       'const contentScriptInjectionLocks = new Map();',
       'function onWorkerFailure() {}',
       'function onInjectionFailure() {}',
+      'function onShadowFailure() {}',
+      'function onEscapedFailure() {}',
       'function onQueued() {}',
       'function enqueueRegistration(key) {',
       '  const operation = Promise.resolve().then(onQueued);',
@@ -4143,6 +4145,17 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
       '    const pending = [...contentScriptInjectionLocks.values()];',
       '    return Promise.all(pending.map(operation => operation.catch(onInjectionFailure)));',
       '  });',
+      '  await extensionWorker.evaluate(() => {',
+      '    const runtimeContentScriptRegistrationLocks = new Map();',
+      '    runtimeContentScriptRegistrationLocks.set("custom", {catch: callback => callback()});',
+      '    const pending = [...runtimeContentScriptRegistrationLocks.values()];',
+      '    return Promise.all(pending.map(operation => operation.catch(onShadowFailure)));',
+      '  });',
+      '  await extensionWorker.evaluate(() => {',
+      '    const pending = [...runtimeContentScriptRegistrationLocks.values()];',
+      '    consumePendingOperations(pending);',
+      '    return Promise.all(pending.map(operation => operation.catch(onEscapedFailure)));',
+      '  });',
       '});'
     ].join('\n')
   });
@@ -4151,10 +4164,14 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
     item.kind === 'external-callback-registration');
   const registration = catches.find(item => item.callback === 'onWorkerFailure');
   const injection = catches.find(item => item.callback === 'onInjectionFailure');
+  const shadowed = catches.find(item => item.callback === 'onShadowFailure');
+  const escaped = catches.find(item => item.callback === 'onEscapedFailure');
   assert.ok(registration, JSON.stringify(catches));
   assert.ok(registration.certainty.startsWith('resolved-'), JSON.stringify(registration));
-  assert.ok(injection, JSON.stringify(catches));
-  assert.equal(injection.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(injection));
+  for (const item of [injection, shadowed, escaped]) {
+    assert.ok(item, JSON.stringify(catches));
+    assert.equal(item.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(item));
+  }
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
