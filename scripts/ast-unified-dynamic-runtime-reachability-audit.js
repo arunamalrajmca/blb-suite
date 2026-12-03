@@ -4042,6 +4042,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!getMap || !nativePromiseMapBindings.has(getMap)) return false;
       const getKey = getCall.arguments[0];
       const keyIdentity = (expression, seen = new Set()) => {
+        if (expression?.type === 'Identifier' && expression.name === 'NaN' &&
+            !bindings.get(expression)) return 'primitive:number:NaN';
         if (expression?.type === 'UnaryExpression' &&
             ['+', '-'].includes(expression.operator) &&
             expression.argument?.type === 'Literal' &&
@@ -4049,6 +4051,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const value = expression.operator === '-' ? -expression.argument.value : +expression.argument.value;
           // Map uses SameValueZero for primitive keys, so +0 and -0 share identity.
           return 'primitive:number:' + String(value === 0 ? 0 : value);
+        }
+        if (expression?.type === 'UnaryExpression' && expression.operator === '-' &&
+            expression.argument?.type === 'Literal' &&
+            typeof expression.argument.value === 'bigint') {
+          // Unary plus on BigInt throws; only unary minus has a primitive BigInt result.
+          return 'primitive:bigint:' + String(-expression.argument.value);
         }
         if (expression?.type === 'Literal') {
           const value = expression.value;

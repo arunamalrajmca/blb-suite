@@ -7220,6 +7220,58 @@ test('matches negative numeric Map keys and SameValueZero signed-zero identity',
 });
 
 
+test('matches BigInt literal and intrinsic NaN Map key identity without evaluating bindings', () => {
+  const positiveCases = [
+    [
+      'const locks = new Map();',
+      'locks.set(7n, Promise.resolve());',
+      'if (locks.has(7n)) { locks.get(7n).catch(onPresent); }'
+    ],
+    [
+      'const locks = new Map();',
+      'locks.set(-7n, Promise.resolve());',
+      'if (locks.has(-7n)) { locks.get(-7n).catch(onPresent); }'
+    ],
+    [
+      'const locks = new Map();',
+      'locks.set(NaN, Promise.resolve());',
+      'if (locks.has(NaN)) { locks.get(NaN).catch(onPresent); }'
+    ],
+    [
+      'const locks = new Map();',
+      'locks.set(NaN, Promise.resolve());',
+      'if (locks.has(-NaN)) { locks.get(NaN).catch(onPresent); }'
+    ]
+  ];
+  for (const lines of positiveCases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onPresent() {}'].join('\\n')
+    });
+    assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+      site.callback === 'onPresent' && site.certainty.startsWith('resolved-')),
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+  const unsupportedBigIntPlus = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const locks = new Map();',
+      'locks.set(7n, Promise.resolve());',
+      'if (locks.has(+7n)) { locks.get(7n).catch(onPresent); }',
+      'function onPresent() {}'
+    ].join('\\n')
+  });
+  assert.equal(unsupportedBigIntPlus.dynamicSites.some(site =>
+    site.callback === 'onPresent' && site.certainty.startsWith('resolved-')), false,
+  JSON.stringify(unsupportedBigIntPlus.dynamicSites));
+  assert.ok(unsupportedBigIntPlus.uncertainty.some(site =>
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'));
+  assert.equal(unsupportedBigIntPlus.parseErrors.length, 0,
+    JSON.stringify(unsupportedBigIntPlus.parseErrors));
+});
+
+
 test('does not use a stale or deferred Map.has guard to prove Promise retrieval', () => {
   const cases = [
     [
@@ -7571,6 +7623,39 @@ test('does not resolve guarded Promise Map reads after intrinsic mutation throug
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
       'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
+    });
+    assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+      site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
+    JSON.stringify({ lines, dynamicSites: result.dynamicSites }));
+    assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({ lines, uncertainty: result.uncertainty }));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});
+
+
+test('keeps guarded Promise Map reads opaque after reflective intrinsic mutation', () => {
+  const cases = [
+    [
+      'const locks = new Map();',
+      'const key = "stable";',
+      'locks.set(key, Promise.resolve());',
+      'Object.defineProperty(Map.prototype, "get", { value: function() { return undefined; } });',
+      'if (locks.has(key)) { locks.get(key).catch(onSettled); }'
+    ],
+    [
+      'const locks = new Map();',
+      'const key = "stable";',
+      'locks.set(key, Promise.resolve());',
+      'Reflect.set(Map.prototype, "get", function() { return undefined; });',
+      'if (locks.has(key)) { locks.get(key).catch(onSettled); }'
+    ]
+  ];
+  for (const lines of cases) {
+    const result = run({
+      'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
     });
     assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
       site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,

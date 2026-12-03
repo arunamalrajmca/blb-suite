@@ -400,3 +400,12 @@ Validated head before this continuation: `e28d00e122d2e4b4a7abe3a80fc522938ea7ab
 - This is an analyzer/test-only extension. No Map mutation, custom coercion, dynamic expression, or computed arithmetic is accepted.
 
 Run the full selected AST audit on the new head. If the new tests expose a mismatch, fix the identity proof narrowly and preserve uncertainty for expressions whose runtime value depends on bindings or coercion.
+
+
+## Extended Map identity and reflective mutation continuation — 2026-12-03
+
+- Extended guarded Map-key identity for directly written BigInt literals and unary-negative BigInt literals. Unary plus on BigInt remains unresolved because JavaScript throws rather than producing a BigInt key.
+- Recognize the unshadowed intrinsic `NaN` identifier as the SameValueZero NaN key; a shadowed `NaN` binding is not treated as the intrinsic.
+- Added positive tests for positive/negative BigInt, NaN and `-NaN`, plus a negative unary-plus BigInt case.
+- Added paired negative regressions for reflective replacement of `Map.prototype.get` through `Object.defineProperty` and `Reflect.set`. These must invalidate the native Map receiver proof rather than accept method spelling as evidence.
+- Audit tooling and regression tests only. Validate on the resulting PR head; no result is claimed until the corresponding workflow completes. Continue initializer caller closure and nested generated Worker/Blob payload provenance, preserving uncertainty for competing publishers, escaped aliases, and opaque message-derived source.
