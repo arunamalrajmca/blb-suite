@@ -4139,6 +4139,7 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
       'test("worker Map values", async ({ extensionWorker }) => {',
       '  await extensionWorker.evaluate(() => {',
       '    const pending = [...runtimeContentScriptRegistrationLocks.values()];',
+      '    if (pending.length === 0) return;',
       '    return Promise.all(pending.map(operation => operation.catch(onWorkerFailure)));',
       '  });',
       '  await extensionWorker.evaluate(() => {',
