@@ -1163,6 +1163,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const functionAliasesByFile = new Map();
   for (const [file, ast] of asts) {
     const bindings = bindingByFile.get(file);
+    const parents = parentByFile.get(file);
     const imported = new Map();
     const aliases = new Map();
     visit(ast, node => {
