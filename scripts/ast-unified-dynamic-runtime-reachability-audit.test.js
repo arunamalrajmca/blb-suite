@@ -4096,6 +4096,111 @@ test('does not import test-realm callback declarations into serialized extension
 });
 
 
+
+test('bridges only proven manifest-worker Promise Map values through serialized values-spread-map callbacks', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': [
+      'const runtimeContentScriptRegistrationLocks = new Map();',
+      'const contentScriptInjectionLocks = new Map();',
+      'function onWorkerFailure() {}',
+      'function onInjectionFailure() {}',
+      'function onQueued() {}',
+      'function enqueueRegistration(key) {',
+      '  const operation = Promise.resolve().then(onQueued);',
+      '  runtimeContentScriptRegistrationLocks.set(key, operation);',
+      '  return operation;',
+      '}',
+      'function clearRegistration(key) { runtimeContentScriptRegistrationLocks.delete(key); }',
+      'function enqueueInjection(key) {',
+      '  const operation = Promise.resolve().then(onQueued);',
+      '  contentScriptInjectionLocks.set(key, operation);',
+      '  return operation;',
+      '}',
+      'function clearInjection(key) { contentScriptInjectionLocks.delete(key); }'
+    ].join('\\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\\n'),
+    'tests/browser/worker-promise-map.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("worker Map values", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    const pending = [...runtimeContentScriptRegistrationLocks.values()];',
+      '    return Promise.all(pending.map(operation => operation.catch(onWorkerFailure)));',
+      '  });',
+      '  await extensionWorker.evaluate(() => {',
+      '    const pending = [...contentScriptInjectionLocks.values()];',
+      '    return Promise.all(pending.map(operation => operation.catch(onInjectionFailure)));',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const catches = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/worker-promise-map.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch');
+  const registration = catches.find(item => item.callback === 'onWorkerFailure');
+  const injection = catches.find(item => item.callback === 'onInjectionFailure');
+  assert.ok(registration, JSON.stringify(catches));
+  assert.ok(registration.certainty.startsWith('resolved-'), JSON.stringify(registration));
+  assert.ok(injection, JSON.stringify(catches));
+  assert.equal(injection.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(injection));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('does not bridge a manifest worker Promise Map after an opaque replacement write', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': [
+      'const runtimeContentScriptRegistrationLocks = new Map();',
+      'function onWorkerFailure() {}',
+      'function enqueueRegistration(key) { runtimeContentScriptRegistrationLocks.set(key, Promise.resolve()); }',
+      'function replaceWithUnknown(key, value) { runtimeContentScriptRegistrationLocks.set(key, value); }',
+      'function clearRegistration(key) { runtimeContentScriptRegistrationLocks.delete(key); }'
+    ].join('\\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\\n'),
+    'tests/browser/worker-promise-map-opaque.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("opaque worker Map write", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    const pending = [...runtimeContentScriptRegistrationLocks.values()];',
+      '    return Promise.all(pending.map(operation => operation.catch(onWorkerFailure)));',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'tests/browser/worker-promise-map-opaque.spec.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+
 test('recognizes additional documented MV3 tabs, windows, and scripting Promise contracts conservatively', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
