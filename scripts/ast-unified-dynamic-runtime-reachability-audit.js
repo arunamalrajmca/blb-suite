@@ -3802,6 +3802,36 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return null;
     };
+    // Resolve free callback identifiers inside a verified serialized worker
+    // callback against the manifest-selected service worker's top-level
+    // lexical function declarations. Do not search arbitrary extension files
+    // or nested worker functions: only a unique Program-level declaration in
+    // the exact MV3 background target is a cross-realm owner candidate.
+    const manifestWorkerFile = (() => {
+      const manifestPath = path.join(root, 'extension', 'manifest.json');
+      if (!fileSet.has(manifestPath)) return null;
+      try {
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+        const spec = manifest?.background?.service_worker;
+        if (typeof spec !== 'string' || !spec) return null;
+        const target = path.resolve(path.dirname(manifestPath), spec);
+        return fileSet.has(target) ? target : null;
+      } catch { return null; }
+    })();
+    const serializedWorkerGlobalFunctions = new Map();
+    if (manifestWorkerFile) {
+      const workerAst = asts.get(manifestWorkerFile);
+      const workerBindings = bindingByFile.get(manifestWorkerFile);
+      for (const statement of workerAst?.body || []) {
+        if (statement.type !== 'FunctionDeclaration' || !statement.id) continue;
+        const key = workerBindings?.get(statement.id);
+        if (!key) continue;
+        if (!serializedWorkerGlobalFunctions.has(statement.id.name)) {
+          serializedWorkerGlobalFunctions.set(statement.id.name, []);
+        }
+        serializedWorkerGlobalFunctions.get(statement.id.name).push({ file: manifestWorkerFile, node: statement, key });
+      }
+    }
     const isNativeChromePromiseApi = expression => {
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return false;
       let root = expression.callee;
@@ -4325,6 +4355,18 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
         let definition = callbackKey && (functionDefs.get(file + '::' + callbackKey) ||
           crossScriptInitializerFunctionOwners.get(file)?.get(callbackKey));
         const serializedBoundary = serializedWorkerCallbackBoundary(callback);
+        // A verified extensionWorker.evaluate callback has no closure over
+        // the Playwright spec. If its free callback identifier has no usable
+        // in-callback owner, consult only the exact manifest worker's unique
+        // top-level function declaration. Local declarations/shadowing retain
+        // precedence; absent or ambiguous worker names remain unresolved.
+        if (serializedBoundary && !definition && !callbackKey) {
+          const workerOwners = serializedWorkerGlobalFunctions.get(callback.name) || [];
+          if (workerOwners.length === 1) {
+            definition = workerOwners[0];
+            resolvedKey = workerOwners[0].key;
+          }
+        }
         // A callback declaration in the Playwright test realm is not callable
         // from the serialized worker function, even when the spelling matches
         // a free identifier in that function. Only declarations physically
