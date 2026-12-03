@@ -8836,8 +8836,9 @@ test('bridges only the exact ScriptTagger VM source-slice adapter callback into 
       '    }',
       '  };',
       '  vm.runInNewContext(background.slice(start, end), context);',
+      '  return context;',
       '}',
-      "test('exercise both VM adapters', () => { firstHarness(); secondHarness(); });"
+      "test('exercise both VM adapters', () => { firstHarness(); const worker = secondHarness(); worker.openScriptTaggerDestination('https://example.org/'); });"
     ].join('\n')
   });
   const sites = result.dynamicSites.filter(item =>
