@@ -10852,7 +10852,7 @@ test('traces a bound Chrome tabs.query Promise through a one-argument wrapper', 
       '  });',
       '}',
       'installQueryWrapper();'
-    ].join('\\n')
+    ].join('\n')
   };
   const positive = run(files);
   const positiveSite = positive.dynamicSites.find(item =>
@@ -10870,7 +10870,7 @@ test('traces a bound Chrome tabs.query Promise through a one-argument wrapper', 
       '  globalThis.releaseQuery = () => originalQuery({active:true}).then(() => {});',
       '}',
       'installQueryWrapper();'
-    ].join('\\n')
+    ].join('\n')
   });
   const negativeSite = negative.dynamicSites.find(item =>
     item.file === 'scripts/main.js' &&
@@ -10895,7 +10895,7 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
       '};',
       'trackedLock.then(onFulfilled, onRejected);',
       'trackedLock.catch(onRejected);'
-    ].join('\\n')
+    ].join('\n')
   };
   const positive = run(files);
   const gateSites = positive.dynamicSites.filter(item =>
@@ -10918,7 +10918,7 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
       '}',
       'trackedLock.then(onFulfilled, onRejected);',
       'trackedLock.catch(onRejected);'
-    ].join('\\n')
+    ].join('\n')
   });
   const opaqueSites = negative.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' &&
