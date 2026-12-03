@@ -4763,6 +4763,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
     }
+    if (file.endsWith('/worker-fixture-helper.spec.js')) {
+      console.log('WORKER_FIXTURE_FLOW_AFTER', JSON.stringify([...browserFixtureWorkerBindings]));
+    }
     const playwrightArrayElementTypes = new Map();
     const playwrightEmptyArrayBindings = new Map();
     visit(ast, node => {
@@ -4956,7 +4959,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (expression.callee.object.name === 'extensionWorker' &&
           (!bindings.get(expression.callee.object) ||
            !browserFixtureWorkerBindings.has(bindings.get(expression.callee.object)) ||
-           !hasVerifiedExtensionWorkerFixture)) return false;
+           !hasVerifiedExtensionWorkerFixture)) {
+        if (file.endsWith('/worker-fixture-helper.spec.js')) {
+          console.log('WORKER_FIXTURE_EVALUATE_REJECT', JSON.stringify({
+            key: bindings.get(expression.callee.object),
+            present: browserFixtureWorkerBindings.has(bindings.get(expression.callee.object)),
+            verifiedFixture: hasVerifiedExtensionWorkerFixture
+          }));
+        }
+        return false;
+      }
       const pageFunction = expression.arguments[0];
       return ['ArrowFunctionExpression', 'FunctionExpression'].includes(pageFunction?.type) ||
         (pageFunction?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, pageFunction)));
