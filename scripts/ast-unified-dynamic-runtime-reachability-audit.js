@@ -4615,9 +4615,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (parameters.some(Boolean)) playwrightFunctionCallsites.push({ node, owner, parameters });
     });
     // A shared extensionWorker fixture binding may flow through a local
-    // top-level helper only when every direct callsite supplies that same
-    // verified fixture binding (or an immutable alias), the helper never
-    // escapes, and the receiving parameter is neither reassigned nor mutated.
+    // top-level helper only when every direct callsite supplies that exact
+    // verified fixture binding, the helper never escapes, and the receiving
+    // parameter is neither reassigned nor mutated.
     // This source-shaped pass intentionally does not depend on eslint-scope
     // recovering classic-script function declaration bindings.
     const workerHelperDeclarations = new Map();
@@ -4675,18 +4675,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       return calls;
     };
-    const resolvePlaywrightWorkerAlias = identifier => {
-      if (identifier?.type !== 'Identifier') return null;
-      let key = bindings.get(identifier);
-      const aliases = functionAliasesByFile.get(file);
-      const seen = new Set();
-      while (key && aliases?.has(key) && !seen.has(key)) {
-        seen.add(key);
-        if ((assignedFunctionWrites.get(file + '::' + key) || []).length) return null;
-        key = aliases.get(key);
-      }
-      return key && !seen.has(key) ? key : null;
-    };
+    const resolvePlaywrightWorkerAlias = identifier =>
+      identifier?.type === 'Identifier' ? bindings.get(identifier) || null : null;
     const workerHelperParameterUsesAreSafe = (owner, parameterKey) => {
       let safe = true;
       visit(owner.node.body, node => {
@@ -4694,9 +4684,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const parent = parentByFile.get(file)?.get(node);
         if (parent?.type === 'MemberExpression' && parent.object === node &&
             !parent.computed && parent.property?.name === 'evaluate') return;
-        if (parent?.type === 'CallExpression' && parent.arguments.includes(node)) {
-          const target = workerHelperDeclarations.get(parent.callee?.name) || [];
-          if (parent.callee?.type === 'Identifier' && target.length === 1 &&
+        if (parent?.type === 'CallExpression' && parent.arguments.includes(node) &&
+            parent.callee?.type === 'Identifier') {
+          const target = workerHelperDeclarations.get(parent.callee.name) || [];
+          const argumentIndex = parent.arguments.indexOf(node);
+          const targetParameter = target.length === 1 ? target[0].params?.[argumentIndex] : null;
+          if (target.length === 1 && targetParameter?.type === 'Identifier' &&
+              targetParameter.name === 'extensionWorker' &&
               workerHelperIsLocalAndUnescaped({file,node:target[0]})) return;
         }
         safe = false;
@@ -4709,8 +4703,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
       for (const declarations of workerHelperDeclarations.values()) {
         const helperNode = declarations.length === 1 ? declarations[0] : null;
         if (!helperNode) continue;
-        const owner = { file, node: helperNode };
         const parameters = helperNode.params || [];
+        if (!parameters.some(parameter =>
+          parameter?.type === 'Identifier' && parameter.name === 'extensionWorker')) continue;
+        const owner = { file, node: helperNode };
         const calls = workerHelperCallsites(owner);
         if (!calls.length) continue;
         for (let index = 0; index < parameters.length; index++) {
