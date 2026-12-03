@@ -4372,6 +4372,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
       '    function onInjectionStarted() {}',
       '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
       '  });',
+      '  await extensionWorker.evaluate(() => { delete globalThis.__permissionRegrantRace; });',
       '});'
     ].join('\n')
   });
