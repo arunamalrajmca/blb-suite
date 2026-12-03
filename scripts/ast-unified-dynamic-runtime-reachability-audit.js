@@ -993,11 +993,32 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
 
   const exportsByFile = new Map();
+  const commonJsExportsByFile = new Map();
   const reExportsByFile = new Map();
   const exportStarsByFile = new Map();
   for (const [file, ast] of asts) {
-    const bindings = bindingByFile.get(file), exported = new Map(), reExports = new Map(), exportStars = [];
+    const bindings = bindingByFile.get(file), exported = new Map(), commonJsExported = new Map(), reExports = new Map(), exportStars = [];
     for (const statement of ast.body) {
+      // Accept only a direct top-level module.exports object literal. Each
+      // exported property must point at a lexical identifier; later resolution
+      // still requires that identifier to own a statically known function.
+      if (statement.type === 'ExpressionStatement' &&
+          statement.expression.type === 'AssignmentExpression' &&
+          statement.expression.operator === '=' &&
+          statement.expression.left.type === 'MemberExpression' &&
+          !statement.expression.left.computed &&
+          statement.expression.left.object.type === 'Identifier' &&
+          statement.expression.left.object.name === 'module' &&
+          statement.expression.left.property.name === 'exports' &&
+          statement.expression.right.type === 'ObjectExpression') {
+        for (const property of statement.expression.right.properties || []) {
+          if (property.type !== 'Property' || property.kind !== 'init' || property.computed ||
+              property.method || property.value.type !== 'Identifier') continue;
+          const name = property.key.name ?? property.key.value;
+          const key = bindings.get(property.value);
+          if (typeof name === 'string' && key) commonJsExported.set(name, key);
+        }
+      }
       const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : null;
       if (declaration && declaration.type === 'FunctionDeclaration' && declaration.id) {
         const key = bindings.get(declaration.id); if (key) exported.set(declaration.id.name, key);
@@ -1031,6 +1052,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     }
     exportsByFile.set(file, exported);
+    commonJsExportsByFile.set(file, commonJsExported);
     reExportsByFile.set(file, reExports);
     exportStarsByFile.set(file, exportStars);
   }
@@ -1171,7 +1193,25 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (!target) return;
         for (const spec of node.specifiers || []) {
           const importedName = spec.imported ? (spec.imported.name || spec.imported.value) : 'default';
-          imported.set(bindings.get(spec.local), { file: target, importedName });
+          const localKey = bindings.get(spec.local);
+          if (localKey) imported.set(localKey, { file: target, importedName });
+        }
+      }
+      // CommonJS named imports are accepted only from an immutable object
+      // destructuring declaration whose source is a literal relative require.
+      if (node.type === 'VariableDeclarator' && node.id.type === 'ObjectPattern' &&
+          node.init?.type === 'CallExpression' && node.init.callee.type === 'Identifier' &&
+          node.init.callee.name === 'require' &&
+          node.init.arguments[0]?.type === 'Literal' &&
+          typeof node.init.arguments[0].value === 'string' &&
+          parentByFile.get(file)?.get(node)?.kind === 'const') {
+        const target = resolveModuleFile(file, node.init.arguments[0].value, fileSet, root, 'require');
+        if (target) for (const property of node.id.properties || []) {
+          if (property.type !== 'Property' || property.kind !== 'init' || property.computed ||
+              property.value.type !== 'Identifier' || property.value.type === 'AssignmentPattern') continue;
+          const importedName = property.key.name ?? property.key.value;
+          const localKey = bindings.get(property.value);
+          if (typeof importedName === 'string' && localKey) imported.set(localKey, { file: target, importedName });
         }
       }
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
@@ -1192,7 +1232,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const identity = file + '::' + name;
     if (seen.has(identity)) return null;
     seen.add(identity);
-    const localKey = exportsByFile.get(file)?.get(name);
+    const localKey = exportsByFile.get(file)?.get(name) || commonJsExportsByFile.get(file)?.get(name);
     const localDefinition = localKey && functionDefs.get(file + '::' + localKey);
     if (localDefinition) return { file, key: localKey, node: localDefinition.node };
     const candidates = [];
