@@ -10981,6 +10981,8 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
       '      catch: onRejected => gate.catch(onRejected)',
       '    };',
       ...body,
+      '    trackedLock.then(onFailure, onFailure);',
+      '    trackedLock.catch(onFailure);',
       '  }, 42);',
       '});'
     ].join('\\n')
@@ -11018,7 +11020,7 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
       item.kind === 'external-callback-registration' &&
       item.expression === 'gate.catch');
     assert.ok(sites.length > 0, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
-    assert.ok(sites.every(item => item.certainty === 'resolved-interprocedural-callback-argument' ||
+    assert.ok(sites.every(item => item.certainty === 'unresolved-callback-owner' ||
       item.certainty === 'unresolved-opaque-thenable-callback-owner'),
       candidate.name + ': ' + JSON.stringify(sites));
     assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
