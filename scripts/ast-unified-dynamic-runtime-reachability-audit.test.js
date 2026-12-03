@@ -10217,3 +10217,69 @@ test('keeps bound Chrome API aliases opaque when they escape beyond calls and ex
     JSON.stringify({dynamicSites:result.dynamicSites,uncertainty:result.uncertainty}));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces manifest-worker injection-lock Map Promises only in tests without custom thenable overrides', () => {
+  const manifest = JSON.stringify({ background: { service_worker: 'background.js' } });
+  const worker = [
+    'const contentScriptInjectionLocks = new Map();',
+    'async function startActivation(tabId) {',
+    '  const operation = (async () => true)();',
+    '  contentScriptInjectionLocks.set(tabId, operation);',
+    '  try { return await operation; }',
+    '  finally { if (contentScriptInjectionLocks.get(tabId) === operation) contentScriptInjectionLocks.delete(tabId); }',
+    '}'
+  ].join('\n');
+  const fixture = [
+    "const { test: base } = require('@playwright/test');",
+    'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+    'module.exports = { test };'
+  ].join('\n');
+  const positive = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/injection-lock-map-provenance.spec.js');",
+    'extension/manifest.json': manifest,
+    'extension/background.js': worker,
+    'tests/browser/fixtures.js': fixture,
+    'tests/browser/injection-lock-map-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("native injection lock Map values", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(id => {',
+      '    const pending = contentScriptInjectionLocks.get(id);',
+      '    if (pending) pending.catch(() => {});',
+      '    Promise.all([...contentScriptInjectionLocks.values()].map(operation => operation.catch(() => {})));',
+      '  }, 7);',
+      '});'
+    ].join('\n')
+  });
+  const positiveSites = positive.dynamicSites.filter(item =>
+    item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch');
+  assert.equal(positiveSites.length, 2, JSON.stringify({positiveSites,uncertainty:positive.uncertainty}));
+  assert.ok(positiveSites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(positiveSites));
+
+  const negative = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/injection-lock-map-provenance.spec.js');",
+    'extension/manifest.json': manifest,
+    'extension/background.js': worker,
+    'tests/browser/fixtures.js': fixture,
+    'tests/browser/injection-lock-map-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("custom injection lock thenable", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(id => {',
+      '    const trackedLock = {catch(callback) { callback(); }};',
+      '    contentScriptInjectionLocks.set(id, trackedLock);',
+      '    const pending = contentScriptInjectionLocks.get(id);',
+      '    if (pending) pending.catch(() => {});',
+      '  }, 7);',
+      '});'
+    ].join('\n')
+  });
+  const negativeSite = negative.dynamicSites.find(item =>
+    item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch');
+  assert.equal(negativeSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(negativeSite));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+  assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+});

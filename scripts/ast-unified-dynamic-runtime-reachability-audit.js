@@ -5166,6 +5166,36 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return null;
     };
+    const playwrightTestCallbackForNode = node => {
+      const parents = parentByFile.get(file);
+      let current = node;
+      while (current) {
+        if (['ArrowFunctionExpression', 'FunctionExpression'].includes(current.type)) {
+          const call = parents?.get(current);
+          if (call?.type === 'CallExpression' && call.arguments[1] === current &&
+              call.callee?.type === 'Identifier' &&
+              importedBrowserTestBindings.has(bindings.get(call.callee))) return current;
+        }
+        current = parents?.get(current);
+      }
+      return null;
+    };
+    const manifestWorkerPromiseMapSafeForTestUse = (mapName, useNode) => {
+      if (!manifestWorkerNativePromiseMapNames.has(mapName) ||
+          !serializedWorkerCallbackBoundary(useNode)) return false;
+      if (mapName !== 'contentScriptInjectionLocks') return true;
+      const testCallback = playwrightTestCallbackForNode(useNode);
+      if (!testCallback) return false;
+      let overridden = false;
+      visit(testCallback.body, candidate => {
+        if (candidate.type !== 'CallExpression' || candidate.callee?.type !== 'MemberExpression' ||
+            candidate.callee.computed || candidate.callee.property?.name !== 'set' ||
+            candidate.callee.object?.type !== 'Identifier' ||
+            candidate.callee.object.name !== mapName || bindings.get(candidate.callee.object)) return;
+        overridden = true;
+      });
+      return !overridden;
+    };
     // Resolve free callback identifiers inside a verified serialized worker
     // callback against the manifest-selected service worker's top-level
     // lexical function declarations. Do not search arbitrary extension files
@@ -5545,13 +5575,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       if (safe) {
         nativePromiseMapBindings.add(key);
-        // Keep this cross-realm export deliberately narrow: the registration
-        // lock Map is the worker-global source consumed by the lifecycle
-        // evaluate callback. The injection lock Map is excluded because the
-        // browser test deliberately writes a custom thenable into it.
+        // Both lock Maps have native-Promise-only production producers.
+        // The injection lock is exported to test callbacks only when that
+        // exact Playwright test does not install a custom thenable override.
         if (file === manifestWorkerFile && key &&
-            promiseMapCandidates.get(key)?.id?.name === 'runtimeContentScriptRegistrationLocks') {
-          manifestWorkerNativePromiseMapNames.add('runtimeContentScriptRegistrationLocks');
+            ['runtimeContentScriptRegistrationLocks', 'contentScriptInjectionLocks']
+              .includes(promiseMapCandidates.get(key)?.id?.name)) {
+          manifestWorkerNativePromiseMapNames.add(promiseMapCandidates.get(key).id.name);
         }
       } else promiseQueueFallbackMapCandidates.delete(key);
     }
@@ -5884,6 +5914,52 @@ function analyze(root = path.resolve(__dirname, '..')) {
         declaration.start >= serializedWorkerCallbackBoundary(useNode).start &&
         declaration.end <= serializedWorkerCallbackBoundary(useNode).end && aliasUses === 2;
     };
+    const isManifestWorkerPromiseMapGetValue = (valueExpression, useNode) => {
+      if (valueExpression?.type !== 'Identifier' || !serializedWorkerCallbackBoundary(useNode)) return false;
+      const valueKey = bindings.get(valueExpression);
+      if (!valueKey) return false;
+      const boundary = serializedWorkerCallbackBoundary(useNode);
+      const testCallback = playwrightTestCallbackForNode(useNode);
+      if (!testCallback) return false;
+      let declaration = null, unsafe = false, guardUses = 0, catchUses = 0;
+      visit(ast, candidate => {
+        if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
+            bindings.get(candidate.id) === valueKey) {
+          if (declaration || promiseMapParents?.get(candidate)?.kind !== 'const') unsafe = true;
+          else declaration = candidate;
+        }
+        if (candidate.type === 'AssignmentExpression' && candidate.left?.type === 'Identifier' &&
+            bindings.get(candidate.left) === valueKey) unsafe = true;
+        if (candidate.type === 'Identifier' && bindings.get(candidate) === valueKey) {
+          const parent = promiseMapParents?.get(candidate);
+          if (parent?.type === 'VariableDeclarator' && parent.id === candidate) return;
+          if (parent?.type === 'IfStatement' && parent.test === candidate) {
+            guardUses++;
+            return;
+          }
+          if (parent?.type === 'MemberExpression' && parent.object === candidate &&
+              !parent.computed && parent.property?.name === 'catch' &&
+              promiseMapParents?.get(parent)?.type === 'CallExpression' &&
+              promiseMapParents.get(parent).callee === parent) {
+            catchUses++;
+            return;
+          }
+          unsafe = true;
+        }
+      });
+      const initializer = declaration?.init;
+      const getCall = initializer?.type === 'CallExpression' ? initializer : null;
+      const mapObject = getCall?.callee?.type === 'MemberExpression'
+        ? getCall.callee.object : null;
+      const mapName = mapObject?.type === 'Identifier' ? mapObject.name : null;
+      return !unsafe && declaration && guardUses === 1 && catchUses === 1 &&
+        declaration.start >= boundary.start && declaration.end <= boundary.end &&
+        getCall?.callee?.type === 'MemberExpression' && !getCall.callee.computed &&
+        getCall.callee.property?.name === 'get' && mapObject?.type === 'Identifier' &&
+        !bindings.get(mapObject) && getCall.arguments.length === 1 &&
+        !getCall.arguments.some(argument => argument?.type === 'SpreadElement') &&
+        manifestWorkerPromiseMapSafeForTestUse(mapName, useNode);
+    };
     const isManifestWorkerPromiseMapValue = (valueExpression, useNode) => {
       if (valueExpression?.type !== 'Identifier' || !serializedWorkerCallbackBoundary(useNode)) return false;
       const valueKey = bindings.get(valueExpression);
@@ -5910,7 +5986,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
                 valuesCall.callee.property?.name === 'values' &&
                 valuesCall.callee.object?.type === 'Identifier' &&
                 !bindings.get(valuesCall.callee.object) &&
-                manifestWorkerNativePromiseMapNames.has(valuesCall.callee.object.name);
+                manifestWorkerPromiseMapSafeForTestUse(valuesCall.callee.object.name, useNode);
             }
             if (pending?.type !== 'Identifier') return false;
             const pendingKey = bindings.get(pending);
@@ -5948,7 +6024,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
                 valuesCall.callee.computed || valuesCall.callee.property?.name !== 'values' ||
                 valuesCall.callee.object?.type !== 'Identifier' ||
                 bindings.get(valuesCall.callee.object) ||
-                !manifestWorkerNativePromiseMapNames.has(valuesCall.callee.object.name)) return false;
+                !manifestWorkerPromiseMapSafeForTestUse(valuesCall.callee.object.name, useNode)) return false;
             return boundary && pendingDeclaration.start >= boundary.start &&
               pendingDeclaration.end <= boundary.end;
           }
@@ -5964,6 +6040,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return ['then', 'catch', 'finally'].includes(methodName) &&
         (isNativePromiseExpression(node.callee.object, 0, node) ||
           isGuardedNativePromiseMapValue(node.callee.object, node) ||
+          isManifestWorkerPromiseMapGetValue(node.callee.object, node) ||
           isManifestWorkerPromiseMapValue(node.callee.object, node) ||
           isManifestWorkerPromiseBindingValue(node.callee.object, node));
     };
