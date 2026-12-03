@@ -4663,17 +4663,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const workerHelperCallsites = owner => {
       const name = owner?.node?.id?.name;
       if (!workerHelperIsLocalAndUnescaped(owner)) return [];
-      const helperKey = bindings.get(owner.node.id);
       const calls = [];
       visit(ast, node => {
         if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier' ||
             node.callee.name !== name) return;
-        const callKey = bindings.get(node.callee);
-        // In classic-script files eslint-scope may bind the declaration but
-        // leave its top-level references unresolved. With the unique
-        // declaration and no same-name shadow/escape checks above, a null
-        // callsite binding is still an exact local call to this helper.
-        if (callKey && (!helperKey || callKey !== helperKey)) return;
+        // workerHelperIsLocalAndUnescaped has already rejected every other
+        // same-name declaration and non-call reference, so name-matched direct
+        // calls are the complete local caller set even when eslint-scope gives
+        // declaration and reference nodes different global-scope identities.
         calls.push(node);
       });
       return calls;
