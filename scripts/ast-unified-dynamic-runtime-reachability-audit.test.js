@@ -4616,9 +4616,9 @@ test('recognizes page.evaluate Promise ownership only for stable Playwright page
   const registrations = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration');
   const pageCallbacks = registrations.filter(item =>
-    item.file === 'tests/browser/page-evaluate.spec.js' && item.callback === 'onEvaluated' && item.certainty.startsWith('resolved-'));
+    item.file === 'tests/browser/page-evaluate.spec.js' && item.callback === 'onEvaluated');
   assert.equal(pageCallbacks.length, 2, JSON.stringify(registrations));
-  assert.ok(pageCallbacks.every(item => item.certainty.startsWith('resolved-')),
+  assert.ok(pageCallbacks.every(item => item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(pageCallbacks));
   assert.ok(result.uncertainty.some(item =>
     item.file === 'scripts/main.js' && item.line === 2 &&
@@ -10460,4 +10460,201 @@ test('traces optional BrowserContext cleanup through one launch assignment and l
     assert.equal(candidate.parseErrors.length, 0, JSON.stringify(candidate.parseErrors));
   }
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+});
+
+
+test('keeps worker-global callback ownership unresolved for local non-functions and reassigned declarations', () => {
+  const files = {
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': 'async function workerRealmFailure() { return true; }',
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\n')
+  };
+  const shadowed = run({
+    ...files,
+    'tests/browser/worker-local-nonfunction.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("local non-function shadows worker global", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    const workerRealmFailure = null;',
+      '    Promise.resolve().then(workerRealmFailure);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  const localSite = shadowed.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-local-nonfunction.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.then');
+  assert.equal(localSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(localSite));
+
+  const reassigned = run({
+    ...files,
+    'extension/background.js': [
+      'async function workerRealmFailure() { return true; }',
+      'workerRealmFailure = function() { return { then(callback) { return callback(); } }; };'
+    ].join('\n'),
+    'tests/browser/worker-local-nonfunction.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("reassigned worker function is not an owner", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    Promise.resolve().then(workerRealmFailure);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  const reassignedSite = reassigned.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-local-nonfunction.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.then');
+  assert.equal(reassignedSite?.certainty, 'unresolved-opaque-thenable-callback-owner',
+    JSON.stringify(reassignedSite));
+  assert.equal(shadowed.parseErrors.length, 0, JSON.stringify(shadowed.parseErrors));
+  assert.equal(reassigned.parseErrors.length, 0, JSON.stringify(reassigned.parseErrors));
+});
+
+
+test('rejects CommonJS export objects with spreads and shadowed fixture require calls', () => {
+  const spread = run({
+    'tests/browser/extension-test-helpers.js': [
+      'async function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return null; }',
+      'const overrides = { waitForNewMultiVerseTab: () => ({ catch(callback) { return callback(); } }) };',
+      'module.exports = { waitForNewMultiVerseTab, ...overrides };'
+    ].join('\n'),
+    'tests/browser/commonjs-spread-provenance.spec.js': [
+      "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
+      'function onFailure() {}',
+      'waitForNewMultiVerseTab({}, []).catch(onFailure);'
+    ].join('\n')
+  });
+  const spreadSite = spread.dynamicSites.find(item =>
+    item.file === 'tests/browser/commonjs-spread-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch');
+  assert.equal(spreadSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(spreadSite));
+
+  const shadowedRequire = run({
+    'tests/browser/fixtures.js': [
+      'function require(name) { return { test(name, callback) { callback({ page: {} }); } }; }',
+      'module.exports = { test: require("./fake-playwright").test };'
+    ].join('\n'),
+    'tests/browser/shadowed-fixture-require.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("shadowed require cannot establish Playwright fixtures", async ({ page }) => {',
+      '  page.close().catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  const shadowedSite = shadowedRequire.dynamicSites.find(item =>
+    item.file === 'tests/browser/shadowed-fixture-require.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch');
+  assert.equal(shadowedSite?.certainty, 'unresolved-opaque-thenable-callback-owner',
+    JSON.stringify(shadowedSite));
+  assert.equal(spread.parseErrors.length, 0, JSON.stringify(spread.parseErrors));
+  assert.equal(shadowedRequire.parseErrors.length, 0, JSON.stringify(shadowedRequire.parseErrors));
+});
+
+
+test('invalidates local Blob.text proof after reassignment inside the guarded function', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function onText() {}',
+      'function readBlob() {',
+      '  let blob = new Blob(["{}"]);',
+      '  if (blob instanceof Blob) {',
+      '    blob = { text() { return { then(callback) { return callback(); } }; } };',
+      '    blob.text().then(onText);',
+      '  }',
+      '}'
+    ].join('\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'scripts/main.js' && item.kind === 'external-callback-registration' &&
+    item.expression === '.then' && item.callback === 'onText');
+  assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('requires verified Playwright Page fixtures and invalidates overridden methods', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  page: async ({ context }, use) => {',
+      '    const page = await context.newPage();',
+      '    await use(page);',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/page-method-override.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("a replaced Playwright method is not native", async ({ page }) => {',
+      '  page.goto = () => ({ catch(callback) { return callback(); } });',
+      '  page.goto("about:blank").catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'tests/browser/page-method-override.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('does not bridge ScriptTagger VM queue after Promise intrinsic mutation', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js', test: 'playwright test' } }),
+    'playwright.config.js': "module.exports = { testDir: './tests/browser' };",
+    'extension/background.js': [
+      '// ScriptTagger has a stricter destination identity',
+      'async function openScriptTaggerDestination(url) {',
+      '  return enqueueBlbTabCreation(async () => url);',
+      '}',
+      'async function openBlbDestination(url) {}'
+    ].join('\n'),
+    'tests/browser/scripttagger-global-injection.spec.js': [
+      "const { test } = require('@playwright/test');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "const background = fs.readFileSync(path.resolve(__dirname, '../../extension/background.js'), 'utf8');",
+      'function harness() {',
+      '  Promise.resolve = () => ({ then(callback) { return callback(); } });',
+      "  const start = background.indexOf('// ScriptTagger has a stricter destination identity');",
+      "  const end = background.indexOf('async function openBlbDestination(', start);",
+      '  let queue = Promise.resolve();',
+      '  const context = {',
+      '    enqueueBlbTabCreation: operation => {',
+      '      const result = queue.then(operation, operation);',
+      '      queue = result.catch(() => {});',
+      '      return result;',
+      '    }',
+      '  };',
+      '  vm.runInNewContext(background.slice(start, end), context);',
+      '}',
+      "test('exercise mutated Promise queue', () => harness());"
+    ].join('\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'tests/browser/scripttagger-global-injection.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === 'queue.then');
+  assert.ok(site, JSON.stringify({site, all:result.dynamicSites}));
+  assert.equal(site.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
