@@ -1015,7 +1015,35 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (property.type !== 'Property' || property.kind !== 'init' || property.computed ||
               property.method || property.value.type !== 'Identifier') continue;
           const name = property.key.name ?? property.key.value;
-          const key = bindings.get(property.value);
+          let key = bindings.get(property.value);
+          if (!key && typeof name === 'string' && property.value.name === name) {
+            // In classic CommonJS script scope eslint-scope can leave the
+            // shorthand export reference unresolved even though its unique
+            // top-level function declaration has a stable binding. Recover
+            // only that exact Program-level declaration; reject competing
+            // function or variable declarations rather than using a name-only
+            // owner fallback.
+            const candidates = ast.body.filter(item =>
+              item.type === 'FunctionDeclaration' && item.id?.name === name);
+            const competingVariables = ast.body.some(item =>
+              item.type === 'VariableDeclaration' && (item.declarations || []).some(declaration => {
+                const patternNames = pattern => {
+                  if (!pattern) return [];
+                  if (pattern.type === 'Identifier') return [pattern.name];
+                  if (pattern.type === 'RestElement') return patternNames(pattern.argument);
+                  if (pattern.type === 'AssignmentPattern') return patternNames(pattern.left);
+                  if (pattern.type === 'ArrayPattern') return pattern.elements.flatMap(patternNames);
+                  if (pattern.type === 'ObjectPattern') return pattern.properties.flatMap(property =>
+                    property.type === 'RestElement' ? patternNames(property.argument) :
+                      patternNames(property.value));
+                  return [];
+                };
+                return patternNames(declaration.id).includes(name);
+              }));
+            if (candidates.length === 1 && !competingVariables) {
+              key = bindings.get(candidates[0].id);
+            }
+          }
           if (typeof name === 'string' && key) commonJsExported.set(name, key);
         }
       }
