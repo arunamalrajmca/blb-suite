@@ -2018,6 +2018,64 @@ function analyze(root = path.resolve(__dirname, '..')) {
       aliases.set(targetKey, sourceKey);
     });
   }
+  const nativeObjectFreezeSafeForFile = file => {
+    const targetOrder = contentScriptOrder.get(file);
+    if (!Number.isInteger(targetOrder)) return false;
+    const objectRoots = new Set(['Object', 'globalThis.Object', 'window.Object', 'self.Object']);
+    const freezePaths = new Set([...objectRoots].map(root => root + '.freeze'));
+    const reflectiveWriters = new Set([
+      'Object.defineProperty', 'Object.defineProperties', 'Object.assign',
+      'Reflect.set', 'Reflect.defineProperty'
+    ]);
+    for (const [candidateFile, candidateAst] of asts) {
+      const candidateOrder = contentScriptOrder.get(candidateFile);
+      if (!Number.isInteger(candidateOrder) || candidateOrder > targetOrder) continue;
+      const bindings = bindingByFile.get(candidateFile);
+      const parents = parentByFile.get(candidateFile);
+      const constants = constantsByFile.get(candidateFile);
+      let mutated = false;
+      visit(candidateAst, node => {
+        const target = node.type === 'AssignmentExpression' ? node.left :
+          node.type === 'UpdateExpression' ? node.argument :
+          node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+        if (target) {
+          const targetPath = staticMemberPath(target, constants, bindings);
+          if (objectRoots.has(targetPath) || freezePaths.has(targetPath)) mutated = true;
+        }
+        if (node.type === 'CallExpression') {
+          const calleePath = staticMemberPath(node.callee, constants, bindings);
+          if (reflectiveWriters.has(calleePath)) {
+            const firstPath = staticMemberPath(node.arguments[0], constants, bindings);
+            const property = staticValue(node.arguments[1], constants, 0, bindings);
+            if (objectRoots.has(firstPath) &&
+                (property === 'freeze' ||
+                  (calleePath === 'Object.assign' &&
+                    node.arguments[1]?.type === 'ObjectExpression' &&
+                    node.arguments[1].properties.some(item =>
+                      item.type === 'Property' && (item.key?.name ?? item.key?.value) === 'freeze')))) {
+              mutated = true;
+            }
+          }
+        }
+        if (node.type === 'MemberExpression' &&
+            freezePaths.has(staticMemberPath(node, constants, bindings))) {
+          const parent = parents?.get(node);
+          // A direct call reads the intrinsic; storing, returning, or passing
+          // the function can create an untracked mutation path.
+          if (parent?.type !== 'CallExpression' || parent.callee !== node) mutated = true;
+        }
+        if (node.type === 'Identifier' && node.name === 'Object' && !bindings.get(node)) {
+          const parent = parents?.get(node);
+          if ((parent?.type === 'VariableDeclarator' && parent.init === node) ||
+              parent?.type === 'ReturnStatement' ||
+              (parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
+              (parent?.type === 'Property' && parent.value === node)) mutated = true;
+        }
+      });
+      if (mutated) return false;
+    }
+    return true;
+  };
   const initializerPublications = [];
   for (const [moduleFile, moduleAst] of asts) {
     if (!contentScriptOrder.has(moduleFile)) continue;
@@ -2050,6 +2108,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             initializerObject.callee.object?.type === 'Identifier' &&
             initializerObject.callee.object.name === 'Object' &&
             !moduleBindings.get(initializerObject.callee.object) &&
+            nativeObjectFreezeSafeForFile(moduleFile) &&
             initializerObject.callee.property?.name === 'freeze' &&
             initializerObject.arguments.length === 1 &&
             initializerObject.arguments[0]?.type === 'ObjectExpression') {
