@@ -980,3 +980,35 @@ The latest validated census remains **3 observations / 3 unique source locations
 - Keep both spread observations unresolved until that exact Map override, the async-return thenable assimilation, and explicit `.catch()` callback forwarding are source-proven by positive and negative tests.
 
 No classification reduction is claimed for these three observations. In particular, do not infer callback ownership merely from the native `gate` Promise, the bound Chrome API alias, or the shared Map name.
+
+
+## Popup query and service-worker gate callback ownership — 2026-12-03
+
+Validated analyzer/test head: `2f0b68548960f786477ed46489d32ff58497862d`.
+
+### Popup `originalQuery(...args).then(resolve)` — resolved
+
+- The test captures `chrome.tabs.query.bind(chrome.tabs)` before replacing `chrome.tabs.query`. The bound function preserves the original native API receiver and is not affected by the later property replacement.
+- The popup wrapper has one actual query-info argument and no callback overload. Changed the test-only wrapper from a rest-parameter forwarder to an explicit `query` parameter and forwards exactly `originalQuery(query)`; the delayed resolver's `.then(resolve)` now has a source-proven MV3 Promise receiver and the Promise executor's known resolver callback.
+- Added paired source-shaped analyzer coverage: the immutable bound native API with one query argument resolves to `resolved-promise-resolver`; a prior API replacement makes the same-looking bound call opaque.
+- The fresh analyzer census no longer contains the popup observation. No popup production code changed.
+
+### Service-worker `gate.then` / `gate.catch` — still unresolved
+
+- The producer is a local `const gate = new Promise(...)` inside the serialized `extensionWorker.evaluate()` callback. It captures the release resolver and is stored only through the test-created `trackedLock` object in `contentScriptInjectionLocks`.
+- The adapter now uses explicit Promise signatures: `then(onFulfilled, onRejected)` forwards to `gate.then(onFulfilled, onRejected)`; `catch(onRejected)` forwards to `gate.catch(onRejected)`. This preserves the native Promise method argument contract without spreading an opaque rest array.
+- Added a bounded local native-Promise binding proof. It accepts only an unshadowed native `new Promise` in a `const` binding whose references are exclusively direct `.then`, `.catch`, or `.finally` receivers; reassignment, aliasing, escaping, other uses, or unsafe Promise intrinsics prevent the proof.
+- Added positive source-shaped tests for explicit `then`/ `catch` adapter forwarding to a native Promise and negative coverage for a custom opaque gate. Both the bound Chrome API and gate adapter regressions pass.
+- The complete source flow was inspected. The Map producer is the test's `contentScriptInjectionLocks.set(id, trackedLock)`. Production consumers include `ensureContentScriptInTab()` reading `existing.catch(() => false)`, and the tab-update listener reading `earlierActivation.catch(() => {}).then(async ...)` before returning `earlierActivation` from an async callback. The latter return assimilates the custom thenable and invokes its `then` method with Promise resolver callbacks.
+- The analyzer still does not prove the exact test-created object identity through the Map read into those production consumers. Therefore callback parameters `onFulfilled`, `onRejected` remain unresolved; the local native-Promise identity of `gate` alone is not sufficient to establish the callback owners. Keep the observations unresolved until a narrow positive/negative Map-value-to-method-consumer bridge proves that complete flow.
+
+### Fresh callback-owner census and validation
+
+- Focused unified dynamic-runtime tests: **373/373 passed**, 0 failures, 0 skipped.
+- Unified analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,914 graph edges**, **4,798 dynamic/runtime sites**, **1,375 scoped uncertainty sites**, **178 reachable files**, and **14 files in the uncertain dynamic-target inventory**.
+- Fresh unresolved callback-owner census: **3 observations / 2 unique source locations / 2 unique source expressions**. All three are `unresolved-callback-owner`: two callback arguments at `tests/browser/service-worker-lifecycle.spec.js:3368` (`gate.then`, `onFulfilled` and `onRejected`) and one at `:3371` (`gate.catch`, `onRejected`). The former popup observation is resolved.
+- Focused browser behavior tests for `popup-master-toggle-regression.spec.js` and `service-worker-lifecycle.spec.js`: **64/64 passed**, 0 failures, 0 skipped.
+- HARD-GATE repository AST audits: all eight audit families (symbol, repository, owner, cross-module, runtime, unified, computed, and metaprogramming) completed and checkpointed successfully. Their input fingerprints did not match the older saved audit results, so the runner correctly reran them rather than reusing stale checkpoints. The repository AST section's final checkpoint passed.
+- Latest-main ancestry, References & Double-click, Full Browser Concurrency Equivalence, and HARD-GATE passed. Package validation and unrelated browser feature/spec matrices were selector-skipped; they are not counted as passes.
+
+This supersedes the prior three-observation / three-location census above. The broader audit remains incomplete: the two service-worker source locations still account for three unresolved callback observations. No dead-code or unused-code conclusion is implied. Audit tooling and test changes only; no production behavior change, version bump, release, or merge.
