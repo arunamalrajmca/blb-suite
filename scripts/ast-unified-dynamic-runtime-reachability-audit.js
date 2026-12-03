@@ -2651,15 +2651,32 @@ function analyze(root = path.resolve(__dirname, '..')) {
       ? node.value : null;
     const propertyName = property => property?.computed
       ? literal(property.key) : property?.key?.name || literal(property?.key);
-    const backgroundBindings = testBindings;
+    const moduleBindings = new Map();
+    visit(testAst, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'CallExpression' || node.init.callee?.type !== 'Identifier' ||
+          node.init.callee.name !== 'require' || node.init.arguments?.length !== 1) return;
+      const moduleName = literal(node.init.arguments[0]);
+      if (['node:fs', 'node:path', 'node:vm'].includes(moduleName)) {
+        moduleBindings.set(node.id.name, testBindings.get(node.id));
+      }
+    });
+    const fsKey = moduleBindings.get('fs');
+    const pathKey = moduleBindings.get('path');
+    const vmKey = moduleBindings.get('vm');
+    if (!fsKey || !pathKey || !vmKey) return;
     const backgroundDeclarators = [];
     visit(testAst, node => {
       if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
           node.id.name === 'background' && node.init?.type === 'CallExpression' &&
           node.init.callee?.type === 'MemberExpression' &&
+          node.init.callee.object?.type === 'Identifier' &&
+          testBindings.get(node.init.callee.object) === fsKey &&
           propertyName(node.init.callee) === 'readFileSync' &&
           node.init.arguments?.[0]?.type === 'CallExpression' &&
           node.init.arguments[0].callee?.type === 'MemberExpression' &&
+          node.init.arguments[0].callee.object?.type === 'Identifier' &&
+          testBindings.get(node.init.arguments[0].callee.object) === pathKey &&
           propertyName(node.init.arguments[0].callee) === 'resolve' &&
           node.init.arguments[0].arguments?.some(argument =>
             literal(argument) === '../../extension/background.js')) {
@@ -2702,7 +2719,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const vmCalls = [];
     visit(testAst, node => {
       if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
-          node.callee.object?.type !== 'Identifier' || node.callee.object.name !== 'vm' ||
+          node.callee.object?.type !== 'Identifier' ||
+          testBindings.get(node.callee.object) !== vmKey ||
           propertyName(node.callee) !== 'runInNewContext' || node.arguments?.length !== 2) return;
       const sourceSlice = node.arguments[0];
       if (sourceSlice.type !== 'CallExpression' || sourceSlice.callee?.type !== 'MemberExpression' ||
