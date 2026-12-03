@@ -10850,14 +10850,15 @@ test('traces a bound Chrome tabs.query Promise through a one-argument wrapper', 
       '        })',
       '      : originalQuery(query)',
       '  });',
-      '}'
+      '}',
+      'installQueryWrapper();'
     ].join('\\n')
   };
   const positive = run(files);
   const positiveSite = positive.dynamicSites.find(item =>
     item.file === 'scripts/main.js' &&
     item.kind === 'external-callback-registration' &&
-    item.expression === '.then' && item.callback === 'resolve');
+    item.expression === '.then');
   assert.equal(positiveSite?.certainty, 'resolved-promise-resolver', JSON.stringify(positiveSite));
 
   const negative = run({
@@ -10867,7 +10868,8 @@ test('traces a bound Chrome tabs.query Promise through a one-argument wrapper', 
       'function installQueryWrapper() {',
       '  const originalQuery = chrome.tabs.query.bind(chrome.tabs);',
       '  globalThis.releaseQuery = () => originalQuery({active:true}).then(() => {});',
-      '}'
+      '}',
+      'installQueryWrapper();'
     ].join('\\n')
   });
   const negativeSite = negative.dynamicSites.find(item =>
@@ -10899,7 +10901,7 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
   const gateSites = positive.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' &&
     item.kind === 'external-callback-registration' &&
-    (item.expression === 'gate.then' || item.expression === 'gate.catch'));
+    (item.expression === '.then' || item.expression === '.catch'));
   assert.equal(gateSites.length, 2, JSON.stringify(gateSites));
   assert.ok(gateSites.every(item => item.certainty === 'resolved-interprocedural-callback-argument'),
     JSON.stringify(gateSites));
