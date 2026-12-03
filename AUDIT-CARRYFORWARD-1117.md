@@ -892,3 +892,32 @@ No production behavior change, version bump, release, or merge. PR #1118 remains
 - Both `service-worker-lifecycle.spec.js` optional `browserContext?.close().catch(...)` observations are now resolved through the exact BrowserContext launch-helper, single assignment, and literal-null lifecycle proof.
 - Remaining opaque observations: `optional-host-permission-lifecycle.spec.js:2103` (`globalThis.__permissionRegrantRace.injectionStarted.then`) and `popup-master-toggle-regression.spec.js:399` (`originalQuery(...args).then`). Remaining spread observations: `service-worker-lifecycle.spec.js:3368` (`gate.then`) and `:3371` (`gate.catch`). Keep all four unresolved pending further source proof.
 - This run confirms the two provenance fixes; it does not complete the broader callback-owner audit. Continue with the two remaining opaque receiver producers, then assess the two custom spread callback owners without weakening their conservative boundaries.
+
+## Post-#1118 analyzer soundness review — 2026-12-03
+
+The nine automated P2 findings from merged PR #1118 are being addressed together on the existing connected draft audit PR #1119. The corrections are deliberately one-way: a failed proof gate retains the callback/thenable observation as unresolved.
+
+### Analyzer corrections
+
+1. **Worker-global callback fallback:** consult the manifest-worker global table only for a free identifier. A local binding (including a non-function parameter or variable) takes precedence and blocks the global name fallback.
+2. **Reassigned manifest-worker functions:** exclude worker function declarations with binding writes or name-level writes before adding them as serialized callback owners. The existing reassigned-worker negative case remains in place.
+3. **Promise-Map callback parameters:** reject the Map-value callback proof when its parameter is reassigned before the `.catch()` use.
+4. **CommonJS export spreads:** reject an entire `module.exports` object literal containing a spread. A spread can overwrite an apparently explicit async helper property.
+5. **Playwright `page.evaluate()`:** require `page` to have a source-proven `Page` receiver type; a local identifier named `page` in a spec is not a fixture proof.
+6. **Playwright method overrides:** record per-binding method writes and invalidate the corresponding native Promise method proof, including `goto` and other Promise-returning Page methods. Computed writes invalidate all methods on that receiver.
+7. **Blob receiver reassignment:** reject the guarded Blob proof when the receiver binding is assigned, updated, or deleted anywhere in its owning function; property writes remain rejected.
+8. **ScriptTagger VM Promise intrinsics:** require the source file's native Promise intrinsics to pass the existing safety check before transferring queue callback ownership into the VM adapter.
+9. **Shadowed CommonJS `require`:** require an unshadowed Node `require` at the `./fixtures` import site before recognizing the imported Playwright test binding.
+
+### Regression coverage
+
+- Added source-shaped negative coverage for a local non-function shadow of a manifest-worker callback, reassigned worker declarations, CommonJS export spreads, shadowed `./fixtures` loading, local Blob receiver reassignment, Playwright Page method replacement, and Promise-intrinsic mutation in the ScriptTagger VM harness.
+- Extended the Promise-Map values regression with a reassigned callback parameter; the native Map value proof must not transfer to the replacement thenable.
+- Tightened the page-evaluate fixture regression: an arbitrary local `page` parameter remains unresolved. Existing positive coverage through a source-proven Playwright Page producer remains the positive control.
+- Existing positive and negative cases continue to cover unshadowed worker globals, immutable CommonJS async exports, valid Page fixture methods, stable Blob guards, and an unmutated ScriptTagger Promise queue.
+
+### Validation status
+
+The source and test changes have been committed to the existing PR #1119 branch. Authored regression cases are not counted as passing until the focused test workflow executes on the new head. The analyzer must then be rerun and its callback-owner census refreshed from that exact head; no observation reduction is claimed here.
+
+Audit tooling, tests, and carry-forward documentation only. No production behavior change, version bump, release, or merge.
