@@ -576,3 +576,17 @@ The unified audit's native `extensionWorker.evaluate()` Promise contract is now 
 This establishes the exact Playwright fixture-to-worker-object precondition only. It does **not** yet connect the serialized callback body to worker-global lexical bindings in `extension/background.js`, nor does it prove the worker-side Map values through iterator/spread/array/Map callback propagation. The production Promise-Map and custom-thenable distinction remains unchanged. Do not reclassify the callback-owner census or reduce any unresolved observations until that separate cross-realm bridge is implemented and tested.
 
 CI for the current draft PR head is pending/in progress; the fixture regression tests are not yet reported as passed.
+
+## Exact worker-realm source inventory — 2026-12-03
+
+A fresh source inspection at the current PR head confirms the target for the service-worker lifecycle evaluation is not an inferred worker name: `extension/manifest.json` declares `background.service_worker` as `background.js`, and the shared Playwright fixture yields the service worker object obtained from `context.serviceWorkers()` (with the `serviceworker` event fallback).
+
+The callback in `tests/browser/service-worker-lifecycle.spec.js` reads these free worker-realm names:
+
+- `runtimeContentScriptReconciliationQueue` — a separate scalar Promise queue.
+- `runtimeContentScriptRegistrationLocks` — a top-level `const Map`; `ensureRuntimeContentScriptRegistered` stores the `previous.catch(...).then(...)` operation and deletes the entry only when it still owns the key.
+- `contentScriptInjectionLocks` — a separate top-level `const Map`; its production values are created by the async-IIFE path in `ensureContentScriptInTab`.
+
+The evaluated callback's `pending.map(operation => operation.catch(() => {}))` is therefore a worker-realm read of Map values, not a read of same-named test-file declarations. The later test-only `trackedLock` remains a custom thenable and is not evidence that production Map values are arbitrary thenables.
+
+**Implementation boundary for the next analyzer change:** the source inventory now identifies the manifest-selected worker file and exact top-level declaration sites, but the analyzer still does not transport those worker bindings into the free-reference set of a serialized Playwright callback. The next implementation must do that only after the existing shared-fixture guard succeeds, preserve callback-local shadowing, and leave unresolved any name absent or ambiguous in the target worker. It must then transfer native-Promise value provenance for each Map separately; merely resolving the Map identifier is not sufficient to resolve callbacks passed to `.catch()`. No callback-owner census values are changed by this source inspection.
