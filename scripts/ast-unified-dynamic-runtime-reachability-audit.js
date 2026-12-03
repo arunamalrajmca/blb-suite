@@ -5192,11 +5192,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const method = expression.callee.property?.name;
       const receiver = expression.callee.object;
       if (receiver?.type === 'Identifier' &&
-          nativePromiseObjectMethodsByBinding.get(bindings.get(receiver))?.has(method)) return true;
-      const receiverType = playwrightTypeOfExpression(receiver);
-      if (receiver?.type === 'Identifier' &&
           (mutatedPlaywrightMethods.has(file + '::' + bindings.get(receiver) + '::' + method) ||
            mutatedPlaywrightMethods.has(file + '::' + bindings.get(receiver) + '::*'))) return false;
+      if (receiver?.type === 'Identifier' &&
+          nativePromiseObjectMethodsByBinding.get(bindings.get(receiver))?.has(method)) return true;
+      const receiverType = playwrightTypeOfExpression(receiver);
       if ((receiverType === 'PageOrNull' || receiverType === 'BrowserContextOrNull') &&
           method === 'close' && expression.callee.optional === true) return true;
       return Boolean(receiverType && playwrightPromiseMethods[receiverType]?.has(method));
