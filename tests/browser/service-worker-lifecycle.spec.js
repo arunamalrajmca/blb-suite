@@ -3363,14 +3363,16 @@ test('BLB destination activation is retried after an overlapping same-origin act
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const originalRetry = ensureContentScriptInTabWithRetry;
-    const state = {release, originalRetry, retryCalls:0, lockObserved:false, thenObserved:false};
+    const state = {release, originalRetry, retryCalls:0, lockObserved:false, thenObserved:false, catchStacks:[], thenStack:''};
     const trackedLock = {
       then: (onFulfilled, onRejected) => {
         state.thenObserved = true;
+        state.thenStack = new Error('trackedLock.then').stack || '';
         return gate.then(onFulfilled, onRejected);
       },
       catch: onRejected => {
         state.lockObserved = true;
+        state.catchStacks.push(new Error('trackedLock.catch').stack || '');
         return gate.catch(onRejected);
       }
     };
@@ -3389,8 +3391,18 @@ test('BLB destination activation is retried after an overlapping same-origin act
       const tab = await chrome.tabs.get(id);
       return tab.status === 'complete' &&
         globalThis.__blbOverlappingActivation.lockObserved === true &&
-        globalThis.__blbOverlappingActivation.thenObserved === true;
+        globalThis.__blbOverlappingActivation.thenObserved === true &&
+        globalThis.__blbOverlappingActivation.catchStacks.length > 0;
     }, tabId), {timeout:10000}).toBe(true);
+
+    // Capture the actual production callsites, not merely a same-named Map write.
+    // The async listener's return must assimilate the thenable; its catch path
+    // must originate at the earlierActivation read in the same listener.
+    await extensionWorker.evaluate(() => {
+      const state = globalThis.__blbOverlappingActivation;
+      expect(state.thenStack).toContain('background.js:7819');
+      expect(state.catchStacks.some(stack => stack.includes('background.js:7813'))).toBe(true);
+    });
 
     await extensionWorker.evaluate(id => {
       const state = globalThis.__blbOverlappingActivation;
