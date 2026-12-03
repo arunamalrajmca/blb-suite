@@ -683,3 +683,34 @@ A fresh read of the current-head analyzer report and the production/test source 
 The cross-script initializer source inspection also found an actual representation mismatch in the three suite-settings consumers. The manifest loads `blb-auto-hyperlinker.js`, `blb-verse-link-navigation.js`, and `blb-passive-new-tab-targets.js` before `content.js`; the latter passes the same `suiteSettingsReadyPromise` to each module's unique `initialize` call. Two publishers wrap the module object in the exact `Object.freeze({ initialize })` form, while the verse-navigation publisher uses a plain object literal. The initializer publication census previously accepted only a bare object literal, so it could not establish the frozen publishers' module identity.
 
 The analyzer now recognizes that exact one-argument `Object.freeze` wrapper only when `Object` is the unshadowed global identifier. Added source-shaped coverage for all three manifest-ordered modules and a negative fixture with a locally shadowed `Object`. This closes only the publisher-shape gap; it does not waive the existing requirements for one publication, one later callsite, no competing/opaque global access, and a proven Promise argument. Current-head focused CI and the refreshed analyzer census must be inspected before claiming the new cases pass or changing callback-owner totals.
+
+
+## Latest-head lifecycle Map reconciliation, frozen initializer bridge, and validation — `cb636f3c55b632fe52a2420fba112e116b0ecf23`
+
+### Lifecycle producer/consumer findings
+
+The full current-head analyzer report retains the following lifecycle observations as unresolved, with the receiver identity now explicitly separated:
+
+- `tests/browser/service-worker-lifecycle.spec.js:2240` — `reconciliation.catch(...)` receives a snapshot of the mutable scalar `runtimeContentScriptReconciliationQueue`. This is not either lock Map. The queue starts at `Promise.resolve()`, then each reconciliation call replaces it with `operation.then(() => undefined, () => undefined)`; the queue's mutation and cross-realm scalar binding are not part of the current Map-value bridge, so keep it unresolved.
+- `tests/browser/optional-host-permission-lifecycle.spec.js:1196` and `:1327` — `operation.catch(...)` receives values from `contentScriptInjectionLocks.values()`. Keep these opaque: `tests/browser/service-worker-lifecycle.spec.js:3379` deliberately writes a custom `trackedLock` thenable into this Map. The production async-IIFE write at `extension/background.js:3718` does not close the test-side write set.
+- `tests/browser/optional-host-permission-lifecycle.spec.js:472` and `tests/browser/replaced-tab-lifecycle-races.spec.js:152,277` — `pendingActivation.catch(...)` / `pending.catch(...)` read `contentScriptInjectionLocks.get(...)`; same custom-thenable exclusion applies.
+- The separate `runtimeContentScriptRegistrationLocks` Map has a closed production write path: its top-level constructor is a native Map; `ensureRuntimeContentScriptRegistered` writes the `previous.catch(...).then(...)` operation and deletes only if the same operation still owns the key. The service-worker lifecycle `values() -> spread -> map(operation => operation.catch(...))` consumer and the optional-host-permission direct inline values-spread/map consumers are now recognized by the exact manifest-worker Promise-Map bridge. The corresponding registration-map `operation.catch` callsites no longer appear in the unresolved callback-owner groups.
+- The remaining lifecycle `.catch()` groups in these specs are Playwright page/context/browser methods, reconciliation/unregister function results, the mutable reconciliation queue, or spread callback lists. They are not promoted based on method spelling.
+
+### Cross-script initializer caller identity
+
+- The manifest loads `blb-auto-hyperlinker.js`, `blb-verse-link-navigation.js`, and `blb-passive-new-tab-targets.js` before `content.js`.
+- `content.js` supplies the same `suiteSettingsReadyPromise` to each module's single later `initialize` call.
+- Auto Hyperlinker and Passive New Tab Targets publish with `Object.freeze({ initialize })`; Verse Link Navigation publishes a plain object literal. The initializer publisher scan now accepts the exact one-argument frozen-object form only when `Object` is unshadowed and the manifest-loaded scripts up to that publisher have not mutated or escaped the global `Object.freeze` intrinsic.
+- Added a positive source-shaped test covering all three modules and negative tests for local `Object` shadowing and an earlier manifest script replacing `Object.freeze`. Existing caller uniqueness, later manifest order, immutable alias, and opaque competing-caller constraints remain active.
+
+### Verified current-head checks
+
+- Commit: `cb636f3c55b632fe52a2420fba112e116b0ecf23`.
+- **AST Audit Focused Regressions:** both commands executed and passed. Unified runtime tests: **328/328 passed**; the analyzer completed successfully.
+- **HARD-GATE — PR:** passed. Selected repository, symbol, owner, computed-property, metaprogramming, runtime, cross-module, and unified AST sections passed and checkpointed. Browser regression matrix and package validation were selector-skipped.
+- **Full Browser Concurrency Equivalence:** workflow passed, but complete-inventory screening and deep repetition stages were selector-skipped; the checkpoint validator and focused retired-listener race regression did execute and pass.
+- **References & Double-click:** workflow passed, but the browser spec groups were selector-skipped for this audit-only diff.
+- **Latest-main ancestry:** passed.
+- Fresh callback-owner census from the completed analyzer report: **114 observations**, **111 exact source locations**, **25 unique source expressions**, **3 additional observations at already represented locations**; ownership = **108 opaque thenable**, **4 unresolved callback**, **2 unresolved spread callback**. This matches the preceding 114-observation census; the initializer publisher expansion did not change callback-owner classifications.
+- No production files changed. PR #1118 remains draft/open/unmerged on `main`; no version bump or release.
