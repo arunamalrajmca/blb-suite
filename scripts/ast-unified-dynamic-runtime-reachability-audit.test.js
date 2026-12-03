@@ -4146,6 +4146,7 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
       '  });',
       '  await extensionWorker.evaluate(() => Promise.all([...runtimeContentScriptRegistrationLocks.values()].map(operation => operation.catch(onInlineWorkerFailure))));',
       '  await extensionWorker.evaluate(() => {',
+      '    contentScriptInjectionLocks.set("custom", {catch: callback => callback()});',
       '    const pending = [...contentScriptInjectionLocks.values()];',
       '    return Promise.all(pending.map(operation => operation.catch(onInjectionFailure)));',
       '  });',
