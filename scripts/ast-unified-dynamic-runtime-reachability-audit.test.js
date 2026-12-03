@@ -10950,8 +10950,8 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
       '  catch: onRejected => gate.catch(onRejected)',
       '};',
       ...body,
-      'trackedLock.then(onFailure, onFailure);',
-      'trackedLock.catch(onFailure);',
+      'trackedLock.then(globalThis.onFailure, globalThis.onFailure);',
+      'trackedLock.catch(globalThis.onFailure);',
       ...consumers
     ].join('\n')
   });
