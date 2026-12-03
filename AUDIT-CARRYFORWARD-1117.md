@@ -957,3 +957,26 @@ This is a test/analyzer provenance classification only. No production extension 
 - References & Double-click, latest-main ancestry, and Full Browser Concurrency Equivalence passed on this head. HARD-GATE repository AST audits were still running; package validation and browser feature/spec matrices were selector-skipped.
 
 This supersedes the earlier four-observation census above. Keep the three remaining observations unresolved until their own producer-to-consumer flows are source-proven. The broader audit remains incomplete; this is not a dead-code or unused-code conclusion.
+
+
+## Follow-up source trace of the remaining three callback-owner observations — 2026-12-03
+
+The latest validated census remains **3 observations / 3 unique source locations**. This section records the source trace only; none of these three has been promoted or reclassified.
+
+### `popup-master-toggle-regression.spec.js:399` — bound `chrome.tabs.query` rest forwarding
+
+- The test captures `chrome.tabs.query.bind(chrome.tabs)` as immutable `originalQuery` before replacing the API method.
+- The replacement function receives `(...args)` and forwards that rest array to `originalQuery(...args)`; the delayed Promise resolver is passed to the returned value's `.then()`.
+- `extension/popup.html` loads `regex-patterns.js` and `popup.js`. The five visible `chrome.tabs.query` call sites in `extension/popup.js` each pass one query-info object and no callback; `regex-patterns.js` has no tabs-query call.
+- The remaining proof gap is the analyzer's lack of a complete source-backed connection from the serialized `page.addInitScript()` wrapper to the complete popup-page caller set. The rest parameter could carry a callback under the Chrome API overload, so the bound API identity alone is insufficient.
+- Keep the `.then(resolve)` observation unresolved until the page-init boundary, popup script inventory, and callback-free rest-argument flow are proven together.
+
+### `service-worker-lifecycle.spec.js:3368` and `:3371` — custom thenable forwarding
+
+- The test creates a native `gate = new Promise(...)` and a custom `trackedLock` object whose `then(...args)` and `catch(...args)` methods forward to `gate.then(...args)` and `gate.catch(...args)`.
+- The test inserts that custom object into the production `contentScriptInjectionLocks` Map from a verified `extensionWorker.evaluate()` callback.
+- The service-worker consumers are source-visible: `ensureContentScriptInTab()` calls `existing.catch(() => false)` and `newerActivation.catch(() => false)`; the `chrome.tabs.onUpdated` listener calls `earlierActivation.catch(() => {})` and returns `earlierActivation` from an async callback. That async return assimilates the custom thenable and invokes its `then` method with Promise resolver callbacks.
+- The existing `manifestWorkerPromiseMapSafeForTestUse` gate deliberately rejects the `contentScriptInjectionLocks` test override. The exact test-created thenable-to-Map producer bridge and all relevant consumer paths have not yet been encoded as a sound analyzer proof.
+- Keep both spread observations unresolved until that exact Map override, the async-return thenable assimilation, and explicit `.catch()` callback forwarding are source-proven by positive and negative tests.
+
+No classification reduction is claimed for these three observations. In particular, do not infer callback ownership merely from the native `gate` Promise, the bound Chrome API alias, or the shared Map name.
