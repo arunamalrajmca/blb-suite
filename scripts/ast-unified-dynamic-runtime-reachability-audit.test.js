@@ -10901,7 +10901,7 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
   const gateSites = positive.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' &&
     item.kind === 'external-callback-registration' &&
-    (item.expression.endsWith('.then') || item.expression.endsWith('.catch')));
+    (item.expression === 'gate.then' || item.expression === 'gate.catch'));
   assert.equal(gateSites.length, 2, JSON.stringify(gateSites));
   assert.ok(gateSites.every(item => item.certainty === 'resolved-interprocedural-callback-argument'),
     JSON.stringify(gateSites));
