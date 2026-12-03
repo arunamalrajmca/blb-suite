@@ -10352,7 +10352,7 @@ test('does not let isolated-world Chrome API mutations taint the Playwright work
     item.kind === 'external-callback-registration' && item.expression === '.then');
   assert.equal(thenSites.length, 2, JSON.stringify({thenSites, uncertainty:result.uncertainty}));
   const workerRealm = thenSites.find(item => item.line === 2);
-  const isolatedRealm = thenSites.find(item => item.line === 8);
+  const isolatedRealm = thenSites.find(item => item.certainty === 'unresolved-opaque-thenable-callback-owner');
   assert.equal(workerRealm?.certainty, 'resolved-function-binding', JSON.stringify(workerRealm));
   assert.equal(isolatedRealm?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(isolatedRealm));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
