@@ -2831,7 +2831,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (candidate.type === 'Identifier' && testBindings.get(candidate) === contextKey &&
             candidate !== contextDeclarations[0].id) contextReferences.push(candidate);
       });
-      if (contextReferences.length !== 1 || contextReferences[0] !== contextArg) return;
+      const contextVmUses = contextReferences.filter(reference => reference === contextArg);
+      const contextReturnUses = contextReferences.filter(reference => {
+        const parent = testParents.get(reference);
+        if (parent?.type !== 'ReturnStatement' || parent.argument !== reference) return false;
+        let owner = testParents.get(reference);
+        while (owner && !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(owner.type)) {
+          owner = testParents.get(owner);
+        }
+        let vmOwner = testParents.get(node);
+        while (vmOwner && !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(vmOwner.type)) {
+          vmOwner = testParents.get(vmOwner);
+        }
+        return owner && owner === vmOwner;
+      });
+      if (contextVmUses.length !== 1 || contextReturnUses.length > 1 ||
+          contextVmUses.length + contextReturnUses.length !== contextReferences.length) return;
       const operationReferences = [];
       visit(testAst, candidate => {
         if (candidate.type === 'Identifier' && testBindings.get(candidate) === operationKey &&
