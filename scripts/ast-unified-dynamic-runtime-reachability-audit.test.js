@@ -4214,7 +4214,7 @@ test('bridges only the exact manifest-worker reconciliation Promise queue into s
       '  await extensionWorker.evaluate(async () => {',
       '    const reconciliation = runtimeContentScriptReconciliationQueue;',
       '    const pending = [...runtimeContentScriptRegistrationLocks.values()];',
-      '    await Promise.all([reconciliation.catch(onReconciliationFailure), ...pending.map(operation => operation.catch(() => {}))]);',
+      '    await Promise.all([reconciliation.catch(onReconciliationFailure), reconcileRuntimeContentScriptRegistrations().catch(onReconciliationFailure), ...pending.map(operation => operation.catch(() => {}))]);',
       '    if (reconciliation === runtimeContentScriptReconciliationQueue && pending.length === 0) return;',
       '  });',
       '});'
@@ -4226,6 +4226,13 @@ test('bridges only the exact manifest-worker reconciliation Promise queue into s
     item.callback === 'onReconciliationFailure');
   assert.ok(catchSite, JSON.stringify(result.dynamicSites));
   assert.ok(catchSite.certainty.startsWith('resolved-'), JSON.stringify(catchSite));
+  const reconcilerCatch = result.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-reconciliation-queue.spec.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'reconcileRuntimeContentScriptRegistrations().catch' &&
+    item.callback === 'onReconciliationFailure');
+  assert.ok(reconcilerCatch, JSON.stringify(result.dynamicSites));
+  assert.ok(reconcilerCatch.certainty.startsWith('resolved-'), JSON.stringify(reconcilerCatch));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
@@ -4260,7 +4267,9 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
       '  await extensionWorker.evaluate(async () => {',
       '    const runtimeContentScriptReconciliationQueue = {catch: callback => callback()};',
       '    const reconciliation = runtimeContentScriptReconciliationQueue;',
+      '    const reconcileRuntimeContentScriptRegistrations = () => ({catch: callback => callback()});',
       '    await reconciliation.catch(onQueueFailure);',
+      '    await reconcileRuntimeContentScriptRegistrations().catch(onQueueFailure);',
       '  });',
       '});'
     ].join('\n')
@@ -4269,6 +4278,12 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
     item.file === 'tests/browser/worker-reconciliation-queue-shadow.spec.js' &&
     item.kind === 'external-callback-registration' && item.callback === 'onQueueFailure');
   assert.equal(shadowCatch?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(shadowCatch));
+  const shadowReconcilerCatch = shadowed.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-reconciliation-queue-shadow.spec.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'reconcileRuntimeContentScriptRegistrations().catch' &&
+    item.callback === 'onQueueFailure');
+  assert.equal(shadowReconcilerCatch?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(shadowReconcilerCatch));
 
   const replaced = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
