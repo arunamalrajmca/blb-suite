@@ -882,3 +882,13 @@ No production behavior change, version bump, release, or merge. PR #1118 remains
 - The analyzer already traced BrowserContext values through single assignments and Page values through a single-value-plus-null lifecycle, but the latter lifecycle model was Page-only. Generalized the bounded lifecycle proof and added `BrowserContextOrNull` for a unique BrowserContext assignment plus literal-null clears, with only direct `close`, `serviceWorkers`, and `waitForEvent` uses allowed.
 - Positive source-shaped coverage reproduces the launch/helper/assignment/close/null/finally sequence. Negative cases retain uncertainty for a custom thenable context and for an escaped context reference.
 - The service-worker cleanup observation remains unresolved in the census until the focused regression suite and full analyzer both pass. No generic BrowserContext method-name inference is introduced.
+
+## Post-realm and nullable BrowserContext analyzer verification — 2026-12-03
+
+- Focused unified dynamic-runtime regression tests: 365/365 passed on PR #1119 head `551ac92a43b143061389706c6c4d59a6bc54c4e1`.
+- The full unified analyzer also passed on that exact head: 192 files analyzed, 0 parse errors, 144 execution roots, 57,711 graph edges, 4,793 dynamic/runtime sites, 1,376 scoped uncertainty sites, 178 reachable files, and 14 files held in the uncertain dynamic-target inventory.
+- Fresh unresolved external callback-owner census: 4 observations at 4 unique source locations — 2 opaque thenable owners and 2 unresolved spread callback owners. The former 7-observation census is superseded.
+- The `extension-lifecycle.spec.js:132` `chrome.storage.local.get(...).then(...)` observation is now resolved because an isolated `chrome.scripting.executeScript({ func })` override no longer taints a different worker realm.
+- Both `service-worker-lifecycle.spec.js` optional `browserContext?.close().catch(...)` observations are now resolved through the exact BrowserContext launch-helper, single assignment, and literal-null lifecycle proof.
+- Remaining opaque observations: `optional-host-permission-lifecycle.spec.js:2103` (`globalThis.__permissionRegrantRace.injectionStarted.then`) and `popup-master-toggle-regression.spec.js:399` (`originalQuery(...args).then`). Remaining spread observations: `service-worker-lifecycle.spec.js:3368` (`gate.then`) and `:3371` (`gate.catch`). Keep all four unresolved pending further source proof.
+- This run confirms the two provenance fixes; it does not complete the broader callback-owner audit. Continue with the two remaining opaque receiver producers, then assess the two custom spread callback owners without weakening their conservative boundaries.
