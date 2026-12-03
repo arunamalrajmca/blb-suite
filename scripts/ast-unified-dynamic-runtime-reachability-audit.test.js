@@ -559,13 +559,13 @@ test('resolves native Promise returns from immutable CommonJS destructured async
     'scripts/main.js': [
       "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
       'waitForNewMultiVerseTab(worker, beforeIds).catch(error => { throw error; });'
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/extension-test-helpers.js': [
       'async function waitForNewMultiVerseTab(worker, beforeIds) {',
       '  return { worker, beforeIds };',
       '}',
       'module.exports = { waitForNewMultiVerseTab };'
-    ].join('\\n')
+    ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
     item.file === 'scripts/main.js' &&
@@ -586,13 +586,13 @@ test('does not infer native Promise returns from a CommonJS helper exporting a c
     'scripts/main.js': [
       "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
       'waitForNewMultiVerseTab(worker, beforeIds).catch(error => { throw error; });'
-    ].join('\\n'),
+    ].join('\n'),
     'scripts/extension-test-helpers.js': [
       'function waitForNewMultiVerseTab(worker, beforeIds) {',
       '  return { catch(callback) { callback(); } };',
       '}',
       'module.exports = { waitForNewMultiVerseTab };'
-    ].join('\\n')
+    ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
     item.file === 'scripts/main.js' &&
