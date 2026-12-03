@@ -615,3 +615,23 @@ The previous PR checks skipped the focused-regressions workflow and therefore di
 2. `node scripts/ast-unified-dynamic-runtime-reachability-audit.js`
 
 The workflow installs the same pinned `acorn@8.15.0` and `eslint-scope@8.4.0` dependencies used by the full AST audit. It is deliberately narrow: it does not launch browser suites, package/release validation, or the full repository test audit. The workflow was added to this draft PR; its first execution must be observed before treating either command as passed. The analyzer's cross-realm worker-binding and Map-value provenance implementation remains open.
+
+
+## Latest-head focused AST CI and fresh callback-owner census — 2026-12-03
+
+On PR head `9534bee3dabbb4e3d938bd70af14e9d4cd652293`:
+
+- The new **AST Audit Focused Regressions** workflow completed successfully. Both the unified dynamic-runtime regression test command and the unified analyzer command executed and passed.
+- HARD-GATE's selected repository AST audit section completed successfully and recorded its checkpoint. The workflow's explicit full-audit override remained skipped; this was a change-aware selected audit run, not a manual all-audits run.
+- The latest unified runtime TAP output reached test 274 and the analyzer emitted its complete report. No package validation or browser regression group is claimed from selector-skipped jobs.
+
+Fresh callback-owner census from that analyzer report:
+
+- 121 unresolved callback-owner observations.
+- 118 exact source locations.
+- 26 unique source expressions.
+- 115 `unresolved-opaque-thenable-callback-owner`, 4 `unresolved-callback-owner`, and 2 `unresolved-spread-callback-owner` observations.
+- Three additional observations beyond unique source locations are multiple callback observations at the same callsite; they are not duplicate analyzer emissions.
+- `tests/browser/service-worker-lifecycle.spec.js` remains a major source of unresolved callback observations (37 in the per-file report). The source-backed `runtimeContentScriptRegistrationLocks` and `contentScriptInjectionLocks` flow is not yet reclassified by the analyzer. The fixture guard proves the Playwright worker target, but serialized callback free references are not yet rebound to the worker's lexical environment; therefore the Map values and downstream `.catch()` receivers remain unresolved where that proof is needed.
+
+This census supersedes the older 124-observation census for the checked analyzer run only. It is not a claim that the outstanding cross-realm worker/Map provenance work is complete. The next implementation must add a manifest-selected worker-realm binding bridge scoped strictly to a verified `extensionWorker.evaluate()` callback, then prove each Map's constructor, all insertions/replacements/deletions, iterator/spread values, and the `.map(operation => operation.catch(...))` receiver path. Negative cases must cover a different worker target, local shadowing, a custom thenable, an opaque write, and an escaped/mutated Map. Preserve unresolved classifications unless every link in that chain is proven.
