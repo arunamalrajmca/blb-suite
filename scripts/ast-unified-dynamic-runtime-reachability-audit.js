@@ -1024,6 +1024,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !bindings.get(statement.expression.left.object) &&
           statement.expression.left.property.name === 'exports' &&
           statement.expression.right.type === 'ObjectExpression') {
+        // A spread can replace an earlier property (or be replaced by a later
+        // spread); without evaluating the spread source the export owner is
+        // ambiguous, so reject the entire object rather than skipping it.
+        if ((statement.expression.right.properties || []).some(property => property.type === 'SpreadElement')) continue;
         for (const property of statement.expression.right.properties || []) {
           if (property.type !== 'Property' || property.kind !== 'init' || property.computed ||
               property.method || property.value.type !== 'Identifier') continue;
@@ -2720,7 +2724,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
   // VM context property, queue initializer, and complete queue write shape.
   const scriptTaggerVmNativePromiseQueueBindings = new Set();
   const proveScriptTaggerVmAdapter = (testFile, testAst) => {
-    if (rel(root, testFile) !== 'tests/browser/scripttagger-global-injection.spec.js') return;
+    if (rel(root, testFile) !== 'tests/browser/scripttagger-global-injection.spec.js' ||
+        !nativePromiseIntrinsicsSafeForFile(testFile)) return;
     const testBindings = bindingByFile.get(testFile);
     const testParents = parentByFile.get(testFile);
     const testSource = fs.readFileSync(testFile, 'utf8');
@@ -4263,14 +4268,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
     }
     const mutatedPlaywrightEvaluate = new Set();
+    const mutatedPlaywrightMethods = new Set();
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
         node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
-      if (target?.type === 'MemberExpression' && !target.computed &&
+      if (target?.type === 'MemberExpression' &&
           target.object?.type === 'Identifier' &&
-          ['extensionWorker', 'page'].includes(target.object.name) &&
-          target.property?.name === 'evaluate') {
-        mutatedPlaywrightEvaluate.add(file + '::' + target.object.name);
+          ['extensionWorker', 'page'].includes(target.object.name)) {
+        const receiverKey = bindings.get(target.object);
+        if (target.computed) {
+          mutatedPlaywrightMethods.add(file + '::' + receiverKey + '::*');
+        } else if (target.property?.name) {
+          mutatedPlaywrightMethods.add(file + '::' + receiverKey + '::' + target.property.name);
+        }
+        if (!target.computed && target.property?.name === 'evaluate') {
+          mutatedPlaywrightEvaluate.add(file + '::' + target.object.name);
+        }
       }
     });
     // Treat extensionWorker as the concrete shared Playwright fixture, not
@@ -4555,7 +4568,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type !== 'VariableDeclarator' || node.id?.type !== 'ObjectPattern' ||
           node.init?.type !== 'CallExpression' || node.init.callee?.type !== 'Identifier' ||
-          node.init.callee.name !== 'require' || node.init.arguments[0]?.type !== 'Literal' ||
+          node.init.callee.name !== 'require' || hasLocalRequireBinding ||
+          bindings.get(node.init.callee) || node.init.arguments[0]?.type !== 'Literal' ||
           node.init.arguments[0].value !== './fixtures') return;
       for (const property of node.id.properties || []) {
         if (property.type !== 'Property' || property.computed || property.key?.name !== 'test' ||
@@ -5143,8 +5157,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const target = child.type === 'AssignmentExpression' ? child.left :
           child.type === 'UpdateExpression' ? child.argument :
           child.type === 'UnaryExpression' && child.operator === 'delete' ? child.argument : null;
-        if (target?.type === 'MemberExpression' && target.object?.type === 'Identifier' &&
-            bindings.get(target.object) === key) propertyMutation = true;
+        if ((target?.type === 'Identifier' && bindings.get(target) === key) ||
+            (target?.type === 'MemberExpression' && target.object?.type === 'Identifier' &&
+             bindings.get(target.object) === key)) propertyMutation = true;
       });
       if (propertyMutation) return;
       visit(node.consequent, child => {
@@ -5179,6 +5194,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (receiver?.type === 'Identifier' &&
           nativePromiseObjectMethodsByBinding.get(bindings.get(receiver))?.has(method)) return true;
       const receiverType = playwrightTypeOfExpression(receiver);
+      if (receiver?.type === 'Identifier' &&
+          (mutatedPlaywrightMethods.has(file + '::' + bindings.get(receiver) + '::' + method) ||
+           mutatedPlaywrightMethods.has(file + '::' + bindings.get(receiver) + '::*'))) return false;
       if ((receiverType === 'PageOrNull' || receiverType === 'BrowserContextOrNull') &&
           method === 'close' && expression.callee.optional === true) return true;
       return Boolean(receiverType && playwrightPromiseMethods[receiverType]?.has(method));
@@ -5198,6 +5216,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
            !hasVerifiedExtensionWorkerFixture)) {
         return false;
       }
+      if (expression.callee.object.name === 'page' &&
+          playwrightTypeOfExpression(expression.callee.object) !== 'Page') return false;
       const pageFunction = expression.arguments[0];
       return ['ArrowFunctionExpression', 'FunctionExpression'].includes(pageFunction?.type) ||
         (pageFunction?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, pageFunction)));
@@ -5276,7 +5296,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       for (const statement of workerAst?.body || []) {
         if (statement.type !== 'FunctionDeclaration' || !statement.id) continue;
         const key = workerBindings?.get(statement.id);
-        if (!key) continue;
+        if (!key || (assignedFunctionWrites.get(manifestWorkerFile + '::' + key) || []).length ||
+            assignedFunctionWriteNames.has(manifestWorkerFile + '::' + statement.id.name)) continue;
         if (!serializedWorkerGlobalFunctions.has(statement.id.name)) {
           serializedWorkerGlobalFunctions.set(statement.id.name, []);
         }
@@ -6031,7 +6052,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
               call.callee.property?.name === 'map') {
             callback = parent;
             const parameter = callback.params?.[0];
-            if (parameter?.type !== 'Identifier' || bindings.get(parameter) !== valueKey) return false;
+            if (parameter?.type !== 'Identifier' || bindings.get(parameter) !== valueKey ||
+                parameterIsReassigned(file, callback, valueKey)) return false;
             const pending = call.callee.object;
             const boundary = serializedWorkerCallbackBoundary(useNode);
             if (pending?.type === 'ArrayExpression') {
@@ -6144,7 +6166,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
         // the exact manifest worker's unique top-level function declaration.
         // Local declarations/shadowing retain precedence; absent or ambiguous
         // worker names remain unresolved.
-        if (serializedBoundary && !definition) {
+        if (serializedBoundary && !definition && !callbackKey) {
           const workerOwners = serializedWorkerGlobalFunctions.get(callback.name) || [];
           if (workerOwners.length === 1) {
             definition = workerOwners[0];
