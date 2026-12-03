@@ -8904,33 +8904,33 @@ test('does not bridge ScriptTagger VM adapter callbacks after an opaque queue re
 test('resolves native Promise callbacks through immutable CommonJS destructured async helper exports', () => {
   const result = run({
     'tests/browser/extension-test-helpers.js': [
-      'async function waitForResult(value) { return value; }',
-      'module.exports = { waitForResult };'
+      'async function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return null; }',
+      'module.exports = { waitForNewMultiVerseTab };'
     ].join('\n'),
     'tests/browser/commonjs-promise-provenance.spec.js': [
-      "const { waitForResult } = require('./extension-test-helpers');",
+      "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
       'function onFailure() {}',
-      'waitForResult(true).catch(onFailure);'
+      'waitForNewMultiVerseTab({}, []).catch(onFailure);'
     ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
     item.file === 'tests/browser/commonjs-promise-provenance.spec.js' &&
     item.kind === 'external-callback-registration' &&
     item.expression === '.catch' && item.callback === 'onFailure');
-  assert.ok(site?.certainty.startsWith('resolved-'), JSON.stringify({site, uncertainty:result.uncertainty, dynamicSites:result.dynamicSites}));
+  assert.ok(site?.certainty.startsWith('resolved-'), JSON.stringify({site, uncertainty:result.uncertainty}));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
-test('does not infer CommonJS destructured async ownership through mutable imports or custom thenables', () => {
+test('keeps mutable, shadowed, custom-thenable, and replaced CommonJS exports unresolved', () => {
   const mutable = run({
     'tests/browser/extension-test-helpers.js': [
-      'async function waitForResult(value) { return value; }',
-      'module.exports = { waitForResult };'
+      'async function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return null; }',
+      'module.exports = { waitForNewMultiVerseTab };'
     ].join('\n'),
     'tests/browser/commonjs-promise-provenance.spec.js': [
-      "let { waitForResult } = require('./extension-test-helpers');",
+      "let { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
       'function onFailure() {}',
-      'waitForResult(true).catch(onFailure);'
+      'waitForNewMultiVerseTab({}, []).catch(onFailure);'
     ].join('\n')
   });
   const mutableSite = mutable.dynamicSites.find(item =>
@@ -8939,15 +8939,38 @@ test('does not infer CommonJS destructured async ownership through mutable impor
     item.callback === 'onFailure');
   assert.equal(mutableSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(mutableSite));
 
-  const thenable = run({
+  const shadowed = run({
     'tests/browser/extension-test-helpers.js': [
-      'function waitForResult(value) { return { catch(callback) { return callback(value); } }; }',
-      'module.exports = { waitForResult };'
+      'async function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return null; }',
+      'module.exports = { waitForNewMultiVerseTab };'
     ].join('\n'),
     'tests/browser/commonjs-promise-provenance.spec.js': [
-      "const { waitForResult } = require('./extension-test-helpers');",
+      "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
       'function onFailure() {}',
-      'waitForResult(true).catch(onFailure);'
+      'function shadowed(waitForNewMultiVerseTab) { waitForNewMultiVerseTab({}, []).catch(onFailure); }',
+      'waitForNewMultiVerseTab({}, []).catch(onFailure);'
+    ].join('\n')
+  });
+  const shadowSites = shadowed.dynamicSites.filter(item =>
+    item.file === 'tests/browser/commonjs-promise-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(shadowSites.length, 2, JSON.stringify(shadowSites));
+  assert.equal(shadowSites.filter(item => item.certainty.startsWith('resolved-')).length, 1,
+    JSON.stringify(shadowSites));
+  assert.equal(shadowSites.filter(item =>
+    item.certainty === 'unresolved-opaque-thenable-callback-owner').length, 1,
+    JSON.stringify(shadowSites));
+
+  const thenable = run({
+    'tests/browser/extension-test-helpers.js': [
+      'function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return { catch(callback) { return callback(); } }; }',
+      'module.exports = { waitForNewMultiVerseTab };'
+    ].join('\n'),
+    'tests/browser/commonjs-promise-provenance.spec.js': [
+      "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
+      'function onFailure() {}',
+      'waitForNewMultiVerseTab({}, []).catch(onFailure);'
     ].join('\n')
   });
   const thenableSite = thenable.dynamicSites.find(item =>
@@ -8955,6 +8978,26 @@ test('does not infer CommonJS destructured async ownership through mutable impor
     item.kind === 'external-callback-registration' && item.expression === '.catch' &&
     item.callback === 'onFailure');
   assert.equal(thenableSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(thenableSite));
-  assert.equal(mutable.parseErrors.length, 0, JSON.stringify(mutable.parseErrors));
-  assert.equal(thenable.parseErrors.length, 0, JSON.stringify(thenable.parseErrors));
+
+  const replacedExport = run({
+    'tests/browser/extension-test-helpers.js': [
+      'async function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return null; }',
+      'module.exports = { waitForNewMultiVerseTab };',
+      'module.exports = {};'
+    ].join('\n'),
+    'tests/browser/commonjs-promise-provenance.spec.js': [
+      "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
+      'function onFailure() {}',
+      'waitForNewMultiVerseTab({}, []).catch(onFailure);'
+    ].join('\n')
+  });
+  const replacedSite = replacedExport.dynamicSites.find(item =>
+    item.file === 'tests/browser/commonjs-promise-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(replacedSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(replacedSite));
+
+  for (const result of [mutable, shadowed, thenable, replacedExport]) {
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
 });

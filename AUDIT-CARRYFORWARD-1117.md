@@ -833,3 +833,14 @@ A source-backed candidate was inspected at `tests/browser/extension-reference-ac
 - Next work is to establish the exact eslint-scope binding identity for destructured CommonJS imports and the matching explicit `module.exports` property, with shadowing/reassignment negatives, before allowing async-return provenance to cross that boundary.
 
 Keep this `.catch()` observation unresolved until that bridge is source-proven and the focused analyzer workflow passes.
+
+
+## CommonJS destructured async helper provenance — 2026-12-03
+
+- Traced the `extension-reference-actions.spec.js` `.catch()` receiver to the immutable destructured CommonJS import of `waitForNewMultiVerseTab` from `extension-test-helpers.js`.
+- The helper is an async function and is published through a direct top-level `module.exports = { waitForNewMultiVerseTab, ... }` object. Its invocation therefore returns a native Promise; this does not rely on the helper's internal Playwright operations or a method-name assumption.
+- Added a narrow importer bridge for immutable `const { name } = require('./relative-module')` declarations and a direct CommonJS export bridge. Shorthand export references are recovered only through one unique top-level function declaration with the same lexical name and no competing top-level variable declaration. Multiple direct `module.exports` assignments disable the export proof.
+- Regression coverage uses the production helper name and import shape. It proves the async helper resolves, while mutable destructuring, nested same-name shadowing, custom-thenable functions, and a replaced export object remain unresolved.
+- Focused AST tests passed **334/334**; the full analyzer completed with **0 parse errors**, 144 execution roots, 56,629 graph edges, 4,729 dynamic/runtime sites, and 1,461 scoped uncertainty sites.
+- Fresh callback-owner census at this checkpoint: **92 observations / 91 unique source locations / 23 source expressions**; ownership = **90 opaque thenable / 2 unresolved spread callback**. This is one fewer observation and source location than the preceding 93 / 92 census. The CommonJS async helper is no longer counted as an opaque thenable owner. Other opaque thenable and spread callback cases remain unresolved.
+- No production code, version bump, release, or merge. PR #1118 remains draft/open against `main`.

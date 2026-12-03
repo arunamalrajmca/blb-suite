@@ -998,11 +998,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const exportStarsByFile = new Map();
   for (const [file, ast] of asts) {
     const bindings = bindingByFile.get(file), exported = new Map(), commonJsExported = new Map(), reExports = new Map(), exportStars = [];
+    const directCommonJsExportAssignments = ast.body.filter(statement =>
+      statement.type === 'ExpressionStatement' &&
+      statement.expression.type === 'AssignmentExpression' &&
+      statement.expression.operator === '=' &&
+      statement.expression.left.type === 'MemberExpression' &&
+      !statement.expression.left.computed &&
+      statement.expression.left.object.type === 'Identifier' &&
+      statement.expression.left.object.name === 'module' &&
+      statement.expression.left.property.name === 'exports');
     for (const statement of ast.body) {
-      // Accept only a direct top-level module.exports object literal. Each
-      // exported property must point at a lexical identifier; later resolution
-      // still requires that identifier to own a statically known function.
-      if (statement.type === 'ExpressionStatement' &&
+      // Accept only one direct top-level module.exports object literal. Multiple
+      // assignments can replace an earlier export object and invalidate stale
+      // property ownership; later resolution still requires a known function.
+      if (directCommonJsExportAssignments.length === 1 &&
+          statement.type === 'ExpressionStatement' &&
           statement.expression.type === 'AssignmentExpression' &&
           statement.expression.operator === '=' &&
           statement.expression.left.type === 'MemberExpression' &&
@@ -5585,21 +5595,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
               receiverBinding: receiver.type === 'Identifier' ? bindings.get(receiver) || null : null,
               receiverCallee: receiver.type === 'CallExpression'
                 ? sourceText.slice(receiver.callee.start, receiver.callee.end).slice(0, 120)
-                : receiver.type === 'MemberExpression' ? memberPath(receiver) : null,
-              receiverCalleeBinding: receiver.type === 'CallExpression' &&
-                receiver.callee.type === 'Identifier' ? bindings.get(receiver.callee) || null : null,
-              receiverCalleeImport: receiver.type === 'CallExpression' &&
-                receiver.callee.type === 'Identifier'
-                  ? importedFunctionsByFile.get(file)?.get(bindings.get(receiver.callee)) || null : null,
-              receiverCalleeExportBinding: receiver.type === 'CallExpression' &&
-                receiver.callee.type === 'Identifier'
-                  ? (() => { const imported = importedFunctionsByFile.get(file)?.get(bindings.get(receiver.callee));
-                    return imported ? commonJsExportsByFile.get(imported.file)?.get(imported.importedName) || null : null; })() : null,
-              receiverCalleeExportIsAsync: receiver.type === 'CallExpression' &&
-                receiver.callee.type === 'Identifier'
-                  ? (() => { const imported = importedFunctionsByFile.get(file)?.get(bindings.get(receiver.callee));
-                    const key = imported && commonJsExportsByFile.get(imported.file)?.get(imported.importedName);
-                    return key ? functionDefs.get(imported.file + '::' + key)?.node?.async === true : null; })() : null
+                : receiver.type === 'MemberExpression' ? memberPath(receiver) : null
             };
             callbackRecord(callback, expression, node.loc.start.line, expression, node,
               'unresolved-opaque-thenable-callback-owner', receiverMetadata);
