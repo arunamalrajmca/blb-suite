@@ -4046,6 +4046,11 @@ test('recognizes the Playwright extensionWorker.evaluate Promise contract only i
 test('does not import test-realm callback declarations into serialized extensionWorker.evaluate callbacks', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } }),
+    'extension/background.js': [
+      'function workerRealmFailure() {}',
+      'function nestedWorkerOwners() { function nestedWorkerFailure() {} }'
+    ].join('\\n'),
     'tests/browser/fixtures.js': [
       'const test = base.extend({',
       '  extensionWorker: async ({ context }, use) => {',
@@ -4060,6 +4065,8 @@ test('does not import test-realm callback declarations into serialized extension
       'function onWorkerFailure() {}',
       'test("worker callback realm", async ({ extensionWorker }) => {',
       '  await extensionWorker.evaluate(() => Promise.resolve().catch(onWorkerFailure));',
+      '  await extensionWorker.evaluate(() => Promise.resolve().catch(workerRealmFailure));',
+      '  await extensionWorker.evaluate(() => Promise.resolve().catch(nestedWorkerFailure));',
       '  await extensionWorker.evaluate(() => {',
       '    function localWorkerFailure() {}',
       '    return Promise.resolve().catch(localWorkerFailure);',
@@ -4070,12 +4077,20 @@ test('does not import test-realm callback declarations into serialized extension
   const catches = result.dynamicSites.filter(item =>
     item.file === 'tests/browser/worker-evaluate-realm.spec.js' &&
     item.kind === 'external-callback-registration' && item.expression === '.catch');
-  assert.equal(catches.length, 2, JSON.stringify(catches));
+  assert.equal(catches.length, 4, JSON.stringify(catches));
   const testRealmOwner = catches.find(item => item.callback === 'onWorkerFailure');
+  const workerGlobalOwner = catches.find(item => item.callback === 'workerRealmFailure');
+  const nestedWorkerOwner = catches.find(item => item.callback === 'nestedWorkerFailure');
   const workerLocalOwner = catches.find(item => item.callback === 'localWorkerFailure');
   assert.ok(testRealmOwner, JSON.stringify(catches));
   assert.equal(testRealmOwner.certainty, 'unresolved-callback-owner', JSON.stringify(testRealmOwner));
   assert.equal(testRealmOwner.callbackTargets.length, 0, JSON.stringify(testRealmOwner));
+  assert.ok(workerGlobalOwner?.certainty.startsWith('resolved-'), JSON.stringify(workerGlobalOwner));
+  assert.deepEqual(workerGlobalOwner.callbackTargets, [
+    'extension/background.js::workerRealmFailure@1:0'
+  ]);
+  assert.equal(nestedWorkerOwner?.certainty, 'unresolved-callback-owner', JSON.stringify(nestedWorkerOwner));
+  assert.equal(nestedWorkerOwner?.callbackTargets.length, 0, JSON.stringify(nestedWorkerOwner));
   assert.ok(workerLocalOwner?.certainty.startsWith('resolved-'), JSON.stringify(workerLocalOwner));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
