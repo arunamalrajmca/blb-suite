@@ -4618,21 +4618,61 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // top-level helper only when every direct callsite supplies that same
     // verified fixture binding (or an immutable alias), the helper never
     // escapes, and the receiving parameter is neither reassigned nor mutated.
-    // Iterate to a fixed point so nested helper chains retain exact caller
-    // identity without accepting same-named worker parameters by themselves.
-    const hasOnlyDirectLocalPlaywrightHelperCalls = owner => {
-      if (owner?.node?.type !== 'FunctionDeclaration' || !owner.node.id ||
-          parentByFile.get(file)?.get(owner.node)?.type !== 'Program') return false;
-      const helperKey = bindings.get(owner.node.id);
-      if (!helperKey) return false;
-      let safe = true;
+    // This source-shaped pass intentionally does not depend on eslint-scope
+    // recovering classic-script function declaration bindings.
+    const workerHelperDeclarations = new Map();
+    visit(ast, node => {
+      if (node.type !== 'FunctionDeclaration' || !node.id ||
+          parentByFile.get(file)?.get(node)?.type !== 'Program') return;
+      if (!workerHelperDeclarations.has(node.id.name)) workerHelperDeclarations.set(node.id.name, []);
+      workerHelperDeclarations.get(node.id.name).push(node);
+    });
+    const patternDeclaresWorkerHelperName = (pattern, name) => {
+      if (!pattern) return false;
+      if (pattern.type === 'Identifier') return pattern.name === name;
+      if (pattern.type === 'RestElement') return patternDeclaresWorkerHelperName(pattern.argument, name);
+      if (pattern.type === 'AssignmentPattern') return patternDeclaresWorkerHelperName(pattern.left, name);
+      if (pattern.type === 'ArrayPattern') return pattern.elements.some(item => patternDeclaresWorkerHelperName(item, name));
+      if (pattern.type === 'ObjectPattern') return pattern.properties.some(property =>
+        property.type === 'RestElement'
+          ? patternDeclaresWorkerHelperName(property.argument, name)
+          : patternDeclaresWorkerHelperName(property.value, name));
+      return false;
+    };
+    const workerHelperIsLocalAndUnescaped = owner => {
+      const name = owner?.node?.id?.name;
+      if (!name || workerHelperDeclarations.get(name)?.length !== 1 ||
+          workerHelperDeclarations.get(name)[0] !== owner.node) return false;
+      let shadowed = false, escaped = false;
       visit(ast, node => {
-        if (node.type !== 'Identifier' || bindings.get(node) !== helperKey ||
-            node === owner.node.id) return;
-        const parent = parentByFile.get(file)?.get(node);
-        if (parent?.type !== 'CallExpression' || parent.callee !== node) safe = false;
+        if (node === owner.node) return;
+        if ((node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' ||
+             node.type === 'ClassDeclaration') && node.id?.name === name) shadowed = true;
+        if (node.type === 'VariableDeclarator' && patternDeclaresWorkerHelperName(node.id, name)) shadowed = true;
+        if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type) &&
+            (node.params || []).some(parameter => patternDeclaresWorkerHelperName(parameter, name))) shadowed = true;
+        if (node.type === 'ImportDeclaration' &&
+            (node.specifiers || []).some(specifier => specifier.local?.name === name)) shadowed = true;
+        if (node.type === 'Identifier' && node.name === name && node !== owner.node.id) {
+          const parent = parentByFile.get(file)?.get(node);
+          if (parent?.type !== 'CallExpression' || parent.callee !== node) escaped = true;
+        }
       });
-      return safe;
+      return !shadowed && !escaped;
+    };
+    const workerHelperCallsites = owner => {
+      const name = owner?.node?.id?.name;
+      if (!workerHelperIsLocalAndUnescaped(owner)) return [];
+      const helperKey = bindings.get(owner.node.id);
+      const calls = [];
+      visit(ast, node => {
+        if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier' ||
+            node.callee.name !== name) return;
+        const callKey = bindings.get(node.callee);
+        if (helperKey ? callKey !== helperKey : Boolean(callKey)) return;
+        calls.push(node);
+      });
+      return calls;
     };
     const resolvePlaywrightWorkerAlias = identifier => {
       if (identifier?.type !== 'Identifier') return null;
@@ -4641,11 +4681,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const seen = new Set();
       while (key && aliases?.has(key) && !seen.has(key)) {
         seen.add(key);
+        if ((assignedFunctionWrites.get(file + '::' + key) || []).length) return null;
         key = aliases.get(key);
       }
       return key && !seen.has(key) ? key : null;
     };
-    const hasOnlySafePlaywrightWorkerParameterUses = (owner, parameterKey) => {
+    const workerHelperParameterUsesAreSafe = (owner, parameterKey) => {
       let safe = true;
       visit(owner.node.body, node => {
         if (node.type !== 'Identifier' || bindings.get(node) !== parameterKey) return;
@@ -4653,8 +4694,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (parent?.type === 'MemberExpression' && parent.object === node &&
             !parent.computed && parent.property?.name === 'evaluate') return;
         if (parent?.type === 'CallExpression' && parent.arguments.includes(node)) {
-          const target = resolvePlaywrightCallOwner(parent);
-          if (target?.file === file && hasOnlyDirectLocalPlaywrightHelperCalls(target)) return;
+          const target = workerHelperDeclarations.get(parent.callee?.name) || [];
+          if (parent.callee?.type === 'Identifier' && target.length === 1 &&
+              workerHelperIsLocalAndUnescaped({file,node:target[0]})) return;
         }
         safe = false;
       });
@@ -4663,22 +4705,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
     let workerFixtureFlowChanged = true;
     for (let pass = 0; pass < 8 && workerFixtureFlowChanged; pass++) {
       workerFixtureFlowChanged = false;
-      const candidates = new Map();
-      for (const { node, owner, parameters } of playwrightFunctionCallsites) {
-        if (!hasOnlyDirectLocalPlaywrightHelperCalls(owner)) continue;
-        for (let index = 0; index < Math.min(node.arguments.length, parameters.length); index++) {
-          const parameterKey = parameters[index];
-          if (!parameterKey || parameterIsReassigned(file, owner.node, parameterKey) ||
-              !hasOnlySafePlaywrightWorkerParameterUses(owner, parameterKey)) continue;
-          if (!candidates.has(parameterKey)) candidates.set(parameterKey, []);
-          const argumentKey = resolvePlaywrightWorkerAlias(node.arguments[index]);
-          candidates.get(parameterKey).push(Boolean(argumentKey && browserFixtureWorkerBindings.has(argumentKey)));
-        }
-      }
-      for (const [parameterKey, values] of candidates) {
-        if (values.length && values.every(Boolean) && !browserFixtureWorkerBindings.has(parameterKey)) {
-          browserFixtureWorkerBindings.add(parameterKey);
-          workerFixtureFlowChanged = true;
+      for (const declarations of workerHelperDeclarations.values()) {
+        const helperNode = declarations.length === 1 ? declarations[0] : null;
+        if (!helperNode) continue;
+        const owner = { file, node: helperNode };
+        const parameters = helperNode.params || [];
+        const calls = workerHelperCallsites(owner);
+        if (!calls.length) continue;
+        for (let index = 0; index < parameters.length; index++) {
+          const parameter = parameters[index];
+          if (parameter?.type !== 'Identifier' || parameter.name !== 'extensionWorker') continue;
+          const parameterKey = bindings.get(parameter);
+          if (!parameterKey || parameterIsReassigned(file, helperNode, parameterKey) ||
+              !workerHelperParameterUsesAreSafe(owner, parameterKey)) continue;
+          const suppliedByFixture = calls.every(call => {
+            const argumentKey = resolvePlaywrightWorkerAlias(call.arguments[index]);
+            return Boolean(argumentKey && browserFixtureWorkerBindings.has(argumentKey));
+          });
+          if (suppliedByFixture && !browserFixtureWorkerBindings.has(parameterKey)) {
+            browserFixtureWorkerBindings.add(parameterKey);
+            workerFixtureFlowChanged = true;
+          }
         }
       }
     }
