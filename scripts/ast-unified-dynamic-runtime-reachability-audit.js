@@ -2806,7 +2806,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const contextReferences = [];
       visit(testAst, candidate => {
         if (candidate.type === 'Identifier' && testBindings.get(candidate) === contextKey &&
-            candidate !== contextArg && candidate !== contextDeclarations[0].id) contextReferences.push(candidate);
+            candidate !== contextDeclarations[0].id) contextReferences.push(candidate);
       });
       if (contextReferences.length !== 1 || contextReferences[0] !== contextArg) return;
       const operationReferences = [];
