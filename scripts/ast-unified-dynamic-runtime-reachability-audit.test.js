@@ -4182,6 +4182,137 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
 });
 
 
+test('bridges only the exact manifest-worker reconciliation Promise queue into serialized evaluate callbacks', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': [
+      'let runtimeContentScriptReconciliationQueue = Promise.resolve();',
+      'function reconcileRuntimeContentScriptRegistrationsNow() {}',
+      'function onReconciliationFailure() {}',
+      'function reconcileRuntimeContentScriptRegistrations() {',
+      '  const operation = runtimeContentScriptReconciliationQueue.catch(() => {}).then(() => reconcileRuntimeContentScriptRegistrationsNow());',
+      '  runtimeContentScriptReconciliationQueue = operation.then(() => undefined, () => undefined);',
+      '  return operation;',
+      '}'
+    ].join('\\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\\n'),
+    'tests/browser/worker-reconciliation-queue.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("worker queue snapshot", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    const reconciliation = runtimeContentScriptReconciliationQueue;',
+      '    const pending = [...runtimeContentScriptRegistrationLocks.values()];',
+      '    await Promise.all([reconciliation.catch(onReconciliationFailure), ...pending.map(operation => operation.catch(() => {}))]);',
+      '    if (reconciliation === runtimeContentScriptReconciliationQueue && pending.length === 0) return;',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const catchSite = result.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-reconciliation-queue.spec.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.callback === 'onReconciliationFailure');
+  assert.ok(catchSite, JSON.stringify(result.dynamicSites));
+  assert.ok(catchSite.certainty.startsWith('resolved-'), JSON.stringify(catchSite));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not bridge a shadowed or opaquely replaced worker reconciliation queue', () => {
+  const shadowed = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': [
+      'let runtimeContentScriptReconciliationQueue = Promise.resolve();',
+      'function reconcileRuntimeContentScriptRegistrationsNow() {}',
+      'function onQueueFailure() {}',
+      'function reconcileRuntimeContentScriptRegistrations() {',
+      '  const operation = runtimeContentScriptReconciliationQueue.catch(() => {}).then(() => reconcileRuntimeContentScriptRegistrationsNow());',
+      '  runtimeContentScriptReconciliationQueue = operation.then(() => undefined, () => undefined);',
+      '}'
+    ].join('\\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\\n'),
+    'tests/browser/worker-reconciliation-queue-shadow.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("shadowed worker queue", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    const runtimeContentScriptReconciliationQueue = {catch: callback => callback()};',
+      '    const reconciliation = runtimeContentScriptReconciliationQueue;',
+      '    await reconciliation.catch(onQueueFailure);',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const shadowCatch = shadowed.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-reconciliation-queue-shadow.spec.js' &&
+    item.kind === 'external-callback-registration' && item.callback === 'onQueueFailure');
+  assert.equal(shadowCatch?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(shadowCatch));
+
+  const replaced = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': [
+      'let runtimeContentScriptReconciliationQueue = Promise.resolve();',
+      'function reconcileRuntimeContentScriptRegistrationsNow() {}',
+      'function onQueueFailure() {}',
+      'function reconcileRuntimeContentScriptRegistrations() {',
+      '  const operation = runtimeContentScriptReconciliationQueue.catch(() => {}).then(() => reconcileRuntimeContentScriptRegistrationsNow());',
+      '  runtimeContentScriptReconciliationQueue = unknownReplacement.then(() => undefined, () => undefined);',
+      '}'
+    ].join('\\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\\n'),
+    'tests/browser/worker-reconciliation-queue-replaced.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("replaced worker queue", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    const reconciliation = runtimeContentScriptReconciliationQueue;',
+      '    await reconciliation.catch(onQueueFailure);',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const replacedCatch = replaced.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-reconciliation-queue-replaced.spec.js' &&
+    item.kind === 'external-callback-registration' && item.callback === 'onQueueFailure');
+  assert.equal(replacedCatch?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(replacedCatch));
+  assert.equal(shadowed.parseErrors.length, 0, JSON.stringify(shadowed.parseErrors));
+  assert.equal(replaced.parseErrors.length, 0, JSON.stringify(replaced.parseErrors));
+});
+
+
 test('does not bridge a manifest worker Promise Map after an opaque replacement write', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
