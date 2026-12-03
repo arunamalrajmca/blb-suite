@@ -605,3 +605,13 @@ Rechecked commit `f3f43ce1b122be091569fdf2b844ff3a1de955fa` against its pull-req
 - No package-validation run is present for this head, so package validation must not be reported as passed.
 
 These workflow results validate the selected gates only. They do not close the cross-realm lexical-binding bridge or the Promise-Map value/callback-owner chain described above. The callback-owner census remains stale and must be regenerated only after the analyzer changes and a fresh audit execution. PR #1118 remains draft/open/unmerged on `main`; no production code, version, or release change is included here.
+
+
+## Focused AST audit CI execution guard — 2026-12-03
+
+The previous PR checks skipped the focused-regressions workflow and therefore did not execute the new fixture-provenance unit tests. Added `.github/workflows/ast-audit-regressions.yml` so changes to repository AST audit implementation or test files automatically run:
+
+1. `node --test scripts/ast-unified-dynamic-runtime-reachability-audit.test.js`
+2. `node scripts/ast-unified-dynamic-runtime-reachability-audit.js`
+
+The workflow installs the same pinned `acorn@8.15.0` and `eslint-scope@8.4.0` dependencies used by the full AST audit. It is deliberately narrow: it does not launch browser suites, package/release validation, or the full repository test audit. The workflow was added to this draft PR; its first execution must be observed before treating either command as passed. The analyzer's cross-realm worker-binding and Map-value provenance implementation remains open.
