@@ -4578,7 +4578,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         return null;
       }
       if (expression.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return null;
-      const receiverType = playwrightTypeOfExpression(expression.callee.object, depth + 1);
+      const receiver = expression.callee.object;
+      const receiverType = playwrightTypeOfExpression(receiver, depth + 1);
       const method = expression.callee.computed
         ? staticValue(expression.callee.property, constants, 0, bindings)
         : expression.callee.property?.name;
