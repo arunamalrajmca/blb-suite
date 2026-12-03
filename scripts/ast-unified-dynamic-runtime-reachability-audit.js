@@ -4669,7 +4669,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier' ||
             node.callee.name !== name) return;
         const callKey = bindings.get(node.callee);
-        if (helperKey ? callKey !== helperKey : Boolean(callKey)) return;
+        // In classic-script files eslint-scope may bind the declaration but
+        // leave its top-level references unresolved. With the unique
+        // declaration and no same-name shadow/escape checks above, a null
+        // callsite binding is still an exact local call to this helper.
+        if (callKey && (!helperKey || callKey !== helperKey)) return;
         calls.push(node);
       });
       return calls;
