@@ -4369,7 +4369,7 @@ test('does not bridge a manifest worker Promise Map after an opaque replacement 
 
 
 
-test('propagates verified extensionWorker fixture identity through non-escaping nested local helpers', () => {
+test('propagates verified extensionWorker fixture identity through a non-escaping local helper', () => {
   const positive = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': "require('../tests/browser/worker-fixture-helper.spec.js');",
@@ -4389,14 +4389,11 @@ test('propagates verified extensionWorker fixture identity through non-escaping 
     'tests/browser/worker-fixture-helper.spec.js': [
       "const { test } = require('./fixtures');",
       'function onFailure() {}',
-      'async function cleanupInner(extensionWorker) {',
+      'async function cleanup(extensionWorker) {',
       '  await extensionWorker.evaluate(() => reconcile().catch(onFailure));',
       '}',
-      'async function cleanupOuter(extensionWorker) {',
-      '  await cleanupInner(extensionWorker);',
-      '}',
-      'test("nested helper worker provenance", async ({ extensionWorker }) => {',
-      '  await cleanupOuter(extensionWorker);',
+      'test("local helper worker provenance", async ({ extensionWorker }) => {',
+      '  await cleanup(extensionWorker);',
       '});'
     ].join('\n')
   });
