@@ -756,3 +756,33 @@ The remaining `queue.then(operation, operation)` observations in `tests/browser/
 Do not generalize the worker queue bridge to this VM harness. A future bridge must prove the exact VM context injection, the native queue initializer and sole reassignment in the harness, and the callback argument's producer from the extracted ScriptTagger manager. The two test callsites are observations of that harness callback parameter; the production function's own Promise queue is independently source-backed. Until a dedicated positive/negative source-shaped bridge proves every link, retain both observations as unresolved.
 
 The `contentScriptInjectionLocks` custom-`trackedLock` exclusion, spread callback lists, Playwright cleanup receivers, and externally controlled Promise fields remain unresolved. PR #1118 remains draft/open/unmerged; no production code, version bump, or release change.
+
+
+## Reconciliation-function return bridge verification — 2026-12-03
+
+Current PR head `bede0b976809f5dab83b6f34abe0d03856a836a1` completed both focused AST commands:
+
+- Unified runtime regression tests: **330/330 passed**, zero failures, zero skipped.
+- Analyzer: **192 files**, **zero parse errors**, 144 execution roots, 54,571 graph edges, 4,690 dynamic/runtime sites, and 1,466 scoped uncertainty sites.
+- The new positive case confirms that a free call to the exact manifest-worker `reconcileRuntimeContentScriptRegistrations()` is Promise-valued only when the worker function returns the exact operation proved by the queue producer. A local same-named thenable function remains unresolved in the negative case.
+- Refreshed unresolved callback-owner groups: **97 observations / 94 unique source locations / 9 unique source expressions**; ownership = **91 opaque thenable / 4 unresolved callback / 2 unresolved spread callback**. Compared with the prior 113 / 110 / 24 census, this removes 16 observations and 16 locations. The remaining four unresolved-callback observations are the two ScriptTagger VM harness sites at lines 289 and 354 (two callback positions per site); the two spread-callback observations remain the deliberate `gate.then(...)` / `gate.catch(...)` cases. Do not interpret this reduction as closure of the broader audit.
+
+### ScriptTagger VM boundary — source inspection
+
+The two remaining unresolved callback sites are test harness adapters, not the production worker queue:
+
+- Each test creates a local `let queue = Promise.resolve()` in a Playwright spec and exposes `enqueueBlbTabCreation(operation)` as a property on a VM context object.
+- That injected adapter calls `queue.then(operation, operation)`, then replaces the queue with `result.catch(() => {})`.
+- The VM executes a source slice of `extension/background.js`. The production `openScriptTaggerDestination` function supplies an inline async operation to the injected `enqueueBlbTabCreation` function.
+- The two source slices are extracted with different test helpers: one direct `background.slice(start, end)` and one `extractFunction(...)` helper. The VM callback owner therefore depends on proving the exact source extraction, VM context property injection, and production call argument together; the production `blbTabCreationQueue` is a separate queue and must not be confused with the test-local queue.
+- Keep these four callback observations unresolved until that entire cross-file source-slice/VM parameter flow is proven. No generic inference from the name `enqueueBlbTabCreation`, from a VM context property name, or from `.then(operation, operation)` is justified.
+
+### Current selected CI
+
+- AST Audit Regressions: focused tests and full analyzer both completed successfully.
+- HARD-GATE — PR: selected repository AST audit/checkpoint step passed; package validation and browser regression matrix were selector-skipped.
+- Full Browser Concurrency Equivalence: passed, but complete-inventory screening and deep repetition stages were skipped by the selector.
+- References & Double-click: workflow passed; browser spec groups were selector-skipped.
+- Latest-main ancestry: passed.
+
+PR #1118 remains draft/open/unmerged on `main`. Audit tooling/tests/docs only; no production code, version bump, or release change.
