@@ -4087,7 +4087,7 @@ test('does not import test-realm callback declarations into serialized extension
   assert.equal(testRealmOwner.callbackTargets.length, 0, JSON.stringify(testRealmOwner));
   assert.ok(workerGlobalOwner?.certainty.startsWith('resolved-'), JSON.stringify(workerGlobalOwner));
   assert.deepEqual(workerGlobalOwner.callbackTargets, [
-    'extension/background.js::workerRealmFailure@1:0'
+    'extension/background.js::workerRealmFailure@1:9'
   ]);
   assert.equal(nestedWorkerOwner?.certainty, 'unresolved-callback-owner', JSON.stringify(nestedWorkerOwner));
   assert.equal(nestedWorkerOwner?.callbackTargets.length, 0, JSON.stringify(nestedWorkerOwner));
