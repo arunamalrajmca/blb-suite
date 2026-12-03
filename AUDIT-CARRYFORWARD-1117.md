@@ -431,3 +431,46 @@ Run the full selected AST audit on the new head. If the new tests expose a misma
 
 - The two HARD-GATE failures were caused by the newly added regression fixtures joining source lines with a literal backslash-plus-n sequence instead of actual newline characters. This caused the AST harness to receive a single malformed logical source line and report no Map observations, rather than exercising BigInt key identity or reflective Map.prototype writes.
 - Corrected all three affected joins (the BigInt/NaN positive cases, the unsupported BigInt unary-plus negative case, and the reflective mutation cases). The audit implementation remains unchanged in this correction; validation will determine whether the underlying cases pass when the fixtures are parsed as intended.
+
+
+## Fresh callback-owner census and initializer/generated-source validation — 2026-12-03
+
+Validated PR branch head: `b83b6f390da9cc291aec2e75306cb11bc17d26e8`; HARD-GATE analyzed merge ref `64cca87623b472d8df2d78e552d715f4846d047d`.
+
+- Unified dynamic-runtime suite: **316/316 passed**, zero failures, skips, cancellations, or parse errors.
+- The selected repository AST audit suite completed successfully and recorded its checkpoint. HARD-GATE passed. References & Double-click, Full Browser Concurrency Equivalence, and latest-main ancestry passed on this head.
+- Focused regressions and package validation were selector-skipped, not passed. Executable-source audit was not selected; do not infer it passed.
+
+### Fresh callback-owner census
+
+The completed unified report emitted **120 callback-owner observations**, **117 exact source-location groups**, and **26 unique source expressions**:
+
+- **114** `unresolved-opaque-thenable-callback-owner`
+- **4** `unresolved-callback-owner`
+- **2** `unresolved-spread-callback-owner`
+
+The 114 opaque observations are not one homogeneous receiver class. The exact location report groups them across 17 files. Highest-volume files are:
+
+- `tests/browser/service-worker-lifecycle.spec.js`: 37 observations
+- `tests/browser/optional-host-permission-lifecycle.spec.js`: 28
+- `tests/browser/replaced-tab-lifecycle-races.spec.js`: 14
+- `scripts/test-popup-cross-browser-rendering.js`: 10
+- `tests/browser/source-page-button-redirect-separation.spec.js`: 7
+
+Receiver-expression reconciliation shows several distinct boundaries:
+
+- Calls such as `reconcileRuntimeContentScriptRegistrations()` and `unregisterRuntimeContentScriptForPattern(...)` occur in test code that invokes extension-worker evaluation contexts. The similarly named functions are async/Promise-returning in the extension worker, but the test-file AST does not own those runtime bindings. Function-name matching across that execution boundary is not proof of a native Promise at the test callsite.
+- `page.close()`, `button.isVisible()`, and related Playwright calls are fixture/object API receivers. The report does not establish the relevant fixture or locator provenance for every occurrence; method names alone are insufficient.
+- `extensionStorage.set(...)`, `operation`, `pending`, and `reconciliation` include helper-return and local-binding cases whose producing write/caller chain is not fully closed by the current proof. Keep these unresolved until exact producer and escape analysis proves the Promise identity.
+- The two spread observations remain `gate.then(...args)` and `gate.catch(...args)` in `tests/browser/service-worker-lifecycle.spec.js`; the native Promise receiver does not establish the identities hidden in the spread callback list.
+- The four externally supplied callback observations remain the two `queue.then(operation, operation)` callsites in `tests/browser/scripttagger-global-injection.spec.js`. The callback crosses the VM context's `enqueueBlbTabCreation` boundary; current callers in this fixture do not prove the complete external caller set.
+
+No observation was promoted from receiver method spelling, identifier naming, or same-name functions in another execution context. The fresh census count matches the previous 120/117/26 inventory, but this is a new run on the current merge ref and its grouped receiver metadata is now available for source-location follow-up.
+
+### Initializer and generated-source regression status
+
+The current unified run passed the competing-publisher/publication-replacement, aliased-publication, duplicate-caller, escaped nested helper, multi-caller opaque-thenable, immutable helper-alias, and production `suiteSettingsReadyPromise` cross-script initializer regressions. The generated-source regressions for nested Worker Blob source, SharedWorker and ServiceWorker Blob URLs, and message-derived nested loader targets also passed. These are test-level validations of the current modeled boundaries, not a claim that all repository initializer or generated-loader uncertainties are resolved.
+
+### Next source-level work
+
+Continue from the 117 exact groups, not the old 124-observation census. Prioritize tracing the 37 service-worker and 28 optional-host-permission observations by actual producer and execution context; distinguish extension-worker evaluation callbacks from Playwright fixture APIs and local Promise variables. In parallel, keep checking initializer publication and generated-loader message payloads for additional real repository paths. Preserve unresolved status wherever the producer, caller set, alias escape, or runtime execution context remains open.
