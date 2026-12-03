@@ -10254,7 +10254,7 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
   });
   const positiveSites = positive.dynamicSites.filter(item =>
     item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
-    item.kind === 'external-callback-registration' && item.expression === '.catch');
+    item.kind === 'external-callback-registration' && item.expression.endsWith('.catch'));
   assert.equal(positiveSites.length, 2, JSON.stringify({positiveSites,allSites:positive.dynamicSites,parseErrors:positive.parseErrors,uncertainty:positive.uncertainty}));
   assert.ok(positiveSites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(positiveSites));
 
@@ -10278,7 +10278,7 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
   });
   const negativeSite = negative.dynamicSites.find(item =>
     item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
-    item.kind === 'external-callback-registration' && item.expression === '.catch');
+    item.kind === 'external-callback-registration' && item.expression.endsWith('.catch'));
   assert.equal(negativeSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(negativeSite));
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
   assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
