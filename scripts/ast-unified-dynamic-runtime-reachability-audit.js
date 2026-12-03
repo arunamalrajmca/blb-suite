@@ -2845,8 +2845,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         return owner && owner === vmOwner;
       });
+      const contextDestinationReads = contextReferences.filter(reference => {
+        const parent = testParents.get(reference);
+        return parent?.type === 'MemberExpression' && parent.object === reference &&
+          propertyName(parent) === 'openScriptTaggerDestination';
+      });
       if (contextVmUses.length !== 1 || contextReturnUses.length > 1 ||
-          contextVmUses.length + contextReturnUses.length !== contextReferences.length) return;
+          contextVmUses.length + contextReturnUses.length + contextDestinationReads.length !== contextReferences.length) return;
       const operationReferences = [];
       visit(testAst, candidate => {
         if (candidate.type === 'Identifier' && testBindings.get(candidate) === operationKey &&
