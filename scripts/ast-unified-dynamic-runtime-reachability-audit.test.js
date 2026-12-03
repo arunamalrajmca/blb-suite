@@ -4336,6 +4336,131 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
 });
 
 
+
+test('bridges native Promise properties only across stable serialized worker-global publication', () => {
+  const fixtureFiles = {
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/worker-global-promise-property.spec.js');",
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': 'function workerEntry() {}',
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\\n')
+  };
+  const positive = run({
+    ...fixtureFiles,
+    'tests/browser/worker-global-promise-property.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("native Promise crosses worker evaluate callbacks", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    let signalInjectionStarted;',
+      '    const injectionStarted = new Promise(resolve => { signalInjectionStarted = resolve; });',
+      '    globalThis.__permissionRegrantRace = { injectionStarted };',
+      '  });',
+      '  await extensionWorker.evaluate(() => {',
+      '    function onInjectionStarted() {}',
+      '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const positiveSite = positive.dynamicSites.find(item =>
+    item.file === 'tests/browser/worker-global-promise-property.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.then' &&
+    item.callback === 'onInjectionStarted');
+  assert.ok(positiveSite?.certainty.startsWith('resolved-'),
+    JSON.stringify({positiveSite, uncertainty:positive.uncertainty}));
+
+  const customThenable = run({
+    ...fixtureFiles,
+    'tests/browser/worker-global-promise-property.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("custom worker-global thenable stays opaque", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    const injectionStarted = { then(callback) { callback(); } };',
+      '    globalThis.__permissionRegrantRace = { injectionStarted };',
+      '  });',
+      '  await extensionWorker.evaluate(() => {',
+      '    function onInjectionStarted() {}',
+      '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const overwrittenProperty = run({
+    ...fixtureFiles,
+    'tests/browser/worker-global-promise-property.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("overwritten worker-global Promise property stays opaque", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    const injectionStarted = new Promise(resolve => {});',
+      '    globalThis.__permissionRegrantRace = { injectionStarted };',
+      '  });',
+      '  await extensionWorker.evaluate(() => {',
+      '    globalThis.__permissionRegrantRace.injectionStarted = { then(callback) { callback(); } };',
+      '    function onInjectionStarted() {}',
+      '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const overwrittenRoot = run({
+    ...fixtureFiles,
+    'tests/browser/worker-global-promise-property.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("replaced worker-global object stays opaque", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    const injectionStarted = new Promise(resolve => {});',
+      '    globalThis.__permissionRegrantRace = { injectionStarted };',
+      '  });',
+      '  await extensionWorker.evaluate(() => {',
+      '    globalThis.__permissionRegrantRace = { injectionStarted: Promise.resolve() };',
+      '    function onInjectionStarted() {}',
+      '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const differentTest = run({
+    ...fixtureFiles,
+    'tests/browser/worker-global-promise-property.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("producer test", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    const injectionStarted = new Promise(resolve => {});',
+      '    globalThis.__permissionRegrantRace = { injectionStarted };',
+      '  });',
+      '});',
+      'test("consumer test cannot borrow producer proof", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    function onInjectionStarted() {}',
+      '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  for (const result of [customThenable, overwrittenProperty, overwrittenRoot, differentTest]) {
+    const site = result.dynamicSites.find(item =>
+      item.file === 'tests/browser/worker-global-promise-property.spec.js' &&
+      item.kind === 'external-callback-registration' && item.expression === '.then' &&
+      item.callback === 'onInjectionStarted');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+});
+
 test('does not bridge a manifest worker Promise Map after an opaque replacement write', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
