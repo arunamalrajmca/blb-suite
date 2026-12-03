@@ -590,3 +590,18 @@ The callback in `tests/browser/service-worker-lifecycle.spec.js` reads these fre
 The evaluated callback's `pending.map(operation => operation.catch(() => {}))` is therefore a worker-realm read of Map values, not a read of same-named test-file declarations. The later test-only `trackedLock` remains a custom thenable and is not evidence that production Map values are arbitrary thenables.
 
 **Implementation boundary for the next analyzer change:** the source inventory now identifies the manifest-selected worker file and exact top-level declaration sites, but the analyzer still does not transport those worker bindings into the free-reference set of a serialized Playwright callback. The next implementation must do that only after the existing shared-fixture guard succeeds, preserve callback-local shadowing, and leave unresolved any name absent or ambiguous in the target worker. It must then transfer native-Promise value provenance for each Map separately; merely resolving the Map identifier is not sufficient to resolve callbacks passed to `.catch()`. No callback-owner census values are changed by this source inspection.
+
+
+## PR #1118 latest-head validation and remaining implementation gate — 2026-12-03
+
+Rechecked commit `f3f43ce1b122be091569fdf2b844ff3a1de955fa` against its pull-request workflow runs:
+
+- HARD-GATE — PR: passed.
+- Require latest main ancestry: passed.
+- Full Browser Concurrency Equivalence: passed.
+- References & Double-click: workflow completed successfully, but its browser test groups were skipped by the selector; this is not evidence that those groups ran.
+- Focused regressions — PR: skipped by the selector; the new fixture-specific regression test has not been independently reported as executed.
+- Master-Toggle Registration Diagnostics: skipped by the selector.
+- No package-validation run is present for this head, so package validation must not be reported as passed.
+
+These workflow results validate the selected gates only. They do not close the cross-realm lexical-binding bridge or the Promise-Map value/callback-owner chain described above. The callback-owner census remains stale and must be regenerated only after the analyzer changes and a fresh audit execution. PR #1118 remains draft/open/unmerged on `main`; no production code, version, or release change is included here.
