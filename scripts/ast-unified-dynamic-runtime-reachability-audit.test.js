@@ -10858,7 +10858,7 @@ test('traces a bound Chrome tabs.query Promise through a one-argument wrapper', 
   const positiveSite = positive.dynamicSites.find(item =>
     item.file === 'scripts/main.js' &&
     item.kind === 'external-callback-registration' &&
-    item.expression === '.then');
+    item.expression.endsWith('.then'));
   assert.equal(positiveSite?.certainty, 'resolved-promise-resolver', JSON.stringify(positiveSite));
 
   const negative = run({
@@ -10875,7 +10875,7 @@ test('traces a bound Chrome tabs.query Promise through a one-argument wrapper', 
   const negativeSite = negative.dynamicSites.find(item =>
     item.file === 'scripts/main.js' &&
     item.kind === 'external-callback-registration' &&
-    item.expression === '.then');
+    item.expression.endsWith('.then'));
   assert.equal(negativeSite?.certainty, 'unresolved-opaque-thenable-callback-owner',
     JSON.stringify(negativeSite));
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
@@ -10901,7 +10901,7 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
   const gateSites = positive.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' &&
     item.kind === 'external-callback-registration' &&
-    (item.expression === '.then' || item.expression === '.catch'));
+    (item.expression.endsWith('.then') || item.expression.endsWith('.catch')));
   assert.equal(gateSites.length, 2, JSON.stringify(gateSites));
   assert.ok(gateSites.every(item => item.certainty === 'resolved-interprocedural-callback-argument'),
     JSON.stringify(gateSites));
@@ -10923,7 +10923,7 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
   const opaqueSites = negative.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' &&
     item.kind === 'external-callback-registration' &&
-    (item.expression === '.then' || item.expression === '.catch'));
+    (item.expression.endsWith('.then') || item.expression.endsWith('.catch')));
   assert.equal(opaqueSites.length, 2, JSON.stringify(opaqueSites));
   assert.ok(opaqueSites.every(item => item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(opaqueSites));
