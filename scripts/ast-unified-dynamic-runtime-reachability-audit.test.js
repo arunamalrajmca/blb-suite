@@ -7567,7 +7567,7 @@ test('traces the production settings Promise into Auto Hyperlinker, verse-link n
       '  }',
       '  global.BLBAutoHyperlinkerModule = Object.freeze({ initialize });',
       '})(globalThis);'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/blb-passive-new-tab-targets.js': [
       '(function(global) {',
       '  function initialize({ suiteSettingsReadyPromise }) {',
@@ -7576,7 +7576,7 @@ test('traces the production settings Promise into Auto Hyperlinker, verse-link n
       '  }',
       '  global.BLBPassiveNewTabTargetsModule = Object.freeze({ initialize });',
       '})(globalThis);'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/blb-verse-link-navigation.js': [
       '(function(global) {',
       '  function initialize({ suiteSettingsReadyPromise }) {',
@@ -7585,7 +7585,7 @@ test('traces the production settings Promise into Auto Hyperlinker, verse-link n
       '  }',
       '  global.BLBVerseLinkNavigationModule = { initialize };',
       '})(globalThis);'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'let suiteEnabled = false;',
       'let suiteSettingsReady = false;',
@@ -7603,7 +7603,7 @@ test('traces the production settings Promise into Auto Hyperlinker, verse-link n
       'globalThis.BLBVerseLinkNavigationModule?.initialize({ suiteSettingsReadyPromise });',
       'globalThis.BLBPassiveNewTabTargetsModule?.initialize({ suiteSettingsReadyPromise });',
       'new MouseEvent("mousedown", { bubbles: true, view: window });'
-    ].join('\\n')
+    ].join('\n')
   });
   for (const file of [
     'extension/blb-auto-hyperlinker.js',
