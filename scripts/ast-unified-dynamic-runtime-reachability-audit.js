@@ -4703,6 +4703,39 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       return safe;
     };
+    if (file.endsWith('/worker-fixture-helper.spec.js')) {
+      const diagnostics = [];
+      for (const declarations of workerHelperDeclarations.values()) {
+        for (const helperNode of declarations) {
+          const owner = { file, node: helperNode };
+          const calls = workerHelperCallsites(owner);
+          const index = (helperNode.params || []).findIndex(parameter =>
+            parameter?.type === 'Identifier' && parameter.name === 'extensionWorker');
+          if (index < 0) continue;
+          const parameter = helperNode.params[index];
+          const parameterKey = bindings.get(parameter);
+          diagnostics.push({
+            name: helperNode.id?.name,
+            parameterKey,
+            local: workerHelperIsLocalAndUnescaped(owner),
+            calls: calls.map(call => {
+              const argument = call.arguments[index];
+              const key = resolvePlaywrightWorkerAlias(argument);
+              return { argumentType: argument?.type, argumentName: argument?.name, key,
+                fixture: Boolean(key && browserFixtureWorkerBindings.has(key)) };
+            }),
+            reassigned: parameterKey ? parameterIsReassigned(file, helperNode, parameterKey) : null,
+            safeUses: parameterKey ? workerHelperParameterUsesAreSafe(owner, parameterKey) : null
+          });
+        }
+      }
+      console.log('WORKER_FIXTURE_FLOW_DEBUG', JSON.stringify({
+        verifiedFixture: hasVerifiedExtensionWorkerFixture,
+        importedTests: [...importedBrowserTestBindings],
+        directWorkerBindings: [...browserFixtureWorkerBindings],
+        diagnostics
+      }));
+    }
     let workerFixtureFlowChanged = true;
     for (let pass = 0; pass < 8 && workerFixtureFlowChanged; pass++) {
       workerFixtureFlowChanged = false;
