@@ -8434,18 +8434,18 @@ test('does not trust Object.freeze after an earlier manifest script replaces it'
     'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['setup.js', 'initializer.js', 'content.js'] }] }),
     'extension/setup.js': [
       'Object.freeze = value => value;'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/initializer.js': [
       '(function(global) {',
       '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
       '  global.FeatureModule = Object.freeze({ initialize });',
       '})(globalThis);',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const ready = Promise.resolve();',
       'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site =>
     site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
