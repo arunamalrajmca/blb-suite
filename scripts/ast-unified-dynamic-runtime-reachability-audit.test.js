@@ -7246,7 +7246,7 @@ test('matches BigInt literal and intrinsic NaN Map key identity without evaluati
   for (const lines of positiveCases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onPresent() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onPresent() {}'].join('\n')
     });
     assert.ok(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
       site.callback === 'onPresent' && site.certainty.startsWith('resolved-')),
@@ -7260,7 +7260,7 @@ test('matches BigInt literal and intrinsic NaN Map key identity without evaluati
       'locks.set(7n, Promise.resolve());',
       'if (locks.has(+7n)) { locks.get(7n).catch(onPresent); }',
       'function onPresent() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(unsupportedBigIntPlus.dynamicSites.some(site =>
     site.callback === 'onPresent' && site.certainty.startsWith('resolved-')), false,
@@ -7655,7 +7655,7 @@ test('keeps guarded Promise Map reads opaque after reflective intrinsic mutation
   for (const lines of cases) {
     const result = run({
       'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\\n')
+      'scripts/main.js': [...lines, 'function onSettled() {}'].join('\n')
     });
     assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
       site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,

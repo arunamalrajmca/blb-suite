@@ -425,3 +425,9 @@ Run the full selected AST audit on the new head. If the new tests expose a misma
 - This is diagnostic evidence only: receiver syntax and binding IDs do not prove native Promise identity. Existing uncertainty remains unchanged until a bounded producer/caller chain is proven.
 - Added a paired nested generated-source regression for SharedWorker Blob URLs and ServiceWorker registration Blob URLs. Both source kinds remain distinct and unresolved when their source includes message-derived content; no local execution edge is inferred.
 - Cross-script initializer publication, caller identity, and the 114-observation receiver census remain active investigation targets. Fresh counts and validation must come from a completed run on the exact current PR head.
+
+
+## Correct malformed test-fixture separators — 2026-12-03
+
+- The two HARD-GATE failures were caused by the newly added regression fixtures joining source lines with a literal backslash-plus-n sequence instead of actual newline characters. This caused the AST harness to receive a single malformed logical source line and report no Map observations, rather than exercising BigInt key identity or reflective Map.prototype writes.
+- Corrected all three affected joins (the BigInt/NaN positive cases, the unsupported BigInt unary-plus negative case, and the reflective mutation cases). The audit implementation remains unchanged in this correction; validation will determine whether the underlying cases pass when the fixtures are parsed as intended.
