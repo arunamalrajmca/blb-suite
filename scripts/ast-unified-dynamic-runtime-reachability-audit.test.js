@@ -8126,14 +8126,15 @@ test('traces async-IIFE values through the per-tab activation lock Map and truth
       'const activationLocks = new Map();',
       'async function activate(tabId) {',
       '  const existing = activationLocks.get(tabId);',
-      '  if (existing) { await existing.catch(() => false); return; }',
+      '  if (existing) { await existing.catch(onSettled); return; }',
       '  const operation = (async () => { await performActivation(tabId); return true; })();',
       '  activationLocks.set(tabId, operation);',
       '  try { return await operation; }',
       '  finally { if (activationLocks.get(tabId) === operation) activationLocks.delete(tabId); }',
       '}',
-      'function performActivation() {}'
-    ].join('\\n')
+      'function performActivation() {}',
+      'function onSettled() {}'
+    ].join('\n')
   });
   const resolved = result.dynamicSites.filter(site => site.file === 'scripts/main.js' &&
     site.callback === 'onSettled' && site.certainty.startsWith('resolved-'));
@@ -8151,16 +8152,18 @@ test('traces previous.catch().then() values through the per-origin registration 
       'const registrationLocks = new Map();',
       'async function register(id) {',
       '  const previous = registrationLocks.get(id) || Promise.resolve();',
+      '  previous.catch(onSettled);',
       '  const operation = previous.catch(() => {}).then(() => registerForOrigin(id));',
       '  registrationLocks.set(id, operation);',
       '  try { return await operation; }',
       '  finally { if (registrationLocks.get(id) === operation) registrationLocks.delete(id); }',
       '}',
-      'async function registerForOrigin() {}'
-    ].join('\\n')
+      'async function registerForOrigin() {}',
+      'function onSettled() {}'
+    ].join('\n')
   });
   const resolved = result.dynamicSites.filter(site => site.file === 'scripts/main.js' &&
-    site.callback === 'onRegistered' && site.certainty.startsWith('resolved-'));
+    site.callback === 'onSettled' && site.certainty.startsWith('resolved-'));
   assert.equal(resolved.length, 1, JSON.stringify(result.dynamicSites));
   assert.equal(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
     site.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
@@ -8181,7 +8184,7 @@ test('keeps Promise Map values iteration unresolved when iterator callback prove
       '  await Promise.all([...activationLocks.values()].map(operation => operation.catch(onSettled)));',
       '}',
       'function onSettled() {}'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
     site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
