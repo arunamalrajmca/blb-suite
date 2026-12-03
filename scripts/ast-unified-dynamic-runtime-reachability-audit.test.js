@@ -8806,6 +8806,7 @@ test('bridges only the exact ScriptTagger VM source-slice adapter callback into 
       'async function openBlbDestination(url) {}'
     ].join('\\n'),
     'tests/browser/scripttagger-global-injection.spec.js': [
+      "const { test } = require('@playwright/test');",
       "const fs = require('node:fs');",
       "const path = require('node:path');",
       "const vm = require('node:vm');",
@@ -8835,7 +8836,8 @@ test('bridges only the exact ScriptTagger VM source-slice adapter callback into 
       '    }',
       '  };',
       '  vm.runInNewContext(background.slice(start, end), context);',
-      '}'
+      '}',
+      "test('exercise both VM adapters', () => { firstHarness(); secondHarness(); });"
     ].join('\\n')
   });
   const sites = result.dynamicSites.filter(item =>
@@ -8864,6 +8866,7 @@ test('does not bridge ScriptTagger VM adapter callbacks after an opaque queue re
       'async function openBlbDestination(url) {}'
     ].join('\\n'),
     'tests/browser/scripttagger-global-injection.spec.js': [
+      "const { test } = require('@playwright/test');",
       "const fs = require('node:fs');",
       "const path = require('node:path');",
       "const vm = require('node:vm');",
@@ -8880,7 +8883,8 @@ test('does not bridge ScriptTagger VM adapter callbacks after an opaque queue re
       '    }',
       '  };',
       '  vm.runInNewContext(background.slice(start, end), context);',
-      '}'
+      '}',
+      "test('exercise the opaque adapter', () => harness());"
     ].join('\\n')
   });
   const site = result.dynamicSites.find(item =>
