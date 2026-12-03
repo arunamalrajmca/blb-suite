@@ -1860,7 +1860,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'CallExpression') {
         const calleePath = staticMemberPath(node.callee, constants, bindings);
         const first = node.arguments[0], firstPath = staticMemberPath(first, constants, bindings);
-        if (reflectiveWriters.has(calleePath) && isMapPrototypePath(firstPath)) mutated = true;
+        const directNativeMapPrototype = first?.type === 'MemberExpression' &&
+          !first.computed && first.object?.type === 'Identifier' &&
+          first.object.name === 'Map' && !bindings.get(first.object) &&
+          first.property?.name === 'prototype';
+        const reflectiveMapMethodWrite = reflectiveWriters.has(calleePath) &&
+          (isMapPrototypePath(firstPath) || directNativeMapPrototype) &&
+          (calleePath === 'Object.defineProperty' || calleePath === 'Reflect.set'
+            ? typeof node.arguments[1]?.value === 'string' &&
+              ['set', 'get', 'has', 'delete', 'clear', 'entries', 'keys', 'values', 'forEach'].includes(node.arguments[1].value)
+            : true);
+        if (reflectiveMapMethodWrite) mutated = true;
         if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
             isGlobalRoot(first) && node.arguments[1]?.type === 'Literal' &&
             node.arguments[1].value === 'Map') mutated = true;
@@ -4060,8 +4070,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         if (expression?.type === 'UnaryExpression' && expression.operator === '-' &&
             expression.argument?.type === 'Literal' &&
+            typeof expression.argument.bigint === 'string') {
+          // ESTree parsers encode BigInt literals in the bigint field rather than value.
+          return 'primitive:bigint:' + String(-BigInt(expression.argument.bigint));
+        }
+        if (expression?.type === 'Literal' && typeof expression.bigint === 'string') {
+          return 'primitive:bigint:' + expression.bigint;
+        }
+        if (expression?.type === 'UnaryExpression' && expression.operator === '-' &&
+            expression.argument?.type === 'Literal' &&
             typeof expression.argument.value === 'bigint') {
-          // Unary plus on BigInt throws; only unary minus has a primitive BigInt result.
           return 'primitive:bigint:' + String(-expression.argument.value);
         }
         if (expression?.type === 'Literal') {

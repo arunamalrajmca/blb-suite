@@ -409,3 +409,11 @@ Run the full selected AST audit on the new head. If the new tests expose a misma
 - Added positive tests for positive/negative BigInt, NaN and `-NaN`, plus a negative unary-plus BigInt case.
 - Added paired negative regressions for reflective replacement of `Map.prototype.get` through `Object.defineProperty` and `Reflect.set`. These must invalidate the native Map receiver proof rather than accept method spelling as evidence.
 - Audit tooling and regression tests only. Validate on the resulting PR head; no result is claimed until the corresponding workflow completes. Continue initializer caller closure and nested generated Worker/Blob payload provenance, preserving uncertainty for competing publishers, escaped aliases, and opaque message-derived source.
+
+
+## Map BigInt AST and reflective intrinsic mutation correction — 2026-12-03
+
+- The first current-head HARD-GATE run failed two new unified regressions (313/315 passed): the parser represents BigInt literals in ESTree's `bigint` string field rather than `Literal.value`, and reflective writes to the unshadowed `Map.prototype` were not being recognized by the existing static-path guard in these fixtures.
+- Updated key identity to consume the parser's BigInt literal representation, including unary-negative BigInt. Unary plus remains unresolved because it throws for BigInt.
+- Added a direct AST-structure fallback for reflective `Object.defineProperty(Map.prototype, ...)` and `Reflect.set(Map.prototype, ...)` method writes. It is restricted to the unshadowed intrinsic Map and known Map method names; it does not infer arbitrary reflective writes as Map mutation.
+- No test pass is claimed until a fresh selected AST run completes on the corrected head.
