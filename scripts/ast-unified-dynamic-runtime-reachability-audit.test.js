@@ -4927,7 +4927,7 @@ test('recognizes immutable expression-bodied arrow helpers returning native Prom
       'delay(5000).then(onDelay);',
       'customDelay(5000).then(onCustomDelay);',
       'reassignedDelay(5000).then(onReassignedDelay);'
-    ].join('\\n')
+    ].join('\n')
   });
   const sites = result.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' && item.kind === 'external-callback-registration' &&
