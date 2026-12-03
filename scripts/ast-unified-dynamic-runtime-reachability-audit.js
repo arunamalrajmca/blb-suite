@@ -4306,7 +4306,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           return parent === reconcileFunction;
         })();
       if (queueKey && nativeResolve && reconcileFunction && operationKey &&
-          operationDeclaration?.kind === 'const' && queueCatch &&
+          promiseMapParents?.get(operationDeclaration)?.kind === 'const' && queueCatch &&
           assignmentInReconciler && queueIdentifierUses === 3) {
         manifestWorkerNativePromiseBindingNames.add(queueName);
       }
