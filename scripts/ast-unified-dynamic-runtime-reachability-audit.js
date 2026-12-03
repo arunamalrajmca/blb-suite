@@ -3781,6 +3781,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return ['ArrowFunctionExpression', 'FunctionExpression'].includes(pageFunction?.type) ||
         (pageFunction?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, pageFunction)));
     };
+    // A Playwright evaluate callback is serialized into another execution
+    // realm. Test-file lexical bindings outside that callback are not closures
+    // available to the worker. Keep the exact verified callback boundary so
+    // callback ownership cannot accidentally resolve against the test realm.
+    const serializedWorkerEvaluateCallbacks = new Set();
+    visit(ast, node => {
+      if (node.type === 'CallExpression' && isNativePlaywrightEvaluate(node) &&
+          node.callee.object.name === 'extensionWorker' &&
+          ['ArrowFunctionExpression', 'FunctionExpression'].includes(node.arguments[0]?.type)) {
+        serializedWorkerEvaluateCallbacks.add(node.arguments[0]);
+      }
+    });
+    const serializedWorkerCallbackBoundary = node => {
+      const parents = parentByFile.get(file);
+      let current = node;
+      while (current) {
+        if (serializedWorkerEvaluateCallbacks.has(current)) return current;
+        current = parents?.get(current);
+      }
+      return null;
+    };
     const isNativeChromePromiseApi = expression => {
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return false;
       let root = expression.callee;
@@ -4303,6 +4324,18 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
         let resolvedKey = callbackKey;
         let definition = callbackKey && (functionDefs.get(file + '::' + callbackKey) ||
           crossScriptInitializerFunctionOwners.get(file)?.get(callbackKey));
+        const serializedBoundary = serializedWorkerCallbackBoundary(callback);
+        // A callback declaration in the Playwright test realm is not callable
+        // from the serialized worker function, even when the spelling matches
+        // a free identifier in that function. Only declarations physically
+        // inside the serialized callback remain eligible until worker-global
+        // lexical provenance is independently bridged.
+        if (serializedBoundary && definition &&
+            !(definition.node.start >= serializedBoundary.start &&
+              definition.node.end <= serializedBoundary.end)) {
+          definition = null;
+          callbackKey = null;
+        }
         const boundOwner = callbackKey && boundCallbackOwners.get(callbackKey);
         if (boundOwner) {
           resolvedKey = boundOwner.key;
@@ -4320,7 +4353,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
         // ESLint scope can leave a callback identifier unresolved in unusual
         // script/global scopes. Keep the fallback local to this source file
         // and exact function name; never resolve by repository-wide spelling.
-        if (!definition && !callbackKey) {
+        if (!definition && !callbackKey && !serializedBoundary) {
           const sameFileMatches = [...functionDefs].filter(([key, candidate]) =>
             candidate.file === file &&
             (candidate.node.id?.name === callback.name || key.startsWith(file + '::' + callback.name + '@')));
