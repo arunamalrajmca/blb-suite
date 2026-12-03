@@ -553,6 +553,56 @@ test('resolves service-worker global content-script arrays referenced by browser
   assert.equal(result.uncertainty.filter(item => item.kind === 'chrome.scripting.executeScript.files').length, 0);
 });
 
+test('resolves native Promise returns from immutable CommonJS destructured async-function imports', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
+      'waitForNewMultiVerseTab(worker, beforeIds).catch(error => { throw error; });'
+    ].join('\\n'),
+    'scripts/extension-test-helpers.js': [
+      'async function waitForNewMultiVerseTab(worker, beforeIds) {',
+      '  return { worker, beforeIds };',
+      '}',
+      'module.exports = { waitForNewMultiVerseTab };'
+    ].join('\\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.expression === '.catch');
+  assert.ok(site, JSON.stringify(result.dynamicSites));
+  assert.equal(site.certainty, 'resolved-inline-callback', JSON.stringify(site));
+  assert.equal(result.uncertainty.some(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'unresolved-external-callback-owner'), false);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
+test('does not infer native Promise returns from a CommonJS helper exporting a custom thenable', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
+      'waitForNewMultiVerseTab(worker, beforeIds).catch(error => { throw error; });'
+    ].join('\\n'),
+    'scripts/extension-test-helpers.js': [
+      'function waitForNewMultiVerseTab(worker, beforeIds) {',
+      '  return { catch(callback) { callback(); } };',
+      '}',
+      'module.exports = { waitForNewMultiVerseTab };'
+    ].join('\\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'scripts/main.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.expression === '.catch');
+  assert.ok(site, JSON.stringify(result.dynamicSites));
+  assert.equal(site.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('propagates imported function calls and object/callback parameter bindings across modules', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
