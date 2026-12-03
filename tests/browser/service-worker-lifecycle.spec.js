@@ -3433,7 +3433,7 @@ test('BLB destination activation is retried after an overlapping same-origin act
       message:'the destination document must be initialized by the follow-up activation, not by the outgoing promise'
     }).toMatchObject({fileExecuted:true, initialized:true});
   } finally {
-    await extensionWorker.evaluate(id => {
+    await extensionWorker.evaluate(async id => {
       const state = globalThis.__blbOverlappingActivation;
       if (state) {
         contentScriptInjectionLocks.delete(id);
