@@ -10330,3 +10330,49 @@ test('scopes Chrome API mutations to the exact Playwright test callback', () => 
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
   assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
 });
+
+
+test('does not let isolated-world Chrome API mutations taint the Playwright worker realm', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'function onWorkerRead() {}',
+      'chrome.storage.local.get({ pageSelectionButtonSites: {} }).then(onWorkerRead);',
+      'chrome.scripting.executeScript({',
+      '  target: { tabId: 1 },',
+      "  world: 'ISOLATED',",
+      '  func: () => {',
+      '    chrome.storage.local.get = function() { return { then(callback) { return callback(); } }; };',
+      '    chrome.storage.local.get({ pageSelectionButtonSites: {} }).then(() => {});',
+      '  }',
+      '});'
+    ].join('\\n')
+  });
+  const thenSites = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.expression === '.then');
+  assert.equal(thenSites.length, 2, JSON.stringify({thenSites, uncertainty:result.uncertainty}));
+  const workerRealm = thenSites.find(item => item.line === 2);
+  const isolatedRealm = thenSites.find(item => item.line === 7);
+  assert.equal(workerRealm?.certainty, 'resolved-function-binding', JSON.stringify(workerRealm));
+  assert.equal(isolatedRealm?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(isolatedRealm));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('a global Chrome API mutation still taints calls in every realm', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'chrome.storage.local.get = function() { return { then(callback) { return callback(); } }; };',
+      'chrome.storage.local.get({ pageSelectionButtonSites: {} }).then(() => {});',
+      'chrome.scripting.executeScript({',
+      "  target: { tabId: 1 }, world: 'ISOLATED',",
+      '  func: () => chrome.storage.local.get({ pageSelectionButtonSites: {} }).then(() => {})',
+      '});'
+    ].join('\\n')
+  });
+  const thenSites = result.dynamicSites.filter(item =>
+    item.kind === 'external-callback-registration' && item.expression === '.then');
+  assert.equal(thenSites.length, 2, JSON.stringify({thenSites,uncertainty:result.uncertainty}));
+  assert.equal(thenSites.every(item =>
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), true, JSON.stringify(thenSites));
+});
