@@ -8997,7 +8997,45 @@ test('keeps mutable, shadowed, custom-thenable, and replaced CommonJS exports un
     item.callback === 'onFailure');
   assert.equal(replacedSite?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(replacedSite));
 
-  for (const result of [mutable, shadowed, thenable, replacedExport]) {
+  const shadowedModule = run({
+    'tests/browser/extension-test-helpers.js': [
+      'const module = { exports: {} };',
+      'async function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return null; }',
+      'module.exports = { waitForNewMultiVerseTab };'
+    ].join('\\n'),
+    'tests/browser/commonjs-promise-provenance.spec.js': [
+      "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
+      'function onFailure() {}',
+      'waitForNewMultiVerseTab({}, []).catch(onFailure);'
+    ].join('\\n')
+  });
+  const shadowedModuleSite = shadowedModule.dynamicSites.find(item =>
+    item.file === 'tests/browser/commonjs-promise-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(shadowedModuleSite?.certainty, 'unresolved-opaque-thenable-callback-owner',
+    JSON.stringify(shadowedModuleSite));
+
+  const shadowedRequire = run({
+    'tests/browser/extension-test-helpers.js': [
+      'async function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return null; }',
+      'module.exports = { waitForNewMultiVerseTab };'
+    ].join('\\n'),
+    'tests/browser/commonjs-promise-provenance.spec.js': [
+      'function require() { return { waitForNewMultiVerseTab() { return { catch(callback) { return callback(); } }; } }; }',
+      "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
+      'function onFailure() {}',
+      'waitForNewMultiVerseTab({}, []).catch(onFailure);'
+    ].join('\\n')
+  });
+  const shadowedRequireSite = shadowedRequire.dynamicSites.find(item =>
+    item.file === 'tests/browser/commonjs-promise-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(shadowedRequireSite?.certainty, 'unresolved-opaque-thenable-callback-owner',
+    JSON.stringify(shadowedRequireSite));
+
+  for (const result of [mutable, shadowed, thenable, replacedExport, shadowedModule, shadowedRequire]) {
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });

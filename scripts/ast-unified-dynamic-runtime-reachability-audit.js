@@ -516,7 +516,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, (node, parent) => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
           node.init?.type === 'CallExpression' && node.init.callee.type === 'Identifier' &&
-          node.init.callee.name === 'require' &&
+          node.init.callee.name === 'require' && !bindings.get(node.init.callee) &&
           node.init.arguments[0]?.type === 'Literal' && typeof node.init.arguments[0].value === 'string' &&
           node.init.arguments[0].value && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
         const key = bindings.get(node.id);
@@ -1019,6 +1019,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !statement.expression.left.computed &&
           statement.expression.left.object.type === 'Identifier' &&
           statement.expression.left.object.name === 'module' &&
+          !bindings.get(statement.expression.left.object) &&
           statement.expression.left.property.name === 'exports' &&
           statement.expression.right.type === 'ObjectExpression') {
         for (const property of statement.expression.right.properties || []) {
