@@ -489,3 +489,28 @@ Inspected the actual lock producers in `extension/background.js` and the test-si
 Added paired analyzer regressions for the two concrete producer shapes (async-IIFE Map values with truthy-guarded reads; previous-Promise `.catch().then()` Map values with fallback reads) and a negative control for `Map.values()` iteration spread into `Promise.all`. The latter remains unresolved until the iterator, spread, array, and `.map()` callback parameter provenance can be closed end-to-end.
 
 These fixtures are authored on the current head; run the selected unified AST suite before claiming they pass. No production files are changed.
+
+
+## Current-head validation and worker lock-Map receiver reconciliation — 2026-12-03
+
+Validated PR head: `3a236fbd155684fd5405f51bc57c097e6fd11597`; HARD-GATE analyzed merge ref: `4c91f5dd6ffa42e5e660e8e461aa61c9a2788619`.
+
+- HARD-GATE passed. The selected repository AST audit job completed and checkpointed successfully.
+- Unified dynamic-runtime suite: **319/319 passed**, zero failures and zero parse errors. The lock-Map async-IIFE and previous-`.catch().then()` positive regressions passed; the `Map.values()`/spread/array/`.map()` callback negative regression also passed and remains unresolved as intended.
+- Other selected AST suites: symbol 17/17, repository 6/6, owner 50/50, cross-module 147/147, runtime 169/169, computed-property 49/49, and metaprogramming 51/51. Computed-property and unified parse-error counts were zero; runtime reported zero files failed to parse.
+- Full Browser Concurrency Equivalence, References & Double-click, and latest-main ancestry passed. Focused regressions and package validation were selector-skipped; they are not counted as passes. Executable-source audit was not selected.
+- PR remains open, draft, and unmerged. No production source, version, or release was changed.
+
+### Exact worker/test realm boundary
+
+A further exact-source review confirms why the remaining lock observations in test code must not be promoted just because their worker-side producers are now understood:
+
+- In `extension/background.js`, `contentScriptInjectionLocks` is created at line 3098 and `runtimeContentScriptRegistrationLocks` at line 3101. The former stores the immediately invoked async-function Promise in `ensureContentScriptInTab` (around lines 3446–3722), awaits it, and deletes only when the current Map value is the same operation. The latter stores the `previous.catch().then(...)` chain in `ensureRuntimeContentScriptRegistered` (around lines 3227–3244), then conditionally deletes that same Promise.
+- `runtimeContentScriptReconciliationQueue` is separately initialized with `Promise.resolve()` at line 3388. `reconcileRuntimeContentScriptRegistrations()` replaces it with a settled `.then()` chain and returns the original operation. It is not a Map value.
+- `tests/browser/service-worker-lifecycle.spec.js` around lines 2230–2245 reads `runtimeContentScriptReconciliationQueue` and spreads `runtimeContentScriptRegistrationLocks.values()` inside `extensionWorker.evaluate(...)`, then maps each `operation` to `operation.catch(...)`. `tests/browser/optional-host-permission-lifecycle.spec.js` similarly drains both lock Maps from inside worker-evaluation callbacks. The test AST sees those callback bodies, but the Maps and their lexical declarations belong to `extension/background.js` in the extension-worker realm. The worker-side producer proof does not automatically establish the callback parameter's identity after `Map.values()` → spread → array → `.map()` across this test/worker boundary.
+- Therefore the local `operation` callback parameter and `reconciliation` identifier at the service-worker fixture observations remain unresolved in the test-file census. Resolving them safely requires a cross-file, cross-realm bridge that ties the exact evaluated callback to the worker lexical bindings and proves the iterator/array callback flow. Identifier spelling, same-name functions, or the fact that a worker-side Map stores native Promises is not enough.
+- The `trackedLock` fixture around lines 3360–3375 deliberately installs a custom object whose `then` and `catch` forward to a native `gate` Promise. Its receiver is a thenable wrapper, not a native Promise; the `gate.then(...args)` and `gate.catch(...args)` spread callback identities also remain opaque. Keep both observations unresolved.
+
+### Next connected investigation
+
+Continue with a narrowly bounded cross-realm callback provenance model for `extensionWorker.evaluate` only if the analyzer can establish the exact worker script, callback body, and worker-side lexical bindings without relying on test names or runtime assumptions. Pair it with positive and negative fixtures: exact worker-owned native Promise Map values should resolve only when the entire iterator/spread/array/map-parameter chain is closed; custom thenables, escaped Maps, unknown evaluated scripts, and mismatched worker sources must remain unresolved. In parallel, continue the production `suiteSettingsReadyPromise` initializer publication/caller-identity trace and nested generated-source/message-payload boundaries. Do not reduce the 120/117/26 callback census or the 114 opaque-owner count absent fresh, source-backed reclassification.
