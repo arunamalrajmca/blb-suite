@@ -3956,6 +3956,30 @@ test('recognizes native Promise returns from async functions and async IIFEs but
 });
 
 
+test('does not trust an extensionWorker fixture that yields a page instead of a service worker', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ page }, use) => { await use(page); }',
+      '});'
+    ].join('\n'),
+    'tests/browser/wrong-worker.spec.js': [
+      'const { test } = require("./fixtures");',
+      'function onEvaluated() {}',
+      'test("wrong worker target", async ({ extensionWorker }) => {',
+      '  extensionWorker.evaluate(() => true).then(onEvaluated);',
+      '});'
+    ].join('\n')
+  });
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'tests/browser/wrong-worker.spec.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('recognizes the Playwright extensionWorker.evaluate Promise contract only in stable browser fixtures', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
