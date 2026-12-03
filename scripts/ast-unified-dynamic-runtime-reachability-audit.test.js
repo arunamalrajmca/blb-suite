@@ -9974,3 +9974,87 @@ test('traces nested Playwright test-local BrowserType arrow launch helpers into 
   assert.ok(site?.certainty.startsWith('resolved-'), JSON.stringify({site,uncertainty:result.uncertainty}));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces optional Playwright Page close through one Page assignment and literal-null cleanup', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/nullable-page-cleanup.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+      'module.exports = { test };'
+    ].join('\\n'),
+    'tests/browser/nullable-page-cleanup.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("nullable Page close", async ({ context }) => {',
+      '  let popup;',
+      '  popup = await context.newPage();',
+      '  await popup.goto("chrome-extension://example/popup.html");',
+      '  await popup.evaluate(() => true);',
+      '  await popup.close();',
+      '  popup = null;',
+      '  await popup?.close().catch(onFailure);',
+      '});'
+    ].join('\\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'tests/browser/nullable-page-cleanup.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.ok(site?.certainty.startsWith('resolved-'), JSON.stringify({site,uncertainty:result.uncertainty}));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not infer optional Page cleanup after unknown replacement or reference escape', () => {
+  const replaced = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/nullable-page-cleanup.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+      'module.exports = { test };'
+    ].join('\\n'),
+    'tests/browser/nullable-page-cleanup.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'function unknownPage() { return globalThis.page; }',
+      'test("replaced nullable Page", async ({ context }) => {',
+      '  let popup;',
+      '  popup = await context.newPage();',
+      '  popup = unknownPage();',
+      '  await popup?.close().catch(onFailure);',
+      '});'
+    ].join('\\n')
+  });
+  const escaped = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/nullable-page-cleanup.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+      'module.exports = { test };'
+    ].join('\\n'),
+    'tests/browser/nullable-page-cleanup.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'function retain(value) { globalThis.retained = value; }',
+      'test("escaped nullable Page", async ({ context }) => {',
+      '  let popup;',
+      '  popup = await context.newPage();',
+      '  retain(popup);',
+      '  popup = null;',
+      '  await popup?.close().catch(onFailure);',
+      '});'
+    ].join('\\n')
+  });
+  for (const candidate of [replaced, escaped]) {
+    const site = candidate.dynamicSites.find(item =>
+      item.file === 'tests/browser/nullable-page-cleanup.spec.js' &&
+      item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+      item.callback === 'onFailure');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(candidate.parseErrors.length, 0, JSON.stringify(candidate.parseErrors));
+  }
+});

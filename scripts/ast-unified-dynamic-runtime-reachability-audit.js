@@ -4612,6 +4612,39 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (receiverType === 'Locator' && method === 'locator') return 'Locator';
       return null;
     };
+    // Track a nullable Page held in an uninitialized let only when its complete
+    // write set is one proven Page value plus literal-null clears. Every read
+    // must remain a direct Page-method call; aliases and escapes invalidate it.
+    const hasSinglePageNullClearLifecycle = key => {
+      const writes = assignedFunctionWrites.get(file + '::' + key) || [];
+      if (writes.length < 2) return false;
+      const pageWrites = writes.filter(write => playwrightTypeOfExpression(write.value) === 'Page');
+      const nullWrites = writes.filter(write =>
+        write.value?.type === 'Literal' && write.value.value === null);
+      if (pageWrites.length !== 1 || pageWrites.length + nullWrites.length !== writes.length) return false;
+      let declaration = null;
+      visit(ast, node => {
+        if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+            bindings.get(node.id) === key) declaration = node;
+      });
+      if (!declaration || declaration.init ||
+          parentByFile.get(file)?.get(declaration)?.kind !== 'let') return false;
+      const allowedMethods = new Set(['close', 'goto', 'evaluate']);
+      let safeUses = true;
+      visit(ast, node => {
+        if (node.type !== 'Identifier' || bindings.get(node) !== key || node === declaration.id) return;
+        const parent = parentByFile.get(file)?.get(node);
+        if (parent?.type === 'AssignmentExpression' && parent.left === node &&
+            parent.operator === '=' && writes.some(write => write.node === parent)) return;
+        if (parent?.type === 'MemberExpression' && parent.object === node &&
+            !parent.computed && allowedMethods.has(parent.property?.name)) {
+          const call = parentByFile.get(file)?.get(parent);
+          if (call?.type === 'CallExpression' && call.callee === parent) return;
+        }
+        safeUses = false;
+      });
+      return safeUses;
+    };
     const playwrightObjectPropertiesOfCall = expression => {
       if (expression?.type === 'AwaitExpression') expression = expression.argument;
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'Identifier') return null;
@@ -4897,9 +4930,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node.type === 'AssignmentExpression' && node.operator === '=' && node.left?.type === 'Identifier') {
           const key = bindings.get(node.left);
           const writes = key && assignedFunctionWrites.get(file + '::' + key) || [];
-          if (writes.length !== 1 || writes[0].node !== node) return;
           const type = playwrightTypeOfExpression(node.right);
-          if (type && addPlaywrightReceiverType(key, type)) playwrightTypeChanged = true;
+          if (writes.length === 1 && writes[0].node === node) {
+            if (type && addPlaywrightReceiverType(key, type)) playwrightTypeChanged = true;
+          } else if (type === 'Page' && hasSinglePageNullClearLifecycle(key) &&
+              addPlaywrightReceiverType(key, 'PageOrNull')) {
+            playwrightTypeChanged = true;
+          }
         }
       });
     }
@@ -4954,6 +4991,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (receiver?.type === 'Identifier' &&
           nativePromiseObjectMethodsByBinding.get(bindings.get(receiver))?.has(method)) return true;
       const receiverType = playwrightTypeOfExpression(receiver);
+      if (receiverType === 'PageOrNull' && method === 'close' &&
+          expression.callee.optional === true) return true;
       return Boolean(receiverType && playwrightPromiseMethods[receiverType]?.has(method));
     };
     const isNativePlaywrightEvaluate = expression => {
