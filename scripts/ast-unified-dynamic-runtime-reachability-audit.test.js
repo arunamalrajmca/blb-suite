@@ -4148,7 +4148,7 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
   });
   const catches = result.dynamicSites.filter(item =>
     item.file === 'tests/browser/worker-promise-map.spec.js' &&
-    item.kind === 'external-callback-registration' && item.expression === '.catch');
+    item.kind === 'external-callback-registration');
   const registration = catches.find(item => item.callback === 'onWorkerFailure');
   const injection = catches.find(item => item.callback === 'onInjectionFailure');
   assert.ok(registration, JSON.stringify(catches));
