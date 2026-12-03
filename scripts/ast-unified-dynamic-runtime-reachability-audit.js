@@ -4366,8 +4366,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
                   !useParent.computed && useParent.property?.name === 'map' &&
                   promiseMapParents?.get(useParent)?.type === 'CallExpression' &&
                   promiseMapParents.get(useParent).callee === useParent;
+                const lengthRead = useParent?.type === 'MemberExpression' && useParent.object === candidate &&
+                  !useParent.computed && useParent.property?.name === 'length' &&
+                  promiseMapParents?.get(useParent)?.type !== 'AssignmentExpression' &&
+                  promiseMapParents?.get(useParent)?.type !== 'UpdateExpression';
                 if (mapCall) pendingMapUses++;
-                else unsafePending = true;
+                else if (!lengthRead) unsafePending = true;
               }
             });
             if (unsafePending || pendingMapUses !== 1 || !pendingDeclaration ||
