@@ -516,7 +516,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, (node, parent) => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
           node.init?.type === 'CallExpression' && node.init.callee.type === 'Identifier' &&
-          node.init.callee.name === 'require' && !bindings.get(node.init.callee) &&
+          node.init.callee.name === 'require' && !hasLocalRequireBinding &&
+          !bindings.get(node.init.callee) &&
           !ast.body.some(statement =>
             statement.type === 'FunctionDeclaration' && statement.id?.name === 'require') &&
           node.init.arguments[0]?.type === 'Literal' && typeof node.init.arguments[0].value === 'string' &&
@@ -4151,6 +4152,23 @@ function analyze(root = path.resolve(__dirname, '..')) {
     })();
     const importedBrowserTestBindings = new Set();
     const importedPlaywrightBaseBindings = new Set();
+    // In script-style Playwright specs, eslint-scope may leave a Program-level
+    // function declaration named require unresolved at callsites. Reject
+    // CommonJS base imports throughout such a file rather than treating that
+    // shadowed function as Node's module loader.
+    let hasLocalRequireBinding = false;
+    visit(ast, node => {
+      if ((node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' ||
+           node.type === 'ClassDeclaration') && node.id?.name === 'require') {
+        hasLocalRequireBinding = true;
+      }
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+          node.id.name === 'require') hasLocalRequireBinding = true;
+      if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type) &&
+          (node.params || []).some(parameter => parameter.type === 'Identifier' && parameter.name === 'require')) {
+        hasLocalRequireBinding = true;
+      }
+    });
     visit(ast, node => {
       if (node.type === 'ImportDeclaration' && node.source?.value === '@playwright/test') {
         for (const specifier of node.specifiers || []) {
