@@ -3963,7 +3963,17 @@ test('recognizes the Playwright extensionWorker.evaluate Promise contract only i
       'function onEvaluated() {}',
       'function run(extensionWorker) { extensionWorker.evaluate(() => true).then(onEvaluated); }'
     ].join('\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\n'),
     'tests/browser/worker-evaluate.spec.js': [
+      'const { test } = require("./fixtures");',
       'function onEvaluated() {}',
       'function evaluatePage() { return true; }',
       'function run(extensionWorker) {',
@@ -3971,6 +3981,10 @@ test('recognizes the Playwright extensionWorker.evaluate Promise contract only i
       '  extensionWorker.evaluate(evaluatePage, {value:1}).catch(onEvaluated);',
       '}',
       'function runOther(otherWorker) { otherWorker.evaluate(() => true).then(onEvaluated); }'
+    ].join('\n'),
+    'tests/browser/worker-evaluate-unbound.spec.js': [
+      'function onEvaluated() {}',
+      'function run(extensionWorker) { extensionWorker.evaluate(() => true).then(onEvaluated); }'
     ].join('\n'),
     'tests/browser/worker-evaluate-mutated.spec.js': [
       'function onEvaluated() {}',
@@ -3991,6 +4005,9 @@ test('recognizes the Playwright extensionWorker.evaluate Promise contract only i
     item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'tests/browser/worker-evaluate-mutated.spec.js' &&
     item.line === 4 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(result.uncertainty));
+  assert.ok(result.uncertainty.some(item => item.file === 'tests/browser/worker-evaluate-unbound.spec.js' &&
+    item.line === 2 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });

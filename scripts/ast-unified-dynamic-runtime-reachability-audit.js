@@ -3694,6 +3694,46 @@ function analyze(root = path.resolve(__dirname, '..')) {
         mutatedPlaywrightEvaluate.add(file + '::' + target.object.name);
       }
     });
+    // Treat extensionWorker as the concrete shared Playwright fixture, not
+    // an arbitrary same-named object. Verify the fixture's service-worker
+    // acquisition/yield contract and require specs to import that fixture.
+    const hasVerifiedExtensionWorkerFixture = (() => {
+      const fixtureAst = asts.get(path.join(root, 'tests', 'browser', 'fixtures.js'));
+      if (!fixtureAst) return false;
+      let verified = false;
+      visit(fixtureAst, declaration => {
+        if (verified || declaration.type !== 'VariableDeclarator' ||
+            declaration.id?.type !== 'Identifier' || declaration.id.name !== 'test' ||
+            declaration.init?.type !== 'CallExpression' ||
+            declaration.init.callee?.type !== 'MemberExpression' ||
+            declaration.init.callee.object?.name !== 'base' ||
+            declaration.init.callee.property?.name !== 'extend' ||
+            declaration.init.arguments[0]?.type !== 'ObjectExpression') return;
+        const fixture = declaration.init.arguments[0].properties.find(property =>
+          property.type === 'Property' && !property.computed &&
+          property.key?.type === 'Identifier' && property.key.name === 'extensionWorker');
+        if (!['ArrowFunctionExpression', 'FunctionExpression'].includes(fixture?.value?.type)) return;
+        let readsServiceWorkers = false, waitsForServiceWorker = false, yieldsWorker = false;
+        visit(fixture.value.body, node => {
+          if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
+              node.callee.object?.type !== 'Identifier' || node.callee.object.name !== 'context') return;
+          if (node.callee.property?.name === 'serviceWorkers' && node.arguments.length === 0) readsServiceWorkers = true;
+          if (node.callee.property?.name === 'waitForEvent' &&
+              node.arguments[0]?.type === 'Literal' && node.arguments[0].value === 'serviceworker') waitsForServiceWorker = true;
+          if (node.callee.property?.name === 'use' &&
+              node.arguments[0]?.type === 'Identifier' && node.arguments[0].name === 'worker') yieldsWorker = true;
+        });
+        verified = readsServiceWorkers && waitsForServiceWorker && yieldsWorker;
+      });
+      return verified;
+    })();
+    const importsStableBrowserFixtures = ast.body.some(statement =>
+      statement.type === 'ImportDeclaration' && statement.source?.value === './fixtures') ||
+      ast.body.some(statement => statement.type === 'VariableDeclaration' &&
+        statement.declarations.some(declaration =>
+          declaration.init?.type === 'CallExpression' &&
+          declaration.init.callee?.type === 'Identifier' && declaration.init.callee.name === 'require' &&
+          declaration.init.arguments[0]?.type === 'Literal' && declaration.init.arguments[0].value === './fixtures'));
     const isNativePlaywrightEvaluate = expression => {
       if (!rel(root, file).startsWith('tests/') || !file.endsWith('.spec.js') ||
           expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
@@ -3703,6 +3743,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           mutatedPlaywrightEvaluate.has(file + '::' + expression.callee.object.name) ||
           expression.arguments.length < 1 || expression.arguments.length > 2 ||
           expression.arguments.some(argument => argument?.type === 'SpreadElement')) return false;
+      if (expression.callee.object.name === 'extensionWorker' &&
+          (!bindings.get(expression.callee.object) || !importsStableBrowserFixtures ||
+           !hasVerifiedExtensionWorkerFixture)) return false;
       const pageFunction = expression.arguments[0];
       return ['ArrowFunctionExpression', 'FunctionExpression'].includes(pageFunction?.type) ||
         (pageFunction?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, pageFunction)));
