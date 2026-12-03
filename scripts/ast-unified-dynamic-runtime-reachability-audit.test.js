@@ -10346,7 +10346,7 @@ test('does not let isolated-world Chrome API mutations taint the Playwright work
       '    chrome.storage.local.get({ pageSelectionButtonSites: {} }).then(() => {});',
       '  }',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const thenSites = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.expression === '.then');
@@ -10368,7 +10368,7 @@ test('a global Chrome API mutation still taints calls in every realm', () => {
       "  target: { tabId: 1 }, world: 'ISOLATED',",
       '  func: () => chrome.storage.local.get({ pageSelectionButtonSites: {} }).then(() => {})',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const thenSites = result.dynamicSites.filter(item =>
     item.kind === 'external-callback-registration' && item.expression === '.then');
