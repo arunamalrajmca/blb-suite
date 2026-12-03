@@ -9374,3 +9374,61 @@ test('does not infer BrowserType or helper parameter types from shadowed or disa
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('verifies local Playwright context and page fixture producers before typing overridden fixtures', () => {
+  const result = run({
+    'tests/browser/local-playwright-fixtures.spec.js': [
+      "const { test: base, chromium } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  context: async ({}, use) => { const context = await chromium.launchPersistentContext("", {}); await use(context); await context.close(); },',
+      '  page: async ({ context }, use) => { const page = await context.newPage(); await use(page); await page.close(); }',
+      '});',
+      'function onFailure() {}',
+      'test("verified local fixtures", async ({ page, context }) => {',
+      '  page.close().catch(onFailure);',
+      '  context.close().catch(onFailure);',
+      '  const button = page.locator("#button");',
+      '  button.isVisible().catch(onFailure);',
+      '});'
+    ].join('\\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/local-playwright-fixtures.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(sites.length, 3, JSON.stringify({sites,uncertainty:result.uncertainty}));
+  assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('keeps custom local Playwright page and context fixture values opaque when their producers are not proven', () => {
+  const customPage = run({
+    'tests/browser/local-playwright-fixtures.spec.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  page: async ({}, use) => { await use({ close() { return { catch(callback) { return callback(); } }; } }); }',
+      '});',
+      'const onFailure = globalThis.onFailure;',
+      'test("custom page fixture", async ({ page }) => { page.close().catch(onFailure); });'
+    ].join('\\n')
+  });
+  const customContext = run({
+    'tests/browser/local-playwright-fixtures.spec.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  context: async ({}, use) => { await use({ newPage() { return { close() { return { catch(callback) { return callback(); } }; } }; } }); },',
+      '  page: async ({ context }, use) => { const page = await context.newPage(); await use(page); }',
+      '});',
+      'const onFailure = globalThis.onFailure;',
+      'test("custom context fixture", async ({ page }) => { page.close().catch(onFailure); });'
+    ].join('\\n')
+  });
+  for (const result of [customPage, customContext]) {
+    const site = result.dynamicSites.find(item =>
+      item.file === 'tests/browser/local-playwright-fixtures.spec.js' &&
+      item.kind === 'external-callback-registration' && item.expression === '.catch');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});

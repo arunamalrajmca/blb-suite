@@ -4178,7 +4178,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
               !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
             importedPlaywrightBaseBindings.add(key);
           }
-          if (specifier.imported?.name === 'chromium' && key) importedBrowserTypeBindings.add(key);
+          if (specifier.imported?.name === 'chromium' && key &&
+              !(assignedFunctionWrites.get(file + '::' + key) || []).length) importedBrowserTypeBindings.add(key);
         }
       }
       if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
@@ -4194,12 +4195,70 @@ function analyze(root = path.resolve(__dirname, '..')) {
               !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
             importedPlaywrightBaseBindings.add(key);
           }
-          if (property.key?.name === 'chromium' && key) importedBrowserTypeBindings.add(key);
+          if (property.key?.name === 'chromium' && key &&
+              !(assignedFunctionWrites.get(file + '::' + key) || []).length) importedBrowserTypeBindings.add(key);
         }
       }
     });
     const verifiedLocalPlaywrightTestBindings = new Set();
+    const localPlaywrightFixtureInfoByTest = new Map();
     for (const key of importedPlaywrightBaseBindings) importedBrowserTestBindings.add(key);
+    const fixtureFunctionValue = property => property?.type === 'Property' &&
+      property.kind === 'init' && !property.computed &&
+      ['ArrowFunctionExpression', 'FunctionExpression'].includes(property.value?.type)
+      ? property.value : null;
+    const verifyLocalFixtureYield = (fixtureFunction, fixtureName, fixtureOverrides, fixtureTypes) => {
+      if (!fixtureFunction || fixtureFunction.params?.[0]?.type !== 'ObjectPattern' ||
+          fixtureFunction.params?.[1]?.type !== 'Identifier') return null;
+      const useKey = bindings.get(fixtureFunction.params[1]);
+      if (!useKey) return null;
+      let dependencyKey = null;
+      if (fixtureName === 'page') {
+        const dependency = fixtureFunction.params[0].properties.find(property =>
+          property.type === 'Property' && !property.computed && property.key?.name === 'context' &&
+          property.value?.type === 'Identifier');
+        dependencyKey = dependency && bindings.get(dependency.value);
+        if (!dependencyKey) return null;
+        if (fixtureOverrides.has('context') && fixtureTypes.get('context') !== 'BrowserContext') return null;
+      }
+      const candidates = [];
+      let useCalls = 0;
+      visit(fixtureFunction.body, candidate => {
+        if (candidate.type === 'CallExpression' && candidate.callee?.type === 'Identifier' &&
+            bindings.get(candidate.callee) === useKey && candidate.arguments.length === 1 &&
+            candidate.arguments[0]?.type === 'Identifier') useCalls++;
+        if (candidate.type !== 'VariableDeclarator' || candidate.id?.type !== 'Identifier' ||
+            candidate.id.name !== fixtureName || candidate.init?.type !== 'AwaitExpression' ||
+            candidate.init.argument?.type !== 'CallExpression' ||
+            candidate.init.argument.callee?.type !== 'MemberExpression' ||
+            candidate.init.argument.callee.computed ||
+            parentByFile.get(file)?.get(candidate)?.kind !== 'const') return;
+        const call = candidate.init.argument;
+        if (fixtureName === 'context' && call.callee.property?.name === 'launchPersistentContext' &&
+            call.callee.object?.type === 'Identifier' &&
+            importedBrowserTypeBindings.has(bindings.get(call.callee.object))) {
+          candidates.push(bindings.get(candidate.id));
+        }
+        if (fixtureName === 'page' && call.callee.property?.name === 'newPage' &&
+            call.callee.object?.type === 'Identifier' &&
+            bindings.get(call.callee.object) === dependencyKey) {
+          candidates.push(bindings.get(candidate.id));
+        }
+      });
+      if (candidates.length !== 1 || !candidates[0] || useCalls !== 1 ||
+          (assignedFunctionWrites.get(file + '::' + candidates[0]) || []).length) return null;
+      let yieldsCandidate = false;
+      visit(fixtureFunction.body, candidate => {
+        if (candidate.type === 'AwaitExpression' && candidate.argument?.type === 'CallExpression' &&
+            candidate.argument.callee?.type === 'Identifier' &&
+            bindings.get(candidate.argument.callee) === useKey &&
+            candidate.argument.arguments.length === 1 &&
+            candidate.argument.arguments[0]?.type === 'Identifier' &&
+            bindings.get(candidate.argument.arguments[0]) === candidates[0]) yieldsCandidate = true;
+      });
+      if (!yieldsCandidate) return null;
+      return fixtureName === 'context' ? 'BrowserContext' : fixtureName === 'page' ? 'Page' : null;
+    };
     visit(ast, node => {
       if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
           node.init?.type !== 'CallExpression' || node.init.callee?.type !== 'MemberExpression' ||
@@ -4208,10 +4267,36 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !importedPlaywrightBaseBindings.has(bindings.get(node.init.callee.object)) ||
           parentByFile.get(file)?.get(node)?.kind !== 'const') return;
       const key = bindings.get(node.id);
-      if (key && !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
-        importedBrowserTestBindings.add(key);
-        verifiedLocalPlaywrightTestBindings.add(key);
-      }
+      if (!key || (assignedFunctionWrites.get(file + '::' + key) || []).length) return;
+      importedBrowserTestBindings.add(key);
+      verifiedLocalPlaywrightTestBindings.add(key);
+      const fixtureObject = node.init.arguments[0];
+      const overrides = new Set(), types = new Map();
+      let unknownOverride = false;
+      if (fixtureObject?.type === 'ObjectExpression') {
+        for (const property of fixtureObject.properties || []) {
+          if (property.type === 'SpreadElement' || property.computed) {
+            unknownOverride = true;
+            continue;
+          }
+          const name = property.key?.name ?? (property.key?.type === 'Literal' ? property.key.value : null);
+          if (typeof name !== 'string') { unknownOverride = true; continue; }
+          overrides.add(name);
+        }
+        const contextFunction = fixtureFunctionValue(fixtureObject.properties.find(property =>
+          (property.key?.name ?? property.key?.value) === 'context'));
+        if (contextFunction) {
+          const contextType = verifyLocalFixtureYield(contextFunction, 'context', overrides, types);
+          if (contextType) types.set('context', contextType);
+        }
+        const pageFunction = fixtureFunctionValue(fixtureObject.properties.find(property =>
+          (property.key?.name ?? property.key?.value) === 'page'));
+        if (pageFunction) {
+          const pageType = verifyLocalFixtureYield(pageFunction, 'page', overrides, types);
+          if (pageType) types.set('page', pageType);
+        }
+      } else if (fixtureObject) unknownOverride = true;
+      localPlaywrightFixtureInfoByTest.set(key, {overrides, types, unknownOverride});
     });
     visit(ast, node => {
       if (node.type === 'ImportDeclaration' && node.source?.value === './fixtures') {
@@ -4256,25 +4341,34 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const callback = node.arguments[1];
       if (!['ArrowFunctionExpression', 'FunctionExpression'].includes(callback?.type) ||
           callback.params?.[0]?.type !== 'ObjectPattern') return;
+      const testKey = bindings.get(node.callee);
+      const localFixtureInfo = localPlaywrightFixtureInfoByTest.get(testKey);
       for (const property of callback.params[0].properties || []) {
         if (property.type !== 'Property' || property.computed ||
             property.value?.type !== 'Identifier') continue;
         const key = bindings.get(property.value);
         if (property.key?.name === 'extensionWorker') {
-          if (key) browserFixtureWorkerBindings.add(key);
-        } else if ((hasVerifiedPlaywrightBaseTest ||
-            verifiedLocalPlaywrightTestBindings.has(bindings.get(node.callee))) &&
-            property.key?.name === 'page') {
-          addPlaywrightReceiverType(key, 'Page');
-        } else if ((hasVerifiedPlaywrightBaseTest ||
-            verifiedLocalPlaywrightTestBindings.has(bindings.get(node.callee))) &&
-            property.key?.name === 'context') {
-          addPlaywrightReceiverType(key, 'BrowserContext');
-        } else if ((hasVerifiedPlaywrightBaseTest ||
-            verifiedLocalPlaywrightTestBindings.has(bindings.get(node.callee))) &&
-            property.key?.name === 'browser') {
-          addPlaywrightReceiverType(key, 'Browser');
+          if (key && !verifiedLocalPlaywrightTestBindings.has(testKey) &&
+              hasVerifiedExtensionWorkerFixture) browserFixtureWorkerBindings.add(key);
+          continue;
         }
+        const fixtureName = property.key?.name;
+        if (!['page', 'context', 'browser'].includes(fixtureName)) continue;
+        let fixtureType = null;
+        if (verifiedLocalPlaywrightTestBindings.has(testKey)) {
+          if (!localFixtureInfo?.unknownOverride) {
+            if (localFixtureInfo?.overrides.has(fixtureName)) {
+              fixtureType = localFixtureInfo.types.get(fixtureName) || null;
+            } else {
+              fixtureType = fixtureName === 'page' ? 'Page'
+                : fixtureName === 'context' ? 'BrowserContext' : 'Browser';
+            }
+          }
+        } else if (hasVerifiedPlaywrightBaseTest || importedPlaywrightBaseBindings.has(testKey)) {
+          fixtureType = fixtureName === 'page' ? 'Page'
+            : fixtureName === 'context' ? 'BrowserContext' : 'Browser';
+        }
+        if (fixtureType) addPlaywrightReceiverType(key, fixtureType);
       }
     });
     const playwrightTypeOfExpression = (expression, depth = 0) => {
