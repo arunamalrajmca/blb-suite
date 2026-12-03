@@ -4076,15 +4076,52 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return Boolean(arity && !mutatedBrowserPromiseApis.has(path) && !hasCallbackArgument &&
         expression.arguments.length >= arity.min && expression.arguments.length <= arity.max);
     };
-    const mutatedChromePromiseApis = new Set();
+    // A function supplied as chrome.scripting.executeScript({func}) runs
+    // in the target tab's isolated world, not in the extension service worker
+    // that called executeScript. Keep API mutation invalidation realm-scoped.
+    const injectedScriptFunctionForNode = candidate => {
+      const parents = parentByFile.get(file);
+      let current = candidate;
+      while (current) {
+        if (['ArrowFunctionExpression', 'FunctionExpression'].includes(current.type)) {
+          const property = parents?.get(current);
+          const keyName = property?.key?.name ?? property?.key?.value;
+          const object = property && parents?.get(property);
+          const call = object && parents?.get(object);
+          if (property?.type === 'Property' && property.value === current &&
+              !property.computed && keyName === 'func' &&
+              call?.type === 'CallExpression' && call.arguments.includes(object) &&
+              staticMemberPath(call.callee, constants, bindings) === 'chrome.scripting.executeScript') {
+            return current;
+          }
+        }
+        current = parents?.get(current);
+      }
+      return null;
+    };
+    const mutatedChromePromiseApiWrites = new Map();
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
         node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
-      if (target?.type === 'MemberExpression') {
-        const path = memberPath(target);
-        if (chromePromiseApiArity.has(path)) mutatedChromePromiseApis.add(path);
-      }
+      if (target?.type !== 'MemberExpression') return;
+      const apiPath = memberPath(target);
+      if (!chromePromiseApiArity.has(apiPath)) return;
+      if (!mutatedChromePromiseApiWrites.has(apiPath)) mutatedChromePromiseApiWrites.set(apiPath, []);
+      mutatedChromePromiseApiWrites.get(apiPath).push({
+        node,
+        scope: injectedScriptFunctionForNode(node)
+      });
     });
+    const chromePromiseApiMutatedAt = (apiPath, expression) => {
+      const scope = injectedScriptFunctionForNode(expression);
+      return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
+        write.scope === null || write.scope === scope);
+    };
+    const chromePromiseApiMutatedBefore = (apiPath, node) => {
+      const scope = injectedScriptFunctionForNode(node);
+      return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
+        (write.scope === null || write.scope === scope) && write.node.start < node.start);
+    };
     // A bound Chrome API method retains the native API function and receiver.
     // Accept only an immutable, non-escaping const alias with the exact original
     // receiver, an unshadowed Chrome root, an unmodified API path, and an
@@ -4131,7 +4168,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (boundMethod?.type !== 'MemberExpression' || boundMethod.computed) return;
         const apiPath = memberPath(boundMethod);
         const arity = chromePromiseApiArity.get(apiPath);
-        if (!arity || mutatedChromePromiseApis.has(apiPath) ||
+        if (!arity || chromePromiseApiMutatedBefore(apiPath, node) ||
             memberPath(node.init.arguments[0]) !== memberPath(boundMethod.object)) return;
         let root = boundMethod;
         while (root?.type === 'MemberExpression') root = root.object;
@@ -5159,7 +5196,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (root?.type !== 'Identifier' || root.name !== 'chrome' || bindings.get(root)) return false;
         path = memberPath(expression.callee);
         arity = chromePromiseApiArity.get(path);
-        if (mutatedChromePromiseApis.has(path)) return false;
+        if (chromePromiseApiMutatedAt(path, expression)) return false;
       } else if (expression.callee?.type === 'Identifier') {
         const bound = boundChromePromiseApiBindings.get(bindings.get(expression.callee));
         if (!bound) return false;

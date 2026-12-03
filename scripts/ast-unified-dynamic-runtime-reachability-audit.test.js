@@ -10117,3 +10117,70 @@ test('does not infer optional Page cleanup after unknown replacement or referenc
     assert.equal(candidate.parseErrors.length, 0, JSON.stringify(candidate.parseErrors));
   }
 });
+
+
+test('scopes Chrome Promise API mutation to the exact executeScript function realm', () => {
+  const positive = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/chrome-api-realm-provenance.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/chrome-api-realm-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("isolated executeScript API replacement", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    function onWorkerRead() {}',
+      '    chrome.storage.local.get({pageSelectionButtonSites:{}}).then(onWorkerRead);',
+      '    chrome.scripting.executeScript({',
+      '      target:{tabId:1},',
+      '      func:() => { chrome.storage.local.get = function() { return {then(callback) { callback({}); }}; }; }',
+      '    });',
+      '  });',
+      '  await extensionWorker.evaluate(() => chrome.scripting.executeScript({',
+      '    target:{tabId:1},',
+      '    func:() => {',
+      '      function onBoundRead() {}',
+      '      const originalGet = chrome.storage.local.get.bind(chrome.storage.local);',
+      '      chrome.storage.local.get = function() { return {then(callback) { callback({}); }}; };',
+      '      originalGet({pageSelectionButtonSites:{}}).then(onBoundRead);',
+      '    }',
+      '  }));',
+      '});'
+    ].join('\n')
+  });
+  const positiveSites = positive.dynamicSites.filter(item =>
+    item.file === 'tests/browser/chrome-api-realm-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.then' &&
+    ['onWorkerRead', 'onBoundRead'].includes(item.callback));
+  assert.equal(positiveSites.length, 2, JSON.stringify({positiveSites,uncertainty:positive.uncertainty}));
+  assert.ok(positiveSites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(positiveSites));
+
+  const negative = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/chrome-api-realm-provenance.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/chrome-api-realm-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("same-realm API replacement", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    function onWorkerRead() {}',
+      '    chrome.storage.local.get = function() { return {then(callback) { callback({}); }}; };',
+      '    chrome.storage.local.get({pageSelectionButtonSites:{}}).then(onWorkerRead);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  assert.ok(negative.uncertainty.some(item =>
+    item.file === 'tests/browser/chrome-api-realm-provenance.spec.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({dynamicSites:negative.dynamicSites,uncertainty:negative.uncertainty}));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+  assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+});
