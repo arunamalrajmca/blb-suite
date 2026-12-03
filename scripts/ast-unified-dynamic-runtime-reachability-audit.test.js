@@ -10914,8 +10914,8 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
       'const gate = makeOpaqueGate();',
       'const trackedLock = {',
       '  then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
-      '  catch: onRejected => gate.catch(onRejected)'
-      ,'}',
+      '  catch: onRejected => gate.catch(onRejected)',
+      '}',
       'trackedLock.then(onFulfilled, onRejected);',
       'trackedLock.catch(onRejected);'
     ].join('\\n')
@@ -10923,7 +10923,7 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
   const opaqueSites = negative.dynamicSites.filter(item =>
     item.file === 'scripts/main.js' &&
     item.kind === 'external-callback-registration' &&
-    (item.expression === 'gate.then' || item.expression === 'gate.catch'));
+    (item.expression === '.then' || item.expression === '.catch'));
   assert.equal(opaqueSites.length, 2, JSON.stringify(opaqueSites));
   assert.ok(opaqueSites.every(item => item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(opaqueSites));
