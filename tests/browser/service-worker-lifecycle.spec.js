@@ -3365,10 +3365,10 @@ test('BLB destination activation is retried after an overlapping same-origin act
     const originalRetry = ensureContentScriptInTabWithRetry;
     const state = {release, originalRetry, retryCalls:0, lockObserved:false};
     const trackedLock = {
-      then: (...args) => gate.then(...args),
-      catch: (...args) => {
+      then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),
+      catch: onRejected => {
         state.lockObserved = true;
-        return gate.catch(...args);
+        return gate.catch(onRejected);
       }
     };
     globalThis.__blbOverlappingActivation = state;
