@@ -2040,8 +2040,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (assignment.type !== 'AssignmentExpression' || assignment.operator !== '=' ||
             assignment.left?.type !== 'MemberExpression' || assignment.left.computed ||
             assignment.left.object?.type !== 'Identifier' ||
-            moduleBindings.get(assignment.left.object) !== moduleBindings.get(globalParameter) ||
-            assignment.right?.type !== 'ObjectExpression') return;
+            moduleBindings.get(assignment.left.object) !== moduleBindings.get(globalParameter)) return;
+        // Accept a literal module object or the exact Object.freeze({ initialize })
+        // wrapper used by immutable feature modules. A shadowed Object is opaque.
+        let initializerObject = assignment.right;
+        if (initializerObject?.type === 'CallExpression' &&
+            initializerObject.callee?.type === 'MemberExpression' &&
+            !initializerObject.callee.computed &&
+            initializerObject.callee.object?.type === 'Identifier' &&
+            initializerObject.callee.object.name === 'Object' &&
+            !moduleBindings.get(initializerObject.callee.object) &&
+            initializerObject.callee.property?.name === 'freeze' &&
+            initializerObject.arguments.length === 1 &&
+            initializerObject.arguments[0]?.type === 'ObjectExpression') {
+          initializerObject = initializerObject.arguments[0];
+        }
+        if (initializerObject?.type !== 'ObjectExpression') return;
         // The assignment must be a direct expression statement in the IIFE
         // body. A nested function, branch, loop, or try block is not guaranteed
         // to execute and therefore cannot establish cross-script publication.
@@ -2049,7 +2063,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (assignmentStatement?.type !== 'ExpressionStatement' ||
             moduleParents?.get(assignmentStatement) !== call.callee.body) return;
         const moduleName = assignment.left.property?.name;
-        const initialize = assignment.right.properties.filter(property =>
+        const initialize = initializerObject.properties.filter(property =>
           property.type === 'Property' && !property.computed && property.key?.name === 'initialize');
         if (!moduleName || initialize.length !== 1 || initialize[0].value?.type !== 'Identifier') return;
         const ownerKey = moduleBindings.get(initialize[0].value);

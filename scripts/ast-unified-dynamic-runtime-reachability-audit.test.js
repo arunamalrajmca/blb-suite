@@ -8356,6 +8356,78 @@ test('traces cross-script initializer identity through immutable module-object a
 });
 
 
+test('traces suite-settings initializer identity through the three manifest-ordered feature modules', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'blb-auto-hyperlinker.js',
+      'blb-verse-link-navigation.js',
+      'blb-passive-new-tab-targets.js',
+      'content.js'
+    ] }] }),
+    'extension/blb-auto-hyperlinker.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onAutoReady); }',
+      '  global.BLBAutoHyperlinkerModule = Object.freeze({ initialize });',
+      '})(globalThis);',
+      'function onAutoReady() {}'
+    ].join('\\n'),
+    'extension/blb-verse-link-navigation.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onVerseReady); }',
+      '  global.BLBVerseLinkNavigationModule = { initialize };',
+      '})(globalThis);',
+      'function onVerseReady() {}'
+    ].join('\\n'),
+    'extension/blb-passive-new-tab-targets.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onPassiveReady); }',
+      '  global.BLBPassiveNewTabTargetsModule = Object.freeze({ initialize });',
+      '})(globalThis);',
+      'function onPassiveReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      'const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true}).then(value => value);',
+      'globalThis.BLBAutoHyperlinkerModule.initialize({ suiteSettingsReadyPromise });',
+      'globalThis.BLBVerseLinkNavigationModule.initialize({ suiteSettingsReadyPromise });',
+      'globalThis.BLBPassiveNewTabTargetsModule.initialize({ suiteSettingsReadyPromise });'
+    ].join('\\n')
+  });
+  for (const [file, callback] of [
+    ['extension/blb-auto-hyperlinker.js', 'onAutoReady'],
+    ['extension/blb-verse-link-navigation.js', 'onVerseReady'],
+    ['extension/blb-passive-new-tab-targets.js', 'onPassiveReady']
+  ]) {
+    const site = result.dynamicSites.find(item => item.file === file && item.callback === callback);
+    assert.ok(site?.certainty.startsWith('resolved-'), JSON.stringify({ file, callback, sites: result.dynamicSites, uncertainty: result.uncertainty }));
+  }
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not treat a locally shadowed Object.freeze as a cross-script initializer publication', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['initializer.js', 'content.js'] }] }),
+    'extension/initializer.js': [
+      'const Object = { freeze(value) { return value; } };',
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '  global.FeatureModule = Object.freeze({ initialize });',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      'const ready = Promise.resolve();',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
+    site.certainty.startsWith('resolved-'), false), JSON.stringify(result.dynamicSites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('does not attribute initializer Promise identity when an aliased module adds a second opaque caller', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
