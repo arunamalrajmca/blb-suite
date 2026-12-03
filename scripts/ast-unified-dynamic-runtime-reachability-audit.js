@@ -1622,9 +1622,68 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     }
   } catch {}
+  const nativeMapConstructorAliasesByFile = new Map();
   const hasMutatedNativeMapIntrinsics = (file, ast) => {
     const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
     const parents = parentByFile.get(file);
+    // Resolve immutable local aliases of the intrinsic Map constructor. The
+    // alias is usable for `new Alias()` only while it remains local; passing it
+    // elsewhere or reaching a mutating prototype method invalidates inference.
+    const mapConstructorAliases = new Set();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'Identifier') return;
+      const declaration = parents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+      const targetKey = bindings.get(node.id);
+      if (targetKey && node.init.name === 'Map' && !bindings.get(node.init)) {
+        mapConstructorAliases.add(targetKey);
+      }
+    });
+    let mapAliasesChanged = true;
+    while (mapAliasesChanged) {
+      mapAliasesChanged = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'Identifier') return;
+        const declaration = parents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = bindings.get(node.id), sourceKey = bindings.get(node.init);
+        if (targetKey && mapConstructorAliases.has(sourceKey) && !mapConstructorAliases.has(targetKey)) {
+          mapConstructorAliases.add(targetKey);
+          mapAliasesChanged = true;
+        }
+      });
+    }
+    const mapConstructorPrototypeAliases = new Set();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'MemberExpression' || node.init.object?.type !== 'Identifier') return;
+      const declaration = parents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
+          !mapConstructorAliases.has(bindings.get(node.init.object))) return;
+      const property = node.init.computed
+        ? staticValue(node.init.property, constants, 0, bindings) : node.init.property?.name;
+      const targetKey = bindings.get(node.id);
+      if (property === 'prototype' && targetKey) mapConstructorPrototypeAliases.add(targetKey);
+    });
+    let prototypeAliasesChanged = true;
+    while (prototypeAliasesChanged) {
+      prototypeAliasesChanged = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'Identifier') return;
+        const declaration = parents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = bindings.get(node.id), sourceKey = bindings.get(node.init);
+        if (targetKey && mapConstructorPrototypeAliases.has(sourceKey) &&
+            !mapConstructorPrototypeAliases.has(targetKey)) {
+          mapConstructorPrototypeAliases.add(targetKey);
+          prototypeAliasesChanged = true;
+        }
+      });
+    }
+    nativeMapConstructorAliasesByFile.set(file, mapConstructorAliases);
     const globalRoots = new Set(['globalThis', 'window', 'self']);
     const reflectiveWriters = new Set([
       'Object.defineProperty', 'Object.defineProperties', 'Object.assign',
@@ -1636,7 +1695,157 @@ function analyze(root = path.resolve(__dirname, '..')) {
       value?.startsWith('Map.prototype.') ||
       ['globalThis', 'window', 'self'].some(root =>
         value === root + '.Map.prototype' || value?.startsWith(root + '.Map.prototype.'));
-    let mutated = false;
+    // Immutable aliases of Map.prototype still expose mutating native
+    // methods. Resolve only const identifier aliases within this file; if a
+    // prototype or one of its methods escapes through such an alias, disable
+    // Promise-Map inference for this file rather than guessing at callsites.
+    const mapPrototypeAliases = new Set();
+    const mapPrototypeMethodAliases = new Set();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
+      const declaration = parents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+      const targetKey = bindings.get(node.id);
+      if (!targetKey) return;
+      const initPath = staticMemberPath(node.init, constants, bindings);
+      if (initPath === 'Map.prototype') mapPrototypeAliases.add(targetKey);
+      if (/^Map\\.prototype\\.(?:set|delete|clear)$/.test(initPath || '')) mapPrototypeMethodAliases.add(targetKey);
+    });
+    let aliasesChanged = true;
+    while (aliasesChanged) {
+      aliasesChanged = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
+        const declaration = parents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = bindings.get(node.id);
+        if (!targetKey) return;
+        if (node.init?.type === 'Identifier') {
+          const sourceKey = bindings.get(node.init);
+          if (mapPrototypeAliases.has(sourceKey) && !mapPrototypeAliases.has(targetKey)) {
+            mapPrototypeAliases.add(targetKey);
+            aliasesChanged = true;
+          }
+          if (mapPrototypeMethodAliases.has(sourceKey) && !mapPrototypeMethodAliases.has(targetKey)) {
+            mapPrototypeMethodAliases.add(targetKey);
+            aliasesChanged = true;
+          }
+        }
+        if (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
+            (mapPrototypeAliases.has(bindings.get(node.init.object)) ||
+              mapConstructorPrototypeAliases.has(bindings.get(node.init.object))) &&
+            ['set', 'delete', 'clear'].includes(node.init.computed
+              ? staticValue(node.init.property, constants, 0, bindings)
+              : node.init.property?.name) && !mapPrototypeMethodAliases.has(targetKey)) {
+          mapPrototypeMethodAliases.add(targetKey);
+          aliasesChanged = true;
+        }
+      });
+    }
+    const reflectApplyAliases = new Set();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
+      const declaration = parents?.get(node);
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+      if (staticMemberPath(node.init, constants, bindings) === 'Reflect.apply') {
+        const key = bindings.get(node.id);
+        if (key) reflectApplyAliases.add(key);
+      }
+    });
+    let reflectAliasesChanged = true;
+    while (reflectAliasesChanged) {
+      reflectAliasesChanged = false;
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'Identifier') return;
+        const declaration = parents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = bindings.get(node.id), sourceKey = bindings.get(node.init);
+        if (targetKey && reflectApplyAliases.has(sourceKey) && !reflectApplyAliases.has(targetKey)) {
+          reflectApplyAliases.add(targetKey);
+          reflectAliasesChanged = true;
+        }
+      });
+    }
+    let mutated = mapPrototypeMethodAliases.size > 0;
+    visit(ast, node => {
+      if (node.type !== 'Identifier' || !mapConstructorAliases.has(bindings.get(node))) return;
+      const parent = parents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && mapConstructorAliases.has(bindings.get(parent.id)) &&
+          parents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'NewExpression' && parent.callee === node) return;
+      if (parent?.type === 'MemberExpression' && parent.object === node &&
+          (parent.computed ? staticValue(parent.property, constants, 0, bindings) : parent.property?.name) === 'prototype') return;
+      mutated = true;
+    });
+    visit(ast, node => {
+      if (node.type !== 'MemberExpression' || node.object?.type !== 'Identifier' ||
+          !mapConstructorAliases.has(bindings.get(node.object))) return;
+      const property = node.computed
+        ? staticValue(node.property, constants, 0, bindings) : node.property?.name;
+      if (property !== 'prototype') return;
+      const parent = parents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && mapConstructorPrototypeAliases.has(bindings.get(parent.id)) &&
+          parents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'MemberExpression' && parent.object === node) {
+        const method = parent.computed
+          ? staticValue(parent.property, constants, 0, bindings) : parent.property?.name;
+        if (['get', 'has', 'entries', 'keys', 'values', 'forEach'].includes(method) &&
+            !(parents?.get(parent)?.type === 'AssignmentExpression' && parents.get(parent).left === parent)) return;
+      }
+      mutated = true;
+    });
+    visit(ast, node => {
+      if (node.type !== 'Identifier' || !mapConstructorPrototypeAliases.has(bindings.get(node))) return;
+      const parent = parents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && mapConstructorPrototypeAliases.has(bindings.get(parent.id)) &&
+          parents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'MemberExpression' && parent.object === node) {
+        const property = parent.computed
+          ? staticValue(parent.property, constants, 0, bindings) : parent.property?.name;
+        if (['get', 'has', 'entries', 'keys', 'values', 'forEach'].includes(property)) return;
+      }
+      mutated = true;
+    });
+    visit(ast, node => {
+      if (node.type !== 'MemberExpression' || node.object?.type !== 'MemberExpression' ||
+          node.object.object?.type !== 'Identifier' ||
+          !mapConstructorAliases.has(bindings.get(node.object.object))) return;
+      const prototype = node.object;
+      const prototypeProperty = prototype.computed
+        ? staticValue(prototype.property, constants, 0, bindings) : prototype.property?.name;
+      if (prototypeProperty !== 'prototype') return;
+      const method = node.computed
+        ? staticValue(node.property, constants, 0, bindings) : node.property?.name;
+      const parent = parents?.get(node);
+      const safeRead = ['get', 'has', 'entries', 'keys', 'values', 'forEach'].includes(method);
+      if (!safeRead || parent?.type === 'AssignmentExpression' && parent.left === node ||
+          parent?.type === 'UpdateExpression' || parent?.type === 'UnaryExpression' && parent.operator === 'delete') mutated = true;
+    });
+    visit(ast, node => {
+      if (node.type !== 'Identifier' || !mapPrototypeAliases.has(bindings.get(node))) return;
+      const parent = parents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.id === node &&
+          parents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && mapPrototypeAliases.has(bindings.get(parent.id)) &&
+          parents?.get(parent)?.kind === 'const') return;
+      if (parent?.type === 'MemberExpression' && parent.object === node) {
+        const property = parent.computed
+          ? staticValue(parent.property, constants, 0, bindings)
+          : parent.property?.name;
+        if (['set', 'delete', 'clear'].includes(property)) mutated = true;
+        else if (['get', 'has', 'entries', 'keys', 'values', 'forEach'].includes(property)) return;
+        else mutated = true;
+        return;
+      }
+      mutated = true;
+    });
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
         node.type === 'UpdateExpression' ? node.argument :
@@ -1651,7 +1860,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'CallExpression') {
         const calleePath = staticMemberPath(node.callee, constants, bindings);
         const first = node.arguments[0], firstPath = staticMemberPath(first, constants, bindings);
-        if (reflectiveWriters.has(calleePath) && isMapPrototypePath(firstPath)) mutated = true;
+        const directNativeMapPrototype = first?.type === 'MemberExpression' &&
+          !first.computed && first.object?.type === 'Identifier' &&
+          first.object.name === 'Map' && !bindings.get(first.object) &&
+          first.property?.name === 'prototype';
+        const reflectiveMapMethodWrite = reflectiveWriters.has(calleePath) &&
+          (isMapPrototypePath(firstPath) || directNativeMapPrototype) &&
+          (calleePath === 'Object.defineProperty' || calleePath === 'Reflect.set'
+            ? typeof node.arguments[1]?.value === 'string' &&
+              ['set', 'get', 'has', 'delete', 'clear', 'entries', 'keys', 'values', 'forEach'].includes(node.arguments[1].value)
+            : true);
+        if (reflectiveMapMethodWrite) mutated = true;
         if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
             isGlobalRoot(first) && node.arguments[1]?.type === 'Literal' &&
             node.arguments[1].value === 'Map') mutated = true;
@@ -1663,7 +1882,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'Identifier' && node.name === 'Map' && !bindings.get(node)) {
         const parent = parents?.get(node);
         if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
-            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node &&
+              !(parent.id?.type === 'Identifier' && mapConstructorAliases.has(bindings.get(parent.id)))) ||
             parent?.type === 'ReturnStatement' ||
             (parent?.type === 'Property' && parent.value === node)) mutated = true;
       }
@@ -1671,9 +1891,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
           staticMemberPath(node, constants, bindings) === 'Map.prototype') {
         const parent = parents?.get(node);
         if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
-            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
             parent?.type === 'ReturnStatement' ||
-            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+            (parent?.type === 'Property' && parent.value === node) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node &&
+              !mapPrototypeAliases.has(bindings.get(parent.id)))) mutated = true;
       }
     });
     return mutated;
@@ -1686,6 +1907,90 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
   const contentScriptMapIntrinsicsMutated = [...contentScriptFilesForMapIntrinsics]
     .some(file => mutatedNativeMapIntrinsicFiles.has(file));
+  // Promise identity is not sufficient when the native constructor or its
+  // chaining methods can be replaced. Keep this separate from Map intrinsic
+  // mutation because either boundary can independently invalidate a queue.
+  const hasMutatedNativePromiseIntrinsics = (file, ast) => {
+    const bindings = bindingByFile.get(file), constants = constantsByFile.get(file);
+    const parents = parentByFile.get(file);
+    const globalRoots = new Set(['globalThis', 'window', 'self']);
+    const reflectiveWriters = new Set([
+      'Object.defineProperty', 'Object.defineProperties', 'Object.assign',
+      'Object.setPrototypeOf', 'Reflect.set', 'Reflect.defineProperty'
+    ]);
+    const isGlobalPromise = expression =>
+      expression?.type === 'Identifier' && expression.name === 'Promise' && !bindings.get(expression);
+    const isGlobalPromiseObjectPath = value => value === 'Promise' ||
+      [...globalRoots].some(root => value === root + '.Promise');
+    const isPromisePrototypePath = value => value === 'Promise.prototype' ||
+      value?.startsWith('Promise.prototype.') ||
+      [...globalRoots].some(root => value === root + '.Promise.prototype' ||
+        value?.startsWith(root + '.Promise.prototype.'));
+    const promiseStaticMethods = new Set(['resolve', 'reject', 'all', 'allSettled', 'race', 'any']);
+    const isPromiseStaticMethodPath = value =>
+      [...promiseStaticMethods].some(method => value === 'Promise.' + method ||
+        value?.startsWith('Promise.' + method + '.') ||
+        [...globalRoots].some(root => value === root + '.Promise.' + method ||
+          value?.startsWith(root + '.Promise.' + method + '.')));
+    let mutated = false;
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UpdateExpression' ? node.argument :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target) {
+        if (isGlobalPromise(target)) mutated = true;
+        const targetPath = staticMemberPath(target, constants, bindings);
+        if (isPromisePrototypePath(targetPath) ||
+            isPromiseStaticMethodPath(targetPath) ||
+            isGlobalPromiseObjectPath(targetPath)) mutated = true;
+      }
+      if (node.type === 'CallExpression') {
+        const calleePath = staticMemberPath(node.callee, constants, bindings);
+        const first = node.arguments[0], firstPath = staticMemberPath(first, constants, bindings);
+        // Reflection against the Promise constructor itself can replace static
+        // factories (resolve/reject/all/etc.), while prototype writes can
+        // replace chaining methods. Treat either target as an intrinsic
+        // mutation; do not rely on the reflective property name being literal.
+        if (reflectiveWriters.has(calleePath) &&
+            (isPromisePrototypePath(firstPath) || isGlobalPromiseObjectPath(firstPath))) mutated = true;
+        if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
+            globalRoots.has(first?.name) && first?.type === 'Identifier' && !bindings.get(first) &&
+            node.arguments[1]?.type === 'Literal' && node.arguments[1].value === 'Promise') mutated = true;
+        if (['Object.assign', 'Object.defineProperties'].includes(calleePath) &&
+            first?.type === 'Identifier' && globalRoots.has(first.name) && !bindings.get(first) &&
+            node.arguments[1]?.type === 'ObjectExpression' &&
+            node.arguments[1].properties.some(property =>
+              property.type === 'Property' && (property.key?.name ?? property.key?.value) === 'Promise')) mutated = true;
+      }
+      if (isGlobalPromise(node)) {
+        const parent = parents?.get(node);
+        if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            parent?.type === 'ReturnStatement' ||
+            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+      }
+      if (node.type === 'MemberExpression' && isPromisePrototypePath(
+        staticMemberPath(node, constants, bindings))) {
+        const parent = parents?.get(node);
+        if ((parent?.type === 'CallExpression' && parent.arguments.includes(node)) ||
+            (parent?.type === 'VariableDeclarator' && parent.init === node) ||
+            parent?.type === 'ReturnStatement' ||
+            (parent?.type === 'Property' && parent.value === node)) mutated = true;
+      }
+    });
+    return mutated;
+  };
+  const mutatedNativePromiseIntrinsicFiles = new Set();
+  for (const [candidateFile, candidateAst] of asts) {
+    if (hasMutatedNativePromiseIntrinsics(candidateFile, candidateAst)) {
+      mutatedNativePromiseIntrinsicFiles.add(candidateFile);
+    }
+  }
+  const contentScriptPromiseIntrinsicsMutated = [...contentScriptFilesForMapIntrinsics]
+    .some(file => mutatedNativePromiseIntrinsicFiles.has(file));
+  const nativePromiseIntrinsicsSafeForFile = file =>
+    !mutatedNativePromiseIntrinsicFiles.has(file) &&
+    (!contentScriptFilesForMapIntrinsics.has(file) || !contentScriptPromiseIntrinsicsMutated);
   // The binding index can omit references to top-level classic-script
   // function declarations in some script-global cases. Recover only immutable
   // aliases declared in the same Program scope as exactly one top-level
@@ -1722,6 +2027,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !['FunctionExpression', 'ArrowFunctionExpression'].includes(call.callee?.type) ||
           call.arguments.length !== 1 || call.arguments[0]?.type !== 'Identifier' ||
           call.arguments[0].name !== 'globalThis' || moduleBindings.get(call.arguments[0])) return;
+      const moduleParents = parentByFile.get(moduleFile);
+      // Only a top-level, immediately executed IIFE can publish an initializer
+      // during classic-script evaluation. Do not treat a nested/deferred IIFE
+      // or conditional call as a publication that necessarily happened.
+      const callStatement = moduleParents?.get(call);
+      if (callStatement?.type !== 'ExpressionStatement' ||
+          moduleParents?.get(callStatement)?.type !== 'Program') return;
       const globalParameter = call.callee.params?.[0];
       if (globalParameter?.type !== 'Identifier') return;
       visit(call.callee.body, assignment => {
@@ -1730,6 +2042,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             assignment.left.object?.type !== 'Identifier' ||
             moduleBindings.get(assignment.left.object) !== moduleBindings.get(globalParameter) ||
             assignment.right?.type !== 'ObjectExpression') return;
+        // The assignment must be a direct expression statement in the IIFE
+        // body. A nested function, branch, loop, or try block is not guaranteed
+        // to execute and therefore cannot establish cross-script publication.
+        const assignmentStatement = moduleParents?.get(assignment);
+        if (assignmentStatement?.type !== 'ExpressionStatement' ||
+            moduleParents?.get(assignmentStatement) !== call.callee.body) return;
         const moduleName = assignment.left.property?.name;
         const initialize = assignment.right.properties.filter(property =>
           property.type === 'Property' && !property.computed && property.key?.name === 'initialize');
@@ -1743,7 +2061,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
   }
   const stableNativePromiseSource = (sourceFile, identifier, seen = new Set()) => {
-    if (identifier?.type !== 'Identifier') return false;
+    if (!nativePromiseIntrinsicsSafeForFile(sourceFile) || identifier?.type !== 'Identifier') return false;
     const sourceBindings = bindingByFile.get(sourceFile);
     const sourceKey = sourceBindings?.get(identifier);
     if (!sourceKey || seen.has(sourceKey)) return false;
@@ -1777,6 +2095,40 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const owner = owners[0], functionName = owner.candidate.node.id?.name || '';
       if ((assignedFunctionWrites.get(sourceFile + '::' + owner.key) || []).length ||
           (functionName && assignedFunctionWriteNames.has(sourceFile + '::' + functionName))) return false;
+      // A single syntactic callsite is not a closed caller set when the
+      // parameter-owning function escapes. Require every function/alias use
+      // to be either its declaration, an immutable local alias, or a direct
+      // call. Returning/passing/storing the helper leaves external callers
+      // possible and must not transfer Promise identity to its parameters.
+      const resolveFunctionAliasForEscape = key => {
+        const seen = new Set();
+        while (key && functionAliasesByFile.get(sourceFile)?.has(key) && !seen.has(key)) {
+          seen.add(key);
+          if ((assignedFunctionWrites.get(sourceFile + '::' + key) || []).length) return null;
+          key = functionAliasesByFile.get(sourceFile).get(key);
+        }
+        return seen.has(key) ? null : key;
+      };
+      const localFunctionFamily = new Set([owner.key]);
+      for (const aliasKey of functionAliasesByFile.get(sourceFile)?.keys() || []) {
+        if (resolveFunctionAliasForEscape(aliasKey) === owner.key) localFunctionFamily.add(aliasKey);
+      }
+      let functionEscapes = false;
+      visit(sourceAst, use => {
+        if (use.type !== 'Identifier' || !localFunctionFamily.has(sourceBindings.get(use))) return;
+        const parent = sourceParents?.get(use);
+        const key = sourceBindings.get(use);
+        if (key === owner.key && owner.candidate.node?.id === use) return;
+        if (parent?.type === 'VariableDeclarator' && parent.id === use &&
+            localFunctionFamily.has(key) && sourceParents?.get(parent)?.kind === 'const') return;
+        if (parent?.type === 'VariableDeclarator' && parent.init === use &&
+            parent.id?.type === 'Identifier' &&
+            resolveFunctionAliasForEscape(sourceBindings.get(parent.id)) === owner.key &&
+            sourceParents?.get(parent)?.kind === 'const') return;
+        if (parent?.type === 'CallExpression' && parent.callee === use) return;
+        functionEscapes = true;
+      });
+      if (functionEscapes) return false;
       const calls = [];
       const resolveFunctionAlias = key => {
         const seen = new Set();
@@ -1832,7 +2184,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
   };
   const initializerCallSites = new Map();
   const initializerUnknownCallers = new Set();
-  let unknownGlobalInitializerAccess = false;
+  const unknownGlobalInitializerAccessFiles = new Set();
+  const unknownGlobalInitializerAccessSites = [];
+  const recordUnknownGlobalInitializerAccess = (file, node, reason) => {
+    unknownGlobalInitializerAccessFiles.add(rel(root, file));
+    unknownGlobalInitializerAccessSites.push({ file: rel(root, file), line: node?.loc?.start?.line || null, column: node?.loc?.start?.column ?? null, reason });
+  };
   const initializerGlobalRoots = new Set(['globalThis', 'window', 'self']);
   for (const [callerFile, callerAst] of asts) {
     if (!contentScriptOrder.has(callerFile)) continue;
@@ -1866,7 +2223,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const targetKey = callerBindings.get(node.id);
           const sourceRoot = resolveGlobalRoot(node.init);
           if (sourceRoot && targetKey) {
-            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccess = true;
+            if (reassignedRootAliases.has(targetKey)) recordUnknownGlobalInitializerAccess(callerFile, node, 'reassigned-global-root-alias');
             else if (!globalRootAliases.has(targetKey)) {
               globalRootAliases.set(targetKey, sourceRoot);
               changed = true;
@@ -1880,7 +2237,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             if (parameter?.type !== 'Identifier' || argument?.type !== 'Identifier') continue;
             const targetKey = callerBindings.get(parameter), sourceRoot = resolveGlobalRoot(argument);
             if (!targetKey || !sourceRoot) continue;
-            if (reassignedRootAliases.has(targetKey)) unknownGlobalInitializerAccess = true;
+            if (reassignedRootAliases.has(targetKey)) recordUnknownGlobalInitializerAccess(callerFile, node, 'global-object-escape-or-indirect-access');
             else if (!globalRootAliases.has(targetKey)) {
               globalRootAliases.set(targetKey, sourceRoot);
               changed = true;
@@ -1908,7 +2265,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
           (parent.params || []).includes(node)) return;
       if (parent?.type === 'CallExpression' && parent.arguments.includes(node) &&
           ['FunctionExpression', 'ArrowFunctionExpression'].includes(parent.callee?.type)) return;
-      unknownGlobalInitializerAccess = true;
+      // MouseEvent's standard view option is a bounded Window reference,
+      // not an escape that can conceal another initializer-module lookup.
+      const viewProperty = parent?.type === 'Property' && parent.value === node &&
+        !parent.computed && (parent.key?.name ?? parent.key?.value) === 'view';
+      const optionsObject = viewProperty ? callerParents?.get(parent) : null;
+      const construction = optionsObject?.type === 'ObjectExpression'
+        ? callerParents?.get(optionsObject) : null;
+      const mouseEventConstruction = construction?.type === 'NewExpression' &&
+        construction.arguments.includes(optionsObject) &&
+        construction.callee?.type === 'Identifier' && construction.callee.name === 'MouseEvent' &&
+        !callerBindings.get(construction.callee);
+      if (viewProperty && mouseEventConstruction) return;
+      recordUnknownGlobalInitializerAccess(callerFile, node, 'global-root-reference-not-bounded');
     });
     // Any published module-object or initialize-function escape can hide an
     // additional caller. Only direct, statically named calls are attributed.
@@ -1920,7 +2289,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!memberPath) {
         const parent = callerParents?.get(node);
         if (node.computed && parent?.type === 'MemberExpression' &&
-            parent.property?.name === 'initialize') unknownGlobalInitializerAccess = true;
+            parent.property?.name === 'initialize') recordUnknownGlobalInitializerAccess(callerFile, node, 'global-root-reference-not-bounded');
         return;
       }
       const parts = memberPath.split('.');
@@ -1931,7 +2300,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const knownPublication = parent?.type === 'AssignmentExpression' && parent.left === node &&
           initializerPublications.some(publication => publication.file === callerFile &&
             publication.moduleName === moduleName && publication.assignment === parent);
-        if (knownPublication) return;
+        const immutableModuleAlias = parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && callerParents?.get(parent)?.kind === 'const';
+        if (knownPublication || immutableModuleAlias) return;
         const initializeMember = parent;
         const call = initializeMember?.type === 'MemberExpression' &&
           !initializeMember.computed && initializeMember.property?.name === 'initialize'
@@ -1943,7 +2314,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const parent = callerParents?.get(node);
         const direct = parent?.type === 'CallExpression' && parent.callee === node &&
           parent.arguments.length === 1 && parent.arguments[0]?.type === 'ObjectExpression';
-        if (!direct) initializerUnknownCallers.add(moduleName);
+        const immutableInitializerAlias = parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && callerParents?.get(parent)?.kind === 'const';
+        if (!direct && !immutableInitializerAlias) initializerUnknownCallers.add(moduleName);
       } else if (parts.length > 2) {
         initializerUnknownCallers.add(moduleName);
       }
@@ -1962,10 +2335,118 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!initializerCallSites.has(moduleName)) initializerCallSites.set(moduleName, []);
       initializerCallSites.get(moduleName).push({ file: callerFile, call });
     });
+    // Count immutable aliases of a published module object and its initialize
+    // function as real caller paths. Otherwise a second opaque alias call could
+    // be missed while one direct call incorrectly appears to be the sole caller.
+    const publishedModuleNames = new Set(initializerPublications.map(item => item.moduleName));
+    const moduleAliases = new Map();
+    const initializerAliases = new Map();
+    for (let pass = 0; pass < 8; pass++) {
+      let changed = false;
+      visit(callerAst, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
+        const declaration = callerParents?.get(node);
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return;
+        const targetKey = callerBindings.get(node.id);
+        if (!targetKey) return;
+        let moduleName = null;
+        let initializerName = null;
+        if (node.init?.type === 'Identifier') {
+          const sourceKey = callerBindings.get(node.init);
+          moduleName = moduleAliases.get(sourceKey) || null;
+          initializerName = initializerAliases.get(sourceKey) || null;
+        } else if (node.init?.type === 'MemberExpression') {
+          const property = node.init.computed
+            ? staticValue(node.init.property, constantsByFile.get(callerFile), 0, callerBindings)
+            : node.init.property?.name;
+          if (node.init.object?.type === 'Identifier') {
+            const sourceKey = callerBindings.get(node.init.object);
+            const aliasedModule = moduleAliases.get(sourceKey);
+            if (aliasedModule && property === 'initialize') initializerName = aliasedModule;
+          }
+          if (!moduleName && !initializerName) {
+            const parts = [];
+            let memberRoot = node.init;
+            while (memberRoot?.type === 'MemberExpression') {
+              const property = memberRoot.computed
+                ? staticValue(memberRoot.property, constantsByFile.get(callerFile), 0, callerBindings)
+                : memberRoot.property?.name;
+              if (typeof property !== 'string') { parts.length = 0; break; }
+              parts.unshift(property);
+              memberRoot = memberRoot.object;
+            }
+            const root = resolveGlobalRoot(memberRoot);
+            if (root && parts.length === 1 && publishedModuleNames.has(parts[0])) {
+              moduleName = parts[0];
+            } else if (root && parts.length === 2 && parts[1] === 'initialize' &&
+                publishedModuleNames.has(parts[0])) {
+              initializerName = parts[0];
+            }
+          }
+        }
+        if (moduleName && !moduleAliases.has(targetKey)) {
+          moduleAliases.set(targetKey, moduleName);
+          changed = true;
+        }
+        if (initializerName && !initializerAliases.has(targetKey)) {
+          initializerAliases.set(targetKey, initializerName);
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
+    visit(callerAst, node => {
+      if (node.type !== 'CallExpression') return;
+      let moduleName = null;
+      if (node.callee?.type === 'MemberExpression' && node.callee.object?.type === 'Identifier') {
+        const property = node.callee.computed
+          ? staticValue(node.callee.property, constantsByFile.get(callerFile), 0, callerBindings)
+          : node.callee.property?.name;
+        if (property === 'initialize') moduleName = moduleAliases.get(callerBindings.get(node.callee.object)) || null;
+      } else if (node.callee?.type === 'Identifier') {
+        moduleName = initializerAliases.get(callerBindings.get(node.callee)) || null;
+      }
+      if (!moduleName) return;
+      if (node.arguments.length !== 1 || node.arguments[0]?.type !== 'ObjectExpression') {
+        initializerUnknownCallers.add(moduleName);
+        return;
+      }
+      if (!initializerCallSites.has(moduleName)) initializerCallSites.set(moduleName, []);
+      initializerCallSites.get(moduleName).push({ file: callerFile, call: node });
+    });
+    visit(callerAst, node => {
+      if (node.type !== 'Identifier') return;
+      const key = callerBindings.get(node);
+      const moduleName = moduleAliases.get(key);
+      const initializerName = initializerAliases.get(key);
+      if (!moduleName && !initializerName) return;
+      const parent = callerParents?.get(node);
+      if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+      if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier') {
+        const targetKey = callerBindings.get(parent.id);
+        if (moduleName && moduleAliases.get(targetKey) === moduleName) return;
+        if (initializerName && initializerAliases.get(targetKey) === initializerName) return;
+      }
+      if (moduleName && parent?.type === 'MemberExpression' && parent.object === node) {
+        const property = parent.computed
+          ? staticValue(parent.property, constantsByFile.get(callerFile), 0, callerBindings)
+          : parent.property?.name;
+        const next = callerParents?.get(parent);
+        if (property === 'initialize' && next?.type === 'CallExpression' && next.callee === parent &&
+            next.arguments.length === 1 && next.arguments[0]?.type === 'ObjectExpression') return;
+        if (property === 'initialize' && next?.type === 'VariableDeclarator' && next.init === parent &&
+            next.id?.type === 'Identifier' &&
+            initializerAliases.has(callerBindings.get(next.id))) return;
+      }
+      if (initializerName && parent?.type === 'CallExpression' && parent.callee === node &&
+          parent.arguments.length === 1 && parent.arguments[0]?.type === 'ObjectExpression') return;
+      initializerUnknownCallers.add(moduleName || initializerName);
+    });
   }  for (const publication of initializerPublications) {
     const callSites = initializerCallSites.get(publication.moduleName) || [];
     const publications = initializerPublications.filter(item => item.moduleName === publication.moduleName);
-    if (unknownGlobalInitializerAccess || initializerUnknownCallers.has(publication.moduleName) ||
+    if (unknownGlobalInitializerAccessFiles.size || initializerUnknownCallers.has(publication.moduleName) ||
         publications.length !== 1 || callSites.length !== 1 ||
         callSites[0].file === publication.file ||
         contentScriptOrder.get(callSites[0].file) <= publication.order) continue;
@@ -2663,6 +3144,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
     for (const key of reassignedLoaderWrapperBindings) loaderWrapperBindings.delete(key);
     const imported = new Map(), scriptElementBindings = new Set(), documentNamespaceBindings = new Set(), createElementMethodBindings = new Set(), appendChildMethodBindings = new Set(), workerConstructorBindings = new Set(), sharedWorkerConstructorBindings = new Set(), serviceWorkerContainerBindings = new Set(), workletBindings = new Set();
+    // Loader capabilities are valid only while their binding is immutable.
+    // Pre-scan writes so later uses cannot inherit a capability from an earlier
+    // initializer or from an alias that is reassigned anywhere in this scope.
+    const mutableLoaderCapabilityBindings = new Set();
+    visit(ast, (node, parent) => {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+          parent?.type === 'VariableDeclaration' && parent.kind !== 'const') {
+        const key = bindings.get(node.id);
+        if (key) mutableLoaderCapabilityBindings.add(key);
+      }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
+        const key = bindings.get(node.left);
+        if (key) mutableLoaderCapabilityBindings.add(key);
+      }
+      if ((node.type === 'UpdateExpression' || node.type === 'UnaryExpression' && node.operator === 'delete') &&
+          node.argument?.type === 'Identifier') {
+        const key = bindings.get(node.argument);
+        if (key) mutableLoaderCapabilityBindings.add(key);
+      }
+    });
     const parents = new Map(), aliases = new Map(), computedValueBindings = new Map();
     const generatedWorkerInstanceBindings = new Set();
     const calledBindings = new Set(), constructedBindings = new Set(), callbackBindings = new Set();
@@ -2953,11 +3454,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const nativeMapIntrinsicsSafe = !mutatedNativeMapIntrinsicFiles.has(file) &&
       (!contentScriptFilesForMapIntrinsics.has(file) || !contentScriptMapIntrinsicsMutated);
     const promiseQueueFallbackMapCandidates = new Set();
+    const promiseQueueFallbackMapFamilies = [];
     const promiseQueueMapParents = parentByFile.get(file);
     visit(ast, node => {
       if (!nativeMapIntrinsicsSafe || node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
           node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
-          node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
+          !(node.init.callee.name === 'Map' && !bindings.get(node.init.callee)) &&
+            !nativeMapConstructorAliasesByFile.get(file)?.has(bindings.get(node.init.callee)) ||
           (node.init.arguments.length > 1 ||
           (node.init.arguments.length === 1 &&
             (node.init.arguments[0]?.type !== 'ArrayExpression' ||
@@ -2967,23 +3470,161 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const key = bindings.get(node.id), declaration = promiseQueueMapParents?.get(node);
       if (!key || declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
           (assignedFunctionWrites.get(file + '::' + key) || []).length) return;
+      // Include immutable const aliases, but only when every alias use stays
+      // within this Map's bounded get/set/delete protocol. Returning, passing,
+      // destructuring, or mutating an alias makes the Map escape and disables
+      // fallback-Promise inference for the whole alias family.
+      const mapAliasKeys = new Set([key]);
+      let aliasesChanged = true;
+      while (aliasesChanged) {
+        aliasesChanged = false;
+        visit(ast, aliasNode => {
+          const aliasParent = promiseQueueMapParents?.get(aliasNode);
+          if (aliasNode.type !== 'VariableDeclarator' || aliasNode.id?.type !== 'Identifier' ||
+              aliasNode.init?.type !== 'Identifier' || aliasParent?.type !== 'VariableDeclaration' ||
+              aliasParent.kind !== 'const') return;
+          const sourceKey = bindings.get(aliasNode.init), targetKey = bindings.get(aliasNode.id);
+          if (!mapAliasKeys.has(sourceKey) || !targetKey || mapAliasKeys.has(targetKey)) return;
+          mapAliasKeys.add(targetKey);
+          aliasesChanged = true;
+        });
+      }
       let safeShape = true;
+      const initialEntries = node.init.arguments[0]?.elements || [];
+      if (initialEntries.some(entry => entry?.type !== 'ArrayExpression' ||
+          entry.elements.length !== 2 ||
+          entry.elements.some(value => value?.type === 'SpreadElement'))) safeShape = false;
       visit(ast, use => {
-        if (!safeShape || use.type !== 'Identifier' || bindings.get(use) !== key) return;
+        if (use.type === 'AssignmentExpression' && use.left?.type === 'Identifier' &&
+            mapAliasKeys.has(bindings.get(use.left))) safeShape = false;
+        if (use.type === 'UpdateExpression' && use.argument?.type === 'Identifier' &&
+            mapAliasKeys.has(bindings.get(use.argument))) safeShape = false;
+      });
+      visit(ast, use => {
+        if (!safeShape || use.type !== 'Identifier' || !mapAliasKeys.has(bindings.get(use))) return;
         const parent = promiseQueueMapParents?.get(use);
         if (parent?.type === 'VariableDeclarator' && parent.id === use) return;
+        if (parent?.type === 'VariableDeclarator' && parent.init === use &&
+            parent.id?.type === 'Identifier' &&
+            mapAliasKeys.has(bindings.get(parent.id))) return;
         const member = parent?.type === 'MemberExpression' && parent.object === use && !parent.computed ? parent : null;
         const call = member && promiseQueueMapParents?.get(member)?.type === 'CallExpression' &&
           promiseQueueMapParents.get(member).callee === member ? promiseQueueMapParents.get(member) : null;
         const method = member?.property?.name;
-        if (!call || !['get', 'set', 'delete'].includes(method) ||
+        if (!call || !['get', 'set', 'delete', 'has'].includes(method) ||
             (method === 'set' && (call.arguments.length !== 2 ||
               call.arguments.some(argument => argument?.type === 'SpreadElement')))) safeShape = false;
       });
-      if (safeShape) promiseQueueFallbackMapCandidates.add(key);
+      if (safeShape) {
+        for (const aliasKey of mapAliasKeys) promiseQueueFallbackMapCandidates.add(aliasKey);
+        promiseQueueFallbackMapFamilies.push({ keys: new Set(mapAliasKeys), initializer: node.init });
+      }
     });
     const nativePromiseBindings = new Set();
     for (const key of crossScriptInitializerPromiseParameters.get(file) || []) nativePromiseBindings.add(key);
+    // Carry a proven cross-script initializer Promise through a nested helper
+    // only when the helper is lexically inside the initializer, has one direct
+    // callsite (including immutable const aliases), and its function binding
+    // does not escape or mutate. This deliberately does not generalize to
+    // callbacks, returned helpers, computed calls, or multiple callers.
+    const localFunctionAliases = functionAliasesByFile.get(file) || new Map();
+    const localFunctionParents = parentByFile.get(file);
+    const resolveLocalFunctionAlias = initialKey => {
+      let key = initialKey;
+      const seen = new Set();
+      while (key && localFunctionAliases.has(key) && !seen.has(key)) {
+        seen.add(key);
+        if ((assignedFunctionWrites.get(file + '::' + key) || []).length) return null;
+        key = localFunctionAliases.get(key);
+      }
+      return seen.has(key) ? null : key;
+    };
+    const isNestedInFunction = (node, ownerNode) => {
+      let current = localFunctionParents?.get(node);
+      while (current) {
+        if (current === ownerNode) return true;
+        current = localFunctionParents?.get(current);
+      }
+      return false;
+    };
+    const hasOnlyLocalFunctionUses = functionKey => {
+      const family = new Set([functionKey]);
+      for (const aliasKey of localFunctionAliases.keys()) {
+        if (resolveLocalFunctionAlias(aliasKey) === functionKey) family.add(aliasKey);
+      }
+      let safe = true;
+      visit(ast, node => {
+        if (node.type !== 'Identifier' || !family.has(bindings.get(node))) return;
+        const parent = localFunctionParents?.get(node);
+        const key = bindings.get(node);
+        if (key === functionKey && functionDefs.get(file + '::' + functionKey)?.node?.id === node) return;
+        if (parent?.type === 'VariableDeclarator' && parent.id === node &&
+            localFunctionAliases.has(key) && localFunctionParents?.get(parent)?.kind === 'const') return;
+        if (parent?.type === 'VariableDeclarator' && parent.init === node &&
+            parent.id?.type === 'Identifier' && localFunctionAliases.get(bindings.get(parent.id)) === key &&
+            localFunctionParents?.get(parent)?.kind === 'const') return;
+        if (parent?.type === 'CallExpression' && parent.callee === node) return;
+        safe = false;
+      });
+      return safe;
+    };
+    const parameterCarriesNativePromise = parameter => {
+      if (!parameter) return false;
+      if (parameter.type === 'Identifier') return nativePromiseBindings.has(bindings.get(parameter));
+      if (parameter.type === 'AssignmentPattern') return parameterCarriesNativePromise(parameter.left);
+      if (parameter.type === 'RestElement') return parameterCarriesNativePromise(parameter.argument);
+      if (parameter.type === 'ArrayPattern') return parameter.elements.some(parameterCarriesNativePromise);
+      if (parameter.type === 'ObjectPattern') return parameter.properties.some(property =>
+        property?.type === 'RestElement' ? parameterCarriesNativePromise(property.argument) :
+          property?.type === 'Property' && parameterCarriesNativePromise(property.value));
+      return false;
+    };
+    for (let pass = 0; pass < 8; pass++) {
+      let changed = false;
+      const provenParameterOwners = [];
+      for (const [identity, candidate] of functionDefs) {
+        if (!identity.startsWith(file + '::')) continue;
+        const ownerKey = identity.slice(file.length + 2);
+        if ((candidate.node?.params || []).some(parameterCarriesNativePromise)) {
+          provenParameterOwners.push({ ownerKey, candidate });
+        }
+      }
+      for (const owner of provenParameterOwners) {
+        for (const [identity, helper] of functionDefs) {
+          if (!identity.startsWith(file + '::') || helper === owner.candidate ||
+              !isNestedInFunction(helper.node, owner.candidate.node)) continue;
+          const helperKey = identity.slice(file.length + 2);
+          const helperName = helper.node?.id?.name || '';
+          if ((assignedFunctionWrites.get(file + '::' + helperKey) || []).length ||
+              (helperName && assignedFunctionWriteNames.has(file + '::' + helperName)) ||
+              !hasOnlyLocalFunctionUses(helperKey)) continue;
+          const calls = [];
+          visit(ast, node => {
+            if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
+            if (resolveLocalFunctionAlias(bindings.get(node.callee)) === helperKey) calls.push(node);
+          });
+          if (calls.length !== 1 || !isNestedInFunction(calls[0], owner.candidate.node) ||
+              calls[0].arguments.some(argument => argument?.type === 'SpreadElement')) continue;
+          for (let index = 0; index < (helper.node.params || []).length; index++) {
+            const parameter = helper.node.params[index], argument = calls[0].arguments[index];
+            if (parameter?.type !== 'Identifier' || argument?.type !== 'Identifier') continue;
+            const parameterKey = bindings.get(parameter), argumentKey = bindings.get(argument);
+            if (!parameterKey || !nativePromiseBindings.has(argumentKey)) continue;
+            let reassigned = false;
+            visit(ast, node => {
+              const target = node.type === 'AssignmentExpression' ? node.left :
+                node.type === 'UpdateExpression' ? node.argument : null;
+              if (target?.type === 'Identifier' && bindings.get(target) === parameterKey) reassigned = true;
+            });
+            if (!reassigned && !nativePromiseBindings.has(parameterKey)) {
+              nativePromiseBindings.add(parameterKey);
+              changed = true;
+            }
+          }
+        }
+      }
+      if (!changed) break;
+    }
     const chromePromiseApiArity = new Map([
       ['chrome.tabs.query', {min:1, max:1}],
       ['chrome.permissions.request', {min:1, max:1}],
@@ -3082,7 +3723,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return Boolean(arity && !mutatedChromePromiseApis.has(path) && !hasCallbackArgument &&
         expression.arguments.length >= arity.min && expression.arguments.length <= arity.max);
     };
+    const nativePromiseIntrinsicsSafe = nativePromiseIntrinsicsSafeForFile(file);
     const isNativePromiseFactory = expression => {
+      if (!nativePromiseIntrinsicsSafe) return false;
       if (isNativeChromePromiseApi(expression) || isNativeBrowserPromiseApi(expression) || isNativePlaywrightEvaluate(expression)) return true;
       if (expression?.type === 'NewExpression' && expression.callee.type === 'Identifier' &&
           expression.callee.name === 'Promise' && !bindings.get(expression.callee)) return true;
@@ -3147,11 +3790,39 @@ function analyze(root = path.resolve(__dirname, '..')) {
               }
               if (parent === owner.node) returns.push(child);
             });
-            const finalStatement = owner.node.body.body[owner.node.body.body.length - 1];
+            const bodyStatements = owner.node.body.body;
+            const finalStatement = bodyStatements[bodyStatements.length - 1];
             const hasTerminalReturn = finalStatement?.type === 'ReturnStatement';
+            const isGuardedPromiseCacheReturn = statement => {
+              const returned = statement.argument;
+              if (returned?.type !== 'Identifier') return false;
+              const binding = bindings.get(returned);
+              if (!binding) return false;
+              const initializers = promiseInitializers.get(binding) || [];
+              const writes = promiseWrites.get(binding) || [];
+              if (initializers.length !== 1 || initializers[0]?.type !== 'Literal' ||
+                  initializers[0].value !== null || writes.length !== 1 ||
+                  !isNativePromiseExpression(writes[0], depth + 1)) return false;
+              const returnIndex = bodyStatements.indexOf(statement);
+              if (returnIndex < 1) return false;
+              return bodyStatements.slice(0, returnIndex).some(previous => {
+                if (previous?.type !== 'IfStatement' || previous.alternate ||
+                    previous.test?.type !== 'UnaryExpression' || previous.test.operator !== '!' ||
+                    previous.test.argument?.type !== 'Identifier' ||
+                    bindings.get(previous.test.argument) !== binding) return false;
+                let guardedWrite = false;
+                visit(previous.consequent, child => {
+                  if (child.type === 'AssignmentExpression' && child.operator === '=' &&
+                      child.left?.type === 'Identifier' && bindings.get(child.left) === binding &&
+                      child.right === writes[0]) guardedWrite = true;
+                });
+                return guardedWrite;
+              });
+            };
             if (hasTerminalReturn && returns.length > 0 &&
                 returns.every(statement => statement.argument &&
-                  isNativePromiseExpression(statement.argument, depth + 1))) return true;
+                  (isNativePromiseExpression(statement.argument, depth + 1) ||
+                    (statement === finalStatement && isGuardedPromiseCacheReturn(statement))))) return true;
           }
         }
       }
@@ -3225,6 +3896,72 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
     }
+    // An own then/catch/finally/constructor override changes the behavior of
+    // a native Promise instance even though its constructor identity is intact.
+    // Invalidate that binding and every alias whose initializer depended on it.
+    const mutatedPromiseMethodBindings = new Set();
+    const promiseMethodNames = new Set(['then', 'catch', 'finally', 'constructor']);
+    visit(ast, node => {
+      const target = node.type === 'AssignmentExpression' ? node.left :
+        node.type === 'UpdateExpression' ? node.argument :
+        node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+      if (target?.type === 'MemberExpression' && !target.computed &&
+          target.object?.type === 'Identifier' && promiseMethodNames.has(target.property?.name)) {
+        const key = bindings.get(target.object);
+        if (key) mutatedPromiseMethodBindings.add(key);
+      }
+      if (node.type === 'CallExpression') {
+        const path = staticMemberPath(node.callee, constants, bindings);
+        const first = node.arguments[0];
+        const property = node.arguments[1];
+        if (['Object.defineProperty', 'Object.defineProperties', 'Reflect.set',
+             'Reflect.defineProperty'].includes(path) &&
+            first?.type === 'Identifier' && property?.type === 'Literal' &&
+            promiseMethodNames.has(property.value)) {
+          const key = bindings.get(first);
+          if (key) mutatedPromiseMethodBindings.add(key);
+        }
+        if (['Object.assign', 'Object.defineProperties'].includes(path) &&
+            first?.type === 'Identifier' && node.arguments[1]?.type === 'ObjectExpression') {
+          const changesPromiseMethod = node.arguments[1].properties.some(item =>
+            item.type === 'Property' &&
+            promiseMethodNames.has(item.key?.name ?? item.key?.value));
+          const key = bindings.get(first);
+          if (changesPromiseMethod && key) mutatedPromiseMethodBindings.add(key);
+        }
+      }
+    });
+    for (const key of mutatedPromiseMethodBindings) nativePromiseBindings.delete(key);
+    let mutatedAliasInvalidationChanged = true;
+    for (let pass = 0; pass < 8 && mutatedAliasInvalidationChanged; pass++) {
+      mutatedAliasInvalidationChanged = false;
+      for (const [key, initializers] of promiseInitializers) {
+        if (!nativePromiseBindings.has(key)) continue;
+        if (initializers.some(value => !isNativePromiseExpression(value))) {
+          nativePromiseBindings.delete(key);
+          mutatedAliasInvalidationChanged = true;
+        }
+      }
+    }
+    // The alias candidate pass above is structural and runs before this
+    // classifier exists. Validate every initial and replacement value now,
+    // with the complete alias family available for fallback-chain analysis.
+    for (const family of promiseQueueFallbackMapFamilies) {
+      let valuesSafe = true;
+      const initialEntries = family.initializer.arguments[0]?.elements || [];
+      if (initialEntries.some(entry => !isNativePromiseExpression(entry.elements[1]))) valuesSafe = false;
+      visit(ast, use => {
+        if (!valuesSafe || use.type !== 'Identifier' || !family.keys.has(bindings.get(use))) return;
+        const member = promiseQueueMapParents?.get(use);
+        const call = member?.type === 'MemberExpression' && member.object === use &&
+          !member.computed && promiseQueueMapParents?.get(member)?.type === 'CallExpression' &&
+          promiseQueueMapParents.get(member).callee === member
+          ? promiseQueueMapParents.get(member) : null;
+        if (call && member.property?.name === 'set' &&
+            !isNativePromiseExpression(call.arguments[1])) valuesSafe = false;
+      });
+      if (!valuesSafe) for (const aliasKey of family.keys) promiseQueueFallbackMapCandidates.delete(aliasKey);
+    }
     // Track only non-escaping, const Map instances whose every observed
     // write stores a value already proven to be a native Promise. A get() result
     // may still be undefined, so it is accepted only at a use dominated by a
@@ -3235,7 +3972,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, node => {
       if (!nativeMapIntrinsicsSafe || node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
           node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
-          node.init.callee.name !== 'Map' || bindings.get(node.init.callee) ||
+          !(node.init.callee.name === 'Map' && !bindings.get(node.init.callee)) &&
+            !nativeMapConstructorAliasesByFile.get(file)?.has(bindings.get(node.init.callee)) ||
           (node.init.arguments.length > 1 ||
           (node.init.arguments.length === 1 &&
             (node.init.arguments[0]?.type !== 'ArrayExpression' ||
@@ -3267,7 +4005,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !parent.computed && promiseMapParents?.get(parent)?.type === 'CallExpression' &&
           promiseMapParents.get(parent).callee === parent ? promiseMapParents.get(parent) : null;
         const method = call ? parent.property?.name : null;
-        if (!call || !['get', 'set', 'delete'].includes(method)) {
+        if (!call || !['get', 'set', 'delete', 'has'].includes(method)) {
           safe = false;
           return;
         }
@@ -3295,25 +4033,161 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
     }
-    const isGuardedNativePromiseMapValue = (identifier, useNode) => {
-      if (identifier?.type !== 'Identifier') return false;
-      const valueKey = bindings.get(identifier);
-      if (!valueKey || (assignedFunctionWrites.get(file + '::' + valueKey) || []).length) return false;
-      const initializers = promiseInitializers.get(valueKey) || [];
-      if (initializers.length !== 1) return false;
-      const init = initializers[0];
-      if (init?.type !== 'CallExpression' || init.callee?.type !== 'MemberExpression' ||
-          init.callee.computed || init.callee.property?.name !== 'get' ||
-          init.callee.object?.type !== 'Identifier' ||
-          !nativePromiseMapBindings.has(bindings.get(init.callee.object))) return false;
-      let current = useNode;
+    const isGuardedNativePromiseMapValue = (valueExpression, useNode) => {
+      let getCall = null;
+      if (valueExpression?.type === 'CallExpression') {
+        getCall = valueExpression;
+      } else if (valueExpression?.type === 'Identifier') {
+        const valueKey = bindings.get(valueExpression);
+        if (!valueKey || (assignedFunctionWrites.get(file + '::' + valueKey) || []).length) return false;
+        const initializers = promiseInitializers.get(valueKey) || [];
+        if (initializers.length !== 1) return false;
+        getCall = initializers[0];
+      } else return false;
+      if (getCall?.type !== 'CallExpression' || getCall.callee?.type !== 'MemberExpression' ||
+          getCall.callee.computed || getCall.callee.property?.name !== 'get' ||
+          getCall.callee.object?.type !== 'Identifier' || getCall.arguments.length !== 1 ||
+          getCall.arguments.some(argument => argument?.type === 'SpreadElement')) return false;
+      const getMap = bindings.get(getCall.callee.object);
+      if (!getMap || !nativePromiseMapBindings.has(getMap)) return false;
+      const getKey = getCall.arguments[0];
+      const keyIdentity = (expression, seen = new Set()) => {
+        if (expression?.type === 'Identifier' && expression.name === 'NaN' &&
+            !bindings.get(expression)) return 'primitive:number:NaN';
+        if (expression?.type === 'UnaryExpression' &&
+            ['+', '-'].includes(expression.operator) &&
+            expression.argument?.type === 'Identifier' &&
+            expression.argument.name === 'NaN' && !bindings.get(expression.argument)) {
+          return 'primitive:number:NaN';
+        }
+        if (expression?.type === 'UnaryExpression' &&
+            ['+', '-'].includes(expression.operator) &&
+            expression.argument?.type === 'Literal' &&
+            typeof expression.argument.value === 'number') {
+          const value = expression.operator === '-' ? -expression.argument.value : +expression.argument.value;
+          // Map uses SameValueZero for primitive keys, so +0 and -0 share identity.
+          return 'primitive:number:' + String(value === 0 ? 0 : value);
+        }
+        if (expression?.type === 'UnaryExpression' && expression.operator === '-' &&
+            expression.argument?.type === 'Literal' &&
+            typeof expression.argument.bigint === 'string') {
+          // ESTree parsers encode BigInt literals in the bigint field rather than value.
+          return 'primitive:bigint:' + String(-BigInt(expression.argument.bigint));
+        }
+        if (expression?.type === 'Literal' && typeof expression.bigint === 'string') {
+          return 'primitive:bigint:' + expression.bigint;
+        }
+        if (expression?.type === 'UnaryExpression' && expression.operator === '-' &&
+            expression.argument?.type === 'Literal' &&
+            typeof expression.argument.value === 'bigint') {
+          return 'primitive:bigint:' + String(-expression.argument.value);
+        }
+        if (expression?.type === 'Literal') {
+          const value = expression.value;
+          if (typeof value === 'number' && Number.isNaN(value)) return 'primitive:number:NaN';
+          if (typeof value === 'number' && value === 0) return 'primitive:number:0';
+          return 'primitive:' + typeof value + ':' + String(value);
+        }
+        if (expression?.type !== 'Identifier') return null;
+        const key = bindings.get(expression);
+        if (!key) return null;
+        if (seen.has(key)) return null;
+        seen.add(key);
+        let declaration = null, unsafe = false;
+        const targetContainsBinding = target => {
+          if (!target) return false;
+          if (target.type === 'Identifier') return bindings.get(target) === key;
+          if (target.type === 'RestElement') return targetContainsBinding(target.argument);
+          if (target.type === 'AssignmentPattern') return targetContainsBinding(target.left);
+          if (target.type === 'ArrayPattern') return target.elements.some(targetContainsBinding);
+          if (target.type === 'ObjectPattern') return target.properties.some(property =>
+            property.type === 'RestElement' ? targetContainsBinding(property.argument) :
+              targetContainsBinding(property.value));
+          return false;
+        };
+        visit(ast, node => {
+          if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
+              bindings.get(node.id) === key) {
+            const parent = promiseMapParents?.get(node);
+            if (parent?.type !== 'VariableDeclaration' || parent.kind !== 'const' || declaration) unsafe = true;
+            else declaration = node;
+          }
+          if (node.type === 'AssignmentExpression' && targetContainsBinding(node.left)) unsafe = true;
+          if (node.type === 'UpdateExpression' && targetContainsBinding(node.argument)) unsafe = true;
+          if (['ForInStatement', 'ForOfStatement'].includes(node.type) &&
+              targetContainsBinding(node.left)) unsafe = true;
+        });
+        if (unsafe) return null;
+        if (!declaration) return 'binding:' + key;
+        if (!declaration.init) return null;
+        if (declaration.init.type === 'Identifier') return keyIdentity(declaration.init, seen);
+        if (declaration.init.type === 'Literal') return keyIdentity(declaration.init, seen);
+        // A const initialized with an object-producing expression has stable
+        // identity for this binding; aliases resolve back to this same token.
+        return 'binding:' + key;
+      };
+      const sameKey = (left, right) => {
+        const leftIdentity = keyIdentity(left), rightIdentity = keyIdentity(right);
+        return leftIdentity !== null && rightIdentity !== null &&
+          leftIdentity === rightIdentity;
+      };
+      let current = useNode, crossedFunctionBoundary = false;
       while (current) {
         const parent = promiseMapParents?.get(current);
-        if (parent?.type === 'IfStatement' && parent.consequent === current) {
+        if (parent && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(parent.type)) {
+          crossedFunctionBoundary = true;
+        }
+        if (parent?.type === 'IfStatement' && parent.consequent === current && !crossedFunctionBoundary) {
           const test = parent.test;
-          if (test?.type === 'Identifier' && bindings.get(test) === valueKey) return true;
-          if (test?.type === 'LogicalExpression' && test.operator === '&&' &&
-              test.left?.type === 'Identifier' && bindings.get(test.left) === valueKey) return true;
+          if (valueExpression.type === 'Identifier' && test?.type === 'Identifier' &&
+              bindings.get(test) === bindings.get(valueExpression)) return true;
+          if (valueExpression.type === 'Identifier' && test?.type === 'LogicalExpression' &&
+              test.operator === '&&' && test.left?.type === 'Identifier' &&
+              bindings.get(test.left) === bindings.get(valueExpression)) return true;
+          // A Map.has(key) guard must dominate the actual get(key), not merely
+          // the later callback use. A cached get from before the guard, a
+          // deferred closure, or a delete between has/get invalidates presence.
+          const getInsideConsequent = Number.isInteger(getCall.start) &&
+            Number.isInteger(getCall.end) && Number.isInteger(parent.consequent.start) &&
+            Number.isInteger(parent.consequent.end) &&
+            getCall.start >= parent.consequent.start && getCall.end <= parent.consequent.end;
+          if (test?.type === 'CallExpression' && test.callee?.type === 'MemberExpression' &&
+              !test.callee.computed && test.callee.property?.name === 'has' &&
+              test.callee.object?.type === 'Identifier' &&
+              bindings.get(test.callee.object) === getMap &&
+              test.arguments.length === 1 && sameKey(test.arguments[0], getKey) &&
+              getInsideConsequent && test.end < getCall.start) {
+            let invalidated = false;
+            visit(ast, mutation => {
+              if (invalidated || mutation.type !== 'CallExpression' ||
+                  mutation.start <= test.end || mutation.start >= getCall.start ||
+                  mutation.callee?.type !== 'MemberExpression' || mutation.callee.computed ||
+                  mutation.callee.object?.type !== 'Identifier' ||
+                  bindings.get(mutation.callee.object) !== getMap) return;
+              if (['set', 'delete', 'clear'].includes(mutation.callee.property?.name)) {
+                invalidated = true;
+                return;
+              }
+              // Intrinsic Map mutation can bypass the instance-member shape
+              // above. Treat direct call/apply and Reflect.apply invocations
+              // of Map.prototype mutators as mutations of this exact Map.
+              const mutationPath = staticMemberPath(mutation.callee, constants, bindings);
+              const intrinsicMutation = /^Map\.prototype\.(?:set|delete|clear)\.(?:call|apply)$/.test(mutationPath || '');
+              if (intrinsicMutation && mutation.arguments[0]?.type === 'Identifier' &&
+                  bindings.get(mutation.arguments[0]) === getMap) {
+                invalidated = true;
+                return;
+              }
+              if (mutationPath === 'Reflect.apply' &&
+                  /^Map\.prototype\.(?:set|delete|clear)$/.test(
+                    staticMemberPath(mutation.arguments[0], constants, bindings) || '') &&
+                  mutation.arguments[1]?.type === 'Identifier' &&
+                  bindings.get(mutation.arguments[1]) === getMap) {
+                invalidated = true;
+              }
+            });
+            if (!invalidated) return true;
+          }
         }
         current = parent;
       }
@@ -3334,7 +4208,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return ['then', 'catch', 'finally'].includes(methodName) &&
         !nativePromiseMethod(node);
     };
-const callbackRecord = (callback, api, line, expression) => {
+const callbackRecord = (callback, api, line, expression, sourceNode = null, certaintyOverride = null, receiverMetadata = null) => {
+      const sourceColumn = sourceNode?.loc?.start?.column ?? null;
+      const sourceOffset = Number.isInteger(sourceNode?.start) ? sourceNode.start : null;
       // Chrome's runtime message listener contract supplies sendResponse as
       // its third callback parameter. Mark only that exact API contract; a
       // similarly named parameter in an arbitrary function is not external.
@@ -3536,17 +4412,18 @@ const callbackRecord = (callback, api, line, expression) => {
         }
       }
       if (callbackTarget && !callbackTargets.length) callbackTargets = [callbackTarget];
-      const unresolved = unresolvedCallbackOwner ||
+      if (certaintyOverride) certainty = certaintyOverride;
+      const unresolved = Boolean(certaintyOverride) || unresolvedCallbackOwner ||
         (!knownExternalCallback && !callbackTarget && callbackTargets.length === 0);
       sites.push({
-        file: rel(root, file), line, kind: 'external-callback-registration',
+        file: rel(root, file), line, column: sourceColumn, sourceOffset, kind: 'external-callback-registration',
         expression, registrationApi: api, callback: callbackName, callbackTarget, callbackTargets, certainty,
-        resolved: callbackTarget, affectedRoots: []
+        ...(receiverMetadata || {}), resolved: callbackTarget, affectedRoots: []
       });
       if (unresolved) {
         uncertainty.push({
-          file: rel(root, file), line, kind: 'unresolved-external-callback-owner',
-          certainty, expression, registrationApi: api, affectedRoots: []
+          file: rel(root, file), line, column: sourceColumn, sourceOffset, kind: 'unresolved-external-callback-owner',
+          certainty, expression, registrationApi: api, ...(receiverMetadata || {}), affectedRoots: []
         });
       }
     };
@@ -3559,7 +4436,7 @@ const callbackRecord = (callback, api, line, expression) => {
       if (!methods) return;
       for (const [methodName, method] of methods) {
         callbackRecord(method, 'custom-element-lifecycle:' + methodName,
-          node.loc.start.line, 'customElements.define');
+          node.loc.start.line, 'customElements.define', node);
       }
     });
     visit(ast, (node, parent) => {
@@ -3915,19 +4792,23 @@ const callbackRecord = (callback, api, line, expression) => {
         } else if (nativePromiseMethod(node)) {
           callbackIndices = node.arguments.map((argument, index) => isCallbackCandidate(argument) ? index : -1).filter(index => index >= 0);
         } else if (opaqueThenableMethod(node)) {
-          // Keep custom thenables visible but never assign their callback
-          // ownership from a matching function name or forwarded native gate.
+          // Reconcile callback identity independently from receiver provenance.
+          // A locally known callback target is useful census evidence, but an
+          // opaque thenable receiver still prevents ownership from being proven.
           const callbacks = node.arguments.filter(isCallbackCandidate);
           for (const callback of callbacks) {
             const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
-            sites.push({ file: rel(root, file), line: node.loc.start.line,
-              kind: 'external-callback-registration', expression,
-              callback: '[opaque thenable callback]', callbackTarget: null, callbackTargets: [],
-              certainty: 'unresolved-opaque-thenable-callback-owner', resolved: null, affectedRoots: [] });
-            uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
-              kind: 'unresolved-external-callback-owner',
-              certainty: 'unresolved-opaque-thenable-callback-owner',
-              expression, registrationApi: expression, affectedRoots: [] });
+            const receiver = node.callee.object;
+            const receiverMetadata = {
+              receiverExpression: sourceText.slice(receiver.start, receiver.end).slice(0, 200),
+              receiverNodeType: receiver.type,
+              receiverBinding: receiver.type === 'Identifier' ? bindings.get(receiver) || null : null,
+              receiverCallee: receiver.type === 'CallExpression'
+                ? sourceText.slice(receiver.callee.start, receiver.callee.end).slice(0, 120)
+                : receiver.type === 'MemberExpression' ? memberPath(receiver) : null
+            };
+            callbackRecord(callback, expression, node.loc.start.line, expression, node,
+              'unresolved-opaque-thenable-callback-owner', receiverMetadata);
           }
         } else if (extensionCallback) callbackIndices = [node.arguments.length - 1];
         else if ((callbackApis.has(method) &&
@@ -3948,7 +4829,7 @@ const callbackRecord = (callback, api, line, expression) => {
           // spelling. A direct alias such as queryTabs(...) must remain
           // attributable to chrome.tabs.query in the reachability inventory.
           callbackRecord(callback, pathName || method, node.loc.start.line,
-            pathName || sourceText.slice(callee.start, callee.end).slice(0, 160));
+            pathName || sourceText.slice(callee.start, callee.end).slice(0, 160), node);
         }
         const reflectApplyTargetMethod = callee.type === 'MemberExpression' &&
           callee.object?.type === 'Identifier' && callee.object.name === 'Reflect' && !bindings.get(callee.object)
@@ -3984,15 +4865,17 @@ const callbackRecord = (callback, api, line, expression) => {
             const callback = callbackArgs?.type === 'ArrayExpression'
               ? callbackArgs.elements[callbackArgs.elements.length - 1] : null;
             if (callback && callback.type !== 'SpreadElement' && isCallbackCandidate(callback)) {
-              callbackRecord(callback, targetPath, node.loc.start.line, targetPath);
+              callbackRecord(callback, targetPath, node.loc.start.line, targetPath, node);
             } else {
               const certainty = callback?.type === 'SpreadElement'
                 ? 'unresolved-spread-callback-owner' : 'reflective-apply-callback-arguments-uncertain';
               sites.push({ file: rel(root, file), line: node.loc.start.line,
+                column: node.loc.start.column, sourceOffset: node.start,
                 kind: 'external-callback-registration', expression: targetPath,
                 callback: '[Reflect.apply callback argument]', callbackTarget: null, callbackTargets: [],
                 certainty, resolved: null, affectedRoots: [] });
               uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
+                column: node.loc.start.column, sourceOffset: node.start,
                 kind: 'unresolved-external-callback-owner', certainty,
                 expression: 'Reflect.apply -> ' + targetPath, registrationApi: targetPath, affectedRoots: [] });
             }
@@ -4007,10 +4890,12 @@ const callbackRecord = (callback, api, line, expression) => {
           const expression = pathName || sourceText.slice(callee.start, callee.end).slice(0, 160);
           const certainty = 'unresolved-spread-callback-owner';
           sites.push({ file: rel(root, file), line: node.loc.start.line,
+            column: node.loc.start.column, sourceOffset: node.start,
             kind: 'external-callback-registration', expression,
             callback: '[spread callback argument]', callbackTarget: null, callbackTargets: [],
             certainty, resolved: null, affectedRoots: [] });
           uncertainty.push({ file: rel(root, file), line: node.loc.start.line,
+            column: node.loc.start.column, sourceOffset: node.start,
             kind: 'unresolved-external-callback-owner', certainty, expression,
             registrationApi: pathName || method, affectedRoots: [] });
         }
@@ -4022,7 +4907,7 @@ const callbackRecord = (callback, api, line, expression) => {
         if (/^on[a-z0-9_]+$/i.test(eventName) &&
             ['Identifier', 'ArrowFunctionExpression', 'FunctionExpression', 'MemberExpression', 'CallExpression', 'ObjectExpression'].includes(node.right.type)) {
           callbackRecord(node.right, 'event-property:' + eventName, node.loc.start.line,
-            sourceText.slice(node.left.start, node.left.end).slice(0, 160));
+            sourceText.slice(node.left.start, node.left.end).slice(0, 160), node);
         }
       }
       // Property-descriptor APIs can install event handlers without a direct
@@ -4041,7 +4926,7 @@ const callbackRecord = (callback, api, line, expression) => {
             ['Identifier', 'ArrowFunctionExpression', 'FunctionExpression', 'MemberExpression',
               'CallExpression', 'ObjectExpression'].includes(valueProperty.value.type)) {
           callbackRecord(valueProperty.value, 'event-property-descriptor:' + node.arguments[1].value,
-            node.loc.start.line, memberPath(node.callee));
+            node.loc.start.line, memberPath(node.callee), node);
         }
       }
       // Reflect.set is another event-property assignment path. Only recognize
@@ -4055,7 +4940,7 @@ const callbackRecord = (callback, api, line, expression) => {
           ['Identifier', 'ArrowFunctionExpression', 'FunctionExpression', 'MemberExpression',
             'CallExpression', 'ObjectExpression'].includes(node.arguments[2]?.type)) {
         callbackRecord(node.arguments[2], 'event-property-reflect-set:' + node.arguments[1].value,
-          node.loc.start.line, memberPath(node.callee));
+          node.loc.start.line, memberPath(node.callee), node);
       }
       // Object.assign can copy statically named event handlers onto a target.
       if (node.type === 'CallExpression' &&
@@ -4070,7 +4955,7 @@ const callbackRecord = (callback, api, line, expression) => {
                   'CallExpression', 'ObjectExpression'].includes(property.value?.type)) continue;
             const eventName = property.key.name || property.key.value;
             callbackRecord(property.value, 'event-property-assign:' + eventName,
-              node.loc.start.line, memberPath(node.callee));
+              node.loc.start.line, memberPath(node.callee), node);
           }
         }
       }
@@ -4236,6 +5121,7 @@ const callbackRecord = (callback, api, line, expression) => {
           if (source && sharedWorkerConstructorBindings.has(source)) sharedWorkerConstructorBindings.add(target);
           if (source && serviceWorkerContainerBindings.has(source)) serviceWorkerContainerBindings.add(target);
           if (source && workletBindings.has(source)) workletBindings.add(target);
+          if (source && mutableLoaderCapabilityBindings.has(source)) mutableLoaderCapabilityBindings.add(target);
           if (source && scriptElementBindings.has(source)) scriptElementBindings.add(target);
         }
         if (target && node.init.type === 'MemberExpression') {
@@ -4380,13 +5266,16 @@ const callbackRecord = (callback, api, line, expression) => {
         const globalMemberWorker = constructorRoot?.type === 'Identifier' &&
           ['window', 'globalThis', 'self'].includes(constructorRoot.name) && !bindings.get(constructorRoot) &&
           /^(?:window|globalThis|self)\.(?:Worker|SharedWorker)$/.test(constructorPath);
+        const workerCapabilityBinding = constructorBinding &&
+          (workerConstructorBindings.has(constructorBinding) || sharedWorkerConstructorBindings.has(constructorBinding));
+        const workerCapabilityMutable = Boolean(workerCapabilityBinding &&
+          mutableLoaderCapabilityBindings.has(constructorBinding));
         const isWorker = (['Worker', 'SharedWorker'].includes(constructorName) && !bindings.get(node.callee)) ||
-          globalMemberWorker || (constructorBinding && (workerConstructorBindings.has(constructorBinding) ||
-            sharedWorkerConstructorBindings.has(constructorBinding)));
+          globalMemberWorker || (workerCapabilityBinding && !workerCapabilityMutable) || workerCapabilityMutable;
         if (isWorker) {
           const sourceNode = node.arguments[0];
           const spec = staticLoaderSpecifier(sourceNode, constants, bindings);
-          const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
+          const target = !workerCapabilityMutable && typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
           const workerKind = constructorName === 'SharedWorker' ||
             (globalMemberWorker && constructorPath.endsWith('.SharedWorker')) ||
             (constructorBinding && sharedWorkerConstructorBindings.has(constructorBinding))
@@ -4504,19 +5393,29 @@ const callbackRecord = (callback, api, line, expression) => {
         const serviceWorkerGlobalRoot = serviceWorkerRoot?.type === 'Identifier' &&
           ['navigator', 'window', 'globalThis', 'self'].includes(serviceWorkerRoot.name) &&
           !bindings.get(serviceWorkerRoot);
-        const serviceWorkerAlias = callee.type === 'MemberExpression' &&
-          callee.object.type === 'Identifier' && serviceWorkerContainerBindings.has(bindings.get(callee.object));
-        const serviceWorkerRegister = method === 'register' && (serviceWorkerAlias ||
+        const serviceWorkerAliasBinding = callee.type === 'MemberExpression' &&
+          callee.object.type === 'Identifier' ? bindings.get(callee.object) : null;
+        const serviceWorkerAliasCandidate = Boolean(serviceWorkerAliasBinding &&
+          serviceWorkerContainerBindings.has(serviceWorkerAliasBinding));
+        const serviceWorkerAliasMutable = Boolean(serviceWorkerAliasCandidate &&
+          mutableLoaderCapabilityBindings.has(serviceWorkerAliasBinding));
+        const serviceWorkerAlias = serviceWorkerAliasCandidate && !serviceWorkerAliasMutable;
+        const serviceWorkerRegister = method === 'register' && (serviceWorkerAlias || serviceWorkerAliasMutable ||
           (serviceWorkerGlobalRoot && ['navigator.serviceWorker.register', 'window.navigator.serviceWorker.register',
             'globalThis.navigator.serviceWorker.register', 'self.navigator.serviceWorker.register'].includes(fullPath)));
-        const workletAlias = callee.type === 'MemberExpression' &&
-          callee.object.type === 'Identifier' && workletBindings.has(bindings.get(callee.object));
-        const workletModule = method === 'addModule' && (workletAlias ||
+        const workletAliasBinding = callee.type === 'MemberExpression' &&
+          callee.object.type === 'Identifier' ? bindings.get(callee.object) : null;
+        const workletAliasCandidate = Boolean(workletAliasBinding && workletBindings.has(workletAliasBinding));
+        const workletAliasMutable = Boolean(workletAliasCandidate &&
+          mutableLoaderCapabilityBindings.has(workletAliasBinding));
+        const workletAlias = workletAliasCandidate && !workletAliasMutable;
+        const workletModule = method === 'addModule' && (workletAlias || workletAliasMutable ||
           /(?:^|\.)(?:audioWorklet|paintWorklet|layoutWorklet)\.addModule$/.test(fullPath));
         if (serviceWorkerRegister || workletModule) {
           const sourceNode = node.arguments[0];
           const spec = staticLoaderSpecifier(sourceNode, constants, bindings);
-          const target = typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
+          const loaderAliasMutable = serviceWorkerAliasMutable || workletAliasMutable;
+          const target = !loaderAliasMutable && typeof spec === 'string' ? resolveFile(file, spec, fileSet) : null;
           const kind = serviceWorkerRegister ? 'service-worker-register' : 'worklet-module';
           addSite(file, node, kind, spec, target,
             target ? 'resolved-local' : (serviceWorkerRegister
@@ -4884,22 +5783,36 @@ const callbackRecord = (callback, api, line, expression) => {
   const callbackRegistrationSites = sites.filter(site => site.kind === 'external-callback-registration');
   const callbackRegistrationByLocation = new Map();
   for (const site of callbackRegistrationSites) {
-    const key = [site.file, site.line, site.expression, site.registrationApi || ''].join('::');
+    const key = [site.file, site.line, site.column ?? '', site.sourceOffset ?? '', site.expression, site.registrationApi || ''].join('::');
     if (!callbackRegistrationByLocation.has(key)) callbackRegistrationByLocation.set(key, []);
     callbackRegistrationByLocation.get(key).push(site);
   }
   const callbackObservationGroups = new Map();
   for (const observation of unresolvedExternalCallbackOwners) {
-    const key = [observation.file, observation.line, observation.expression, observation.registrationApi || ''].join('::');
+    const key = [observation.file, observation.line, observation.column ?? '', observation.sourceOffset ?? '', observation.expression, observation.registrationApi || ''].join('::');
     const registrations = callbackRegistrationByLocation.get(key) || [];
     if (!callbackObservationGroups.has(key)) callbackObservationGroups.set(key, {
-      file: observation.file, line: observation.line, expression: observation.expression,
+      file: observation.file, line: observation.line, column: observation.column ?? null,
+      sourceOffset: observation.sourceOffset ?? null, expression: observation.expression,
       registrationApi: observation.registrationApi || null, observationCount: 0,
       certainty: observation.certainty || null, callbackNames: [], callbackTargets: [],
+      receiverExpressions: [], receiverNodeTypes: [], receiverBindings: [], receiverCallees: [],
       ownershipCertainties: []
     });
     const group = callbackObservationGroups.get(key);
     group.observationCount++;
+    if (observation.receiverExpression && !group.receiverExpressions.includes(observation.receiverExpression)) {
+      group.receiverExpressions.push(observation.receiverExpression);
+    }
+    if (observation.receiverNodeType && !group.receiverNodeTypes.includes(observation.receiverNodeType)) {
+      group.receiverNodeTypes.push(observation.receiverNodeType);
+    }
+    if (observation.receiverBinding && !group.receiverBindings.includes(observation.receiverBinding)) {
+      group.receiverBindings.push(observation.receiverBinding);
+    }
+    if (observation.receiverCallee && !group.receiverCallees.includes(observation.receiverCallee)) {
+      group.receiverCallees.push(observation.receiverCallee);
+    }
     for (const registration of registrations) {
       if (registration.callback && !group.callbackNames.includes(registration.callback)) {
         group.callbackNames.push(registration.callback);
@@ -4931,9 +5844,12 @@ const callbackRecord = (callback, api, line, expression) => {
     const entry = callbackGroupsByFile.get(group.file);
     entry.observations += group.observationCount;
     entry.uniqueSourceLocations++;
-    entry.sourceLocations.push({ line: group.line, expression: group.expression,
-      registrationApi: group.registrationApi, observationCount: group.observationCount,
-      ownership: group.ownership, callbackTargets: group.callbackTargets });
+    entry.sourceLocations.push({ line: group.line, column: group.column, sourceOffset: group.sourceOffset,
+      expression: group.expression, registrationApi: group.registrationApi,
+      observationCount: group.observationCount,
+      ownership: group.ownership, callbackTargets: group.callbackTargets,
+      receiverExpressions: group.receiverExpressions, receiverNodeTypes: group.receiverNodeTypes,
+      receiverBindings: group.receiverBindings, receiverCallees: group.receiverCallees });
   }
   const uniqueCallbackSourceExpressions = new Set(callbackGroups.map(group =>
     [group.file, group.expression, group.registrationApi || ''].join('::')));
@@ -5005,7 +5921,8 @@ const callbackRecord = (callback, api, line, expression) => {
   return {
     filesAnalyzed: asts.size, parseErrors: errors, roots: [...roots].map(file => rel(root, file)).sort(),
     edges, dynamicSites: sites, uncertainty, uncertaintySummary, functionArraySummaries, reachable: [...reachable].map(file => rel(root, file)).sort(),
-    unresolvedByRoot, uncertainFiles, unreachableInventory, definiteUnreachable
+    unresolvedByRoot, uncertainFiles, unreachableInventory, definiteUnreachable,
+    initializerProvenanceDiagnostics: { unknownGlobalInitializerAccessFiles: [...unknownGlobalInitializerAccessFiles].sort(), unknownGlobalInitializerAccessSites }
   };
 }
 function run(root) {
@@ -5017,6 +5934,8 @@ function run(root) {
   console.log('Graph edges: ' + result.edges.length);
   console.log('Dynamic/runtime sites: ' + result.dynamicSites.length);
   console.log('Scoped uncertainty sites: ' + result.uncertainty.length);
+  console.log('Initializer global-object escape blockers by file: ' + JSON.stringify(result.initializerProvenanceDiagnostics.unknownGlobalInitializerAccessFiles));
+  console.log('Initializer global-object escape blocker sites: ' + JSON.stringify(result.initializerProvenanceDiagnostics.unknownGlobalInitializerAccessSites));
   console.log('Reachable files: ' + result.reachable.length);
   console.log('Unreachable inventory only (not deletion candidates): ' + result.unreachableInventory.length);
   console.log('Unreachable files scoped as uncertain dynamic targets: ' + result.uncertainFiles.length);
