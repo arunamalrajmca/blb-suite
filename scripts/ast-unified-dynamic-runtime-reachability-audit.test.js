@@ -4050,7 +4050,7 @@ test('does not import test-realm callback declarations into serialized extension
     'extension/background.js': [
       'function workerRealmFailure() {}',
       'function nestedWorkerOwners() { function nestedWorkerFailure() {} }'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/fixtures.js': [
       'const test = base.extend({',
       '  extensionWorker: async ({ context }, use) => {',
