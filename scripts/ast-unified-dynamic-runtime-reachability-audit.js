@@ -4645,6 +4645,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return key && !seen.has(key) ? key : null;
     };
+    const hasOnlySafePlaywrightWorkerParameterUses = (owner, parameterKey) => {
+      let safe = true;
+      visit(owner.node.body, node => {
+        if (node.type !== 'Identifier' || bindings.get(node) !== parameterKey) return;
+        const parent = parentByFile.get(file)?.get(node);
+        if (parent?.type === 'MemberExpression' && parent.object === node &&
+            !parent.computed && parent.property?.name === 'evaluate') return;
+        if (parent?.type === 'CallExpression' && parent.arguments.includes(node)) {
+          const target = resolvePlaywrightCallOwner(parent);
+          if (target?.file === file && hasOnlyDirectLocalPlaywrightHelperCalls(target)) return;
+        }
+        safe = false;
+      });
+      return safe;
+    };
     let workerFixtureFlowChanged = true;
     for (let pass = 0; pass < 8 && workerFixtureFlowChanged; pass++) {
       workerFixtureFlowChanged = false;
@@ -4654,7 +4669,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         for (let index = 0; index < Math.min(node.arguments.length, parameters.length); index++) {
           const parameterKey = parameters[index];
           if (!parameterKey || parameterIsReassigned(file, owner.node, parameterKey) ||
-              parameterIsMutated(file, owner.node, parameterKey)) continue;
+              !hasOnlySafePlaywrightWorkerParameterUses(owner, parameterKey)) continue;
           if (!candidates.has(parameterKey)) candidates.set(parameterKey, []);
           const argumentKey = resolvePlaywrightWorkerAlias(node.arguments[index]);
           candidates.get(parameterKey).push(Boolean(argumentKey && browserFixtureWorkerBindings.has(argumentKey)));
