@@ -10220,7 +10220,7 @@ test('keeps bound Chrome API aliases opaque when they escape beyond calls and ex
 
 
 test('traces manifest-worker injection-lock Map Promises only in tests without custom thenable overrides', () => {
-  const manifest = JSON.stringify({ background: { service_worker: 'background.js' } });
+  const manifest = JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } });
   const worker = [
     'const contentScriptInjectionLocks = new Map();',
     'async function startActivation(tabId) {',
@@ -10255,7 +10255,7 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
   const positiveSites = positive.dynamicSites.filter(item =>
     item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
     item.kind === 'external-callback-registration' && item.expression === '.catch');
-  assert.equal(positiveSites.length, 2, JSON.stringify({positiveSites,uncertainty:positive.uncertainty}));
+  assert.equal(positiveSites.length, 2, JSON.stringify({positiveSites,allSites:positive.dynamicSites,parseErrors:positive.parseErrors,uncertainty:positive.uncertainty}));
   assert.ok(positiveSites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(positiveSites));
 
   const negative = run({
