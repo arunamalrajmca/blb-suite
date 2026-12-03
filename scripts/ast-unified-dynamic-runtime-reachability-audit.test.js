@@ -10950,8 +10950,6 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
       '  catch: onRejected => gate.catch(onRejected)',
       '};',
       ...body,
-      'trackedLock.then(globalThis.onFailure, globalThis.onFailure);',
-      'trackedLock.catch(globalThis.onFailure);',
       ...consumers
     ].join('\n')
   });
@@ -10987,13 +10985,21 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
   ];
   for (const candidate of cases) {
     const result = run(candidate.files);
-    const sites = result.dynamicSites.filter(item =>
+    const gateSites = result.dynamicSites.filter(item =>
       item.file === 'scripts/main.js' &&
       item.kind === 'external-callback-registration' &&
       item.expression === 'gate.catch');
-    assert.equal(sites.length, 1, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
-    assert.equal(sites[0].certainty, 'unresolved-callback-owner',
-      candidate.name + ': ' + JSON.stringify(sites[0]));
+    assert.equal(gateSites.length, 1, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.equal(gateSites[0].certainty, 'unresolved-callback-owner',
+      candidate.name + ': ' + JSON.stringify(gateSites[0]));
+    const mapConsumerSites = result.dynamicSites.filter(item =>
+      item.file === 'scripts/main.js' &&
+      item.kind === 'external-callback-registration' &&
+      /^(?:current|first|second)\\.catch$/.test(item.expression));
+    assert.ok(mapConsumerSites.length > 0, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.ok(mapConsumerSites.every(item =>
+      item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      candidate.name + ': ' + JSON.stringify(mapConsumerSites));
     assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
   }
 });
