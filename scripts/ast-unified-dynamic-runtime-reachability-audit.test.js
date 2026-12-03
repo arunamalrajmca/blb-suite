@@ -8789,3 +8789,101 @@ test('keeps nested relay/sink Worker targets and transferred MessagePort payload
     item.to === 'scripts/plugins/sink.js' && item.from === 'scripts/main.js'), false);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('bridges only the exact ScriptTagger VM source-slice adapter callback into its native Promise queue', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/background.js': [
+      '// ScriptTagger has a stricter destination identity',
+      'const pendingScriptTaggerDestinations = new Map();',
+      'async function openScriptTaggerDestination(url) {',
+      '  const operation = enqueueBlbTabCreation(async () => { return url; });',
+      '  pendingScriptTaggerDestinations.set(url, operation);',
+      '  return operation;',
+      '}',
+      'async function openBlbDestination(url) {}'
+    ].join('\\n'),
+    'tests/browser/scripttagger-global-injection.spec.js': [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "const background = fs.readFileSync(path.resolve(__dirname, '../../extension/background.js'), 'utf8');",
+      'function firstHarness() {',
+      "  const start = background.indexOf('// ScriptTagger has a stricter destination identity');",
+      "  const end = background.indexOf('async function openBlbDestination(', start);",
+      '  let queue = Promise.resolve();',
+      '  const context = {',
+      '    enqueueBlbTabCreation: operation => {',
+      '      const result = queue.then(operation, operation);',
+      '      queue = result.catch(() => {});',
+      '      return result;',
+      '    }',
+      '  };',
+      '  vm.runInNewContext(background.slice(start, end), context);',
+      '}',
+      'function secondHarness() {',
+      "  const start = background.indexOf('// ScriptTagger has a stricter destination identity');",
+      "  const end = background.indexOf('async function openBlbDestination(', start);",
+      '  let queue = Promise.resolve();',
+      '  const context = {',
+      '    enqueueBlbTabCreation: operation => {',
+      '      const result = queue.then(operation, operation);',
+      '      queue = result.catch(() => {});',
+      '      return result;',
+      '    }',
+      '  };',
+      '  vm.runInNewContext(background.slice(start, end), context);',
+      '}'
+    ].join('\\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/scripttagger-global-injection.spec.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'queue.then');
+  assert.equal(sites.length, 4, JSON.stringify(sites));
+  assert.ok(sites.every(site => site.certainty === 'resolved-interprocedural-callback-argument'),
+    JSON.stringify(sites));
+  assert.ok(sites.every(site => site.callbackTargets.some(target =>
+    target.startsWith('extension/background.js::function@4'))), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not bridge ScriptTagger VM adapter callbacks after an opaque queue replacement', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/background.js': [
+      '// ScriptTagger has a stricter destination identity',
+      'async function openScriptTaggerDestination(url) {',
+      '  return enqueueBlbTabCreation(async () => url);',
+      '}',
+      'async function openBlbDestination(url) {}'
+    ].join('\\n'),
+    'tests/browser/scripttagger-global-injection.spec.js': [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "const background = fs.readFileSync(path.resolve(__dirname, '../../extension/background.js'), 'utf8');",
+      'function harness() {',
+      "  const start = background.indexOf('// ScriptTagger has a stricter destination identity');",
+      "  const end = background.indexOf('async function openBlbDestination(', start);",
+      '  let queue = Promise.resolve();',
+      '  const context = {',
+      '    enqueueBlbTabCreation: operation => {',
+      '      const result = queue.then(operation, operation);',
+      '      queue = unknownReplacement.catch(() => {});',
+      '      return result;',
+      '    }',
+      '  };',
+      '  vm.runInNewContext(background.slice(start, end), context);',
+      '}'
+    ].join('\\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'tests/browser/scripttagger-global-injection.spec.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'queue.then');
+  assert.ok(site, JSON.stringify(result.dynamicSites));
+  assert.equal(site.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
