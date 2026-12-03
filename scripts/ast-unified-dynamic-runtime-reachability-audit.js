@@ -4350,7 +4350,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             if (pending?.type !== 'Identifier') return false;
             const pendingKey = bindings.get(pending);
             if (!pendingKey) return false;
-            let pendingDeclaration = null, unsafePending = false;
+            let pendingDeclaration = null, unsafePending = false, pendingMapUses = 0;
             visit(ast, candidate => {
               if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
                   bindings.get(candidate.id) === pendingKey) {
@@ -4359,14 +4359,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
               }
               if (candidate.type === 'AssignmentExpression' && candidate.left?.type === 'Identifier' &&
                   bindings.get(candidate.left) === pendingKey) unsafePending = true;
+              if (candidate.type === 'Identifier' && candidate !== pending &&
+                  bindings.get(candidate) === pendingKey) {
+                const useParent = promiseMapParents?.get(candidate);
+                const mapCall = useParent?.type === 'MemberExpression' && useParent.object === candidate &&
+                  !useParent.computed && useParent.property?.name === 'map' &&
+                  promiseMapParents?.get(useParent)?.type === 'CallExpression' &&
+                  promiseMapParents.get(useParent).callee === useParent;
+                if (mapCall) pendingMapUses++;
+                else unsafePending = true;
+              }
             });
-            if (unsafePending || !pendingDeclaration || pendingDeclaration.init?.type !== 'ArrayExpression') return false;
+            if (unsafePending || pendingMapUses !== 1 || !pendingDeclaration ||
+                pendingDeclaration.init?.type !== 'ArrayExpression') return false;
             const spreads = pendingDeclaration.init.elements.filter(element => element?.type === 'SpreadElement');
             if (spreads.length !== 1 || pendingDeclaration.init.elements.length !== 1) return false;
             const valuesCall = spreads[0].argument;
             if (valuesCall?.type !== 'CallExpression' || valuesCall.callee?.type !== 'MemberExpression' ||
                 valuesCall.callee.computed || valuesCall.callee.property?.name !== 'values' ||
                 valuesCall.callee.object?.type !== 'Identifier' ||
+                bindings.get(valuesCall.callee.object) ||
                 !manifestWorkerNativePromiseMapNames.has(valuesCall.callee.object.name)) return false;
             const boundary = serializedWorkerCallbackBoundary(useNode);
             return boundary && pendingDeclaration.start >= boundary.start &&
