@@ -8428,6 +8428,32 @@ test('does not treat a locally shadowed Object.freeze as a cross-script initiali
 });
 
 
+test('does not trust Object.freeze after an earlier manifest script replaces it', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: ['setup.js', 'initializer.js', 'content.js'] }] }),
+    'extension/setup.js': [
+      'Object.freeze = value => value;'
+    ].join('\\n'),
+    'extension/initializer.js': [
+      '(function(global) {',
+      '  function initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '  global.FeatureModule = Object.freeze({ initialize });',
+      '})(globalThis);',
+      'function onReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      'const ready = Promise.resolve();',
+      'globalThis.FeatureModule.initialize({ suiteSettingsReadyPromise: ready });'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site =>
+    site.file === 'extension/initializer.js' && site.callback === 'onReady' &&
+    site.certainty.startsWith('resolved-')), false, JSON.stringify(result.dynamicSites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('does not attribute initializer Promise identity when an aliased module adds a second opaque caller', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
