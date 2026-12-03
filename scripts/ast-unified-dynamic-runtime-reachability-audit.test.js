@@ -4369,6 +4369,63 @@ test('does not bridge a manifest worker Promise Map after an opaque replacement 
 
 
 
+test('recognizes immutable bound Chrome Promise API aliases only with the original receiver and native bind', () => {
+  const positive = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const originalRemove = chrome.tabs.remove.bind(chrome.tabs);',
+      'function onRemoved() {}',
+      'function onCallback() {}',
+      'function onUnexpected() {}',
+      'originalRemove(1).then(onRemoved);',
+      'originalRemove(2, onCallback).then(onUnexpected);'
+    ].join('\n')
+  });
+  const native = positive.dynamicSites.find(item =>
+    item.file === 'scripts/main.js' && item.expression === '.then' && item.callback === 'onRemoved');
+  assert.ok(native?.certainty.startsWith('resolved-'), JSON.stringify({native,uncertainty:positive.uncertainty}));
+  const callbackOverload = positive.dynamicSites.find(item =>
+    item.file === 'scripts/main.js' && item.expression === '.then' && item.callback === 'onUnexpected');
+  assert.equal(callbackOverload?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(callbackOverload));
+
+  const negatives = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const wrongReceiver = chrome.tabs.remove.bind(otherTabs);',
+      'let mutableRemove = chrome.tabs.remove.bind(chrome.tabs);',
+      'mutableRemove = wrongReceiver;',
+      'function onFailure() {}',
+      'wrongReceiver(1).then(onFailure);',
+      'mutableRemove(1).then(onFailure);',
+      'function shadowed(chrome) {',
+      '  const localRemove = chrome.tabs.remove.bind(chrome.tabs);',
+      '  localRemove(1).then(onFailure);',
+      '}'
+    ].join('\n'),
+    'scripts/mutated.js': [
+      'chrome.tabs.remove = function() { return {then() {}}; };',
+      'const originalRemove = chrome.tabs.remove.bind(chrome.tabs);',
+      'function onFailure() {}',
+      'originalRemove(1).then(onFailure);'
+    ].join('\n'),
+    'scripts/mutated-bind.js': [
+      'Function.prototype.bind = function() { return () => ({then() {}}); };',
+      'const originalRemove = chrome.tabs.remove.bind(chrome.tabs);',
+      'function onFailure() {}',
+      'originalRemove(1).then(onFailure);'
+    ].join('\n')
+  });
+  assert.ok(negatives.uncertainty.some(item =>
+    item.file === 'scripts/main.js' && item.certainty === 'unresolved-opaque-thenable-callback-owner'));
+  assert.ok(negatives.uncertainty.some(item =>
+    item.file === 'scripts/mutated.js' && item.certainty === 'unresolved-opaque-thenable-callback-owner'));
+  assert.ok(negatives.uncertainty.some(item =>
+    item.file === 'scripts/mutated-bind.js' && item.certainty === 'unresolved-opaque-thenable-callback-owner'));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+  assert.equal(negatives.parseErrors.length, 0, JSON.stringify(negatives.parseErrors));
+});
+
+
 test('recognizes additional documented MV3 tabs, windows, and scripting Promise contracts conservatively', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),

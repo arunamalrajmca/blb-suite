@@ -4085,6 +4085,70 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (chromePromiseApiArity.has(path)) mutatedChromePromiseApis.add(path);
       }
     });
+    // A bound Chrome API method retains the native API function and receiver.
+    // Accept only an immutable, non-escaping const alias with the exact original
+    // receiver, an unshadowed Chrome root, an unmodified API path, and an
+    // unchanged Function.prototype.bind intrinsic.
+    const functionBindIsUnsafe = (() => {
+      let unsafe = false;
+      visit(ast, node => {
+        if (node.type === 'Identifier' && node.name === 'Function' && !bindings.get(node)) {
+          unsafe = true;
+          return;
+        }
+        const target = node.type === 'AssignmentExpression' ? node.left :
+          node.type === 'UpdateExpression' ? node.argument :
+          node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+        const targetPath = target && staticMemberPath(target, constants, bindings);
+        if (targetPath && (
+          targetPath === 'Function.prototype' || targetPath.startsWith('Function.prototype.') ||
+          targetPath === 'globalThis.Function' || targetPath.startsWith('globalThis.Function.') ||
+          targetPath === 'window.Function' || targetPath.startsWith('window.Function.') ||
+          targetPath === 'self.Function' || targetPath.startsWith('self.Function.')
+        )) unsafe = true;
+        if (node.type === 'CallExpression') {
+          const calleePath = staticMemberPath(node.callee, constants, bindings);
+          const firstPath = staticMemberPath(node.arguments[0], constants, bindings);
+          if (['Object.defineProperty', 'Object.defineProperties', 'Object.assign',
+               'Object.setPrototypeOf', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
+              (firstPath === 'Function.prototype' || firstPath?.startsWith('Function.prototype.') ||
+               firstPath === 'globalThis.Function' || firstPath?.startsWith('globalThis.Function.') ||
+               firstPath === 'window.Function' || firstPath?.startsWith('window.Function.') ||
+               firstPath === 'self.Function' || firstPath?.startsWith('self.Function.'))) unsafe = true;
+        }
+      });
+      return unsafe;
+    })();
+    const boundChromePromiseApiBindings = new Map();
+    if (!functionBindIsUnsafe) {
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'CallExpression' || node.init.callee?.type !== 'MemberExpression' ||
+            node.init.callee.computed || node.init.callee.property?.name !== 'bind' ||
+            node.init.arguments.length !== 1 || node.init.arguments[0]?.type === 'SpreadElement' ||
+            parentByFile.get(file)?.get(node)?.kind !== 'const') return;
+        const boundMethod = node.init.callee.object;
+        if (boundMethod?.type !== 'MemberExpression' || boundMethod.computed) return;
+        const apiPath = memberPath(boundMethod);
+        const arity = chromePromiseApiArity.get(apiPath);
+        if (!arity || mutatedChromePromiseApis.has(apiPath) ||
+            memberPath(node.init.arguments[0]) !== memberPath(boundMethod.object)) return;
+        let root = boundMethod;
+        while (root?.type === 'MemberExpression') root = root.object;
+        if (root?.type !== 'Identifier' || root.name !== 'chrome' || bindings.get(root)) return;
+        const key = bindings.get(node.id);
+        if (!key || (assignedFunctionWrites.get(file + '::' + key) || []).length ||
+            assignedFunctionWriteNames.has(file + '::' + node.id.name)) return;
+        let safeUses = true;
+        visit(ast, identifier => {
+          if (identifier.type !== 'Identifier' || bindings.get(identifier) !== key ||
+              identifier === node.id) return;
+          const parent = parentByFile.get(file)?.get(identifier);
+          if (parent?.type !== 'CallExpression' || parent.callee !== identifier) safeUses = false;
+        });
+        if (safeUses) boundChromePromiseApiBindings.set(key, { path: apiPath, arity });
+      });
+    }
     const mutatedPlaywrightEvaluate = new Set();
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
@@ -4814,19 +4878,29 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     }
     const isNativeChromePromiseApi = expression => {
-      if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return false;
-      let root = expression.callee;
-      while (root?.type === 'MemberExpression') {
-        if (root.computed) return false;
-        root = root.object;
-      }
-      if (root?.type !== 'Identifier' || root.name !== 'chrome' || bindings.get(root)) return false;
-      const path = memberPath(expression.callee);
-      const arity = chromePromiseApiArity.get(path);
+      if (expression?.type !== 'CallExpression') return false;
+      let path = null, arity = null;
+      if (expression.callee?.type === 'MemberExpression') {
+        let root = expression.callee;
+        while (root?.type === 'MemberExpression') {
+          if (root.computed) return false;
+          root = root.object;
+        }
+        if (root?.type !== 'Identifier' || root.name !== 'chrome' || bindings.get(root)) return false;
+        path = memberPath(expression.callee);
+        arity = chromePromiseApiArity.get(path);
+        if (mutatedChromePromiseApis.has(path)) return false;
+      } else if (expression.callee?.type === 'Identifier') {
+        const bound = boundChromePromiseApiBindings.get(bindings.get(expression.callee));
+        if (!bound) return false;
+        path = bound.path;
+        arity = bound.arity;
+      } else return false;
       const hasCallbackArgument = expression.arguments.some(argument =>
+        argument?.type === 'SpreadElement' ||
         ['ArrowFunctionExpression', 'FunctionExpression'].includes(argument?.type) ||
         (argument?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, argument))));
-      return Boolean(arity && !mutatedChromePromiseApis.has(path) && !hasCallbackArgument &&
+      return Boolean(arity && !hasCallbackArgument &&
         expression.arguments.length >= arity.min && expression.arguments.length <= arity.max);
     };
     const nativePromiseIntrinsicsSafe = nativePromiseIntrinsicsSafeForFile(file);
