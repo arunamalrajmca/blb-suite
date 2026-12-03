@@ -4433,6 +4433,41 @@ test('bridges native Promise properties only across stable serialized worker-glo
       '});'
     ].join('\n')
   });
+  const mutatedPromiseIntrinsic = run({
+    ...fixtureFiles,
+    'tests/browser/worker-global-promise-property.spec.js': [
+      "const { test } = require('./fixtures');",
+      'Promise.prototype.then = function(callback) { callback(); };',
+      'test("mutated Promise intrinsic cannot transfer ownership", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    const injectionStarted = new Promise(resolve => {});',
+      '    globalThis.__permissionRegrantRace = { injectionStarted };',
+      '  });',
+      '  await extensionWorker.evaluate(() => {',
+      '    function onInjectionStarted() {}',
+      '    globalThis.__permissionRegrantRace.injectionStarted.then(onInjectionStarted);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  const aliasedOverwrite = run({
+    ...fixtureFiles,
+    'tests/browser/worker-global-promise-property.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("aliased worker-global property replacement stays opaque", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => {',
+      '    const injectionStarted = new Promise(resolve => {});',
+      '    globalThis.__permissionRegrantRace = { injectionStarted };',
+      '  });',
+      '  await extensionWorker.evaluate(() => {',
+      '    const race = globalThis.__permissionRegrantRace;',
+      '    race.injectionStarted = { then(callback) { callback(); } };',
+      '    function onInjectionStarted() {}',
+      '    race.injectionStarted.then(onInjectionStarted);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
   const differentTest = run({
     ...fixtureFiles,
     'tests/browser/worker-global-promise-property.spec.js': [
@@ -4451,7 +4486,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
       '});'
     ].join('\n')
   });
-  for (const result of [customThenable, overwrittenProperty, overwrittenRoot, differentTest]) {
+  for (const result of [customThenable, overwrittenProperty, overwrittenRoot, mutatedPromiseIntrinsic, aliasedOverwrite, differentTest]) {
     const site = result.dynamicSites.find(item =>
       item.file === 'tests/browser/worker-global-promise-property.spec.js' &&
       item.kind === 'external-callback-registration' && item.expression.endsWith('.then') &&
