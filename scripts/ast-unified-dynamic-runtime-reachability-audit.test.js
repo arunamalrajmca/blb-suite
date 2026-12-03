@@ -10941,6 +10941,7 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
 test('keeps custom injection-lock Map ownership opaque after replacement, escape, or competing consumers', () => {
   const base = {
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/injection-lock-map.spec.js');",
     'extension/manifest.json': JSON.stringify({
       manifest_version: 3,
       background: { service_worker: 'background.js' }
