@@ -4347,6 +4347,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
             const parameter = callback.params?.[0];
             if (parameter?.type !== 'Identifier' || bindings.get(parameter) !== valueKey) return false;
             const pending = call.callee.object;
+            const boundary = serializedWorkerCallbackBoundary(useNode);
+            if (pending?.type === 'ArrayExpression') {
+              const spreads = pending.elements.filter(element => element?.type === 'SpreadElement');
+              if (spreads.length !== 1 || pending.elements.length !== 1) return false;
+              const valuesCall = spreads[0].argument;
+              return boundary && valuesCall?.type === 'CallExpression' &&
+                valuesCall.callee?.type === 'MemberExpression' && !valuesCall.callee.computed &&
+                valuesCall.callee.property?.name === 'values' &&
+                valuesCall.callee.object?.type === 'Identifier' &&
+                !bindings.get(valuesCall.callee.object) &&
+                manifestWorkerNativePromiseMapNames.has(valuesCall.callee.object.name);
+            }
             if (pending?.type !== 'Identifier') return false;
             const pendingKey = bindings.get(pending);
             if (!pendingKey) return false;
@@ -4384,7 +4396,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
                 valuesCall.callee.object?.type !== 'Identifier' ||
                 bindings.get(valuesCall.callee.object) ||
                 !manifestWorkerNativePromiseMapNames.has(valuesCall.callee.object.name)) return false;
-            const boundary = serializedWorkerCallbackBoundary(useNode);
             return boundary && pendingDeclaration.start >= boundary.start &&
               pendingDeclaration.end <= boundary.end;
           }
