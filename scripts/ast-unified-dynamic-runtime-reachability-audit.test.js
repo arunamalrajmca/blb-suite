@@ -9002,12 +9002,12 @@ test('keeps mutable, shadowed, custom-thenable, and replaced CommonJS exports un
       'const module = { exports: {} };',
       'async function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return null; }',
       'module.exports = { waitForNewMultiVerseTab };'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/commonjs-promise-provenance.spec.js': [
       "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
       'function onFailure() {}',
       'waitForNewMultiVerseTab({}, []).catch(onFailure);'
-    ].join('\\n')
+    ].join('\n')
   });
   const shadowedModuleSite = shadowedModule.dynamicSites.find(item =>
     item.file === 'tests/browser/commonjs-promise-provenance.spec.js' &&
@@ -9020,13 +9020,13 @@ test('keeps mutable, shadowed, custom-thenable, and replaced CommonJS exports un
     'tests/browser/extension-test-helpers.js': [
       'async function waitForNewMultiVerseTab(extensionWorker, beforeIds) { return null; }',
       'module.exports = { waitForNewMultiVerseTab };'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/commonjs-promise-provenance.spec.js': [
       'function require() { return { waitForNewMultiVerseTab() { return { catch(callback) { return callback(); } }; } }; }',
       "const { waitForNewMultiVerseTab } = require('./extension-test-helpers');",
       'function onFailure() {}',
       'waitForNewMultiVerseTab({}, []).catch(onFailure);'
-    ].join('\\n')
+    ].join('\n')
   });
   const shadowedRequireSite = shadowedRequire.dynamicSites.find(item =>
     item.file === 'tests/browser/commonjs-promise-provenance.spec.js' &&
