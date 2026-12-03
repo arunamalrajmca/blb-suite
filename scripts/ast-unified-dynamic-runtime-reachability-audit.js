@@ -1240,7 +1240,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       // destructuring declaration whose source is a literal relative require.
       if (node.type === 'VariableDeclarator' && node.id.type === 'ObjectPattern' &&
           node.init?.type === 'CallExpression' && node.init.callee.type === 'Identifier' &&
-          node.init.callee.name === 'require' &&
+          node.init.callee.name === 'require' && !bindings.get(node.init.callee) &&
           node.init.arguments[0]?.type === 'Literal' &&
           typeof node.init.arguments[0].value === 'string' &&
           parentByFile.get(file)?.get(node)?.kind === 'const') {
