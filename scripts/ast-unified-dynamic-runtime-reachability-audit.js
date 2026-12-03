@@ -3715,12 +3715,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (!['ArrowFunctionExpression', 'FunctionExpression'].includes(fixture?.value?.type)) return;
         let readsServiceWorkers = false, waitsForServiceWorker = false, yieldsWorker = false;
         visit(fixture.value.body, node => {
-          if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
-              node.callee.object?.type !== 'Identifier' || node.callee.object.name !== 'context') return;
-          if (node.callee.property?.name === 'serviceWorkers' && node.arguments.length === 0) readsServiceWorkers = true;
-          if (node.callee.property?.name === 'waitForEvent' &&
-              node.arguments[0]?.type === 'Literal' && node.arguments[0].value === 'serviceworker') waitsForServiceWorker = true;
-          if (node.callee.property?.name === 'use' &&
+          if (node.type !== 'CallExpression') return;
+          if (node.callee?.type === 'MemberExpression' &&
+              node.callee.object?.type === 'Identifier' && node.callee.object.name === 'context') {
+            if (node.callee.property?.name === 'serviceWorkers' && node.arguments.length === 0) readsServiceWorkers = true;
+            if (node.callee.property?.name === 'waitForEvent' &&
+                node.arguments[0]?.type === 'Literal' && node.arguments[0].value === 'serviceworker') waitsForServiceWorker = true;
+          }
+          if (node.callee?.type === 'Identifier' && node.callee.name === 'use' &&
               node.arguments[0]?.type === 'Identifier' && node.arguments[0].name === 'worker') yieldsWorker = true;
         });
         verified = readsServiceWorkers && waitsForServiceWorker && yieldsWorker;
