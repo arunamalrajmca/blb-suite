@@ -474,3 +474,18 @@ The current unified run passed the competing-publisher/publication-replacement, 
 ### Next source-level work
 
 Continue from the 117 exact groups, not the old 124-observation census. Prioritize tracing the 37 service-worker and 28 optional-host-permission observations by actual producer and execution context; distinguish extension-worker evaluation callbacks from Playwright fixture APIs and local Promise variables. In parallel, keep checking initializer publication and generated-loader message payloads for additional real repository paths. Preserve unresolved status wherever the producer, caller set, alias escape, or runtime execution context remains open.
+
+
+## Source-level Promise producer and lock-Map flow — 2026-12-03
+
+Inspected the actual lock producers in `extension/background.js` and the test-side evaluation boundaries:
+
+- `contentScriptInjectionLocks` is a worker-local `const Map`. `ensureContentScriptInTab` stores the result of an immediately invoked async function (`operation`) under the tab ID, awaits that same Promise, and deletes the entry in `finally` only if the Map still contains that exact operation. Existing reads use `existing.catch(...)` under a truthy guard. This is a bounded Promise producer/read/delete protocol.
+- `runtimeContentScriptRegistrationLocks` is a worker-local `const Map`. `ensureRuntimeContentScriptRegistered` reads the prior operation or `Promise.resolve()`, builds `previous.catch(...).then(() => registerRuntimeContentScriptForPattern(...))`, stores the resulting Promise, awaits it, and conditionally deletes the same operation in `finally`. The stored value is therefore a native Promise chain when the Map intrinsics and local bindings remain intact.
+- `runtimeContentScriptReconciliationQueue` is a separate worker-wide Promise variable initialized with `Promise.resolve()`. Each reconciliation call builds a `.catch().then()` operation, stores a settled-to-undefined `.then()` chain back into the queue, and returns the original operation. Do not classify this scalar queue as a Map value.
+- Test files access these worker-local Maps inside `extensionWorker.evaluate(...)`. The test AST sees the callback's local code but does not share the extension worker's lexical Map bindings or runtime realm. Therefore similarly named Maps/functions or `operation` locals in the test file do not prove the actual worker-side Promise identity at a test-side receiver.
+- The service-worker lifecycle fixture also deliberately inserts a `trackedLock` object whose `then` and `catch` methods forward to a native `gate` Promise. This is a custom thenable wrapper, not a native Promise Map value; keep its receiver unresolved even though its internal gate is native.
+
+Added paired analyzer regressions for the two concrete producer shapes (async-IIFE Map values with truthy-guarded reads; previous-Promise `.catch().then()` Map values with fallback reads) and a negative control for `Map.values()` iteration spread into `Promise.all`. The latter remains unresolved until the iterator, spread, array, and `.map()` callback parameter provenance can be closed end-to-end.
+
+These fixtures are authored on the current head; run the selected unified AST suite before claiming they pass. No production files are changed.

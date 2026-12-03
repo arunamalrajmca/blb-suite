@@ -8117,3 +8117,77 @@ test('keeps nested SharedWorker and generated ServiceWorker Blob sources distinc
     /worker|generated/i.test(edge.kind)), false, JSON.stringify(result.edges));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('traces async-IIFE values through the per-tab activation lock Map and truthy guarded reads', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const activationLocks = new Map();',
+      'async function activate(tabId) {',
+      '  const existing = activationLocks.get(tabId);',
+      '  if (existing) { await existing.catch(() => false); return; }',
+      '  const operation = (async () => { await performActivation(tabId); return true; })();',
+      '  activationLocks.set(tabId, operation);',
+      '  try { return await operation; }',
+      '  finally { if (activationLocks.get(tabId) === operation) activationLocks.delete(tabId); }',
+      '}',
+      'function performActivation() {}'
+    ].join('\\n')
+  });
+  const resolved = result.dynamicSites.filter(site => site.file === 'scripts/main.js' &&
+    site.callback === 'onSettled' && site.certainty.startsWith('resolved-'));
+  assert.equal(resolved.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('traces previous.catch().then() values through the per-origin registration lock Map', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const registrationLocks = new Map();',
+      'async function register(id) {',
+      '  const previous = registrationLocks.get(id) || Promise.resolve();',
+      '  const operation = previous.catch(() => {}).then(() => registerForOrigin(id));',
+      '  registrationLocks.set(id, operation);',
+      '  try { return await operation; }',
+      '  finally { if (registrationLocks.get(id) === operation) registrationLocks.delete(id); }',
+      '}',
+      'async function registerForOrigin() {}'
+    ].join('\\n')
+  });
+  const resolved = result.dynamicSites.filter(site => site.file === 'scripts/main.js' &&
+    site.callback === 'onRegistered' && site.certainty.startsWith('resolved-'));
+  assert.equal(resolved.length, 1, JSON.stringify(result.dynamicSites));
+  assert.equal(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('keeps Promise Map values iteration unresolved when iterator callback provenance is not closed', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      'const activationLocks = new Map();',
+      'async function activate(id) {',
+      '  const operation = (async () => true)();',
+      '  activationLocks.set(id, operation);',
+      '}',
+      'async function drain() {',
+      '  await Promise.all([...activationLocks.values()].map(operation => operation.catch(onSettled)));',
+      '}',
+      'function onSettled() {}'
+    ].join('\\n')
+  });
+  assert.equal(result.dynamicSites.some(site => site.file === 'scripts/main.js' &&
+    site.callback === 'onSettled' && site.certainty.startsWith('resolved-')), false,
+  JSON.stringify(result.dynamicSites));
+  assert.ok(result.uncertainty.some(site => site.file === 'scripts/main.js' &&
+    site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
