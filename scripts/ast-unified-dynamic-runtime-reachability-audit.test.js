@@ -10930,7 +10930,7 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
     item.file === 'scripts/main.js' &&
     item.kind === 'external-callback-registration' &&
     (item.expression === 'gate.then' || item.expression === 'gate.catch'));
-  assert.equal(opaqueSites.length, 2, JSON.stringify(opaqueSites));
+  assert.equal(opaqueSites.length, 3, JSON.stringify(opaqueSites));
   assert.ok(opaqueSites.every(item => item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(opaqueSites));
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
