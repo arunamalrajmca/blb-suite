@@ -9636,6 +9636,40 @@ test('keeps custom local Playwright page and context fixture values opaque when 
 });
 
 
+test('narrows single-assignment nullable Playwright Page cleanup handles only inside positive guards', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/page-cleanup-narrowing.spec.js');",
+    'tests/browser/page-cleanup-narrowing.spec.js': [
+      "const { test } = require('@playwright/test');",
+      'test("nullable Page cleanup", async ({ context }) => {',
+      '  let observer;',
+      '  observer = await context.newPage();',
+      '  let cleanupPage;',
+      '  cleanupPage = observer || await context.newPage().catch(() => null);',
+      '  function onCleanupFailure() {}',
+      '  if (cleanupPage) {',
+      '    cleanupPage.goto("about:blank").catch(onCleanupFailure);',
+      '    cleanupPage.evaluate(() => true).catch(onCleanupFailure);',
+      '    cleanupPage.close().catch(onCleanupFailure);',
+      '  }',
+      '  cleanupPage.goto("about:blank").catch(onCleanupFailure);',
+      '});'
+    ].join('\n')
+  });
+  const cleanupSites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/page-cleanup-narrowing.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onCleanupFailure');
+  const guarded = cleanupSites.filter(item => [9, 10, 11].includes(item.line));
+  assert.equal(guarded.length, 3, JSON.stringify(cleanupSites));
+  assert.ok(guarded.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(guarded));
+  const unguarded = cleanupSites.find(item => item.line === 13);
+  assert.equal(unguarded?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(unguarded));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('propagates Playwright types through exact helper object returns and destructuring', () => {
   const result = run({
     'scripts/playwright-object-provenance.js': [

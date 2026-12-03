@@ -4546,11 +4546,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return returns;
     };
     const playwrightObjectPropertyTypes = new Map();
+    const playwrightNonNullPageIdentifierNodes = new WeakSet();
     const playwrightTypeOfExpression = (expression, depth = 0) => {
       if (!expression || depth > 8) return null;
       if (expression.type === 'ChainExpression') return playwrightTypeOfExpression(expression.expression, depth + 1);
       if (expression.type === 'AwaitExpression') return playwrightTypeOfExpression(expression.argument, depth + 1);
-      if (expression.type === 'Identifier') return playwrightReceiverTypes.get(bindings.get(expression)) || null;
+      if (expression.type === 'Identifier') {
+        if (playwrightNonNullPageIdentifierNodes.has(expression)) return 'Page';
+        return playwrightReceiverTypes.get(bindings.get(expression)) || null;
+      }
+      if (expression.type === 'LogicalExpression' && expression.operator === '||') {
+        const leftType = playwrightTypeOfExpression(expression.left, depth + 1);
+        const rightType = playwrightTypeOfExpression(expression.right, depth + 1);
+        if (['Page', 'PageOrNull'].includes(leftType) &&
+            ['Page', 'PageOrNull'].includes(rightType)) return 'PageOrNull';
+      }
       if (expression.type === 'MemberExpression' && expression.object?.type === 'Identifier') {
         const objectKey = bindings.get(expression.object);
         const property = expression.computed
@@ -4580,6 +4590,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (receiverType === 'Browser' && method === 'newPage') return 'Page';
       if (receiverType === 'Browser' && method === 'newContext') return 'BrowserContext';
       if (receiverType === 'Browser' && method === 'newBrowserCDPSession') return 'CDPSession';
+      if (method === 'catch' && receiver?.type === 'CallExpression' &&
+          receiver.callee?.type === 'MemberExpression') {
+        const receiverMethod = receiver.callee.computed
+          ? staticValue(receiver.callee.property, constants, 0, bindings)
+          : receiver.callee.property?.name;
+        const receiverBaseType = playwrightTypeOfExpression(receiver.callee.object, depth + 1);
+        const rejectionHandler = expression.arguments[0];
+        if (receiverMethod === 'newPage' && ['BrowserContext', 'Browser'].includes(receiverBaseType) &&
+            rejectionHandler?.type === 'ArrowFunctionExpression' &&
+            rejectionHandler.body?.type === 'Literal' && rejectionHandler.body.value === null) {
+          return 'PageOrNull';
+        }
+      }
       if (receiverType === 'Page' && method === 'context') return 'BrowserContext';
       if (receiverType === 'Page' && [
         'locator', 'getByRole', 'getByText', 'getByLabel', 'getByTestId',
@@ -4879,6 +4902,31 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       });
     }
+    // A single-assignment Page-or-null value is narrowed only for identifier
+    // references inside the positive consequent of its exact truthy guard.
+    // This covers cleanup handles formed from a Page or a newPage().catch(() => null)
+    // without treating optional/null cleanup calls as unconditional Page methods.
+    visit(ast, node => {
+      if (node.type !== 'IfStatement' || node.test?.type !== 'Identifier' ||
+          !node.consequent) return;
+      const key = bindings.get(node.test);
+      if (!key || playwrightReceiverTypes.get(key) !== 'PageOrNull') return;
+      const writes = assignedFunctionWrites.get(file + '::' + key) || [];
+      if (writes.length !== 1 || writes[0].node.start >= node.start) return;
+      let reassignedInGuard = false;
+      visit(node.consequent, child => {
+        const target = child.type === 'AssignmentExpression' ? child.left :
+          child.type === 'UpdateExpression' ? child.argument :
+          child.type === 'UnaryExpression' && child.operator === 'delete' ? child.argument : null;
+        if (target?.type === 'Identifier' && bindings.get(target) === key) reassignedInGuard = true;
+      });
+      if (reassignedInGuard) return;
+      visit(node.consequent, child => {
+        if (child.type === 'Identifier' && bindings.get(child) === key) {
+          playwrightNonNullPageIdentifierNodes.add(child);
+        }
+      });
+    });
     const playwrightPromiseMethods = {
       BrowserType: new Set(['launch', 'launchPersistentContext', 'connect', 'connectOverCDP']),
       Page: new Set([
