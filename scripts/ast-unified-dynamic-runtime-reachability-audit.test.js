@@ -4377,7 +4377,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
   });
   const positiveSite = positive.dynamicSites.find(item =>
     item.file === 'tests/browser/worker-global-promise-property.spec.js' &&
-    item.kind === 'external-callback-registration' && item.expression === '.then' &&
+    item.kind === 'external-callback-registration' && item.expression.endsWith('.then') &&
     item.callback === 'onInjectionStarted');
   assert.ok(positiveSite?.certainty.startsWith('resolved-'),
     JSON.stringify({positiveSite, sites:positive.dynamicSites.filter(item => item.file === 'tests/browser/worker-global-promise-property.spec.js'),
@@ -4454,7 +4454,7 @@ test('bridges native Promise properties only across stable serialized worker-glo
   for (const result of [customThenable, overwrittenProperty, overwrittenRoot, differentTest]) {
     const site = result.dynamicSites.find(item =>
       item.file === 'tests/browser/worker-global-promise-property.spec.js' &&
-      item.kind === 'external-callback-registration' && item.expression === '.then' &&
+      item.kind === 'external-callback-registration' && item.expression.endsWith('.then') &&
       item.callback === 'onInjectionStarted');
     assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
