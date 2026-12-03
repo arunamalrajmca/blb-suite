@@ -2639,7 +2639,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const scriptTaggerVmNativePromiseQueueBindings = new Set();
   const proveScriptTaggerVmAdapter = (testFile, testAst) => {
     if (rel(root, testFile) !== 'tests/browser/scripttagger-global-injection.spec.js') return;
-    console.log('SCRIPT_TAGGER_VM_PROOF_START', rel(root, testFile));
     const testBindings = bindingByFile.get(testFile);
     const testParents = parentByFile.get(testFile);
     const testSource = fs.readFileSync(testFile, 'utf8');
@@ -2689,8 +2688,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
         backgroundDeclarators.push(node);
       }
     });
-    console.log('SCRIPT_TAGGER_VM_BACKGROUND_BINDING', backgroundDeclarators.length,
-      backgroundDeclarators.length ? testParents.get(backgroundDeclarators[0])?.kind : null);
     if (backgroundDeclarators.length !== 1 ||
         testParents.get(backgroundDeclarators[0])?.kind !== 'const') return;
     const backgroundKey = testBindings.get(backgroundDeclarators[0].id);
@@ -2846,7 +2843,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!vmScope) return;
       vmCalls.push({ adapter, operationKey, queueKey });
     });
-    console.log('SCRIPT_TAGGER_VM_PROOFS', vmCalls.length);
     for (const proof of vmCalls) {
       scriptTaggerVmNativePromiseQueueBindings.add(testFile + '::' + proof.queueKey);
       addCallbackOwner(testFile + '::' + proof.operationKey,
