@@ -1012,3 +1012,53 @@ Validated analyzer/test head: `2f0b68548960f786477ed46489d32ff58497862d`.
 - Latest-main ancestry, References & Double-click, Full Browser Concurrency Equivalence, and HARD-GATE passed. Package validation and unrelated browser feature/spec matrices were selector-skipped; they are not counted as passes.
 
 This supersedes the prior three-observation / three-location census above. The broader audit remains incomplete: the two service-worker source locations still account for three unresolved callback observations. No dead-code or unused-code conclusion is implied. Audit tooling and test changes only; no production behavior change, version bump, release, or merge.
+
+
+## Latest callback-owner follow-up — 2026-12-03
+
+Latest validated analyzer/test head: `2f0b68548960f786477ed46489d32ff58497862d`.
+
+### Resolved since the three-observation census
+
+- **Optional-host permission:** `optional-host-permission-lifecycle.spec.js:2103` is resolved by the verified worker-global native Promise publication proof recorded above.
+- **Popup query wrapper:** `popup-master-toggle-regression.spec.js:399` is resolved after narrowing the test wrapper to its actual one-argument `query` contract. The five `chrome.tabs.query` call sites in `extension/popup.js` each pass one query-info object; `extension/popup.html` loads only `regex-patterns.js` and `popup.js`, and the former has no tabs-query call. The wrapper now calls the immutable bound `originalQuery(query)`, so the callback overload is not forwarded. A positive bound-native-API test and a negative pre-binding mutation test pass.
+
+### Remaining service-worker callback ownership
+
+The test's `trackedLock` adapter now uses explicit Promise-like signatures:
+
+- `then(onFulfilled, onRejected) => gate.then(onFulfilled, onRejected)`
+- `catch(onRejected) => gate.catch(onRejected)`
+
+This removes unrestricted spread forwarding but does **not** prove where the callback parameters originate. The exact remaining analyzer census is:
+
+- **3 observations**
+- **2 unique source locations**
+- **2 unique source expressions**
+- **3 unresolved callback-owner observations**
+
+| Source location | Observations | Callback parameters |
+|---|---:|---|
+| `service-worker-lifecycle.spec.js:3368` — `gate.then` | 2 | `onFulfilled`, `onRejected` |
+| `service-worker-lifecycle.spec.js:3371` — `gate.catch` | 1 | `onRejected` |
+
+The producer-to-consumer trace remains:
+
+1. A native Promise `gate` is created inside the verified worker-evaluate callback.
+2. The custom `trackedLock` thenable is inserted into the production `contentScriptInjectionLocks` Map.
+3. The service worker reads the Map value in `ensureContentScriptInTab()` and in the `chrome.tabs.onUpdated` listener.
+4. Explicit `.catch()` consumers pass inline callbacks; returning `earlierActivation` from the async listener triggers thenable assimilation and supplies Promise resolver callbacks to `.then()`.
+
+The analyzer's deliberate test-override guard still prevents treating the Map name alone as proof. The next required bridge is the exact test-created Map value to those worker consumers, including the async-return assimilation path and the explicit catch callback callsites. Until that bridge has positive and negative source-shaped tests, all three callback-owner observations remain unresolved.
+
+### Validation on `2f0b68548960f786477ed46489d32ff58497862d`
+
+- Focused unified dynamic-runtime regressions: **373/373 passed**, 0 failures, 0 skipped.
+- Unified analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,914 graph edges**, **4,798 dynamic/runtime sites**, **1,375 scoped uncertainty sites**, **178 reachable files**, and **14 uncertain dynamic-target inventory files**.
+- References & Double-click: passed.
+- Latest-main ancestry: passed.
+- Full Browser Concurrency Equivalence: passed.
+- HARD-GATE: passed.
+- Package validation and browser feature/spec matrices: selector-skipped.
+
+The callback-owner census is now **3 observations / 2 unique source locations**, all classified `unresolved-callback-owner`. This supersedes the earlier three-location census. The broader audit remains incomplete; no dead-code or unused-code conclusion is implied.
