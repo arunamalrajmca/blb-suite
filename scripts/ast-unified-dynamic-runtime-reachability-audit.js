@@ -4359,9 +4359,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
               }
               if (candidate.type === 'AssignmentExpression' && candidate.left?.type === 'Identifier' &&
                   bindings.get(candidate.left) === pendingKey) unsafePending = true;
-              if (candidate.type === 'Identifier' && candidate !== pending &&
-                  bindings.get(candidate) === pendingKey) {
+              if (candidate.type === 'Identifier' && bindings.get(candidate) === pendingKey) {
                 const useParent = promiseMapParents?.get(candidate);
+                if (useParent?.type === 'VariableDeclarator' && useParent.id === candidate) return;
                 const mapCall = useParent?.type === 'MemberExpression' && useParent.object === candidate &&
                   !useParent.computed && useParent.property?.name === 'map' &&
                   promiseMapParents?.get(useParent)?.type === 'CallExpression' &&
