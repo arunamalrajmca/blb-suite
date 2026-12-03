@@ -2813,6 +2813,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
   }
 
+  // Exact manifest-worker Map names whose complete local write set is proven native-Promise-only.
+  // This is populated while analyzing the worker file and consumed only by verified serialized evaluate callbacks.
+  const manifestWorkerNativePromiseMapNames = new Set();
+
   for (const [file, ast] of asts) {
     const constants = constantsByFile.get(file), bindings = bindingByFile.get(file);
     const sourceText = fs.readFileSync(file, 'utf8');
@@ -4138,8 +4142,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
             call.arguments.some(argument => argument?.type === 'SpreadElement') ||
             !isNativePromiseExpression(call.arguments[1]))) safe = false;
       });
-      if (safe) nativePromiseMapBindings.add(key);
-      else promiseQueueFallbackMapCandidates.delete(key);
+      if (safe) {
+        nativePromiseMapBindings.add(key);
+        // Keep this cross-realm export deliberately narrow: the registration
+        // lock Map is the worker-global source consumed by the lifecycle
+        // evaluate callback. The injection lock Map is excluded because the
+        // browser test deliberately writes a custom thenable into it.
+        if (file === manifestWorkerFile && key &&
+            promiseMapCandidates.get(key)?.id?.name === 'runtimeContentScriptRegistrationLocks') {
+          manifestWorkerNativePromiseMapNames.add('runtimeContentScriptRegistrationLocks');
+        }
+      } else promiseQueueFallbackMapCandidates.delete(key);
     }
     let fallbackInvalidationChanged = true;
     for (let pass = 0; pass < 8 && fallbackInvalidationChanged; pass++) {
@@ -4318,13 +4331,60 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return false;
     };
+    const isManifestWorkerPromiseMapValue = (valueExpression, useNode) => {
+      if (valueExpression?.type !== 'Identifier' || !serializedWorkerCallbackBoundary(useNode)) return false;
+      const valueKey = bindings.get(valueExpression);
+      if (!valueKey) return false;
+      let callback = null, current = useNode;
+      while (current) {
+        const parent = promiseMapParents?.get(current);
+        if (['ArrowFunctionExpression', 'FunctionExpression'].includes(parent?.type)) {
+          const call = promiseMapParents?.get(parent);
+          if (call?.type === 'CallExpression' && call.arguments.includes(parent) &&
+              call.callee?.type === 'MemberExpression' && !call.callee.computed &&
+              call.callee.property?.name === 'map') {
+            callback = parent;
+            const parameter = callback.params?.[0];
+            if (parameter?.type !== 'Identifier' || bindings.get(parameter) !== valueKey) return false;
+            const pending = call.callee.object;
+            if (pending?.type !== 'Identifier') return false;
+            const pendingKey = bindings.get(pending);
+            if (!pendingKey) return false;
+            let pendingDeclaration = null, unsafePending = false;
+            visit(ast, candidate => {
+              if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
+                  bindings.get(candidate.id) === pendingKey) {
+                if (pendingDeclaration || promiseMapParents?.get(candidate)?.kind !== 'const') unsafePending = true;
+                else pendingDeclaration = candidate;
+              }
+              if (candidate.type === 'AssignmentExpression' && candidate.left?.type === 'Identifier' &&
+                  bindings.get(candidate.left) === pendingKey) unsafePending = true;
+            });
+            if (unsafePending || !pendingDeclaration || pendingDeclaration.init?.type !== 'ArrayExpression') return false;
+            const spreads = pendingDeclaration.init.elements.filter(element => element?.type === 'SpreadElement');
+            if (spreads.length !== 1 || pendingDeclaration.init.elements.length !== 1) return false;
+            const valuesCall = spreads[0].argument;
+            if (valuesCall?.type !== 'CallExpression' || valuesCall.callee?.type !== 'MemberExpression' ||
+                valuesCall.callee.computed || valuesCall.callee.property?.name !== 'values' ||
+                valuesCall.callee.object?.type !== 'Identifier' ||
+                !manifestWorkerNativePromiseMapNames.has(valuesCall.callee.object.name)) return false;
+            const boundary = serializedWorkerCallbackBoundary(useNode);
+            return boundary && pendingDeclaration.start >= boundary.start &&
+              pendingDeclaration.end <= boundary.end;
+          }
+        }
+        current = parent;
+      }
+      return false;
+    };
     const nativePromiseMethod = node => {
       if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
       const methodName = node.callee.computed
         ? staticValue(node.callee.property, constants, 0, bindings) : node.callee.property.name;
       return ['then', 'catch', 'finally'].includes(methodName) &&
         (isNativePromiseExpression(node.callee.object, 0, node) ||
-          isGuardedNativePromiseMapValue(node.callee.object, node));
+          isGuardedNativePromiseMapValue(node.callee.object, node) ||
+          isManifestWorkerPromiseMapValue(node.callee.object, node));
     };
     const opaqueThenableMethod = node => {
       if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
