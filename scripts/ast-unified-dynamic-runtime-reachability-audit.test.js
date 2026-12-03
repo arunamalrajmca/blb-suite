@@ -10939,91 +10939,59 @@ test('traces explicit Promise-gate then and catch adapter callbacks but rejects 
 
 
 test('keeps custom injection-lock Map ownership opaque after replacement, escape, or competing consumers', () => {
-  const base = {
+  const makeFiles = (body, consumers = []) => ({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-    'scripts/main.js': "require('../tests/browser/injection-lock-map.spec.js');",
-    'extension/manifest.json': JSON.stringify({
-      manifest_version: 3,
-      background: { service_worker: 'background.js' }
-    }),
-    'extension/background.js': [
+    'scripts/main.js': [
       'const contentScriptInjectionLocks = new Map();',
       'function onFailure() {}',
-      'function ensureContentScriptInTab(tabId) {',
-      '  const existing = contentScriptInjectionLocks.get(tabId);',
-      '  if (existing) existing.catch(() => false);',
-      '}',
-      'chrome.tabs.onUpdated.addListener(async tabId => {',
-      '  const earlierActivation = contentScriptInjectionLocks.get(tabId);',
-      '  if (earlierActivation) {',
-      '    earlierActivation.catch(() => {}).then(async () => {});',
-      '    return earlierActivation;',
-      '  }',
-      '});'
-    ].join('\\n'),
-    'tests/browser/fixtures.js': [
-      'const test = base.extend({',
-      '  extensionWorker: async ({ context }, use) => {',
-      '    let [worker] = context.serviceWorkers();',
-      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
-      '    await use(worker);',
-      '  }',
-      '});'
-    ].join('\\n')
-  };
-  const makeTest = body => ({
-    'tests/browser/injection-lock-map.spec.js': [
-      'const { test } = require("./fixtures");',
-      'test("injected lock Map provenance", async ({ extensionWorker }) => {',
-      '  await extensionWorker.evaluate(id => {',
-      '    const gate = new Promise(resolve => {});',
-      '    const trackedLock = {',
-      '      then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
-      '      catch: onRejected => gate.catch(onRejected)',
-      '    };',
+      'const gate = new Promise(resolve => {});',
+      'const trackedLock = {',
+      '  then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
+      '  catch: onRejected => gate.catch(onRejected)',
+      '};',
       ...body,
-      '    trackedLock.then(onFailure, onFailure);',
-      '    trackedLock.catch(onFailure);',
-      '  }, 42);',
-      '});'
+      ...consumers
     ].join('\\n')
   });
   const cases = [
     {
       name: 'replacement',
-      body: [
-        '    contentScriptInjectionLocks.set(id, trackedLock);',
-        '    contentScriptInjectionLocks.set(id, Promise.resolve(false));'
-      ]
+      files: makeFiles([
+        'contentScriptInjectionLocks.set(42, trackedLock);',
+        'contentScriptInjectionLocks.set(42, Promise.resolve(false));',
+        'const current = contentScriptInjectionLocks.get(42);',
+        'if (current) current.catch(onFailure);'
+      ])
     },
     {
       name: 'escape',
-      body: [
-        '    globalThis.retainedTrackedLock = trackedLock;',
-        '    contentScriptInjectionLocks.set(id, trackedLock);'
-      ]
+      files: makeFiles([
+        'globalThis.retainedTrackedLock = trackedLock;',
+        'contentScriptInjectionLocks.set(42, trackedLock);',
+        'const current = contentScriptInjectionLocks.get(42);',
+        'if (current) current.catch(onFailure);'
+      ])
     },
     {
       name: 'competing consumers',
-      body: [
-        '    contentScriptInjectionLocks.set(id, trackedLock);',
-        '    const first = contentScriptInjectionLocks.get(id);',
-        '    const second = contentScriptInjectionLocks.get(id);',
-        '    first.catch(onFailure);',
-        '    second.catch(onFailure);'
-      ]
+      files: makeFiles([
+        'contentScriptInjectionLocks.set(42, trackedLock);',
+        'const first = contentScriptInjectionLocks.get(42);',
+        'const second = contentScriptInjectionLocks.get(42);',
+        'if (first) first.catch(onFailure);',
+        'if (second) second.catch(onFailure);'
+      ])
     }
   ];
   for (const candidate of cases) {
-    const result = run({...base, ...makeTest(candidate.body)});
+    const result = run(candidate.files);
     const sites = result.dynamicSites.filter(item =>
-      item.file === 'tests/browser/injection-lock-map.spec.js' &&
+      item.file === 'scripts/main.js' &&
       item.kind === 'external-callback-registration' &&
       item.expression === 'gate.catch');
-    assert.ok(sites.length > 0, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
-    assert.ok(sites.every(item => item.certainty === 'unresolved-callback-owner' ||
-      item.certainty === 'unresolved-opaque-thenable-callback-owner'),
-      candidate.name + ': ' + JSON.stringify(sites));
+    assert.equal(sites.length, 1, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.equal(sites[0].certainty, 'unresolved-callback-owner',
+      candidate.name + ': ' + JSON.stringify(sites[0]));
     assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
   }
 });
