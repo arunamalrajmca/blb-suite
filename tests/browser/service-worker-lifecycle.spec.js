@@ -3363,7 +3363,8 @@ test('BLB destination activation is retried after an overlapping same-origin act
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const originalRetry = ensureContentScriptInTabWithRetry;
-    const state = {release, originalRetry, retryCalls:0, lockObserved:false, thenObserved:false, catchObservations:[], thenObservation:null};
+    const originalHostAccess = hasHostAccessForTab;
+    const state = {release, originalRetry, originalHostAccess, retryCalls:0, lockObserved:false, thenObserved:false, catchObservations:[], thenObservation:null, recoveryPromise:null};
     const trackedLock = {
       then: (onFulfilled, onRejected) => {
         state.thenObserved = true;
@@ -3387,7 +3388,9 @@ test('BLB destination activation is retried after an overlapping same-origin act
       state.retryCalls += 1;
       return originalRetry(...args);
     };
+    hasHostAccessForTab = async () => false;
     contentScriptInjectionLocks.set(id, trackedLock);
+    state.recoveryPromise = ensureContentScriptInTab(id);
   }, tabId);
 
   try {
@@ -3395,10 +3398,9 @@ test('BLB destination activation is retried after an overlapping same-origin act
     expect(page.url()).toContain('/kjv/rom/8/28/');
     await expect.poll(() => extensionWorker.evaluate(async id => {
       const tab = await chrome.tabs.get(id);
-      return tab.status === 'complete' &&
-        globalThis.__blbOverlappingActivation.lockObserved === true &&
-        globalThis.__blbOverlappingActivation.thenObserved === true &&
-        globalThis.__blbOverlappingActivation.catchObservations.length > 0;
+      const state = globalThis.__blbOverlappingActivation;
+      return tab.status === 'complete' && state.lockObserved === true &&
+        state.thenObserved === true && state.catchObservations.length > 0;
     }, tabId), {timeout:10000}).toBe(true);
 
     // Capture the actual production callsites, not merely a same-named Map write.
@@ -3410,6 +3412,9 @@ test('BLB destination activation is retried after an overlapping same-origin act
     });
     expect(consumerTrace.thenObservation.stack).toContain('background.js:7819');
     expect(consumerTrace.thenObservation.mapIdentity).toBe(true);
+    expect(consumerTrace.catchObservations.some(observation =>
+      observation.stack.includes('background.js:3414') && observation.mapIdentity === true
+    )).toBe(true);
     expect(consumerTrace.catchObservations.some(observation =>
       observation.stack.includes('background.js:7813') && observation.mapIdentity === true
     )).toBe(true);
@@ -3433,7 +3438,9 @@ test('BLB destination activation is retried after an overlapping same-origin act
       if (state) {
         contentScriptInjectionLocks.delete(id);
         state.release();
+        if (state.recoveryPromise) await state.recoveryPromise;
         ensureContentScriptInTabWithRetry = state.originalRetry;
+        hasHostAccessForTab = state.originalHostAccess;
         delete globalThis.__blbOverlappingActivation;
       }
     }, tabId).catch(() => {});
