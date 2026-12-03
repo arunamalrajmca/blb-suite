@@ -4064,7 +4064,6 @@ test('does not import test-realm callback declarations into serialized extension
       'const { test } = require("./fixtures");',
       'function onWorkerFailure() {}',
       'function onInlineWorkerFailure() {}',
-      'function onReassignedFailure() {}',
       'test("worker callback realm", async ({ extensionWorker }) => {',
       '  await extensionWorker.evaluate(() => Promise.resolve().catch(onWorkerFailure));',
       '  await extensionWorker.evaluate(() => Promise.resolve().catch(workerRealmFailure));',
@@ -10552,10 +10551,12 @@ test('rejects CommonJS export objects with spreads and shadowed fixture require 
 
   const shadowedRequire = run({
     'tests/browser/fixtures.js': [
-      'function require(name) { return { test(name, callback) { callback({ page: {} }); } }; }',
-      'module.exports = { test: require("./fake-playwright").test };'
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({});',
+      'module.exports = { test };'
     ].join('\n'),
     'tests/browser/shadowed-fixture-require.spec.js': [
+      'function require(name) { return { test(name, callback) { callback({ page: {} }); } }; }',
       "const { test } = require('./fixtures');",
       'function onFailure() {}',
       'test("shadowed require cannot establish Playwright fixtures", async ({ page }) => {',
