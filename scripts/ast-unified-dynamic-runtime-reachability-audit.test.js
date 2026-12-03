@@ -4109,6 +4109,7 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
       'const runtimeContentScriptRegistrationLocks = new Map();',
       'const contentScriptInjectionLocks = new Map();',
       'function onWorkerFailure() {}',
+      'function onInlineWorkerFailure() {}',
       'function onInjectionFailure() {}',
       'function onShadowFailure() {}',
       'function onEscapedFailure() {}',
