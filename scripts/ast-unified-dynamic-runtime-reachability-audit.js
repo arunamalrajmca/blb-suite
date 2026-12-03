@@ -4547,6 +4547,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
     const playwrightObjectPropertyTypes = new Map();
     const playwrightNonNullPageIdentifierNodes = new WeakSet();
+    const nativeBlobTextReceiverIdentifiers = new WeakSet();
     const playwrightTypeOfExpression = (expression, depth = 0) => {
       if (!expression || depth > 8) return null;
       if (expression.type === 'ChainExpression') return playwrightTypeOfExpression(expression.expression, depth + 1);
@@ -4965,6 +4966,73 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       });
     });
+    // Blob.text() is a native Promise producer only for a value proven to
+    // be a Blob by an unshadowed global instanceof check. Reject any file that
+    // replaces or escapes the global Blob constructor/prototype, and any
+    // reassignment or property write to the guarded receiver.
+    const blobTextIntrinsicIsSafe = (() => {
+      let unsafe = false;
+      visit(ast, node => {
+        if (node.type === 'Identifier' && node.name === 'Blob' && !bindings.get(node)) {
+          const parent = parentByFile.get(file)?.get(node);
+          if (parent?.type !== 'BinaryExpression' || parent.operator !== 'instanceof' ||
+              parent.right !== node) unsafe = true;
+        }
+        const target = node.type === 'AssignmentExpression' ? node.left :
+          node.type === 'UpdateExpression' ? node.argument :
+          node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
+        const targetPath = target && staticMemberPath(target, constants, bindings);
+        if (targetPath === 'Blob.prototype' || targetPath?.startsWith('Blob.prototype.') ||
+            targetPath === 'globalThis.Blob' || targetPath?.startsWith('globalThis.Blob.') ||
+            targetPath === 'window.Blob' || targetPath?.startsWith('window.Blob.') ||
+            targetPath === 'self.Blob' || targetPath?.startsWith('self.Blob.')) unsafe = true;
+        if (node.type === 'CallExpression') {
+          const calleePath = staticMemberPath(node.callee, constants, bindings);
+          const firstPath = staticMemberPath(node.arguments[0], constants, bindings);
+          if (['Object.defineProperty', 'Object.defineProperties', 'Object.assign',
+               'Object.setPrototypeOf', 'Reflect.set', 'Reflect.defineProperty'].includes(calleePath) &&
+              (firstPath === 'Blob.prototype' || firstPath?.startsWith('Blob.prototype.') ||
+               firstPath === 'globalThis.Blob' || firstPath?.startsWith('globalThis.Blob.') ||
+               firstPath === 'window.Blob' || firstPath?.startsWith('window.Blob.') ||
+               firstPath === 'self.Blob' || firstPath?.startsWith('self.Blob.'))) unsafe = true;
+        }
+      });
+      return !unsafe;
+    })();
+    const positiveBlobInstanceofIdentifier = test => {
+      if (test?.type === 'BinaryExpression' && test.operator === 'instanceof' &&
+          test.left?.type === 'Identifier' && test.right?.type === 'Identifier' &&
+          test.right.name === 'Blob' && !bindings.get(test.right)) return test.left;
+      if (test?.type === 'LogicalExpression' && test.operator === '&&') {
+        return positiveBlobInstanceofIdentifier(test.left) || positiveBlobInstanceofIdentifier(test.right);
+      }
+      return null;
+    };
+    if (blobTextIntrinsicIsSafe) visit(ast, node => {
+      if (node.type !== 'IfStatement' || !node.consequent) return;
+      const guardedIdentifier = positiveBlobInstanceofIdentifier(node.test);
+      const key = guardedIdentifier && bindings.get(guardedIdentifier);
+      if (!key) return;
+      let owner = node;
+      while (owner && !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(owner.type)) {
+        owner = parentByFile.get(file)?.get(owner);
+      }
+      if (!owner || parameterIsReassigned(file, owner, key)) return;
+      let propertyMutation = false;
+      visit(owner.body, child => {
+        const target = child.type === 'AssignmentExpression' ? child.left :
+          child.type === 'UpdateExpression' ? child.argument :
+          child.type === 'UnaryExpression' && child.operator === 'delete' ? child.argument : null;
+        if (target?.type === 'MemberExpression' && target.object?.type === 'Identifier' &&
+            bindings.get(target.object) === key) propertyMutation = true;
+      });
+      if (propertyMutation) return;
+      visit(node.consequent, child => {
+        if (child.type === 'Identifier' && bindings.get(child) === key) {
+          nativeBlobTextReceiverIdentifiers.add(child);
+        }
+      });
+    });
     const playwrightPromiseMethods = {
       BrowserType: new Set(['launch', 'launchPersistentContext', 'connect', 'connectOverCDP']),
       Page: new Set([
@@ -5122,6 +5190,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const isNativePromiseExpression = (expression, depth = 0, useNode = null) => {
       if (!expression || depth > 8) return false;
       if (expression.type === 'ChainExpression') return isNativePromiseExpression(expression.expression, depth + 1, useNode);
+      if (expression.type === 'CallExpression' && expression.callee?.type === 'MemberExpression' &&
+          !expression.callee.computed && expression.callee.property?.name === 'text' &&
+          expression.callee.object?.type === 'Identifier' &&
+          nativeBlobTextReceiverIdentifiers.has(expression.callee.object)) return true;
       if (isNativePromiseFactory(expression) || isNativePlaywrightPromiseExpression(expression)) return true;
       if (expression.type === 'LogicalExpression' && expression.operator === '||' &&
           isNativePromiseFactory(expression.right) &&

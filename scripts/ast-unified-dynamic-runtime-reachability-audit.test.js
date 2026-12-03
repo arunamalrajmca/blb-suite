@@ -9636,6 +9636,65 @@ test('keeps custom local Playwright page and context fixture values opaque when 
 });
 
 
+test('recognizes Blob.text native Promises only behind an unshadowed Blob instance guard', () => {
+  const positive = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/blob-text-provenance.spec.js');",
+    'tests/browser/blob-text-provenance.spec.js': [
+      "const { test } = require('@playwright/test');",
+      'test("Blob text provenance", async ({ page }) => {',
+      '  await page.addInitScript(() => {',
+      '    const originalCreateObjectURL = URL.createObjectURL.bind(URL);',
+      '    URL.createObjectURL = blob => {',
+      '      if (blob instanceof Blob && blob.type === "application/json") {',
+      '        function onText() {}',
+      '        blob.text().then(onText);',
+      '      }',
+      '      return originalCreateObjectURL(blob);',
+      '    };',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  const native = positive.dynamicSites.find(item =>
+    item.file === 'tests/browser/blob-text-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.then' &&
+    item.callback === 'onText');
+  assert.ok(native?.certainty.startsWith('resolved-'), JSON.stringify({native,uncertainty:positive.uncertainty}));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+
+  const negatives = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/blob-text-provenance.spec.js');",
+    'tests/browser/blob-text-provenance.spec.js': [
+      "const { test } = require('@playwright/test');",
+      'test("Blob negative provenance", async ({ page }) => {',
+      '  function onText() {}',
+      '  const Blob = class {};',
+      '  const blob = { text() { return { then(callback) { callback(); } }; } };',
+      '  if (blob instanceof Blob) blob.text().then(onText);',
+      '});'
+    ].join('\n'),
+    'tests/browser/blob-text-mutated.spec.js': [
+      'Blob.prototype.text = function() { return { then() {} }; };',
+      'function readBlob(blob) {',
+      '  if (blob instanceof Blob) {',
+      '    function onText() {}',
+      '    blob.text().then(onText);',
+      '  }',
+      '}'
+    ].join('\n')
+  });
+  assert.ok(negatives.uncertainty.some(item =>
+    item.file === 'tests/browser/blob-text-provenance.spec.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'));
+  assert.ok(negatives.uncertainty.some(item =>
+    item.file === 'tests/browser/blob-text-mutated.spec.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'));
+  assert.equal(negatives.parseErrors.length, 0, JSON.stringify(negatives.parseErrors));
+});
+
+
 test('narrows single-assignment nullable Playwright Page cleanup handles only inside positive guards', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
