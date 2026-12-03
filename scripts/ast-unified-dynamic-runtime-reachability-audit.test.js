@@ -10953,7 +10953,7 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
       'trackedLock.then(onFailure, onFailure);',
       'trackedLock.catch(onFailure);',
       ...consumers
-    ].join('\\n')
+    ].join('\n')
   });
   const cases = [
     {
