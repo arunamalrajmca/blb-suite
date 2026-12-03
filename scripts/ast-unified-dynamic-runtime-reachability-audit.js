@@ -4372,7 +4372,10 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
         // a free identifier in that function. Only declarations physically
         // inside the serialized callback remain eligible until worker-global
         // lexical provenance is independently bridged.
-        if (serializedBoundary && definition &&
+        const isManifestWorkerGlobal = serializedBoundary && definition?.file === manifestWorkerFile &&
+          (serializedWorkerGlobalFunctions.get(callback.name) || []).some(owner =>
+            owner.node === definition.node);
+        if (serializedBoundary && definition && !isManifestWorkerGlobal &&
             !(definition.node.start >= serializedBoundary.start &&
               definition.node.end <= serializedBoundary.end)) {
           definition = null;
