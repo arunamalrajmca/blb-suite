@@ -4160,16 +4160,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
         scope: chromePromiseApiScopeForNode(node)
       });
     });
+    const chromePromiseApiMutationAffectsScope = (write, scope) =>
+      write.scope === null || (scope !== null && write.scope === scope);
     const chromePromiseApiMutatedAt = (apiPath, expression) => {
       const scope = chromePromiseApiScopeForNode(expression);
       return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
-        write.scope === null || (scope === null ? write.scope !== null : write.scope === scope));
+        chromePromiseApiMutationAffectsScope(write, scope));
     };
     const chromePromiseApiMutatedBefore = (apiPath, node) => {
       const scope = chromePromiseApiScopeForNode(node);
       return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
-        (write.scope === null || (scope === null ? write.scope !== null : write.scope === scope)) &&
-        write.node.start < node.start);
+        chromePromiseApiMutationAffectsScope(write, scope) && write.node.start < node.start);
     };
     // A bound Chrome API method retains the native API function and receiver.
     // Accept only an immutable, non-escaping const alias with the exact original

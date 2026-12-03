@@ -865,3 +865,12 @@ No production behavior change, version bump, release, or merge. PR #1118 remains
 - The official Chrome Extensions API reference documents `chrome.windows.remove(windowId, callback?)` as returning `Promise<void>` for Manifest V3 (Chrome 88+). The analyzer's MV3 Promise API registry already covered `chrome.windows.update` but omitted `chrome.windows.remove`.
 - Added the exact one-argument no-callback contract. Regression coverage also verifies that supplying the callback overload does not receive Promise ownership, and that mutation or local `chrome` shadowing remains opaque.
 - This is a static analyzer contract correction only; it does not change extension production code.
+
+## Chrome Promise API realm-scoped mutation correction — 2026-12-03
+
+- The post-#1118 analyzer census found a remaining `.then()` observation at `tests/browser/extension-lifecycle.spec.js:132`, where the receiver is the documented MV3 Promise-returning `chrome.storage.local.get(...)` call inside the Playwright service-worker evaluation callback.
+- The same spec later mutates `chrome.storage.local.get` inside the exact `func` callback passed to `chrome.scripting.executeScript({ world: 'ISOLATED' })`. That callback executes in the target tab's isolated world, not in the Playwright service-worker realm.
+- The mutation collector already assigns that callback a separate realm scope. The invalidation predicate incorrectly treated every scoped mutation as affecting a call whose realm scope was unknown (`null`), causing a target-tab-only override to taint the unrelated worker API call.
+- Corrected the predicate so a mutation affects a call only when it is global/unscoped or both mutation and call are proven to share the same non-null realm scope. Applied the same rule to prior-mutation checks for bound API aliases.
+- Added positive/negative source-shaped tests: an isolated-world mutation no longer taints a worker-realm API call; the same isolated-world call remains opaque; a truly global mutation still taints calls in every realm.
+- No production code or browser behavior changes. Callback ownership/census reduction is pending focused CI and a fresh analyzer run; do not count the line 132 observation as resolved until both pass.
