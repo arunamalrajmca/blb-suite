@@ -4354,8 +4354,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const pageType = verifyLocalFixtureYield(pageFunction, 'page', overrides, types);
           if (pageType) types.set('page', pageType);
         }
-      } else if (fixtureObject) unknownOverride = true;
-      localPlaywrightFixtureInfoByTest.set(key, {overrides, types, unknownOverride});
+        const pageContextProperty = pageFunction?.params?.[0]?.type === 'ObjectPattern'
+          ? pageFunction.params[0].properties.find(property =>
+            property.type === 'Property' && !property.computed &&
+            property.key?.name === 'context' && property.value?.type === 'Identifier')
+          : null;
+        const pageContextKey = pageContextProperty && bindings.get(pageContextProperty.value);
+        localPlaywrightFixtureInfoByTest.set(key, {overrides, types, unknownOverride, pageContextKey});
+      } else {
+        if (fixtureObject) unknownOverride = true;
+        localPlaywrightFixtureInfoByTest.set(key, {overrides, types, unknownOverride, pageContextKey:null});
+      }
     });
     visit(ast, node => {
       if (node.type === 'ImportDeclaration' && node.source?.value === './fixtures') {
@@ -4395,6 +4404,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return false;
     };
     for (const key of importedBrowserTypeBindings) addPlaywrightReceiverType(key, 'BrowserType');
+    for (const info of localPlaywrightFixtureInfoByTest.values()) {
+      if (info.types.get('page') === 'Page' && info.pageContextKey) {
+        addPlaywrightReceiverType(info.pageContextKey, 'BrowserContext');
+      }
+    }
     visit(ast, node => {
       if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier' ||
           !importedBrowserTestBindings.has(bindings.get(node.callee))) return;
@@ -4535,6 +4549,83 @@ function analyze(root = path.resolve(__dirname, '..')) {
         ? targetBindings?.get(parameter) || null : null);
       if (parameters.some(Boolean)) playwrightFunctionCallsites.push({ node, owner, parameters });
     });
+    const playwrightArrayElementTypes = new Map();
+    const playwrightEmptyArrayBindings = new Map();
+    visit(ast, node => {
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+          node.init?.type !== 'ArrayExpression' || node.init.elements.length !== 0 ||
+          parentByFile.get(file)?.get(node)?.kind !== 'const') return;
+      const key = bindings.get(node.id);
+      if (key && !(assignedFunctionWrites.get(file + '::' + key) || []).length) {
+        playwrightEmptyArrayBindings.set(key, node);
+      }
+    });
+    const playwrightArrayElementTypeOfExpression = (expression, depth = 0) => {
+      if (!expression || depth > 8) return null;
+      if (expression.type === 'ChainExpression' || expression.type === 'AwaitExpression') {
+        return playwrightArrayElementTypeOfExpression(expression.expression || expression.argument, depth + 1);
+      }
+      if (expression.type === 'Identifier') {
+        return playwrightArrayElementTypes.get(bindings.get(expression)) || null;
+      }
+      if (expression.type === 'ArrayExpression') {
+        if (!expression.elements.length || expression.elements.some(element => !element ||
+            element.type === 'SpreadElement')) return null;
+        const types = expression.elements.map(element => playwrightTypeOfExpression(element));
+        return types[0] && types.every(type => type === types[0]) ? types[0] : null;
+      }
+      if (expression.type === 'CallExpression' && expression.callee?.type === 'MemberExpression' &&
+          !expression.callee.computed) {
+        const method = expression.callee.property?.name;
+        if (method !== 'filter' || expression.arguments.length !== 1 ||
+            expression.arguments[0]?.type === 'SpreadElement') return null;
+        const callback = expression.arguments[0];
+        const validFilter = ['ArrowFunctionExpression', 'FunctionExpression'].includes(callback?.type) ||
+          (callback?.type === 'Identifier' && callback.name === 'Boolean' && !bindings.get(callback));
+        return validFilter ? playwrightArrayElementTypeOfExpression(expression.callee.object, depth + 1) : null;
+      }
+      return null;
+    };
+    const inferMutablePlaywrightArrayElementType = (arrayKey, declaration) => {
+      const parents = parentByFile.get(file);
+      const pushedTypes = [];
+      let invalid = false;
+      visit(ast, node => {
+        if (invalid) return;
+        if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+            node.callee.object?.type === 'Identifier' && bindings.get(node.callee.object) === arrayKey) {
+          const method = node.callee.computed
+            ? staticValue(node.callee.property, constants, 0, bindings)
+            : node.callee.property?.name;
+          if (method === 'push' && node.arguments.length &&
+              node.arguments.every(argument => argument?.type !== 'SpreadElement')) {
+            for (const argument of node.arguments) {
+              const type = playwrightTypeOfExpression(argument);
+              if (!type) { invalid = true; return; }
+              pushedTypes.push(type);
+            }
+          } else if (method !== 'pop' || node.arguments.length !== 0) invalid = true;
+        }
+        if (node.type === 'Identifier' && bindings.get(node) === arrayKey) {
+          const parent = parents?.get(node);
+          if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+          if (parent?.type === 'ForOfStatement' && parent.right === node) return;
+          if (parent?.type === 'MemberExpression' && parent.object === node) {
+            if (!parent.computed && parent.property?.name === 'length') return;
+            const call = parents?.get(parent);
+            if (call?.type === 'CallExpression' && call.callee === parent) {
+              const method = parent.computed
+                ? staticValue(parent.property, constants, 0, bindings)
+                : parent.property?.name;
+              if (method === 'push' || (method === 'pop' && call.arguments.length === 0)) return;
+            }
+          }
+          invalid = true;
+        }
+      });
+      if (invalid || !pushedTypes.length || pushedTypes.some(type => type !== pushedTypes[0])) return null;
+      return pushedTypes[0];
+    };
     let playwrightTypeChanged = true;
     for (let pass = 0; pass < 8 && playwrightTypeChanged; pass++) {
       playwrightTypeChanged = false;
@@ -4551,7 +4642,36 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (!candidates.length || !candidates[0] || candidates.some(type => type !== candidates[0])) continue;
         if (addPlaywrightReceiverType(key, candidates[0])) playwrightTypeChanged = true;
       }
+      for (const [arrayKey, declaration] of playwrightEmptyArrayBindings) {
+        const inferredType = inferMutablePlaywrightArrayElementType(arrayKey, declaration);
+        const previousType = playwrightArrayElementTypes.get(arrayKey) || null;
+        if (inferredType !== previousType) {
+          if (inferredType) playwrightArrayElementTypes.set(arrayKey, inferredType);
+          else playwrightArrayElementTypes.delete(arrayKey);
+          playwrightTypeChanged = true;
+        }
+      }
       visit(ast, node => {
+        if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+            !node.callee.computed && node.callee.property?.name === 'map' &&
+            node.arguments.length === 1 &&
+            ['ArrowFunctionExpression', 'FunctionExpression'].includes(node.arguments[0]?.type)) {
+          const elementType = playwrightArrayElementTypeOfExpression(node.callee.object);
+          const callback = node.arguments[0];
+          const parameter = callback.params?.[0];
+          const parameterKey = parameter?.type === 'Identifier' ? bindings.get(parameter) : null;
+          if (elementType && parameterKey && !parameterIsReassigned(file, callback, parameterKey) &&
+              addPlaywrightReceiverType(parameterKey, elementType)) playwrightTypeChanged = true;
+        }
+        if (node.type === 'ForOfStatement') {
+          const elementType = playwrightArrayElementTypeOfExpression(node.right);
+          const target = node.left?.type === 'VariableDeclaration'
+            ? node.left.declarations?.[0]?.id : node.left;
+          const targetKey = target?.type === 'Identifier' ? bindings.get(target) : null;
+          if (elementType && targetKey && addPlaywrightReceiverType(targetKey, elementType)) {
+            playwrightTypeChanged = true;
+          }
+        }
         if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' && node.init) {
           const key = bindings.get(node.id);
           if (!key || (assignedFunctionWrites.get(file + '::' + key) || []).length) return;

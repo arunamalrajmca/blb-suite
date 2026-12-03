@@ -9384,7 +9384,7 @@ test('verifies local Playwright context and page fixture producers before typing
       "const { test: base, chromium } = require('@playwright/test');",
       'const test = base.extend({',
       '  context: async ({}, use) => { const context = await chromium.launchPersistentContext("", {}); await use(context); await context.close(); },',
-      '  page: async ({ context }, use) => { const page = await context.newPage(); await use(page); await page.close(); }',
+      '  page: async ({ context }, use) => { const page = await context.newPage(); await use(page); await page.close().catch(onFailure); }',
       '});',
       'function onFailure() {}',
       'test("verified local fixtures", async ({ page, context }) => {',
@@ -9399,7 +9399,7 @@ test('verifies local Playwright context and page fixture producers before typing
     item.file === 'tests/browser/local-playwright-fixtures.spec.js' &&
     item.kind === 'external-callback-registration' && item.expression === '.catch' &&
     item.callback === 'onFailure');
-  assert.equal(sites.length, 3, JSON.stringify({sites,uncertainty:result.uncertainty}));
+  assert.equal(sites.length, 4, JSON.stringify({sites,uncertainty:result.uncertainty}));
   assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
@@ -9598,4 +9598,73 @@ test('does not infer extensionStorage Promise methods from a custom thenable fix
     assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
+});
+
+
+test('tracks homogeneous Playwright pages through array filter/map and bounded push/for-of flows', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/page-array-provenance.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/page-array-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("homogeneous page array literal", async ({ context }) => {',
+      '  const first = await context.newPage();',
+      '  const second = await context.newPage();',
+      '  await Promise.all([first, second].filter(Boolean).map(page => page.close().catch(onFailure)));',
+      '});',
+      'test("homogeneous mutable page array", async ({ context }) => {',
+      '  const openedPages = [];',
+      '  const targetPage = await context.newPage();',
+      '  openedPages.push(targetPage);',
+      '  for (const page of openedPages) page.close().catch(onFailure);',
+      '  openedPages.pop();',
+      '});'
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/page-array-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(sites.length, 2, JSON.stringify({sites,uncertainty:result.uncertainty}));
+  assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('keeps heterogeneous Playwright page arrays opaque instead of assigning a misleading element type', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/page-array-provenance.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/page-array-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'const onFailure = globalThis.onFailure;',
+      'test("heterogeneous array literal", async ({ context }) => {',
+      '  const page = await context.newPage();',
+      '  const mixed = [page, { close() { return { catch(callback) { return callback(); } }; } }];',
+      '  mixed.map(item => item.close().catch(onFailure));',
+      '});',
+      'test("heterogeneous mutable array", async ({ context }) => {',
+      '  const pages = [];',
+      '  pages.push(await context.newPage());',
+      '  pages.push({ close() { return { catch(callback) { return callback(); } }; } });',
+      '  for (const item of pages) item.close().catch(onFailure);',
+      '});'
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/page-array-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch');
+  assert.equal(sites.length, 2, JSON.stringify({sites,uncertainty:result.uncertainty}));
+  assert.ok(sites.every(item => item.certainty === 'unresolved-opaque-thenable-callback-owner'), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
