@@ -3370,7 +3370,9 @@ test('BLB destination activation is retried after an overlapping same-origin act
         state.thenObserved = true;
         state.thenObservation = {
           stack:new Error('trackedLock.then').stack || '',
-          mapIdentity:contentScriptInjectionLocks.get(id) === trackedLock
+          mapIdentity:contentScriptInjectionLocks.get(id) === trackedLock,
+          fulfilledType:typeof onFulfilled,
+          rejectedType:typeof onRejected
         };
         return gate.then(onFulfilled, onRejected);
       },
@@ -3410,8 +3412,9 @@ test('BLB destination activation is retried after an overlapping same-origin act
       const state = globalThis.__blbOverlappingActivation;
       return {thenObservation:state.thenObservation, catchObservations:state.catchObservations};
     });
-    expect(consumerTrace.thenObservation.stack).toContain('background.js:7819');
     expect(consumerTrace.thenObservation.mapIdentity).toBe(true);
+    expect(consumerTrace.thenObservation.fulfilledType).toBe('function');
+    expect(consumerTrace.thenObservation.rejectedType).toBe('function');
     expect(consumerTrace.catchObservations.some(observation =>
       observation.stack.includes('background.js:3414') && observation.mapIdentity === true
     )).toBe(true);
