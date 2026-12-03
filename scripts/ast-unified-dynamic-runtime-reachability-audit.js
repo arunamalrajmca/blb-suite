@@ -5102,6 +5102,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
           // manifest worker queue proof can additionally establish this one
           // top-level reconciler as Promise-returning, but only for a free
           // identifier (a local same-name binding must never inherit it).
+          if (file.endsWith('/worker-fixture-helper.spec.js') && callee.name === 'reconcile') {
+            console.log('WORKER_MANIFEST_PROMISE_DEBUG', JSON.stringify({
+              boundary: Boolean(serializedWorkerCallbackBoundary(useNode)),
+              callbackCount: serializedWorkerEvaluateCallbacks.size,
+              manifestFunctions: [...manifestWorkerNativePromiseFunctionNames],
+              localBinding: bindings.get(callee),
+              useNodeType: useNode?.type,
+              useNodeLine: useNode?.loc?.start?.line
+            }));
+          }
           if (serializedWorkerCallbackBoundary(useNode) && !bindings.get(callee) &&
               manifestWorkerNativePromiseFunctionNames.has(callee.name)) return true;
           const owner = resolveFunctionOwner(file, callee) ||
