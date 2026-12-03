@@ -3398,11 +3398,12 @@ test('BLB destination activation is retried after an overlapping same-origin act
     // Capture the actual production callsites, not merely a same-named Map write.
     // The async listener's return must assimilate the thenable; its catch path
     // must originate at the earlierActivation read in the same listener.
-    await extensionWorker.evaluate(() => {
+    const consumerTrace = await extensionWorker.evaluate(() => {
       const state = globalThis.__blbOverlappingActivation;
-      expect(state.thenStack).toContain('background.js:7819');
-      expect(state.catchStacks.some(stack => stack.includes('background.js:7813'))).toBe(true);
+      return {thenStack:state.thenStack, catchStacks:state.catchStacks};
     });
+    expect(consumerTrace.thenStack).toContain('background.js:7819');
+    expect(consumerTrace.catchStacks.some(stack => stack.includes('background.js:7813'))).toBe(true);
 
     await extensionWorker.evaluate(id => {
       const state = globalThis.__blbOverlappingActivation;
