@@ -820,3 +820,16 @@ This is the test-local VM queue, not production `blbTabCreationQueue`. No owners
 - HARD-GATE — PR: repository AST audit/checkpoint section is still running at the time of this update; package validation and browser regression matrix are selector-skipped.
 
 PR #1118 remains draft/open/unmerged on `main`. Audit tooling/tests/docs only; no production code, version bump, or release change.
+
+
+## CommonJS helper Promise-return boundary — 2026-12-03
+
+A source-backed candidate was inspected at `tests/browser/extension-reference-actions.spec.js:1509`:
+
+- The receiver is `waitForNewMultiVerseTab(extensionWorker, beforeIds)`, imported by immutable destructuring from `./extension-test-helpers`.
+- The helper is an `async function` in `tests/browser/extension-test-helpers.js`, and its CommonJS `module.exports` object exposes that function.
+- Async-function invocation is intrinsically native-Promise-valued, but the current analyzer's imported-function resolver does not yet connect this destructured CommonJS binding to the exported function. A source-shaped positive test exposed this gap; the negative custom-thenable export remained unresolved as intended.
+- The attempted CommonJS import/export bridge was not retained because it did not resolve the actual binding in CI. No callback-owner reclassification or census reduction is claimed from this investigation.
+- Next work is to establish the exact eslint-scope binding identity for destructured CommonJS imports and the matching explicit `module.exports` property, with shadowing/reassignment negatives, before allowing async-return provenance to cross that boundary.
+
+Keep this `.catch()` observation unresolved until that bridge is source-proven and the focused analyzer workflow passes.
