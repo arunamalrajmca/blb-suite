@@ -9714,3 +9714,33 @@ test('traces BrowserContext through an immutable arrow launch helper and a singl
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
   assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
 });
+
+
+test('traces nested Playwright test-local BrowserType arrow launch helpers into optional cleanup', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/browser-context-assignment.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/browser-context-assignment.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("nested arrow launch helper", async ({ extensionPath }) => {',
+      "  const { chromium } = require('@playwright/test');",
+      '  const launch = () => chromium.launchPersistentContext("/tmp/profile", {});',
+      '  let browserContext;',
+      '  try { browserContext = await launch(); }',
+      '  finally { await browserContext?.close().catch(onFailure); }',
+      '});'
+    ].join('\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'tests/browser/browser-context-assignment.spec.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.ok(site?.certainty.startsWith('resolved-'), JSON.stringify({site,uncertainty:result.uncertainty}));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
