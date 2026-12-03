@@ -9438,3 +9438,78 @@ test('keeps custom local Playwright page and context fixture values opaque when 
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('propagates Playwright types through exact helper object returns and destructuring', () => {
+  const result = run({
+    'scripts/playwright-object-provenance.js': [
+      "const { chromium } = require('@playwright/test');",
+      'function onFailure() {}',
+      'async function launchBrowser() {',
+      '  const context = await chromium.launchPersistentContext("/tmp/profile");',
+      '  return { context };',
+      '}',
+      'async function openPopupDocumentForInspection(context) {',
+      '  const target = await context.newPage();',
+      '  const popup = await context.newPage();',
+      '  return { target, popup };',
+      '}',
+      'async function run() {',
+      '  const launched = await launchBrowser();',
+      '  const { context } = launched;',
+      '  const ordinary = await openPopupDocumentForInspection(context);',
+      '  ordinary.popup.close().catch(onFailure);',
+      '  ordinary.target.close().catch(onFailure);',
+      '  const page = ordinary.popup;',
+      '  page.evaluate(() => true).catch(onFailure);',
+      '}'
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'scripts/playwright-object-provenance.js' &&
+    item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+    item.callback === 'onFailure');
+  assert.equal(sites.length, 3, JSON.stringify(sites));
+  assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not propagate Playwright object properties from multiple or mutable helper returns', () => {
+  const multipleReturns = run({
+    'scripts/playwright-object-provenance.js': [
+      "const { chromium } = require('@playwright/test');",
+      'function onFailure() {}',
+      'async function launchBrowser() { return { context: await chromium.launchPersistentContext("/tmp/profile") }; }',
+      'async function openPage(context, choose) {',
+      '  if (choose) return { page: await context.newPage() };',
+      '  return { page: { close() { return { catch(callback) { return callback(); } }; } } };',
+      '}',
+      'async function run() {',
+      '  const launched = await launchBrowser();',
+      '  const result = await openPage(launched.context, true);',
+      '  result.page.close().catch(onFailure);',
+      '}'
+    ].join('\n')
+  });
+  const mutableDestructure = run({
+    'scripts/playwright-object-provenance.js': [
+      "const { chromium } = require('@playwright/test');",
+      'function onFailure() {}',
+      'async function launchBrowser() { return { context: await chromium.launchPersistentContext("/tmp/profile") }; }',
+      'async function run() {',
+      '  const launched = await launchBrowser();',
+      '  let { context } = launched;',
+      '  context = { close() { return { catch(callback) { return callback(); } }; } };',
+      '  context.close().catch(onFailure);',
+      '}'
+    ].join('\n')
+  });
+  for (const result of [multipleReturns, mutableDestructure]) {
+    const site = result.dynamicSites.find(item =>
+      item.file === 'scripts/playwright-object-provenance.js' &&
+      item.kind === 'external-callback-registration' && item.expression === '.catch' &&
+      item.callback === 'onFailure');
+    assert.equal(site?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
+});

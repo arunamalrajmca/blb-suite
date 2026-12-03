@@ -4371,21 +4371,52 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (fixtureType) addPlaywrightReceiverType(key, fixtureType);
       }
     });
+    const playwrightCallOwnerCache = new WeakMap();
+    const resolvePlaywrightCallOwner = call => {
+      if (playwrightCallOwnerCache.has(call)) return playwrightCallOwnerCache.get(call);
+      const owner = call?.callee?.type === 'Identifier' ? resolveFunctionOwner(file, call.callee) : null;
+      playwrightCallOwnerCache.set(call, owner);
+      return owner;
+    };
+    const functionReturnExpressions = owner => {
+      const returns = [];
+      const collect = node => {
+        if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
+        if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type) &&
+            node !== owner.node) return;
+        if (node.type === 'ReturnStatement') {
+          if (node.argument) returns.push(node.argument);
+          return;
+        }
+        for (const [key, value] of Object.entries(node)) {
+          if (['loc', 'start', 'end', 'range'].includes(key)) continue;
+          if (Array.isArray(value)) value.forEach(collect);
+          else if (value && typeof value.type === 'string') collect(value);
+        }
+      };
+      if (owner.node.body?.type === 'BlockStatement') collect(owner.node.body);
+      else returns.push(owner.node.body);
+      return returns;
+    };
+    const playwrightObjectPropertyTypes = new Map();
     const playwrightTypeOfExpression = (expression, depth = 0) => {
       if (!expression || depth > 8) return null;
       if (expression.type === 'ChainExpression') return playwrightTypeOfExpression(expression.expression, depth + 1);
       if (expression.type === 'AwaitExpression') return playwrightTypeOfExpression(expression.argument, depth + 1);
       if (expression.type === 'Identifier') return playwrightReceiverTypes.get(bindings.get(expression)) || null;
+      if (expression.type === 'MemberExpression' && expression.object?.type === 'Identifier') {
+        const objectKey = bindings.get(expression.object);
+        const property = expression.computed
+          ? staticValue(expression.property, constants, 0, bindings)
+          : expression.property?.name;
+        return typeof property === 'string'
+          ? playwrightObjectPropertyTypes.get(objectKey)?.get(property) || null : null;
+      }
       if (expression.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
-        const owner = resolveFunctionOwner(file, expression.callee);
+        const owner = resolvePlaywrightCallOwner(expression);
         if (owner?.file === file) {
-          if (owner.node.body?.type !== 'BlockStatement') {
-            return playwrightTypeOfExpression(owner.node.body, depth + 1);
-          }
-          const returns = owner.node.body.body.filter(statement => statement.type === 'ReturnStatement');
-          if (returns.length === 1 && returns[0].argument) {
-            return playwrightTypeOfExpression(returns[0].argument, depth + 1);
-          }
+          const returns = functionReturnExpressions(owner);
+          if (returns.length === 1) return playwrightTypeOfExpression(returns[0], depth + 1);
         }
         return null;
       }
@@ -4410,24 +4441,44 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (receiverType === 'Locator' && method === 'locator') return 'Locator';
       return null;
     };
+    const playwrightObjectPropertiesOfCall = expression => {
+      if (expression?.type === 'AwaitExpression') expression = expression.argument;
+      if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'Identifier') return null;
+      const owner = resolvePlaywrightCallOwner(expression);
+      if (owner?.file !== file) return null;
+      const returns = functionReturnExpressions(owner);
+      if (returns.length !== 1 || returns[0]?.type !== 'ObjectExpression') return null;
+      const properties = new Map();
+      for (const property of returns[0].properties || []) {
+        if (property.type !== 'Property' || property.computed || property.kind !== 'init') continue;
+        const name = property.key?.name ?? property.key?.value;
+        const type = playwrightTypeOfExpression(property.value);
+        if (typeof name === 'string' && type) properties.set(name, type);
+      }
+      return properties.size ? properties : null;
+    };
+    const playwrightFunctionCallsites = [];
+    visit(ast, node => {
+      if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
+      const owner = resolvePlaywrightCallOwner(node);
+      if (owner?.file !== file || !owner.node.params?.length) return;
+      const targetBindings = bindingByFile.get(owner.file);
+      const parameters = owner.node.params.map(parameter => parameter.type === 'Identifier'
+        ? targetBindings?.get(parameter) || null : null);
+      if (parameters.some(Boolean)) playwrightFunctionCallsites.push({ node, owner, parameters });
+    });
     let playwrightTypeChanged = true;
     for (let pass = 0; pass < 8 && playwrightTypeChanged; pass++) {
       playwrightTypeChanged = false;
       const parameterTypeCandidates = new Map();
-      visit(ast, node => {
-        if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
-        const owner = resolveFunctionOwner(file, node.callee);
-        if (owner?.file !== file) return;
-        const targetBindings = bindingByFile.get(owner.file);
-        for (let index = 0; index < Math.min(node.arguments.length, owner.node.params.length); index++) {
-          const parameter = owner.node.params[index];
-          if (parameter.type !== 'Identifier') continue;
-          const parameterKey = targetBindings?.get(parameter);
+      for (const { node, owner, parameters } of playwrightFunctionCallsites) {
+        for (let index = 0; index < Math.min(node.arguments.length, parameters.length); index++) {
+          const parameterKey = parameters[index];
           if (!parameterKey || parameterIsReassigned(file, owner.node, parameterKey)) continue;
           if (!parameterTypeCandidates.has(parameterKey)) parameterTypeCandidates.set(parameterKey, []);
           parameterTypeCandidates.get(parameterKey).push(playwrightTypeOfExpression(node.arguments[index]));
         }
-      });
+      }
       for (const [key, candidates] of parameterTypeCandidates) {
         if (!candidates.length || !candidates[0] || candidates.some(type => type !== candidates[0])) continue;
         if (addPlaywrightReceiverType(key, candidates[0])) playwrightTypeChanged = true;
@@ -4438,6 +4489,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (!key || (assignedFunctionWrites.get(file + '::' + key) || []).length) return;
           const type = playwrightTypeOfExpression(node.init);
           if (type && addPlaywrightReceiverType(key, type)) playwrightTypeChanged = true;
+          const objectProperties = playwrightObjectPropertiesOfCall(node.init);
+          if (objectProperties) playwrightObjectPropertyTypes.set(key, objectProperties);
+        }
+        if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' && node.init &&
+            parentByFile.get(file)?.get(node)?.kind === 'const') {
+          const objectProperties = node.init.type === 'Identifier'
+            ? playwrightObjectPropertyTypes.get(bindings.get(node.init))
+            : playwrightObjectPropertiesOfCall(node.init);
+          if (!objectProperties) return;
+          for (const property of node.id.properties || []) {
+            if (property.type !== 'Property' || property.computed || property.value?.type !== 'Identifier') continue;
+            const name = property.key?.name ?? property.key?.value;
+            const type = objectProperties.get(name);
+            if (type && addPlaywrightReceiverType(bindings.get(property.value), type)) playwrightTypeChanged = true;
+          }
         }
         if (node.type === 'AssignmentExpression' && node.operator === '=' && node.left?.type === 'Identifier') {
           const key = bindings.get(node.left);
@@ -4468,8 +4534,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const isNativePlaywrightPromiseExpression = expression => {
       if (expression?.type === 'ChainExpression') expression = expression.expression;
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
-          expression.callee.computed || expression.callee.object?.type !== 'Identifier') return false;
-      const receiverType = playwrightReceiverTypes.get(bindings.get(expression.callee.object));
+          expression.callee.computed) return false;
+      const receiverType = playwrightTypeOfExpression(expression.callee.object);
       return Boolean(receiverType && playwrightPromiseMethods[receiverType]?.has(expression.callee.property?.name));
     };
     const isNativePlaywrightEvaluate = expression => {
