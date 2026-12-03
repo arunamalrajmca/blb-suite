@@ -4229,8 +4229,8 @@ test('bridges only the exact manifest-worker reconciliation Promise queue into s
   const reconcilerCatch = result.dynamicSites.find(item =>
     item.file === 'tests/browser/worker-reconciliation-queue.spec.js' &&
     item.kind === 'external-callback-registration' &&
-    item.expression === 'reconcileRuntimeContentScriptRegistrations().catch' &&
-    item.callback === 'onReconciliationFailure');
+    item.line === 6 && item.callback === 'onReconciliationFailure' &&
+    item.certainty.startsWith('resolved-'));
   assert.ok(reconcilerCatch, JSON.stringify(result.dynamicSites));
   assert.ok(reconcilerCatch.certainty.startsWith('resolved-'), JSON.stringify(reconcilerCatch));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
@@ -4281,8 +4281,7 @@ test('does not bridge a shadowed or opaquely replaced worker reconciliation queu
   const shadowReconcilerCatch = shadowed.dynamicSites.find(item =>
     item.file === 'tests/browser/worker-reconciliation-queue-shadow.spec.js' &&
     item.kind === 'external-callback-registration' &&
-    item.expression === 'reconcileRuntimeContentScriptRegistrations().catch' &&
-    item.callback === 'onQueueFailure');
+    item.line === 8 && item.callback === 'onQueueFailure');
   assert.equal(shadowReconcilerCatch?.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(shadowReconcilerCatch));
 
   const replaced = run({
