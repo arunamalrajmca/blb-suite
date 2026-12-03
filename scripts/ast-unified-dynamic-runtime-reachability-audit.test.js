@@ -3976,15 +3976,20 @@ test('recognizes the Playwright extensionWorker.evaluate Promise contract only i
       'const { test } = require("./fixtures");',
       'function onEvaluated() {}',
       'function evaluatePage() { return true; }',
-      'function run(extensionWorker) {',
+      'test("worker evaluation", async ({ extensionWorker }) => {',
       '  extensionWorker.evaluate(() => true).then(onEvaluated);',
       '  extensionWorker.evaluate(evaluatePage, {value:1}).catch(onEvaluated);',
-      '}',
+      '});',
       'function runOther(otherWorker) { otherWorker.evaluate(() => true).then(onEvaluated); }'
     ].join('\n'),
     'tests/browser/worker-evaluate-unbound.spec.js': [
+      'const { test } = require("./fixtures");',
       'function onEvaluated() {}',
-      'function run(extensionWorker) { extensionWorker.evaluate(() => true).then(onEvaluated); }'
+      'function run(extensionWorker) { extensionWorker.evaluate(() => true).then(onEvaluated); }',
+      'test("unbound worker", async () => {',
+      '  const extensionWorker = makeUnknownWorker();',
+      '  extensionWorker.evaluate(() => true).then(onEvaluated);',
+      '});'
     ].join('\n'),
     'tests/browser/worker-evaluate-mutated.spec.js': [
       'function onEvaluated() {}',
@@ -4007,7 +4012,7 @@ test('recognizes the Playwright extensionWorker.evaluate Promise contract only i
     item.line === 4 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
   assert.ok(result.uncertainty.some(item => item.file === 'tests/browser/worker-evaluate-unbound.spec.js' &&
-    item.line === 2 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    item.line === 6 && item.certainty === 'unresolved-opaque-thenable-callback-owner'),
     JSON.stringify(result.uncertainty));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });

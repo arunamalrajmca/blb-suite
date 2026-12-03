@@ -3729,13 +3729,41 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       return verified;
     })();
-    const importsStableBrowserFixtures = ast.body.some(statement =>
-      statement.type === 'ImportDeclaration' && statement.source?.value === './fixtures') ||
-      ast.body.some(statement => statement.type === 'VariableDeclaration' &&
-        statement.declarations.some(declaration =>
-          declaration.init?.type === 'CallExpression' &&
-          declaration.init.callee?.type === 'Identifier' && declaration.init.callee.name === 'require' &&
-          declaration.init.arguments[0]?.type === 'Literal' && declaration.init.arguments[0].value === './fixtures'));
+    const importedBrowserTestBindings = new Set();
+    visit(ast, node => {
+      if (node.type === 'ImportDeclaration' && node.source?.value === './fixtures') {
+        for (const specifier of node.specifiers || []) {
+          if (specifier.type === 'ImportSpecifier' && specifier.imported?.name === 'test') {
+            const key = bindings.get(specifier.local);
+            if (key) importedBrowserTestBindings.add(key);
+          }
+        }
+      }
+      if (node.type !== 'VariableDeclarator' || node.id?.type !== 'ObjectPattern' ||
+          node.init?.type !== 'CallExpression' || node.init.callee?.type !== 'Identifier' ||
+          node.init.callee.name !== 'require' || node.init.arguments[0]?.type !== 'Literal' ||
+          node.init.arguments[0].value !== './fixtures') return;
+      for (const property of node.id.properties || []) {
+        if (property.type !== 'Property' || property.computed || property.key?.name !== 'test' ||
+            property.value?.type !== 'Identifier') continue;
+        const key = bindings.get(property.value);
+        if (key) importedBrowserTestBindings.add(key);
+      }
+    });
+    const browserFixtureWorkerBindings = new Set();
+    visit(ast, node => {
+      if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier' ||
+          !importedBrowserTestBindings.has(bindings.get(node.callee))) return;
+      const callback = node.arguments[1];
+      if (!['ArrowFunctionExpression', 'FunctionExpression'].includes(callback?.type) ||
+          callback.params?.[0]?.type !== 'ObjectPattern') return;
+      for (const property of callback.params[0].properties || []) {
+        if (property.type !== 'Property' || property.computed ||
+            property.key?.name !== 'extensionWorker' || property.value?.type !== 'Identifier') continue;
+        const key = bindings.get(property.value);
+        if (key) browserFixtureWorkerBindings.add(key);
+      }
+    });
     const isNativePlaywrightEvaluate = expression => {
       if (!rel(root, file).startsWith('tests/') || !file.endsWith('.spec.js') ||
           expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
@@ -3746,7 +3774,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           expression.arguments.length < 1 || expression.arguments.length > 2 ||
           expression.arguments.some(argument => argument?.type === 'SpreadElement')) return false;
       if (expression.callee.object.name === 'extensionWorker' &&
-          (!bindings.get(expression.callee.object) || !importsStableBrowserFixtures ||
+          (!bindings.get(expression.callee.object) ||
+           !browserFixtureWorkerBindings.has(bindings.get(expression.callee.object)) ||
            !hasVerifiedExtensionWorkerFixture)) return false;
       const pageFunction = expression.arguments[0];
       return ['ArrowFunctionExpression', 'FunctionExpression'].includes(pageFunction?.type) ||
