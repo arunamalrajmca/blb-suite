@@ -844,3 +844,16 @@ Keep this `.catch()` observation unresolved until that bridge is source-proven a
 - Focused AST tests passed **334/334**; the full analyzer completed with **0 parse errors**, 144 execution roots, 56,629 graph edges, 4,729 dynamic/runtime sites, and 1,461 scoped uncertainty sites.
 - Fresh callback-owner census at this checkpoint: **92 observations / 91 unique source locations / 23 source expressions**; ownership = **90 opaque thenable / 2 unresolved spread callback**. This is one fewer observation and source location than the preceding 93 / 92 census. The CommonJS async helper is no longer counted as an opaque thenable owner. Other opaque thenable and spread callback cases remain unresolved.
 - No production code, version bump, release, or merge. PR #1118 remains draft/open against `main`.
+
+
+## Manifest-worker async function Promise producers — 2026-12-03
+
+- Extended the exact manifest-selected service-worker bridge from the queue reconciler to unique top-level `async function` declarations in that same worker file. An async invocation is a native Promise by language semantics; it is admitted only when the declaration binding has no observed reassignment and the serialized `extensionWorker.evaluate()` callback uses an unbound/free identifier.
+- Positive source-shaped coverage proves `recoverConfiguredTabsOnStartup()` and `unregisterRuntimeContentScriptForPattern()` inside the verified serialized worker callback. Negative coverage keeps callback-local same-name shadowing, duplicate worker declarations, and reassigned worker functions unresolved.
+- This removed five actual opaque-thenable observations in `tests/browser/service-worker-lifecycle.spec.js` (the startup recovery call and four unregistration calls). The unrelated Playwright receiver calls (`page.close()`, `page.goto()`, `context.newPage()`, CDP cleanup, etc.) remain unresolved; no generic Playwright Promise assumption was added.
+- Focused AST tests passed **336/336**; the full analyzer completed with **0 parse errors**, 144 execution roots, 56,663 graph edges, 4,730 dynamic/runtime sites, and 1,454 scoped uncertainty sites.
+- Fresh callback-owner census: **85 observations / 84 unique source locations / 23 source expressions**; ownership = **83 opaque thenable / 2 unresolved spread callback**. This is seven fewer observations and locations than the preceding 92 / 91 census. The CommonJS async helper and five manifest-worker async calls are now source-proven; the remaining opaque thenable and spread observations stay unresolved.
+- CommonJS provenance safeguards were tightened: the importer must use the unshadowed Node `require`; the publisher must use unshadowed `module`; only one direct top-level `module.exports` assignment is accepted. Mutable imports, nested shadowing, custom thenables, duplicate/replaced exports, and shadowed `module`/`require` remain negative cases.
+- At the time of this note, AST focused tests/analyzer, latest-main ancestry, References & Double-click, and Full Browser Concurrency Equivalence had passed. HARD-GATE repository AST audits/checkpoints were still running; package validation and feature/browser matrices were selector-skipped.
+
+No production behavior change, version bump, release, or merge. PR #1118 remains draft/open on `main`.
