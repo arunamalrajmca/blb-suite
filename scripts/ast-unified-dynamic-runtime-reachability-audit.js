@@ -4176,12 +4176,38 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const key = bindings.get(node.id);
         if (!key || (assignedFunctionWrites.get(file + '::' + key) || []).length ||
             assignedFunctionWriteNames.has(file + '::' + node.id.name)) return;
+        const isExactApiRestoreClosureUse = identifier => {
+          const parents = parentByFile.get(file);
+          const restore = parents?.get(identifier);
+          if (restore?.type !== 'AssignmentExpression' || restore.right !== identifier ||
+              staticMemberPath(restore.left, constants, bindings) !== apiPath) return false;
+          let owner = parents.get(restore);
+          while (owner && !['ArrowFunctionExpression', 'FunctionExpression'].includes(owner.type)) {
+            owner = parents.get(owner);
+          }
+          if (!owner || owner.params?.length !== 0 || owner.body?.type !== 'BlockStatement' ||
+              owner.body.body.length !== 1) return false;
+          const publisher = parents.get(owner);
+          if (publisher?.type !== 'AssignmentExpression' || publisher.right !== owner ||
+              staticMemberPath(publisher.left, constants, bindings) !== 'globalThis.__blbRestoreSettingsGet' ||
+              publisher.left?.object?.type !== 'Identifier' ||
+              publisher.left.object.name !== 'globalThis' || bindings.get(publisher.left.object)) return false;
+          const statement = owner.body.body[0];
+          const restoreExpression = statement?.type === 'ExpressionStatement' ? statement.expression : null;
+          return restoreExpression?.type === 'AssignmentExpression' &&
+            restoreExpression.operator === '=' &&
+            staticMemberPath(restoreExpression.left, constants, bindings) === apiPath &&
+            restoreExpression.right?.type === 'Identifier' &&
+            bindings.get(restoreExpression.right) === key;
+        };
         let safeUses = true;
         visit(ast, identifier => {
           if (identifier.type !== 'Identifier' || bindings.get(identifier) !== key ||
               identifier === node.id) return;
           const parent = parentByFile.get(file)?.get(identifier);
-          if (parent?.type !== 'CallExpression' || parent.callee !== identifier) safeUses = false;
+          if (parent?.type === 'CallExpression' && parent.callee === identifier) return;
+          if (isExactApiRestoreClosureUse(identifier)) return;
+          safeUses = false;
         });
         if (safeUses) boundChromePromiseApiBindings.set(key, { path: apiPath, arity });
       });

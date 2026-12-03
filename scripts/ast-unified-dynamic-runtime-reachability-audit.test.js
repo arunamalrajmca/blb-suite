@@ -10145,6 +10145,7 @@ test('scopes Chrome Promise API mutation to the exact executeScript function rea
       '      function onBoundRead() {}',
       '      const originalGet = chrome.storage.local.get.bind(chrome.storage.local);',
       '      chrome.storage.local.get = function() { return {then(callback) { callback({}); }}; };',
+      '      globalThis.__blbRestoreSettingsGet = () => { chrome.storage.local.get = originalGet; };',
       '      originalGet({pageSelectionButtonSites:{}}).then(onBoundRead);',
       '    }',
       '  }));',
@@ -10183,4 +10184,36 @@ test('scopes Chrome Promise API mutation to the exact executeScript function rea
     JSON.stringify({dynamicSites:negative.dynamicSites,uncertainty:negative.uncertainty}));
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
   assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+});
+
+
+test('keeps bound Chrome API aliases opaque when they escape beyond calls and exact restoration', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/chrome-api-realm-provenance.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/chrome-api-realm-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'test("escaped bound API alias", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(() => chrome.scripting.executeScript({',
+      '    target:{tabId:1},',
+      '    func:() => {',
+      '      function onBoundRead() {}',
+      '      const originalGet = chrome.storage.local.get.bind(chrome.storage.local);',
+      '      globalThis.retainBoundApi = originalGet;',
+      '      originalGet({pageSelectionButtonSites:{}}).then(onBoundRead);',
+      '    }',
+      '  }));',
+      '});'
+    ].join('\n')
+  });
+  assert.ok(result.uncertainty.some(item =>
+    item.file === 'tests/browser/chrome-api-realm-provenance.spec.js' &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify({dynamicSites:result.dynamicSites,uncertainty:result.uncertainty}));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
