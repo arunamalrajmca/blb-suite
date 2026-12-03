@@ -9185,6 +9185,15 @@ test('resolves Playwright Promise methods only through verified built-in fixture
       '  const cdp = await browser.newBrowserCDPSession();',
       '  cdp.send("Target.getTargets").catch(onFailure);',
       '  cdp.detach().catch(onFailure);',
+      '  page.waitForFunction(() => true).catch(onFailure);',
+      '  page.waitForLoadState("domcontentloaded").catch(onFailure);',
+      '  page.screenshot().catch(onFailure);',
+      '  context.waitForEvent("serviceworker").catch(onFailure);',
+      '  const button = page.getByRole("button");',
+      '  button.isVisible().catch(onFailure);',
+      '  const locator = page.locator("button");',
+      '  locator.waitFor().catch(onFailure);',
+      '  page?.close().catch(onFailure);',
       '});'
     ].join('\n')
   });
@@ -9192,7 +9201,7 @@ test('resolves Playwright Promise methods only through verified built-in fixture
     item.file === 'tests/browser/playwright-promise-provenance.spec.js' &&
     item.kind === 'external-callback-registration' && item.expression === '.catch' &&
     item.callback === 'onFailure');
-  assert.equal(sites.length, 10, JSON.stringify(sites));
+  assert.equal(sites.length, 17, JSON.stringify(sites));
   assert.ok(sites.every(item => item.certainty.startsWith('resolved-')), JSON.stringify(sites));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });

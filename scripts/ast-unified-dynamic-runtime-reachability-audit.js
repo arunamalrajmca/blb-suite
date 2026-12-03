@@ -4207,6 +4207,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
     const playwrightTypeOfExpression = (expression, depth = 0) => {
       if (!expression || depth > 8) return null;
+      if (expression.type === 'ChainExpression') return playwrightTypeOfExpression(expression.expression, depth + 1);
       if (expression.type === 'AwaitExpression') return playwrightTypeOfExpression(expression.argument, depth + 1);
       if (expression.type === 'Identifier') return playwrightReceiverTypes.get(bindings.get(expression)) || null;
       if (expression.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression') return null;
@@ -4217,8 +4218,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (receiverType === 'BrowserContext' && method === 'newPage') return 'Page';
       if (receiverType === 'BrowserContext' && method === 'browser') return 'Browser';
       if (receiverType === 'Browser' && method === 'newPage') return 'Page';
+      if (receiverType === 'Browser' && method === 'newContext') return 'BrowserContext';
       if (receiverType === 'Browser' && method === 'newBrowserCDPSession') return 'CDPSession';
       if (receiverType === 'Page' && method === 'context') return 'BrowserContext';
+      if (receiverType === 'Page' && [
+        'locator', 'getByRole', 'getByText', 'getByLabel', 'getByTestId',
+        'getByPlaceholder', 'getByTitle', 'getByAltText', 'frameLocator'
+      ].includes(method)) return 'Locator';
+      if (receiverType === 'Locator' && method === 'locator') return 'Locator';
       return null;
     };
     let playwrightTypeChanged = true;
@@ -4241,12 +4248,23 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
     }
     const playwrightPromiseMethods = {
-      Page: new Set(['goto', 'evaluate', 'close']),
-      BrowserContext: new Set(['newPage', 'close']),
-      Browser: new Set(['newPage', 'newBrowserCDPSession']),
-      CDPSession: new Set(['send', 'detach'])
+      Page: new Set([
+        'goto', 'evaluate', 'close', 'waitForFunction', 'waitForLoadState',
+        'waitForEvent', 'screenshot'
+      ]),
+      BrowserContext: new Set(['newPage', 'close', 'waitForEvent']),
+      Browser: new Set(['newPage', 'newContext', 'newBrowserCDPSession', 'close', 'waitForEvent']),
+      CDPSession: new Set(['send', 'detach']),
+      Locator: new Set([
+        'isVisible', 'click', 'screenshot', 'waitFor', 'isEnabled', 'isChecked',
+        'isHidden', 'isEditable', 'count', 'textContent', 'innerText', 'getAttribute',
+        'inputValue', 'fill', 'press', 'check', 'uncheck', 'hover', 'focus',
+        'selectOption', 'setInputFiles', 'scrollIntoViewIfNeeded', 'dispatchEvent',
+        'evaluate', 'evaluateAll'
+      ])
     };
     const isNativePlaywrightPromiseExpression = expression => {
+      if (expression?.type === 'ChainExpression') expression = expression.expression;
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'MemberExpression' ||
           expression.callee.computed || expression.callee.object?.type !== 'Identifier') return false;
       const receiverType = playwrightReceiverTypes.get(bindings.get(expression.callee.object));
@@ -4366,6 +4384,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
     const isNativePromiseExpression = (expression, depth = 0, useNode = null) => {
       if (!expression || depth > 8) return false;
+      if (expression.type === 'ChainExpression') return isNativePromiseExpression(expression.expression, depth + 1, useNode);
       if (isNativePromiseFactory(expression) || isNativePlaywrightPromiseExpression(expression)) return true;
       if (expression.type === 'LogicalExpression' && expression.operator === '||' &&
           isNativePromiseFactory(expression.right) &&
