@@ -979,6 +979,108 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
   return true;
 }
 
+function isClosedLocalGenerationPredicateFactory(ast, returnStatement) {
+  const predicate = returnStatement?.argument;
+  if (predicate?.type !== 'ArrowFunctionExpression' || predicate.params.length !== 0 ||
+      predicate.body?.type !== 'BinaryExpression' || predicate.body.operator !== '===') return false;
+  const predicateNames = [predicate.body.left, predicate.body.right];
+  if (predicateNames.some(node => node?.type !== 'Identifier')) return false;
+
+  const factories = [];
+  visit(ast, node => {
+    if (node.type !== 'FunctionDeclaration') return;
+    const returns = [];
+    visitFunctionBody(node, child => {
+      if (child.type === 'ReturnStatement') returns.push(child);
+    });
+    if (returns.length === 1 && returns[0] === returnStatement) factories.push(node);
+  });
+  if (factories.length !== 1) return false;
+  const factory = factories[0];
+  const statements = factory.body?.body || [];
+  if (statements.length !== 2 ||
+      statements[0].type !== 'VariableDeclaration' ||
+      statements[0].kind !== 'const' || statements[0].declarations.length !== 1 ||
+      statements[1] !== returnStatement) return false;
+  const generationDeclaration = statements[0].declarations[0];
+  if (generationDeclaration.id?.type !== 'Identifier' ||
+      generationDeclaration.init?.type !== 'UpdateExpression' ||
+      generationDeclaration.init.operator !== '++' ||
+      !generationDeclaration.init.prefix ||
+      generationDeclaration.init.argument?.type !== 'Identifier' ||
+      !predicateNames.some(name => name.name === generationDeclaration.id.name) ||
+      !predicateNames.some(name => name.name === generationDeclaration.init.argument.name)) return false;
+
+  const generationReferences = bindingReferences(ast, generationDeclaration.id)
+    .filter(reference => reference.identifier.start !== generationDeclaration.id.start);
+  if (generationReferences.length !== 1 || !generationReferences[0].isRead() ||
+      generationReferences[0].identifier.start !== predicateNames.find(name =>
+        name.name === generationDeclaration.id.name).start) return false;
+
+  const factoryReferences = bindingReferences(ast, factory.id)
+    .filter(reference => reference.identifier.start !== factory.id.start);
+  if (!factoryReferences.length || factoryReferences.some(reference => {
+    if (!reference.isRead()) return true;
+    const parent = parentByPositionFor(ast).get(reference.identifier.start + ':' + reference.identifier.end);
+    return parent?.type !== 'CallExpression' ||
+      parent.callee?.start !== reference.identifier.start ||
+      parent.callee?.end !== reference.identifier.end ||
+      parent.arguments.length !== 0;
+  })) return false;
+
+  for (const reference of factoryReferences) {
+    const parents = parentByPositionFor(ast);
+    const invocation = parents.get(reference.identifier.start + ':' + reference.identifier.end);
+    const declarators = [];
+    visit(ast, node => {
+      if (node.type === 'VariableDeclarator' && node.init?.type === 'CallExpression' &&
+          node.init.callee?.start === reference.identifier.start &&
+          node.init.callee?.end === reference.identifier.end) declarators.push(node);
+    });
+    if (declarators.length !== 1 || declarators[0].id?.type !== 'Identifier') return false;
+    const declarator = declarators[0];
+    const declarations = [];
+    visit(ast, node => {
+      if (node.type === 'VariableDeclaration' && node.declarations.includes(declarator)) declarations.push(node);
+    });
+    if (declarations.length !== 1 || declarations[0].kind !== 'const' ||
+        declarations[0].declarations.length !== 1) return false;
+
+    const returnedValueReferences = bindingReferences(ast, declarator.id)
+      .filter(item => item.identifier.start !== declarator.id.start);
+    if (!returnedValueReferences.length) return false;
+    for (const valueReference of returnedValueReferences) {
+      if (!valueReference.isRead()) return false;
+      const parent = parents.get(valueReference.identifier.start + ':' + valueReference.identifier.end);
+      if (parent?.type === 'CallExpression' &&
+          parent.callee?.start === valueReference.identifier.start &&
+          parent.callee?.end === valueReference.identifier.end) continue;
+      if (parent?.type !== 'CallExpression') return false;
+      const argumentIndex = parent.arguments.findIndex(argument =>
+        argument.start === valueReference.identifier.start &&
+        argument.end === valueReference.identifier.end);
+      if (argumentIndex < 0 || parent.callee?.type !== 'Identifier') return false;
+      const consumers = ast.body.filter(statement =>
+        statement.type === 'FunctionDeclaration' && statement.id?.name === parent.callee.name);
+      if (consumers.length !== 1) return false;
+      const consumerParameter = consumers[0].params[argumentIndex];
+      const consumerIdentifier = consumerParameter?.type === 'AssignmentPattern'
+        ? consumerParameter.left : consumerParameter;
+      if (consumerIdentifier?.type !== 'Identifier') return false;
+      const consumerReferences = bindingReferences(ast, consumerIdentifier)
+        .filter(item => item.identifier.start !== consumerIdentifier.start);
+      if (!consumerReferences.length || consumerReferences.some(item => {
+        if (!item.isRead()) return true;
+        const consumerParent = parents.get(item.identifier.start + ':' + item.identifier.end);
+        return consumerParent?.type !== 'CallExpression' ||
+          consumerParent.callee?.start !== item.identifier.start ||
+          consumerParent.callee?.end !== item.identifier.end;
+      })) return false;
+    }
+  }
+  return true;
+}
+
 function analyze(root = path.resolve(__dirname, '..')) {
   const files = walk(root), observations = [], parseErrors = [];
   let scopeAnalysisFiles = 0;
@@ -1667,7 +1769,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'ReturnStatement' && node.argument &&
           ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.argument.type) &&
-          !isClosedLocalIifeFunctionFactoryReturn(ast, node)) {
+          !isClosedLocalIifeFunctionFactoryReturn(ast, node) &&
+          !isClosedLocalGenerationPredicateFactory(ast, node)) {
         add(file, node, 'higher-order-function-factory', 'function returns another function; callback identity may be created indirectly');
       }
     });
