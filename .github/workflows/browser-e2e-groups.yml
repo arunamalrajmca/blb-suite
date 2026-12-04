@@ -352,12 +352,15 @@ jobs:
           run: |
             set -euo pipefail
             IFS=',' read -r -a specs <<< "$GROUP_A_CHANGED_BROWSER_SPECS"
-            headed_spec="tests/browser/service-worker-shortcut-headed.spec.js"
+            headed_specs=(
+  "tests/browser/service-worker-shortcut-headed.spec.js"
+  "tests/browser/native-prerender-activation.spec.js"
+)
             normal_specs=()
             for index in "${!specs[@]}"; do
               spec="${specs[$index]}"
               [[ -f "$spec" ]] || { echo "::error::Selected Playwright spec does not exist: $spec"; exit 1; }
-              if [[ "$spec" == "$headed_spec" ]]; then
+              if [[ " ${headed_specs[*]} " == *" $spec "* ]]; then
                 echo "Delegated to the single-owner native X11 workflow: $spec"
               else
                 normal_specs+=("$spec")
