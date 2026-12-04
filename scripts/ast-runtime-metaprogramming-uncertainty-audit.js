@@ -570,11 +570,13 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
   const callee = callbackCall?.callee;
   const queueIdentifier = callee?.type === 'MemberExpression' && !callee.computed &&
     staticMemberProperty(callee) === 'then' ? callee.object : null;
+  const parameterReferencePositions = new Set(bindingReferences(ast, parameterIdentifier)
+    .filter(reference => reference.identifier.start !== parameterIdentifier.start)
+    .map(reference => reference.identifier.start + ':' + reference.identifier.end));
   if (queueIdentifier?.type !== 'Identifier' ||
       !callbackCall.arguments.some(argument =>
         argument.type === 'Identifier' &&
-        argument.start === parameterIdentifier.start &&
-        argument.end === parameterIdentifier.end)) return false;
+        parameterReferencePositions.has(argument.start + ':' + argument.end))) return false;
 
   const queueName = queueIdentifier.name;
   const topLevelQueueDeclarations = ast.body.flatMap(statement =>
