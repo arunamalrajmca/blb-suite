@@ -1302,12 +1302,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const localFunctionDefinitionsByName = new Map(
       [...localFunctionDefinitions].map(([name, definitions]) => [name, [...definitions]])
     );
-    // Cache candidates by the exact scope-manager Variable object once. The
-    // callback-call scan can visit many call sites with the same ambiguous
-    // helper name; resolving every candidate definition at every call site
-    // would turn this conservative proof into repeated whole-scope scans.
+    const ambiguousLocalFunctionNames = new Set();
+    for (const [name, definitions] of localFunctionDefinitions) {
+      if (definitions.length > 1) ambiguousLocalFunctionNames.add(name);
+    }
+    // Only ambiguous names need binding-identity indexing. The callback-call
+    // scan may visit many call sites with one such name, so resolve each
+    // candidate once instead of repeating whole-scope scans per call site.
     const localFunctionDefinitionsByBinding = new Map();
-    for (const definitions of localFunctionDefinitionsByName.values()) {
+    for (const [name, definitions] of localFunctionDefinitionsByName) {
+      if (!ambiguousLocalFunctionNames.has(name)) continue;
       for (const definition of definitions) {
         const binding = bindingVariable(ast, definition.identifier);
         if (!binding) continue;
@@ -1316,10 +1320,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         localFunctionDefinitionsByBinding.get(binding).push(definition);
       }
-    }
-    const ambiguousLocalFunctionNames = new Set();
-    for (const [name, definitions] of localFunctionDefinitions) {
-      if (definitions.length > 1) ambiguousLocalFunctionNames.add(name);
     }
     const markAmbiguousFunctionName = identifier => {
       if (identifier?.type === 'Identifier' && localFunctionDefinitions.has(identifier.name)) {
