@@ -11262,7 +11262,7 @@ test('rejects ScriptTagger VM queue provenance after queue escape, competing con
       '  return enqueueBlbTabCreation(async () => url);',
       '}',
       'async function openBlbDestination(url) {}'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/scripttagger-global-injection.spec.js': [
       "const { test } = require('@playwright/test');",
       "const fs = require('node:fs');",
@@ -11285,7 +11285,7 @@ test('rejects ScriptTagger VM queue provenance after queue escape, competing con
       "  context.openScriptTaggerDestination('https://example.org/');",
       '}',
       "test('exercise the mutated VM queue', () => harness());"
-    ].join('\\n')
+    ].join('\n')
   });
   const cases = [
     { name: 'escape', mutation: '  globalThis.retainedQueue = queue;' },
