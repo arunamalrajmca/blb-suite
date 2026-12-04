@@ -5379,6 +5379,40 @@ function analyze(root = path.resolve(__dirname, '..')) {
           thenMethod.params.some(parameter => parameter?.type !== 'Identifier') ||
           catchMethod.params[0]?.type !== 'Identifier') return false;
 
+      const isExactWorkerPromiseGate = receiver => {
+        if (receiver?.type !== 'Identifier' || !manifestWorkerFile ||
+            !nativePromiseIntrinsicsSafeForFile(manifestWorkerFile)) return false;
+        const gateKey = bindings.get(receiver);
+        if (!gateKey) return false;
+        let gateDeclaration = null, invalidUse = false, receiverUseCount = 0;
+        visit(testCallback.body, candidate => {
+          if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
+              bindings.get(candidate.id) === gateKey) {
+            if (gateDeclaration || candidate.init?.type !== 'NewExpression' ||
+                candidate.init.callee?.type !== 'Identifier' ||
+                candidate.init.callee.name !== 'Promise' || bindings.get(candidate.init.callee) ||
+                promiseMapParents?.get(candidate)?.kind !== 'const') invalidUse = true;
+            else gateDeclaration = candidate;
+          }
+          if (candidate.type !== 'Identifier' || candidate === gateDeclaration?.id ||
+              bindings.get(candidate) !== gateKey) return;
+          const member = promiseMapParents?.get(candidate);
+          const call = member?.type === 'MemberExpression' && member.object === candidate
+            ? promiseMapParents?.get(member) : null;
+          const methodName = member?.type === 'MemberExpression' && !member.computed
+            ? member.property?.name : null;
+          const insideForwarder = [thenMethod, catchMethod].some(forwarder =>
+            candidate.start >= forwarder.body.start && candidate.end <= forwarder.body.end);
+          if (!insideForwarder || call?.type !== 'CallExpression' || call.callee !== member ||
+              !['then', 'catch'].includes(methodName)) {
+            invalidUse = true;
+            return;
+          }
+          receiverUseCount++;
+        });
+        return Boolean(gateDeclaration && !invalidUse && receiverUseCount === 2 &&
+          gateDeclaration.start >= workerBoundary.start && gateDeclaration.end <= workerBoundary.end);
+      };
       const forwards = (method, methodName, parameterNames) => {
         let matchingCalls = 0, unsafeCalls = false;
         visit(method.body, candidate => {
@@ -5386,7 +5420,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
               candidate.callee.computed || candidate.callee.property?.name !== methodName) return;
           matchingCalls++;
           const receiver = candidate.callee.object;
-          if (receiver?.type !== 'Identifier' || !isNativePromiseExpression(receiver, 0, candidate) ||
+          if (receiver?.type !== 'Identifier' ||
+              !(isNativePromiseExpression(receiver, 0, candidate) || isExactWorkerPromiseGate(receiver)) ||
               candidate.arguments.length !== parameterNames.length ||
               candidate.arguments.some((argument, index) =>
                 argument?.type !== 'Identifier' || bindings.get(argument) !== bindings.get(parameterNames[index]))) {
