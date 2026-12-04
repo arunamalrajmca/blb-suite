@@ -4211,7 +4211,7 @@ test('proves serialized worker queue callbacks against the actual production bac
       '    await use(worker);',
       '  }',
       '});'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/worker-reconciliation-queue-production.spec.js': [
       'const { test } = require("./fixtures");',
       'test("production worker queue snapshot", async ({ extensionWorker }) => {',
@@ -4224,7 +4224,7 @@ test('proves serialized worker queue callbacks against the actual production bac
       '    if (reconciliation === runtimeContentScriptReconciliationQueue) return;',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const sites = result.dynamicSites.filter(item =>
     item.file === 'tests/browser/worker-reconciliation-queue-production.spec.js' &&
