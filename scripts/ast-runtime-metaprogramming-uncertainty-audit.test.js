@@ -893,6 +893,47 @@ test('recognizes unshadowed Chrome Event addListener callback contracts without 
   assert.ok(unresolved.some(item => item.line === 5), JSON.stringify(unresolved));
 });
 
+test('recognizes a non-escaping local IIFE closure factory', () => {
+  const source = [
+    'const isCurrent = (() => {',
+    '  let generation = 0;',
+    '  return () => generation === 0;',
+    '})();',
+    'isCurrent();',
+    'isCurrent();'
+  ].join('\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
+    JSON.stringify(result.observations));
+});
+
+test('keeps IIFE closure factories uncertain when the returned function escapes or is aliased', () => {
+  for (const source of [
+    [
+      'const make = (() => { return () => true; })();',
+      'externalRegistry.register(make);'
+    ].join('\n'),
+    [
+      'const make = (() => { return () => true; })();',
+      'const alias = make;',
+      'alias();'
+    ].join('\n')
+  ]) {
+    const result = run(source);
+    assert.ok(result.observations.some(item => item.kind === 'higher-order-function-factory'),
+      JSON.stringify(result.observations));
+  }
+});
+
+test('proves the passive new-tab scheduler closure remains local to direct invocations', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../extension/blb-passive-new-tab-targets.js'), 'utf8');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
+    JSON.stringify(result.observations));
+});
+
 test('does not treat unshadowed Object.prototype.hasOwnProperty.call data arguments as callbacks', () => {
   const result = run([
     'function owns(record, key) {',
