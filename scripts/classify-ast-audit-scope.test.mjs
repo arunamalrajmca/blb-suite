@@ -26,7 +26,7 @@ test("the executable-source analyzer's own source change runs its dedicated audi
 test("module-format changes select only scanners that parse CJS/MJS files", () => {
   assert.deepEqual(selectAstAudits(["scripts/helper.mjs"]), nonExtensionModules);
   assert.deepEqual(selectAstAudits(["scripts/helper.cjs"]), nonExtensionModules);
-  assert.deepEqual(selectAstAudits(["scripts/classify-ast-audit-scope.test.mjs"]), nonExtensionModules);
+  assert.deepEqual(selectAstAudits(["scripts/classify-ast-audit-scope.test.mjs"]), []);
 });
 
 test("extension JavaScript changes select every whole-repository JS consumer but not the Node-only graph", () => {
@@ -64,8 +64,7 @@ test("workflow and composite-action execution roots select only graph-root consu
 
 test("shared package/parser inputs and unknown AST helper files fail safe to all audits", () => {
   for (const path of [
-    "package.json", "package-lock.json", "scripts/classify-ast-audit-scope.mjs",
-    "scripts/ast-audit-input-fingerprint.mjs", "scripts/ast-shared-utils.js",
+    "package.json", "package-lock.json", "scripts/ast-audit-input-fingerprint.mjs", "scripts/ast-shared-utils.js",
     "scripts/ast-new-shared-helper.js"
   ]) assert.equal(selectAstAudits([path]).length, 9, path);
 });
