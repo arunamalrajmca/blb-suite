@@ -4334,7 +4334,9 @@ test('does not bridge the worker reconciliation queue when its operation Promise
   const cases = [
     { name: 'operation alias escape', mutation: '  globalThis.retainedOperation = operation;' },
     { name: 'operation then replacement', mutation: '  operation.then = callback => callback();' },
-    { name: 'operation catch replacement', mutation: '  operation.catch = callback => callback();' }
+    { name: 'operation catch replacement', mutation: '  operation.catch = callback => callback();' },
+    { name: 'operation then defined through reflection', mutation: "  Object.defineProperty(operation, 'then', {value: callback => callback()});" },
+    { name: 'operation prototype replacement', mutation: '  Object.setPrototypeOf(operation, customPromisePrototype);' }
   ];
   for (const candidate of cases) {
     const result = run(makeFiles(candidate.mutation));
