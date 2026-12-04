@@ -4263,7 +4263,7 @@ test('does not bridge the worker reconciliation queue when its operation Promise
       '  runtimeContentScriptReconciliationQueue = operation.then(() => undefined, () => undefined);',
       '  return operation;',
       '}'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/fixtures.js': [
       'const test = base.extend({',
       '  extensionWorker: async ({ context }, use) => {',
@@ -4272,7 +4272,7 @@ test('does not bridge the worker reconciliation queue when its operation Promise
       '    await use(worker);',
       '  }',
       '});'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/worker-reconciliation-queue-adversarial.spec.js': [
       'const { test } = require("./fixtures");',
       'test("worker queue operation owner", async ({ extensionWorker }) => {',
@@ -4282,7 +4282,7 @@ test('does not bridge the worker reconciliation queue when its operation Promise
       '    await reconcileRuntimeContentScriptRegistrations().catch(onReconciliationFailure);',
       '  });',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const cases = [
     { name: 'operation alias escape', mutation: '  globalThis.retainedOperation = operation;' },
