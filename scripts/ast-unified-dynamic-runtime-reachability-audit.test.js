@@ -10526,6 +10526,18 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     ['competing Map producer', [
       'contentScriptInjectionLocks.set(id, trackedLock);',
       'contentScriptInjectionLocks.set(id + 1, trackedLock);'
+    ]],
+    ['tracked object reassignment', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'trackedLock = { then: (a, b) => gate.then(a, b), catch: a => gate.catch(a) };'
+    ]],
+    ['tracked method mutation', [
+      'trackedLock.then = onFulfilled => gate.then(onFulfilled);',
+      'contentScriptInjectionLocks.set(id, trackedLock);'
+    ]],
+    ['Map replacement', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'contentScriptInjectionLocks = new Map();'
     ]]
   ];
   for (const [name, body] of negatives) {
