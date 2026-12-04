@@ -10618,11 +10618,26 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
     '    contentScriptInjectionLocks.set(id, trackedLock);\n    state.recoveryPromise = ensureContentScriptInTab(id);',
     '    contentScriptInjectionLocks.set(id, trackedLock);\n    contentScriptInjectionLocks.delete(id);\n    state.recoveryPromise = ensureContentScriptInTab(id);'
   );
+  const escapedConsumerValue = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        globalThis.retainedEarlierActivation = earlierActivation;'
+  );
+  const aliasedConsumerValue = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        const retainedEarlierActivation = earlierActivation;'
+  );
+  const passedConsumerValue = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        observeActivation(earlierActivation);'
+  );
   const negatives = [
     ['different listener', wrongListener, lifecycleTest],
     ['non-async return', nonAsyncReturn, lifecycleTest],
     ['competing consumer', competingConsumer, lifecycleTest],
-    ['delete before production activation', productionWorker, earlyDeleteTest]
+    ['delete before production activation', productionWorker, earlyDeleteTest],
+    ['escaped production Map value', escapedConsumerValue, lifecycleTest],
+    ['aliased production Map value', aliasedConsumerValue, lifecycleTest],
+    ['passed production Map value', passedConsumerValue, lifecycleTest]
   ];
   for (const [name, workerSource, testSource] of negatives) {
     const result = runCase(workerSource, testSource);
