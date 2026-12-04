@@ -1382,14 +1382,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
     }
     for (const definitions of localFunctionDefinitions.values()) {
       for (const definition of definitions) {
-        const key = functionBindingKey(definition.identifier);
-        if (!key) continue;
-        if (!localFunctionDefinitionsByBinding.has(key)) localFunctionDefinitionsByBinding.set(key, []);
-        localFunctionDefinitionsByBinding.get(key).push(definition);
-      }
-    }
-    for (const definitions of localFunctionDefinitions.values()) {
-      for (const definition of definitions) {
         definition.fn.params.forEach((parameter, index) => {
           const parameterIdentifier = parameter.type === 'AssignmentPattern' ? parameter.left : parameter;
           if (parameterIdentifier?.type !== 'Identifier') return;
