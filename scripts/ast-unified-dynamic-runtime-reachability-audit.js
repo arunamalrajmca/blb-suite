@@ -5309,13 +5309,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (candidate.type === 'AssignmentExpression' &&
             candidate.left?.type === 'Identifier' && candidate.left.name === mapName &&
             !bindings.get(candidate.left)) mapReplaced = true;
-        if (candidate.type === 'CallExpression' &&
-            candidate.callee?.type === 'MemberExpression' &&
-            !candidate.callee.computed && candidate.callee.property?.name === 'set' &&
-            candidate.callee.object?.type === 'Identifier' &&
-            candidate.callee.object.name === mapName && !bindings.get(candidate.callee.object)) {
-          mapWrites.push(candidate);
+        if (candidate.type !== 'CallExpression' ||
+            candidate.callee?.type !== 'MemberExpression' ||
+            candidate.callee.object?.type !== 'Identifier' ||
+            candidate.callee.object.name !== mapName || bindings.get(candidate.callee.object)) return;
+        const methodName = !candidate.callee.computed
+          ? candidate.callee.property?.name
+          : candidate.callee.property?.type === 'Literal' ? candidate.callee.property.value : null;
+        if (!['set', 'delete', 'clear'].includes(methodName)) return;
+        if (methodName !== 'set' || candidate.callee.computed) {
+          mapReplaced = true;
+          return;
         }
+        mapWrites.push(candidate);
       });
       if (mapReplaced) return false;
       if (mapWrites.length === 0) return true; // No test-side override: retain the production Promise-Map proof.
