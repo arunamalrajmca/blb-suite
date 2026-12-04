@@ -974,7 +974,7 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
   if (!references.length || references.some(reference => {
     if (!reference.isRead()) return true;
     const parent = parents.get(reference.identifier.start + ':' + reference.identifier.end);
-    return parent?.type !== 'CallExpression' || parent.callee !== reference.identifier;
+    return parent?.type !== 'CallExpression' || parent.callee?.start !== reference.identifier.start || parent.callee?.end !== reference.identifier.end;
   })) return fail('variable references escape or are not direct calls');
 
   return true;
