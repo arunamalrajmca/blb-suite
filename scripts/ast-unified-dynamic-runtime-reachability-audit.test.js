@@ -10465,8 +10465,8 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
   const productionWorker = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
   const lifecycleTest = fs.readFileSync(path.resolve(__dirname, '../tests/browser/service-worker-lifecycle.spec.js'), 'utf8');
   const fixtures = fs.readFileSync(path.resolve(__dirname, '../tests/browser/fixtures.js'), 'utf8');
-  const thenLine = lifecycleTest.slice(0, lifecycleTest.indexOf('return gate.then(onFulfilled, onRejected);')).split('\\n').length;
-  const catchLine = lifecycleTest.slice(0, lifecycleTest.indexOf('return gate.catch(onRejected);')).split('\\n').length;
+  const thenLine = lifecycleTest.slice(0, lifecycleTest.indexOf('return gate.then(onFulfilled, onRejected);')).split('\n').length;
+  const catchLine = lifecycleTest.slice(0, lifecycleTest.indexOf('return gate.catch(onRejected);')).split('\n').length;
   const runCase = (workerSource = productionWorker, testSource = lifecycleTest) => run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' }, devDependencies: { '@playwright/test': '1.52.0' } }),
     'scripts/main.js': "require('../tests/browser/service-worker-lifecycle.spec.js');",
@@ -10505,11 +10505,11 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
       'if (!files.length || !hasHostAccessForTab(activationTab)) return null;');
   const competingConsumer = productionWorker.replace(
     '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
-    '        const competingActivation = contentScriptInjectionLocks.get(tabId);\\n        const earlierActivation = contentScriptInjectionLocks.get(tabId);'
+    '        const competingActivation = contentScriptInjectionLocks.get(tabId);\n        const earlierActivation = contentScriptInjectionLocks.get(tabId);'
   );
   const earlyDeleteTest = lifecycleTest.replace(
-    '    contentScriptInjectionLocks.set(id, trackedLock);\\n    state.recoveryPromise = ensureContentScriptInTab(id);',
-    '    contentScriptInjectionLocks.set(id, trackedLock);\\n    contentScriptInjectionLocks.delete(id);\\n    state.recoveryPromise = ensureContentScriptInTab(id);'
+    '    contentScriptInjectionLocks.set(id, trackedLock);\n    state.recoveryPromise = ensureContentScriptInTab(id);',
+    '    contentScriptInjectionLocks.set(id, trackedLock);\n    contentScriptInjectionLocks.delete(id);\n    state.recoveryPromise = ensureContentScriptInTab(id);'
   );
   const negatives = [
     ['different listener', wrongListener, lifecycleTest],
