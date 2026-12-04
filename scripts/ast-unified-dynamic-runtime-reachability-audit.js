@@ -5323,8 +5323,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (['ArrowFunctionExpression', 'FunctionExpression'].includes(callback?.type) &&
             callback.async === true) asyncConsumers.push(callback);
       });
-      if (asyncConsumers.length !== 1) return false;
-      const consumer = asyncConsumers[0];
+      const consumersWithMapRead = asyncConsumers.filter(callback => {
+        let reads = 0;
+        visit(callback.body, node => {
+          if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+              !node.callee.computed && node.callee.property?.name === 'get' &&
+              node.callee.object?.type === 'Identifier' &&
+              node.callee.object.name === mapName && !workerBindings?.get(node.callee.object)) reads++;
+        });
+        return reads > 0;
+      });
+      if (consumersWithMapRead.length !== 1) return false;
+      const consumer = consumersWithMapRead[0];
       const mapReads = [];
       visit(consumer.body, node => {
         if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
