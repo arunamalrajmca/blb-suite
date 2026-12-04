@@ -5289,6 +5289,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return null;
     };
+    const manifestWorkerTrackedLockMethods = new WeakMap();
     const manifestWorkerPromiseMapSafeForTestUse = (mapName, useNode) => {
       const workerBoundary = serializedWorkerCallbackBoundary(useNode);
       if (!manifestWorkerNativePromiseMapNames.has(mapName) || !workerBoundary) return false;
@@ -5374,8 +5375,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         });
         return matchingCalls === 1 && !unsafeCalls;
       };
-      return forwards(thenMethod, 'then', thenMethod.params) &&
+      const forwardingProof = forwards(thenMethod, 'then', thenMethod.params) &&
         forwards(catchMethod, 'catch', catchMethod.params);
+      if (forwardingProof) manifestWorkerTrackedLockMethods.set(testCallback, { thenMethod, catchMethod });
+      return forwardingProof;
     };
     // Resolve free callback identifiers inside a verified serialized worker
     // callback against the manifest-selected service worker's top-level
@@ -6256,6 +6259,47 @@ function analyze(root = path.resolve(__dirname, '..')) {
         !getCall.arguments.some(argument => argument?.type === 'SpreadElement') &&
         manifestWorkerPromiseMapSafeForTestUse(mapName, useNode);
     };
+    // Once the exact Map value and its sole producer are proven, carry
+    // callback ownership through the tracked object's own then/catch methods.
+    // The consumer must be a guarded Map.get value and the method parameters
+    // must receive the exact callbacks at that consumer callsite.
+    visit(ast, candidate => {
+      if (candidate.type !== 'CallExpression' ||
+          candidate.callee?.type !== 'MemberExpression' || candidate.callee.computed ||
+          !['then', 'catch'].includes(candidate.callee.property?.name) ||
+          candidate.callee.object?.type !== 'Identifier') return;
+      if (!isManifestWorkerPromiseMapGetValue(candidate.callee.object, candidate)) return;
+      const testCallback = playwrightTestCallbackForNode(candidate);
+      const methods = testCallback && manifestWorkerTrackedLockMethods.get(testCallback);
+      const method = methods?.[candidate.callee.property.name === 'then' ? 'thenMethod' : 'catchMethod'];
+      if (!method || method.params.length !== candidate.arguments.length) return;
+      for (let index = 0; index < method.params.length; index++) {
+        const parameter = method.params[index], argument = candidate.arguments[index];
+        if (parameter?.type !== 'Identifier' ||
+            !['Identifier', 'ArrowFunctionExpression', 'FunctionExpression'].includes(argument?.type)) continue;
+        const parameterKey = bindings.get(parameter);
+        if (!parameterKey) continue;
+        let owner = null;
+        if (argument.type === 'Identifier') owner = resolveFunctionOwner(file, argument);
+        else owner = { file, key: 'function@' + argument.loc.start.line, node: argument };
+        if (owner) {
+          addCallbackOwner(file + '::' + parameterKey, owner.file + '::' + owner.key, owner);
+        } else if (argument.type === 'Identifier') {
+          const sourceKey = bindings.get(argument);
+          const sourceSlot = sourceKey && file + '::' + sourceKey;
+          if (sourceSlot && parameterSlots.has(sourceSlot)) {
+            const sourceOwners = callbackParameterOwners.get(sourceSlot);
+            if (sourceOwners?.size) {
+              for (const [ownerKey, sourceOwner] of sourceOwners) {
+                addCallbackOwner(file + '::' + parameterKey, ownerKey, sourceOwner);
+              }
+            } else {
+              addCallbackOwner(file + '::' + parameterKey, '[unresolved-map-consumer]', { unresolved: true });
+            }
+          }
+        }
+      }
+    });
     const isManifestWorkerPromiseMapValue = (valueExpression, useNode) => {
       if (valueExpression?.type !== 'Identifier' || !serializedWorkerCallbackBoundary(useNode)) return false;
       const valueKey = bindings.get(valueExpression);
