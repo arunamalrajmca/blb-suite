@@ -10472,7 +10472,7 @@ test('connects tracked injection-lock test identity to the actual production tab
       "const { test: base } = require('@playwright/test');",
       'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
       'module.exports = { test };'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/injection-lock-map-provenance.spec.js': [
       "const { test } = require('./fixtures');",
       'function onFailure() {}',
@@ -10488,7 +10488,7 @@ test('connects tracked injection-lock test identity to the actual production tab
       '    if (current) current.catch(onFailure);',
       '  }, 7);',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const insertion = ['contentScriptInjectionLocks.set(id, trackedLock);'];
   const positive = runCase(insertion);
@@ -10511,7 +10511,7 @@ test('connects tracked injection-lock test identity to the actual production tab
     'chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(data => {');
   const competingConsumer = productionWorker.replace(
     '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
-    '        const competingActivation = contentScriptInjectionLocks.get(tabId);\\n        const earlierActivation = contentScriptInjectionLocks.get(tabId);'
+    '        const competingActivation = contentScriptInjectionLocks.get(tabId);\n        const earlierActivation = contentScriptInjectionLocks.get(tabId);'
   );
   const negatives = [
     ['different listener', wrongListener],
@@ -10530,7 +10530,10 @@ test('connects tracked injection-lock test identity to the actual production tab
     assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
   }
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
-});test('keeps custom injection-lock Map ownership opaque after replacement, escape, or competing consumers', () => {
+});
+
+
+test('keeps custom injection-lock Map ownership opaque after replacement, escape, or competing consumers', () => {
   const makeFiles = (body, consumers = []) => ({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
