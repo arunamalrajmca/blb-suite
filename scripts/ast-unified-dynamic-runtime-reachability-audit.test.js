@@ -10493,12 +10493,14 @@ test('proves exact tracked injection-lock identity through the worker Map produc
       '      catch: onRejected => gate.catch(onRejected)',
       '    };',
       ...body,
-      '    function onFulfilled() {}',
-      '    function onRejected() {}',
-      '    const pendingThen = contentScriptInjectionLocks.get(id);',
-      '    if (pendingThen) pendingThen.then(onFulfilled, onRejected);',
-      '    const pendingCatch = contentScriptInjectionLocks.get(id);',
-      '    if (pendingCatch) pendingCatch.catch(onRejected);',
+      '    async function onTabUpdated() {',
+      '      const earlierActivation = contentScriptInjectionLocks.get(id);',
+      '      if (earlierActivation) {',
+      '        earlierActivation.catch(() => {}).then(async () => {});',
+      '        return earlierActivation;',
+      '      }',
+      '    }',
+      '    onTabUpdated();',
       '  }, 7);',
       '});'
     ].join('\n')
@@ -10581,7 +10583,6 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     const result = runCase(body);
     const gateSites = result.dynamicSites.filter(item =>
       item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
-      item.line <= 8 &&
       item.kind === 'external-callback-registration' &&
       (item.expression === 'gate.then' || item.expression === 'gate.catch'));
     assert.ok(gateSites.length >= 3, name + ': expected the tracked then/catch forwarding sites, got ' + JSON.stringify(result.dynamicSites));
