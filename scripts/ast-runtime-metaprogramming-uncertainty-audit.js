@@ -928,6 +928,47 @@ function keyShape(node) {
   if (node.type === 'ConditionalExpression' || node.type === 'LogicalExpression') return 'branched';
   return 'computed-expression';
 }
+function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
+  const returnedFunction = returnStatement?.argument;
+  if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(returnedFunction?.type)) return false;
+
+  const parents = new WeakMap();
+  visit(ast, (node, parent) => {
+    if (parent) parents.set(node, parent);
+  });
+  let factory = parents.get(returnStatement);
+  while (factory && !['FunctionExpression', 'ArrowFunctionExpression'].includes(factory.type)) {
+    factory = parents.get(factory);
+  }
+  if (!factory) return false;
+
+  const factoryReturns = [];
+  visitFunctionBody(factory, node => {
+    if (node.type === 'ReturnStatement') factoryReturns.push(node);
+  });
+  if (factoryReturns.length !== 1 || factoryReturns[0] !== returnStatement) return false;
+
+  const invocation = parents.get(factory);
+  if (invocation?.type !== 'CallExpression' || invocation.callee !== factory ||
+      invocation.arguments.length !== 0) return false;
+  const declarator = parents.get(invocation);
+  if (declarator?.type !== 'VariableDeclarator' || declarator.init !== invocation ||
+      declarator.id?.type !== 'Identifier') return false;
+  const declaration = parents.get(declarator);
+  if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
+      declaration.declarations.length !== 1) return false;
+
+  const references = bindingReferences(ast, declarator.id)
+    .filter(reference => reference.identifier.start !== declarator.id.start);
+  if (!references.length || references.some(reference => {
+    if (!reference.isRead()) return true;
+    const parent = parents.get(reference.identifier);
+    return parent?.type !== 'CallExpression' || parent.callee !== reference.identifier;
+  })) return false;
+
+  return true;
+}
+
 function analyze(root = path.resolve(__dirname, '..')) {
   const files = walk(root), observations = [], parseErrors = [];
   let scopeAnalysisFiles = 0;
@@ -1615,7 +1656,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
         add(file, node, 'prototype-or-descriptor-api', 'Object.' + node.callee.property.name + ' may change property visibility or inheritance');
       }
       if (node.type === 'ReturnStatement' && node.argument &&
-          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.argument.type)) {
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.argument.type) &&
+          !isClosedLocalIifeFunctionFactoryReturn(ast, node)) {
         add(file, node, 'higher-order-function-factory', 'function returns another function; callback identity may be created indirectly');
       }
     });
