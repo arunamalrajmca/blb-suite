@@ -1010,13 +1010,17 @@ test('keeps generation predicate factories unresolved without complete binding o
     JSON.stringify(result.observations));
 });
 
-test('keeps production selection-menu generation predicate factory unresolved', () => {
+test('uses scalar generation tokens instead of returning selection-menu predicate closures', () => {
   const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+  assert.match(background, /function beginSelectionMenuContextSync\\(\\)\\s*\\{\\s*return \\+\\+selectionMenuContextSyncGeneration;\\s*\\}/);
+  assert.match(background, /function isSelectionMenuContextSyncCurrent\\(generation\\)\\s*\\{\\s*return generation == null \\|\\| generation === selectionMenuContextSyncGeneration;\\s*\\}/);
+  assert.match(background, /syncWebSelectionContextMenuVisibility\\(tab, resolveCurrentActiveTab = true, contextGeneration = null\\)/);
+  assert.match(background, /syncPdfSelectionContextMenuVisibility\\(tab, contextGeneration = null\\)/);
   const result = run(background);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.ok(result.observations.some(item =>
+  assert.equal(result.observations.filter(item =>
     item.kind === 'higher-order-function-factory' && item.line === 7641
-  ), JSON.stringify(result.observations.filter(item => item.kind === 'higher-order-function-factory')));
+  ).length, 0, JSON.stringify(result.observations.filter(item => item.kind === 'higher-order-function-factory')));
 });
 
 test('does not treat unshadowed Object.prototype.hasOwnProperty.call data arguments as callbacks', () => {
