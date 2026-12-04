@@ -5336,7 +5336,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (candidate.type === 'Identifier' && bindings.get(candidate) === trackedKey) {
           const parent = promiseMapParents?.get(candidate);
           if (parent?.type === 'VariableDeclarator' && parent.id === candidate) return;
-          if (parent === write.arguments[1]) return;
+          if (candidate === write.arguments[1]) return;
           // The object may refer to itself only for runtime Map-identity
           // assertions inside its own then/catch methods.
           if (declaration?.init && candidate.start >= declaration.init.start &&
