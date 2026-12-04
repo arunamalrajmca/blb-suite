@@ -1329,11 +1329,36 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression' ||
           node.type === 'FunctionExpression') markAmbiguousFunctionName(node.id);
     });
-    // Use the shared binding resolver so declarations and call-site references
-    // are keyed by the very same eslint-scope Variable object. A second scope
-    // analysis here can produce a different identity graph and silently lose
-    // every local callback contract.
-    const functionBindingVariable = identifier => bindingVariable(ast, identifier);
+    // Build one dedicated scope graph for this callback-contract pass and map
+    // both declarations and resolved references to its exact Variable objects.
+    // Resolve references from scope.references (rather than rescanning
+    // variable.references) so references originating in nested scopes retain
+    // their resolved owner. Position keys include both bounds to avoid accidental
+    // collisions between distinct identifiers.
+    const functionBindingManager = eslintScope.analyze(structuredClone(ast), {
+      ecmaVersion: 2022,
+      sourceType: ast.sourceType || 'script',
+      optimistic: false,
+      ignoreEval: false
+    });
+    const functionBindingsByPosition = new Map();
+    const functionPositionKey = identifier => identifier.start + ':' + identifier.end;
+    for (const scope of functionBindingManager.scopes) {
+      for (const variable of scope.variables || []) {
+        for (const identifier of variable.identifiers || []) {
+          functionBindingsByPosition.set(functionPositionKey(identifier), variable);
+        }
+      }
+      for (const reference of scope.references || []) {
+        if (reference.resolved) {
+          functionBindingsByPosition.set(functionPositionKey(reference.identifier), reference.resolved);
+        }
+      }
+    }
+    const functionBindingVariable = identifier =>
+      identifier?.type === 'Identifier'
+        ? functionBindingsByPosition.get(functionPositionKey(identifier)) || null
+        : null;
     // Index definitions by the exact eslint-scope Variable object. The
     // name-keyed map remains useful for iteration and non-ambiguous fallback.
     const localFunctionDefinitionsByBinding = new Map();
