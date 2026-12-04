@@ -537,33 +537,89 @@ function parentByPositionFor(ast) {
   return parents;
 }
 function nativePromiseIntrinsicsAreUnmodified(ast) {
-  let mutated = false;
+  const promiseAliases = new Set(['Promise']);
+  const prototypeAliases = new Set(['Promise.prototype']);
+  const globalAliases = new Set(['globalThis', 'window', 'self']);
   const descriptorMethods = new Set([
     'defineProperty', 'defineProperties', 'assign', 'setPrototypeOf',
     'freeze', 'seal', 'preventExtensions'
   ]);
-  visit(ast, node => {
-    if (mutated) return;
-    if (node.type === 'AssignmentExpression' &&
-        ['Promise.resolve', 'Promise.prototype.then', 'Promise.prototype.catch'].includes(memberName(node.left))) {
+  const reflectiveMutationMethods = new Set(['set', 'defineProperty', 'deleteProperty']);
+  const nodes = [];
+  visit(ast, node => nodes.push(node));
+
+  // Resolve simple immutable aliases before checking writes. Iterate to a
+  // fixed point so chains such as P -> NativePromise -> constructor are
+  // handled without depending on declaration order.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const node of nodes) {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
+        const name = node.id.name;
+        const source = memberName(node.init);
+        if (promiseAliases.has(source) || source === 'globalThis.Promise' ||
+            source === 'window.Promise' || source === 'self.Promise') {
+          if (!promiseAliases.has(name)) { promiseAliases.add(name); changed = true; }
+        }
+        if (prototypeAliases.has(source) || promiseAliases.has(source?.replace(/\.prototype$/, '')) &&
+            source?.endsWith('.prototype')) {
+          if (!prototypeAliases.has(name)) { prototypeAliases.add(name); changed = true; }
+        }
+        if (globalAliases.has(source) && !globalAliases.has(name)) {
+          globalAliases.add(name);
+          changed = true;
+        }
+      }
+    }
+  }
+
+  const isGlobalPromisePath = value =>
+    typeof value === 'string' && [...globalAliases].some(root => value === root + '.Promise');
+  const isPromisePath = value =>
+    typeof value === 'string' && (
+      [...promiseAliases].some(alias => value === alias || value.startsWith(alias + '.')) ||
+      [...prototypeAliases].some(alias => value === alias || value.startsWith(alias + '.')) ||
+      isGlobalPromisePath(value)
+    );
+  let mutated = false;
+  for (const node of nodes) {
+    if (mutated) break;
+    if (node.type === 'AssignmentExpression') {
+      const target = memberName(node.left);
+      if (isGlobalPromisePath(target) || isPromisePath(target) ||
+          node.left?.type === 'Identifier' && (promiseAliases.has(node.left.name) ||
+            prototypeAliases.has(node.left.name) || globalAliases.has(node.left.name))) {
+        mutated = true;
+        break;
+      }
+    }
+    if ((node.type === 'UpdateExpression' ||
+         node.type === 'UnaryExpression' && node.operator === 'delete') &&
+        isPromisePath(memberName(node.argument))) {
       mutated = true;
-      return;
+      break;
     }
-    if ((node.type === 'UpdateExpression' || node.type === 'UnaryExpression' && node.operator === 'delete') &&
-        ['Promise.resolve', 'Promise.prototype.then', 'Promise.prototype.catch'].includes(memberName(node.argument))) {
+    if (node.type !== 'CallExpression') continue;
+    const method = staticMemberProperty(node.callee);
+    const root = rootIdentifier(node.callee);
+    if (!root || !['Object', 'Reflect'].includes(root.name)) continue;
+    if (root.name === 'Object' && !descriptorMethods.has(method)) continue;
+    if (root.name === 'Reflect' && !reflectiveMutationMethods.has(method)) continue;
+    if (isPromisePath(memberName(node.arguments[0]))) {
       mutated = true;
-      return;
+      break;
     }
-    if (node.type === 'CallExpression') {
-      const method = staticMemberProperty(node.callee);
-      const root = rootIdentifier(node.callee);
-      if (!root || !['Object', 'Reflect'].includes(root.name)) return;
-      if (root.name === 'Object' && !descriptorMethods.has(method)) return;
-      if (root.name === 'Reflect' && !['set', 'defineProperty', 'deleteProperty'].includes(method)) return;
-      const targetPath = memberName(node.arguments[0]);
-      if (targetPath === 'Promise' || targetPath === 'Promise.prototype') mutated = true;
+    // Defining the global Promise property through a descriptor API is also
+    // an intrinsic replacement, even though the target is the global object.
+    const property = node.arguments[1];
+    const propertyName = property?.type === 'Literal' ? property.value :
+      property?.type === 'StringLiteral' ? property.value : null;
+    if (propertyName === 'Promise' && globalAliases.has(rootIdentifier(node.arguments[0])?.name)) {
+      mutated = true;
+      break;
     }
-  });
+  }
   return !mutated;
 }
 function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCall) {
