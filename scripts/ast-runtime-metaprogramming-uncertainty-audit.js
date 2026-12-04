@@ -500,6 +500,31 @@ function hasTopLevelLexicalBindingNamed(ast, name) {
     return false;
   });
 }
+function hasProgramBindingNamed(ast, name) {
+  if (hasTopLevelLexicalBindingNamed(ast, name)) return true;
+  let found = false;
+  const visitProgramScope = node => {
+    if (!node || found || typeof node !== 'object') return;
+    if (node !== ast && (
+      /Function(?:Declaration|Expression)$/.test(node.type) ||
+      node.type === 'ArrowFunctionExpression' ||
+      node.type === 'ClassDeclaration' ||
+      node.type === 'ClassExpression'
+    )) return;
+    if (node.type === 'VariableDeclaration' && node.kind === 'var' &&
+        node.declarations.some(declaration => bindingPatternHasName(declaration.id, name))) {
+      found = true;
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (['loc', 'start', 'end', 'range'].includes(key)) continue;
+      if (Array.isArray(value)) value.forEach(visitProgramScope);
+      else if (value && typeof value === 'object' && typeof value.type === 'string') visitProgramScope(value);
+    }
+  };
+  visitProgramScope(ast);
+  return found;
+}
 function functionDeclaresName(fn, name) {
   if (fn.params.some(parameter => bindingPatternHasName(parameter, name))) return true;
   let declared = false;
@@ -652,7 +677,7 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       queueInit?.type !== 'CallExpression' ||
       queueInit.callee?.type !== 'MemberExpression' || queueInit.callee.computed ||
       staticMemberProperty(queueInit.callee) !== 'resolve' ||
-      promiseRoot?.name !== 'Promise' || hasTopLevelLexicalBindingNamed(ast, 'Promise') ||
+      promiseRoot?.name !== 'Promise' || hasProgramBindingNamed(ast, 'Promise') ||
       queueInit.arguments.length !== 0 || !nativePromiseIntrinsicsAreUnmodified(ast)) {
     return false;
   }
