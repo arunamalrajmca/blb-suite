@@ -6495,6 +6495,42 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return Boolean(safe);
     };
+    // The real lifecycle test does not synthesize a second Map.get consumer:
+    // its tracked lock is consumed by the production tabs.onUpdated listener.
+    // Prove the test-side adapter at its own gate forwarding calls, then bind
+    // only the exact method parameters that reach native Promise.then/catch.
+    visit(ast, candidate => {
+      if (candidate.type !== 'CallExpression' ||
+          candidate.callee?.type !== 'MemberExpression' || candidate.callee.computed ||
+          !['then', 'catch'].includes(candidate.callee.property?.name)) return;
+      const testCallback = playwrightTestCallbackForNode(candidate);
+      if (!testCallback || !serializedWorkerCallbackBoundary(candidate)) return;
+      const parents = parentByFile.get(file);
+      let current = candidate, methodProperty = null;
+      while (current) {
+        if (['ArrowFunctionExpression', 'FunctionExpression'].includes(current.type)) {
+          const parent = parents?.get(current);
+          if (parent?.type === 'Property' && parent.value === current &&
+              !parent.computed && ['then', 'catch'].includes(parent.key?.name)) {
+            methodProperty = parent;
+            break;
+          }
+        }
+        current = parents?.get(current);
+      }
+      if (!methodProperty ||
+          !manifestWorkerPromiseMapSafeForTestUse('contentScriptInjectionLocks', candidate)) return;
+      const methods = manifestWorkerTrackedLockMethods.get(testCallback);
+      const methodName = methodProperty.key.name;
+      const method = methods?.[methodName === 'then' ? 'thenMethod' : 'catchMethod'];
+      if (!method || methodProperty.value !== method) return;
+      const targetBindings = methodName === 'then' ? promiseResolverBindings : promiseHandlerBindings;
+      for (const parameter of method.params || []) {
+        if (parameter?.type !== 'Identifier') continue;
+        const key = bindings.get(parameter);
+        if (key) targetBindings.add(file + '::' + key);
+      }
+    });
     // Once the exact Map value and its sole producer are proven, carry
     // callback ownership through the tracked object's own then/catch methods.
     // The consumer must be a guarded Map.get value and the method parameters
