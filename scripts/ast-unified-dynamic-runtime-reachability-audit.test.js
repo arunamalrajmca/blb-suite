@@ -4216,6 +4216,7 @@ test('proves serialized worker queue callbacks against the actual production bac
       'const { test } = require("./fixtures");',
       'test("production worker queue snapshot", async ({ extensionWorker }) => {',
       '  await extensionWorker.evaluate(async () => {',
+      '    const onProductionQueueFailure = error => { throw error; };',
       '    const reconciliation = runtimeContentScriptReconciliationQueue;',
       '    await Promise.all([',
       '      reconciliation.catch(onProductionQueueFailure),',
