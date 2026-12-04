@@ -765,6 +765,7 @@ test('recognizes unshadowed Chrome Event addListener callback contracts without 
     'function shadowed(chrome) { chrome.tabs.onUpdated.addListener(() => {}); }',
     'chrome.tabs[eventName].addListener(() => {});',
     'eventTarget.onUpdated.addListener(() => {});',
+    'chrome.tabs.update.addListener(() => {});',
     'events.on("ready", () => {});'
   ].join('\n'));
   assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
@@ -773,6 +774,7 @@ test('recognizes unshadowed Chrome Event addListener callback contracts without 
   assert.ok(unresolved.some(item => item.line === 2), JSON.stringify(unresolved));
   assert.ok(unresolved.some(item => item.line === 3), JSON.stringify(unresolved));
   assert.ok(unresolved.some(item => item.line === 4), JSON.stringify(unresolved));
+  assert.ok(unresolved.some(item => item.line === 5), JSON.stringify(unresolved));
 });
 
 test('retains callback uncertainty for external invocation methods and computed method dispatch', () => {
