@@ -275,6 +275,11 @@ test('keeps Promise queue callbacks uncertain after queue identity or intrinsic 
     ['competing queue consumer', 'pending.then(otherOperation);'],
     ['queue reassignment to custom thenable', 'pending = customQueue;'],
     ['Promise.resolve replacement', 'Promise.resolve = customResolve;'],
+    ['global Promise replacement', 'globalThis.Promise = customPromise;'],
+    ['window Promise replacement', 'window.Promise = customPromise;'],
+    ['aliased Promise.resolve replacement', 'const NativePromise = Promise; NativePromise.resolve = customResolve;'],
+    ['aliased Promise prototype replacement', 'const NativePromise = globalThis.Promise; NativePromise.prototype.then = customThen;'],
+    ['aliased Promise prototype mutation', 'const promisePrototype = Promise.prototype; promisePrototype.catch = customCatch;'],
     ['Promise constructor shadowing', 'const Promise = customPromise;']
   ];
   for (const [name, mutation] of mutations) {
