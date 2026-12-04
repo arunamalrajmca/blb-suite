@@ -1329,44 +1329,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression' ||
           node.type === 'FunctionExpression') markAmbiguousFunctionName(node.id);
     });
-    const localFunctionVariablesByIdentifier = new Map();
-    let localFunctionScopeAnalysisFailed = false;
-    if (ambiguousLocalFunctionNames.size) {
-      try {
-        const manager = eslintScope.analyze(structuredClone(ast), {
-          ecmaVersion: 2022,
-          sourceType: ast.sourceType || 'script',
-          optimistic: false,
-          ignoreEval: false
-        });
-        for (const scope of manager.scopes) {
-          for (const variable of scope.variables || []) {
-            // Preserve eslint-scope Variable identity instead of synthesizing a
-            // string key. Function declarations may be exposed through defs
-            // rather than variable.identifiers, so index both representations.
-            for (const identifier of [
-              ...(variable.identifiers || []),
-              ...(variable.defs || []).map(definition => definition.name).filter(Boolean)
-            ]) {
-              localFunctionVariablesByIdentifier.set(
-                identifier.start + ':' + identifier.end, variable
-              );
-            }
-            for (const reference of variable.references || []) {
-              localFunctionVariablesByIdentifier.set(
-                reference.identifier.start + ':' + reference.identifier.end, variable
-              );
-            }
-          }
-        }
-      } catch {
-        localFunctionScopeAnalysisFailed = true;
-      }
-    }
-    const functionBindingVariable = identifier => {
-      if (!identifier || localFunctionScopeAnalysisFailed) return null;
-      return localFunctionVariablesByIdentifier.get(identifier.start + ':' + identifier.end) || null;
-    };
+    // Use the shared binding resolver so declarations and call-site references
+    // are keyed by the very same eslint-scope Variable object. A second scope
+    // analysis here can produce a different identity graph and silently lose
+    // every local callback contract.
+    const functionBindingVariable = identifier => bindingVariable(ast, identifier);
     // Index definitions by the exact eslint-scope Variable object. The
     // name-keyed map remains useful for iteration and non-ambiguous fallback.
     const localFunctionDefinitionsByBinding = new Map();
@@ -1447,9 +1414,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       );
       // Never fall back by spelling alone when the call-site identifier resolves
       // to a parameter, destructured binding, or other non-function local.
-      // The definitions map is already partitioned by the exact
-      // eslint-scope binding key. Reuse that key for ambiguous names too;
-      // a missing key stays unresolved and cannot fall back by spelling.
+      // Definitions are partitioned by the shared eslint-scope Variable identity;
+      // a missing identity stays unresolved and cannot fall back by spelling.
       const definitions = ambiguousLocalFunctionNames.has(identifier?.name)
         ? resolved
         : resolved.length
