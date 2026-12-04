@@ -26,11 +26,34 @@ jobs:
     if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
     name: Checkpoint recovery validator unit tests
     runs-on: ubuntu-latest
+    outputs:
+      run_listener_race: ${{ steps.lifecycle-scope.outputs.run_listener_race }}
     steps:
       - name: Checkout selected ref
         uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Select the retired listener-race regression only for relevant changes
+        id: lifecycle-scope
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_listener_race=false
+          while IFS= read -r path; do
+            case "$path" in
+              extension/*|tests/browser/extension-lifecycle.spec.js|tests/browser/extension-test-helpers.js|tests/browser/fixtures.js|package.json|package-lock.json|playwright.config.js|playwright.config.ts)
+                run_listener_race=true
+                break
+                ;;
+            esac
+          done < <(git diff --name-only --diff-filter=ACDMRT "$BASE_SHA...$HEAD_SHA")
+          echo "run_listener_race=$run_listener_race" >> "$GITHUB_OUTPUT"
+          echo "Retired content-bundle listener-race regression selected: $run_listener_race"
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
@@ -663,7 +686,8 @@ jobs:
           retention-days: 30
 
   validate-retired-content-bundle-listener-race:
-    if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+    needs: [checkpoint-recovery-unit-tests]
+    if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && needs.checkpoint-recovery-unit-tests.outputs.run_listener_race == 'true' }}
     name: Focused retired content-bundle listener race regression
     runs-on: ubuntu-latest
     timeout-minutes: 20
