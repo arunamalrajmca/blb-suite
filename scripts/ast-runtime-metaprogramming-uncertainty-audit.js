@@ -1287,7 +1287,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const knownChromeEventListener = method === 'addListener' &&
           chromeRoot?.name === 'chrome' &&
           unresolved.has(chromeRoot.start + ':' + chromeRoot.end) &&
-          /^chrome(?:\\.[A-Za-z_$][\\w$]*)+\\.on[A-Z][A-Za-z0-9_$]*$/.test(receiverPath || '');
+          /^chrome(?:\.[A-Za-z_$][\w$]*)+\.on[A-Z][A-Za-z0-9_$]*$/.test(receiverPath || '');
         const knownPlaywrightEventListener = ['on', 'once'].includes(method) &&
           node.callee.object?.type === 'Identifier' && playwrightEventEmitterNames.has(node.callee.object.name);
         const knownNodeEventListener = ['on', 'once'].includes(method) && (
