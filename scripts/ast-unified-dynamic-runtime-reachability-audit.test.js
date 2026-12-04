@@ -10538,6 +10538,18 @@ test('connects tracked injection-lock test identity to the actual production tab
       name + ': ' + JSON.stringify(gateSites));
     assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
   }
+  const earlyDelete = runCase([
+    ...insertion,
+    'contentScriptInjectionLocks.delete(id);'
+  ]);
+  const earlyDeleteSites = earlyDelete.dynamicSites.filter(item =>
+    item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' &&
+    (item.expression === 'gate.then' || item.expression === 'gate.catch'));
+  assert.equal(earlyDeleteSites.length, 3, JSON.stringify(earlyDelete.dynamicSites));
+  assert.ok(earlyDeleteSites.every(item => item.certainty === 'unresolved-callback-owner'),
+    JSON.stringify(earlyDeleteSites));
+  assert.equal(earlyDelete.parseErrors.length, 0, JSON.stringify(earlyDelete.parseErrors));
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
 });
 
