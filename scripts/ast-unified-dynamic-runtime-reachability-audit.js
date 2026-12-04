@@ -6320,7 +6320,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         declaration.start >= serializedWorkerCallbackBoundary(useNode).start &&
         declaration.end <= serializedWorkerCallbackBoundary(useNode).end && aliasUses === 2;
     };
-    const isManifestWorkerPromiseMapGetValue = (valueExpression, useNode) => {
+    const isManifestWorkerPromiseMapGetValue = (valueExpression, useNode, consumerMethod = 'catch') => {
       if (valueExpression?.type !== 'Identifier' || !serializedWorkerCallbackBoundary(useNode)) return false;
       const valueKey = bindings.get(valueExpression);
       if (!valueKey) return false;
@@ -6344,7 +6344,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             return;
           }
           if (parent?.type === 'MemberExpression' && parent.object === candidate &&
-              !parent.computed && ['then', 'catch'].includes(parent.property?.name) &&
+              !parent.computed && parent.property?.name === consumerMethod &&
               promiseMapParents?.get(parent)?.type === 'CallExpression' &&
               promiseMapParents.get(parent).callee === parent) {
             consumerUses++;
@@ -6375,7 +6375,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           candidate.callee?.type !== 'MemberExpression' || candidate.callee.computed ||
           !['then', 'catch'].includes(candidate.callee.property?.name) ||
           candidate.callee.object?.type !== 'Identifier') return;
-      if (!isManifestWorkerPromiseMapGetValue(candidate.callee.object, candidate)) return;
+      if (!isManifestWorkerPromiseMapGetValue(candidate.callee.object, candidate, candidate.callee.property.name)) return;
       const testCallback = playwrightTestCallbackForNode(candidate);
       const methods = testCallback && manifestWorkerTrackedLockMethods.get(testCallback);
       const method = methods?.[candidate.callee.property.name === 'then' ? 'thenMethod' : 'catchMethod'];
