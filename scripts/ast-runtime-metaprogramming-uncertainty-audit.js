@@ -1018,20 +1018,18 @@ function isClosedLocalGenerationPredicateFactory(ast, returnStatement) {
       generationReferences[0].identifier.start !== predicateNames.find(name =>
         name.name === generationDeclaration.id.name).start) return fail('generation reference set');
 
-  const factoryReferences = bindingReferences(ast, factory.id)
-    .filter(reference => reference.identifier.start !== factory.id.start);
+  const factoryReferences = [];
+  visit(ast, (node, parent) => {
+    if (node.type === 'Identifier' && node.name === factory.id.name &&
+        node.start !== factory.id.start) factoryReferences.push({ identifier: node, parent });
+  });
   if (!factoryReferences.length) return fail('no factory references');
   for (const reference of factoryReferences) {
-    if (!reference.isRead()) return fail('factory reference write at ' + reference.identifier.start);
-    const parent = parentByPositionFor(ast).get(reference.identifier.start + ':' + reference.identifier.end);
+    const parent = reference.parent;
     if (parent?.type !== 'CallExpression' ||
         parent.callee?.start !== reference.identifier.start ||
         parent.callee?.end !== reference.identifier.end ||
-        parent.arguments.length !== 0) {
-      return fail('factory reference at ' + reference.identifier.start + ' parent=' + parent?.type +
-        ' callee=' + parent?.callee?.start + ':' + parent?.callee?.end +
-        ' args=' + parent?.arguments?.length);
-    }
+        parent.arguments.length !== 0) return fail('factory reference is not a direct no-arg call at ' + reference.identifier.start);
   }
 
   for (const reference of factoryReferences) {
