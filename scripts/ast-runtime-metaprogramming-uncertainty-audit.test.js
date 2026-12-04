@@ -750,7 +750,7 @@ test('tracks code-generation aliases through inline bound Reflect.apply and Refl
 test('recognizes unshadowed Chrome Event addListener callback contracts without trusting lookalikes', () => {
   const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
   const eventPaths = [...new Set([...background.matchAll(
-    /(chrome(?:\.[A-Za-z_$][\\w$]*)+\.on[A-Z][A-Za-z0-9_$]*)\.addListener\\s*\\(/g
+    /(chrome(?:\.[A-Za-z_$][\w$]*)+\.on[A-Z][A-Za-z0-9_$]*)\.addListener\s*\(/g
   )].map(match => match[1]))];
   assert.ok(eventPaths.length >= 10, 'production worker should retain a broad Chrome Event listener inventory');
 
