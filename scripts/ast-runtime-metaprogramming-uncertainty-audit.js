@@ -1454,13 +1454,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
       // to a parameter, destructured binding, or other non-function local.
       // Definitions are partitioned by the shared eslint-scope Variable identity;
       // a missing identity stays unresolved and cannot fall back by spelling.
-      const definitions = ambiguousLocalFunctionNames.has(identifier?.name)
+      const hasUnambiguousLocalDefinition =
+        localFunctionDefinitionsByName.has(identifier?.name) &&
+        !ambiguousLocalFunctionNames.has(identifier?.name);
+      const definitions = resolved.length
         ? resolved
-        : resolved.length
-          ? resolved
-          : bindingIsLocalFunction
-            ? localFunctionDefinitionsByName.get(identifier?.name) || []
-            : [];
+        : hasUnambiguousLocalDefinition || bindingIsLocalFunction
+          ? localFunctionDefinitionsByName.get(identifier?.name) || []
+          : [];
       const candidates = definitions.filter(definition =>
         localFunctionCanReceiveArgument(definition, argumentCount)
       );
