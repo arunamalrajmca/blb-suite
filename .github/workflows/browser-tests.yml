@@ -70,6 +70,8 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Classify repository-wide AST audit scope
         id: audit-scope
         if: ${{ github.event_name != 'workflow_dispatch' }}
