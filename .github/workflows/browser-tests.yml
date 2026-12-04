@@ -88,7 +88,7 @@ jobs:
           echo "run_any=true" >> "$GITHUB_OUTPUT"
       - name: Install pinned AST audit dependencies
         if: ${{ steps.audit-scope.outputs.run_any == 'true' || steps.audit-scope-manual.outputs.run_any == 'true' }}
-        run: npm install --no-save --package-lock=false --ignore-scripts acorn@8.15.0 eslint-scope@8.4.0
+        run: npm install --prefer-offline --no-audit --no-fund --no-save --package-lock=false --ignore-scripts acorn@8.15.0 eslint-scope@8.4.0
       - name: Test AST audit scope selector
         run: node --test scripts/classify-ast-audit-scope.test.mjs
       - name: Test AST audit input fingerprinting
