@@ -3051,25 +3051,25 @@ test('resolves every reachable Node launch in the real selector fixture suites',
  ];
  const files=relativeFiles.map(name=>path.join(root,name));
  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
- const expected=[
-  ['tests/selector/browser-selector-decisions.test.mjs',null,'scripts/select-browser-specs.mjs'],
-  ['tests/selector/browser-selector-decisions.test.mjs',753,'scripts/classify-ci-changes.mjs'],
-  ['tests/selector/browser-selector-decisions.test.mjs',781,'scripts/classify-ci-changes.mjs'],
-  ['tests/selector/browser-selector-decisions.test.mjs',913,'scripts/classify-ci-changes.mjs'],
-  ['tests/selector/contract-test-script-routing.test.mjs',50,'scripts/select-browser-specs.mjs'],
-  ['tests/selector/contract-test-script-routing.test.mjs',51,'scripts/classify-ci-changes.mjs'],
-  ['tests/selector/deterministic-suite-routing.test.mjs',46,'scripts/select-browser-specs.mjs'],
-  ['tests/selector/deterministic-suite-routing.test.mjs',47,'scripts/classify-ci-changes.mjs'],
-  ['tests/selector/feature-fixture-routing.test.mjs',42,'scripts/select-browser-specs.mjs'],
-  ['tests/selector/store-only-routing.test.mjs',38,'scripts/select-browser-specs.mjs'],
-  ['tests/selector/version-only-routing.test.mjs',44,'scripts/select-browser-specs.mjs'],
-  ['tests/selector/version-only-routing.test.mjs',45,'scripts/classify-ci-changes.mjs']
- ];
- for(const [file,line,target] of expected){
-  const launch=result.launches.find(item=>item.file===file&&item.method==='execFileSync'&&item.resolved===target&&(line===null||item.line===line));
-  assert.ok(launch,'expected selector fixture launch at '+file+':'+line);
-  assert.equal(launch.resolved,target,'fixture launch must resolve to the copied local script at '+file+':'+line+'; observed '+JSON.stringify(launch));
-  assert.equal(launch.certainty,'resolved-local');
-  assert.equal(launch.provenance,'temporary-fixture-copy');
+ const expectedCounts=new Map([
+  ['tests/selector/browser-selector-decisions.test.mjs|scripts/select-browser-specs.mjs',1],
+  ['tests/selector/browser-selector-decisions.test.mjs|scripts/classify-ci-changes.mjs',3],
+  ['tests/selector/contract-test-script-routing.test.mjs|scripts/select-browser-specs.mjs',1],
+  ['tests/selector/contract-test-script-routing.test.mjs|scripts/classify-ci-changes.mjs',1],
+  ['tests/selector/deterministic-suite-routing.test.mjs|scripts/select-browser-specs.mjs',1],
+  ['tests/selector/deterministic-suite-routing.test.mjs|scripts/classify-ci-changes.mjs',1],
+  ['tests/selector/feature-fixture-routing.test.mjs|scripts/select-browser-specs.mjs',1],
+  ['tests/selector/store-only-routing.test.mjs|scripts/select-browser-specs.mjs',1],
+  ['tests/selector/version-only-routing.test.mjs|scripts/select-browser-specs.mjs',1],
+  ['tests/selector/version-only-routing.test.mjs|scripts/classify-ci-changes.mjs',1]
+ ]);
+ for(const [key,expectedCount] of expectedCounts){
+  const [file,target]=key.split('|');
+  const launches=result.launches.filter(item=>item.file===file&&item.method==='execFileSync'&&item.resolved===target);
+  assert.equal(launches.length,expectedCount,'expected '+expectedCount+' selector fixture launches to resolve to '+target+' from '+file+'; observed '+JSON.stringify(launches));
+  for(const launch of launches){
+   assert.equal(launch.certainty,'resolved-local');
+   assert.equal(launch.provenance,'temporary-fixture-copy');
+  }
  }
 });
