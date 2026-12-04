@@ -5318,7 +5318,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           return;
         }
         const methodName = parent.property?.name;
-        if (!['get', 'set', 'delete', 'clear'].includes(methodName)) {
+        if (!['get', 'set', 'delete', 'clear', 'has', 'keys', 'values', 'entries'].includes(methodName)) {
           mapEscaped = true;
           return;
         }
