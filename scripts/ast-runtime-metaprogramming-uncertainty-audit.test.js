@@ -256,7 +256,7 @@ test('rejects program-scoped var Promise shadowing hoisted from nested blocks', 
     '  return result;',
     '}',
     'enqueue(() => work());'
-  ].join('\\n');
+  ].join('\n');
   const result = run(source);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.some(item =>
