@@ -5425,7 +5425,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       // reassigned/aliased/escaped, and its then/catch methods forward their
       // callback parameters to a native Promise gate. This is identity
       // provenance, not a general exemption for test-side Map writes.
-      const mapWrites = [];
+      const mapWrites = [], mapDeletes = [];
       let mapReplaced = false, mapEscaped = false;
       visit(testCallback.body, candidate => {
         if (candidate.type === 'AssignmentExpression' &&
@@ -5444,7 +5444,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           mapEscaped = true;
           return;
         }
-        if (methodName === 'delete' || methodName === 'clear') mapReplaced = true;
+        if (methodName === 'clear') mapReplaced = true;
+        if (methodName === 'delete') mapDeletes.push(call);
         if (methodName === 'set') mapWrites.push(call);
       });
       if (mapReplaced || mapEscaped) return false;
@@ -5454,7 +5455,48 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const write = mapWrites[0];
       if (write.start < workerBoundary.start || write.end > workerBoundary.end ||
           write.arguments.length !== 2 || write.arguments.some(argument => argument?.type === 'SpreadElement') ||
-          write.arguments[1]?.type !== 'Identifier') return false;
+          write.arguments[0]?.type !== 'Identifier' || write.arguments[1]?.type !== 'Identifier') return false;
+
+      // Cleanup may delete the instrumented entry only from a later worker
+      // evaluation for the same test-supplied tab ID, after the test has
+      // started the production activation path. A pre-consumer delete, key
+      // substitution, or Map.clear remains an invalidating write.
+      if (mapDeletes.length) {
+        const parents = promiseMapParents;
+        const insertionCallback = workerBoundary;
+        const insertionEvaluate = parents?.get(insertionCallback);
+        const isWorkerEvaluateCall = call => call?.type === 'CallExpression' &&
+          call.callee?.type === 'MemberExpression' && !call.callee.computed &&
+          call.callee.property?.name === 'evaluate' &&
+          call.callee.object?.type === 'Identifier' && call.callee.object.name === 'extensionWorker';
+        if (!isWorkerEvaluateCall(insertionEvaluate) ||
+            insertionCallback.params?.[0]?.type !== 'Identifier' ||
+            bindings.get(write.arguments[0]) !== bindings.get(insertionCallback.params[0]) ||
+            insertionEvaluate.arguments[1]?.type !== 'Identifier') return false;
+        const testTabIdKey = bindings.get(insertionEvaluate.arguments[1]);
+        if (!testTabIdKey) return false;
+        let activationStarted = false;
+        visit(insertionCallback.body, candidate => {
+          if (candidate.type === 'CallExpression' && candidate.callee?.type === 'Identifier' &&
+              candidate.callee.name === 'ensureContentScriptInTab' &&
+              candidate.arguments[0]?.type === 'Identifier' &&
+              bindings.get(candidate.arguments[0]) === bindings.get(insertionCallback.params[0]) &&
+              candidate.start > write.end) activationStarted = true;
+        });
+        if (!activationStarted) return false;
+        for (const deletion of mapDeletes) {
+          const deletionCallback = serializedWorkerCallbackBoundary(deletion);
+          const deletionEvaluate = deletionCallback && parents?.get(deletionCallback);
+          if (!isWorkerEvaluateCall(deletionEvaluate) ||
+              deletionCallback.params?.[0]?.type !== 'Identifier' ||
+              deletion.arguments.length !== 1 ||
+              deletion.arguments[0]?.type !== 'Identifier' ||
+              bindings.get(deletion.arguments[0]) !== bindings.get(deletionCallback.params[0]) ||
+              deletionEvaluate.arguments[1]?.type !== 'Identifier' ||
+              bindings.get(deletionEvaluate.arguments[1]) !== testTabIdKey ||
+              deletion.start <= write.end) return false;
+        }
+      }
 
       const tracked = write.arguments[1];
       const trackedKey = bindings.get(tracked);
