@@ -522,6 +522,118 @@ function parentByPositionFor(ast) {
   }
   return parents;
 }
+function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCall) {
+  const callee = callbackCall?.callee;
+  const queueIdentifier = callee?.type === 'MemberExpression' && !callee.computed &&
+    staticMemberProperty(callee) === 'then' ? callee.object : null;
+  if (queueIdentifier?.type !== 'Identifier' ||
+      !callbackCall.arguments.some(argument =>
+        argument.type === 'Identifier' &&
+        argument.start === parameterIdentifier.start &&
+        argument.end === parameterIdentifier.end)) return false;
+
+  const queueName = queueIdentifier.name;
+  const topLevelQueueDeclarations = ast.body.flatMap(statement =>
+    statement.type === 'VariableDeclaration'
+      ? statement.declarations.filter(declaration =>
+          declaration.id?.type === 'Identifier' && declaration.id.name === queueName)
+      : []);
+  if (topLevelQueueDeclarations.length !== 1) return false;
+  const queueDeclaration = topLevelQueueDeclarations[0];
+  const queueStatement = ast.body.find(statement =>
+    statement.type === 'VariableDeclaration' &&
+    statement.declarations.includes(queueDeclaration));
+  const queueInit = queueDeclaration.init;
+  const promiseRoot = rootIdentifier(queueInit?.callee);
+  if (queueStatement?.kind !== 'let' || queueStatement.declarations.length !== 1 ||
+      queueInit?.type !== 'CallExpression' ||
+      queueInit.callee?.type !== 'MemberExpression' || queueInit.callee.computed ||
+      staticMemberProperty(queueInit.callee) !== 'resolve' ||
+      promiseRoot?.name !== 'Promise' || bindingVariable(ast, promiseRoot) ||
+      queueInit.arguments.length !== 0) return false;
+
+  const wrappers = ast.body.filter(statement =>
+    statement.type === 'FunctionDeclaration' &&
+    statement.params.some(parameter => {
+      const identifier = parameter?.type === 'AssignmentPattern' ? parameter.left : parameter;
+      return identifier?.type === 'Identifier' &&
+        identifier.start === parameterIdentifier.start &&
+        identifier.end === parameterIdentifier.end;
+    }));
+  if (wrappers.length !== 1) return false;
+  const wrapper = wrappers[0];
+  const statements = wrapper.body?.body || [];
+  if (statements.length !== 3 ||
+      statements[0].type !== 'VariableDeclaration' ||
+      statements[0].kind !== 'const' || statements[0].declarations.length !== 1 ||
+      statements[1].type !== 'ExpressionStatement' ||
+      statements[1].expression?.type !== 'AssignmentExpression' ||
+      statements[1].expression.operator !== '=' ||
+      statements[2].type !== 'ReturnStatement') return false;
+
+  const resultDeclaration = statements[0].declarations[0];
+  const resultIdentifier = resultDeclaration.id;
+  const resultInit = resultDeclaration.init;
+  const queueUpdate = statements[1].expression;
+  const queueUpdateCall = queueUpdate.right;
+  const resultRoot = queueUpdateCall?.callee?.type === 'MemberExpression' &&
+    !queueUpdateCall.callee.computed &&
+    staticMemberProperty(queueUpdateCall.callee) === 'then'
+      ? queueUpdateCall.callee.object : null;
+  const recoveryCallbacks = queueUpdateCall?.arguments || [];
+  const isRecoveryCallback = callback =>
+    callback?.type === 'ArrowFunctionExpression' &&
+    callback.params.length === 0 &&
+    callback.body?.type === 'Identifier' &&
+    callback.body.name === 'undefined';
+
+  if (resultIdentifier?.type !== 'Identifier' ||
+      resultInit !== callbackCall ||
+      resultInit.callee?.type !== 'MemberExpression' ||
+      resultInit.callee.computed ||
+      staticMemberProperty(resultInit.callee) !== 'then' ||
+      resultInit.callee.object?.type !== 'Identifier' ||
+      resultInit.callee.object.name !== queueName ||
+      resultInit.arguments.length !== 2 ||
+      resultInit.arguments.some(argument =>
+        argument.type !== 'Identifier' ||
+        argument.start !== parameterIdentifier.start ||
+        argument.end !== parameterIdentifier.end) ||
+      queueUpdate.left?.type !== 'Identifier' ||
+      queueUpdate.left.name !== queueName ||
+      resultRoot?.type !== 'Identifier' ||
+      resultRoot.name !== resultIdentifier.name ||
+      recoveryCallbacks.length !== 2 ||
+      !recoveryCallbacks.every(isRecoveryCallback) ||
+      statements[2].argument?.type !== 'Identifier' ||
+      statements[2].argument.name !== resultIdentifier.name) return false;
+
+  const parameterReferences = bindingReferences(ast, parameterIdentifier)
+    .filter(reference => reference.identifier.start !== parameterIdentifier.start);
+  if (parameterReferences.length !== 2 ||
+      parameterReferences.some(reference => !reference.isRead() ||
+        !resultInit.arguments.some(argument =>
+          argument.start === reference.identifier.start &&
+          argument.end === reference.identifier.end))) return false;
+
+  const queueReferences = bindingReferences(ast, queueDeclaration.id)
+    .filter(reference => reference.identifier.start !== queueDeclaration.id.start);
+  if (queueReferences.length !== 2 ||
+      !queueReferences.some(reference => reference.isRead() &&
+        reference.identifier.start === resultInit.callee.object.start) ||
+      !queueReferences.some(reference => reference.isWrite() &&
+        reference.identifier.start === queueUpdate.left.start)) return false;
+
+  const resultReferences = bindingReferences(ast, resultIdentifier)
+    .filter(reference => reference.identifier.start !== resultIdentifier.start);
+  if (resultReferences.length !== 2 ||
+      !resultReferences.some(reference => reference.isRead() &&
+        reference.identifier.start === resultRoot.start) ||
+      !resultReferences.some(reference => reference.isRead() &&
+        reference.identifier.start === statements[2].argument.start)) return false;
+
+  return true;
+}
 function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
   const identifier = parameter?.type === 'AssignmentPattern' ? parameter.left : parameter;
   if (identifier?.type !== 'Identifier') return false;
@@ -556,6 +668,10 @@ function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
           parent.callee.object.callee.object.name === 'Promise' &&
           !hasLexicalBindingNamed(ast, 'Promise') &&
           staticMemberProperty(parent.callee.object.callee) === 'resolve') return true;
+      if (parent?.type === 'CallExpression' &&
+          parent.arguments.some(argument => argument.start === reference.identifier.start &&
+            argument.end === reference.identifier.end) &&
+          isClosedNativePromiseQueueCallback(ast, identifier, parent)) return true;
     }
   }
   return false;
