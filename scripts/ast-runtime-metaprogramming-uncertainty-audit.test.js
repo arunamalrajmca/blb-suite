@@ -1087,3 +1087,30 @@ test('retains uncertainty for additional external scheduling and listener invoca
     assert.ok(boundaries.some(item => item.detail.includes(method)), method + ': ' + JSON.stringify(boundaries));
   }
 });
+
+
+test('proves the page-selection error callback through its verified content-script injection contract', () => {
+  const content = fs.readFileSync(path.resolve(__dirname, '../extension/content.js'), 'utf8');
+  const pageButton = fs.readFileSync(path.resolve(__dirname, '../extension/blb-page-selection-button.js'), 'utf8');
+  assert.match(content, /function sendRuntimeMessageWithRetry\(message, sendMessage, onError = null\)/);
+  assert.match(content, /if \(typeof onError === 'function'\)\s*\{\s*onError\(JSON\.stringify\(/);
+  assert.match(content, /function safeRuntimeSendMessage\(message, onError = null\)\s*\{\s*return sendRuntimeMessageWithRetry\([\s\S]*?onError\s*\);\s*\}/);
+  assert.match(content, /BLBPageSelectionButtonModule\.initialize\(\{[\s\S]*?safeRuntimeSendMessage:\s*safeRuntimeSendMessage/);
+  assert.match(pageButton, /function initialize\(\{[^}]*safeRuntimeSendMessage/s);
+  assert.match(pageButton, /await safeRuntimeSendMessage\(message, error\s*=>/);
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-injected-contract-'));
+  const extension = path.join(root, 'extension');
+  fs.mkdirSync(extension, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(extension, 'content.js'), content);
+    fs.writeFileSync(path.join(extension, 'blb-page-selection-button.js'), pageButton);
+    const result = analyze(root);
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+    assert.equal(result.observations.filter(item =>
+      item.kind === 'higher-order-callback-boundary' &&
+      item.file === 'extension/blb-page-selection-button.js' &&
+      item.detail.includes('safeRuntimeSendMessage argument[1]')
+    ).length, 0, JSON.stringify(result.observations));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
