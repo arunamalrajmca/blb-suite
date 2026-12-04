@@ -44,6 +44,14 @@ test('reports unknown higher-order callbacks but recognizes standard timer callb
   assert.equal(result.observations.filter(item => item.kind === 'higher-order-callback-boundary' && /setTimeout/.test(item.detail)).length, 0);
 });
 
+test('reports callback functions nested in returned object and array values', () => {
+  const result = run("function makeHarness() { return { callbacks: [() => work()] }; } const harness = makeHarness();");
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const factories = result.observations.filter(item => item.kind === 'higher-order-function-factory');
+  assert.equal(factories.length, 1, JSON.stringify(factories));
+  assert.match(factories[0].detail, /returned object\/array/);
+});
+
 test('keeps shadowed timer-like functions as unknown callback boundaries', () => {
   const result = run("function schedule(setTimeout, callback) { setTimeout(() => callback(), 1); }");
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
@@ -1092,6 +1100,14 @@ test('retains uncertainty for additional external scheduling and listener invoca
   }
 });
 
+
+test('keeps returned-object callback factories out of the Kings Bible browser-test harness', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../tests/browser/kings-bible-collector-behavior.spec.js'), 'utf8');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.deepEqual(result.observations.filter(item => item.kind === 'higher-order-function-factory'), [],
+    JSON.stringify(result.observations));
+});
 
 test('proves the page-selection error callback through its verified content-script injection contract', () => {
   const content = fs.readFileSync(path.resolve(__dirname, '../extension/content.js'), 'utf8');

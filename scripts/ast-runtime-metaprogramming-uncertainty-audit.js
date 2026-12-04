@@ -62,6 +62,35 @@ function visit(node, fn, parent = null) {
     else if (value && typeof value.type === 'string') visit(value, fn, node);
   }
 }
+
+function containsReturnedFunctionValue(node) {
+  if (!node || typeof node !== 'object') return false;
+  if (['FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) return true;
+  if (node.type === 'ObjectExpression') {
+    return node.properties.some(property =>
+      property.type === 'Property' && containsReturnedFunctionValue(property.value)
+    );
+  }
+  if (node.type === 'ArrayExpression') return node.elements.some(containsReturnedFunctionValue);
+  if (node.type === 'ConditionalExpression') {
+    return containsReturnedFunctionValue(node.consequent) ||
+      containsReturnedFunctionValue(node.alternate);
+  }
+  if (node.type === 'LogicalExpression') {
+    return containsReturnedFunctionValue(node.left) ||
+      containsReturnedFunctionValue(node.right);
+  }
+  if (node.type === 'SequenceExpression') {
+    return containsReturnedFunctionValue(node.expressions[node.expressions.length - 1]);
+  }
+  if (node.type === 'AssignmentExpression' || node.type === 'AwaitExpression' ||
+      node.type === 'YieldExpression') {
+    return containsReturnedFunctionValue(node.right || node.argument);
+  }
+  return false;
+}
+
+
 function unresolvedReferences(ast) {
   const manager = eslintScope.analyze(structuredClone(ast), {
     ecmaVersion: 2022,
@@ -1744,10 +1773,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !(node.callee.property.name === 'create' && node.arguments[0]?.type === 'Literal' && node.arguments[0].value === null)) {
         add(file, node, 'prototype-or-descriptor-api', 'Object.' + node.callee.property.name + ' may change property visibility or inheritance');
       }
-      if (node.type === 'ReturnStatement' && node.argument &&
-          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.argument.type) &&
-          !isClosedLocalIifeFunctionFactoryReturn(ast, node)) {
-        add(file, node, 'higher-order-function-factory', 'function returns another function; callback identity may be created indirectly');
+      if (node.type === 'ReturnStatement' && containsReturnedFunctionValue(node.argument)) {
+        const directFunctionReturn = ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.argument?.type);
+        if (!directFunctionReturn || !isClosedLocalIifeFunctionFactoryReturn(ast, node)) {
+          add(file, node, 'higher-order-function-factory',
+            directFunctionReturn
+              ? 'function returns another function; callback identity may be created indirectly'
+              : 'function value escapes inside a returned object/array; callback identity may be created indirectly');
+        }
       }
     });
   }
