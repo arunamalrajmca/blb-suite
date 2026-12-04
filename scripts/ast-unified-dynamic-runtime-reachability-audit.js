@@ -5322,11 +5322,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const write = mapWrites[0];
       if (write.start < workerBoundary.start || write.end > workerBoundary.end ||
           write.arguments.length !== 2 || write.arguments.some(argument => argument?.type === 'SpreadElement') ||
-          write.arguments[1]?.type !== 'Identifier') return false;
+          write.arguments[1]?.type !== 'Identifier') { console.error('[lock-step-4]', JSON.stringify({writeStart:write.start,writeEnd:write.end,boundaryStart:workerBoundary.start,boundaryEnd:workerBoundary.end,args:write.arguments.map(x=>x?.type)})); return false; }
 
       const tracked = write.arguments[1];
       const trackedKey = bindings.get(tracked);
-      if (!trackedKey) return false;
+      if (!trackedKey) { console.error('[lock-step-5] no tracked binding'); return false; }
       let declaration = null, reassigned = false, escaped = false;
       visit(testCallback.body, candidate => {
         if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
@@ -5349,7 +5349,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       });
       if (!declaration || reassigned || escaped || declaration.start < workerBoundary.start ||
-          declaration.end > workerBoundary.end || declaration.end > write.start) return false;
+          declaration.end > workerBoundary.end || declaration.end > write.start) { console.error('[lock-step-6]', JSON.stringify({declaration:!!declaration,reassigned,escaped,declarationStart:declaration?.start,declarationEnd:declaration?.end,writeStart:write.start,boundaryStart:workerBoundary.start,boundaryEnd:workerBoundary.end})); return false; }
 
       const properties = new Map((declaration.init.properties || [])
         .filter(property => property?.type === 'Property' && !property.computed &&
@@ -5361,7 +5361,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !['ArrowFunctionExpression', 'FunctionExpression'].includes(catchMethod.type) ||
           thenMethod.params.length !== 2 || catchMethod.params.length !== 1 ||
           thenMethod.params.some(parameter => parameter?.type !== 'Identifier') ||
-          catchMethod.params[0]?.type !== 'Identifier') return false;
+          catchMethod.params[0]?.type !== 'Identifier') { console.error('[lock-step-7]', JSON.stringify({thenType:thenMethod?.type,catchType:catchMethod?.type,thenParams:thenMethod?.params?.map(x=>x?.type),catchParams:catchMethod?.params?.map(x=>x?.type)})); return false; }
 
       const forwards = (method, methodName, parameterNames) => {
         let matchingCalls = 0, unsafeCalls = false;
