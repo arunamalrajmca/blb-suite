@@ -970,7 +970,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
             const first = variable.identifiers?.[0] || variable.defs?.find(definition => definition.name)?.name;
             if (!first) continue;
             const key = variable.name + '@' + first.start + ':' + first.end;
-            for (const identifier of variable.identifiers || []) {
+            // eslint-scope stores function-declaration names in defs rather
+            // than variable.identifiers in some scope types. Index every
+            // declaration identifier as well as ordinary variable identifiers
+            // so the definition and its references resolve to the same binding.
+            for (const identifier of [
+              ...(variable.identifiers || []),
+              ...(variable.defs || []).map(definition => definition.name).filter(Boolean)
+            ]) {
               localFunctionBindingKeys.set(identifier.start + ':' + identifier.end, key);
             }
             for (const reference of variable.references || []) {
