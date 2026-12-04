@@ -600,6 +600,36 @@ test('keeps callback calls through shadowed local-helper names uncertain', () =>
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('resolves a local callback owner when another scope declares the same helper name', () => {
+  const result = run([
+    'function walk(root) { function visit(dir) { if (dir) visit(dir.parent); } visit(root); }',
+    'function visit(node, callback, parent = null) {',
+    '  if (!node) return;',
+    '  callback(node, parent);',
+    '  if (node.child) visit(node.child, callback, node);',
+    '}',
+    'function audit(ast) { visit(ast, node => consume(node)); }',
+    'audit(root);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('visit argument[1]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
+test('keeps same-named local helper callback forwarding to an external owner unresolved', () => {
+  const result = run([
+    'function walk(root) { function visit(dir) { if (dir) visit(dir.parent); } visit(root); }',
+    'function visit(node, callback) { externalRegistry.register(callback); }',
+    'function audit(ast) { visit(ast, () => consume(ast)); }',
+    'audit(root);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('visit argument[1]')
+  ).length, 1, JSON.stringify(result.observations));
+});
+
 test('keeps reassigned callback parameters conservative in local helpers', () => {
   const result = run("function invoke(callback) { callback = replacement; callback(); } invoke(() => run());");
   assert.equal(result.observations.filter(item => item.kind === 'higher-order-callback-boundary').length, 1);
