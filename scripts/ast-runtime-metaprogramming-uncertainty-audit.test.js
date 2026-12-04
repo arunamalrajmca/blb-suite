@@ -747,6 +747,36 @@ test('tracks code-generation aliases through inline bound Reflect.apply and Refl
 });
 
 
+test('recognizes unshadowed Chrome Event addListener callback contracts without trusting lookalikes', () => {
+  const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+  const eventPaths = [...new Set([...background.matchAll(
+    /(chrome(?:\.[A-Za-z_$][\w$]*)+\.on[A-Z][A-Za-z0-9_$]*)\.addListener\s*\(/g
+  )].map(match => match[1]))];
+  assert.ok(eventPaths.length >= 10, 'production worker should retain a broad Chrome Event listener inventory');
+
+  const positive = run(eventPaths.map(eventPath =>
+    eventPath + '.addListener(() => {});'
+  ).join('\n'));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+  assert.equal(positive.observations.filter(item => item.kind === 'callback-contract').length, 0,
+    JSON.stringify(positive.observations));
+
+  const negative = run([
+    'function shadowed(chrome) { chrome.tabs.onUpdated.addListener(() => {}); }',
+    'chrome.tabs[eventName].addListener(() => {});',
+    'eventTarget.onUpdated.addListener(() => {});',
+    'chrome.tabs.update.addListener(() => {});',
+    'events.on("ready", () => {});'
+  ].join('\n'));
+  assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+  const unresolved = negative.observations.filter(item => item.kind === 'callback-contract');
+  assert.ok(unresolved.some(item => item.line === 1), JSON.stringify(unresolved));
+  assert.ok(unresolved.some(item => item.line === 2), JSON.stringify(unresolved));
+  assert.ok(unresolved.some(item => item.line === 3), JSON.stringify(unresolved));
+  assert.ok(unresolved.some(item => item.line === 4), JSON.stringify(unresolved));
+  assert.ok(unresolved.some(item => item.line === 5), JSON.stringify(unresolved));
+});
+
 test('retains callback uncertainty for external invocation methods and computed method dispatch', () => {
   const result = run([
     'function delegate(callback, contract, method) {',
