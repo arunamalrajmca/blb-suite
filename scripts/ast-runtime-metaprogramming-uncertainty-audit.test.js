@@ -992,7 +992,7 @@ test('proves the passive new-tab scheduler closure remains local to direct invoc
     JSON.stringify(result.observations));
 });
 
-test('proves named function factories whose results reach only directly invoked local consumers', () => {
+test('keeps generation predicate factories unresolved without complete binding ownership proof', () => {
   const source = [
     'let generation = 0;',
     'function makeCurrent() {',
@@ -1006,53 +1006,17 @@ test('proves named function factories whose results reach only directly invoked 
   ].join('\n');
   const result = run(source);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
+  assert.ok(result.observations.some(item => item.kind === 'higher-order-function-factory'),
     JSON.stringify(result.observations));
 });
 
-test('keeps named function factories unresolved when returned callbacks escape or are not directly invoked', () => {
-  const sources = [
-    [
-      'function makeCurrent() { return () => true; }',
-      'const current = makeCurrent();',
-      'externalRegistry.register(current);'
-    ].join('\n'),
-    [
-      'function makeCurrent() { return () => true; }',
-      'function retain(check) { globalThis.retained = check; }',
-      'const current = makeCurrent();',
-      'retain(current);'
-    ].join('\n'),
-    [
-      'function makeCurrent() { return () => true; }',
-      'function isCurrent(check) { return check(); }',
-      'const current = makeCurrent();',
-      'const alias = current;',
-      'alias();',
-      'isCurrent(current);'
-    ].join('\n'),
-    [
-      'function makeCurrent() { return () => true; }',
-      'const current = makeCurrent();',
-      'let mutable = current;',
-      'mutable();'
-    ].join('\n')
-  ];
-  for (const source of sources) {
-    const result = run(source);
-    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-    assert.ok(result.observations.some(item => item.kind === 'higher-order-function-factory'),
-      JSON.stringify(result.observations));
-  }
-});
-
-test('proves production selection-menu generation predicate factory ownership', () => {
+test('keeps production selection-menu generation predicate factory unresolved', () => {
   const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
   const result = run(background);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.filter(item =>
+  assert.ok(result.observations.some(item =>
     item.kind === 'higher-order-function-factory' && item.line === 7641
-  ).length, 0, JSON.stringify(result.observations.filter(item => item.kind === 'higher-order-function-factory')));
+  ), JSON.stringify(result.observations.filter(item => item.kind === 'higher-order-function-factory')));
 });
 
 test('does not treat unshadowed Object.prototype.hasOwnProperty.call data arguments as callbacks', () => {
