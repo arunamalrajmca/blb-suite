@@ -11143,3 +11143,110 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
     assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('traces the optional host-permission request Promise producer and rejects a replaced Chrome API', () => {
+  const baseFiles = {
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      action: { default_popup: 'popup.html' },
+      permissions: ['permissions']
+    }),
+    'extension/popup.html': '<script src="popup.js"></script>',
+    'extension/popup.js': [
+      'function onPermissionGranted() {}',
+      'function onPermissionFailure() {}',
+      'function requestOptionalHostAccess(origin) {',
+      '  return chrome.permissions.request({origins:[origin]})',
+      '    .then(onPermissionGranted)',
+      '    .catch(onPermissionFailure);',
+      '}'
+    ].join('\n')
+  };
+  const positive = run(baseFiles);
+  const positiveSites = positive.dynamicSites.filter(item =>
+    item.file === 'extension/popup.js' &&
+    item.kind === 'external-callback-registration' &&
+    ['.then', '.catch'].includes(item.expression));
+  assert.equal(positiveSites.length, 2, JSON.stringify({
+    sites:positiveSites, roots:positive.roots, uncertainty:positive.uncertainty
+  }));
+  assert.ok(positiveSites.every(item => item.certainty === 'resolved-function-binding'),
+    JSON.stringify(positiveSites));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+
+  const negative = run({
+    ...baseFiles,
+    'extension/popup.js': [
+      'function onPermissionGranted() {}',
+      'function onPermissionFailure() {}',
+      'chrome.permissions.request = () => ({',
+      '  then(callback) { return callback(true); }',
+      '});',
+      'function requestOptionalHostAccess(origin) {',
+      '  return chrome.permissions.request({origins:[origin]})',
+      '    .then(onPermissionGranted)',
+      '    .catch(onPermissionFailure);',
+      '}'
+    ].join('\n')
+  });
+  const negativeSites = negative.dynamicSites.filter(item =>
+    item.file === 'extension/popup.js' &&
+    item.kind === 'external-callback-registration' &&
+    ['.then', '.catch'].includes(item.expression));
+  assert.equal(negativeSites.length, 2, JSON.stringify({
+    sites:negativeSites, roots:negative.roots, uncertainty:negative.uncertainty
+  }));
+  assert.ok(negativeSites.every(item =>
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(negativeSites));
+  assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+});
+
+
+test('traces the actual popup optional-permission flow through its Promise.all consumer', () => {
+  const popupSource = fs.readFileSync(path.resolve(__dirname, '../extension/popup.js'), 'utf8');
+  const start = popupSource.indexOf('async function setIndependentSiteFeature(');
+  const end = popupSource.indexOf('async function handlePageButtonToggle(', start);
+  assert.ok(start >= 0 && end > start, 'actual popup permission handler must remain discoverable');
+  const actualHandler = popupSource.slice(start, end);
+  assert.ok(actualHandler.includes('chrome.permissions.request({origins:[currentSiteOrigin]})'));
+  assert.ok(actualHandler.includes('Promise.all([accessPromise, pinPromise])'));
+
+  const makeFiles = popup => ({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      action: { default_popup: 'popup.html' },
+      permissions: ['permissions']
+    }),
+    'extension/popup.html': '<script src="popup.js"></script>',
+    'extension/popup.js': popup
+  });
+  const collectSites = result => result.dynamicSites.filter(item =>
+    item.file === 'extension/popup.js' &&
+    item.kind === 'external-callback-registration' &&
+    (item.expression.endsWith('.then') || item.expression.endsWith('.catch'))
+  );
+
+  const positive = run(makeFiles(actualHandler));
+  const positiveSites = collectSites(positive);
+  assert.equal(positiveSites.length, 2, JSON.stringify({ sites:positiveSites, popupSites:positive.dynamicSites.filter(item => item.file === 'extension/popup.js'), roots:positive.roots, uncertainty:positive.uncertainty }));
+  assert.ok(positiveSites.every(item => item.certainty.startsWith('resolved-')),
+    JSON.stringify(positiveSites));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+
+  const negative = run(makeFiles([
+    'chrome.permissions.request = () => ({',
+    '  then(callback) { return { catch(onRejected) { return onRejected(false); } }; }',
+    '});',
+    actualHandler
+  ].join('\n')));
+  const negativeSites = collectSites(negative);
+  assert.equal(negativeSites.length, 2, JSON.stringify(negativeSites));
+  assert.ok(negativeSites.every(item =>
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+    JSON.stringify(negativeSites));
+  assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
+});
