@@ -382,8 +382,8 @@ function recordStudyEntry(text, book, parsed, version = "kjv") {
 function clearStudyTopic(topic, clearAlarm) {
   return runStudyMutation(() => clearStudyTopicUnlocked(topic, clearAlarm));
 }
-function clearStudySessions() {
-  return runStudyMutation(() => clearStudySessionsUnlocked());
+function clearStudySessions(clearAlarm) {
+  return runStudyMutation(() => clearStudySessionsUnlocked(clearAlarm));
 }
 function checkStudyAutoStop() {
   return runStudyMutation(() => checkStudyAutoStopUnlocked());
