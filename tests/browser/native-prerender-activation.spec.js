@@ -290,7 +290,7 @@ chrome.webNavigation.onTabReplaced.addListener(details => {
     execFileSync('xdotool', ['key','--clearmodifiers','Escape','Tab','Return']);
     await delay(1000);
     if (!events.some(event => event.type === 'destination-tab' || event.type === 'tab-replaced')) {
-      execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'180','150']);
+      // The activation link is fixed at left:24px/top:24px with 24px padding.\n      // Click inside its visible hit box rather than the page body below it.\n      execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'80','60']);
       execFileSync('xdotool', ['click','--clearmodifiers','1']);
       await delay(1000);
     }
