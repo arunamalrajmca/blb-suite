@@ -5387,6 +5387,33 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const valueKey = workerBindings?.get(declaration.id);
       if (!valueKey) return false;
       let guarded = false, forwarded = false, returned = false;
+      let guardUseCount = 0, catchReceiverUseCount = 0, returnUseCount = 0;
+      let unsupportedValueUse = false;
+      visit(consumer.body, (node, parent) => {
+        if (node.type !== 'Identifier' || workerBindings?.get(node) !== valueKey) return;
+        if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+        if (parent?.type === 'IfStatement' && parent.test === node) {
+          guardUseCount++;
+          return;
+        }
+        if (parent?.type === 'MemberExpression' && parent.object === node &&
+            !parent.computed && parent.property?.name === 'catch') {
+          const call = parents?.get(parent);
+          if (call?.type === 'CallExpression' && call.callee === parent) {
+            catchReceiverUseCount++;
+            return;
+          }
+        }
+        if (parent?.type === 'ReturnStatement' && parent.argument === node) {
+          returnUseCount++;
+          return;
+        }
+        // A copied alias, passed/stored value, extra method call, or other
+        // reference can introduce a consumer outside the narrowly proven
+        // async-return/catch path. Do not let the single known read stand in
+        // for complete ownership of the Map value.
+        unsupportedValueUse = true;
+      });
       visit(consumer.body, node => {
         if (node.type === 'IfStatement' && node.test?.type === 'Identifier' &&
             workerBindings?.get(node.test) === valueKey) {
@@ -5410,7 +5437,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           forwarded = catchForward && thenForward;
         }
       });
-      return guarded && forwarded && returned;
+      return guarded && forwarded && returned && !unsupportedValueUse &&
+        guardUseCount === 1 && catchReceiverUseCount === 1 && returnUseCount === 1;
     };
     const manifestWorkerPromiseMapSafeForTestUse = (mapName, useNode) => {
       const workerBoundary = serializedWorkerCallbackBoundary(useNode);
