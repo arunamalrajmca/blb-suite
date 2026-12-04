@@ -980,11 +980,12 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
 }
 
 function isClosedLocalGenerationPredicateFactory(ast, returnStatement) {
+  const fail = reason => { if (process.env.BLB_DEBUG_GENERATION_FACTORY === '1') console.error('[generation-factory-debug]', returnStatement?.start, reason); return false; };
   const predicate = returnStatement?.argument;
   if (predicate?.type !== 'ArrowFunctionExpression' || predicate.params.length !== 0 ||
-      predicate.body?.type !== 'BinaryExpression' || predicate.body.operator !== '===') return false;
+      predicate.body?.type !== 'BinaryExpression' || predicate.body.operator !== '===') return fail('predicate shape');
   const predicateNames = [predicate.body.left, predicate.body.right];
-  if (predicateNames.some(node => node?.type !== 'Identifier')) return false;
+  if (predicateNames.some(node => node?.type !== 'Identifier')) return fail('predicate identifiers');
 
   const factories = [];
   visit(ast, node => {
@@ -995,13 +996,13 @@ function isClosedLocalGenerationPredicateFactory(ast, returnStatement) {
     });
     if (returns.length === 1 && returns[0] === returnStatement) factories.push(node);
   });
-  if (factories.length !== 1) return false;
+  if (factories.length !== 1) return fail('factory candidates=' + factories.length);
   const factory = factories[0];
   const statements = factory.body?.body || [];
   if (statements.length !== 2 ||
       statements[0].type !== 'VariableDeclaration' ||
       statements[0].kind !== 'const' || statements[0].declarations.length !== 1 ||
-      statements[1] !== returnStatement) return false;
+      statements[1] !== returnStatement) return fail('factory statement shape');
   const generationDeclaration = statements[0].declarations[0];
   if (generationDeclaration.id?.type !== 'Identifier' ||
       generationDeclaration.init?.type !== 'UpdateExpression' ||
@@ -1009,13 +1010,13 @@ function isClosedLocalGenerationPredicateFactory(ast, returnStatement) {
       !generationDeclaration.init.prefix ||
       generationDeclaration.init.argument?.type !== 'Identifier' ||
       !predicateNames.some(name => name.name === generationDeclaration.id.name) ||
-      !predicateNames.some(name => name.name === generationDeclaration.init.argument.name)) return false;
+      !predicateNames.some(name => name.name === generationDeclaration.init.argument.name)) return fail('generation update shape');
 
   const generationReferences = bindingReferences(ast, generationDeclaration.id)
     .filter(reference => reference.identifier.start !== generationDeclaration.id.start);
   if (generationReferences.length !== 1 || !generationReferences[0].isRead() ||
       generationReferences[0].identifier.start !== predicateNames.find(name =>
-        name.name === generationDeclaration.id.name).start) return false;
+        name.name === generationDeclaration.id.name).start) return fail('generation reference set');
 
   const factoryReferences = bindingReferences(ast, factory.id)
     .filter(reference => reference.identifier.start !== factory.id.start);
@@ -1026,7 +1027,7 @@ function isClosedLocalGenerationPredicateFactory(ast, returnStatement) {
       parent.callee?.start !== reference.identifier.start ||
       parent.callee?.end !== reference.identifier.end ||
       parent.arguments.length !== 0;
-  })) return false;
+  })) return fail('factory reference set');
 
   for (const reference of factoryReferences) {
     const parents = parentByPositionFor(ast);
@@ -1037,36 +1038,36 @@ function isClosedLocalGenerationPredicateFactory(ast, returnStatement) {
           node.init.callee?.start === reference.identifier.start &&
           node.init.callee?.end === reference.identifier.end) declarators.push(node);
     });
-    if (declarators.length !== 1 || declarators[0].id?.type !== 'Identifier') return false;
+    if (declarators.length !== 1 || declarators[0].id?.type !== 'Identifier') return fail('result declarators=' + declarators.length);
     const declarator = declarators[0];
     const declarations = [];
     visit(ast, node => {
       if (node.type === 'VariableDeclaration' && node.declarations.includes(declarator)) declarations.push(node);
     });
     if (declarations.length !== 1 || declarations[0].kind !== 'const' ||
-        declarations[0].declarations.length !== 1) return false;
+        declarations[0].declarations.length !== 1) return fail('result declaration shape');
 
     const returnedValueReferences = bindingReferences(ast, declarator.id)
       .filter(item => item.identifier.start !== declarator.id.start);
-    if (!returnedValueReferences.length) return false;
+    if (!returnedValueReferences.length) return fail('no returned value refs');
     for (const valueReference of returnedValueReferences) {
-      if (!valueReference.isRead()) return false;
+      if (!valueReference.isRead()) return fail('returned value write');
       const parent = parents.get(valueReference.identifier.start + ':' + valueReference.identifier.end);
       if (parent?.type === 'CallExpression' &&
           parent.callee?.start === valueReference.identifier.start &&
           parent.callee?.end === valueReference.identifier.end) continue;
-      if (parent?.type !== 'CallExpression') return false;
+      if (parent?.type !== 'CallExpression') return fail('returned value parent type=' + parent?.type);
       const argumentIndex = parent.arguments.findIndex(argument =>
         argument.start === valueReference.identifier.start &&
         argument.end === valueReference.identifier.end);
-      if (argumentIndex < 0 || parent.callee?.type !== 'Identifier') return false;
+      if (argumentIndex < 0 || parent.callee?.type !== 'Identifier') return fail('returned value nonlocal argument');
       const consumers = ast.body.filter(statement =>
         statement.type === 'FunctionDeclaration' && statement.id?.name === parent.callee.name);
-      if (consumers.length !== 1) return false;
+      if (consumers.length !== 1) return fail('consumer count=' + consumers.length);
       const consumerParameter = consumers[0].params[argumentIndex];
       const consumerIdentifier = consumerParameter?.type === 'AssignmentPattern'
         ? consumerParameter.left : consumerParameter;
-      if (consumerIdentifier?.type !== 'Identifier') return false;
+      if (consumerIdentifier?.type !== 'Identifier') return fail('consumer parameter not identifier');
       const consumerReferences = bindingReferences(ast, consumerIdentifier)
         .filter(item => item.identifier.start !== consumerIdentifier.start);
       if (!consumerReferences.length || consumerReferences.some(item => {
@@ -1075,7 +1076,7 @@ function isClosedLocalGenerationPredicateFactory(ast, returnStatement) {
         return consumerParent?.type !== 'CallExpression' ||
           consumerParent.callee?.start !== item.identifier.start ||
           consumerParent.callee?.end !== item.identifier.end;
-      })) return false;
+      })) return fail('consumer callback not direct invocation');
     }
   }
   return true;
