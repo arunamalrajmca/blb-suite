@@ -10630,6 +10630,18 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
     '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
     '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        observeActivation(earlierActivation);'
   );
+  const replacedCatchMethod = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        earlierActivation.catch = onFailure;'
+  );
+  const definedCatchMethod = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    "        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        Object.defineProperty(earlierActivation, 'catch', {value:onFailure});"
+  );
+  const replacedPrototype = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        Object.setPrototypeOf(earlierActivation, customPromisePrototype);'
+  );
   const negatives = [
     ['different listener', wrongListener, lifecycleTest],
     ['non-async return', nonAsyncReturn, lifecycleTest],
@@ -10637,7 +10649,10 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
     ['delete before production activation', productionWorker, earlyDeleteTest],
     ['escaped production Map value', escapedConsumerValue, lifecycleTest],
     ['aliased production Map value', aliasedConsumerValue, lifecycleTest],
-    ['passed production Map value', passedConsumerValue, lifecycleTest]
+    ['passed production Map value', passedConsumerValue, lifecycleTest],
+    ['replaced production Map value catch method', replacedCatchMethod, lifecycleTest],
+    ['defined production Map value catch method', definedCatchMethod, lifecycleTest],
+    ['replaced production Map value prototype', replacedPrototype, lifecycleTest]
   ];
   for (const [name, workerSource, testSource] of negatives) {
     const result = runCase(workerSource, testSource);
