@@ -212,6 +212,78 @@ test('does not classify specified Promise and DOM event callbacks as uncertain c
 });
 
 
+test('recognizes closed native Promise queue wrappers as local callback owners', () => {
+  const source = [
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  return result;',
+    '}',
+    'enqueue(() => work());'
+  ].join('\\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
+test('proves the production Study and master-toggle Promise queue callback owners', () => {
+  const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+  const result = run(background);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const unresolvedQueueCallbacks = result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' &&
+    /runStudyMutation|runMasterToggle/.test(item.detail)
+  );
+  assert.equal(unresolvedQueueCallbacks.length, 0, JSON.stringify(unresolvedQueueCallbacks));
+});
+
+test('keeps Promise queue callbacks uncertain after queue identity or intrinsic mutation', () => {
+  const base = [
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  return result;',
+    '}',
+    'enqueue(() => work());'
+  ].join('\\n');
+  const mutations = [
+    ['queue alias escape', 'const retainedQueue = pending;'],
+    ['queue own then replacement', 'pending.then = customThen;'],
+    ['queue prototype replacement', 'Object.setPrototypeOf(pending, customPrototype);'],
+    ['competing queue consumer', 'pending.then(otherOperation);'],
+    ['queue reassignment to custom thenable', 'pending = customQueue;'],
+    ['Promise.resolve replacement', 'Promise.resolve = customResolve;'],
+    ['Promise constructor shadowing', 'const Promise = customPromise;']
+  ];
+  for (const [name, mutation] of mutations) {
+    const result = run(mutation + '\\n' + base);
+    assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
+    assert.ok(result.observations.some(item =>
+      item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+    ), name + ': ' + JSON.stringify(result.observations));
+  }
+
+  const operationEscape = run(base.replace(
+    '  const result = pending.then(operation, operation);',
+    '  globalThis.retainedOperation = operation;\\n  const result = pending.then(operation, operation);'
+  ));
+  assert.ok(operationEscape.observations.some(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ), JSON.stringify(operationEscape.observations));
+
+  const resultEscape = run(base.replace(
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  globalThis.retainedResult = result;\\n  pending = result.then(() => undefined, () => undefined);'
+  ));
+  assert.ok(resultEscape.observations.some(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ), JSON.stringify(resultEscape.observations));
+});
+
 test('retains callback uncertainty through rest parameters and spread forwarding', () => {
   const result = run([
     'function delegate(...callbacks) { externalRegistry.register(...callbacks); }',
