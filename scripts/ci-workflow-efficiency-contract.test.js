@@ -31,7 +31,7 @@ test('repository AST runner caches npm and avoids audit-only network work', () =
   assert.ok(start >= 0 && end > start, 'repository AST job boundaries must exist');
   const astJob = workflow.slice(start, end);
   assert.match(astJob, /cache: npm/);
-  assert.match(astJob, /cache-dependency-path: package-lock\.json/);
+  assert.match(astJob, /cache-dependency-path: package\.json/);
   assert.match(astJob, /--prefer-offline --no-audit --no-fund/);
   assert.match(astJob, /always_run: 'true'/);
 });
