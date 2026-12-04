@@ -5473,7 +5473,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
           break;
         }
       }
-      if (consumerProofFailed || provenCatchConsumers < 2 || !provenAsyncReturn) return false;
+      if (consumerProofFailed || provenCatchConsumers < 2 || !provenAsyncReturn) {
+        if (mapName === 'contentScriptInjectionLocks') {
+          console.error('[tracked-lock-provenance-debug]', JSON.stringify({
+            workerFile: manifestWorkerFile, mapReads: mapValueReads.map(read => ({
+              name: read.id?.name, line: read.loc?.start?.line,
+              parentKind: workerParents.get(read)?.kind
+            })), provenCatchConsumers, provenAsyncReturn, consumerProofFailed
+          }));
+        }
+        return false;
+      }
       manifestWorkerTrackedLockMethods.set(testCallback, { thenMethod, catchMethod });
       return true;
     };
