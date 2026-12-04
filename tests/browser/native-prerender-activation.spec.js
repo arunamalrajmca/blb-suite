@@ -291,7 +291,9 @@ chrome.webNavigation.onTabReplaced.addListener(details => {
     // visible link directly first, preserving the browser's native user input
     // path; if window-manager focus races the click, retry through keyboard
     // focus without sending Escape.
-    execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'80','60']);
+    // X11 window-relative coordinates include Chromium's browser chrome; place the
+    // pointer below the toolbar so the click lands inside the page's visible link.
+    execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'80','160']);
     execFileSync('xdotool', ['click','--clearmodifiers','1']);
     await delay(1000);
     if (!events.some(event => event.type === 'destination-tab' || event.type === 'tab-replaced')) {
