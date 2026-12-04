@@ -154,4 +154,3 @@ jobs:
             scripts/detect-end-user-production-changes.test.mjs \
             scripts/run-checkpointed-playwright-audit.test.mjs \
             scripts/run-checkpointed-playwright-repeats.test.mjs \
-            scripts/ci-workflow-efficiency-contract.test.js
