@@ -5290,20 +5290,91 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return null;
     };
     const manifestWorkerPromiseMapSafeForTestUse = (mapName, useNode) => {
-      if (!manifestWorkerNativePromiseMapNames.has(mapName) ||
-          !serializedWorkerCallbackBoundary(useNode)) return false;
+      const workerBoundary = serializedWorkerCallbackBoundary(useNode);
+      if (!manifestWorkerNativePromiseMapNames.has(mapName) || !workerBoundary) return false;
       if (mapName !== 'contentScriptInjectionLocks') return true;
       const testCallback = playwrightTestCallbackForNode(useNode);
       if (!testCallback) return false;
-      let overridden = false;
+
+      // The lifecycle regression deliberately inserts one instrumented
+      // thenable into the real worker Map. Admit that test-only producer only
+      // when the exact object is locally constructed, inserted once, never
+      // reassigned/aliased/escaped, and its then/catch methods forward their
+      // callback parameters to a native Promise gate. This is identity
+      // provenance, not a general exemption for test-side Map writes.
+      const mapWrites = [];
       visit(testCallback.body, candidate => {
-        if (candidate.type !== 'CallExpression' || candidate.callee?.type !== 'MemberExpression' ||
-            candidate.callee.computed || candidate.callee.property?.name !== 'set' ||
-            candidate.callee.object?.type !== 'Identifier' ||
-            candidate.callee.object.name !== mapName || bindings.get(candidate.callee.object)) return;
-        overridden = true;
+        if (candidate.type === 'CallExpression' &&
+            candidate.callee?.type === 'MemberExpression' &&
+            !candidate.callee.computed && candidate.callee.property?.name === 'set' &&
+            candidate.callee.object?.type === 'Identifier' &&
+            candidate.callee.object.name === mapName && !bindings.get(candidate.callee.object)) {
+          mapWrites.push(candidate);
+        }
       });
-      return !overridden;
+      if (mapWrites.length !== 1) return false;
+      const write = mapWrites[0];
+      if (write.start < workerBoundary.start || write.end > workerBoundary.end ||
+          write.arguments.length !== 2 || write.arguments.some(argument => argument?.type === 'SpreadElement') ||
+          write.arguments[1]?.type !== 'Identifier') return false;
+
+      const tracked = write.arguments[1];
+      const trackedKey = bindings.get(tracked);
+      if (!trackedKey) return false;
+      let declaration = null, reassigned = false, escaped = false;
+      visit(testCallback.body, candidate => {
+        if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
+            bindings.get(candidate.id) === trackedKey) {
+          if (declaration || candidate.init?.type !== 'ObjectExpression' ||
+              promiseMapParents?.get(candidate)?.kind !== 'const') reassigned = true;
+          else declaration = candidate;
+        }
+        if (candidate.type === 'AssignmentExpression' && candidate.left?.type === 'Identifier' &&
+            bindings.get(candidate.left) === trackedKey) reassigned = true;
+        if (candidate.type === 'Identifier' && bindings.get(candidate) === trackedKey) {
+          const parent = promiseMapParents?.get(candidate);
+          if (parent?.type === 'VariableDeclarator' && parent.id === candidate) return;
+          if (parent === write.arguments[1]) return;
+          // The object may refer to itself only for runtime Map-identity
+          // assertions inside its own then/catch methods.
+          if (declaration?.init && candidate.start >= declaration.init.start &&
+              candidate.end <= declaration.init.end) return;
+          escaped = true;
+        }
+      });
+      if (!declaration || reassigned || escaped || declaration.start < workerBoundary.start ||
+          declaration.end > workerBoundary.end || declaration.end > write.start) return false;
+
+      const properties = new Map((declaration.init.properties || [])
+        .filter(property => property?.type === 'Property' && !property.computed &&
+          !property.method && property.key?.type === 'Identifier')
+        .map(property => [property.key.name, property.value]));
+      const thenMethod = properties.get('then'), catchMethod = properties.get('catch');
+      if (!thenMethod || !catchMethod ||
+          !['ArrowFunctionExpression', 'FunctionExpression'].includes(thenMethod.type) ||
+          !['ArrowFunctionExpression', 'FunctionExpression'].includes(catchMethod.type) ||
+          thenMethod.params.length !== 2 || catchMethod.params.length !== 1 ||
+          thenMethod.params.some(parameter => parameter?.type !== 'Identifier') ||
+          catchMethod.params[0]?.type !== 'Identifier') return false;
+
+      const forwards = (method, methodName, parameterNames) => {
+        let matchingCalls = 0, unsafeCalls = false;
+        visit(method.body, candidate => {
+          if (candidate.type !== 'CallExpression' || candidate.callee?.type !== 'MemberExpression' ||
+              candidate.callee.computed || candidate.callee.property?.name !== methodName) return;
+          matchingCalls++;
+          const receiver = candidate.callee.object;
+          if (receiver?.type !== 'Identifier' || !isNativePromiseExpression(receiver, 0, candidate) ||
+              candidate.arguments.length !== parameterNames.length ||
+              candidate.arguments.some((argument, index) =>
+                argument?.type !== 'Identifier' || bindings.get(argument) !== bindings.get(parameterNames[index]))) {
+            unsafeCalls = true;
+          }
+        });
+        return matchingCalls === 1 && !unsafeCalls;
+      };
+      return forwards(thenMethod, 'then', thenMethod.params) &&
+        forwards(catchMethod, 'catch', catchMethod.params);
     };
     // Resolve free callback identifiers inside a verified serialized worker
     // callback against the manifest-selected service worker's top-level
