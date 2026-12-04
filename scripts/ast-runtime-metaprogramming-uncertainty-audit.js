@@ -1348,10 +1348,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
         for (const identifier of variable.identifiers || []) {
           functionBindingsByPosition.set(functionPositionKey(identifier), variable);
         }
-      }
-      for (const reference of scope.references || []) {
-        if (reference.resolved) {
-          functionBindingsByPosition.set(functionPositionKey(reference.identifier), reference.resolved);
+        // Variable.references is the authoritative owner index. References
+        // originating in nested scopes can be exposed through the owning
+        // variable even when they are not present in the declaration scope's
+        // direct reference list.
+        for (const reference of variable.references || []) {
+          functionBindingsByPosition.set(functionPositionKey(reference.identifier), variable);
         }
       }
     }
