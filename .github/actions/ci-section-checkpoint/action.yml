@@ -68,7 +68,7 @@ runs:
         set -euo pipefail
         npm_version=$(npm --version 2>/dev/null || printf 'unavailable')
         python_version=$(python --version 2>/dev/null || printf 'unavailable')
-        playwright_version=$(npx playwright --version 2>/dev/null || printf 'unavailable')
+        playwright_version=$(node -e "try { const fs=require('fs'),path=require('path'); let dir=path.dirname(require.resolve('playwright')); while (dir !== path.dirname(dir)) { const file=path.join(dir,'package.json'); if (fs.existsSync(file)) { const pkg=JSON.parse(fs.readFileSync(file,'utf8')); if (pkg.name === 'playwright') { process.stdout.write(pkg.version); process.exit(0); } } dir=path.dirname(dir); } process.stdout.write('not-installed'); } catch { process.stdout.write('not-installed'); }")
         value=$(printf '%s' "$RUNNER_OS|$RUNNER_ARCH|$IMAGE|$NODE_VERSION|$npm_version|$python_version|$playwright_version" | sha256sum | cut -d' ' -f1)
         echo "value=$value" >> "$GITHUB_OUTPUT"
     - name: Restore the newest compatible section checkpoint

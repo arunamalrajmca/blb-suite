@@ -3,11 +3,13 @@ const { test, expect } = require('./fixtures');
 async function installReplacementActivationGate(extensionWorker, tabId) {
   await extensionWorker.evaluate(id => {
     const original = ensureContentScriptInTabWithRetry;
-    let release, entered;
+    let release, entered, finish;
     const gate = new Promise(resolve => { release = resolve; });
     const started = new Promise(resolve => { entered = resolve; });
+    const finished = new Promise(resolve => { finish = resolve; });
     globalThis.__replacementActivationGate = {
       started,
+      finished,
       release:() => release(),
       restore:() => { ensureContentScriptInTabWithRetry = original; }
     };
@@ -17,6 +19,7 @@ async function installReplacementActivationGate(extensionWorker, tabId) {
       await gate;
       const result = await original(currentTabId);
       globalThis.__replacementActivationResult = result;
+      finish(result);
       return result;
     };
   }, tabId);
@@ -86,6 +89,11 @@ test('replacement recovery rechecks the latest site preference before injecting'
     // the feature OFF before the actual tab activation begins.
     await extensionStorage.set({pageSelectionButtonSites:{'example.com':false}});
     await extensionWorker.evaluate(() => globalThis.__replacementActivationGate.release());
+    // The preference-toggle activation owns the gated promise; replacement
+    // recovery can legitimately observe that same activation as already in
+    // flight and finish without awaiting its test wrapper. Await the wrapper's
+    // completion explicitly before asserting its authoritative result.
+    expect(await extensionWorker.evaluate(() => globalThis.__replacementActivationGate.finished)).toBe(false);
     await extensionWorker.evaluate(async () => { await globalThis.__replacementRecoveryPromise; delete globalThis.__replacementRecoveryPromise; });
 
     expect(await extensionWorker.evaluate(() => globalThis.__replacementActivationResult)).toBe(false);

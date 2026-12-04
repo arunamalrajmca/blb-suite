@@ -1556,16 +1556,39 @@ test('Facebook resolves repeated references from each fresh plain-text selection
   );
   const observedPaths = [];
   const reconstructionDiagnostics = [];
-  for (const [selector] of expectedPaths) {
+  for (const [index, [selector, expectedPath]] of expectedPaths.entries()) {
+    // The production duplicate-gesture guard lasts 1.2 seconds for the same
+    // physical target. Wait before repeating the same target so each iteration
+    // is an independent gesture, rather than sleeping after dispatch and then
+    // racing the asynchronous background tab creation.
+    if (index > 0) await page.waitForTimeout(1300);
     await page.locator('[role="article"]').evaluate(article => {
       article.removeAttribute('data-blb-double-click-diagnostic');
     });
     await page.locator(selector).dblclick();
-    // The production duplicate-gesture guard lasts 1.2 seconds for the same
-    // physical target; wait it out so the third scenario is a fresh attempt.
-    await page.waitForTimeout(1300);
-    const diagnostic = await page.locator('[role="article"]').getAttribute('data-blb-double-click-diagnostic');
-    reconstructionDiagnostics.push(diagnostic ? JSON.parse(diagnostic) : null);
+    // The isolated content-script gesture forwards asynchronously to the
+    // page-world reconstruction observer. Wait for its diagnostic rather
+    // than reading the attribute in the same task as the native dblclick.
+    let diagnostic = null;
+    await expect.poll(async () => {
+      diagnostic = await page.locator('[role="article"]').getAttribute('data-blb-double-click-diagnostic');
+      return diagnostic;
+    }, { timeout: 5000 }).not.toBeNull();
+    reconstructionDiagnostics.push(JSON.parse(diagnostic));
+    // The message handler and tabs.create are asynchronous. Poll for the
+    // expected destination instead of assuming a fixed delay is sufficient.
+    await expect.poll(async () => extensionWorker.evaluate(async ({ baseline, expected }) => {
+      const tabs = await chrome.tabs.query({});
+      for (const tab of tabs) {
+        if (baseline.includes(tab.id)) continue;
+        try {
+          const url = new URL(tab.pendingUrl || tab.url || '');
+          const path = url.pathname.replace(/\/s_[^/]+\/?$/, '/');
+          if (url.hostname === 'www.blueletterbible.org' && path === expected) return path;
+        } catch (_) {}
+      }
+      return null;
+    }, { baseline: baselineTabs, expected: expectedPath }), { timeout: 5000 }).toBe(expectedPath);
     const newBlbTabs = await extensionWorker.evaluate(async baseline => {
       const tabs = await chrome.tabs.query({});
       return tabs.filter(tab => !baseline.includes(tab.id)).map(tab => ({
