@@ -1434,9 +1434,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const hasKnownLocalCallbackContract = (identifier, index, argumentCount) => {
       const key = functionBindingKey(identifier);
       const resolved = key ? localFunctionDefinitions.get(key) || [] : [];
+      const binding = bindingVariable(ast, identifier);
+      const bindingIsLocalFunction = binding?.defs?.some(definition =>
+        definition.type === 'FunctionName' ||
+        definition.type === 'Variable' &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(definition.node?.init?.type)
+      );
+      // Never fall back by spelling alone when the call-site identifier resolves
+      // to a parameter, destructured binding, or other non-function local.
       const definitions = resolved.length
         ? resolved
-        : localFunctionDefinitionsByName.get(identifier?.name) || [];
+        : bindingIsLocalFunction
+          ? localFunctionDefinitionsByName.get(identifier?.name) || []
+          : [];
       const candidates = definitions.filter(definition =>
         localFunctionCanReceiveArgument(definition, argumentCount)
       );
