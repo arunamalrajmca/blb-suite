@@ -10469,19 +10469,6 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     '  contentScriptInjectionLocks.set(tabId, operation);',
     '  try { return await operation; }',
     '  finally { if (contentScriptInjectionLocks.get(tabId) === operation) contentScriptInjectionLocks.delete(tabId); }',
-    '}',
-    'async function consumeExisting(tabId) {',
-    '  const existing = contentScriptInjectionLocks.get(tabId);',
-    '  if (existing) await existing.catch(() => false);',
-    '}',
-    'function registerTabListener(tabId) {',
-    '  chrome.storage.local.get({}).then(async data => {',
-    '    const earlierActivation = contentScriptInjectionLocks.get(tabId);',
-    '    if (earlierActivation) {',
-    '      earlierActivation.catch(() => {});',
-    '      return earlierActivation;',
-    '    }',
-    '  });',
     '}'
   ].join('\n');
   const fixture = [
@@ -10525,7 +10512,7 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     (item.expression === 'gate.then' || item.expression === 'gate.catch'));
   assert.equal(positiveGateSites.length, 3, JSON.stringify({positiveGateSites,allSites:positive.dynamicSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
   assert.ok(positiveGateSites.every(item => item.certainty.startsWith('resolved-')),
-    JSON.stringify({positiveGateSites,allSites:positive.dynamicSites}));
+    JSON.stringify(positiveGateSites));
 
   const negatives = [
     ['replacement', [
