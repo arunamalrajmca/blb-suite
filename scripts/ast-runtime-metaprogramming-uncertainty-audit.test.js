@@ -246,6 +246,24 @@ test('recognizes a closed native Promise queue with catch-based recovery', () =>
   ).length, 0, JSON.stringify(result.observations));
 });
 
+test('rejects program-scoped var Promise shadowing hoisted from nested blocks', () => {
+  const source = [
+    'if (condition) { var Promise = customPromise; }',
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  return result;',
+    '}',
+    'enqueue(() => work());'
+  ].join('\\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ), JSON.stringify(result.observations));
+});
+
 test('does not confuse nested Promise shadowing with the queue initializer binding', () => {
   const source = [
     'let pending = Promise.resolve();',
