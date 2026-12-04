@@ -3363,12 +3363,26 @@ test('BLB destination activation is retried after an overlapping same-origin act
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const originalRetry = ensureContentScriptInTabWithRetry;
-    const state = {release, originalRetry, retryCalls:0, lockObserved:false};
+    const originalHostAccess = hasHostAccessForTab;
+    const state = {release, originalRetry, originalHostAccess, retryCalls:0, lockObserved:false, thenObserved:false, catchObservations:[], thenObservation:null, recoveryPromise:null};
     const trackedLock = {
-      then: (...args) => gate.then(...args),
-      catch: (...args) => {
+      then: (onFulfilled, onRejected) => {
+        state.thenObserved = true;
+        state.thenObservation = {
+          stack:new Error('trackedLock.then').stack || '',
+          mapIdentity:contentScriptInjectionLocks.get(id) === trackedLock,
+          fulfilledType:typeof onFulfilled,
+          rejectedType:typeof onRejected
+        };
+        return gate.then(onFulfilled, onRejected);
+      },
+      catch: onRejected => {
         state.lockObserved = true;
-        return gate.catch(...args);
+        state.catchObservations.push({
+          stack:new Error('trackedLock.catch').stack || '',
+          mapIdentity:contentScriptInjectionLocks.get(id) === trackedLock
+        });
+        return gate.catch(onRejected);
       }
     };
     globalThis.__blbOverlappingActivation = state;
@@ -3376,7 +3390,9 @@ test('BLB destination activation is retried after an overlapping same-origin act
       state.retryCalls += 1;
       return originalRetry(...args);
     };
+    hasHostAccessForTab = async () => false;
     contentScriptInjectionLocks.set(id, trackedLock);
+    state.recoveryPromise = ensureContentScriptInTab(id);
   }, tabId);
 
   try {
@@ -3384,9 +3400,31 @@ test('BLB destination activation is retried after an overlapping same-origin act
     expect(page.url()).toContain('/kjv/rom/8/28/');
     await expect.poll(() => extensionWorker.evaluate(async id => {
       const tab = await chrome.tabs.get(id);
-      return tab.status === 'complete' &&
-        globalThis.__blbOverlappingActivation.lockObserved === true;
+      const state = globalThis.__blbOverlappingActivation;
+      return tab.status === 'complete' && state.lockObserved === true &&
+        state.thenObserved === true && state.catchObservations.length > 0;
     }, tabId), {timeout:10000}).toBe(true);
+
+    // Capture the actual production callsites, not merely a same-named Map write.
+    // The async listener's return must assimilate the thenable; its catch path
+    // must originate at the earlierActivation read in the same listener.
+    const consumerTrace = await extensionWorker.evaluate(() => {
+      const state = globalThis.__blbOverlappingActivation;
+      return {thenObservation:state.thenObservation, catchObservations:state.catchObservations};
+    });
+    expect(consumerTrace.thenObservation.mapIdentity).toBe(true);
+    expect(consumerTrace.thenObservation.fulfilledType).toBe('function');
+    expect(consumerTrace.thenObservation.rejectedType).toBe('function');
+    // V8 does not guarantee exact source line frames for calls made from
+    // async event listeners. Assert both production catch consumers invoked
+    // the same Map-owned thenable, and retain the captured stacks as diagnostics.
+    expect(consumerTrace.catchObservations.length).toBeGreaterThanOrEqual(2);
+    expect(consumerTrace.catchObservations.every(observation =>
+      observation.mapIdentity === true
+    )).toBe(true);
+    expect(consumerTrace.catchObservations.every(observation =>
+      observation.stack.includes('background.js')
+    )).toBe(true);
 
     await extensionWorker.evaluate(id => {
       const state = globalThis.__blbOverlappingActivation;
@@ -3402,12 +3440,14 @@ test('BLB destination activation is retried after an overlapping same-origin act
       message:'the destination document must be initialized by the follow-up activation, not by the outgoing promise'
     }).toMatchObject({fileExecuted:true, initialized:true});
   } finally {
-    await extensionWorker.evaluate(id => {
+    await extensionWorker.evaluate(async id => {
       const state = globalThis.__blbOverlappingActivation;
       if (state) {
         contentScriptInjectionLocks.delete(id);
         state.release();
+        if (state.recoveryPromise) await state.recoveryPromise;
         ensureContentScriptInTabWithRetry = state.originalRetry;
+        hasHostAccessForTab = state.originalHostAccess;
         delete globalThis.__blbOverlappingActivation;
       }
     }, tabId).catch(() => {});

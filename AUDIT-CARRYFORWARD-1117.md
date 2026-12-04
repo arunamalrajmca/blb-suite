@@ -865,3 +865,200 @@ No production behavior change, version bump, release, or merge. PR #1118 remains
 - The official Chrome Extensions API reference documents `chrome.windows.remove(windowId, callback?)` as returning `Promise<void>` for Manifest V3 (Chrome 88+). The analyzer's MV3 Promise API registry already covered `chrome.windows.update` but omitted `chrome.windows.remove`.
 - Added the exact one-argument no-callback contract. Regression coverage also verifies that supplying the callback overload does not receive Promise ownership, and that mutation or local `chrome` shadowing remains opaque.
 - This is a static analyzer contract correction only; it does not change extension production code.
+
+## Chrome Promise API realm-scoped mutation correction — 2026-12-03
+
+- The post-#1118 analyzer census found a remaining `.then()` observation at `tests/browser/extension-lifecycle.spec.js:132`, where the receiver is the documented MV3 Promise-returning `chrome.storage.local.get(...)` call inside the Playwright service-worker evaluation callback.
+- The same spec later mutates `chrome.storage.local.get` inside the exact `func` callback passed to `chrome.scripting.executeScript({ world: 'ISOLATED' })`. That callback executes in the target tab's isolated world, not in the Playwright service-worker realm.
+- The mutation collector already assigns that callback a separate realm scope. The invalidation predicate incorrectly treated every scoped mutation as affecting a call whose realm scope was unknown (`null`), causing a target-tab-only override to taint the unrelated worker API call.
+- Corrected the predicate so a mutation affects a call only when it is global/unscoped or both mutation and call are proven to share the same non-null realm scope. Applied the same rule to prior-mutation checks for bound API aliases.
+- Added positive/negative source-shaped tests: an isolated-world mutation no longer taints a worker-realm API call; the same isolated-world call remains opaque; a truly global mutation still taints calls in every realm.
+- No production code or browser behavior changes. Callback ownership/census reduction is pending focused CI and a fresh analyzer run; do not count the line 132 observation as resolved until both pass.
+
+## Playwright BrowserContext nullable cleanup provenance — 2026-12-03
+
+- The remaining opaque `.catch()` sites at `tests/browser/service-worker-lifecycle.spec.js:1267` and `:1487` use optional `browserContext?.close()` cleanup.
+- The source shape at line 1267 creates the context through a local immutable `launch` arrow returning `chromium.launchPersistentContext(...)`, assigns it once to an uninitialized `let browserContext`, closes it, then sets the binding to `null`; the `finally` cleanup is optional.
+- The analyzer already traced BrowserContext values through single assignments and Page values through a single-value-plus-null lifecycle, but the latter lifecycle model was Page-only. Generalized the bounded lifecycle proof and added `BrowserContextOrNull` for a unique BrowserContext assignment plus literal-null clears, with only direct `close`, `serviceWorkers`, and `waitForEvent` uses allowed.
+- Positive source-shaped coverage reproduces the launch/helper/assignment/close/null/finally sequence. Negative cases retain uncertainty for a custom thenable context and for an escaped context reference.
+- The service-worker cleanup observation remains unresolved in the census until the focused regression suite and full analyzer both pass. No generic BrowserContext method-name inference is introduced.
+
+## Post-realm and nullable BrowserContext analyzer verification — 2026-12-03
+
+- Focused unified dynamic-runtime regression tests: 365/365 passed on PR #1119 head `551ac92a43b143061389706c6c4d59a6bc54c4e1`.
+- The full unified analyzer also passed on that exact head: 192 files analyzed, 0 parse errors, 144 execution roots, 57,711 graph edges, 4,793 dynamic/runtime sites, 1,376 scoped uncertainty sites, 178 reachable files, and 14 files held in the uncertain dynamic-target inventory.
+- Fresh unresolved external callback-owner census: 4 observations at 4 unique source locations — 2 opaque thenable owners and 2 unresolved spread callback owners. The former 7-observation census is superseded.
+- The `extension-lifecycle.spec.js:132` `chrome.storage.local.get(...).then(...)` observation is now resolved because an isolated `chrome.scripting.executeScript({ func })` override no longer taints a different worker realm.
+- Both `service-worker-lifecycle.spec.js` optional `browserContext?.close().catch(...)` observations are now resolved through the exact BrowserContext launch-helper, single assignment, and literal-null lifecycle proof.
+- Remaining opaque observations: `optional-host-permission-lifecycle.spec.js:2103` (`globalThis.__permissionRegrantRace.injectionStarted.then`) and `popup-master-toggle-regression.spec.js:399` (`originalQuery(...args).then`). Remaining spread observations: `service-worker-lifecycle.spec.js:3368` (`gate.then`) and `:3371` (`gate.catch`). Keep all four unresolved pending further source proof.
+- This run confirms the two provenance fixes; it does not complete the broader callback-owner audit. Continue with the two remaining opaque receiver producers, then assess the two custom spread callback owners without weakening their conservative boundaries.
+
+## Post-#1118 analyzer soundness review — 2026-12-03
+
+The nine automated P2 findings from merged PR #1118 are being addressed together on the existing connected draft audit PR #1119. The corrections are deliberately one-way: a failed proof gate retains the callback/thenable observation as unresolved.
+
+### Analyzer corrections
+
+1. **Worker-global callback fallback:** consult the manifest-worker global table only for a free identifier. A local binding (including a non-function parameter or variable) takes precedence and blocks the global name fallback.
+2. **Reassigned manifest-worker functions:** exclude worker function declarations with binding writes or name-level writes before adding them as serialized callback owners. The existing reassigned-worker negative case remains in place.
+3. **Promise-Map callback parameters:** reject the Map-value callback proof when its parameter is reassigned before the `.catch()` use.
+4. **CommonJS export spreads:** reject an entire `module.exports` object literal containing a spread. A spread can overwrite an apparently explicit async helper property.
+5. **Playwright `page.evaluate()`:** require `page` to have a source-proven `Page` receiver type; a local identifier named `page` in a spec is not a fixture proof.
+6. **Playwright method overrides:** record per-binding method writes and invalidate the corresponding native Promise method proof, including `goto` and other Promise-returning Page methods. Computed writes invalidate all methods on that receiver.
+7. **Blob receiver reassignment:** reject the guarded Blob proof when the receiver binding is assigned, updated, or deleted anywhere in its owning function; property writes remain rejected.
+8. **ScriptTagger VM Promise intrinsics:** require the source file's native Promise intrinsics to pass the existing safety check before transferring queue callback ownership into the VM adapter.
+9. **Shadowed CommonJS `require`:** require an unshadowed Node `require` at the `./fixtures` import site before recognizing the imported Playwright test binding.
+
+### Regression coverage
+
+- Added source-shaped negative coverage for a local non-function shadow of a manifest-worker callback, reassigned worker declarations, CommonJS export spreads, shadowed `./fixtures` loading, local Blob receiver reassignment, Playwright Page method replacement, and Promise-intrinsic mutation in the ScriptTagger VM harness.
+- Extended the Promise-Map values regression with a reassigned callback parameter; the native Map value proof must not transfer to the replacement thenable.
+- Tightened the page-evaluate fixture regression: an arbitrary local `page` parameter remains unresolved. Existing positive coverage through a source-proven Playwright Page producer remains the positive control.
+- Existing positive and negative cases continue to cover unshadowed worker globals, immutable CommonJS async exports, valid Page fixture methods, stable Blob guards, and an unmutated ScriptTagger Promise queue.
+
+### Validation status — analyzer/test tree at head 4f2e2e2801cd214843afc0f62c4d4e4a153cebaf
+
+- Focused unified dynamic-runtime regression tests: **370/370 passed**, zero failures, zero skipped.
+- Unified dynamic/runtime analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,745 graph edges**, **4,793 dynamic/runtime sites**, **1,376 scoped uncertainty sites**, **178 reachable files**, and **14 files held in the uncertain dynamic-target inventory**.
+- Fresh unresolved callback-owner census: **4 observations / 4 unique source locations / 4 unique source expressions** — **2 opaque thenable** and **2 unresolved spread-callback** observations. The exact remaining sites are `optional-host-permission-lifecycle.spec.js:2103`, `popup-master-toggle-regression.spec.js:399`, and `service-worker-lifecycle.spec.js:3368` and `:3371`.
+- No callback-owner observation was promoted by name matching or weakened provenance. The nine soundness fixes did not justify reducing the remaining census.
+- References & Double-click workflow passed, with browser feature/spec groups selector-skipped. Full Browser Concurrency Equivalence passed, with complete-inventory screening and deep repetition stages selector-skipped. Latest-main ancestry passed. HARD-GATE repository AST audit section was still running at the time of this record; package validation and browser feature matrices were selector-skipped.
+
+The documentation-only follow-up commit records the completed analyzer/test evidence from the exact code/test tree above. The broader callback-owner audit remains incomplete; all four observations stay unresolved.
+
+Audit tooling, tests, and carry-forward documentation only. No production behavior change, version bump, release, or merge.
+
+
+## Optional-host-permission worker-global Promise provenance — 2026-12-03
+
+Latest validated analyzer/test head: `c71198a29bb0018891889e566a38bd985b074b15`.
+
+### Source-to-consumer proof
+
+The `optional-host-permission-lifecycle.spec.js:2103` observation is now resolved by a narrow cross-`extensionWorker.evaluate()` proof:
+
+- The producer and consumer are distinct serialized callbacks inside the same verified Playwright test callback.
+- The producer declares `injectionStarted` as a `const` initialized by an unshadowed native `new Promise(resolve => ...)` while the file's native Promise intrinsics remain safe.
+- That exact binding is published once through the explicit object literal assigned to the unshadowed `globalThis.__permissionRegrantRace`.
+- The consumer reads the exact published `injectionStarted` property and calls its native `.then()`.
+- The proof rejects custom thenables, different-test consumers, shadowed or mutated Promise intrinsics, replacement of the global object/property, and mutation through an object alias.
+- Invalidation is use-site-sensitive: the test's cleanup deletion occurs after the consumer and therefore cannot invalidate the earlier read. Writes to sibling properties such as `grantPromise` and `revocationPromise` do not replace `injectionStarted` and do not invalidate its proof.
+
+This is a test/analyzer provenance classification only. No production extension behavior changed.
+
+### Fresh validation and census
+
+- Focused unified dynamic-runtime regressions: **371/371 passed**, 0 failures, 0 skipped.
+- Unified analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,884 graph edges**, **4,797 dynamic/runtime sites**, **1,375 scoped uncertainty sites**, **178 reachable files**, and **14 uncertain dynamic-target inventory files**.
+- Fresh unresolved callback-owner census: **3 observations / 3 unique source locations / 3 unique source expressions** — **1 opaque thenable** and **2 unresolved spread-callback** observations.
+- The resolved observation is `optional-host-permission-lifecycle.spec.js:2103`.
+- Remaining opaque observation: `popup-master-toggle-regression.spec.js:399` — `originalQuery(...args).then(resolve)`.
+- Remaining spread observations: `service-worker-lifecycle.spec.js:3368` — `gate.then(...args)`; and `:3371` — `gate.catch(...args)`.
+- References & Double-click, latest-main ancestry, and Full Browser Concurrency Equivalence passed on this head. HARD-GATE repository AST audits were still running; package validation and browser feature/spec matrices were selector-skipped.
+
+This supersedes the earlier four-observation census above. Keep the three remaining observations unresolved until their own producer-to-consumer flows are source-proven. The broader audit remains incomplete; this is not a dead-code or unused-code conclusion.
+
+
+## Follow-up source trace of the remaining three callback-owner observations — 2026-12-03
+
+The latest validated census remains **3 observations / 3 unique source locations**. This section records the source trace only; none of these three has been promoted or reclassified.
+
+### `popup-master-toggle-regression.spec.js:399` — bound `chrome.tabs.query` rest forwarding
+
+- The test captures `chrome.tabs.query.bind(chrome.tabs)` as immutable `originalQuery` before replacing the API method.
+- The replacement function receives `(...args)` and forwards that rest array to `originalQuery(...args)`; the delayed Promise resolver is passed to the returned value's `.then()`.
+- `extension/popup.html` loads `regex-patterns.js` and `popup.js`. The five visible `chrome.tabs.query` call sites in `extension/popup.js` each pass one query-info object and no callback; `regex-patterns.js` has no tabs-query call.
+- The remaining proof gap is the analyzer's lack of a complete source-backed connection from the serialized `page.addInitScript()` wrapper to the complete popup-page caller set. The rest parameter could carry a callback under the Chrome API overload, so the bound API identity alone is insufficient.
+- Keep the `.then(resolve)` observation unresolved until the page-init boundary, popup script inventory, and callback-free rest-argument flow are proven together.
+
+### `service-worker-lifecycle.spec.js:3368` and `:3371` — custom thenable forwarding
+
+- The test creates a native `gate = new Promise(...)` and a custom `trackedLock` object whose `then(...args)` and `catch(...args)` methods forward to `gate.then(...args)` and `gate.catch(...args)`.
+- The test inserts that custom object into the production `contentScriptInjectionLocks` Map from a verified `extensionWorker.evaluate()` callback.
+- The service-worker consumers are source-visible: `ensureContentScriptInTab()` calls `existing.catch(() => false)` and `newerActivation.catch(() => false)`; the `chrome.tabs.onUpdated` listener calls `earlierActivation.catch(() => {})` and returns `earlierActivation` from an async callback. That async return assimilates the custom thenable and invokes its `then` method with Promise resolver callbacks.
+- The existing `manifestWorkerPromiseMapSafeForTestUse` gate deliberately rejects the `contentScriptInjectionLocks` test override. The exact test-created thenable-to-Map producer bridge and all relevant consumer paths have not yet been encoded as a sound analyzer proof.
+- Keep both spread observations unresolved until that exact Map override, the async-return thenable assimilation, and explicit `.catch()` callback forwarding are source-proven by positive and negative tests.
+
+No classification reduction is claimed for these three observations. In particular, do not infer callback ownership merely from the native `gate` Promise, the bound Chrome API alias, or the shared Map name.
+
+
+## Popup query and service-worker gate callback ownership — 2026-12-03
+
+Validated analyzer/test head: `2f0b68548960f786477ed46489d32ff58497862d`.
+
+### Popup `originalQuery(...args).then(resolve)` — resolved
+
+- The test captures `chrome.tabs.query.bind(chrome.tabs)` before replacing `chrome.tabs.query`. The bound function preserves the original native API receiver and is not affected by the later property replacement.
+- The popup wrapper has one actual query-info argument and no callback overload. Changed the test-only wrapper from a rest-parameter forwarder to an explicit `query` parameter and forwards exactly `originalQuery(query)`; the delayed resolver's `.then(resolve)` now has a source-proven MV3 Promise receiver and the Promise executor's known resolver callback.
+- Added paired source-shaped analyzer coverage: the immutable bound native API with one query argument resolves to `resolved-promise-resolver`; a prior API replacement makes the same-looking bound call opaque.
+- The fresh analyzer census no longer contains the popup observation. No popup production code changed.
+
+### Service-worker `gate.then` / `gate.catch` — still unresolved
+
+- The producer is a local `const gate = new Promise(...)` inside the serialized `extensionWorker.evaluate()` callback. It captures the release resolver and is stored only through the test-created `trackedLock` object in `contentScriptInjectionLocks`.
+- The adapter now uses explicit Promise signatures: `then(onFulfilled, onRejected)` forwards to `gate.then(onFulfilled, onRejected)`; `catch(onRejected)` forwards to `gate.catch(onRejected)`. This preserves the native Promise method argument contract without spreading an opaque rest array.
+- Added a bounded local native-Promise binding proof. It accepts only an unshadowed native `new Promise` in a `const` binding whose references are exclusively direct `.then`, `.catch`, or `.finally` receivers; reassignment, aliasing, escaping, other uses, or unsafe Promise intrinsics prevent the proof.
+- Added positive source-shaped tests for explicit `then`/ `catch` adapter forwarding to a native Promise and negative coverage for a custom opaque gate. Both the bound Chrome API and gate adapter regressions pass.
+- The complete source flow was inspected. The Map producer is the test's `contentScriptInjectionLocks.set(id, trackedLock)`. Production consumers include `ensureContentScriptInTab()` reading `existing.catch(() => false)`, and the tab-update listener reading `earlierActivation.catch(() => {}).then(async ...)` before returning `earlierActivation` from an async callback. The latter return assimilates the custom thenable and invokes its `then` method with Promise resolver callbacks.
+- The analyzer still does not prove the exact test-created object identity through the Map read into those production consumers. Therefore callback parameters `onFulfilled`, `onRejected` remain unresolved; the local native-Promise identity of `gate` alone is not sufficient to establish the callback owners. Keep the observations unresolved until a narrow positive/negative Map-value-to-method-consumer bridge proves that complete flow.
+
+### Fresh callback-owner census and validation
+
+- Focused unified dynamic-runtime tests: **373/373 passed**, 0 failures, 0 skipped.
+- Unified analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,915 graph edges**, **4,798 dynamic/runtime sites**, **1,375 scoped uncertainty sites**, **178 reachable files**, and **14 files in the uncertain dynamic-target inventory**.
+- Fresh unresolved callback-owner census: **3 observations / 2 unique source locations / 2 unique source expressions**. All three are `unresolved-callback-owner`: two callback arguments at `tests/browser/service-worker-lifecycle.spec.js:3368` (`gate.then`, `onFulfilled` and `onRejected`) and one at `:3371` (`gate.catch`, `onRejected`). The former popup observation is resolved.
+- Focused browser behavior tests for `popup-master-toggle-regression.spec.js` and `service-worker-lifecycle.spec.js`: **64/64 passed**, 0 failures, 0 skipped.
+- HARD-GATE repository AST audits: all eight audit families (symbol, repository, owner, cross-module, runtime, unified, computed, and metaprogramming) completed and checkpointed successfully. Their input fingerprints did not match the older saved audit results, so the runner correctly reran them rather than reusing stale checkpoints. The repository AST section's final checkpoint passed.
+- Latest-main ancestry, References & Double-click, Full Browser Concurrency Equivalence, and HARD-GATE passed. Package validation and unrelated browser feature/spec matrices were selector-skipped; they are not counted as passes.
+
+This supersedes the prior three-observation / three-location census above. The broader audit remains incomplete: the two service-worker source locations still account for three unresolved callback observations. No dead-code or unused-code conclusion is implied. Audit tooling and test changes only; no production behavior change, version bump, release, or merge.
+
+
+## Latest callback-owner follow-up — 2026-12-03
+
+Latest validated analyzer/test head: `55c41e9931acb21d1ca18e41ac29cfb65c54a361`.
+
+### Resolved since the three-observation census
+
+- **Optional-host permission:** `optional-host-permission-lifecycle.spec.js:2103` is resolved by the verified worker-global native Promise publication proof recorded above.
+- **Popup query wrapper:** `popup-master-toggle-regression.spec.js:399` is resolved after narrowing the test wrapper to its actual one-argument `query` contract. The five `chrome.tabs.query` call sites in `extension/popup.js` each pass one query-info object; `extension/popup.html` loads only `regex-patterns.js` and `popup.js`, and the former has no tabs-query call. The wrapper now calls the immutable bound `originalQuery(query)`, so the callback overload is not forwarded. A positive bound-native-API test and a negative pre-binding mutation test pass.
+
+### Remaining service-worker callback ownership
+
+The test's `trackedLock` adapter now uses explicit Promise-like signatures:
+
+- `then(onFulfilled, onRejected) => gate.then(onFulfilled, onRejected)`
+- `catch(onRejected) => gate.catch(onRejected)`
+
+This removes unrestricted spread forwarding but does **not** prove where the callback parameters originate. The exact remaining analyzer census is:
+
+- **3 observations**
+- **2 unique source locations**
+- **2 unique source expressions**
+- **3 unresolved callback-owner observations**
+
+| Source location | Observations | Callback parameters |
+|---|---:|---|
+| `service-worker-lifecycle.spec.js:3370` — `gate.then` | 2 | `onFulfilled`, `onRejected` |
+| `service-worker-lifecycle.spec.js:3374` — `gate.catch` | 1 | `onRejected` |
+
+The producer-to-consumer trace remains:
+
+1. A native Promise `gate` is created inside the verified worker-evaluate callback.
+2. The custom `trackedLock` thenable is inserted into the production `contentScriptInjectionLocks` Map.
+3. The service worker reads the Map value in `ensureContentScriptInTab()` and in the `chrome.tabs.onUpdated` listener.
+4. Explicit `.catch()` consumers pass inline callbacks; returning `earlierActivation` from the async listener triggers thenable assimilation and supplies Promise resolver callbacks to `.then()`. The focused browser regression now sets and polls `thenObserved`, verifying that this implicit `.then()` invocation actually occurs.
+
+The analyzer's deliberate test-override guard still prevents treating the Map name alone as proof. The next required bridge is the exact test-created Map value to those worker consumers, including the async-return assimilation path and the explicit catch callback callsites. Until that bridge has positive and negative source-shaped tests, all three callback-owner observations remain unresolved.
+
+### Validation on `55c41e9931acb21d1ca18e41ac29cfb65c54a361`
+
+- Focused unified dynamic-runtime regressions: **373/373 passed**, 0 failures, 0 skipped.
+- Unified analyzer: **192 files**, **0 parse errors**, **144 execution roots**, **57,914 graph edges**, **4,798 dynamic/runtime sites**, **1,375 scoped uncertainty sites**, **178 reachable files**, and **14 uncertain dynamic-target inventory files**.
+- References & Double-click: passed, including the focused changed-spec browser run: **64/64 passed**, 0 failures, 0 skipped. The selected specs were `popup-master-toggle-regression.spec.js` and `service-worker-lifecycle.spec.js`.
+- Latest-main ancestry: passed.
+- Full Browser Concurrency Equivalence: passed.
+- HARD-GATE: passed.
+- Package validation and browser feature/spec matrices: selector-skipped.
+
+The callback-owner census is now **3 observations / 2 unique source locations**, all classified `unresolved-callback-owner`. This supersedes the earlier three-location census. The broader audit remains incomplete; no dead-code or unused-code conclusion is implied.

@@ -1024,6 +1024,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
           !bindings.get(statement.expression.left.object) &&
           statement.expression.left.property.name === 'exports' &&
           statement.expression.right.type === 'ObjectExpression') {
+        // A spread can replace an earlier property (or be replaced by a later
+        // spread); without evaluating the spread source the export owner is
+        // ambiguous, so reject the entire object rather than skipping it.
+        if ((statement.expression.right.properties || []).some(property => property.type === 'SpreadElement')) continue;
         for (const property of statement.expression.right.properties || []) {
           if (property.type !== 'Property' || property.kind !== 'init' || property.computed ||
               property.method || property.value.type !== 'Identifier') continue;
@@ -2720,7 +2724,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
   // VM context property, queue initializer, and complete queue write shape.
   const scriptTaggerVmNativePromiseQueueBindings = new Set();
   const proveScriptTaggerVmAdapter = (testFile, testAst) => {
-    if (rel(root, testFile) !== 'tests/browser/scripttagger-global-injection.spec.js') return;
+    if (rel(root, testFile) !== 'tests/browser/scripttagger-global-injection.spec.js' ||
+        !nativePromiseIntrinsicsSafeForFile(testFile)) return;
     const testBindings = bindingByFile.get(testFile);
     const testParents = parentByFile.get(testFile);
     const testSource = fs.readFileSync(testFile, 'utf8');
@@ -3923,6 +3928,38 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
     const nativePromiseBindings = new Set();
     for (const key of crossScriptInitializerPromiseParameters.get(file) || []) nativePromiseBindings.add(key);
+    // A direct const Promise constructor result is a native Promise only while
+    // the binding remains an unaliased receiver for its native settlement
+    // methods. This bounded local proof supports Promise adapters that forward
+    // explicit callbacks without accepting arbitrary thenables or escaped
+    // Promise instances.
+    if (nativePromiseIntrinsicsSafeForFile(file)) {
+      const localPromiseParents = parentByFile.get(file);
+      const localPromiseCandidates = [];
+      visit(ast, node => {
+        if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' ||
+            node.init?.type !== 'NewExpression' || node.init.callee?.type !== 'Identifier' ||
+            node.init.callee.name !== 'Promise' || bindings.get(node.init.callee) ||
+            localPromiseParents?.get(node)?.kind !== 'const') return;
+        const key = bindings.get(node.id);
+        if (key) localPromiseCandidates.push(key);
+      });
+      for (const key of localPromiseCandidates) {
+        let stableReceiverOnly = true;
+        visit(ast, use => {
+          if (use.type !== 'Identifier' || bindings.get(use) !== key) return;
+          const parent = localPromiseParents?.get(use);
+          if (parent?.type === 'VariableDeclarator' && parent.id === use) return;
+          const method = parent?.type === 'MemberExpression' && parent.object === use &&
+            !parent.computed ? parent.property?.name : null;
+          const call = parent && localPromiseParents?.get(parent);
+          if (['then', 'catch', 'finally'].includes(method) &&
+              call?.type === 'CallExpression' && call.callee === parent) return;
+          stableReceiverOnly = false;
+        });
+        if (stableReceiverOnly) nativePromiseBindings.add(key);
+      }
+    }
     // Carry a proven cross-script initializer Promise through a nested helper
     // only when the helper is lexically inside the initializer, has one direct
     // callsite (including immutable const aliases), and its function binding
@@ -4160,16 +4197,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
         scope: chromePromiseApiScopeForNode(node)
       });
     });
+    const chromePromiseApiMutationAffectsScope = (write, scope) =>
+      write.scope === null || (scope !== null && write.scope === scope);
     const chromePromiseApiMutatedAt = (apiPath, expression) => {
       const scope = chromePromiseApiScopeForNode(expression);
       return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
-        write.scope === null || (scope === null ? write.scope !== null : write.scope === scope));
+        chromePromiseApiMutationAffectsScope(write, scope));
     };
     const chromePromiseApiMutatedBefore = (apiPath, node) => {
       const scope = chromePromiseApiScopeForNode(node);
       return (mutatedChromePromiseApiWrites.get(apiPath) || []).some(write =>
-        (write.scope === null || (scope === null ? write.scope !== null : write.scope === scope)) &&
-        write.node.start < node.start);
+        chromePromiseApiMutationAffectsScope(write, scope) && write.node.start < node.start);
     };
     // A bound Chrome API method retains the native API function and receiver.
     // Accept only an immutable, non-escaping const alias with the exact original
@@ -4262,14 +4300,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
     }
     const mutatedPlaywrightEvaluate = new Set();
+    const mutatedPlaywrightMethods = new Set();
     visit(ast, node => {
       const target = node.type === 'AssignmentExpression' ? node.left :
         node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null;
-      if (target?.type === 'MemberExpression' && !target.computed &&
+      if (target?.type === 'MemberExpression' &&
           target.object?.type === 'Identifier' &&
-          ['extensionWorker', 'page'].includes(target.object.name) &&
-          target.property?.name === 'evaluate') {
-        mutatedPlaywrightEvaluate.add(file + '::' + target.object.name);
+          ['extensionWorker', 'page'].includes(target.object.name)) {
+        const receiverKey = bindings.get(target.object);
+        if (target.computed) {
+          mutatedPlaywrightMethods.add(file + '::' + receiverKey + '::*');
+        } else if (target.property?.name) {
+          mutatedPlaywrightMethods.add(file + '::' + receiverKey + '::' + target.property.name);
+        }
+        if (!target.computed && target.property?.name === 'evaluate') {
+          mutatedPlaywrightEvaluate.add(file + '::' + target.object.name);
+        }
       }
     });
     // Treat extensionWorker as the concrete shared Playwright fixture, not
@@ -4554,7 +4600,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type !== 'VariableDeclarator' || node.id?.type !== 'ObjectPattern' ||
           node.init?.type !== 'CallExpression' || node.init.callee?.type !== 'Identifier' ||
-          node.init.callee.name !== 'require' || node.init.arguments[0]?.type !== 'Literal' ||
+          node.init.callee.name !== 'require' || hasLocalRequireBinding ||
+          bindings.get(node.init.callee) || node.init.arguments[0]?.type !== 'Literal' ||
           node.init.arguments[0].value !== './fixtures') return;
       for (const property of node.id.properties || []) {
         if (property.type !== 'Property' || property.computed || property.key?.name !== 'test' ||
@@ -4728,13 +4775,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Track a nullable Page held in an uninitialized let only when its complete
     // write set is one proven Page value plus literal-null clears. Every read
     // must remain a direct Page-method call; aliases and escapes invalidate it.
-    const hasSinglePageNullClearLifecycle = key => {
+    const hasSinglePlaywrightNullClearLifecycle = (key, expectedType, allowedMethods) => {
       const writes = assignedFunctionWrites.get(file + '::' + key) || [];
       if (writes.length < 2) return false;
-      const pageWrites = writes.filter(write => playwrightTypeOfExpression(write.value) === 'Page');
+      const typedWrites = writes.filter(write => playwrightTypeOfExpression(write.value) === expectedType);
       const nullWrites = writes.filter(write =>
         write.value?.type === 'Literal' && write.value.value === null);
-      if (pageWrites.length !== 1 || pageWrites.length + nullWrites.length !== writes.length) return false;
+      if (typedWrites.length !== 1 || typedWrites.length + nullWrites.length !== writes.length) return false;
       let declaration = null;
       visit(ast, node => {
         if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' &&
@@ -4742,7 +4789,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       if (!declaration || declaration.init ||
           parentByFile.get(file)?.get(declaration)?.kind !== 'let') return false;
-      const allowedMethods = new Set(['close', 'goto', 'evaluate']);
       let safeUses = true;
       visit(ast, node => {
         if (node.type !== 'Identifier' || bindings.get(node) !== key || node === declaration.id) return;
@@ -4758,6 +4804,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       return safeUses;
     };
+    const hasSinglePageNullClearLifecycle = key =>
+      hasSinglePlaywrightNullClearLifecycle(key, 'Page', new Set(['close', 'goto', 'evaluate']));
+    const hasSingleBrowserContextNullClearLifecycle = key =>
+      hasSinglePlaywrightNullClearLifecycle(key, 'BrowserContext',
+        new Set(['close', 'serviceWorkers', 'waitForEvent']));
     const playwrightObjectPropertiesOfCall = expression => {
       if (expression?.type === 'AwaitExpression') expression = expression.argument;
       if (expression?.type !== 'CallExpression' || expression.callee?.type !== 'Identifier') return null;
@@ -5049,6 +5100,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           } else if (type === 'Page' && hasSinglePageNullClearLifecycle(key) &&
               addPlaywrightReceiverType(key, 'PageOrNull')) {
             playwrightTypeChanged = true;
+          } else if (type === 'BrowserContext' && hasSingleBrowserContextNullClearLifecycle(key) &&
+              addPlaywrightReceiverType(key, 'BrowserContextOrNull')) {
+            playwrightTypeChanged = true;
           }
         }
       });
@@ -5135,8 +5189,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const target = child.type === 'AssignmentExpression' ? child.left :
           child.type === 'UpdateExpression' ? child.argument :
           child.type === 'UnaryExpression' && child.operator === 'delete' ? child.argument : null;
-        if (target?.type === 'MemberExpression' && target.object?.type === 'Identifier' &&
-            bindings.get(target.object) === key) propertyMutation = true;
+        if ((target?.type === 'Identifier' && bindings.get(target) === key) ||
+            (target?.type === 'MemberExpression' && target.object?.type === 'Identifier' &&
+             bindings.get(target.object) === key)) propertyMutation = true;
       });
       if (propertyMutation) return;
       visit(node.consequent, child => {
@@ -5169,10 +5224,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const method = expression.callee.property?.name;
       const receiver = expression.callee.object;
       if (receiver?.type === 'Identifier' &&
+          (mutatedPlaywrightMethods.has(file + '::' + bindings.get(receiver) + '::' + method) ||
+           mutatedPlaywrightMethods.has(file + '::' + bindings.get(receiver) + '::*'))) return false;
+      if (receiver?.type === 'Identifier' &&
           nativePromiseObjectMethodsByBinding.get(bindings.get(receiver))?.has(method)) return true;
       const receiverType = playwrightTypeOfExpression(receiver);
-      if (receiverType === 'PageOrNull' && method === 'close' &&
-          expression.callee.optional === true) return true;
+      if ((receiverType === 'PageOrNull' || receiverType === 'BrowserContextOrNull') &&
+          method === 'close' && expression.callee.optional === true) return true;
       return Boolean(receiverType && playwrightPromiseMethods[receiverType]?.has(method));
     };
     const isNativePlaywrightEvaluate = expression => {
@@ -5190,6 +5248,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
            !hasVerifiedExtensionWorkerFixture)) {
         return false;
       }
+      if (expression.callee.object.name === 'page' &&
+          playwrightTypeOfExpression(expression.callee.object) !== 'Page') return false;
       const pageFunction = expression.arguments[0];
       return ['ArrowFunctionExpression', 'FunctionExpression'].includes(pageFunction?.type) ||
         (pageFunction?.type === 'Identifier' && Boolean(resolveFunctionOwner(file, pageFunction)));
@@ -5268,7 +5328,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       for (const statement of workerAst?.body || []) {
         if (statement.type !== 'FunctionDeclaration' || !statement.id) continue;
         const key = workerBindings?.get(statement.id);
-        if (!key) continue;
+        if (!key || (assignedFunctionWrites.get(manifestWorkerFile + '::' + key) || []).length ||
+            assignedFunctionWriteNames.has(manifestWorkerFile + '::' + statement.id.name)) continue;
         if (!serializedWorkerGlobalFunctions.has(statement.id.name)) {
           serializedWorkerGlobalFunctions.set(statement.id.name, []);
         }
@@ -5445,6 +5506,120 @@ function analyze(root = path.resolve(__dirname, '..')) {
           scriptTaggerVmNativePromiseQueueBindings.has(file + '::' + binding);
       }
       return false;
+    };
+    // A native Promise may cross two separately serialized extensionWorker.evaluate
+    // callbacks through one explicitly published worker-global object property.
+    // Prove only a single const/new-Promise producer, one object-literal publication,
+    // the same Playwright test callback, and no replacement or reflective mutation.
+    const isNativeSerializedWorkerGlobalPromiseProperty = (expression, useNode) => {
+      if (!nativePromiseIntrinsicsSafe || expression?.type !== 'MemberExpression' || expression.computed) return false;
+      const rootExpression = expression.object;
+      if (rootExpression?.type !== 'MemberExpression' || rootExpression.computed ||
+          rootExpression.object?.type !== 'Identifier' || rootExpression.object.name !== 'globalThis' ||
+          bindings.get(rootExpression.object)) return false;
+      const rootName = rootExpression.property?.name;
+      const promiseName = expression.property?.name;
+      if (!rootName || !promiseName) return false;
+      const rootPath = 'globalThis.' + rootName;
+      const promisePath = rootPath + '.' + promiseName;
+      const consumerBoundary = serializedWorkerCallbackBoundary(useNode);
+      const consumerTest = playwrightTestCallbackForNode(useNode);
+      if (!consumerBoundary || !consumerTest) return false;
+
+      const publications = [];
+      visit(ast, candidate => {
+        if (candidate.start < useNode.start && candidate.type === 'AssignmentExpression' &&
+            candidate.operator === '=' &&
+            staticMemberPath(candidate.left, constants, bindings) === rootPath) publications.push(candidate);
+      });
+      if (publications.length !== 1) return false;
+      const publication = publications[0];
+      const producerBoundary = serializedWorkerCallbackBoundary(publication);
+      if (!producerBoundary || producerBoundary === consumerBoundary ||
+          playwrightTestCallbackForNode(publication) !== consumerTest ||
+          publication.right?.type !== 'ObjectExpression') return false;
+      const properties = publication.right.properties || [];
+      if (properties.some(property => property.type !== 'Property' || property.computed ||
+          property.kind !== 'init' || property.method || property.shorthand && property.value?.type !== 'Identifier')) return false;
+      const propertyKeys = properties.map(property => property.key?.name ?? property.key?.value);
+      if (propertyKeys.some(key => typeof key !== 'string') || new Set(propertyKeys).size !== propertyKeys.length) return false;
+      const matchingProperties = properties.filter(property =>
+        (property.key?.name ?? property.key?.value) === promiseName);
+      if (matchingProperties.length !== 1 || matchingProperties[0].value?.type !== 'Identifier') return false;
+      const promiseIdentifier = matchingProperties[0].value;
+      const promiseKey = bindings.get(promiseIdentifier);
+      if (!promiseKey) return false;
+      let declaration = null, declarationCount = 0;
+      visit(ast, candidate => {
+        if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
+            bindings.get(candidate.id) === promiseKey) {
+          declaration = candidate;
+          declarationCount++;
+        }
+      });
+      const declarationStatement = declaration && parentByFile.get(file)?.get(declaration);
+      if (declarationCount !== 1 || declarationStatement?.type !== 'VariableDeclaration' ||
+          declarationStatement.kind !== 'const' || declaration.init?.type !== 'NewExpression' ||
+          declaration.init.callee?.type !== 'Identifier' || declaration.init.callee.name !== 'Promise' ||
+          bindings.get(declaration.init.callee) ||
+          declaration.start < producerBoundary.start || declaration.end > producerBoundary.end ||
+          declaration.end >= publication.start ||
+          (assignedFunctionWrites.get(file + '::' + promiseKey) || []).length) return false;
+
+      const aliasKeys = new Set();
+      let invalidated = false;
+      visit(ast, candidate => {
+        if (candidate.start < useNode.start && candidate.type === 'VariableDeclarator' &&
+            candidate.id?.type === 'Identifier' && candidate.init?.type === 'MemberExpression' &&
+            staticMemberPath(candidate.init, constants, bindings) === rootPath) {
+          const key = bindings.get(candidate.id);
+          const statement = parentByFile.get(file)?.get(candidate);
+          if (!key || statement?.type !== 'VariableDeclaration' || statement.kind !== 'const') invalidated = true;
+          else aliasKeys.add(key);
+        }
+      });
+      visit(ast, candidate => {
+        if (candidate.start >= useNode.start) return;
+        const target = candidate.type === 'AssignmentExpression' ? candidate.left :
+          candidate.type === 'UpdateExpression' ? candidate.argument :
+          candidate.type === 'UnaryExpression' && candidate.operator === 'delete' ? candidate.argument : null;
+        if (target) {
+          const targetPath = staticMemberPath(target, constants, bindings);
+          if ((targetPath === rootPath && candidate !== publication) || targetPath === promisePath) invalidated = true;
+          if (target.type === 'Identifier' && aliasKeys.has(bindings.get(target))) invalidated = true;
+          if (target.type === 'MemberExpression' && target.object?.type === 'Identifier' &&
+              aliasKeys.has(bindings.get(target.object)) &&
+              (target.computed || target.property?.name === promiseName)) invalidated = true;
+          if (target.type === 'MemberExpression' && target.object?.type === 'MemberExpression' &&
+              staticMemberPath(target.object, constants, bindings) === rootPath && target.computed &&
+              staticValue(target.property, constants, 0, bindings) == null) invalidated = true;
+        }
+        if (candidate.type === 'CallExpression') {
+          const calleePath = staticMemberPath(candidate.callee, constants, bindings);
+          if (['Object.assign', 'Object.defineProperty', 'Object.defineProperties', 'Reflect.set',
+               'Reflect.defineProperty'].includes(calleePath)) {
+            const first = candidate.arguments[0];
+            if (staticMemberPath(first, constants, bindings) === rootPath ||
+                (first?.type === 'Identifier' && aliasKeys.has(bindings.get(first)))) invalidated = true;
+          }
+        }
+        if (candidate.type === 'Identifier' && aliasKeys.has(bindings.get(candidate))) {
+          const parent = parentByFile.get(file)?.get(candidate);
+          const isAliasDeclaration = parent?.type === 'VariableDeclarator' && parent.id === candidate &&
+            parent.init?.type === 'MemberExpression' &&
+            staticMemberPath(parent.init, constants, bindings) === rootPath;
+          const isAliasReceiver = parent?.type === 'MemberExpression' && parent.object === candidate;
+          if (!isAliasDeclaration && !isAliasReceiver) invalidated = true;
+        }
+        if (candidate.type === 'MemberExpression' && staticMemberPath(candidate, constants, bindings) === rootPath) {
+          const parent = parentByFile.get(file)?.get(candidate);
+          const allowed = parent?.type === 'MemberExpression' && parent.object === candidate ||
+            parent?.type === 'VariableDeclarator' && parent.init === candidate ||
+            parent?.type === 'AssignmentExpression' && parent.left === candidate && parent === publication;
+          if (!allowed) invalidated = true;
+        }
+      });
+      return !invalidated;
     };
     const promiseWrites = new Map();
     const promiseInitializers = new Map();
@@ -6023,7 +6198,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
               call.callee.property?.name === 'map') {
             callback = parent;
             const parameter = callback.params?.[0];
-            if (parameter?.type !== 'Identifier' || bindings.get(parameter) !== valueKey) return false;
+            if (parameter?.type !== 'Identifier' || bindings.get(parameter) !== valueKey ||
+                parameterIsReassigned(file, callback, valueKey)) return false;
             const pending = call.callee.object;
             const boundary = serializedWorkerCallbackBoundary(useNode);
             if (pending?.type === 'ArrayExpression') {
@@ -6088,6 +6264,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         ? staticValue(node.callee.property, constants, 0, bindings) : node.callee.property.name;
       return ['then', 'catch', 'finally'].includes(methodName) &&
         (isNativePromiseExpression(node.callee.object, 0, node) ||
+          isNativeSerializedWorkerGlobalPromiseProperty(node.callee.object, node) ||
           isGuardedNativePromiseMapValue(node.callee.object, node) ||
           isManifestWorkerPromiseMapGetValue(node.callee.object, node) ||
           isManifestWorkerPromiseMapValue(node.callee.object, node) ||
@@ -6136,7 +6313,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
         // the exact manifest worker's unique top-level function declaration.
         // Local declarations/shadowing retain precedence; absent or ambiguous
         // worker names remain unresolved.
-        if (serializedBoundary && !definition) {
+        if (serializedBoundary && !definition && !callbackKey) {
           const workerOwners = serializedWorkerGlobalFunctions.get(callback.name) || [];
           if (workerOwners.length === 1) {
             definition = workerOwners[0];

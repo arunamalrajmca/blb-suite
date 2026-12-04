@@ -392,14 +392,14 @@ test('a delayed initial popup settings read cannot overwrite a newer storage ref
     let delayFirstQuery = true;
     Object.defineProperty(chrome.tabs, 'query', {
       configurable:true,
-      value:(...args) => {
-        if (delayFirstQuery) {
+      value: query => {
+        if (delayFirstQuery && query?.active && query?.currentWindow) {
           delayFirstQuery = false;
           return new Promise(resolve => {
-            window.__releaseInitialPopupTabQuery = () => originalQuery(...args).then(resolve);
+            window.__releaseInitialPopupTabQuery = () => originalQuery(query).then(resolve);
           });
         }
-        return originalQuery(...args);
+        return originalQuery(query);
       }
     });
   });
