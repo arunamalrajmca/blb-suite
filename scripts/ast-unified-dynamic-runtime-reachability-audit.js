@@ -5304,7 +5304,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       // callback parameters to a native Promise gate. This is identity
       // provenance, not a general exemption for test-side Map writes.
       const mapWrites = [];
+      let mapReplaced = false;
       visit(testCallback.body, candidate => {
+        if (candidate.type === 'AssignmentExpression' &&
+            candidate.left?.type === 'Identifier' && candidate.left.name === mapName &&
+            !bindings.get(candidate.left)) mapReplaced = true;
         if (candidate.type === 'CallExpression' &&
             candidate.callee?.type === 'MemberExpression' &&
             !candidate.callee.computed && candidate.callee.property?.name === 'set' &&
@@ -5313,6 +5317,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           mapWrites.push(candidate);
         }
       });
+      if (mapReplaced) return false;
       if (mapWrites.length === 0) return true; // No test-side override: retain the production Promise-Map proof.
       if (mapWrites.length !== 1) return false;
       const write = mapWrites[0];
@@ -5333,6 +5338,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         if (candidate.type === 'AssignmentExpression' && candidate.left?.type === 'Identifier' &&
             bindings.get(candidate.left) === trackedKey) reassigned = true;
+        if ((candidate.type === 'AssignmentExpression' || candidate.type === 'UpdateExpression') &&
+            candidate.left?.type === 'MemberExpression' &&
+            candidate.left.object?.type === 'Identifier' &&
+            bindings.get(candidate.left.object) === trackedKey &&
+            (candidate.left.computed || ['then', 'catch'].includes(candidate.left.property?.name))) {
+          reassigned = true;
+        }
         if (candidate.type === 'Identifier' && bindings.get(candidate) === trackedKey) {
           const parent = promiseMapParents?.get(candidate);
           if (parent?.type === 'VariableDeclarator' && parent.id === candidate) return;
