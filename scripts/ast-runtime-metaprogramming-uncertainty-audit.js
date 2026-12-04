@@ -957,12 +957,16 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
   });
   if (declarators.length !== 1 || declarators[0].id?.type !== 'Identifier') return false;
   const declarator = declarators[0];
+  const variableDeclarations = [];
+  visit(ast, node => {
+    if (node.type === 'VariableDeclaration' && node.declarations.includes(declarator)) {
+      variableDeclarations.push(node);
+    }
+  });
+  if (variableDeclarations.length !== 1 ||
+      variableDeclarations[0].kind !== 'const' ||
+      variableDeclarations[0].declarations.length !== 1) return false;
   const parents = parentByPositionFor(ast);
-  const declaration = parents.get(declarator.id.start + ':' + declarator.id.end);
-  if (declaration?.type !== 'VariableDeclarator') return false;
-  const variableDeclaration = parents.get(declaration.start + ':' + declaration.end);
-  if (variableDeclaration?.type !== 'VariableDeclaration' ||
-      variableDeclaration.kind !== 'const' || variableDeclaration.declarations.length !== 1) return false;
 
   const references = bindingReferences(ast, declarator.id)
     .filter(reference => reference.identifier.start !== declarator.id.start);
