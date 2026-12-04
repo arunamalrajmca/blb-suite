@@ -902,7 +902,14 @@ test('recognizes a non-escaping local IIFE closure factory', () => {
     'isCurrent();',
     'isCurrent();'
   ].join('\n');
-  const result = run(source);
+  const previousDebug = process.env.BLB_DEBUG_FACTORY;
+  process.env.BLB_DEBUG_FACTORY = '1';
+  let result;
+  try { result = run(source); }
+  finally {
+    if (previousDebug === undefined) delete process.env.BLB_DEBUG_FACTORY;
+    else process.env.BLB_DEBUG_FACTORY = previousDebug;
+  }
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
     JSON.stringify(result.observations));
