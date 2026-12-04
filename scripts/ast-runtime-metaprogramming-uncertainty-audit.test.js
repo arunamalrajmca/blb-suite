@@ -239,7 +239,7 @@ test('does not confuse nested Promise shadowing with the queue initializer bindi
     '}',
     'function unrelated(Promise) { return Promise.resolve(); }',
     'enqueue(() => work());'
-  ].join('\\n');
+  ].join('\n');
   const result = run(source);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item =>
