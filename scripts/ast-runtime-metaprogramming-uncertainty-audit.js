@@ -685,16 +685,26 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
   const resultInit = resultDeclaration.init;
   const queueUpdate = statements[1].expression;
   const queueUpdateCall = queueUpdate.right;
-  const resultRoot = queueUpdateCall?.callee?.type === 'MemberExpression' &&
-    !queueUpdateCall.callee.computed &&
-    staticMemberProperty(queueUpdateCall.callee) === 'then'
-      ? queueUpdateCall.callee.object : null;
+  const recoveryMethod = queueUpdateCall?.callee?.type === 'MemberExpression' &&
+    !queueUpdateCall.callee.computed ? staticMemberProperty(queueUpdateCall.callee) : null;
+  const resultRoot = ['then', 'catch'].includes(recoveryMethod)
+    ? queueUpdateCall.callee.object : null;
   const recoveryCallbacks = queueUpdateCall?.arguments || [];
-  const isRecoveryCallback = callback =>
+  const isThenRecoveryCallback = callback =>
     callback?.type === 'ArrowFunctionExpression' &&
     callback.params.length === 0 &&
     callback.body?.type === 'Identifier' &&
     callback.body.name === 'undefined';
+  const isCatchRecoveryCallback = callback =>
+    callback?.type === 'ArrowFunctionExpression' &&
+    callback.params.length === 0 &&
+    callback.body?.type === 'BlockStatement' &&
+    callback.body.body.length === 0;
+  const hasClosedRecovery =
+    recoveryMethod === 'then' && recoveryCallbacks.length === 2 &&
+      recoveryCallbacks.every(isThenRecoveryCallback) ||
+    recoveryMethod === 'catch' && recoveryCallbacks.length === 1 &&
+      isCatchRecoveryCallback(recoveryCallbacks[0]);
 
   if (resultIdentifier?.type !== 'Identifier' ||
       resultInit !== callbackCall ||
@@ -711,8 +721,7 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       queueUpdate.left.name !== queueName ||
       resultRoot?.type !== 'Identifier' ||
       resultRoot.name !== resultIdentifier.name ||
-      recoveryCallbacks.length !== 2 ||
-      !recoveryCallbacks.every(isRecoveryCallback) ||
+      !hasClosedRecovery ||
       statements[2].argument?.type !== 'Identifier' ||
       statements[2].argument.name !== resultIdentifier.name) {
     return false;
