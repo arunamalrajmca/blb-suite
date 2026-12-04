@@ -306,7 +306,7 @@ test('proves the production Study and master-toggle Promise queue callback owner
     ['recordStudySearchTerm', 'text', 'recordStudySearchTermUnlocked(text)'],
     ['recordStudyEntry', 'text, book, parsed, version = "kjv"', 'recordStudyEntryUnlocked(text, book, parsed, version)'],
     ['clearStudyTopic', 'topic, clearAlarm', 'clearStudyTopicUnlocked(topic, clearAlarm)'],
-    ['clearStudySessions', '', 'clearStudySessionsUnlocked()'],
+    ['clearStudySessions', 'clearAlarm', 'clearStudySessionsUnlocked(clearAlarm)'],
     ['checkStudyAutoStop', '', 'checkStudyAutoStopUnlocked()'],
     ['restoreStudyBackupFromPopup', 'study', 'restoreStudyBackupFromPopupUnlocked(study)']
   ];
