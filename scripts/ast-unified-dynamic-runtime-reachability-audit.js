@@ -6274,7 +6274,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const boundary = serializedWorkerCallbackBoundary(useNode);
       const testCallback = playwrightTestCallbackForNode(useNode);
       if (!testCallback) return false;
-      let declaration = null, unsafe = false, guardUses = 0, consumerUses = 0;
+      let declaration = null, unsafe = false, guardUses = 0, consumerUses = 0, asyncReturnUses = 0;
       visit(ast, candidate => {
         if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
             bindings.get(candidate.id) === valueKey) {
@@ -6297,6 +6297,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
             consumerUses++;
             return;
           }
+          // Async return assimilates a thenable through native resolve/reject
+          // callbacks. Admit one direct return from an async function only.
+          if (parent?.type === 'ReturnStatement' && parent.argument === candidate) {
+            let enclosingFunction = parent;
+            while (enclosingFunction && !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(enclosingFunction.type)) {
+              enclosingFunction = promiseMapParents?.get(enclosingFunction);
+            }
+            if (enclosingFunction?.async === true &&
+                parent.start >= boundary.start && parent.end <= boundary.end) {
+              asyncReturnUses++;
+              return;
+            }
+          }
           unsafe = true;
         }
       });
@@ -6305,13 +6318,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const mapObject = getCall?.callee?.type === 'MemberExpression'
         ? getCall.callee.object : null;
       const mapName = mapObject?.type === 'Identifier' ? mapObject.name : null;
-      return !unsafe && declaration && guardUses === 1 && consumerUses === 1 &&
+      const safe = !unsafe && declaration && guardUses === 1 && consumerUses === 1 &&
+        asyncReturnUses <= 1 &&
         declaration.start >= boundary.start && declaration.end <= boundary.end &&
         getCall?.callee?.type === 'MemberExpression' && !getCall.callee.computed &&
         getCall.callee.property?.name === 'get' && mapObject?.type === 'Identifier' &&
         !bindings.get(mapObject) && getCall.arguments.length === 1 &&
         !getCall.arguments.some(argument => argument?.type === 'SpreadElement') &&
         manifestWorkerPromiseMapSafeForTestUse(mapName, useNode);
+      if (safe && asyncReturnUses === 1) {
+        const methods = manifestWorkerTrackedLockMethods.get(testCallback);
+        for (const parameter of methods?.thenMethod?.params || []) {
+          if (parameter?.type === 'Identifier') {
+            const parameterKey = bindings.get(parameter);
+            if (parameterKey) promiseResolverBindings.add(file + '::' + parameterKey);
+          }
+        }
+      }
+      return Boolean(safe);
     };
     // Once the exact Map value and its sole producer are proven, carry
     // callback ownership through the tracked object's own then/catch methods.
@@ -6430,6 +6454,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return false;
     };
+    const isManifestWorkerTrackedLockPromiseChain = node => {
+      const catchCall = node?.type === 'CallExpression' &&
+        node.callee?.type === 'MemberExpression' && !node.callee.computed &&
+        node.callee.property?.name === 'then' &&
+        node.callee.object?.type === 'CallExpression'
+        ? node.callee.object : null;
+      const catchReceiver = catchCall?.callee?.type === 'MemberExpression' &&
+        !catchCall.callee.computed && catchCall.callee.property?.name === 'catch'
+        ? catchCall.callee.object : null;
+      if (catchReceiver?.type !== 'Identifier' ||
+          !isManifestWorkerPromiseMapGetValue(catchReceiver, catchCall)) return false;
+      const testCallback = playwrightTestCallbackForNode(catchCall);
+      const methods = testCallback && manifestWorkerTrackedLockMethods.get(testCallback);
+      return Boolean(methods?.catchMethod && catchCall.arguments.length === methods.catchMethod.params.length);
+    };
     const nativePromiseMethod = node => {
       if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
       const methodName = node.callee.computed
@@ -6439,6 +6478,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           isNativeSerializedWorkerGlobalPromiseProperty(node.callee.object, node) ||
           isGuardedNativePromiseMapValue(node.callee.object, node) ||
           isManifestWorkerPromiseMapGetValue(node.callee.object, node) ||
+          isManifestWorkerTrackedLockPromiseChain(node) ||
           isManifestWorkerPromiseMapValue(node.callee.object, node) ||
           isManifestWorkerPromiseBindingValue(node.callee.object, node));
     };
