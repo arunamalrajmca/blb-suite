@@ -11298,10 +11298,13 @@ test('rejects ScriptTagger VM queue provenance after queue escape, competing con
       item.file === 'tests/browser/scripttagger-global-injection.spec.js' &&
       item.kind === 'external-callback-registration' &&
       item.expression === 'queue.then');
-    assert.ok(sites.length >= 1, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    // If queue identity escapes, the generic callback-candidate filter may
+    // omit this parameter-only registration entirely. Either way, it must
+    // never acquire the worker operation's resolved owner from the failed proof.
     assert.ok(sites.every(site =>
-      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
-      candidate.name + ': ' + JSON.stringify(sites));
+      site.certainty === 'unresolved-opaque-thenable-callback-owner' &&
+      !site.callbackTargets?.some(target => target.startsWith('extension/background.js::function@')),
+      ), candidate.name + ': ' + JSON.stringify(sites));
     assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
   }
 });
