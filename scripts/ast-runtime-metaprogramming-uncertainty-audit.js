@@ -580,7 +580,10 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       queueInit.callee?.type !== 'MemberExpression' || queueInit.callee.computed ||
       staticMemberProperty(queueInit.callee) !== 'resolve' ||
       promiseRoot?.name !== 'Promise' || bindingVariable(ast, promiseRoot) ||
-      queueInit.arguments.length !== 0 || !nativePromiseIntrinsicsAreUnmodified(ast)) return false;
+      queueInit.arguments.length !== 0 || !nativePromiseIntrinsicsAreUnmodified(ast)) {
+    if (queueName === 'pending' || queueName === 'pendingStudyMutation' || queueName === 'pendingMasterToggle') console.error('PROMISE_QUEUE_REJECT:init', queueName);
+    return false;
+  }
 
   const wrappers = ast.body.filter(statement =>
     statement.type === 'FunctionDeclaration' &&
@@ -590,7 +593,10 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
         identifier.start === parameterIdentifier.start &&
         identifier.end === parameterIdentifier.end;
     }));
-  if (wrappers.length !== 1) return false;
+  if (wrappers.length !== 1) {
+    if (queueName === 'pending' || queueName === 'pendingStudyMutation' || queueName === 'pendingMasterToggle') console.error('PROMISE_QUEUE_REJECT:wrapper', queueName, wrappers.length, parameterIdentifier.start);
+    return false;
+  }
   const wrapper = wrappers[0];
   const statements = wrapper.body?.body || [];
   if (statements.length !== 3 ||
@@ -599,7 +605,10 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       statements[1].type !== 'ExpressionStatement' ||
       statements[1].expression?.type !== 'AssignmentExpression' ||
       statements[1].expression.operator !== '=' ||
-      statements[2].type !== 'ReturnStatement') return false;
+      statements[2].type !== 'ReturnStatement') {
+    if (queueName === 'pending' || queueName === 'pendingStudyMutation' || queueName === 'pendingMasterToggle') console.error('PROMISE_QUEUE_REJECT:shape', queueName, statements.length);
+    return false;
+  }
 
   const resultDeclaration = statements[0].declarations[0];
   const resultIdentifier = resultDeclaration.id;
@@ -636,7 +645,10 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       recoveryCallbacks.length !== 2 ||
       !recoveryCallbacks.every(isRecoveryCallback) ||
       statements[2].argument?.type !== 'Identifier' ||
-      statements[2].argument.name !== resultIdentifier.name) return false;
+      statements[2].argument.name !== resultIdentifier.name) {
+    if (queueName === 'pending' || queueName === 'pendingStudyMutation' || queueName === 'pendingMasterToggle') console.error('PROMISE_QUEUE_REJECT:pattern', queueName);
+    return false;
+  }
 
   const parameterReferences = bindingReferences(ast, parameterIdentifier)
     .filter(reference => reference.identifier.start !== parameterIdentifier.start);
@@ -652,7 +664,10 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       !queueReferences.some(reference => reference.isRead() &&
         reference.identifier.start === resultInit.callee.object.start) ||
       !queueReferences.some(reference => reference.isWrite() &&
-        reference.identifier.start === queueUpdate.left.start)) return false;
+        reference.identifier.start === queueUpdate.left.start)) {
+    if (queueName === 'pending' || queueName === 'pendingStudyMutation' || queueName === 'pendingMasterToggle') console.error('PROMISE_QUEUE_REJECT:queuerefs', queueName, queueReferences.length, queueReferences.map(reference => [reference.identifier.name, reference.isRead(), reference.isWrite()]));
+    return false;
+  }
 
   const resultReferences = bindingReferences(ast, resultIdentifier)
     .filter(reference => reference.identifier.start !== resultIdentifier.start);
@@ -660,7 +675,10 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       !resultReferences.some(reference => reference.isRead() &&
         reference.identifier.start === resultRoot.start) ||
       !resultReferences.some(reference => reference.isRead() &&
-        reference.identifier.start === statements[2].argument.start)) return false;
+        reference.identifier.start === statements[2].argument.start)) {
+    if (queueName === 'pending' || queueName === 'pendingStudyMutation' || queueName === 'pendingMasterToggle') console.error('PROMISE_QUEUE_REJECT:resultrefs', queueName, resultReferences.length, resultReferences.map(reference => [reference.identifier.name, reference.isRead(), reference.isWrite()]));
+    return false;
+  }
 
   return true;
 }
