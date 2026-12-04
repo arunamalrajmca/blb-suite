@@ -649,8 +649,7 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       resultInit.arguments.length !== 2 ||
       resultInit.arguments.some(argument =>
         argument.type !== 'Identifier' ||
-        argument.start !== parameterIdentifier.start ||
-        argument.end !== parameterIdentifier.end) ||
+        !parameterReferencePositions.has(argument.start + ':' + argument.end)) ||
       queueUpdate.left?.type !== 'Identifier' ||
       queueUpdate.left.name !== queueName ||
       resultRoot?.type !== 'Identifier' ||
