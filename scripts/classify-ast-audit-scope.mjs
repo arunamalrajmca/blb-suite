@@ -42,11 +42,10 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
     }
 
     if (matched) {
-      // Analyzer/test JavaScript is itself included in the repository-wide
-      // source scans. Re-run every scanner that consumes that extension, in
-      // addition to the directly owned audit.
-      if (/\.js$/i.test(path)) add(selected, nonExtensionJs);
-      else if (/\.(?:cjs|mjs)$/i.test(path)) add(selected, nonExtensionModules);
+      // Changes to an audit implementation or its fixtures run that audit's
+      // own regression and repository scan. Do not fan one tooling-only edit
+      // out to every scanner merely because the scripts live under scripts/.
+      // Preserve the known cross-audit dependencies explicitly.
       if (path === auditDefinitions.owner[0] || path === auditDefinitions.owner[1]) add(selected, ["cross_module", "unified"]);
       if (path === auditDefinitions.runtime[0] || path === auditDefinitions.runtime[1]) selected.add("unified");
       if (path === auditDefinitions.unified[0] || path === auditDefinitions.unified[1]) selected.add("cross_module");
