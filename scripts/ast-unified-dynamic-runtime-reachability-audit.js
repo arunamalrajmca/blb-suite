@@ -5294,6 +5294,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!manifestWorkerFile || !asts.has(manifestWorkerFile)) return false;
       const workerAst = asts.get(manifestWorkerFile);
       const workerBindings = bindingByFile.get(manifestWorkerFile);
+      const mapDeclarations = [];
+      for (const statement of workerAst?.body || []) {
+        if (statement.type !== 'VariableDeclaration') continue;
+        for (const declaration of statement.declarations || []) {
+          if (declaration.id?.type === 'Identifier' && declaration.id.name === mapName &&
+              declaration.init?.type === 'NewExpression' && declaration.init.callee?.type === 'Identifier' &&
+              declaration.init.callee.name === 'Map' && !workerBindings?.get(declaration.init.callee)) {
+            mapDeclarations.push({ declaration, binding: workerBindings?.get(declaration.id) });
+          }
+        }
+      }
+      if (mapDeclarations.length !== 1 || !mapDeclarations[0].binding) return false;
+      const mapBinding = mapDeclarations[0].binding;
       const memberPath = node => {
         const parts = [];
         let current = node;
@@ -5329,7 +5342,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
               !node.callee.computed && node.callee.property?.name === 'get' &&
               node.callee.object?.type === 'Identifier' &&
-              node.callee.object.name === mapName && !workerBindings?.get(node.callee.object)) reads++;
+              node.callee.object.name === mapName && workerBindings?.get(node.callee.object) === mapBinding) reads++;
         });
         return reads > 0;
       });
@@ -5340,7 +5353,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
             !node.callee.computed && node.callee.property?.name === 'get' &&
             node.callee.object?.type === 'Identifier' &&
-            node.callee.object.name === mapName && !workerBindings?.get(node.callee.object)) {
+            node.callee.object.name === mapName && workerBindings?.get(node.callee.object) === mapBinding) {
           mapReads.push(node);
         }
       });
