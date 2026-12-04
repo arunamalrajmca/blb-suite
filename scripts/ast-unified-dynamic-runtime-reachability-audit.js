@@ -5420,8 +5420,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
               candidate.callee.computed || candidate.callee.property?.name !== methodName) return;
           matchingCalls++;
           const receiver = candidate.callee.object;
-          if (receiver?.type !== 'Identifier' ||
-              !(isNativePromiseExpression(receiver, 0, candidate) || isExactWorkerPromiseGate(receiver)) ||
+          if (receiver?.type !== 'Identifier' || !isExactWorkerPromiseGate(receiver) ||
               candidate.arguments.length !== parameterNames.length ||
               candidate.arguments.some((argument, index) =>
                 argument?.type !== 'Identifier' || bindings.get(argument) !== bindings.get(parameterNames[index]))) {
