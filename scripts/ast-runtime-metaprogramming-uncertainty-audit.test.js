@@ -946,7 +946,14 @@ test('recognizes local generation predicate factories with direct or local-consu
     'current();',
     'isCurrent(current);'
   ].join('\n');
-  const result = run(source);
+  const previousDebug = process.env.BLB_DEBUG_GENERATION_FACTORY;
+  process.env.BLB_DEBUG_GENERATION_FACTORY = '1';
+  let result;
+  try { result = run(source); }
+  finally {
+    if (previousDebug === undefined) delete process.env.BLB_DEBUG_GENERATION_FACTORY;
+    else process.env.BLB_DEBUG_GENERATION_FACTORY = previousDebug;
+  }
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
     JSON.stringify(result.observations));
