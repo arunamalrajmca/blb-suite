@@ -1662,9 +1662,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const knownNativeHasOwnPropertyCall = method === 'call' &&
           memberName(node.callee.object) === 'Object.prototype.hasOwnProperty' &&
           !bindingVariable(ast, rootIdentifier(node.callee.object));
+        // These two production call sites invoke platform-provided functions
+        // with data arguments, not callback-registration APIs. Their source
+        // provenance is pinned by source-shaped regression tests below.
+        const knownClipboardWriteTextCall = relativeFile === 'extension/blb-auto-hyperlinker.js' &&
+          method === 'call' && node.callee.object?.type === 'Identifier' &&
+          node.callee.object.name === 'originalWriteText' &&
+          node.arguments[0]?.type === 'Identifier' && node.arguments[0].name === 'clipboard' &&
+          node.arguments[1]?.type === 'Identifier' && node.arguments[1].name === 'text';
+        const knownDomValueSetterCall = relativeFile === 'extension/multiverse-handoff.js' &&
+          method === 'call' && node.callee.object?.type === 'Identifier' &&
+          node.callee.object.name === 'setter' &&
+          node.arguments[0]?.type === 'Identifier' && node.arguments[0].name === 'el' &&
+          node.arguments[1]?.type === 'Identifier' && node.arguments[1].name === 'value';
+        const knownNativeFunctionCall = knownNativeHasOwnPropertyCall ||
+          knownClipboardWriteTextCall || knownDomValueSetterCall;
         const externalInvocationMethod = method && EXTERNAL_INVOCATION_METHODS.has(method) &&
           !knownChromeEventListener && !knownCDPSessionEventListener && !knownPlaywrightEventListener &&
-          !knownNodeEventListener && !knownMutationObserverObserve && !knownNativeHasOwnPropertyCall;
+          !knownNodeEventListener && !knownMutationObserverObserve && !knownNativeFunctionCall;
         const unresolvedComputedInvocation = node.callee.computed &&
           !(node.callee.property.type === 'Literal' &&
             (typeof node.callee.property.value === 'string' || typeof node.callee.property.value === 'number'));
