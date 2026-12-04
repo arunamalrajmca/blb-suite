@@ -246,6 +246,7 @@ jobs:
                 add_if_selected tests/browser/source-page-collector-behavior.spec.js
                 add_if_selected tests/browser/blb-verse-link-navigation.spec.js
                 add_if_selected tests/browser/criteria-search-navigation.spec.js
+                add_if_selected tests/browser/message-port-forwarding.spec.js
                 if (( ${#specs[@]} == 0 )); then
                   echo "No Group A behavior specs selected for this run."
                   exit 0
