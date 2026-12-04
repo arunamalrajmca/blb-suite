@@ -1382,19 +1382,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (localFunctionScopeAnalysisFailed) return null;
       return localFunctionBindingKeys.get(identifier.start + ':' + identifier.end) || null;
     };
-    if (ambiguousLocalFunctionNames.size) {
-      const byBinding = new Map();
-      for (const [name, definitions] of localFunctionDefinitions) {
-        for (const definition of definitions) {
-          const key = functionBindingKey(definition.identifier);
-          if (!key) continue;
-          if (!byBinding.has(key)) byBinding.set(key, []);
-          byBinding.get(key).push(definition);
-        }
-      }
-      localFunctionDefinitions.clear();
-      for (const [key, definitions] of byBinding) localFunctionDefinitions.set(key, definitions);
-    }
     for (const definitions of localFunctionDefinitions.values()) {
       for (const definition of definitions) {
         definition.fn.params.forEach((parameter, index) => {
@@ -1462,10 +1449,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       );
       // Never fall back by spelling alone when the call-site identifier resolves
       // to a parameter, destructured binding, or other non-function local.
+      // The definitions map is already partitioned by the exact
+      // eslint-scope binding key. Reuse that key for ambiguous names too;
+      // a missing key stays unresolved and cannot fall back by spelling.
       const definitions = ambiguousLocalFunctionNames.has(identifier?.name)
-        ? !localFunctionScopeAnalysisFailed
-          ? localFunctionDefinitionsByBinding.get(binding) || []
-          : []
+        ? resolved
         : resolved.length
           ? resolved
           : bindingIsLocalFunction
