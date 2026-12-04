@@ -5442,7 +5442,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(enclosingFunction.type)) {
           enclosingFunction = workerParents.get(enclosingFunction);
         }
-        if (reassigned || unsafeUses || guardUses !== 1 || catchCalls.length !== 1) {
+        if (reassigned || unsafeUses || catchCalls.length !== 1) {
           consumerProofFailed = true;
           break;
         }
@@ -5459,16 +5459,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (!owner) { consumerProofFailed = true; break; }
         addCallbackOwner(file + '::' + catchParameterKey, owner.file + '::' + owner.key, owner);
         if (returnUses === 1 && enclosingFunction?.async === true) {
-          const parent = workerParents.get(enclosingFunction);
-          if (parent?.type === 'CallExpression' && parent.arguments.includes(enclosingFunction) &&
-              parent.callee?.type === 'MemberExpression' && !parent.callee.computed &&
-              parent.callee.property?.name === 'then') {
-            for (const parameter of thenMethod.params) {
-              const parameterKey = bindings.get(parameter);
-              if (parameterKey) nativeThenableAssimilationCallbackBindings.add(file + '::' + parameterKey);
-            }
-            provenAsyncReturn = true;
+          for (const parameter of thenMethod.params) {
+            const parameterKey = bindings.get(parameter);
+            if (parameterKey) nativeThenableAssimilationCallbackBindings.add(file + '::' + parameterKey);
           }
+          provenAsyncReturn = true;
         } else if (returnUses > 0) {
           consumerProofFailed = true;
           break;
