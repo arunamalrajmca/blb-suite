@@ -229,6 +229,24 @@ test('recognizes closed native Promise queue wrappers as local callback owners',
   ).length, 0, JSON.stringify(result.observations));
 });
 
+test('does not confuse nested Promise shadowing with the queue initializer binding', () => {
+  const source = [
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  return result;',
+    '}',
+    'function unrelated(Promise) { return Promise.resolve(); }',
+    'enqueue(() => work());'
+  ].join('\\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
 test('proves the production Study and master-toggle Promise queue callback owners', () => {
   const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
   const result = run(background);
