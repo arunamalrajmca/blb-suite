@@ -10553,16 +10553,9 @@ test('connects tracked injection-lock test identity to the production tabs.onUpd
 test('keeps custom injection-lock Map ownership opaque after replacement, escape, or competing consumers', () => {
   const makeFiles = (body, consumers = []) => ({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
-    'scripts/main.js': "require('../tests/browser/browser-context-assignment.spec.js');",
-    'tests/browser/fixtures.js': [
-      "const { test: base } = require('@playwright/test');",
-      'const test = base.extend({});',
-      'module.exports = { test };'
-    ].join('\\n'),
-    'tests/browser/browser-context-assignment.spec.js': [
-      "const { test } = require('./fixtures');",
-      'function onFailure() {}',
+    'scripts/main.js': [
       'const contentScriptInjectionLocks = new Map();',
+      'function onFailure() {}',
       'const gate = new Promise(resolve => {});',
       'const trackedLock = {',
       '  then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
@@ -10570,7 +10563,7 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
       '};',
       ...body,
       ...consumers
-    ].join('\\n')
+    ].join('\n')
   });
   const cases = [
     {
@@ -10605,12 +10598,20 @@ test('keeps custom injection-lock Map ownership opaque after replacement, escape
   for (const candidate of cases) {
     const result = run(candidate.files);
     const gateSites = result.dynamicSites.filter(item =>
-      item.file === 'tests/browser/browser-context-assignment.spec.js' &&
+      item.file === 'scripts/main.js' &&
       item.kind === 'external-callback-registration' &&
       item.expression === 'gate.catch');
     assert.equal(gateSites.length, 1, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
     assert.equal(gateSites[0].certainty, 'unresolved-callback-owner',
       candidate.name + ': ' + JSON.stringify(gateSites[0]));
+    const mapConsumerSites = result.dynamicSites.filter(item =>
+      item.file === 'scripts/main.js' &&
+      item.kind === 'external-callback-registration' &&
+      /^(?:current|first|second)\.catch$/.test(item.expression));
+    assert.ok(mapConsumerSites.length > 0, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.ok(mapConsumerSites.every(item =>
+      item.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      candidate.name + ': ' + JSON.stringify(mapConsumerSites));
     assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
   }
 });
