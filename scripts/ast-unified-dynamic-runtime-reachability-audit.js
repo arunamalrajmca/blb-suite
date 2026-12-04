@@ -6217,7 +6217,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const boundary = serializedWorkerCallbackBoundary(useNode);
       const testCallback = playwrightTestCallbackForNode(useNode);
       if (!testCallback) return false;
-      let declaration = null, unsafe = false, guardUses = 0, catchUses = 0;
+      let declaration = null, unsafe = false, guardUses = 0, consumerUses = 0;
       visit(ast, candidate => {
         if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
             bindings.get(candidate.id) === valueKey) {
@@ -6234,10 +6234,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             return;
           }
           if (parent?.type === 'MemberExpression' && parent.object === candidate &&
-              !parent.computed && parent.property?.name === 'catch' &&
+              !parent.computed && ['then', 'catch'].includes(parent.property?.name) &&
               promiseMapParents?.get(parent)?.type === 'CallExpression' &&
               promiseMapParents.get(parent).callee === parent) {
-            catchUses++;
+            consumerUses++;
             return;
           }
           unsafe = true;
@@ -6248,7 +6248,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const mapObject = getCall?.callee?.type === 'MemberExpression'
         ? getCall.callee.object : null;
       const mapName = mapObject?.type === 'Identifier' ? mapObject.name : null;
-      return !unsafe && declaration && guardUses === 1 && catchUses === 1 &&
+      return !unsafe && declaration && guardUses === 1 && consumerUses === 1 &&
         declaration.start >= boundary.start && declaration.end <= boundary.end &&
         getCall?.callee?.type === 'MemberExpression' && !getCall.callee.computed &&
         getCall.callee.property?.name === 'get' && mapObject?.type === 'Identifier' &&
