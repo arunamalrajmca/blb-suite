@@ -10505,8 +10505,12 @@ test('connects tracked injection-lock test identity to the actual production tab
   const storageThen = 'chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(async data => {';
   assert.ok(productionWorker.includes(listenerStart), 'the real production tabs.onUpdated listener must be present');
   assert.ok(productionWorker.includes(storageThen), 'the real async storage callback must be present');
-  const wrongListener = productionWorker.replace(listenerStart,
-    'chrome.tabs.onActivated.addListener((tabId, changeInfo, tab) => {');
+  const storageOffset = productionWorker.indexOf(storageThen);
+  const listenerOffset = productionWorker.lastIndexOf(listenerStart, storageOffset);
+  assert.ok(listenerOffset >= 0, 'the guarded-read listener must precede its async storage callback');
+  const wrongListener = productionWorker.slice(0, listenerOffset) +
+    productionWorker.slice(listenerOffset).replace(listenerStart,
+      'chrome.tabs.onActivated.addListener((tabId, changeInfo, tab) => {');
   const nonAsyncReturn = productionWorker.replace(storageThen,
     'chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(data => {');
   const competingConsumer = productionWorker.replace(
