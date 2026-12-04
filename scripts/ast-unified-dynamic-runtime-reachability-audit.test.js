@@ -10493,8 +10493,12 @@ test('proves exact tracked injection-lock identity through the worker Map produc
       '      catch: onRejected => gate.catch(onRejected)',
       '    };',
       ...body,
-      '    const pending = contentScriptInjectionLocks.get(id);',
-      '    if (pending) pending.catch(onFailure);',
+      '    function onFulfilled() {}',
+      '    function onRejected() {}',
+      '    const pendingThen = contentScriptInjectionLocks.get(id);',
+      '    if (pendingThen) pendingThen.then(onFulfilled, onRejected);',
+      '    const pendingCatch = contentScriptInjectionLocks.get(id);',
+      '    if (pendingCatch) pendingCatch.catch(onRejected);',
       '  }, 7);',
       '});'
     ].join('\n')
