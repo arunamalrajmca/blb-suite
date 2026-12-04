@@ -153,4 +153,4 @@ jobs:
             scripts/ci-checkpoint-fingerprints.test.mjs \
             scripts/detect-end-user-production-changes.test.mjs \
             scripts/run-checkpointed-playwright-audit.test.mjs \
-            scripts/run-checkpointed-playwright-repeats.test.mjs \
+            scripts/run-checkpointed-playwright-repeats.test.mjs
