@@ -5304,26 +5304,28 @@ function analyze(root = path.resolve(__dirname, '..')) {
       // callback parameters to a native Promise gate. This is identity
       // provenance, not a general exemption for test-side Map writes.
       const mapWrites = [];
-      let mapReplaced = false;
+      let mapReplaced = false, mapEscaped = false;
       visit(testCallback.body, candidate => {
         if (candidate.type === 'AssignmentExpression' &&
             candidate.left?.type === 'Identifier' && candidate.left.name === mapName &&
             !bindings.get(candidate.left)) mapReplaced = true;
-        if (candidate.type !== 'CallExpression' ||
-            candidate.callee?.type !== 'MemberExpression' ||
-            candidate.callee.object?.type !== 'Identifier' ||
-            candidate.callee.object.name !== mapName || bindings.get(candidate.callee.object)) return;
-        const methodName = !candidate.callee.computed
-          ? candidate.callee.property?.name
-          : candidate.callee.property?.type === 'Literal' ? candidate.callee.property.value : null;
-        if (!['set', 'delete', 'clear'].includes(methodName)) return;
-        if (methodName !== 'set' || candidate.callee.computed) {
-          mapReplaced = true;
+        if (candidate.type !== 'Identifier' || candidate.name !== mapName || bindings.get(candidate)) return;
+        const parent = promiseMapParents?.get(candidate);
+        const call = parent?.type === 'MemberExpression' && parent.object === candidate
+          ? promiseMapParents?.get(parent) : null;
+        if (!call || call.type !== 'CallExpression' || call.callee !== parent || parent.computed) {
+          mapEscaped = true;
           return;
         }
-        mapWrites.push(candidate);
+        const methodName = parent.property?.name;
+        if (!['get', 'set', 'delete', 'clear'].includes(methodName)) {
+          mapEscaped = true;
+          return;
+        }
+        if (methodName === 'delete' || methodName === 'clear') mapReplaced = true;
+        if (methodName === 'set') mapWrites.push(call);
       });
-      if (mapReplaced) return false;
+      if (mapReplaced || mapEscaped) return false;
       if (mapWrites.length === 0) return true; // No test-side override: retain the production Promise-Map proof.
       if (mapWrites.length !== 1) return false;
       const write = mapWrites[0];
