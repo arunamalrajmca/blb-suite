@@ -1342,7 +1342,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
       ignoreEval: false
     });
     const functionBindingsByPosition = new Map();
-    const functionPositionKey = identifier => identifier.start + ':' + identifier.end;
+    // eslint-scope reference identifiers are keyed by their source start; use the same
+    // canonical key as bindingVariable so declaration and reference owners resolve
+    // consistently. A compound end-position key silently misses valid references.
+    const functionPositionKey = identifier => String(identifier.start);
     for (const scope of functionBindingManager.scopes) {
       for (const variable of scope.variables || []) {
         for (const identifier of variable.identifiers || []) {
