@@ -1114,3 +1114,44 @@ test('proves the page-selection error callback through its verified content-scri
     ).length, 0, JSON.stringify(result.observations));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+
+test('does not misclassify proven clipboard and native DOM setter Function.call data arguments as callbacks', () => {
+  const hyperlinker = fs.readFileSync(path.resolve(__dirname, '../extension/blb-auto-hyperlinker.js'), 'utf8');
+  const handoff = fs.readFileSync(path.resolve(__dirname, '../extension/multiverse-handoff.js'), 'utf8');
+  assert.match(hyperlinker, /const clipboard = navigator\.clipboard;/);
+  assert.match(hyperlinker, /const originalWriteText = clipboard\?\.writeText;/);
+  assert.match(hyperlinker, /clipboard && typeof originalWriteText === "function"/);
+  assert.match(hyperlinker, /originalWriteText\.call\(clipboard, text\)/);
+  assert.match(handoff, /el instanceof HTMLTextAreaElement \? HTMLTextAreaElement\.prototype : HTMLInputElement\.prototype/);
+  assert.match(handoff, /Object\.getOwnPropertyDescriptor\(proto,"value"\)\?\.set/);
+  assert.match(handoff, /setter\.call\(el,value\)/);
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-native-function-call-'));
+  const extension = path.join(root, 'extension');
+  fs.mkdirSync(extension, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(extension, 'blb-auto-hyperlinker.js'), hyperlinker);
+    fs.writeFileSync(path.join(extension, 'multiverse-handoff.js'), handoff);
+    const result = analyze(root);
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+    const callFindings = result.observations.filter(item =>
+      item.kind === 'callback-contract' &&
+      ((item.file === 'extension/blb-auto-hyperlinker.js' && [82, 85].includes(item.line)) ||
+       (item.file === 'extension/multiverse-handoff.js' && item.line === 172))
+    );
+    assert.deepEqual(callFindings, []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('keeps callback arguments to unknown Function.call receivers unresolved', () => {
+  const result = run([
+    'function dispatch(handler, context, callback) {',
+    '  return handler.call(context, callback);',
+    '}'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'callback-contract' && item.detail.includes('call argument[2]')
+  ), JSON.stringify(result.observations));
+});
