@@ -1566,8 +1566,15 @@ test('Facebook resolves repeated references from each fresh plain-text selection
       article.removeAttribute('data-blb-double-click-diagnostic');
     });
     await page.locator(selector).dblclick();
-    const diagnostic = await page.locator('[role="article"]').getAttribute('data-blb-double-click-diagnostic');
-    reconstructionDiagnostics.push(diagnostic ? JSON.parse(diagnostic) : null);
+    // The isolated content-script gesture forwards asynchronously to the
+    // page-world reconstruction observer. Wait for its diagnostic rather
+    // than reading the attribute in the same task as the native dblclick.
+    let diagnostic = null;
+    await expect.poll(async () => {
+      diagnostic = await page.locator('[role="article"]').getAttribute('data-blb-double-click-diagnostic');
+      return diagnostic;
+    }, { timeout: 5000 }).not.toBeNull();
+    reconstructionDiagnostics.push(JSON.parse(diagnostic));
     // The message handler and tabs.create are asynchronous. Poll for the
     // expected destination instead of assuming a fixed delay is sufficient.
     await expect.poll(async () => extensionWorker.evaluate(async ({ baseline, expected }) => {
