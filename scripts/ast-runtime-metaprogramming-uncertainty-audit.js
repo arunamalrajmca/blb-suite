@@ -1443,8 +1443,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
       // Never fall back by spelling alone when the call-site identifier resolves
       // to a parameter, destructured binding, or other non-function local.
       const definitions = ambiguousLocalFunctionNames.has(identifier?.name)
-        ? bindingIsLocalFunction
-          ? localFunctionDefinitionsByName.get(identifier?.name) || []
+        ? bindingIsLocalFunction && !localFunctionScopeAnalysisFailed
+          ? (localFunctionDefinitionsByName.get(identifier?.name) || []).filter(definition =>
+              bindingVariable(ast, definition.identifier) === binding
+            )
           : []
         : resolved.length
           ? resolved
