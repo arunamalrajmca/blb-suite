@@ -1550,9 +1550,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             }
           }
         }
+        const knownNativeHasOwnPropertyCall = method === 'call' &&
+          memberName(node.callee.object) === 'Object.prototype.hasOwnProperty' &&
+          !bindingVariable(ast, rootIdentifier(node.callee.object));
         const externalInvocationMethod = method && EXTERNAL_INVOCATION_METHODS.has(method) &&
           !knownChromeEventListener && !knownCDPSessionEventListener && !knownPlaywrightEventListener &&
-          !knownNodeEventListener && !knownMutationObserverObserve;
+          !knownNodeEventListener && !knownMutationObserverObserve && !knownNativeHasOwnPropertyCall;
         const unresolvedComputedInvocation = node.callee.computed &&
           !(node.callee.property.type === 'Literal' &&
             (typeof node.callee.property.value === 'string' || typeof node.callee.property.value === 'number'));
