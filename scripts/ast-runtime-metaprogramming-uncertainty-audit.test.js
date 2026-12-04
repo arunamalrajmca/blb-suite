@@ -291,6 +291,31 @@ test('proves the production Study and master-toggle Promise queue callback owner
     /runStudyMutation|runMasterToggle|enqueueBlbTabCreation/.test(item.detail)
   );
   assert.equal(unresolvedQueueCallbacks.length, 0, JSON.stringify(unresolvedQueueCallbacks));
+
+  // These public wrappers receive only fixed data arguments from their callers.
+  // Do not reintroduce arbitrary rest-argument forwarding that obscures whether
+  // caller-controlled values can cross an internal callback boundary.
+  const wrappers = [
+    ['updateStudyAutoStopMinutes', 'value', 'updateStudyAutoStopMinutesUnlocked(value)'],
+    ['startStudyTopicFromPopup', 'title, note = ""', 'startStudyTopicFromPopupUnlocked(title, note)'],
+    ['stopStudyRecording', '', 'stopStudyRecordingUnlocked()'],
+    ['addStudyNoteToTopic', 'topic, note, expectedSessionId = ""', 'addStudyNoteToTopicUnlocked(topic, note, expectedSessionId)'],
+    ['updateStudyNoteToTopic', 'topic, originalNote, note, expectedSessionId = ""', 'updateStudyNoteToTopicUnlocked(topic, originalNote, note, expectedSessionId)'],
+    ['recordStudyRefs', 'refs', 'recordStudyRefsUnlocked(refs)'],
+    ['recordStudyStrong', 'entry', 'recordStudyStrongUnlocked(entry)'],
+    ['recordStudySearchTerm', 'text', 'recordStudySearchTermUnlocked(text)'],
+    ['recordStudyEntry', 'text, book, parsed, version = "kjv"', 'recordStudyEntryUnlocked(text, book, parsed, version)'],
+    ['clearStudyTopic', 'topic', 'clearStudyTopicUnlocked(topic)'],
+    ['clearStudySessions', '', 'clearStudySessionsUnlocked()'],
+    ['checkStudyAutoStop', '', 'checkStudyAutoStopUnlocked()'],
+    ['restoreStudyBackupFromPopup', 'study', 'restoreStudyBackupFromPopupUnlocked(study)']
+  ];
+  for (const [name, parameters, forwarded] of wrappers) {
+    const signature = `function ${name}(${parameters})`;
+    assert.ok(background.includes(signature), `missing explicit wrapper signature: ${signature}`);
+    assert.ok(background.includes(forwarded), `missing fixed argument forwarding: ${forwarded}`);
+    assert.ok(!background.includes(`function ${name}(...args)`), `variadic wrapper reintroduced: ${name}`);
+  }
 });
 
 test('keeps Promise queue callbacks uncertain after queue identity or intrinsic mutation', () => {
