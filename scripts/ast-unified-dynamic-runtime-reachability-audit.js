@@ -6491,7 +6491,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         (isNativePromiseExpression(node.callee.object, 0, node) ||
           isNativeSerializedWorkerGlobalPromiseProperty(node.callee.object, node) ||
           isGuardedNativePromiseMapValue(node.callee.object, node) ||
-          isManifestWorkerPromiseMapGetValue(node.callee.object, node) ||
+          isManifestWorkerPromiseMapGetValue(node.callee.object, node, methodName) ||
           isManifestWorkerPromiseMapValue(node.callee.object, node) ||
           isManifestWorkerPromiseBindingValue(node.callee.object, node));
     };
