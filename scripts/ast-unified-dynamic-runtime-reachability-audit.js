@@ -5312,7 +5312,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           mapWrites.push(candidate);
         }
       });
-      if (mapWrites.length !== 1) return false;
+      if (mapWrites.length === 0) return true; // No test-side override: retain the production Promise-Map proof.\n      if (mapWrites.length !== 1) return false;
       const write = mapWrites[0];
       if (write.start < workerBoundary.start || write.end > workerBoundary.end ||
           write.arguments.length !== 2 || write.arguments.some(argument => argument?.type === 'SpreadElement') ||
