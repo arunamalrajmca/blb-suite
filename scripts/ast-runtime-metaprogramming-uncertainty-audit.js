@@ -522,6 +522,36 @@ function parentByPositionFor(ast) {
   }
   return parents;
 }
+function nativePromiseIntrinsicsAreUnmodified(ast) {
+  let mutated = false;
+  const descriptorMethods = new Set([
+    'defineProperty', 'defineProperties', 'assign', 'setPrototypeOf',
+    'freeze', 'seal', 'preventExtensions'
+  ]);
+  visit(ast, node => {
+    if (mutated) return;
+    if (node.type === 'AssignmentExpression' &&
+        ['Promise.resolve', 'Promise.prototype.then', 'Promise.prototype.catch'].includes(memberName(node.left))) {
+      mutated = true;
+      return;
+    }
+    if ((node.type === 'UpdateExpression' || node.type === 'UnaryExpression' && node.operator === 'delete') &&
+        ['Promise.resolve', 'Promise.prototype.then', 'Promise.prototype.catch'].includes(memberName(node.argument))) {
+      mutated = true;
+      return;
+    }
+    if (node.type === 'CallExpression') {
+      const method = staticMemberProperty(node.callee);
+      const root = rootIdentifier(node.callee);
+      if (!root || !['Object', 'Reflect'].includes(root.name)) return;
+      if (root.name === 'Object' && !descriptorMethods.has(method)) return;
+      if (root.name === 'Reflect' && !['set', 'defineProperty', 'deleteProperty'].includes(method)) return;
+      const targetPath = memberName(node.arguments[0]);
+      if (targetPath === 'Promise' || targetPath === 'Promise.prototype') mutated = true;
+    }
+  });
+  return !mutated;
+}
 function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCall) {
   const callee = callbackCall?.callee;
   const queueIdentifier = callee?.type === 'MemberExpression' && !callee.computed &&
@@ -550,7 +580,7 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       queueInit.callee?.type !== 'MemberExpression' || queueInit.callee.computed ||
       staticMemberProperty(queueInit.callee) !== 'resolve' ||
       promiseRoot?.name !== 'Promise' || bindingVariable(ast, promiseRoot) ||
-      queueInit.arguments.length !== 0) return false;
+      queueInit.arguments.length !== 0 || !nativePromiseIntrinsicsAreUnmodified(ast)) return false;
 
   const wrappers = ast.body.filter(statement =>
     statement.type === 'FunctionDeclaration' &&
