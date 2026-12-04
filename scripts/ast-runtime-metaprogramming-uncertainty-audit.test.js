@@ -875,6 +875,34 @@ test('recognizes unshadowed Chrome Event addListener callback contracts without 
   assert.ok(unresolved.some(item => item.line === 5), JSON.stringify(unresolved));
 });
 
+test('does not treat unshadowed Object.prototype.hasOwnProperty.call data arguments as callbacks', () => {
+  const result = run([
+    'function owns(record, key) {',
+    '  return Object.prototype.hasOwnProperty.call(record, key);',
+    '}'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'callback-contract').length, 0,
+    JSON.stringify(result.observations));
+});
+
+test('keeps shadowed hasOwnProperty lookalikes and ordinary function.call callbacks uncertain', () => {
+  const shadowed = run([
+    'function owns(Object, record, key) {',
+    '  return Object.prototype.hasOwnProperty.call(record, key);',
+    '}'
+  ].join('\\n'));
+  assert.ok(shadowed.observations.some(item => item.kind === 'callback-contract'),
+    JSON.stringify(shadowed.observations));
+  const callback = run([
+    'function dispatch(handler, context, callback) {',
+    '  return handler.call(context, callback);',
+    '}'
+  ].join('\\n'));
+  assert.ok(callback.observations.some(item => item.kind === 'callback-contract'),
+    JSON.stringify(callback.observations));
+});
+
 test('retains callback uncertainty for external invocation methods and computed method dispatch', () => {
   const result = run([
     'function delegate(callback, contract, method) {',
