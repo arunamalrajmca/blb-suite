@@ -34,6 +34,6 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Install pinned AST parser and scope dependencies
-        run: npm install --no-save --package-lock=false --ignore-scripts acorn@8.15.0 eslint-scope@8.4.0
+        run: npm install --prefer-offline --no-audit --no-fund --no-save --package-lock=false --ignore-scripts acorn@8.15.0 eslint-scope@8.4.0
       - name: Run unified dynamic-runtime reachability regression tests
         run: node --test scripts/ast-unified-dynamic-runtime-reachability-audit.test.js
