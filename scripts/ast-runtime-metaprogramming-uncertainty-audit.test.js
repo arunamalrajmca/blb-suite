@@ -221,7 +221,7 @@ test('recognizes closed native Promise queue wrappers as local callback owners',
     '  return result;',
     '}',
     'enqueue(() => work());'
-  ].join('\\n');
+  ].join('\n');
   const result = run(source);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item =>
@@ -249,7 +249,7 @@ test('keeps Promise queue callbacks uncertain after queue identity or intrinsic 
     '  return result;',
     '}',
     'enqueue(() => work());'
-  ].join('\\n');
+  ].join('\n');
   const mutations = [
     ['queue alias escape', 'const retainedQueue = pending;'],
     ['queue own then replacement', 'pending.then = customThen;'],
@@ -260,7 +260,7 @@ test('keeps Promise queue callbacks uncertain after queue identity or intrinsic 
     ['Promise constructor shadowing', 'const Promise = customPromise;']
   ];
   for (const [name, mutation] of mutations) {
-    const result = run(mutation + '\\n' + base);
+    const result = run(mutation + '\n' + base);
     assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
     assert.ok(result.observations.some(item =>
       item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
@@ -269,7 +269,7 @@ test('keeps Promise queue callbacks uncertain after queue identity or intrinsic 
 
   const operationEscape = run(base.replace(
     '  const result = pending.then(operation, operation);',
-    '  globalThis.retainedOperation = operation;\\n  const result = pending.then(operation, operation);'
+    '  globalThis.retainedOperation = operation;\n  const result = pending.then(operation, operation);'
   ));
   assert.ok(operationEscape.observations.some(item =>
     item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
@@ -277,7 +277,7 @@ test('keeps Promise queue callbacks uncertain after queue identity or intrinsic 
 
   const resultEscape = run(base.replace(
     '  pending = result.then(() => undefined, () => undefined);',
-    '  globalThis.retainedResult = result;\\n  pending = result.then(() => undefined, () => undefined);'
+    '  globalThis.retainedResult = result;\n  pending = result.then(() => undefined, () => undefined);'
   ));
   assert.ok(resultEscape.observations.some(item =>
     item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
