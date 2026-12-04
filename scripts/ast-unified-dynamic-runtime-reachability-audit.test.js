@@ -10550,6 +10550,15 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     ['computed Map producer', [
       'contentScriptInjectionLocks.set(id, trackedLock);',
       "contentScriptInjectionLocks['set'](id + 1, trackedLock);"
+    ]],
+    ['Map alias escape', [
+      'const retainedMap = contentScriptInjectionLocks;',
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'retainedMap.clear();'
+    ]],
+    ['dynamic Map method', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'contentScriptInjectionLocks[methodName](id);'
     ]]
   ];
   for (const [name, body] of negatives) {
