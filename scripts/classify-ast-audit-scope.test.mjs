@@ -74,6 +74,13 @@ test("manual full audit selection runs every audit", () => {
   assert.equal(selectAstAudits([], { full: true }).length, 9);
 });
 
+test("selector implementation and its dedicated contract tests do not trigger repository scans", () => {
+  assert.deepEqual(selectAstAudits([
+    "scripts/classify-ast-audit-scope.mjs",
+    "scripts/classify-ast-audit-scope.test.mjs"
+  ]), []);
+});
+
 test("unrelated documentation and styling changes select no AST audits", () => {
   assert.deepEqual(selectAstAudits(["README.md", "docs/audit-notes.md", "extension/popup.css"]), []);
 });
