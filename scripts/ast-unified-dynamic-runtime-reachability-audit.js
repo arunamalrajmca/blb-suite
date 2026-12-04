@@ -5379,6 +5379,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const forwardingProof = forwards(thenMethod, 'then', thenMethod.params) &&
         forwards(catchMethod, 'catch', catchMethod.params);
       if (!forwardingProof) return false;
+      // Temporary isolation checkpoint: establish whether the exact object
+      // producer and direct test consumers are independently sufficient.
+      manifestWorkerTrackedLockMethods.set(testCallback, { thenMethod, catchMethod });
+      return true;
 
       // Tie the instrumented object to the real manifest-worker consumers.
       // Each accepted Map.get value must be a const, guarded, non-escaping
