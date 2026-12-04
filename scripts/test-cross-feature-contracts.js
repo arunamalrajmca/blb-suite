@@ -104,7 +104,7 @@ try {
   console.log('PASS: obsolete Study note capture handler and recorder are absent');
   has(popup, /const STUDY_BACKUP_KEYS = \['studySessions', 'studyTopics', 'studySelectedTopic', 'studyAutoStopMinutes'\]/, 'Study backup has an explicit allowlist of Study-only storage keys');
   has(popup, /type:\s*['"]blbSuiteRestoreStudyBackup['"]/, 'popup delegates Study backup restoration to the background');
-  has(background, /function restoreStudyBackupFromPopup\(\.\.\.args\) \{\s*return runStudyMutation/, 'Study backup restoration shares the Study mutation queue');
+  has(background, /function restoreStudyBackupFromPopup\(study\) \{\s*return runStudyMutation\(\(\) => restoreStudyBackupFromPopupUnlocked\(study\)\)/, 'Study backup restoration shares the Study mutation queue with an explicit data-only argument');
   has(background, /chrome\.storage\.local\.get\(\{studySessions:\[\], studyTopics:\[\], currentStudySessionId:null\}\)/, 'Study snapshots include the saved topic list before read-modify-write operations');
   has(background, /message\.type === ['"]blbSuiteRestoreStudyBackup['"]/, 'background retains the queued Study backup restore handler');
   has(background, /entries\[feature\]\?\.requestId !== message\.requestId/, 'late permission grants cannot commit superseded site choices');
