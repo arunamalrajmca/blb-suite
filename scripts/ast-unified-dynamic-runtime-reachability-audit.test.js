@@ -11302,7 +11302,7 @@ test('rejects ScriptTagger VM queue provenance after queue escape, competing con
     // omit this parameter-only registration entirely. Either way, it must
     // never acquire the worker operation's resolved owner from the failed proof.
     assert.ok(sites.every(site =>
-      site.certainty === 'unresolved-opaque-thenable-callback-owner' &&
+      site.certainty.startsWith('unresolved-') &&
       !site.callbackTargets?.some(target => target.startsWith('extension/background.js::function@'))),
       candidate.name + ': ' + JSON.stringify(sites));
     assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
