@@ -5361,9 +5361,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
           thenMethod.params.some(parameter => parameter?.type !== 'Identifier') ||
           catchMethod.params[0]?.type !== 'Identifier') return false;
 
-      // Diagnostic checkpoint after exact Map producer/object identity checks.
-      manifestWorkerTrackedLockMethods.set(testCallback, { thenMethod, catchMethod });
-      return true;
       const forwards = (method, methodName, parameterNames) => {
         let matchingCalls = 0, unsafeCalls = false;
         visit(method.body, candidate => {
