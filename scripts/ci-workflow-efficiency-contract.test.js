@@ -36,3 +36,13 @@ test('repository AST runner caches npm and avoids audit-only network work', () =
   assert.match(astJob, /always_run: 'true'/);
 });
 
+
+test('checkpoint contract validation caches npm and actionlint tool downloads', () => {
+  const workflow = read('.github/workflows/ci-checkpoint-contract-validation.yml');
+  assert.match(workflow, /cache: npm/);
+  assert.match(workflow, /cache-dependency-path: package\.json/);
+  assert.match(workflow, /actions\/cache@v5/);
+  assert.match(workflow, /actionlint-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-v1\.7\.7/);
+  assert.match(workflow, /if \[\[ ! -x .*actionlint/);
+  assert.match(workflow, /--prefer-offline --no-audit --no-fund/);
+});
