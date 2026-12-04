@@ -161,11 +161,11 @@ test.describe("The King's Bible MultiVerse collector behavior", () => {
   });
 
   test('Dictionary preserves a meaningful caption when the reference is parsed from visible text', () => {
-    const collect = collectorFor('dictionary', [
+    const collector = collectorFor('dictionary', [
       makeAnchor({ href: '/Dictionary/test', text: 'Genesis 1:1', className: 'bible' })
     ]);
 
-    const refs = collect();
+    const refs = collector.collect();
     expect(refs).toHaveLength(1);
     expect(refs[0]).toMatchObject({
       book: 'Genesis',
@@ -177,13 +177,13 @@ test.describe("The King's Bible MultiVerse collector behavior", () => {
   });
 
   test('Dictionary resolves an abbreviated data-bible verse range without treating the page as paginated Concordance', () => {
-    const collect = collectorFor('dictionary', [
+    const collector = collectorFor('dictionary', [
       makeAnchor({ href: '/Bible/7/6?verse=15', text: '6:15-17', dataBible: '65006015', className: 'bible' }),
       makeAnchor({ href: '/Bible/7/6?verse=15', text: '6:15-17', dataBible: '65006015', className: 'bible' }),
       makeAnchor({ href: '/Dictionary/other', text: 'not a reference', className: 'bible' })
     ]);
 
-    const refs = collect();
+    const refs = collector.collect();
     expect(refs).toHaveLength(1);
     expect(refs[0]).toMatchObject({
       book: 'Judges',
