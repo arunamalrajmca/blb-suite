@@ -1123,7 +1123,7 @@ test('does not misclassify proven clipboard and native DOM setter Function.call 
   assert.match(hyperlinker, /const originalWriteText = clipboard\?\.writeText;/);
   assert.match(hyperlinker, /clipboard && typeof originalWriteText === "function"/);
   assert.match(hyperlinker, /originalWriteText\.call\(clipboard, text\)/);
-  assert.match(handoff, /el instanceof HTMLTextAreaElement \? HTMLTextAreaElement\.prototype : HTMLInputElement\.prototype/);
+  assert.match(handoff, /el instanceof HTMLTextAreaElement\?HTMLTextAreaElement\.prototype:HTMLInputElement\.prototype/);
   assert.match(handoff, /Object\.getOwnPropertyDescriptor\(proto,"value"\)\?\.set/);
   assert.match(handoff, /setter\.call\(el,value\)/);
 
