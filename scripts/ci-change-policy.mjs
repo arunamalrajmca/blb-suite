@@ -26,6 +26,7 @@ export function isNonRuntimePath(path) {
     || path === "scripts/validate-build.js"
     || path === "scripts/run-validation-tests.js"
     || path === "scripts/test-suite-inventory.mjs"
+    || path === "scripts/ci-workflow-efficiency-contracts.sh"
     || path === "scripts/test-file-inventory-helpers.mjs"
     || path === "scripts/test-file-inventory-helpers.test.mjs"
     || path === "scripts/validation-test-manifest.json"
