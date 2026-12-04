@@ -10460,42 +10460,19 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
 });
 
 
-test('connects tracked injection-lock test identity to the production tabs.onUpdated listener', () => {
+test('connects tracked injection-lock test identity to the actual production tabs.onUpdated listener', () => {
   const manifest = JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } });
-  const productionListener = [
-    'chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {',
-    '  if (changeInfo.status === "complete") {',
-    '    chrome.storage.local.get({}).then(async data => {',
-    '      const earlierActivation = contentScriptInjectionLocks.get(tabId);',
-    '      if (earlierActivation) {',
-    '        earlierActivation.catch(() => {}).then(async () => {});',
-    '        return earlierActivation;',
-    '      }',
-    '    }).catch(() => {});',
-    '  }',
-    '});'
-  ].join('\\n');
-  const workerFor = listener => [
-    'const contentScriptInjectionLocks = new Map();',
-    'async function startActivation(tabId) {',
-    '  const operation = (async () => true)();',
-    '  contentScriptInjectionLocks.set(tabId, operation);',
-    '  try { return await operation; }',
-    '  finally { if (contentScriptInjectionLocks.get(tabId) === operation) contentScriptInjectionLocks.delete(tabId); }',
-    '}',
-    listener
-  ].join('\\n');
-  const fixture = [
-    "const { test: base } = require('@playwright/test');",
-    'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
-    'module.exports = { test };'
-  ].join('\\n');
-  const runCase = (body, listener = productionListener) => run({
+  const productionWorker = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+  const runCase = (body, workerSource = productionWorker) => run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' }, devDependencies: { '@playwright/test': '1.52.0' } }),
     'scripts/main.js': "require('../tests/browser/injection-lock-map-provenance.spec.js');",
     'extension/manifest.json': manifest,
-    'extension/background.js': workerFor(listener),
-    'tests/browser/fixtures.js': fixture,
+    'extension/background.js': workerSource,
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+      'module.exports = { test };'
+    ].join('\\n'),
     'tests/browser/injection-lock-map-provenance.spec.js': [
       "const { test } = require('./fixtures');",
       'function onFailure() {}',
@@ -10524,19 +10501,25 @@ test('connects tracked injection-lock test identity to the production tabs.onUpd
   assert.ok(positiveGateSites.every(item => item.certainty.startsWith('resolved-')),
     JSON.stringify(positiveGateSites));
 
-  const wrongListener = productionListener.replace('chrome.tabs.onUpdated.addListener', 'chrome.tabs.onActivated.addListener');
-  const nonAsyncReturn = productionListener.replace('.then(async data => {', '.then(data => {');
-  const competingConsumer = productionListener.replace(
-    '      const earlierActivation = contentScriptInjectionLocks.get(tabId);',
-    '      const competingActivation = contentScriptInjectionLocks.get(tabId);\\n      const earlierActivation = contentScriptInjectionLocks.get(tabId);'
+  const listenerStart = 'chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {';
+  const storageThen = 'chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(async data => {';
+  assert.ok(productionWorker.includes(listenerStart), 'the real production tabs.onUpdated listener must be present');
+  assert.ok(productionWorker.includes(storageThen), 'the real async storage callback must be present');
+  const wrongListener = productionWorker.replace(listenerStart,
+    'chrome.tabs.onActivated.addListener((tabId, changeInfo, tab) => {');
+  const nonAsyncReturn = productionWorker.replace(storageThen,
+    'chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(data => {');
+  const competingConsumer = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const competingActivation = contentScriptInjectionLocks.get(tabId);\\n        const earlierActivation = contentScriptInjectionLocks.get(tabId);'
   );
   const negatives = [
     ['different listener', wrongListener],
     ['non-async return', nonAsyncReturn],
     ['competing consumer', competingConsumer]
   ];
-  for (const [name, listener] of negatives) {
-    const result = runCase(insertion, listener);
+  for (const [name, workerSource] of negatives) {
+    const result = runCase(insertion, workerSource);
     const gateSites = result.dynamicSites.filter(item =>
       item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
       item.kind === 'external-callback-registration' &&
@@ -10547,10 +10530,7 @@ test('connects tracked injection-lock test identity to the production tabs.onUpd
     assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
   }
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
-});
-
-
-test('keeps custom injection-lock Map ownership opaque after replacement, escape, or competing consumers', () => {
+});test('keeps custom injection-lock Map ownership opaque after replacement, escape, or competing consumers', () => {
   const makeFiles = (body, consumers = []) => ({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
