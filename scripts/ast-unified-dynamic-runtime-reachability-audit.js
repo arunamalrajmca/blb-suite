@@ -5290,10 +5290,90 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return null;
     };
     const manifestWorkerTrackedLockMethods = new WeakMap();
+    const manifestWorkerHasGuardedAsyncListenerConsumer = mapName => {
+      if (!manifestWorkerFile || !asts.has(manifestWorkerFile)) return false;
+      const workerAst = asts.get(manifestWorkerFile);
+      const workerBindings = bindingByFile.get(manifestWorkerFile);
+      const memberPath = node => {
+        const parts = [];
+        let current = node;
+        while (current?.type === 'MemberExpression' && !current.computed) {
+          parts.unshift(current.property?.name);
+          current = current.object;
+        }
+        if (current?.type === 'Identifier') parts.unshift(current.name);
+        return parts.join('.');
+      };
+      const listenerCallbacks = [];
+      visit(workerAst, node => {
+        if (node.type === 'CallExpression' &&
+            memberPath(node.callee) === 'chrome.tabs.onUpdated.addListener' &&
+            node.arguments.length === 1 &&
+            ['ArrowFunctionExpression', 'FunctionExpression'].includes(node.arguments[0]?.type)) {
+          listenerCallbacks.push(node.arguments[0]);
+        }
+      });
+      if (listenerCallbacks.length !== 1) return false;
+      const listener = listenerCallbacks[0];
+      const asyncConsumers = [];
+      visit(listener.body, node => {
+        if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
+            node.callee.computed || node.callee.property?.name !== 'then') return;
+        const callback = node.arguments[0];
+        if (['ArrowFunctionExpression', 'FunctionExpression'].includes(callback?.type) &&
+            callback.async === true) asyncConsumers.push(callback);
+      });
+      if (asyncConsumers.length !== 1) return false;
+      const consumer = asyncConsumers[0];
+      const mapReads = [];
+      visit(consumer.body, node => {
+        if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+            !node.callee.computed && node.callee.property?.name === 'get' &&
+            node.callee.object?.type === 'Identifier' &&
+            node.callee.object.name === mapName && !workerBindings?.get(node.callee.object)) {
+          mapReads.push(node);
+        }
+      });
+      if (mapReads.length !== 1) return false;
+      const read = mapReads[0];
+      const parents = parentByFile.get(manifestWorkerFile);
+      const declaration = parents?.get(read)?.type === 'VariableDeclarator' ? parents.get(read) : null;
+      if (!declaration || declaration.init !== read || declaration.id?.type !== 'Identifier' ||
+          parents?.get(declaration)?.kind !== 'const') return false;
+      const valueName = declaration.id.name;
+      const valueKey = workerBindings?.get(declaration.id);
+      if (!valueKey) return false;
+      let guarded = false, forwarded = false, returned = false;
+      visit(consumer.body, node => {
+        if (node.type === 'IfStatement' && node.test?.type === 'Identifier' &&
+            workerBindings?.get(node.test) === valueKey) {
+          let catchForward = false, thenForward = false;
+          visit(node.consequent, nested => {
+            if (nested.type === 'CallExpression' && nested.callee?.type === 'MemberExpression' &&
+                !nested.callee.computed && nested.callee.property?.name === 'catch' &&
+                nested.callee.object?.type === 'Identifier' &&
+                workerBindings?.get(nested.callee.object) === valueKey) catchForward = true;
+            if (nested.type === 'CallExpression' && nested.callee?.type === 'MemberExpression' &&
+                !nested.callee.computed && nested.callee.property?.name === 'then' &&
+                nested.callee.object?.type === 'CallExpression' &&
+                nested.callee.object.callee?.type === 'MemberExpression' &&
+                nested.callee.object.callee.property?.name === 'catch' &&
+                nested.callee.object.callee.object?.type === 'Identifier' &&
+                workerBindings?.get(nested.callee.object.callee.object) === valueKey) thenForward = true;
+            if (nested.type === 'ReturnStatement' && nested.argument?.type === 'Identifier' &&
+                workerBindings?.get(nested.argument) === valueKey) returned = true;
+          });
+          guarded = true;
+          forwarded = catchForward && thenForward;
+        }
+      });
+      return guarded && forwarded && returned;
+    };
     const manifestWorkerPromiseMapSafeForTestUse = (mapName, useNode) => {
       const workerBoundary = serializedWorkerCallbackBoundary(useNode);
       if (!manifestWorkerNativePromiseMapNames.has(mapName) || !workerBoundary) return false;
       if (mapName !== 'contentScriptInjectionLocks') return true;
+      if (!manifestWorkerHasGuardedAsyncListenerConsumer(mapName)) return false;
       const testCallback = playwrightTestCallbackForNode(useNode);
       if (!testCallback) return false;
 
@@ -6274,7 +6354,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const boundary = serializedWorkerCallbackBoundary(useNode);
       const testCallback = playwrightTestCallbackForNode(useNode);
       if (!testCallback) return false;
-      let declaration = null, unsafe = false, guardUses = 0, consumerUses = 0, asyncReturnUses = 0;
+      let declaration = null, unsafe = false, guardUses = 0, consumerUses = 0;
       visit(ast, candidate => {
         if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
             bindings.get(candidate.id) === valueKey) {
@@ -6297,19 +6377,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
             consumerUses++;
             return;
           }
-          // Async return assimilates a thenable through native resolve/reject
-          // callbacks. Admit one direct return from an async function only.
-          if (parent?.type === 'ReturnStatement' && parent.argument === candidate) {
-            let enclosingFunction = parent;
-            while (enclosingFunction && !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(enclosingFunction.type)) {
-              enclosingFunction = promiseMapParents?.get(enclosingFunction);
-            }
-            if (enclosingFunction?.async === true &&
-                parent.start >= boundary.start && parent.end <= boundary.end) {
-              asyncReturnUses++;
-              return;
-            }
-          }
           unsafe = true;
         }
       });
@@ -6319,14 +6386,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         ? getCall.callee.object : null;
       const mapName = mapObject?.type === 'Identifier' ? mapObject.name : null;
       const safe = !unsafe && declaration && guardUses === 1 && consumerUses === 1 &&
-        asyncReturnUses <= 1 &&
         declaration.start >= boundary.start && declaration.end <= boundary.end &&
         getCall?.callee?.type === 'MemberExpression' && !getCall.callee.computed &&
         getCall.callee.property?.name === 'get' && mapObject?.type === 'Identifier' &&
         !bindings.get(mapObject) && getCall.arguments.length === 1 &&
         !getCall.arguments.some(argument => argument?.type === 'SpreadElement') &&
         manifestWorkerPromiseMapSafeForTestUse(mapName, useNode);
-      if (safe && asyncReturnUses === 1) {
+      if (safe && manifestWorkerHasGuardedAsyncListenerConsumer(mapName)) {
         const methods = manifestWorkerTrackedLockMethods.get(testCallback);
         for (const parameter of methods?.thenMethod?.params || []) {
           if (parameter?.type === 'Identifier') {
