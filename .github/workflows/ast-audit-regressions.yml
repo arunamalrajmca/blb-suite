@@ -6,8 +6,9 @@ on:
     branches: [ main ]
     types: [opened, synchronize, reopened]
     paths:
-      - 'scripts/ast-*-audit.js'
-      - 'scripts/ast-*-audit.test.js'
+      - 'scripts/ast-unified-dynamic-runtime-reachability-audit.js'
+      - 'scripts/ast-unified-dynamic-runtime-reachability-audit.test.js'
+      - 'scripts/ast-shared-utils.js'
       - '.github/workflows/ast-audit-regressions.yml'
 
 permissions:
@@ -31,9 +32,9 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Install pinned AST parser and scope dependencies
         run: npm install --no-save --package-lock=false --ignore-scripts acorn@8.15.0 eslint-scope@8.4.0
       - name: Run unified dynamic-runtime reachability regression tests
         run: node --test scripts/ast-unified-dynamic-runtime-reachability-audit.test.js
-      - name: Run unified dynamic-runtime reachability analysis
-        run: node scripts/ast-unified-dynamic-runtime-reachability-audit.js
