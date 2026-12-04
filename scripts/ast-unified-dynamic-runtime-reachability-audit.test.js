@@ -10511,8 +10511,13 @@ test('connects tracked injection-lock test identity to the actual production tab
   const wrongListener = productionWorker.slice(0, listenerOffset) +
     productionWorker.slice(listenerOffset).replace(listenerStart,
       'chrome.tabs.onActivated.addListener((tabId, changeInfo, tab) => {');
-  const nonAsyncReturn = productionWorker.replace(storageThen,
-    'chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(data => {');
+  const nonAsyncReturn = productionWorker
+    .replace(storageThen,
+      'chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(data => {')
+    .replace('if (!(await shouldInjectContentScriptForTab(activationTab, data))) return null;',
+      'if (!shouldInjectContentScriptForTab(activationTab, data)) return null;')
+    .replace('if (!files.length || !(await hasHostAccessForTab(activationTab))) return null;',
+      'if (!files.length || !hasHostAccessForTab(activationTab)) return null;');
   const competingConsumer = productionWorker.replace(
     '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
     '        const competingActivation = contentScriptInjectionLocks.get(tabId);\n        const earlierActivation = contentScriptInjectionLocks.get(tabId);'
