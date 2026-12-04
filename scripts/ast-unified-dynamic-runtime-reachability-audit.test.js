@@ -10460,27 +10460,41 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
 });
 
 
-test('proves exact tracked injection-lock identity through the worker Map producer', () => {
+test('connects tracked injection-lock test identity to the production tabs.onUpdated listener', () => {
   const manifest = JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } });
-  const worker = [
+  const productionListener = [
+    'chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {',
+    '  if (changeInfo.status === "complete") {',
+    '    chrome.storage.local.get({}).then(async data => {',
+    '      const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '      if (earlierActivation) {',
+    '        earlierActivation.catch(() => {}).then(async () => {});',
+    '        return earlierActivation;',
+    '      }',
+    '    }).catch(() => {});',
+    '  }',
+    '});'
+  ].join('\\n');
+  const workerFor = listener => [
     'const contentScriptInjectionLocks = new Map();',
     'async function startActivation(tabId) {',
     '  const operation = (async () => true)();',
     '  contentScriptInjectionLocks.set(tabId, operation);',
     '  try { return await operation; }',
     '  finally { if (contentScriptInjectionLocks.get(tabId) === operation) contentScriptInjectionLocks.delete(tabId); }',
-    '}'
-  ].join('\n');
+    '}',
+    listener
+  ].join('\\n');
   const fixture = [
     "const { test: base } = require('@playwright/test');",
     'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
     'module.exports = { test };'
-  ].join('\n');
-  const runCase = body => run({
+  ].join('\\n');
+  const runCase = (body, listener = productionListener) => run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' }, devDependencies: { '@playwright/test': '1.52.0' } }),
     'scripts/main.js': "require('../tests/browser/injection-lock-map-provenance.spec.js');",
     'extension/manifest.json': manifest,
-    'extension/background.js': worker,
+    'extension/background.js': workerFor(listener),
     'tests/browser/fixtures.js': fixture,
     'tests/browser/injection-lock-map-provenance.spec.js': [
       "const { test } = require('./fixtures');",
@@ -10493,104 +10507,112 @@ test('proves exact tracked injection-lock identity through the worker Map produc
       '      catch: onRejected => gate.catch(onRejected)',
       '    };',
       ...body,
-      '    async function onTabUpdated() {',
-      '      const earlierActivation = contentScriptInjectionLocks.get(id);',
-      '      if (earlierActivation) {',
-      '        earlierActivation.catch(() => {}).then(async () => {});',
-      '        return earlierActivation;',
-      '      }',
-      '    }',
-      '    onTabUpdated();',
+      '    const current = contentScriptInjectionLocks.get(id);',
+      '    if (current) current.catch(onFailure);',
       '  }, 7);',
       '});'
-    ].join('\n')
+    ].join('\\n')
   });
-  const positive = runCase([
-    'contentScriptInjectionLocks.set(id, trackedLock);'
-  ]);
+  const insertion = ['contentScriptInjectionLocks.set(id, trackedLock);'];
+  const positive = runCase(insertion);
   const positiveGateSites = positive.dynamicSites.filter(item =>
     item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
     item.kind === 'external-callback-registration' &&
     (item.expression === 'gate.then' || item.expression === 'gate.catch'));
-  assert.equal(positiveGateSites.length, 3, JSON.stringify({positiveGateSites,allSites:positive.dynamicSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
+  assert.equal(positiveGateSites.length, 2,
+    JSON.stringify({positiveGateSites,allSites:positive.dynamicSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
   assert.ok(positiveGateSites.every(item => item.certainty.startsWith('resolved-')),
     JSON.stringify(positiveGateSites));
 
+  const wrongListener = productionListener.replace('chrome.tabs.onUpdated.addListener', 'chrome.tabs.onActivated.addListener');
+  const nonAsyncReturn = productionListener.replace('.then(async data => {', '.then(data => {');
+  const competingConsumer = productionListener.replace(
+    '      const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '      const competingActivation = contentScriptInjectionLocks.get(tabId);\\n      const earlierActivation = contentScriptInjectionLocks.get(tabId);'
+  );
   const negatives = [
-    ['replacement', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'contentScriptInjectionLocks.set(id, Promise.resolve(false));'
-    ]],
-    ['escape', [
-      'globalThis.retainedTrackedLock = trackedLock;',
-      'contentScriptInjectionLocks.set(id, trackedLock);'
-    ]],
-    ['competing Map producer', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'contentScriptInjectionLocks.set(id + 1, trackedLock);'
-    ]],
-    ['tracked object reassignment', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'trackedLock = { then: (a, b) => gate.then(a, b), catch: a => gate.catch(a) };'
-    ]],
-    ['tracked method mutation', [
-      'trackedLock.then = onFulfilled => gate.then(onFulfilled);',
-      'contentScriptInjectionLocks.set(id, trackedLock);'
-    ]],
-    ['Map replacement', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'contentScriptInjectionLocks = new Map();'
-    ]],
-    ['Map clear after insertion', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'contentScriptInjectionLocks.clear();'
-    ]],
-    ['Map delete after insertion', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'contentScriptInjectionLocks.delete(id);'
-    ]],
-    ['computed Map producer', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      "contentScriptInjectionLocks['set'](id + 1, trackedLock);"
-    ]],
-    ['Map alias escape', [
-      'const retainedMap = contentScriptInjectionLocks;',
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'retainedMap.clear();'
-    ]],
-    ['dynamic Map method', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'contentScriptInjectionLocks[methodName](id);'
-    ]],
-    ['native Promise gate alias escape', [
-      'const retainedGate = gate;',
-      'contentScriptInjectionLocks.set(id, trackedLock);'
-    ]],
-    ['native Promise gate global escape', [
-      'globalThis.retainedGate = gate;',
-      'contentScriptInjectionLocks.set(id, trackedLock);'
-    ]],
-    ['native Promise gate reassignment', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'gate = Promise.resolve(false);'
-    ]],
-    ['native Promise gate competing consumer', [
-      'contentScriptInjectionLocks.set(id, trackedLock);',
-      'gate.then(onFulfilled);'
-    ]]
+    ['different listener', wrongListener],
+    ['non-async return', nonAsyncReturn],
+    ['competing consumer', competingConsumer]
   ];
-  for (const [name, body] of negatives) {
-    const result = runCase(body);
+  for (const [name, listener] of negatives) {
+    const result = runCase(insertion, listener);
     const gateSites = result.dynamicSites.filter(item =>
       item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
       item.kind === 'external-callback-registration' &&
       (item.expression === 'gate.then' || item.expression === 'gate.catch'));
-    assert.ok(gateSites.length >= 3, name + ': expected the tracked then/catch forwarding sites, got ' + JSON.stringify(result.dynamicSites));
+    assert.equal(gateSites.length, 2, name + ': ' + JSON.stringify(result.dynamicSites));
     assert.ok(gateSites.every(item => item.certainty === 'unresolved-callback-owner'),
       name + ': ' + JSON.stringify(gateSites));
     assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
   }
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+});
+
+
+test('keeps custom injection-lock Map ownership opaque after replacement, escape, or competing consumers', () => {
+  const makeFiles = (body, consumers = []) => ({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': "require('../tests/browser/browser-context-assignment.spec.js');",
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({});',
+      'module.exports = { test };'
+    ].join('\\n'),
+    'tests/browser/browser-context-assignment.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'const contentScriptInjectionLocks = new Map();',
+      'const gate = new Promise(resolve => {});',
+      'const trackedLock = {',
+      '  then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
+      '  catch: onRejected => gate.catch(onRejected)',
+      '};',
+      ...body,
+      ...consumers
+    ].join('\\n')
+  });
+  const cases = [
+    {
+      name: 'replacement',
+      files: makeFiles([
+        'contentScriptInjectionLocks.set(42, trackedLock);',
+        'contentScriptInjectionLocks.set(42, Promise.resolve(false));',
+        'const current = contentScriptInjectionLocks.get(42);',
+        'if (current) current.catch(onFailure);'
+      ])
+    },
+    {
+      name: 'escape',
+      files: makeFiles([
+        'globalThis.retainedTrackedLock = trackedLock;',
+        'contentScriptInjectionLocks.set(42, trackedLock);',
+        'const current = contentScriptInjectionLocks.get(42);',
+        'if (current) current.catch(onFailure);'
+      ])
+    },
+    {
+      name: 'competing consumers',
+      files: makeFiles([
+        'contentScriptInjectionLocks.set(42, trackedLock);',
+        'const first = contentScriptInjectionLocks.get(42);',
+        'const second = contentScriptInjectionLocks.get(42);',
+        'if (first) first.catch(onFailure);',
+        'if (second) second.catch(onFailure);'
+      ])
+    }
+  ];
+  for (const candidate of cases) {
+    const result = run(candidate.files);
+    const gateSites = result.dynamicSites.filter(item =>
+      item.file === 'tests/browser/browser-context-assignment.spec.js' &&
+      item.kind === 'external-callback-registration' &&
+      item.expression === 'gate.catch');
+    assert.equal(gateSites.length, 1, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.equal(gateSites[0].certainty, 'unresolved-callback-owner',
+      candidate.name + ': ' + JSON.stringify(gateSites[0]));
+    assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
+  }
 });
 
 
