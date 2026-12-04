@@ -5475,15 +5475,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
             insertionEvaluate.arguments[1]?.type !== 'Identifier') return false;
         const testTabIdKey = bindings.get(insertionEvaluate.arguments[1]);
         if (!testTabIdKey) return false;
-        let activationStarted = false;
+        let activationStart = null;
         visit(insertionCallback.body, candidate => {
           if (candidate.type === 'CallExpression' && candidate.callee?.type === 'Identifier' &&
               candidate.callee.name === 'ensureContentScriptInTab' &&
               candidate.arguments[0]?.type === 'Identifier' &&
               bindings.get(candidate.arguments[0]) === bindings.get(insertionCallback.params[0]) &&
-              candidate.start > write.end) activationStarted = true;
+              candidate.start > write.end) activationStart = activationStart === null
+                ? candidate.start : Math.min(activationStart, candidate.start);
         });
-        if (!activationStarted) return false;
+        if (activationStart === null) return false;
         for (const deletion of mapDeletes) {
           const deletionCallback = serializedWorkerCallbackBoundary(deletion);
           const deletionEvaluate = deletionCallback && parents?.get(deletionCallback);
@@ -5494,7 +5495,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
               bindings.get(deletion.arguments[0]) !== bindings.get(deletionCallback.params[0]) ||
               deletionEvaluate.arguments[1]?.type !== 'Identifier' ||
               bindings.get(deletionEvaluate.arguments[1]) !== testTabIdKey ||
-              deletion.start <= write.end) return false;
+              deletion.start <= activationStart) return false;
         }
       }
 
