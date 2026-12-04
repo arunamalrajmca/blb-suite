@@ -597,6 +597,28 @@ function nativePromiseIntrinsicsAreUnmodified(ast) {
           changed = true;
         }
       }
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern') {
+        const source = staticPath(node.init);
+        if (source) {
+          for (const entry of destructuredAliasEntries(node.id)) {
+            const name = entry.identifier.name;
+            const sourcePath = [source, ...entry.propertyPath].join('.');
+            if (promiseAliases.has(sourcePath) ||
+                [...globalAliases].some(root => sourcePath === root + '.Promise')) {
+              if (!promiseAliases.has(name)) { promiseAliases.add(name); changed = true; }
+            }
+            if (prototypeAliases.has(sourcePath) ||
+                promiseAliases.has(sourcePath.replace(/\.prototype$/, '')) &&
+                  sourcePath.endsWith('.prototype')) {
+              if (!prototypeAliases.has(name)) { prototypeAliases.add(name); changed = true; }
+            }
+            if (globalAliases.has(sourcePath) && !globalAliases.has(name)) {
+              globalAliases.add(name);
+              changed = true;
+            }
+          }
+        }
+      }
     }
   }
 
