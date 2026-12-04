@@ -12,7 +12,7 @@ test("audit implementation and fixture changes run their owned audit, not every 
     ["scripts/ast-owner-aware-node-reachability-audit.js", ["owner", "cross_module", "unified"]],
     ["scripts/ast-cross-module-dynamic-reachability-audit.test.js", ["cross_module"]],
     ["scripts/ast-runtime-flow-reachability-audit.js", ["runtime", "unified"]],
-    ["scripts/ast-unified-dynamic-runtime-reachability-audit.test.js", ["unified", "cross_module"]],
+    ["scripts/ast-unified-dynamic-runtime-reachability-audit.test.js", ["cross_module", "unified"]],
     ["scripts/ast-computed-property-reachability-audit.js", ["computed"]],
     ["scripts/ast-runtime-metaprogramming-uncertainty-audit.js", ["metaprogramming"]]
   ];
