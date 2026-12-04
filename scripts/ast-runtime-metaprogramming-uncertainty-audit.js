@@ -1610,8 +1610,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
             node.callee.object.name === 'Reflect' && unresolved.has(node.callee.object.start + ':' + node.callee.object.end)) {
           add(file, node, 'reflective-operation', 'Reflect.' + (node.callee.property.name || 'computed') + ' may bypass ordinary property-use analysis');
         }
+        // Object.create(null) creates a dictionary with no inherited prototype;
+        // unlike Object.create(proto), it cannot redirect lookup through a
+        // caller-supplied prototype chain.
+        const knownNullPrototypeDictionaryCreation = name === 'Object.create' &&
+          node.arguments[0]?.type === 'Literal' && node.arguments[0].value === null;
         if (name && /^(Object|Reflect)\.(?:defineProperty|defineProperties|setPrototypeOf|assign|create|freeze|seal|preventExtensions)$/.test(name) &&
-            unresolved.has(rootIdentifier(node.callee)?.start + ':' + rootIdentifier(node.callee)?.end)) {
+            unresolved.has(rootIdentifier(node.callee)?.start + ':' + rootIdentifier(node.callee)?.end) &&
+            !knownNullPrototypeDictionaryCreation) {
           add(file, node, 'descriptor-or-prototype-mutation', name + ' can alter visible properties or inheritance');
         }
         const method = node.callee.type === 'MemberExpression'
@@ -1734,7 +1740,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
           node.callee.object.type === 'Identifier' && node.callee.object.name === 'Object' && unresolved.has(node.callee.object.start + ':' + node.callee.object.end) &&
-          ['setPrototypeOf', 'defineProperty', 'defineProperties', 'assign', 'create'].includes(node.callee.property.name)) {
+          ['setPrototypeOf', 'defineProperty', 'defineProperties', 'assign', 'create'].includes(node.callee.property.name) &&
+          !(node.callee.property.name === 'create' && node.arguments[0]?.type === 'Literal' && node.arguments[0].value === null)) {
         add(file, node, 'prototype-or-descriptor-api', 'Object.' + node.callee.property.name + ' may change property visibility or inheritance');
       }
       if (node.type === 'ReturnStatement' && node.argument &&
