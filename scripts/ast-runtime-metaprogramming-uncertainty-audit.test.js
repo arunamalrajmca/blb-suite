@@ -282,6 +282,18 @@ test('does not confuse nested Promise shadowing with the queue initializer bindi
   ).length, 0, JSON.stringify(result.observations));
 });
 
+test('keeps packaged JSON fallback tuple forwarding explicit and data-only', () => {
+  const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+  assert.match(background, /fetchPackagedJsonAssignment\(fallback\[0\], fallback\[1\], fallback\[2\], fallback\[3\]\)/);
+  assert.doesNotMatch(background, /fetchPackagedJsonAssignment\(\.\.\.fallback\)/);
+  const result = run(background);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' &&
+    item.detail.includes('fetchPackagedJsonAssignment argument[0]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
 test('proves the production Study and master-toggle Promise queue callback owners', () => {
   const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
   const result = run(background);
