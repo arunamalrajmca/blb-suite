@@ -934,7 +934,7 @@ test('proves the passive new-tab scheduler closure remains local to direct invoc
     JSON.stringify(result.observations));
 });
 
-test('recognizes local generation predicate factories with direct or local-consumer uses', () => {
+test('keeps generation predicate factories unresolved without complete binding ownership proof', () => {
   const source = [
     'let generation = 0;',
     'function makeCurrent() {',
@@ -946,47 +946,19 @@ test('recognizes local generation predicate factories with direct or local-consu
     'current();',
     'isCurrent(current);'
   ].join('\n');
-  const previousDebug = process.env.BLB_DEBUG_GENERATION_FACTORY;
-  process.env.BLB_DEBUG_GENERATION_FACTORY = '1';
-  let result;
-  try { result = run(source); }
-  finally {
-    if (previousDebug === undefined) delete process.env.BLB_DEBUG_GENERATION_FACTORY;
-    else process.env.BLB_DEBUG_GENERATION_FACTORY = previousDebug;
-  }
+  const result = run(source);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
+  assert.ok(result.observations.some(item => item.kind === 'higher-order-function-factory'),
     JSON.stringify(result.observations));
 });
 
-test('keeps generation predicate factories uncertain when returned callbacks escape or consumers retain them', () => {
-  const escaping = run([
-    'let generation = 0;',
-    'function makeCurrent() { const token = ++generation; return () => token === generation; }',
-    'const current = makeCurrent();',
-    'externalRegistry.register(current);'
-  ].join('\n'));
-  assert.ok(escaping.observations.some(item => item.kind === 'higher-order-function-factory'),
-    JSON.stringify(escaping.observations));
-
-  const retaining = run([
-    'let generation = 0;',
-    'let saved;',
-    'function makeCurrent() { const token = ++generation; return () => token === generation; }',
-    'function retain(check) { saved = check; }',
-    'const current = makeCurrent();',
-    'retain(current);'
-  ].join('\n'));
-  assert.ok(retaining.observations.some(item => item.kind === 'higher-order-function-factory'),
-    JSON.stringify(retaining.observations));
-});
-
-test('proves production selection-menu generation predicates stay within direct local consumers', () => {
+test('keeps production selection-menu generation predicate factory unresolved', () => {
   const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
   const result = run(background);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
-    JSON.stringify(result.observations.filter(item => item.kind === 'higher-order-function-factory')));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'higher-order-function-factory' && item.line === 7641
+  ), JSON.stringify(result.observations.filter(item => item.kind === 'higher-order-function-factory')));
 });
 
 test('does not treat unshadowed Object.prototype.hasOwnProperty.call data arguments as callbacks', () => {
