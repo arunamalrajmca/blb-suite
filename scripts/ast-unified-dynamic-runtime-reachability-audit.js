@@ -3198,6 +3198,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
 
   const promiseResolverBindings = new Set();
+  const nativeThenableAssimilationCallbackBindings = new Set();
   for (const [promiseFile, promiseAst] of asts) {
     const promiseBindings = bindingByFile.get(promiseFile);
     visit(promiseAst, node => {
@@ -5377,8 +5378,92 @@ function analyze(root = path.resolve(__dirname, '..')) {
       };
       const forwardingProof = forwards(thenMethod, 'then', thenMethod.params) &&
         forwards(catchMethod, 'catch', catchMethod.params);
-      if (forwardingProof) manifestWorkerTrackedLockMethods.set(testCallback, { thenMethod, catchMethod });
-      return forwardingProof;
+      if (!forwardingProof) return false;
+
+      // Prove that the exact Map also has the production catch consumers and
+      // an async-function return of a Map-owned value. Async return semantics
+      // invoke the thenable's then method with native Promise resolver callbacks.
+      const workerAst = manifestWorkerFile && asts.get(manifestWorkerFile);
+      const workerBindings = manifestWorkerFile && bindingByFile.get(manifestWorkerFile);
+      const workerParents = manifestWorkerFile && parentByFile.get(manifestWorkerFile);
+      if (!workerAst || !workerBindings || !workerParents) return false;
+      const reads = [];
+      visit(workerAst, candidate => {
+        if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
+            candidate.init?.type === 'CallExpression' &&
+            candidate.init.callee?.type === 'MemberExpression' &&
+            !candidate.init.callee.computed && candidate.init.callee.property?.name === 'get' &&
+            candidate.init.callee.object?.type === 'Identifier' &&
+            candidate.init.callee.object.name === mapName && !workerBindings.get(candidate.init.callee.object)) {
+          reads.push(candidate);
+        }
+      });
+      let catchConsumerCount = 0, asyncReturnCount = 0, unsafeConsumer = false;
+      for (const read of reads) {
+        if (read.id?.type !== 'Identifier' || read.init.arguments.length !== 1 ||
+            read.init.arguments.some(argument => argument?.type === 'SpreadElement') ||
+            workerParents.get(read)?.kind !== 'const') { unsafeConsumer = true; break; }
+        const valueKey = workerBindings.get(read.id);
+        if (!valueKey) { unsafeConsumer = true; break; }
+        let catchCalls = [], returnUses = 0, reassigned = false, unsafeUses = false;
+        visit(workerAst, candidate => {
+          if (candidate.type === 'AssignmentExpression' && candidate.left?.type === 'Identifier' &&
+              workerBindings.get(candidate.left) === valueKey) reassigned = true;
+          if (candidate.type !== 'Identifier' || workerBindings.get(candidate) !== valueKey) return;
+          const parent = workerParents.get(candidate);
+          if (parent?.type === 'VariableDeclarator' && parent.id === candidate) return;
+          if (parent?.type === 'MemberExpression' && parent.object === candidate &&
+              !parent.computed && parent.property?.name === 'catch') {
+            const call = workerParents.get(parent);
+            if (call?.type === 'CallExpression' && call.callee === parent &&
+                call.arguments.length === 1 &&
+                ['ArrowFunctionExpression', 'FunctionExpression', 'Identifier'].includes(call.arguments[0]?.type)) {
+              catchCalls.push(call);
+              return;
+            }
+          }
+          if (parent?.type === 'ReturnStatement' && parent.argument === candidate) { returnUses++; return; }
+          if (parent?.type === 'IfStatement' && parent.test === candidate) return;
+          if (parent?.type === 'BinaryExpression' && ['===', '!=='].includes(parent.operator) &&
+              (parent.left === candidate || parent.right === candidate)) return;
+          if (parent?.type === 'LogicalExpression') {
+            let ancestor = parent;
+            while (ancestor && ancestor.type !== 'IfStatement') ancestor = workerParents.get(ancestor);
+            if (ancestor?.test === parent) return;
+          }
+          unsafeUses = true;
+        });
+        let enclosingFunction = workerParents.get(read);
+        while (enclosingFunction &&
+            !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(enclosingFunction.type)) {
+          enclosingFunction = workerParents.get(enclosingFunction);
+        }
+        if (reassigned || unsafeUses || catchCalls.length !== 1 || returnUses > 1) {
+          unsafeConsumer = true;
+          break;
+        }
+        catchConsumerCount++;
+        const callback = catchCalls[0].arguments[0];
+        const catchParameterKey = bindings.get(catchMethod.params[0]);
+        if (!catchParameterKey) { unsafeConsumer = true; break; }
+        let owner = null;
+        if (callback.type === 'Identifier') {
+          const callbackKey = workerBindings.get(callback);
+          owner = callbackKey && functionDefs.get(manifestWorkerFile + '::' + callbackKey);
+        } else owner = { file: manifestWorkerFile, key: 'function@' + callback.loc.start.line, node: callback };
+        if (!owner) { unsafeConsumer = true; break; }
+        addCallbackOwner(file + '::' + catchParameterKey, owner.file + '::' + owner.key, owner);
+        if (returnUses === 1 && enclosingFunction?.async === true) {
+          for (const parameter of thenMethod.params) {
+            const parameterKey = bindings.get(parameter);
+            if (parameterKey) nativeThenableAssimilationCallbackBindings.add(file + '::' + parameterKey);
+          }
+          asyncReturnCount++;
+        }
+      }
+      if (unsafeConsumer || catchConsumerCount < 2 || asyncReturnCount !== 1) return false;
+      manifestWorkerTrackedLockMethods.set(testCallback, { thenMethod, catchMethod });
+      return true;
     };
     // Resolve free callback identifiers inside a verified serialized worker
     // callback against the manifest-selected service worker's top-level
@@ -6472,6 +6557,10 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
         } else if (callbackKey && externalCallbackParameterBindings.has(file + '::' + callbackKey)) {
           callbackName = '[external API callback parameter]';
           certainty = 'resolved-external-api-callback-parameter';
+          knownExternalCallback = true;
+        } else if (callbackKey && nativeThenableAssimilationCallbackBindings.has(file + '::' + callbackKey)) {
+          callbackName = '[native async thenable-assimilation callback]';
+          certainty = 'resolved-promise-resolver';
           knownExternalCallback = true;
         } else if (callbackKey && promiseResolverBindings.has(file + '::' + callbackKey)) {
           // Promise constructors synchronously provide resolve/reject
