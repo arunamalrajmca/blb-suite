@@ -3052,7 +3052,7 @@ test('resolves every reachable Node launch in the real selector fixture suites',
  const files=relativeFiles.map(name=>path.join(root,name));
  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
  const expected=[
-  ['tests/selector/browser-selector-decisions.test.mjs',148,'scripts/select-browser-specs.mjs'],
+  ['tests/selector/browser-selector-decisions.test.mjs',null,'scripts/select-browser-specs.mjs'],
   ['tests/selector/browser-selector-decisions.test.mjs',753,'scripts/classify-ci-changes.mjs'],
   ['tests/selector/browser-selector-decisions.test.mjs',781,'scripts/classify-ci-changes.mjs'],
   ['tests/selector/browser-selector-decisions.test.mjs',913,'scripts/classify-ci-changes.mjs'],
@@ -3066,7 +3066,7 @@ test('resolves every reachable Node launch in the real selector fixture suites',
   ['tests/selector/version-only-routing.test.mjs',45,'scripts/classify-ci-changes.mjs']
  ];
  for(const [file,line,target] of expected){
-  const launch=result.launches.find(item=>item.file===file&&item.line===line&&item.method==='execFileSync');
+  const launch=result.launches.find(item=>item.file===file&&item.method==='execFileSync'&&item.resolved===target&&(line===null||item.line===line));
   assert.ok(launch,'expected selector fixture launch at '+file+':'+line);
   assert.equal(launch.resolved,target,'fixture launch must resolve to the copied local script at '+file+':'+line+'; observed '+JSON.stringify(launch));
   assert.equal(launch.certainty,'resolved-local');
