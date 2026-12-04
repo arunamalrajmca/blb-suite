@@ -1302,6 +1302,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const localFunctionDefinitionsByName = new Map(
       [...localFunctionDefinitions].map(([name, definitions]) => [name, [...definitions]])
     );
+    // Cache candidates by the exact scope-manager Variable object once. The
+    // callback-call scan can visit many call sites with the same ambiguous
+    // helper name; resolving every candidate definition at every call site
+    // would turn this conservative proof into repeated whole-scope scans.
+    const localFunctionDefinitionsByBinding = new Map();
+    for (const definitions of localFunctionDefinitionsByName.values()) {
+      for (const definition of definitions) {
+        const binding = bindingVariable(ast, definition.identifier);
+        if (!binding) continue;
+        if (!localFunctionDefinitionsByBinding.has(binding)) {
+          localFunctionDefinitionsByBinding.set(binding, []);
+        }
+        localFunctionDefinitionsByBinding.get(binding).push(definition);
+      }
+    }
     const ambiguousLocalFunctionNames = new Set();
     for (const [name, definitions] of localFunctionDefinitions) {
       if (definitions.length > 1) ambiguousLocalFunctionNames.add(name);
@@ -1444,9 +1459,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       // to a parameter, destructured binding, or other non-function local.
       const definitions = ambiguousLocalFunctionNames.has(identifier?.name)
         ? bindingIsLocalFunction && !localFunctionScopeAnalysisFailed
-          ? (localFunctionDefinitionsByName.get(identifier?.name) || []).filter(definition =>
-              bindingVariable(ast, definition.identifier) === binding
-            )
+          ? localFunctionDefinitionsByBinding.get(binding) || []
           : []
         : resolved.length
           ? resolved
