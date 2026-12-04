@@ -10559,6 +10559,22 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     ['dynamic Map method', [
       'contentScriptInjectionLocks.set(id, trackedLock);',
       'contentScriptInjectionLocks[methodName](id);'
+    ]],
+    ['native Promise gate alias escape', [
+      'const retainedGate = gate;',
+      'contentScriptInjectionLocks.set(id, trackedLock);'
+    ]],
+    ['native Promise gate global escape', [
+      'globalThis.retainedGate = gate;',
+      'contentScriptInjectionLocks.set(id, trackedLock);'
+    ]],
+    ['native Promise gate reassignment', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'gate = Promise.resolve(false);'
+    ]],
+    ['native Promise gate competing consumer', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'gate.then(onFulfilled);'
     ]]
   ];
   for (const [name, body] of negatives) {
