@@ -934,6 +934,54 @@ test('proves the passive new-tab scheduler closure remains local to direct invoc
     JSON.stringify(result.observations));
 });
 
+test('recognizes local generation predicate factories with direct or local-consumer uses', () => {
+  const source = [
+    'let generation = 0;',
+    'function makeCurrent() {',
+    '  const token = ++generation;',
+    '  return () => token === generation;',
+    '}',
+    'function isCurrent(check) { return check(); }',
+    'const current = makeCurrent();',
+    'current();',
+    'isCurrent(current);'
+  ].join('\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
+    JSON.stringify(result.observations));
+});
+
+test('keeps generation predicate factories uncertain when returned callbacks escape or consumers retain them', () => {
+  const escaping = run([
+    'let generation = 0;',
+    'function makeCurrent() { const token = ++generation; return () => token === generation; }',
+    'const current = makeCurrent();',
+    'externalRegistry.register(current);'
+  ].join('\n'));
+  assert.ok(escaping.observations.some(item => item.kind === 'higher-order-function-factory'),
+    JSON.stringify(escaping.observations));
+
+  const retaining = run([
+    'let generation = 0;',
+    'let saved;',
+    'function makeCurrent() { const token = ++generation; return () => token === generation; }',
+    'function retain(check) { saved = check; }',
+    'const current = makeCurrent();',
+    'retain(current);'
+  ].join('\n'));
+  assert.ok(retaining.observations.some(item => item.kind === 'higher-order-function-factory'),
+    JSON.stringify(retaining.observations));
+});
+
+test('proves production selection-menu generation predicates stay within direct local consumers', () => {
+  const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+  const result = run(background);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
+    JSON.stringify(result.observations.filter(item => item.kind === 'higher-order-function-factory')));
+});
+
 test('does not treat unshadowed Object.prototype.hasOwnProperty.call data arguments as callbacks', () => {
   const result = run([
     'function owns(record, key) {',
