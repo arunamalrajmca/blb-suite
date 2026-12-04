@@ -6280,8 +6280,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const parameterKey = bindings.get(parameter);
         if (!parameterKey) continue;
         let owner = null;
-        if (argument.type === 'Identifier') owner = resolveFunctionOwner(file, argument);
-        else owner = { file, key: 'function@' + argument.loc.start.line, node: argument };
+        if (argument.type === 'Identifier') {
+          const argumentKey = bindings.get(argument);
+          owner = argumentKey && functionDefs.get(file + '::' + argumentKey);
+        } else owner = { file, key: 'function@' + argument.loc.start.line, node: argument };
         if (owner) {
           addCallbackOwner(file + '::' + parameterKey, owner.file + '::' + owner.key, owner);
         } else if (argument.type === 'Identifier') {
