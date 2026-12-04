@@ -296,16 +296,16 @@ test('proves the production Study and master-toggle Promise queue callback owner
   // Do not reintroduce arbitrary rest-argument forwarding that obscures whether
   // caller-controlled values can cross an internal callback boundary.
   const wrappers = [
-    ['updateStudyAutoStopMinutes', 'value', 'updateStudyAutoStopMinutesUnlocked(value)'],
-    ['startStudyTopicFromPopup', 'title, note = ""', 'startStudyTopicFromPopupUnlocked(title, note)'],
-    ['stopStudyRecording', '', 'stopStudyRecordingUnlocked()'],
+    ['updateStudyAutoStopMinutes', 'value, refreshAlarm', 'updateStudyAutoStopMinutesUnlocked(value, refreshAlarm)'],
+    ['startStudyTopicFromPopup', 'title, note = "", refreshAlarm', 'startStudyTopicFromPopupUnlocked(title, note, refreshAlarm)'],
+    ['stopStudyRecording', "reason = 'manual', clearAlarm", 'stopStudyRecordingUnlocked(reason, clearAlarm)'],
     ['addStudyNoteToTopic', 'topic, note, expectedSessionId = ""', 'addStudyNoteToTopicUnlocked(topic, note, expectedSessionId)'],
     ['updateStudyNoteToTopic', 'topic, originalNote, note, expectedSessionId = ""', 'updateStudyNoteToTopicUnlocked(topic, originalNote, note, expectedSessionId)'],
     ['recordStudyRefs', 'refs', 'recordStudyRefsUnlocked(refs)'],
     ['recordStudyStrong', 'entry', 'recordStudyStrongUnlocked(entry)'],
     ['recordStudySearchTerm', 'text', 'recordStudySearchTermUnlocked(text)'],
     ['recordStudyEntry', 'text, book, parsed, version = "kjv"', 'recordStudyEntryUnlocked(text, book, parsed, version)'],
-    ['clearStudyTopic', 'topic', 'clearStudyTopicUnlocked(topic)'],
+    ['clearStudyTopic', 'topic, clearAlarm', 'clearStudyTopicUnlocked(topic, clearAlarm)'],
     ['clearStudySessions', '', 'clearStudySessionsUnlocked()'],
     ['checkStudyAutoStop', '', 'checkStudyAutoStopUnlocked()'],
     ['restoreStudyBackupFromPopup', 'study', 'restoreStudyBackupFromPopupUnlocked(study)']
