@@ -1329,21 +1329,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression' ||
           node.type === 'FunctionExpression') markAmbiguousFunctionName(node.id);
     });
-    // Only ambiguous names need binding-identity indexing. The callback-call
-    // scan may visit many call sites with one such name, so resolve each
-    // candidate once instead of repeating whole-scope scans per call site.
-    const localFunctionDefinitionsByBinding = new Map();
-    for (const [name, definitions] of localFunctionDefinitionsByName) {
-      if (!ambiguousLocalFunctionNames.has(name)) continue;
-      for (const definition of definitions) {
-        const binding = bindingVariable(ast, definition.identifier);
-        if (!binding) continue;
-        if (!localFunctionDefinitionsByBinding.has(binding)) {
-          localFunctionDefinitionsByBinding.set(binding, []);
-        }
-        localFunctionDefinitionsByBinding.get(binding).push(definition);
-      }
-    }
     const localFunctionBindingKeys = new Map();
     let localFunctionScopeAnalysisFailed = false;
     if (ambiguousLocalFunctionNames.size) {
