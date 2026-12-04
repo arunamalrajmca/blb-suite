@@ -1283,6 +1283,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const knownCDPSessionEventListener = ['on', 'once'].includes(method) &&
           node.callee.object?.type === 'Identifier' && cdpSessionNames.has(node.callee.object.name);
         const receiverPath = staticMemberPath(node.callee.object);
+        const chromeRoot = rootIdentifier(node.callee.object);
+        const knownChromeEventListener = method === 'addListener' &&
+          chromeRoot?.name === 'chrome' &&
+          unresolved.has(chromeRoot.start + ':' + chromeRoot.end) &&
+          /^chrome(?:\\.[A-Za-z_$][\\w$]*)+\\.on[A-Z][A-Za-z0-9_$]*$/.test(receiverPath || '');
         const knownPlaywrightEventListener = ['on', 'once'].includes(method) &&
           node.callee.object?.type === 'Identifier' && playwrightEventEmitterNames.has(node.callee.object.name);
         const knownNodeEventListener = ['on', 'once'].includes(method) && (
@@ -1293,7 +1298,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         );
         const knownMutationObserverObserve = method === 'observe' &&
           node.callee.object?.type === 'Identifier' && mutationObserverNames.has(node.callee.object.name);
-        if (method && !knownCDPSessionEventListener && !knownPlaywrightEventListener && !knownNodeEventListener && !knownMutationObserverObserve &&
+        if (method && !knownChromeEventListener && !knownCDPSessionEventListener && !knownPlaywrightEventListener && !knownNodeEventListener && !knownMutationObserverObserve &&
             /^(?:on|once|subscribe|register|use|tap|pipe|watch|observe|intercept|provide|configure|setHandler|addHook)$/.test(method)) {
           for (const [index, arg] of node.arguments.entries()) {
             if ((['FunctionExpression', 'ArrowFunctionExpression', 'Identifier', 'MemberExpression'].includes(arg.type) || arg.type === 'SpreadElement' && arg.argument?.type === 'Identifier')) {
@@ -1316,7 +1321,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         }
         const externalInvocationMethod = method && EXTERNAL_INVOCATION_METHODS.has(method) &&
-          !knownCDPSessionEventListener && !knownPlaywrightEventListener &&
+          !knownChromeEventListener && !knownCDPSessionEventListener && !knownPlaywrightEventListener &&
           !knownNodeEventListener && !knownMutationObserverObserve;
         const unresolvedComputedInvocation = node.callee.computed &&
           !(node.callee.property.type === 'Literal' &&
