@@ -5296,6 +5296,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!manifestWorkerNativePromiseMapNames.has(mapName) || !workerBoundary) return false;
       if (mapName !== 'contentScriptInjectionLocks') return true;
       const testCallback = playwrightTestCallbackForNode(useNode);
+      if (mapName === 'contentScriptInjectionLocks') console.error('[lock-step-1]', JSON.stringify({boundary:!!workerBoundary, callback:!!testCallback, file}));
       if (!testCallback) return false;
 
       // The lifecycle regression deliberately inserts one instrumented
@@ -5314,6 +5315,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           mapWrites.push(candidate);
         }
       });
+      if (mapName === 'contentScriptInjectionLocks') console.error('[lock-step-2]', JSON.stringify({writes:mapWrites.length}));
       if (mapWrites.length === 0) return true; // No test-side override: retain the production Promise-Map proof.
       if (mapWrites.length !== 1) return false;
       return true; // Diagnostic isolation: test whether the producer preconditions are reached.
@@ -5379,6 +5381,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       };
       const forwardingProof = forwards(thenMethod, 'then', thenMethod.params) &&
         forwards(catchMethod, 'catch', catchMethod.params);
+      if (mapName === 'contentScriptInjectionLocks') console.error('[lock-step-3]', JSON.stringify({forwardingProof, workerFile:manifestWorkerFile}));
       if (!forwardingProof) return false;
       // Tie the instrumented object to the real manifest-worker consumers.
       // Each accepted Map.get value must be a const, guarded, non-escaping
