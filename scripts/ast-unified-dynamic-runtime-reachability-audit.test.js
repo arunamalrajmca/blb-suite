@@ -10403,6 +10403,19 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
     '  contentScriptInjectionLocks.set(tabId, operation);',
     '  try { return await operation; }',
     '  finally { if (contentScriptInjectionLocks.get(tabId) === operation) contentScriptInjectionLocks.delete(tabId); }',
+    '}',
+    'async function consumeExisting(tabId) {',
+    '  const existing = contentScriptInjectionLocks.get(tabId);',
+    '  if (existing) await existing.catch(() => false);',
+    '}',
+    'function registerTabListener(tabId) {',
+    '  chrome.storage.local.get({}).then(async data => {',
+    '    const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '    if (earlierActivation) {',
+    '      earlierActivation.catch(() => {});',
+    '      return earlierActivation;',
+    '    }',
+    '  });',
     '}'
   ].join('\n');
   const fixture = [
