@@ -1570,7 +1570,7 @@ test('Facebook resolves repeated references from each fresh plain-text selection
     reconstructionDiagnostics.push(diagnostic ? JSON.parse(diagnostic) : null);
     // The message handler and tabs.create are asynchronous. Poll for the
     // expected destination instead of assuming a fixed delay is sufficient.
-    await expect.poll(async () => extensionWorker.evaluate(async (baseline, expected) => {
+    await expect.poll(async () => extensionWorker.evaluate(async ({ baseline, expected }) => {
       const tabs = await chrome.tabs.query({});
       for (const tab of tabs) {
         if (baseline.includes(tab.id)) continue;
@@ -1581,7 +1581,7 @@ test('Facebook resolves repeated references from each fresh plain-text selection
         } catch (_) {}
       }
       return null;
-    }, baselineTabs, expectedPath), { timeout: 5000 }).toBe(expectedPath);
+    }, { baseline: baselineTabs, expected: expectedPath }), { timeout: 5000 }).toBe(expectedPath);
     const newBlbTabs = await extensionWorker.evaluate(async baseline => {
       const tabs = await chrome.tabs.query({});
       return tabs.filter(tab => !baseline.includes(tab.id)).map(tab => ({
