@@ -6169,6 +6169,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const operationIsDirectConst = operationDeclaration &&
         promiseMapParents?.get(operationDeclaration)?.kind === 'const' &&
         promiseMapParents?.get(promiseMapParents.get(operationDeclaration)) === reconcileFunction.body;
+      // The queued Promise is also returned to callers. Its identity is trusted
+      // only while the declaration, queue publication, and return are its
+      // complete use set. An alias or own-method write could otherwise let an
+      // unknown consumer replace .then/.catch before the queue is published.
+      const operationUsesAreClosed = (() => {
+        if (!operationKey || !operationDeclaration || !assignment) return false;
+        const uses = [];
+        visit(ast, node => {
+          if (node.type === 'Identifier' && bindings.get(node) === operationKey) uses.push(node);
+        });
+        const declarationId = operationDeclaration.id;
+        const publicationReceiver = assignment.right?.callee?.object;
+        const returnUses = uses.filter(reference => {
+          const parent = parentByFile.get(file)?.get(reference);
+          return parent?.type === 'ReturnStatement' && parent.argument === reference;
+        });
+        return uses.length === 3 && uses.includes(declarationId) &&
+          uses.includes(publicationReceiver) && returnUses.length === 1 &&
+          uses.includes(returnUses[0]);
+      })();
       const assignmentStatement = assignment && parentByFile.get(file)?.get(assignment);
       const assignmentInReconciler = assignment && reconcileFunction &&
         assignmentStatement?.type === 'ExpressionStatement' &&
@@ -6205,7 +6225,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           bindings.get(returns[0].argument) === operationKey;
       })();
       if (queueKey && nativeResolve && reconcilerIsTopLevel && operationKey &&
-          operationIsDirectConst && queueCatch && assignmentInReconciler &&
+          operationIsDirectConst && operationUsesAreClosed && queueCatch && assignmentInReconciler &&
           queueIdentifierUses === 3) {
         manifestWorkerNativePromiseBindingNames.add(queueName);
         if (reconcilerReturnsOnlyOperation) {
