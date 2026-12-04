@@ -750,13 +750,13 @@ test('tracks code-generation aliases through inline bound Reflect.apply and Refl
 test('recognizes unshadowed Chrome Event addListener callback contracts without trusting lookalikes', () => {
   const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
   const eventPaths = [...new Set([...background.matchAll(
-    /(chrome(?:\\.[A-Za-z_$][\\w$]*)+\\.on[A-Z][A-Za-z0-9_$]*)\\.addListener\\s*\\(/g
+    /(chrome(?:\.[A-Za-z_$][\\w$]*)+\.on[A-Z][A-Za-z0-9_$]*)\.addListener\\s*\\(/g
   )].map(match => match[1]))];
   assert.ok(eventPaths.length >= 10, 'production worker should retain a broad Chrome Event listener inventory');
 
   const positive = run(eventPaths.map(eventPath =>
     eventPath + '.addListener(() => {});'
-  ).join('\\n'));
+  ).join('\n'));
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
   assert.equal(positive.observations.filter(item => item.kind === 'callback-contract').length, 0,
     JSON.stringify(positive.observations));
@@ -766,7 +766,7 @@ test('recognizes unshadowed Chrome Event addListener callback contracts without 
     'chrome.tabs[eventName].addListener(() => {});',
     'eventTarget.onUpdated.addListener(() => {});',
     'events.on("ready", () => {});'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
   const unresolved = negative.observations.filter(item => item.kind === 'callback-contract');
   assert.ok(unresolved.some(item => item.line === 1), JSON.stringify(unresolved));
