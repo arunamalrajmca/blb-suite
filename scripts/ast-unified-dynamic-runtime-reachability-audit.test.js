@@ -10470,12 +10470,12 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     '  try { return await operation; }',
     '  finally { if (contentScriptInjectionLocks.get(tabId) === operation) contentScriptInjectionLocks.delete(tabId); }',
     '}'
-  ].join('\\n');
+  ].join('\n');
   const fixture = [
     "const { test: base } = require('@playwright/test');",
     'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
     'module.exports = { test };'
-  ].join('\\n');
+  ].join('\n');
   const runCase = body => run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' }, devDependencies: { '@playwright/test': '1.52.0' } }),
     'scripts/main.js': "require('../tests/browser/injection-lock-map-provenance.spec.js');",
@@ -10497,7 +10497,7 @@ test('proves exact tracked injection-lock identity through the worker Map produc
       '    if (pending) pending.catch(onFailure);',
       '  }, 7);',
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const positive = runCase([
     'contentScriptInjectionLocks.set(id, trackedLock);'
