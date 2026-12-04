@@ -880,7 +880,7 @@ test('does not treat unshadowed Object.prototype.hasOwnProperty.call data argume
     'function owns(record, key) {',
     '  return Object.prototype.hasOwnProperty.call(record, key);',
     '}'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'callback-contract').length, 0,
     JSON.stringify(result.observations));
@@ -891,14 +891,14 @@ test('keeps shadowed hasOwnProperty lookalikes and ordinary function.call callba
     'function owns(Object, record, key) {',
     '  return Object.prototype.hasOwnProperty.call(record, key);',
     '}'
-  ].join('\\n'));
+  ].join('\n'));
   assert.ok(shadowed.observations.some(item => item.kind === 'callback-contract'),
     JSON.stringify(shadowed.observations));
   const callback = run([
     'function dispatch(handler, context, callback) {',
     '  return handler.call(context, callback);',
     '}'
-  ].join('\\n'));
+  ].join('\n'));
   assert.ok(callback.observations.some(item => item.kind === 'callback-contract'),
     JSON.stringify(callback.observations));
 });
