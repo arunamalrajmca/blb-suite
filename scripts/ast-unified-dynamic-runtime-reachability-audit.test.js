@@ -4245,6 +4245,66 @@ test('bridges only the exact manifest-worker reconciliation Promise queue into s
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+
+test('does not bridge the worker reconciliation queue when its operation Promise escapes or its methods are replaced', () => {
+  const makeFiles = mutation => ({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': [
+      'let runtimeContentScriptReconciliationQueue = Promise.resolve();',
+      'function reconcileRuntimeContentScriptRegistrationsNow() {}',
+      'function onReconciliationFailure() {}',
+      'function reconcileRuntimeContentScriptRegistrations() {',
+      '  const operation = runtimeContentScriptReconciliationQueue.catch(() => {}).then(() => reconcileRuntimeContentScriptRegistrationsNow());',
+      mutation,
+      '  runtimeContentScriptReconciliationQueue = operation.then(() => undefined, () => undefined);',
+      '  return operation;',
+      '}'
+    ].join('\\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\\n'),
+    'tests/browser/worker-reconciliation-queue-adversarial.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("worker queue operation owner", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    const reconciliation = runtimeContentScriptReconciliationQueue;',
+      '    await reconciliation.catch(onReconciliationFailure);',
+      '    await reconcileRuntimeContentScriptRegistrations().catch(onReconciliationFailure);',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const cases = [
+    { name: 'operation alias escape', mutation: '  globalThis.retainedOperation = operation;' },
+    { name: 'operation then replacement', mutation: '  operation.then = callback => callback();' },
+    { name: 'operation catch replacement', mutation: '  operation.catch = callback => callback();' }
+  ];
+  for (const candidate of cases) {
+    const result = run(makeFiles(candidate.mutation));
+    const sites = result.dynamicSites.filter(item =>
+      item.file === 'tests/browser/worker-reconciliation-queue-adversarial.spec.js' &&
+      item.kind === 'external-callback-registration' &&
+      item.callback === 'onReconciliationFailure');
+    assert.ok(sites.length >= 2, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.ok(sites.every(site =>
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      candidate.name + ': ' + JSON.stringify(sites));
+    assert.equal(result.parseErrors.length, 0,
+      candidate.name + ': ' + JSON.stringify(result.parseErrors));
+  }
+});
+
+
 test('does not bridge a shadowed or opaquely replaced worker reconciliation queue', () => {
   const shadowed = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
