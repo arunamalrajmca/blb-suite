@@ -10510,7 +10510,7 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
     item.kind === 'external-callback-registration' &&
     (item.expression === 'gate.then' || item.expression === 'gate.catch'));
-  assert.equal(positiveGateSites.length, 3, JSON.stringify({positiveGateSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
+  assert.equal(positiveGateSites.length, 3, JSON.stringify({positiveGateSites,allSites:positive.dynamicSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
   assert.ok(positiveGateSites.every(item => item.certainty.startsWith('resolved-')),
     JSON.stringify(positiveGateSites));
 
