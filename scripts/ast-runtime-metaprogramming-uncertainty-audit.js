@@ -932,37 +932,43 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
   const returnedFunction = returnStatement?.argument;
   if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(returnedFunction?.type)) return false;
 
-  const parents = new WeakMap();
-  visit(ast, (node, parent) => {
-    if (parent) parents.set(node, parent);
+  const factories = [];
+  visit(ast, node => {
+    if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) return;
+    const returns = [];
+    visitFunctionBody(node, child => {
+      if (child.type === 'ReturnStatement') returns.push(child);
+    });
+    if (returns.length === 1 && returns[0] === returnStatement) factories.push(node);
   });
-  let factory = parents.get(returnStatement);
-  while (factory && !['FunctionExpression', 'ArrowFunctionExpression'].includes(factory.type)) {
-    factory = parents.get(factory);
-  }
-  if (!factory) return false;
+  if (factories.length !== 1) return false;
+  const factory = factories[0];
 
-  const factoryReturns = [];
-  visitFunctionBody(factory, node => {
-    if (node.type === 'ReturnStatement') factoryReturns.push(node);
+  const invocations = [];
+  visit(ast, node => {
+    if (node.type === 'CallExpression' && node.callee === factory) invocations.push(node);
   });
-  if (factoryReturns.length !== 1 || factoryReturns[0] !== returnStatement) return false;
+  if (invocations.length !== 1 || invocations[0].arguments.length !== 0) return false;
+  const invocation = invocations[0];
 
-  const invocation = parents.get(factory);
-  if (invocation?.type !== 'CallExpression' || invocation.callee !== factory ||
-      invocation.arguments.length !== 0) return false;
-  const declarator = parents.get(invocation);
-  if (declarator?.type !== 'VariableDeclarator' || declarator.init !== invocation ||
-      declarator.id?.type !== 'Identifier') return false;
-  const declaration = parents.get(declarator);
-  if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const' ||
-      declaration.declarations.length !== 1) return false;
+  const declarators = [];
+  visit(ast, node => {
+    if (node.type === 'VariableDeclarator' && node.init === invocation) declarators.push(node);
+  });
+  if (declarators.length !== 1 || declarators[0].id?.type !== 'Identifier') return false;
+  const declarator = declarators[0];
+  const parents = parentByPositionFor(ast);
+  const declaration = parents.get(declarator.id.start + ':' + declarator.id.end);
+  if (declaration?.type !== 'VariableDeclarator') return false;
+  const variableDeclaration = parents.get(declaration.start + ':' + declaration.end);
+  if (variableDeclaration?.type !== 'VariableDeclaration' ||
+      variableDeclaration.kind !== 'const' || variableDeclaration.declarations.length !== 1) return false;
 
   const references = bindingReferences(ast, declarator.id)
     .filter(reference => reference.identifier.start !== declarator.id.start);
   if (!references.length || references.some(reference => {
     if (!reference.isRead()) return true;
-    const parent = parents.get(reference.identifier);
+    const parent = parents.get(reference.identifier.start + ':' + reference.identifier.end);
     return parent?.type !== 'CallExpression' || parent.callee !== reference.identifier;
   })) return false;
 
