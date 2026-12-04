@@ -3198,6 +3198,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
 
   const promiseResolverBindings = new Set();
+  const promiseHandlerBindings = new Set();
   for (const [promiseFile, promiseAst] of asts) {
     const promiseBindings = bindingByFile.get(promiseFile);
     visit(promiseAst, node => {
@@ -5415,7 +5416,6 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const workerBoundary = serializedWorkerCallbackBoundary(useNode);
       if (!manifestWorkerNativePromiseMapNames.has(mapName) || !workerBoundary) return false;
       if (mapName !== 'contentScriptInjectionLocks') return true;
-      if (!manifestWorkerHasGuardedAsyncListenerConsumer(mapName)) return false;
       const testCallback = playwrightTestCallbackForNode(useNode);
       if (!testCallback) return false;
 
@@ -5449,6 +5449,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       });
       if (mapReplaced || mapEscaped) return false;
       if (mapWrites.length === 0) return true; // No test-side override: retain the production Promise-Map proof.
+      if (!manifestWorkerHasGuardedAsyncListenerConsumer(mapName)) return false;
       if (mapWrites.length !== 1) return false;
       const write = mapWrites[0];
       if (write.start < workerBoundary.start || write.end > workerBoundary.end ||
@@ -6442,6 +6443,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             if (parameterKey) promiseResolverBindings.add(file + '::' + parameterKey);
           }
         }
+        for (const parameter of methods?.catchMethod?.params || []) {
+          if (parameter?.type === 'Identifier') {
+            const parameterKey = bindings.get(parameter);
+            if (parameterKey) promiseHandlerBindings.add(file + '::' + parameterKey);
+          }
+        }
       }
       return Boolean(safe);
     };
@@ -6676,11 +6683,16 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
           certainty = 'resolved-external-api-callback-parameter';
           knownExternalCallback = true;
         } else if (callbackKey && promiseResolverBindings.has(file + '::' + callbackKey)) {
-          // Promise constructors synchronously provide resolve/reject
-          // functions to their executor. These are known external callbacks,
-          // not unknown repository function owners.
+          // Promise constructors and verified async thenable assimilation
+          // provide native resolve/reject functions at these exact bindings.
           callbackName = '[Promise resolver]';
           certainty = 'resolved-promise-resolver';
+          knownExternalCallback = true;
+        } else if (callbackKey && promiseHandlerBindings.has(file + '::' + callbackKey)) {
+          // A verified tracked-lock catch adapter forwards this exact argument
+          // to the native Promise gate's rejection-handler slot.
+          callbackName = '[native Promise rejection handler]';
+          certainty = 'resolved-native-promise-handler';
           knownExternalCallback = true;
         } else if (callbackKey) {
           const owners = callbackParameterOwners.get(file + '::' + callbackKey);
