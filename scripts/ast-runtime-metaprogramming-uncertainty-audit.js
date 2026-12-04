@@ -929,8 +929,9 @@ function keyShape(node) {
   return 'computed-expression';
 }
 function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
+  const fail = reason => { if (process.env.BLB_DEBUG_FACTORY === '1') console.error('[factory-debug]', returnStatement?.start, reason); return false; };
   const returnedFunction = returnStatement?.argument;
-  if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(returnedFunction?.type)) return false;
+  if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(returnedFunction?.type)) return fail('returned value is not function');
 
   const factories = [];
   visit(ast, node => {
@@ -941,21 +942,21 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
     });
     if (returns.length === 1 && returns[0] === returnStatement) factories.push(node);
   });
-  if (factories.length !== 1) return false;
+  if (factories.length !== 1) return fail('factory candidates=' + factories.length);
   const factory = factories[0];
 
   const invocations = [];
   visit(ast, node => {
     if (node.type === 'CallExpression' && node.callee === factory) invocations.push(node);
   });
-  if (invocations.length !== 1 || invocations[0].arguments.length !== 0) return false;
+  if (invocations.length !== 1 || invocations[0].arguments.length !== 0) return fail('invocations=' + invocations.length);
   const invocation = invocations[0];
 
   const declarators = [];
   visit(ast, node => {
     if (node.type === 'VariableDeclarator' && node.init === invocation) declarators.push(node);
   });
-  if (declarators.length !== 1 || declarators[0].id?.type !== 'Identifier') return false;
+  if (declarators.length !== 1 || declarators[0].id?.type !== 'Identifier') return fail('declarators=' + declarators.length);
   const declarator = declarators[0];
   const variableDeclarations = [];
   visit(ast, node => {
@@ -965,7 +966,7 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
   });
   if (variableDeclarations.length !== 1 ||
       variableDeclarations[0].kind !== 'const' ||
-      variableDeclarations[0].declarations.length !== 1) return false;
+      variableDeclarations[0].declarations.length !== 1) return fail('variable declaration shape');
   const parents = parentByPositionFor(ast);
 
   const references = bindingReferences(ast, declarator.id)
@@ -974,7 +975,7 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
     if (!reference.isRead()) return true;
     const parent = parents.get(reference.identifier.start + ':' + reference.identifier.end);
     return parent?.type !== 'CallExpression' || parent.callee !== reference.identifier;
-  })) return false;
+  })) return fail('variable references escape or are not direct calls');
 
   return true;
 }
