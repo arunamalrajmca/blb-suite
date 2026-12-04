@@ -1329,7 +1329,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression' ||
           node.type === 'FunctionExpression') markAmbiguousFunctionName(node.id);
     });
-    const localFunctionBindingKeys = new Map();
+    const localFunctionVariablesByIdentifier = new Map();
     let localFunctionScopeAnalysisFailed = false;
     if (ambiguousLocalFunctionNames.size) {
       try {
@@ -1341,19 +1341,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
         });
         for (const scope of manager.scopes) {
           for (const variable of scope.variables || []) {
-            const first = variable.identifiers?.[0] || variable.defs?.find(definition => definition.name)?.name;
-            if (!first) continue;
-            const key = variable.name + '@' + first.start + ':' + first.end;
-            // Index declaration identifiers as well as ordinary variable identifiers.
-            // eslint-scope may expose function-declaration names through defs.
+            // Preserve eslint-scope Variable identity instead of synthesizing a
+            // string key. Function declarations may be exposed through defs
+            // rather than variable.identifiers, so index both representations.
             for (const identifier of [
               ...(variable.identifiers || []),
               ...(variable.defs || []).map(definition => definition.name).filter(Boolean)
             ]) {
-              localFunctionBindingKeys.set(identifier.start + ':' + identifier.end, key);
+              localFunctionVariablesByIdentifier.set(
+                identifier.start + ':' + identifier.end, variable
+              );
             }
             for (const reference of variable.references || []) {
-              localFunctionBindingKeys.set(reference.identifier.start + ':' + reference.identifier.end, key);
+              localFunctionVariablesByIdentifier.set(
+                reference.identifier.start + ':' + reference.identifier.end, variable
+              );
             }
           }
         }
@@ -1361,16 +1363,23 @@ function analyze(root = path.resolve(__dirname, '..')) {
         localFunctionScopeAnalysisFailed = true;
       }
     }
-    const functionBindingKey = identifier => {
-      if (!identifier) return null;
-      if (!ambiguousLocalFunctionNames.has(identifier.name)) return identifier.name;
-      if (localFunctionScopeAnalysisFailed) return null;
-      return localFunctionBindingKeys.get(identifier.start + ':' + identifier.end) || null;
+    const functionBindingVariable = identifier => {
+      if (!identifier || localFunctionScopeAnalysisFailed) return null;
+      return localFunctionVariablesByIdentifier.get(identifier.start + ':' + identifier.end) || null;
     };
-    // Keep function definitions indexed by the same exact lexical key used
-    // at call sites. The name-keyed map above remains useful for iteration and
-    // conservative non-ambiguous handling, but it cannot resolve shadowed names.
+    // Index definitions by the exact eslint-scope Variable object. The
+    // name-keyed map remains useful for iteration and non-ambiguous fallback.
     const localFunctionDefinitionsByBinding = new Map();
+    for (const definitions of localFunctionDefinitions.values()) {
+      for (const definition of definitions) {
+        const binding = functionBindingVariable(definition.identifier);
+        if (!binding) continue;
+        if (!localFunctionDefinitionsByBinding.has(binding)) {
+          localFunctionDefinitionsByBinding.set(binding, []);
+        }
+        localFunctionDefinitionsByBinding.get(binding).push(definition);
+      }
+    }
     for (const definitions of localFunctionDefinitions.values()) {
       for (const definition of definitions) {
         const key = functionBindingKey(definition.identifier);
@@ -1403,8 +1412,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
             let forwardedToKnownLocalContract = false;
             visitFunctionBody(definition.fn.body, child => {
               if (child.type !== 'CallExpression' || child.callee?.type !== 'Identifier') return;
-              const targetKey = functionBindingKey(child.callee);
-              const targetDefinitions = targetKey ? localFunctionDefinitionsByBinding.get(targetKey) || [] : [];
+              const targetBinding = functionBindingVariable(child.callee);
+              const targetDefinitions = targetBinding ? localFunctionDefinitionsByBinding.get(targetBinding) || [] : [];
               const argumentIndex = child.arguments.findIndex(argument =>
                 argument.type === 'Identifier' && argument.name === parameterName
               );
@@ -1436,8 +1445,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return dynamicArgumentAccess;
     };
     const hasKnownLocalCallbackContract = (identifier, index, argumentCount) => {
-      const key = functionBindingKey(identifier);
-      const resolved = key ? localFunctionDefinitionsByBinding.get(key) || [] : [];
+      const bindingIdentity = functionBindingVariable(identifier);
+      const resolved = bindingIdentity ? localFunctionDefinitionsByBinding.get(bindingIdentity) || [] : [];
       const binding = bindingVariable(ast, identifier);
       const bindingIsLocalFunction = binding?.defs?.some(definition =>
         definition.type === 'FunctionName' ||
