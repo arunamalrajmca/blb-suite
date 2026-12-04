@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/actions/ci-section-checkpoint/**'
       - '.github/workflows/ci-checkpoint-contract-validation.yml'
+      - '.github/workflows/ast-audit-regressions.yml'
+      - 'scripts/ci-workflow-efficiency-contract.test.js'
       - '.github/workflows/browser-tests.yml'
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
@@ -135,4 +137,5 @@ jobs:
             scripts/ci-checkpoint-fingerprints.test.mjs \
             scripts/detect-end-user-production-changes.test.mjs \
             scripts/run-checkpointed-playwright-audit.test.mjs \
-            scripts/run-checkpointed-playwright-repeats.test.mjs
+            scripts/run-checkpointed-playwright-repeats.test.mjs \
+            scripts/ci-workflow-efficiency-contract.test.js
