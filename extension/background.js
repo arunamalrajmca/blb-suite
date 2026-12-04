@@ -2050,7 +2050,7 @@ async function fetchPackagedGzipJson(filename) {
   const loadOriginalData = async cause => {
     if (!fallback) throw cause;
     try {
-      return await fetchPackagedJsonAssignment(...fallback);
+      return await fetchPackagedJsonAssignment(fallback[0], fallback[1], fallback[2], fallback[3]);
     } catch (fallbackError) {
       throw new Error(
         'Unable to load compressed packaged KJV data ' + filename
