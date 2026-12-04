@@ -1351,6 +1351,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
         for (const identifier of variable.identifiers || []) {
           functionBindingsByPosition.set(functionPositionKey(identifier), variable);
         }
+        // eslint-scope definitions are authoritative even when a declaration
+        // is represented in defs but omitted from identifiers (notably named
+        // function bindings in some nested scope shapes).
+        for (const definition of variable.defs || []) {
+          if (definition.name) {
+            functionBindingsByPosition.set(functionPositionKey(definition.name), variable);
+          }
+        }
         // Variable.references is the authoritative owner index. References
         // originating in nested scopes can be exposed through the owning
         // variable even when they are not present in the declaration scope's
