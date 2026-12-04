@@ -352,14 +352,14 @@ function commitStudyTopicSelection(requestId, topic) {
     return {ok:true, topic:value};
   });
 }
-function updateStudyAutoStopMinutes(value) {
-  return runStudyMutation(() => updateStudyAutoStopMinutesUnlocked(value));
+function updateStudyAutoStopMinutes(value, refreshAlarm) {
+  return runStudyMutation(() => updateStudyAutoStopMinutesUnlocked(value, refreshAlarm));
 }
-function startStudyTopicFromPopup(title, note = "") {
-  return runStudyMutation(() => startStudyTopicFromPopupUnlocked(title, note));
+function startStudyTopicFromPopup(title, note = "", refreshAlarm) {
+  return runStudyMutation(() => startStudyTopicFromPopupUnlocked(title, note, refreshAlarm));
 }
-function stopStudyRecording() {
-  return runStudyMutation(() => stopStudyRecordingUnlocked());
+function stopStudyRecording(reason = 'manual', clearAlarm) {
+  return runStudyMutation(() => stopStudyRecordingUnlocked(reason, clearAlarm));
 }
 function addStudyNoteToTopic(topic, note, expectedSessionId = "") {
   return runStudyMutation(() => addStudyNoteToTopicUnlocked(topic, note, expectedSessionId));
@@ -379,8 +379,8 @@ function recordStudySearchTerm(text) {
 function recordStudyEntry(text, book, parsed, version = "kjv") {
   return runStudyMutation(() => recordStudyEntryUnlocked(text, book, parsed, version));
 }
-function clearStudyTopic(topic) {
-  return runStudyMutation(() => clearStudyTopicUnlocked(topic));
+function clearStudyTopic(topic, clearAlarm) {
+  return runStudyMutation(() => clearStudyTopicUnlocked(topic, clearAlarm));
 }
 function clearStudySessions() {
   return runStudyMutation(() => clearStudySessionsUnlocked());
