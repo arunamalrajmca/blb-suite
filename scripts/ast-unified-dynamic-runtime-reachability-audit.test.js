@@ -10460,6 +10460,85 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
 });
 
 
+test('proves exact tracked injection-lock identity through the worker Map producer', () => {
+  const manifest = JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } });
+  const worker = [
+    'const contentScriptInjectionLocks = new Map();',
+    'async function startActivation(tabId) {',
+    '  const operation = (async () => true)();',
+    '  contentScriptInjectionLocks.set(tabId, operation);',
+    '  try { return await operation; }',
+    '  finally { if (contentScriptInjectionLocks.get(tabId) === operation) contentScriptInjectionLocks.delete(tabId); }',
+    '}'
+  ].join('\\n');
+  const fixture = [
+    "const { test: base } = require('@playwright/test');",
+    'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
+    'module.exports = { test };'
+  ].join('\\n');
+  const runCase = body => run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' }, devDependencies: { '@playwright/test': '1.52.0' } }),
+    'scripts/main.js': "require('../tests/browser/injection-lock-map-provenance.spec.js');",
+    'extension/manifest.json': manifest,
+    'extension/background.js': worker,
+    'tests/browser/fixtures.js': fixture,
+    'tests/browser/injection-lock-map-provenance.spec.js': [
+      "const { test } = require('./fixtures');",
+      'function onFailure() {}',
+      'test("tracked injection lock identity", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(id => {',
+      '    const gate = new Promise(resolve => {});',
+      '    const trackedLock = {',
+      '      then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
+      '      catch: onRejected => gate.catch(onRejected)',
+      '    };',
+      ...body,
+      '    const pending = contentScriptInjectionLocks.get(id);',
+      '    if (pending) pending.catch(onFailure);',
+      '  }, 7);',
+      '});'
+    ].join('\\n')
+  });
+  const positive = runCase([
+    'contentScriptInjectionLocks.set(id, trackedLock);'
+  ]);
+  const positiveGateSites = positive.dynamicSites.filter(item =>
+    item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
+    item.kind === 'external-callback-registration' &&
+    (item.expression === 'gate.then' || item.expression === 'gate.catch'));
+  assert.equal(positiveGateSites.length, 3, JSON.stringify({positiveGateSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
+  assert.ok(positiveGateSites.every(item => item.certainty.startsWith('resolved-')),
+    JSON.stringify(positiveGateSites));
+
+  const negatives = [
+    ['replacement', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'contentScriptInjectionLocks.set(id, Promise.resolve(false));'
+    ]],
+    ['escape', [
+      'globalThis.retainedTrackedLock = trackedLock;',
+      'contentScriptInjectionLocks.set(id, trackedLock);'
+    ]],
+    ['competing Map producer', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'contentScriptInjectionLocks.set(id + 1, trackedLock);'
+    ]]
+  ];
+  for (const [name, body] of negatives) {
+    const result = runCase(body);
+    const gateSites = result.dynamicSites.filter(item =>
+      item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
+      item.kind === 'external-callback-registration' &&
+      (item.expression === 'gate.then' || item.expression === 'gate.catch'));
+    assert.equal(gateSites.length, 3, name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.ok(gateSites.every(item => item.certainty === 'unresolved-callback-owner'),
+      name + ': ' + JSON.stringify(gateSites));
+    assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
+  }
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+});
+
+
 test('scopes Chrome API mutations to the exact Playwright test callback', () => {
   const files = {
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
