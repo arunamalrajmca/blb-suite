@@ -1152,6 +1152,6 @@ test('keeps callback arguments to unknown Function.call receivers unresolved', (
   ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.some(item =>
-    item.kind === 'callback-contract' && item.detail.includes('call argument[2]')
+    item.kind === 'callback-contract' && item.detail.includes('call argument[1]')
   ), JSON.stringify(result.observations));
 });
