@@ -486,6 +486,20 @@ function hasLexicalBindingNamed(ast, name) {
   });
   return found;
 }
+function hasTopLevelLexicalBindingNamed(ast, name) {
+  return ast.body.some(statement => {
+    if (statement.type === 'VariableDeclaration') {
+      return statement.declarations.some(declaration => bindingPatternHasName(declaration.id, name));
+    }
+    if (['FunctionDeclaration', 'ClassDeclaration'].includes(statement.type)) {
+      return statement.id?.name === name;
+    }
+    if (statement.type === 'ImportDeclaration') {
+      return (statement.specifiers || []).some(specifier => specifier.local?.name === name);
+    }
+    return false;
+  });
+}
 function functionDeclaresName(fn, name) {
   if (fn.params.some(parameter => bindingPatternHasName(parameter, name))) return true;
   let declared = false;
@@ -579,7 +593,7 @@ function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCa
       queueInit?.type !== 'CallExpression' ||
       queueInit.callee?.type !== 'MemberExpression' || queueInit.callee.computed ||
       staticMemberProperty(queueInit.callee) !== 'resolve' ||
-      promiseRoot?.name !== 'Promise' || hasLexicalBindingNamed(ast, 'Promise') ||
+      promiseRoot?.name !== 'Promise' || hasTopLevelLexicalBindingNamed(ast, 'Promise') ||
       queueInit.arguments.length !== 0 || !nativePromiseIntrinsicsAreUnmodified(ast)) {
     return false;
   }
