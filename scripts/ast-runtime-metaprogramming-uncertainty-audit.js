@@ -1020,14 +1020,19 @@ function isClosedLocalGenerationPredicateFactory(ast, returnStatement) {
 
   const factoryReferences = bindingReferences(ast, factory.id)
     .filter(reference => reference.identifier.start !== factory.id.start);
-  if (!factoryReferences.length || factoryReferences.some(reference => {
-    if (!reference.isRead()) return true;
+  if (!factoryReferences.length) return fail('no factory references');
+  for (const reference of factoryReferences) {
+    if (!reference.isRead()) return fail('factory reference write at ' + reference.identifier.start);
     const parent = parentByPositionFor(ast).get(reference.identifier.start + ':' + reference.identifier.end);
-    return parent?.type !== 'CallExpression' ||
-      parent.callee?.start !== reference.identifier.start ||
-      parent.callee?.end !== reference.identifier.end ||
-      parent.arguments.length !== 0;
-  })) return fail('factory reference set');
+    if (parent?.type !== 'CallExpression' ||
+        parent.callee?.start !== reference.identifier.start ||
+        parent.callee?.end !== reference.identifier.end ||
+        parent.arguments.length !== 0) {
+      return fail('factory reference at ' + reference.identifier.start + ' parent=' + parent?.type +
+        ' callee=' + parent?.callee?.start + ':' + parent?.callee?.end +
+        ' args=' + parent?.arguments?.length);
+    }
+  }
 
   for (const reference of factoryReferences) {
     const parents = parentByPositionFor(ast);
