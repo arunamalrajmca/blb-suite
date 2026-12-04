@@ -10460,44 +10460,29 @@ test('traces manifest-worker injection-lock Map Promises only in tests without c
 });
 
 
-test('connects tracked injection-lock test identity to the actual production tabs.onUpdated listener', () => {
+test('connects the real lifecycle-test Map insertion and forwarding methods to the production listener', () => {
   const manifest = JSON.stringify({ manifest_version: 3, background: { service_worker: 'background.js' } });
   const productionWorker = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
-  const runCase = (body, workerSource = productionWorker) => run({
+  const lifecycleTest = fs.readFileSync(path.resolve(__dirname, '../tests/browser/service-worker-lifecycle.spec.js'), 'utf8');
+  const fixtures = fs.readFileSync(path.resolve(__dirname, '../tests/browser/fixtures.js'), 'utf8');
+  const thenLine = lifecycleTest.slice(0, lifecycleTest.indexOf('return gate.then(onFulfilled, onRejected);')).split('\\n').length;
+  const catchLine = lifecycleTest.slice(0, lifecycleTest.indexOf('return gate.catch(onRejected);')).split('\\n').length;
+  const runCase = (workerSource = productionWorker, testSource = lifecycleTest) => run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' }, devDependencies: { '@playwright/test': '1.52.0' } }),
-    'scripts/main.js': "require('../tests/browser/injection-lock-map-provenance.spec.js');",
+    'scripts/main.js': "require('../tests/browser/service-worker-lifecycle.spec.js');",
     'extension/manifest.json': manifest,
     'extension/background.js': workerSource,
-    'tests/browser/fixtures.js': [
-      "const { test: base } = require('@playwright/test');",
-      'const test = base.extend({ extensionWorker: async ({ context }, use) => { let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent("serviceworker"); await use(worker); } });',
-      'module.exports = { test };'
-    ].join('\n'),
-    'tests/browser/injection-lock-map-provenance.spec.js': [
-      "const { test } = require('./fixtures');",
-      'function onFailure() {}',
-      'test("tracked injection lock identity", async ({ extensionWorker }) => {',
-      '  await extensionWorker.evaluate(id => {',
-      '    const gate = new Promise(resolve => {});',
-      '    const trackedLock = {',
-      '      then: (onFulfilled, onRejected) => gate.then(onFulfilled, onRejected),',
-      '      catch: onRejected => gate.catch(onRejected)',
-      '    };',
-      ...body,
-      '    const current = contentScriptInjectionLocks.get(id);',
-      '    if (current) current.catch(onFailure);',
-      '  }, 7);',
-      '});'
-    ].join('\n')
+    'tests/browser/fixtures.js': fixtures,
+    'tests/browser/service-worker-lifecycle.spec.js': testSource
   });
-  const insertion = ['contentScriptInjectionLocks.set(id, trackedLock);'];
-  const positive = runCase(insertion);
+  const positive = runCase();
   const positiveGateSites = positive.dynamicSites.filter(item =>
-    item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
+    item.file === 'tests/browser/service-worker-lifecycle.spec.js' &&
     item.kind === 'external-callback-registration' &&
+    (item.line === thenLine || item.line === catchLine) &&
     (item.expression === 'gate.then' || item.expression === 'gate.catch'));
   assert.equal(positiveGateSites.length, 3,
-    JSON.stringify({positiveGateSites,allSites:positive.dynamicSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
+    JSON.stringify({thenLine,catchLine,positiveGateSites,allSites:positive.dynamicSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
   assert.ok(positiveGateSites.every(item => item.certainty.startsWith('resolved-')),
     JSON.stringify(positiveGateSites));
 
@@ -10520,36 +10505,30 @@ test('connects tracked injection-lock test identity to the actual production tab
       'if (!files.length || !hasHostAccessForTab(activationTab)) return null;');
   const competingConsumer = productionWorker.replace(
     '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
-    '        const competingActivation = contentScriptInjectionLocks.get(tabId);\n        const earlierActivation = contentScriptInjectionLocks.get(tabId);'
+    '        const competingActivation = contentScriptInjectionLocks.get(tabId);\\n        const earlierActivation = contentScriptInjectionLocks.get(tabId);'
+  );
+  const earlyDeleteTest = lifecycleTest.replace(
+    '    contentScriptInjectionLocks.set(id, trackedLock);\\n    state.recoveryPromise = ensureContentScriptInTab(id);',
+    '    contentScriptInjectionLocks.set(id, trackedLock);\\n    contentScriptInjectionLocks.delete(id);\\n    state.recoveryPromise = ensureContentScriptInTab(id);'
   );
   const negatives = [
-    ['different listener', wrongListener],
-    ['non-async return', nonAsyncReturn],
-    ['competing consumer', competingConsumer]
+    ['different listener', wrongListener, lifecycleTest],
+    ['non-async return', nonAsyncReturn, lifecycleTest],
+    ['competing consumer', competingConsumer, lifecycleTest],
+    ['delete before production activation', productionWorker, earlyDeleteTest]
   ];
-  for (const [name, workerSource] of negatives) {
-    const result = runCase(insertion, workerSource);
+  for (const [name, workerSource, testSource] of negatives) {
+    const result = runCase(workerSource, testSource);
     const gateSites = result.dynamicSites.filter(item =>
-      item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
+      item.file === 'tests/browser/service-worker-lifecycle.spec.js' &&
       item.kind === 'external-callback-registration' &&
+      (item.line === thenLine || item.line === catchLine) &&
       (item.expression === 'gate.then' || item.expression === 'gate.catch'));
     assert.equal(gateSites.length, 3, name + ': ' + JSON.stringify(result.dynamicSites));
     assert.ok(gateSites.every(item => item.certainty === 'unresolved-callback-owner'),
       name + ': ' + JSON.stringify(gateSites));
     assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
   }
-  const earlyDelete = runCase([
-    ...insertion,
-    'contentScriptInjectionLocks.delete(id);'
-  ]);
-  const earlyDeleteSites = earlyDelete.dynamicSites.filter(item =>
-    item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
-    item.kind === 'external-callback-registration' &&
-    (item.expression === 'gate.then' || item.expression === 'gate.catch'));
-  assert.equal(earlyDeleteSites.length, 3, JSON.stringify(earlyDelete.dynamicSites));
-  assert.ok(earlyDeleteSites.every(item => item.certainty === 'unresolved-callback-owner'),
-    JSON.stringify(earlyDeleteSites));
-  assert.equal(earlyDelete.parseErrors.length, 0, JSON.stringify(earlyDelete.parseErrors));
   assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
 });
 
