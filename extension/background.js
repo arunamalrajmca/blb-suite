@@ -352,44 +352,44 @@ function commitStudyTopicSelection(requestId, topic) {
     return {ok:true, topic:value};
   });
 }
-function updateStudyAutoStopMinutes(...args) {
-  return runStudyMutation(() => updateStudyAutoStopMinutesUnlocked(...args));
+function updateStudyAutoStopMinutes(value) {
+  return runStudyMutation(() => updateStudyAutoStopMinutesUnlocked(value));
 }
-function startStudyTopicFromPopup(...args) {
-  return runStudyMutation(() => startStudyTopicFromPopupUnlocked(...args));
+function startStudyTopicFromPopup(title, note = "") {
+  return runStudyMutation(() => startStudyTopicFromPopupUnlocked(title, note));
 }
-function stopStudyRecording(...args) {
-  return runStudyMutation(() => stopStudyRecordingUnlocked(...args));
+function stopStudyRecording() {
+  return runStudyMutation(() => stopStudyRecordingUnlocked());
 }
-function addStudyNoteToTopic(...args) {
-  return runStudyMutation(() => addStudyNoteToTopicUnlocked(...args));
+function addStudyNoteToTopic(topic, note, expectedSessionId = "") {
+  return runStudyMutation(() => addStudyNoteToTopicUnlocked(topic, note, expectedSessionId));
 }
-function updateStudyNoteToTopic(...args) {
-  return runStudyMutation(() => updateStudyNoteToTopicUnlocked(...args));
+function updateStudyNoteToTopic(topic, originalNote, note, expectedSessionId = "") {
+  return runStudyMutation(() => updateStudyNoteToTopicUnlocked(topic, originalNote, note, expectedSessionId));
 }
-function recordStudyRefs(...args) {
-  return runStudyMutation(() => recordStudyRefsUnlocked(...args));
+function recordStudyRefs(refs) {
+  return runStudyMutation(() => recordStudyRefsUnlocked(refs));
 }
-function recordStudyStrong(...args) {
-  return runStudyMutation(() => recordStudyStrongUnlocked(...args));
+function recordStudyStrong(entry) {
+  return runStudyMutation(() => recordStudyStrongUnlocked(entry));
 }
-function recordStudySearchTerm(...args) {
-  return runStudyMutation(() => recordStudySearchTermUnlocked(...args));
+function recordStudySearchTerm(text) {
+  return runStudyMutation(() => recordStudySearchTermUnlocked(text));
 }
-function recordStudyEntry(...args) {
-  return runStudyMutation(() => recordStudyEntryUnlocked(...args));
+function recordStudyEntry(text, book, parsed, version = "kjv") {
+  return runStudyMutation(() => recordStudyEntryUnlocked(text, book, parsed, version));
 }
-function clearStudyTopic(...args) {
-  return runStudyMutation(() => clearStudyTopicUnlocked(...args));
+function clearStudyTopic(topic) {
+  return runStudyMutation(() => clearStudyTopicUnlocked(topic));
 }
-function clearStudySessions(...args) {
-  return runStudyMutation(() => clearStudySessionsUnlocked(...args));
+function clearStudySessions() {
+  return runStudyMutation(() => clearStudySessionsUnlocked());
 }
-function checkStudyAutoStop(...args) {
-  return runStudyMutation(() => checkStudyAutoStopUnlocked(...args));
+function checkStudyAutoStop() {
+  return runStudyMutation(() => checkStudyAutoStopUnlocked());
 }
-function restoreStudyBackupFromPopup(...args) {
-  return runStudyMutation(() => restoreStudyBackupFromPopupUnlocked(...args));
+function restoreStudyBackupFromPopup(study) {
+  return runStudyMutation(() => restoreStudyBackupFromPopupUnlocked(study));
 }
 
 // Study mutations share one service-worker queue. Every read/modify/write
