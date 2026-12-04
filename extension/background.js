@@ -7641,7 +7641,7 @@ function beginSelectionMenuContextSync() {
 }
 
 function isSelectionMenuContextSyncCurrent(generation) {
-  return generation === selectionMenuContextSyncGeneration;
+  return generation == null || generation === selectionMenuContextSyncGeneration;
 }
 
 async function syncSelectionMenusAfterTabReplacement(addedTabId) {
