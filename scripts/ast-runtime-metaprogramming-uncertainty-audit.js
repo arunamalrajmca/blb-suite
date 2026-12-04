@@ -546,6 +546,7 @@ function nativePromiseIntrinsicsAreUnmodified(ast) {
   ]);
   const reflectiveMutationMethods = new Set(['set', 'defineProperty', 'deleteProperty']);
   const nodes = [];
+  const staticPath = node => node?.type === 'Identifier' ? node.name : memberName(node);
   visit(ast, node => nodes.push(node));
 
   // Resolve simple immutable aliases before checking writes. Iterate to a
@@ -557,7 +558,7 @@ function nativePromiseIntrinsicsAreUnmodified(ast) {
     for (const node of nodes) {
       if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
         const name = node.id.name;
-        const source = memberName(node.init);
+        const source = staticPath(node.init);
         if (promiseAliases.has(source) || source === 'globalThis.Promise' ||
             source === 'window.Promise' || source === 'self.Promise') {
           if (!promiseAliases.has(name)) { promiseAliases.add(name); changed = true; }
@@ -586,7 +587,7 @@ function nativePromiseIntrinsicsAreUnmodified(ast) {
   for (const node of nodes) {
     if (mutated) break;
     if (node.type === 'AssignmentExpression') {
-      const target = memberName(node.left);
+      const target = staticPath(node.left);
       if (isGlobalPromisePath(target) || isPromisePath(target) ||
           node.left?.type === 'Identifier' && (promiseAliases.has(node.left.name) ||
             prototypeAliases.has(node.left.name) || globalAliases.has(node.left.name))) {
@@ -596,7 +597,7 @@ function nativePromiseIntrinsicsAreUnmodified(ast) {
     }
     if ((node.type === 'UpdateExpression' ||
          node.type === 'UnaryExpression' && node.operator === 'delete') &&
-        isPromisePath(memberName(node.argument))) {
+        isPromisePath(staticPath(node.argument))) {
       mutated = true;
       break;
     }
@@ -606,7 +607,7 @@ function nativePromiseIntrinsicsAreUnmodified(ast) {
     if (!root || !['Object', 'Reflect'].includes(root.name)) continue;
     if (root.name === 'Object' && !descriptorMethods.has(method)) continue;
     if (root.name === 'Reflect' && !reflectiveMutationMethods.has(method)) continue;
-    if (isPromisePath(memberName(node.arguments[0]))) {
+    if (isPromisePath(staticPath(node.arguments[0]))) {
       mutated = true;
       break;
     }
