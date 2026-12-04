@@ -62,15 +62,17 @@ function collectorFor(type, anchors) {
     blbUrl
   };
   vm.runInNewContext(collectorSource + '\nthis.__collector = collectKingsBibleReferences;', context);
-  return (url = 'https://www.thekingsbible.com/' + (type === 'concordance' ? 'Concordance/faith' : 'Dictionary/test')) =>
-    context.__collector({
-      querySelectorAll(selector) {
-        if (type === 'concordance') {
-          return anchors.filter(anchor => String(anchor.getAttribute('href') || '').startsWith('/Bible/'));
+  return {
+    collect: (url = 'https://www.thekingsbible.com/' + (type === 'concordance' ? 'Concordance/faith' : 'Dictionary/test')) =>
+      context.__collector({
+        querySelectorAll(selector) {
+          if (type === 'concordance') {
+            return anchors.filter(anchor => String(anchor.getAttribute('href') || '').startsWith('/Bible/'));
+          }
+          return anchors.filter(anchor => anchor.getAttribute('data-bible') != null || /\bbible\b/i.test(anchor.getAttribute('class') || ''));
         }
-        return anchors.filter(anchor => anchor.getAttribute('data-bible') != null || /\bbible\b/i.test(anchor.getAttribute('class') || ''));
-      }
-    }, url);
+      }, url)
+  };
 }
 
 
@@ -137,14 +139,14 @@ function makeConcordancePage({ entries = [], pageLinks = [], pageNumbers = [] } 
 
 test.describe("The King's Bible MultiVerse collector behavior", () => {
   test('Concordance uses the structured Bible URL when a caption is malformed and deduplicates equivalent targets', () => {
-    const collect = collectorFor('concordance', [
+    const collector = collectorFor('concordance', [
       makeAnchor({ href: '/Bible/2/4?verse=14', text: 'unparseable caption' }),
       makeAnchor({ href: '/Bible/2/4?verse=14', text: 'Exodus 4:14' }),
       makeAnchor({ href: '/Dictionary/Exodus', text: 'Exodus 4:14' }),
       makeAnchor({ href: '/Bible/999/4?verse=14', text: 'unparseable caption' })
     ]);
 
-    const refs = collect();
+    const refs = collector.collect();
     expect(refs).toHaveLength(1);
     expect(refs[0]).toMatchObject({
       book: 'Exodus',
