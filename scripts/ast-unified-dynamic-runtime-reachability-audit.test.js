@@ -4191,6 +4191,52 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
 });
 
 
+test('proves serialized worker queue callbacks against the actual production background source', () => {
+  const productionBackground = fs.readFileSync(
+    path.join(__dirname, '../extension/background.js'),
+    'utf8'
+  );
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': productionBackground,
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\\n'),
+    'tests/browser/worker-reconciliation-queue-production.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("production worker queue snapshot", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    const reconciliation = runtimeContentScriptReconciliationQueue;',
+      '    await Promise.all([',
+      '      reconciliation.catch(onProductionQueueFailure),',
+      '      reconcileRuntimeContentScriptRegistrations().catch(onProductionQueueFailure)',
+      '    ]);',
+      '    if (reconciliation === runtimeContentScriptReconciliationQueue) return;',
+      '  });',
+      '});'
+    ].join('\\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/worker-reconciliation-queue-production.spec.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.callback === 'onProductionQueueFailure'
+  );
+  assert.equal(sites.length, 2, JSON.stringify(sites));
+  assert.ok(sites.every(site => site.certainty.startsWith('resolved-')), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('bridges only the exact manifest-worker reconciliation Promise queue into serialized evaluate callbacks', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
