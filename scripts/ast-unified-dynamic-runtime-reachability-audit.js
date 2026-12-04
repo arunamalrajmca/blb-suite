@@ -5387,6 +5387,33 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const valueKey = workerBindings?.get(declaration.id);
       if (!valueKey) return false;
       let guarded = false, forwarded = false, returned = false;
+      let guardUseCount = 0, catchReceiverUseCount = 0, returnUseCount = 0;
+      let unsupportedValueUse = false;
+      visit(consumer.body, (node, parent) => {
+        if (node.type !== 'Identifier' || workerBindings?.get(node) !== valueKey) return;
+        if (parent?.type === 'VariableDeclarator' && parent.id === node) return;
+        if (parent?.type === 'IfStatement' && parent.test === node) {
+          guardUseCount++;
+          return;
+        }
+        if (parent?.type === 'MemberExpression' && parent.object === node &&
+            !parent.computed && parent.property?.name === 'catch') {
+          const call = parents?.get(parent);
+          if (call?.type === 'CallExpression' && call.callee === parent) {
+            catchReceiverUseCount++;
+            return;
+          }
+        }
+        if (parent?.type === 'ReturnStatement' && parent.argument === node) {
+          returnUseCount++;
+          return;
+        }
+        // A copied alias, passed/stored value, extra method call, or other
+        // reference can introduce a consumer outside the narrowly proven
+        // async-return/catch path. Do not let the single known read stand in
+        // for complete ownership of the Map value.
+        unsupportedValueUse = true;
+      });
       visit(consumer.body, node => {
         if (node.type === 'IfStatement' && node.test?.type === 'Identifier' &&
             workerBindings?.get(node.test) === valueKey) {
@@ -5410,7 +5437,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           forwarded = catchForward && thenForward;
         }
       });
-      return guarded && forwarded && returned;
+      return guarded && forwarded && returned && !unsupportedValueUse &&
+        guardUseCount === 1 && catchReceiverUseCount === 1 && returnUseCount === 1;
     };
     const manifestWorkerPromiseMapSafeForTestUse = (mapName, useNode) => {
       const workerBoundary = serializedWorkerCallbackBoundary(useNode);
@@ -6169,6 +6197,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const operationIsDirectConst = operationDeclaration &&
         promiseMapParents?.get(operationDeclaration)?.kind === 'const' &&
         promiseMapParents?.get(promiseMapParents.get(operationDeclaration)) === reconcileFunction.body;
+      // The queued Promise is also returned to callers. Its identity is trusted
+      // only while the declaration, queue publication, and return are its
+      // complete use set. An alias or own-method write could otherwise let an
+      // unknown consumer replace .then/.catch before the queue is published.
+      const operationUsesAreClosed = (() => {
+        if (!operationKey || !operationDeclaration || !assignment) return false;
+        const uses = [];
+        visit(ast, node => {
+          if (node.type === 'Identifier' && bindings.get(node) === operationKey) uses.push(node);
+        });
+        const declarationId = operationDeclaration.id;
+        const publicationReceiver = assignment.right?.callee?.object;
+        const returnUses = uses.filter(reference => {
+          const parent = parentByFile.get(file)?.get(reference);
+          return parent?.type === 'ReturnStatement' && parent.argument === reference;
+        });
+        return uses.length === 3 && uses.includes(declarationId) &&
+          uses.includes(publicationReceiver) && returnUses.length === 1 &&
+          uses.includes(returnUses[0]);
+      })();
       const assignmentStatement = assignment && parentByFile.get(file)?.get(assignment);
       const assignmentInReconciler = assignment && reconcileFunction &&
         assignmentStatement?.type === 'ExpressionStatement' &&
@@ -6205,7 +6253,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           bindings.get(returns[0].argument) === operationKey;
       })();
       if (queueKey && nativeResolve && reconcilerIsTopLevel && operationKey &&
-          operationIsDirectConst && queueCatch && assignmentInReconciler &&
+          operationIsDirectConst && operationUsesAreClosed && queueCatch && assignmentInReconciler &&
           queueIdentifierUses === 3) {
         manifestWorkerNativePromiseBindingNames.add(queueName);
         if (reconcilerReturnsOnlyOperation) {

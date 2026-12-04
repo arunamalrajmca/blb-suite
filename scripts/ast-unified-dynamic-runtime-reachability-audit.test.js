@@ -4191,6 +4191,53 @@ test('bridges only proven manifest-worker Promise Map values through serialized 
 });
 
 
+test('proves serialized worker queue callbacks against the actual production background source', () => {
+  const productionBackground = fs.readFileSync(
+    path.join(__dirname, '../extension/background.js'),
+    'utf8'
+  );
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': productionBackground,
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\n'),
+    'tests/browser/worker-reconciliation-queue-production.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("production worker queue snapshot", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    const onProductionQueueFailure = error => { throw error; };',
+      '    const reconciliation = runtimeContentScriptReconciliationQueue;',
+      '    await Promise.all([',
+      '      reconciliation.catch(onProductionQueueFailure),',
+      '      reconcileRuntimeContentScriptRegistrations().catch(onProductionQueueFailure)',
+      '    ]);',
+      '    if (reconciliation === runtimeContentScriptReconciliationQueue) return;',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  const sites = result.dynamicSites.filter(item =>
+    item.file === 'tests/browser/worker-reconciliation-queue-production.spec.js' &&
+    item.kind === 'external-callback-registration' &&
+    item.callback === 'onProductionQueueFailure'
+  );
+  assert.equal(sites.length, 2, JSON.stringify(sites));
+  assert.ok(sites.every(site => site.certainty.startsWith('resolved-')), JSON.stringify(sites));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('bridges only the exact manifest-worker reconciliation Promise queue into serialized evaluate callbacks', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
@@ -4244,6 +4291,68 @@ test('bridges only the exact manifest-worker reconciliation Promise queue into s
   assert.ok(reconcilerCatch.certainty.startsWith('resolved-'), JSON.stringify(reconcilerCatch));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('does not bridge the worker reconciliation queue when its operation Promise escapes or its methods are replaced', () => {
+  const makeFiles = mutation => ({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({
+      manifest_version: 3,
+      background: { service_worker: 'background.js' }
+    }),
+    'extension/background.js': [
+      'let runtimeContentScriptReconciliationQueue = Promise.resolve();',
+      'function reconcileRuntimeContentScriptRegistrationsNow() {}',
+      'function onReconciliationFailure() {}',
+      'function reconcileRuntimeContentScriptRegistrations() {',
+      '  const operation = runtimeContentScriptReconciliationQueue.catch(() => {}).then(() => reconcileRuntimeContentScriptRegistrationsNow());',
+      mutation,
+      '  runtimeContentScriptReconciliationQueue = operation.then(() => undefined, () => undefined);',
+      '  return operation;',
+      '}'
+    ].join('\n'),
+    'tests/browser/fixtures.js': [
+      'const test = base.extend({',
+      '  extensionWorker: async ({ context }, use) => {',
+      '    let [worker] = context.serviceWorkers();',
+      '    if (!worker) worker = await context.waitForEvent("serviceworker");',
+      '    await use(worker);',
+      '  }',
+      '});'
+    ].join('\n'),
+    'tests/browser/worker-reconciliation-queue-adversarial.spec.js': [
+      'const { test } = require("./fixtures");',
+      'test("worker queue operation owner", async ({ extensionWorker }) => {',
+      '  await extensionWorker.evaluate(async () => {',
+      '    const reconciliation = runtimeContentScriptReconciliationQueue;',
+      '    await reconciliation.catch(onReconciliationFailure);',
+      '    await reconcileRuntimeContentScriptRegistrations().catch(onReconciliationFailure);',
+      '  });',
+      '});'
+    ].join('\n')
+  });
+  const cases = [
+    { name: 'operation alias escape', mutation: '  globalThis.retainedOperation = operation;' },
+    { name: 'operation then replacement', mutation: '  operation.then = callback => callback();' },
+    { name: 'operation catch replacement', mutation: '  operation.catch = callback => callback();' },
+    { name: 'operation then defined through reflection', mutation: "  Object.defineProperty(operation, 'then', {value: callback => callback()});" },
+    { name: 'operation prototype replacement', mutation: '  Object.setPrototypeOf(operation, customPromisePrototype);' }
+  ];
+  for (const candidate of cases) {
+    const result = run(makeFiles(candidate.mutation));
+    const sites = result.dynamicSites.filter(item =>
+      item.file === 'tests/browser/worker-reconciliation-queue-adversarial.spec.js' &&
+      item.kind === 'external-callback-registration' &&
+      item.callback === 'onReconciliationFailure');
+    assert.ok(sites.length >= 2, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.ok(sites.every(site =>
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      candidate.name + ': ' + JSON.stringify(sites));
+    assert.equal(result.parseErrors.length, 0,
+      candidate.name + ': ' + JSON.stringify(result.parseErrors));
+  }
+});
+
 
 test('does not bridge a shadowed or opaquely replaced worker reconciliation queue', () => {
   const shadowed = run({
@@ -10511,11 +10620,41 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
     '    contentScriptInjectionLocks.set(id, trackedLock);\n    state.recoveryPromise = ensureContentScriptInTab(id);',
     '    contentScriptInjectionLocks.set(id, trackedLock);\n    contentScriptInjectionLocks.delete(id);\n    state.recoveryPromise = ensureContentScriptInTab(id);'
   );
+  const escapedConsumerValue = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        globalThis.retainedEarlierActivation = earlierActivation;'
+  );
+  const aliasedConsumerValue = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        const retainedEarlierActivation = earlierActivation;'
+  );
+  const passedConsumerValue = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        observeActivation(earlierActivation);'
+  );
+  const replacedCatchMethod = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        earlierActivation.catch = onFailure;'
+  );
+  const definedCatchMethod = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    "        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        Object.defineProperty(earlierActivation, 'catch', {value:onFailure});"
+  );
+  const replacedPrototype = productionWorker.replace(
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);',
+    '        const earlierActivation = contentScriptInjectionLocks.get(tabId);\n        Object.setPrototypeOf(earlierActivation, customPromisePrototype);'
+  );
   const negatives = [
     ['different listener', wrongListener, lifecycleTest],
     ['non-async return', nonAsyncReturn, lifecycleTest],
     ['competing consumer', competingConsumer, lifecycleTest],
-    ['delete before production activation', productionWorker, earlyDeleteTest]
+    ['delete before production activation', productionWorker, earlyDeleteTest],
+    ['escaped production Map value', escapedConsumerValue, lifecycleTest],
+    ['aliased production Map value', aliasedConsumerValue, lifecycleTest],
+    ['passed production Map value', passedConsumerValue, lifecycleTest],
+    ['replaced production Map value catch method', replacedCatchMethod, lifecycleTest],
+    ['defined production Map value catch method', definedCatchMethod, lifecycleTest],
+    ['replaced production Map value prototype', replacedPrototype, lifecycleTest]
   ];
   for (const [name, workerSource, testSource] of negatives) {
     const result = runCase(workerSource, testSource);
