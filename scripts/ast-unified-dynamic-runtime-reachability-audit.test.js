@@ -10496,7 +10496,7 @@ test('connects tracked injection-lock test identity to the actual production tab
     item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
     item.kind === 'external-callback-registration' &&
     (item.expression === 'gate.then' || item.expression === 'gate.catch'));
-  assert.equal(positiveGateSites.length, 2,
+  assert.equal(positiveGateSites.length, 3,
     JSON.stringify({positiveGateSites,allSites:positive.dynamicSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
   assert.ok(positiveGateSites.every(item => item.certainty.startsWith('resolved-')),
     JSON.stringify(positiveGateSites));
@@ -10528,7 +10528,7 @@ test('connects tracked injection-lock test identity to the actual production tab
       item.file === 'tests/browser/injection-lock-map-provenance.spec.js' &&
       item.kind === 'external-callback-registration' &&
       (item.expression === 'gate.then' || item.expression === 'gate.catch'));
-    assert.equal(gateSites.length, 2, name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.equal(gateSites.length, 3, name + ': ' + JSON.stringify(result.dynamicSites));
     assert.ok(gateSites.every(item => item.certainty === 'unresolved-callback-owner'),
       name + ': ' + JSON.stringify(gateSites));
     assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
