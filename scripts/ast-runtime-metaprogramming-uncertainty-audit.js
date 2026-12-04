@@ -1359,12 +1359,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
             functionBindingsByPosition.set(functionPositionKey(definition.name), variable);
           }
         }
-        // Variable.references is the authoritative owner index. References
-        // originating in nested scopes can be exposed through the owning
-        // variable even when they are not present in the declaration scope's
-        // direct reference list.
-        for (const reference of variable.references || []) {
-          functionBindingsByPosition.set(functionPositionKey(reference.identifier), variable);
+      }
+      // Resolve each reference from the scope that owns its source location.
+      // Its resolved Variable is the binding owner, including references that
+      // cross nested function scopes.
+      for (const reference of scope.references || []) {
+        if (reference.resolved) {
+          functionBindingsByPosition.set(
+            functionPositionKey(reference.identifier),
+            reference.resolved
+          );
         }
       }
     }
@@ -1444,22 +1448,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const hasKnownLocalCallbackContract = (identifier, index, argumentCount) => {
       const bindingIdentity = functionBindingVariable(identifier);
       const resolved = bindingIdentity ? localFunctionDefinitionsByBinding.get(bindingIdentity) || [] : [];
-      const binding = bindingVariable(ast, identifier);
-      const bindingIsLocalFunction = binding?.defs?.some(definition =>
-        definition.type === 'FunctionName' ||
-        definition.type === 'Variable' &&
-          ['FunctionExpression', 'ArrowFunctionExpression'].includes(definition.node?.init?.type)
-      );
-      // Never fall back by spelling alone when the call-site identifier resolves
-      // to a parameter, destructured binding, or other non-function local.
-      // Definitions are partitioned by the shared eslint-scope Variable identity;
-      // a missing identity stays unresolved and cannot fall back by spelling.
+      // Name-based fallback is allowed only when the name is globally
+      // unambiguous within this file. A locally-function-shaped shadow (for
+      // example a named function expression) is not sufficient proof that it
+      // shares the outer helper's callback contract.
       const hasUnambiguousLocalDefinition =
         localFunctionDefinitionsByName.has(identifier?.name) &&
         !ambiguousLocalFunctionNames.has(identifier?.name);
       const definitions = resolved.length
         ? resolved
-        : hasUnambiguousLocalDefinition || bindingIsLocalFunction
+        : hasUnambiguousLocalDefinition
           ? localFunctionDefinitionsByName.get(identifier?.name) || []
           : [];
       const candidates = definitions.filter(definition =>
