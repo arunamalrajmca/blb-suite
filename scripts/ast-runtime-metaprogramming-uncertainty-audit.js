@@ -1367,6 +1367,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (localFunctionScopeAnalysisFailed) return null;
       return localFunctionBindingKeys.get(identifier.start + ':' + identifier.end) || null;
     };
+    // Keep function definitions indexed by the same exact lexical key used
+    // at call sites. The name-keyed map above remains useful for iteration and
+    // conservative non-ambiguous handling, but it cannot resolve shadowed names.
+    const localFunctionDefinitionsByBinding = new Map();
+    for (const definitions of localFunctionDefinitions.values()) {
+      for (const definition of definitions) {
+        const key = functionBindingKey(definition.identifier);
+        if (!key) continue;
+        if (!localFunctionDefinitionsByBinding.has(key)) localFunctionDefinitionsByBinding.set(key, []);
+        localFunctionDefinitionsByBinding.get(key).push(definition);
+      }
+    }
     for (const definitions of localFunctionDefinitions.values()) {
       for (const definition of definitions) {
         definition.fn.params.forEach((parameter, index) => {
@@ -1392,7 +1404,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             visitFunctionBody(definition.fn.body, child => {
               if (child.type !== 'CallExpression' || child.callee?.type !== 'Identifier') return;
               const targetKey = functionBindingKey(child.callee);
-              const targetDefinitions = targetKey ? localFunctionDefinitions.get(targetKey) || [] : [];
+              const targetDefinitions = targetKey ? localFunctionDefinitionsByBinding.get(targetKey) || [] : [];
               const argumentIndex = child.arguments.findIndex(argument =>
                 argument.type === 'Identifier' && argument.name === parameterName
               );
@@ -1425,7 +1437,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     };
     const hasKnownLocalCallbackContract = (identifier, index, argumentCount) => {
       const key = functionBindingKey(identifier);
-      const resolved = key ? localFunctionDefinitions.get(key) || [] : [];
+      const resolved = key ? localFunctionDefinitionsByBinding.get(key) || [] : [];
       const binding = bindingVariable(ast, identifier);
       const bindingIsLocalFunction = binding?.defs?.some(definition =>
         definition.type === 'FunctionName' ||
