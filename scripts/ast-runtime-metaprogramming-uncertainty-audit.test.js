@@ -229,6 +229,23 @@ test('recognizes closed native Promise queue wrappers as local callback owners',
   ).length, 0, JSON.stringify(result.observations));
 });
 
+test('recognizes a closed native Promise queue with catch-based recovery', () => {
+  const source = [
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.catch(() => {});',
+    '  return result;',
+    '}',
+    'enqueue(() => work());'
+  ].join('\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
 test('does not confuse nested Promise shadowing with the queue initializer binding', () => {
   const source = [
     'let pending = Promise.resolve();',
@@ -253,7 +270,7 @@ test('proves the production Study and master-toggle Promise queue callback owner
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const unresolvedQueueCallbacks = result.observations.filter(item =>
     item.kind === 'higher-order-callback-boundary' &&
-    /runStudyMutation|runMasterToggle/.test(item.detail)
+    /runStudyMutation|runMasterToggle|enqueueBlbTabCreation/.test(item.detail)
   );
   assert.equal(unresolvedQueueCallbacks.length, 0, JSON.stringify(unresolvedQueueCallbacks));
 });
@@ -275,6 +292,7 @@ test('keeps Promise queue callbacks uncertain after queue identity or intrinsic 
     ['competing queue consumer', 'pending.then(otherOperation);'],
     ['queue reassignment to custom thenable', 'pending = customQueue;'],
     ['Promise.resolve replacement', 'Promise.resolve = customResolve;'],
+    ['Promise.prototype.catch replacement', 'Promise.prototype.catch = customCatch;'],
     ['global Promise replacement', 'globalThis.Promise = customPromise;'],
     ['global object alias replacement', 'const host = globalThis; host.Promise = customPromise;'],
     ['global Promise descriptor replacement', "Object.defineProperty(globalThis, 'Promise', { value: customPromise });"],
