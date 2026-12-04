@@ -10538,6 +10538,18 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     ['Map replacement', [
       'contentScriptInjectionLocks.set(id, trackedLock);',
       'contentScriptInjectionLocks = new Map();'
+    ]],
+    ['Map clear after insertion', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'contentScriptInjectionLocks.clear();'
+    ]],
+    ['Map delete after insertion', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      'contentScriptInjectionLocks.delete(id);'
+    ]],
+    ['computed Map producer', [
+      'contentScriptInjectionLocks.set(id, trackedLock);',
+      "contentScriptInjectionLocks['set'](id + 1, trackedLock);"
     ]]
   ];
   for (const [name, body] of negatives) {
