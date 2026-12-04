@@ -319,6 +319,9 @@ test('keeps Promise queue callbacks uncertain after queue identity or intrinsic 
     ['aliased Promise.resolve replacement', 'const NativePromise = Promise; NativePromise.resolve = customResolve;'],
     ['aliased Promise prototype replacement', 'const NativePromise = globalThis.Promise; NativePromise.prototype.then = customThen;'],
     ['aliased Promise prototype mutation', 'const promisePrototype = Promise.prototype; promisePrototype.catch = customCatch;'],
+    ['destructured Promise prototype mutation', 'const { prototype: promisePrototype } = Promise; promisePrototype.then = customThen;'],
+    ['destructured global Promise mutation', 'const { Promise: NativePromise } = globalThis; NativePromise.prototype.then = customThen;'],
+    ['destructured reflective Promise prototype mutation', "const { prototype: promisePrototype } = Promise; Reflect.set(promisePrototype, 'then', customThen);"],
     ['Promise constructor shadowing', 'const Promise = customPromise;']
   ];
   for (const [name, mutation] of mutations) {
