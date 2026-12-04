@@ -11250,3 +11250,58 @@ test('traces the actual popup optional-permission flow through its Promise.all c
     JSON.stringify(negativeSites));
   assert.equal(negative.parseErrors.length, 0, JSON.stringify(negative.parseErrors));
 });
+
+
+test('rejects ScriptTagger VM queue provenance after queue escape, competing consumption, or reassignment', () => {
+  const makeFiles = mutation => ({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js', test: 'playwright test' } }),
+    'playwright.config.js': "module.exports = { testDir: './tests/browser' };",
+    'extension/background.js': [
+      '// ScriptTagger has a stricter destination identity',
+      'async function openScriptTaggerDestination(url) {',
+      '  return enqueueBlbTabCreation(async () => url);',
+      '}',
+      'async function openBlbDestination(url) {}'
+    ].join('\\n'),
+    'tests/browser/scripttagger-global-injection.spec.js': [
+      "const { test } = require('@playwright/test');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "const background = fs.readFileSync(path.resolve(__dirname, '../../extension/background.js'), 'utf8');",
+      'function harness() {',
+      "  const start = background.indexOf('// ScriptTagger has a stricter destination identity');",
+      "  const end = background.indexOf('async function openBlbDestination(', start);",
+      '  let queue = Promise.resolve();',
+      mutation,
+      '  const context = {',
+      '    enqueueBlbTabCreation: operation => {',
+      '      const result = queue.then(operation, operation);',
+      '      queue = result.catch(() => {});',
+      '      return result;',
+      '    }',
+      '  };',
+      '  vm.runInNewContext(background.slice(start, end), context);',
+      "  context.openScriptTaggerDestination('https://example.org/');",
+      '}',
+      "test('exercise the mutated VM queue', () => harness());"
+    ].join('\\n')
+  });
+  const cases = [
+    { name: 'escape', mutation: '  globalThis.retainedQueue = queue;' },
+    { name: 'competing consumer', mutation: '  queue.then(() => {});' },
+    { name: 'reassignment', mutation: '  queue = Promise.resolve();' }
+  ];
+  for (const candidate of cases) {
+    const result = run(makeFiles(candidate.mutation));
+    const sites = result.dynamicSites.filter(item =>
+      item.file === 'tests/browser/scripttagger-global-injection.spec.js' &&
+      item.kind === 'external-callback-registration' &&
+      item.expression === 'queue.then');
+    assert.ok(sites.length >= 1, candidate.name + ': ' + JSON.stringify(result.dynamicSites));
+    assert.ok(sites.every(site =>
+      site.certainty === 'unresolved-opaque-thenable-callback-owner'),
+      candidate.name + ': ' + JSON.stringify(sites));
+    assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
+  }
+});
