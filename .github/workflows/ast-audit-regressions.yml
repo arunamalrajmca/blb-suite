@@ -8,7 +8,6 @@ on:
     paths:
       - 'scripts/ast-unified-dynamic-runtime-reachability-audit.js'
       - 'scripts/ast-unified-dynamic-runtime-reachability-audit.test.js'
-      - 'scripts/ast-shared-utils.js'
       - '.github/workflows/ast-audit-regressions.yml'
 
 permissions:
