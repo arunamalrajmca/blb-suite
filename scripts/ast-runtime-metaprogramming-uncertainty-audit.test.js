@@ -1159,3 +1159,19 @@ test('keeps callback arguments to unknown Function.call receivers unresolved', (
     item.kind === 'callback-contract' && item.detail.includes('call argument[1]')
   ), JSON.stringify(result.observations));
 });
+
+
+test('distinguishes null-prototype dictionaries from caller-supplied prototype mutation', () => {
+  const safe = run('const dictionary = Object.create(null);');
+  assert.equal(safe.parseErrors.length, 0, JSON.stringify(safe.parseErrors));
+  assert.equal(safe.observations.filter(item =>
+    ['descriptor-or-prototype-mutation', 'prototype-or-descriptor-api'].includes(item.kind)
+  ).length, 0, JSON.stringify(safe.observations));
+
+  const uncertain = run('const prototype = {}; const dictionary = Object.create(prototype);');
+  assert.equal(uncertain.parseErrors.length, 0, JSON.stringify(uncertain.parseErrors));
+  assert.ok(uncertain.observations.some(item => item.kind === 'descriptor-or-prototype-mutation'),
+    JSON.stringify(uncertain.observations));
+  assert.ok(uncertain.observations.some(item => item.kind === 'prototype-or-descriptor-api'),
+    JSON.stringify(uncertain.observations));
+});
