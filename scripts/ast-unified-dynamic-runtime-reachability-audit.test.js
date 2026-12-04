@@ -10525,7 +10525,7 @@ test('proves exact tracked injection-lock identity through the worker Map produc
     (item.expression === 'gate.then' || item.expression === 'gate.catch'));
   assert.equal(positiveGateSites.length, 3, JSON.stringify({positiveGateSites,allSites:positive.dynamicSites,uncertainty:positive.uncertainty,parseErrors:positive.parseErrors}));
   assert.ok(positiveGateSites.every(item => item.certainty.startsWith('resolved-')),
-    JSON.stringify(positiveGateSites));
+    JSON.stringify({positiveGateSites,allSites:positive.dynamicSites}));
 
   const negatives = [
     ['replacement', [
