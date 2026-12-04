@@ -32,9 +32,14 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
   if (full) return all;
   for (const path of changedPaths) {
     if (path === "package.json" || path === "package-lock.json" ||
-        path === "scripts/classify-ast-audit-scope.mjs" ||
         path === "scripts/ast-audit-input-fingerprint.mjs" ||
         path === "scripts/ast-shared-utils.js") return all;
+
+    // The selector and its dedicated contract tests are validated directly
+    // by the HARD-GATE before audit selection. They do not alter any audited
+    // application input and must not force all expensive repository scans.
+    if (path === "scripts/classify-ast-audit-scope.mjs" ||
+        path === "scripts/classify-ast-audit-scope.test.mjs") continue;
 
     let matched = false;
     for (const [name, paths] of Object.entries(auditDefinitions)) {
