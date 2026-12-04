@@ -1359,7 +1359,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             const first = variable.identifiers?.[0] || variable.defs?.find(definition => definition.name)?.name;
             if (!first) continue;
             const key = variable.name + '@' + first.start + ':' + first.end;
-            for (const identifier of variable.identifiers || []) {
+            // Index declaration identifiers as well as ordinary variable identifiers.
+            // eslint-scope may expose function-declaration names through defs.
+            for (const identifier of [
+              ...(variable.identifiers || []),
+              ...(variable.defs || []).map(definition => definition.name).filter(Boolean)
+            ]) {
               localFunctionBindingKeys.set(identifier.start + ':' + identifier.end, key);
             }
             for (const reference of variable.references || []) {
