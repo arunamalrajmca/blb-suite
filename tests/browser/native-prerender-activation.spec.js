@@ -287,11 +287,15 @@ chrome.webNavigation.onTabReplaced.addListener(details => {
       }
     }, 'the visible native Chromium source window');
     execFileSync('xdotool', ['windowfocus','--sync',windowId]);
-    execFileSync('xdotool', ['key','--clearmodifiers','Escape','Tab','Return']);
+    // Escape can cancel Chromium's pending prerender candidate. Activate the
+    // visible link directly first, preserving the browser's native user input
+    // path; if window-manager focus races the click, retry through keyboard
+    // focus without sending Escape.
+    execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'80','60']);
+    execFileSync('xdotool', ['click','--clearmodifiers','1']);
     await delay(1000);
     if (!events.some(event => event.type === 'destination-tab' || event.type === 'tab-replaced')) {
-      // The activation link is fixed at left:24px/top:24px with 24px padding.\n      // Click inside its visible hit box rather than the page body below it.\n      execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'80','60']);
-      execFileSync('xdotool', ['click','--clearmodifiers','1']);
+      execFileSync('xdotool', ['key','--clearmodifiers','Tab','Return']);
       await delay(1000);
     }
     const navigationOrReplacement = await waitFor(() =>
