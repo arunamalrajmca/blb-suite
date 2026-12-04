@@ -1442,11 +1442,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
       );
       // Never fall back by spelling alone when the call-site identifier resolves
       // to a parameter, destructured binding, or other non-function local.
-      const definitions = resolved.length
-        ? resolved
-        : bindingIsLocalFunction
+      const definitions = ambiguousLocalFunctionNames.has(identifier?.name)
+        ? bindingIsLocalFunction
           ? localFunctionDefinitionsByName.get(identifier?.name) || []
-          : [];
+          : []
+        : resolved.length
+          ? resolved
+          : bindingIsLocalFunction
+            ? localFunctionDefinitionsByName.get(identifier?.name) || []
+            : [];
       const candidates = definitions.filter(definition =>
         localFunctionCanReceiveArgument(definition, argumentCount)
       );
