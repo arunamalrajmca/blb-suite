@@ -5326,8 +5326,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
           listenerCallbacks.push(node.arguments[0]);
         }
       });
-      if (listenerCallbacks.length !== 1) return false;
-      const listener = listenerCallbacks[0];
+      if (!listenerCallbacks.length) return false;
+      const listenersWithMapRead = listenerCallbacks.filter(listener => {
+        let reads = 0;
+        visit(listener.body, node => {
+          if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
+              node.callee.computed || node.callee.property?.name !== 'then') return;
+          const callback = node.arguments[0];
+          if (!['ArrowFunctionExpression', 'FunctionExpression'].includes(callback?.type) ||
+              callback.async !== true) return;
+          visit(callback.body, nested => {
+            if (nested.type === 'CallExpression' && nested.callee?.type === 'MemberExpression' &&
+                !nested.callee.computed && nested.callee.property?.name === 'get' &&
+                nested.callee.object?.type === 'Identifier' &&
+                nested.callee.object.name === mapName &&
+                workerBindings?.get(nested.callee.object) === mapBinding) reads++;
+          });
+        });
+        return reads > 0;
+      });
+      if (listenersWithMapRead.length !== 1) return false;
+      const listener = listenersWithMapRead[0];
       const asyncConsumers = [];
       visit(listener.body, node => {
         if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
