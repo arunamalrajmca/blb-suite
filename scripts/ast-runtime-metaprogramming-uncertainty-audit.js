@@ -1297,6 +1297,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const identifier = node.type === 'FunctionDeclaration' ? node.id : node.id;
       localFunctionDefinitions.get(name).push({fn, identifier, parameterCount:fn.params.length, positions:new Set()});
     });
+    // Keep the original same-name candidates for a conservative arity
+    // fallback if scope resolution cannot distinguish nested declarations.
+    const localFunctionDefinitionsByName = new Map(
+      [...localFunctionDefinitions].map(([name, definitions]) => [name, [...definitions]])
+    );
     const ambiguousLocalFunctionNames = new Set();
     for (const [name, definitions] of localFunctionDefinitions) {
       if (definitions.length > 1) ambiguousLocalFunctionNames.add(name);
@@ -1412,10 +1417,30 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
     }
-    const hasKnownLocalCallbackContract = (identifier, index) => {
+    const localFunctionCanReceiveArgument = (definition, argumentCount) => {
+      if (!Number.isInteger(argumentCount) || definition.parameterCount >= argumentCount ||
+          definition.fn.params.some(parameter => parameter.type === 'RestElement')) return true;
+      let dynamicArgumentAccess = false;
+      visitFunctionBody(definition.fn, child => {
+        if (child.type === 'Identifier' && child.name === 'arguments' ||
+            child.type === 'WithStatement' ||
+            child.type === 'CallExpression' && child.callee?.type === 'Identifier' &&
+              child.callee.name === 'eval') {
+          dynamicArgumentAccess = true;
+        }
+      });
+      return dynamicArgumentAccess;
+    };
+    const hasKnownLocalCallbackContract = (identifier, index, argumentCount) => {
       const key = functionBindingKey(identifier);
-      const definitions = key ? localFunctionDefinitions.get(key) || [] : [];
-      return definitions.length > 0 && definitions.every(definition =>
+      const resolved = key ? localFunctionDefinitions.get(key) || [] : [];
+      const definitions = resolved.length
+        ? resolved
+        : localFunctionDefinitionsByName.get(identifier?.name) || [];
+      const candidates = definitions.filter(definition =>
+        localFunctionCanReceiveArgument(definition, argumentCount)
+      );
+      return candidates.length > 0 && candidates.every(definition =>
         definition.parameterCount > index && definition.positions.has(index)
       );
     };
@@ -1743,7 +1768,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
               relativeFile === 'extension/blb-page-selection-button.js' &&
               node.callee.name === 'safeRuntimeSendMessage' && index === 1;
             if ((['FunctionExpression', 'ArrowFunctionExpression'].includes(arg.type) || arg.type === 'SpreadElement' && arg.argument?.type === 'Identifier') &&
-                !hasKnownLocalCallbackContract(node.callee, index) &&
+                !hasKnownLocalCallbackContract(node.callee, index, node.arguments.length) &&
                 !knownInjectedCallbackContract) {
               add(file, arg, 'higher-order-callback-boundary',
                 (arg.type === 'SpreadElement' ? 'spread callback values passed to ' : 'callback passed to ') +
