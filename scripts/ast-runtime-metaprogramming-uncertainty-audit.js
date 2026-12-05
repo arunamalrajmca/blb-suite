@@ -1303,6 +1303,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       [...localFunctionDefinitions].map(([name, definitions]) => [name, [...definitions]])
     );
     const ambiguousLocalFunctionNames = new Set();
+    const namedFunctionExpressionNames = new Set();
     for (const [name, definitions] of localFunctionDefinitions) {
       if (definitions.length > 1) ambiguousLocalFunctionNames.add(name);
     }
@@ -1328,6 +1329,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression' ||
           node.type === 'FunctionExpression') markAmbiguousFunctionName(node.id);
+      if (node.type === 'FunctionExpression' && node.id?.type === 'Identifier') {
+        namedFunctionExpressionNames.add(node.id.name);
+      }
     });
     // Build one dedicated scope graph for this callback-contract pass and map
     // both declarations and resolved references to its exact Variable objects.
@@ -1434,6 +1438,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return shadowed;
     };
     const lexicalFunctionDefinitionsFor = identifier => {
+      // A named function-expression self-binding can coexist with an outer
+      // declaration of the same spelling. Keep callback ownership unresolved
+      // for that name rather than treating the outer declaration as a proven
+      // owner across the expression's independent name-binding boundary.
+      if (namedFunctionExpressionNames.has(identifier?.name)) return [];
       const callScopes = lexicalScopeChain(identifier);
       if (!callScopes.length) return [];
       const candidates = localFunctionDefinitionsByName.get(identifier?.name) || [];
