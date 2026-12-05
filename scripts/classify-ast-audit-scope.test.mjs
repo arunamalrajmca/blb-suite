@@ -5,28 +5,28 @@ import { selectAstAudits } from "./classify-ast-audit-scope.mjs";
 const nonExtensionJs = ["symbol", "repository", "owner", "cross_module", "runtime", "unified", "computed", "metaprogramming"];
 const nonExtensionModules = ["owner", "cross_module", "runtime", "unified", "computed", "metaprogramming"];
 
-test("analyzer JavaScript changes rerun every whole-repository scanner that parses them", () => {
-  for (const path of [
-    "scripts/ast-symbol-reference-audit.js",
-    "scripts/ast-repository-reachability-audit.test.js",
-    "scripts/ast-owner-aware-node-reachability-audit.js",
-    "scripts/ast-cross-module-dynamic-reachability-audit.test.js",
-    "scripts/ast-runtime-flow-reachability-audit.js",
-    "scripts/ast-unified-dynamic-runtime-reachability-audit.test.js",
-    "scripts/ast-computed-property-reachability-audit.js",
-    "scripts/ast-runtime-metaprogramming-uncertainty-audit.js"
-  ]) assert.deepEqual(selectAstAudits([path]), nonExtensionJs, path);
+test("audit implementation and fixture changes run their owned audit, not every scanner", () => {
+  const cases = [
+    ["scripts/ast-symbol-reference-audit.js", ["symbol"]],
+    ["scripts/ast-repository-reachability-audit.test.js", ["repository"]],
+    ["scripts/ast-owner-aware-node-reachability-audit.js", ["owner", "cross_module", "unified"]],
+    ["scripts/ast-cross-module-dynamic-reachability-audit.test.js", ["cross_module"]],
+    ["scripts/ast-runtime-flow-reachability-audit.js", ["runtime", "unified"]],
+    ["scripts/ast-unified-dynamic-runtime-reachability-audit.test.js", ["cross_module", "unified"]],
+    ["scripts/ast-computed-property-reachability-audit.js", ["computed"]],
+    ["scripts/ast-runtime-metaprogramming-uncertainty-audit.js", ["metaprogramming"]]
+  ];
+  for (const [path, expected] of cases) assert.deepEqual(selectAstAudits([path]), expected, path);
 });
 
-test("the executable-source analyzer's own source change also selects its extension-only audit", () => {
-  assert.deepEqual(selectAstAudits(["scripts/ast-executable-source-coverage-audit.js"]),
-    ["symbol", "repository", "owner", "cross_module", "runtime", "unified", "computed", "executable_source", "metaprogramming"]);
+test("the executable-source analyzer's own source change runs its dedicated audit", () => {
+  assert.deepEqual(selectAstAudits(["scripts/ast-executable-source-coverage-audit.js"]), ["executable_source"]);
 });
 
 test("module-format changes select only scanners that parse CJS/MJS files", () => {
   assert.deepEqual(selectAstAudits(["scripts/helper.mjs"]), nonExtensionModules);
   assert.deepEqual(selectAstAudits(["scripts/helper.cjs"]), nonExtensionModules);
-  assert.deepEqual(selectAstAudits(["scripts/classify-ast-audit-scope.test.mjs"]), nonExtensionModules);
+  assert.deepEqual(selectAstAudits(["scripts/classify-ast-audit-scope.test.mjs"]), []);
 });
 
 test("extension JavaScript changes select every whole-repository JS consumer but not the Node-only graph", () => {
@@ -64,14 +64,20 @@ test("workflow and composite-action execution roots select only graph-root consu
 
 test("shared package/parser inputs and unknown AST helper files fail safe to all audits", () => {
   for (const path of [
-    "package.json", "package-lock.json", "scripts/classify-ast-audit-scope.mjs",
-    "scripts/ast-audit-input-fingerprint.mjs", "scripts/ast-shared-utils.js",
+    "package.json", "package-lock.json", "scripts/ast-audit-input-fingerprint.mjs", "scripts/ast-shared-utils.js",
     "scripts/ast-new-shared-helper.js"
   ]) assert.equal(selectAstAudits([path]).length, 9, path);
 });
 
 test("manual full audit selection runs every audit", () => {
   assert.equal(selectAstAudits([], { full: true }).length, 9);
+});
+
+test("selector implementation and its dedicated contract tests do not trigger repository scans", () => {
+  assert.deepEqual(selectAstAudits([
+    "scripts/classify-ast-audit-scope.mjs",
+    "scripts/classify-ast-audit-scope.test.mjs"
+  ]), []);
 });
 
 test("unrelated documentation and styling changes select no AST audits", () => {

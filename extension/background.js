@@ -352,44 +352,44 @@ function commitStudyTopicSelection(requestId, topic) {
     return {ok:true, topic:value};
   });
 }
-function updateStudyAutoStopMinutes(...args) {
-  return runStudyMutation(() => updateStudyAutoStopMinutesUnlocked(...args));
+function updateStudyAutoStopMinutes(value, refreshAlarm) {
+  return runStudyMutation(() => updateStudyAutoStopMinutesUnlocked(value, refreshAlarm));
 }
-function startStudyTopicFromPopup(...args) {
-  return runStudyMutation(() => startStudyTopicFromPopupUnlocked(...args));
+function startStudyTopicFromPopup(title, note = "", refreshAlarm) {
+  return runStudyMutation(() => startStudyTopicFromPopupUnlocked(title, note, refreshAlarm));
 }
-function stopStudyRecording(...args) {
-  return runStudyMutation(() => stopStudyRecordingUnlocked(...args));
+function stopStudyRecording(reason = 'manual', clearAlarm) {
+  return runStudyMutation(() => stopStudyRecordingUnlocked(reason, clearAlarm));
 }
-function addStudyNoteToTopic(...args) {
-  return runStudyMutation(() => addStudyNoteToTopicUnlocked(...args));
+function addStudyNoteToTopic(topic, note, expectedSessionId = "") {
+  return runStudyMutation(() => addStudyNoteToTopicUnlocked(topic, note, expectedSessionId));
 }
-function updateStudyNoteToTopic(...args) {
-  return runStudyMutation(() => updateStudyNoteToTopicUnlocked(...args));
+function updateStudyNoteToTopic(topic, originalNote, note, expectedSessionId = "") {
+  return runStudyMutation(() => updateStudyNoteToTopicUnlocked(topic, originalNote, note, expectedSessionId));
 }
-function recordStudyRefs(...args) {
-  return runStudyMutation(() => recordStudyRefsUnlocked(...args));
+function recordStudyRefs(refs) {
+  return runStudyMutation(() => recordStudyRefsUnlocked(refs));
 }
-function recordStudyStrong(...args) {
-  return runStudyMutation(() => recordStudyStrongUnlocked(...args));
+function recordStudyStrong(entry) {
+  return runStudyMutation(() => recordStudyStrongUnlocked(entry));
 }
-function recordStudySearchTerm(...args) {
-  return runStudyMutation(() => recordStudySearchTermUnlocked(...args));
+function recordStudySearchTerm(text) {
+  return runStudyMutation(() => recordStudySearchTermUnlocked(text));
 }
-function recordStudyEntry(...args) {
-  return runStudyMutation(() => recordStudyEntryUnlocked(...args));
+function recordStudyEntry(text, book, parsed, version = "kjv") {
+  return runStudyMutation(() => recordStudyEntryUnlocked(text, book, parsed, version));
 }
-function clearStudyTopic(...args) {
-  return runStudyMutation(() => clearStudyTopicUnlocked(...args));
+function clearStudyTopic(topic, clearAlarm) {
+  return runStudyMutation(() => clearStudyTopicUnlocked(topic, clearAlarm));
 }
-function clearStudySessions(...args) {
-  return runStudyMutation(() => clearStudySessionsUnlocked(...args));
+function clearStudySessions(clearAlarm) {
+  return runStudyMutation(() => clearStudySessionsUnlocked(clearAlarm));
 }
-function checkStudyAutoStop(...args) {
-  return runStudyMutation(() => checkStudyAutoStopUnlocked(...args));
+function checkStudyAutoStop() {
+  return runStudyMutation(() => checkStudyAutoStopUnlocked());
 }
-function restoreStudyBackupFromPopup(...args) {
-  return runStudyMutation(() => restoreStudyBackupFromPopupUnlocked(...args));
+function restoreStudyBackupFromPopup(study) {
+  return runStudyMutation(() => restoreStudyBackupFromPopupUnlocked(study));
 }
 
 // Study mutations share one service-worker queue. Every read/modify/write
@@ -2050,7 +2050,7 @@ async function fetchPackagedGzipJson(filename) {
   const loadOriginalData = async cause => {
     if (!fallback) throw cause;
     try {
-      return await fetchPackagedJsonAssignment(...fallback);
+      return await fetchPackagedJsonAssignment(fallback[0], fallback[1], fallback[2], fallback[3]);
     } catch (fallbackError) {
       throw new Error(
         'Unable to load compressed packaged KJV data ' + filename
@@ -4775,13 +4775,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // The content script waits for this response before exposing the floating
     // Show on BLB button. Await the native-menu visibility update so the two
     // controls become visible atomically from the user's point of view.
-    const isCurrent = beginSelectionMenuContextSync();
+    const selectionMenuGeneration = beginSelectionMenuContextSync();
     chrome.tabs.query({active:true,lastFocusedWindow:true}).then(tabs => {
-      if (!isCurrent() || !tabs[0]) {
+      if (!isSelectionMenuContextSyncCurrent(selectionMenuGeneration) || !tabs[0]) {
         sendResponse({ok:false});
         return;
       }
-      return syncWebSelectionContextMenuVisibility(tabs[0], false, isCurrent)
+      return syncWebSelectionContextMenuVisibility(tabs[0], false, selectionMenuGeneration)
         .then(() => sendResponse({ok:true}));
     }).catch(() => sendResponse({ok:false}));
     return true;
@@ -7598,7 +7598,7 @@ async function updateSelectionContextMenuVisibility(visible) {
   }
 }
 
-async function syncWebSelectionContextMenuVisibility(tab, resolveCurrentActiveTab = true, isCurrent = () => true) {
+async function syncWebSelectionContextMenuVisibility(tab, resolveCurrentActiveTab = true, contextGeneration = null) {
   const generation = ++webSelectionVisibilitySyncGeneration;
   try {
     // Ordinary activation/navigation events resolve the active tab at
@@ -7619,15 +7619,15 @@ async function syncWebSelectionContextMenuVisibility(tab, resolveCurrentActiveTa
     // A newer activation/navigation may have started while eligibility was
     // being read. Also verify that an ordinary sync still targets the active
     // tab in the last-focused window before changing the global menu.
-    if (generation !== webSelectionVisibilitySyncGeneration || !isCurrent()) return false;
+    if (generation !== webSelectionVisibilitySyncGeneration || !isSelectionMenuContextSyncCurrent(contextGeneration)) return false;
     if (resolveCurrentActiveTab) {
       const latestTabs = await chrome.tabs.query({active:true,lastFocusedWindow:true});
-      if (generation !== webSelectionVisibilitySyncGeneration || !isCurrent() ||
+      if (generation !== webSelectionVisibilitySyncGeneration || !isSelectionMenuContextSyncCurrent(contextGeneration) ||
           latestTabs[0]?.id !== activeTab.id) return false;
     }
     return await updateSelectionContextMenuVisibility(visible);
   } catch (_) {
-    if (generation !== webSelectionVisibilitySyncGeneration || !isCurrent()) return false;
+    if (generation !== webSelectionVisibilitySyncGeneration || !isSelectionMenuContextSyncCurrent(contextGeneration)) return false;
     return await updateSelectionContextMenuVisibility(false);
   }
 }
@@ -7637,18 +7637,21 @@ async function syncWebSelectionContextMenuVisibility(tab, resolveCurrentActiveTa
 // a replacement in a background window change the last-focused window's menus.
 let selectionMenuContextSyncGeneration = 0;
 function beginSelectionMenuContextSync() {
-  const generation = ++selectionMenuContextSyncGeneration;
-  return () => generation === selectionMenuContextSyncGeneration;
+  return ++selectionMenuContextSyncGeneration;
+}
+
+function isSelectionMenuContextSyncCurrent(generation) {
+  return generation == null || generation === selectionMenuContextSyncGeneration;
 }
 
 async function syncSelectionMenusAfterTabReplacement(addedTabId) {
   const tabs = await chrome.tabs.query({active:true,lastFocusedWindow:true});
   const activeTab = tabs[0];
   if (!activeTab || activeTab.id !== addedTabId) return false;
-  const isCurrent = beginSelectionMenuContextSync();
+  const selectionMenuGeneration = beginSelectionMenuContextSync();
   await Promise.all([
-    syncWebSelectionContextMenuVisibility(activeTab, false, isCurrent),
-    syncPdfSelectionContextMenuVisibility(activeTab, isCurrent)
+    syncWebSelectionContextMenuVisibility(activeTab, false, selectionMenuGeneration),
+    syncPdfSelectionContextMenuVisibility(activeTab, selectionMenuGeneration)
   ]);
   return true;
 }
@@ -7680,14 +7683,14 @@ async function installPdfSelectionContextMenu() {
   return selectionMenuOperation;
 }
 
-async function syncPdfSelectionContextMenuVisibility(tab, isCurrent = () => true) {
+async function syncPdfSelectionContextMenuVisibility(tab, contextGeneration = null) {
   if (!pdfSelectionMenuKnownPresent) return false;
   const generation = ++pdfSelectionVisibilitySyncGeneration;
   try {
     const enabled = await shouldShowSelectionContextMenu(tab, '');
     // PDF menu visibility is global too. A slow eligibility lookup for an
     // earlier tab must not overwrite the result for the tab now in focus.
-    if (generation !== pdfSelectionVisibilitySyncGeneration || !isCurrent()) return false;
+    if (generation !== pdfSelectionVisibilitySyncGeneration || !isSelectionMenuContextSyncCurrent(contextGeneration)) return false;
     await chrome.contextMenus.update('blb-suite-web-selection', {visible: enabled});
     return true;
   } catch (_) {
@@ -7713,14 +7716,14 @@ chrome.tabs.onActivated.addListener(activeInfo => {
 async function syncSelectionMenusForFocusedWindow() {
   const focusedWindow = await chrome.windows.getLastFocused();
   if (!focusedWindow?.id) return;
-  const isCurrent = beginSelectionMenuContextSync();
+  const selectionMenuGeneration = beginSelectionMenuContextSync();
   const tabs = await chrome.tabs.query({active:true, windowId:focusedWindow.id});
-  if (!isCurrent()) return;
+  if (!isSelectionMenuContextSyncCurrent(selectionMenuGeneration)) return;
   const tab = tabs[0];
   if (!tab) return;
   await Promise.all([
-    syncWebSelectionContextMenuVisibility(tab, false, isCurrent),
-    syncPdfSelectionContextMenuVisibility(tab, isCurrent)
+    syncWebSelectionContextMenuVisibility(tab, false, selectionMenuGeneration),
+    syncPdfSelectionContextMenuVisibility(tab, selectionMenuGeneration)
   ]);
 }
 
@@ -7734,13 +7737,13 @@ chrome.windows.onFocusChanged.addListener(windowId => {
     }, 50);
     return;
   }
-  const isCurrent = beginSelectionMenuContextSync();
+  const selectionMenuGeneration = beginSelectionMenuContextSync();
   chrome.tabs.query({active:true, windowId}).then(tabs => {
-    if (!isCurrent()) return;
+    if (!isSelectionMenuContextSyncCurrent(selectionMenuGeneration)) return;
     const tab = tabs[0];
     if (!tab) return;
-    syncWebSelectionContextMenuVisibility(tab, false, isCurrent).catch(() => {});
-    syncPdfSelectionContextMenuVisibility(tab, isCurrent).catch(() => {});
+    syncWebSelectionContextMenuVisibility(tab, false, selectionMenuGeneration).catch(() => {});
+    syncPdfSelectionContextMenuVisibility(tab, selectionMenuGeneration).catch(() => {});
   }).catch(() => {});
 });
 
@@ -7783,9 +7786,9 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       const focusedWindow = await chrome.windows.getLastFocused();
       if (observedGeneration !== selectionMenuContextSyncGeneration ||
           focusedWindow?.id !== activeTab.windowId) return;
-      const isCurrent = beginSelectionMenuContextSync();
-      syncWebSelectionContextMenuVisibility(activeTab, false, isCurrent).catch(() => {});
-      syncPdfSelectionContextMenuVisibility(activeTab, isCurrent).catch(() => {});
+      const selectionMenuGeneration = beginSelectionMenuContextSync();
+      syncWebSelectionContextMenuVisibility(activeTab, false, selectionMenuGeneration).catch(() => {});
+      syncPdfSelectionContextMenuVisibility(activeTab, selectionMenuGeneration).catch(() => {});
     }).catch(() => {});
   }
   // On URL changes Chrome may expose the destination in pendingUrl before
@@ -8162,15 +8165,15 @@ chrome.runtime.onInstalled.addListener(async details => {
     if (Object.keys(defaults).length) await chrome.storage.local.set(defaults);
   }
   installRules();
-  const isCurrent = beginSelectionMenuContextSync();
+  const selectionMenuGeneration = beginSelectionMenuContextSync();
   installWebSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastFocusedWindow:true})
     .then(tabs => {
-      if (isCurrent() && tabs[0]) syncWebSelectionContextMenuVisibility(tabs[0], false, isCurrent).catch(() => {});
+      if (isSelectionMenuContextSyncCurrent(selectionMenuGeneration) && tabs[0]) syncWebSelectionContextMenuVisibility(tabs[0], false, selectionMenuGeneration).catch(() => {});
     })
     .catch(() => {}));
   installPdfSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastFocusedWindow:true})
     .then(tabs => {
-      if (isCurrent() && tabs[0]) syncPdfSelectionContextMenuVisibility(tabs[0], isCurrent).catch(() => {});
+      if (isSelectionMenuContextSyncCurrent(selectionMenuGeneration) && tabs[0]) syncPdfSelectionContextMenuVisibility(tabs[0], selectionMenuGeneration).catch(() => {});
     })
     .catch(() => {})).catch(() => {});
   if (details.reason === 'update') {
@@ -8194,7 +8197,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     });
   }
   if (changes.masterEnabled || changes.redirectEnabled || changes.pageSelectionButtonSites || changes.doubleClickBlbSites) {
-    const isCurrent = beginSelectionMenuContextSync();
+    const selectionMenuGeneration = beginSelectionMenuContextSync();
     reconcileRuntimeContentScriptRegistrations().catch(error => {
       console.warn('KJV Scripture Tools runtime registration reconciliation failed:', String(error));
     });
@@ -8204,9 +8207,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
     // first-right-click race.
     chrome.tabs.query({active:true,lastFocusedWindow:true})
       .then(tabs => {
-        if (!isCurrent()) return;
+        if (!isSelectionMenuContextSyncCurrent(selectionMenuGeneration)) return;
         const tab = tabs[0];
-        if (tab) syncWebSelectionContextMenuVisibility(tab, false, isCurrent).catch(() => {});
+        if (tab) syncWebSelectionContextMenuVisibility(tab, false, selectionMenuGeneration).catch(() => {});
       })
       .catch(() => {});
     // A site preference applies to every already-open tab on that host, not
@@ -8223,9 +8226,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
     // returns after asynchronous installation/visibility synchronization.
     chrome.tabs.query({active:true,lastFocusedWindow:true})
       .then(async tabs => {
-        if (!isCurrent()) return;
+        if (!isSelectionMenuContextSyncCurrent(selectionMenuGeneration)) return;
         const tab = tabs[0];
-        if (tab && isCurrent()) await syncPdfSelectionContextMenuVisibility(tab, isCurrent);
+        if (tab && isSelectionMenuContextSyncCurrent(selectionMenuGeneration)) await syncPdfSelectionContextMenuVisibility(tab, selectionMenuGeneration);
       })
       .catch(() => {});
   }
@@ -8488,15 +8491,15 @@ schedulePendingSiteFeatureToggleCleanup().catch(error => {
 
 chrome.runtime.onStartup.addListener(installRules);
 chrome.runtime.onStartup.addListener(() => {
-  const isCurrent = beginSelectionMenuContextSync();
+  const selectionMenuGeneration = beginSelectionMenuContextSync();
   installWebSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastFocusedWindow:true})
     .then(tabs => {
-      if (isCurrent() && tabs[0]) syncWebSelectionContextMenuVisibility(tabs[0], false, isCurrent).catch(() => {});
+      if (isSelectionMenuContextSyncCurrent(selectionMenuGeneration) && tabs[0]) syncWebSelectionContextMenuVisibility(tabs[0], false, selectionMenuGeneration).catch(() => {});
     })
     .catch(() => {}));
   installPdfSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastFocusedWindow:true})
     .then(tabs => {
-      if (isCurrent() && tabs[0]) syncPdfSelectionContextMenuVisibility(tabs[0], isCurrent).catch(() => {});
+      if (isSelectionMenuContextSyncCurrent(selectionMenuGeneration) && tabs[0]) syncPdfSelectionContextMenuVisibility(tabs[0], selectionMenuGeneration).catch(() => {});
     })
     .catch(() => {})).catch(() => {});
 });
@@ -8516,18 +8519,18 @@ chrome.runtime.onStartup.addListener(() => {
 });
 chrome.runtime.onInstalled.addListener(() => schedulePersistedRuntimeContentScriptAudit());
 
-const initialSelectionMenuSyncIsCurrent = beginSelectionMenuContextSync();
+const initialSelectionMenuGeneration = beginSelectionMenuContextSync();
 installWebSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastFocusedWindow:true})
   .then(tabs => {
-    if (initialSelectionMenuSyncIsCurrent() && tabs[0]) {
-      syncWebSelectionContextMenuVisibility(tabs[0], false, initialSelectionMenuSyncIsCurrent).catch(() => {});
+    if (isSelectionMenuContextSyncCurrent(initialSelectionMenuGeneration) && tabs[0]) {
+      syncWebSelectionContextMenuVisibility(tabs[0], false, initialSelectionMenuGeneration).catch(() => {});
     }
   })
   .catch(() => {}));
 installPdfSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastFocusedWindow:true})
   .then(tabs => {
-    if (initialSelectionMenuSyncIsCurrent() && tabs[0]) {
-      syncPdfSelectionContextMenuVisibility(tabs[0], initialSelectionMenuSyncIsCurrent).catch(() => {});
+    if (isSelectionMenuContextSyncCurrent(initialSelectionMenuGeneration) && tabs[0]) {
+      syncPdfSelectionContextMenuVisibility(tabs[0], initialSelectionMenuGeneration).catch(() => {});
     }
   })
   .catch(() => {})).catch(() => {});
