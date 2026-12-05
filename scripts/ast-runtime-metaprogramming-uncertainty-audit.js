@@ -1389,16 +1389,48 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
     const lexicalScopeTypes = new Set([
       'Program', 'BlockStatement', 'SwitchStatement', 'CatchClause',
-      'ForStatement', 'ForInStatement', 'ForOfStatement'
+      'ForStatement', 'ForInStatement', 'ForOfStatement',
+      'FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'
     ]);
-    const lexicalScopeChain = node => {
+    const lexicalScopeChain = (node, isDeclaration = false) => {
       const chain = [];
-      let current = node;
+      // A function declaration's own name is bound in its containing scope,
+      // not in the function scope it introduces.
+      let current = isDeclaration &&
+        ['FunctionDeclaration', 'FunctionExpression'].includes(node?.type) &&
+        lexicalParentByNode.get(node)?.id === node
+        ? lexicalParentByNode.get(lexicalParentByNode.get(node))
+        : lexicalParentByNode.get(node) || null;
       while (current) {
         if (lexicalScopeTypes.has(current.type)) chain.push(current);
         current = lexicalParentByNode.get(current) || null;
       }
       return chain;
+    };
+    const lexicalScopeShadowsName = (scope, name) => {
+      if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(scope.type)) {
+        if ((scope.params || []).some(parameter => bindingPatternHasName(parameter, name))) return true;
+        if (scope.type === 'FunctionExpression' && scope.id?.name === name) return true;
+      }
+      let shadowed = false;
+      const inspect = (node, root = false) => {
+        if (!node || shadowed) return;
+        if (!root && lexicalScopeTypes.has(node.type)) return;
+        if (node.type === 'VariableDeclarator' && bindingPatternHasName(node.id, name)) shadowed = true;
+        else if (node.type === 'CatchClause' && bindingPatternHasName(node.param, name)) shadowed = true;
+        else if (node.type === 'ClassDeclaration' && node.id?.name === name) shadowed = true;
+        else if (node.type === 'ImportDeclaration' &&
+            (node.specifiers || []).some(specifier => specifier.local?.name === name)) shadowed = true;
+        for (const [key, value] of Object.entries(node)) {
+          if (['loc', 'start', 'end', 'range'].includes(key)) continue;
+          if (Array.isArray(value)) value.forEach(child => {
+            if (child?.type) inspect(child);
+          });
+          else if (value?.type) inspect(value);
+        }
+      };
+      inspect(scope, true);
+      return shadowed;
     };
     const lexicalFunctionDefinitionsFor = identifier => {
       const callScopes = lexicalScopeChain(identifier);
@@ -1407,9 +1439,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
       let nearestDistance = Infinity;
       let nearest = [];
       for (const definition of candidates) {
-        const declarationScopes = lexicalScopeChain(definition.identifier);
+        const declarationScopes = lexicalScopeChain(definition.identifier, true);
         const distance = callScopes.indexOf(declarationScopes[0]);
         if (distance < 0) continue;
+        let hiddenByCloserBinding = false;
+        for (let index = 0; index < distance; index += 1) {
+          if (lexicalScopeShadowsName(callScopes[index], identifier.name)) {
+            hiddenByCloserBinding = true;
+            break;
+          }
+        }
+        if (hiddenByCloserBinding) continue;
         if (distance < nearestDistance) {
           nearestDistance = distance;
           nearest = [definition];
