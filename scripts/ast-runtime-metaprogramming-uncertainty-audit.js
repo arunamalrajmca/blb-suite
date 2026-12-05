@@ -1458,9 +1458,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
               const exactTargetDefinitions = targetBinding
                 ? localFunctionDefinitionsByBinding.get(targetBinding) || []
                 : [];
-              const targetDefinitions = exactTargetDefinitions.length
+              const lexicalTargetDefinitions = lexicalFunctionDefinitionsFor(child.callee);
+              const exactTargetIsLexicallyVisible = exactTargetDefinitions.length > 0 &&
+                exactTargetDefinitions.every(target => lexicalTargetDefinitions.includes(target));
+              const targetDefinitions = exactTargetIsLexicallyVisible
                 ? exactTargetDefinitions
-                : lexicalFunctionDefinitionsFor(child.callee);
+                : lexicalTargetDefinitions.length
+                  ? lexicalTargetDefinitions
+                  : exactTargetDefinitions;
               const argumentIndex = child.arguments.findIndex(argument =>
                 argument.type === 'Identifier' && argument.name === parameterName
               );
@@ -1494,21 +1499,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const hasKnownLocalCallbackContract = (identifier, index, argumentCount) => {
       const bindingIdentity = functionBindingVariable(identifier);
       const resolved = bindingIdentity ? localFunctionDefinitionsByBinding.get(bindingIdentity) || [] : [];
-      // Prefer exact scope-manager ownership. If that mapping has no entry,
-      // accept only the nearest lexically visible declaration; unrelated
-      // same-name declarations in sibling scopes are excluded.
-      const lexicallyResolved = resolved.length ? [] : lexicalFunctionDefinitionsFor(identifier);
+      // Exact identity is accepted only when the declaration is also visible
+      // in the callsite's lexical ancestry. This guards against a stale or
+      // mismatched position-to-scope association while retaining exact-owner
+      // resolution whenever both analyses agree.
+      const lexicallyResolved = lexicalFunctionDefinitionsFor(identifier);
+      const exactOwnerIsLexicallyVisible = resolved.length > 0 &&
+        resolved.every(definition => lexicallyResolved.includes(definition));
       // A global name fallback remains limited to truly unambiguous names.
       const hasUnambiguousLocalDefinition =
         localFunctionDefinitionsByName.has(identifier?.name) &&
         !ambiguousLocalFunctionNames.has(identifier?.name);
-      const definitions = resolved.length
+      const definitions = exactOwnerIsLexicallyVisible
         ? resolved
         : lexicallyResolved.length
           ? lexicallyResolved
-          : hasUnambiguousLocalDefinition
-            ? localFunctionDefinitionsByName.get(identifier?.name) || []
-            : [];
+          : resolved.length
+            ? resolved
+            : hasUnambiguousLocalDefinition
+              ? localFunctionDefinitionsByName.get(identifier?.name) || []
+              : [];
       const candidates = definitions.filter(definition =>
         localFunctionCanReceiveArgument(definition, argumentCount)
       );
