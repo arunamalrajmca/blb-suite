@@ -1099,7 +1099,7 @@ test('resolves local callback ownership through direct helper invocation and rej
     '  return match;',
     '}',
     'function findActiveTab(items) { return waitForTab(items, item => item.active); }'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(local.parseErrors.length, 0, JSON.stringify(local.parseErrors));
   assert.equal(local.observations.filter(item => item.kind === 'higher-order-callback-boundary').length, 0,
     JSON.stringify(local.observations));
@@ -1110,7 +1110,7 @@ test('resolves local callback ownership through direct helper invocation and rej
     '  return null;',
     '}',
     'function findActiveTab(items) { return waitForTab(items, item => item.active); }'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(external.parseErrors.length, 0, JSON.stringify(external.parseErrors));
   assert.ok(external.observations.some(item => item.kind === 'higher-order-callback-boundary'),
     JSON.stringify(external.observations));
