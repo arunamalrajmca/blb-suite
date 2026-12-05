@@ -3481,7 +3481,23 @@ async function ensureContentScriptInTab(tabId) {
         });
         if (latestSettings.masterEnabled === false ||
             !(await shouldInjectContentScriptForTab(current, latestSettings))) return null;
-        return current;
+
+        // Permission and feature eligibility checks above are asynchronous.
+        // A cross-origin navigation can commit while either is pending, even
+        // after the first URL/pendingUrl validation. Re-read the live tab after
+        // those awaits and reject the stale activation before it can register,
+        // refresh, or inject the previous host's bundle.
+        let latestCurrent;
+        try {
+          latestCurrent = await chrome.tabs.get(tabId);
+        } catch (_) {
+          return null;
+        }
+        if (!isHttpPageUrl(latestCurrent?.url) || isSensitiveSiteUrl(latestCurrent.url) ||
+            originPatternForUrl(latestCurrent.url) !== expectedOriginPattern ||
+            (latestCurrent.pendingUrl &&
+             originPatternForUrl(latestCurrent.pendingUrl) !== expectedOriginPattern)) return null;
+        return latestCurrent;
       };
 
       // Read settings only after permission is confirmed. A toggle may be
