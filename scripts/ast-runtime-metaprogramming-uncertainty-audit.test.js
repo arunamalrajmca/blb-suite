@@ -44,6 +44,14 @@ test('reports unknown higher-order callbacks but recognizes standard timer callb
   assert.equal(result.observations.filter(item => item.kind === 'higher-order-callback-boundary' && /setTimeout/.test(item.detail)).length, 0);
 });
 
+test('reports callback functions nested in returned object and array values', () => {
+  const result = run("function makeHarness() { return { callbacks: [() => work()] }; } const harness = makeHarness();");
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const factories = result.observations.filter(item => item.kind === 'higher-order-function-factory');
+  assert.equal(factories.length, 1, JSON.stringify(factories));
+  assert.match(factories[0].detail, /returned object\/array/);
+});
+
 test('keeps shadowed timer-like functions as unknown callback boundaries', () => {
   const result = run("function schedule(setTimeout, callback) { setTimeout(() => callback(), 1); }");
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
@@ -211,6 +219,180 @@ test('does not classify specified Promise and DOM event callbacks as uncertain c
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+
+test('recognizes closed native Promise queue wrappers as local callback owners', () => {
+  const source = [
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  return result;',
+    '}',
+    'enqueue(() => work());'
+  ].join('\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
+test('recognizes a closed native Promise queue with catch-based recovery', () => {
+  const source = [
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.catch(() => {});',
+    '  return result;',
+    '}',
+    'enqueue(() => work());'
+  ].join('\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
+test('rejects program-scoped var Promise shadowing hoisted from nested blocks', () => {
+  const source = [
+    'if (condition) { var Promise = customPromise; }',
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  return result;',
+    '}',
+    'enqueue(() => work());'
+  ].join('\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ), JSON.stringify(result.observations));
+});
+
+test('does not confuse nested Promise shadowing with the queue initializer binding', () => {
+  const source = [
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  return result;',
+    '}',
+    'function unrelated(Promise) { return Promise.resolve(); }',
+    'enqueue(() => work());'
+  ].join('\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
+test('keeps packaged JSON fallback tuple forwarding explicit and data-only', () => {
+  const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+  assert.match(background, /fetchPackagedJsonAssignment\(fallback\[0\], fallback\[1\], fallback\[2\], fallback\[3\]\)/);
+  assert.doesNotMatch(background, /fetchPackagedJsonAssignment\(\.\.\.fallback\)/);
+  const result = run(background);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' &&
+    item.detail.includes('fetchPackagedJsonAssignment argument[0]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
+test('proves the production Study and master-toggle Promise queue callback owners', () => {
+  const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+  const result = run(background);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const unresolvedQueueCallbacks = result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' &&
+    /runStudyMutation|runMasterToggle|enqueueBlbTabCreation/.test(item.detail)
+  );
+  assert.equal(unresolvedQueueCallbacks.length, 0, JSON.stringify(unresolvedQueueCallbacks));
+
+  // These public wrappers receive only fixed data arguments from their callers.
+  // Do not reintroduce arbitrary rest-argument forwarding that obscures whether
+  // caller-controlled values can cross an internal callback boundary.
+  const wrappers = [
+    ['updateStudyAutoStopMinutes', 'value, refreshAlarm', 'updateStudyAutoStopMinutesUnlocked(value, refreshAlarm)'],
+    ['startStudyTopicFromPopup', 'title, note = "", refreshAlarm', 'startStudyTopicFromPopupUnlocked(title, note, refreshAlarm)'],
+    ['stopStudyRecording', "reason = 'manual', clearAlarm", 'stopStudyRecordingUnlocked(reason, clearAlarm)'],
+    ['addStudyNoteToTopic', 'topic, note, expectedSessionId = ""', 'addStudyNoteToTopicUnlocked(topic, note, expectedSessionId)'],
+    ['updateStudyNoteToTopic', 'topic, originalNote, note, expectedSessionId = ""', 'updateStudyNoteToTopicUnlocked(topic, originalNote, note, expectedSessionId)'],
+    ['recordStudyRefs', 'refs', 'recordStudyRefsUnlocked(refs)'],
+    ['recordStudyStrong', 'entry', 'recordStudyStrongUnlocked(entry)'],
+    ['recordStudySearchTerm', 'text', 'recordStudySearchTermUnlocked(text)'],
+    ['recordStudyEntry', 'text, book, parsed, version = "kjv"', 'recordStudyEntryUnlocked(text, book, parsed, version)'],
+    ['clearStudyTopic', 'topic, clearAlarm', 'clearStudyTopicUnlocked(topic, clearAlarm)'],
+    ['clearStudySessions', 'clearAlarm', 'clearStudySessionsUnlocked(clearAlarm)'],
+    ['checkStudyAutoStop', '', 'checkStudyAutoStopUnlocked()'],
+    ['restoreStudyBackupFromPopup', 'study', 'restoreStudyBackupFromPopupUnlocked(study)']
+  ];
+  for (const [name, parameters, forwarded] of wrappers) {
+    const signature = `function ${name}(${parameters})`;
+    assert.ok(background.includes(signature), `missing explicit wrapper signature: ${signature}`);
+    assert.ok(background.includes(forwarded), `missing fixed argument forwarding: ${forwarded}`);
+    assert.ok(!background.includes(`function ${name}(...args)`), `variadic wrapper reintroduced: ${name}`);
+  }
+});
+
+test('keeps Promise queue callbacks uncertain after queue identity or intrinsic mutation', () => {
+  const base = [
+    'let pending = Promise.resolve();',
+    'function enqueue(operation) {',
+    '  const result = pending.then(operation, operation);',
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  return result;',
+    '}',
+    'enqueue(() => work());'
+  ].join('\n');
+  const mutations = [
+    ['queue alias escape', 'const retainedQueue = pending;'],
+    ['queue own then replacement', 'pending.then = customThen;'],
+    ['queue prototype replacement', 'Object.setPrototypeOf(pending, customPrototype);'],
+    ['competing queue consumer', 'pending.then(otherOperation);'],
+    ['queue reassignment to custom thenable', 'pending = customQueue;'],
+    ['Promise.resolve replacement', 'Promise.resolve = customResolve;'],
+    ['Promise.prototype.catch replacement', 'Promise.prototype.catch = customCatch;'],
+    ['global Promise replacement', 'globalThis.Promise = customPromise;'],
+    ['global object alias replacement', 'const host = globalThis; host.Promise = customPromise;'],
+    ['global Promise descriptor replacement', "Object.defineProperty(globalThis, 'Promise', { value: customPromise });"],
+    ['global Promise reflective replacement', "Reflect.set(globalThis, 'Promise', customPromise);"],
+    ['window Promise replacement', 'window.Promise = customPromise;'],
+    ['aliased Promise.resolve replacement', 'const NativePromise = Promise; NativePromise.resolve = customResolve;'],
+    ['aliased Promise prototype replacement', 'const NativePromise = globalThis.Promise; NativePromise.prototype.then = customThen;'],
+    ['aliased Promise prototype mutation', 'const promisePrototype = Promise.prototype; promisePrototype.catch = customCatch;'],
+    ['destructured Promise prototype mutation', 'const { prototype: promisePrototype } = Promise; promisePrototype.then = customThen;'],
+    ['destructured global Promise mutation', 'const { Promise: NativePromise } = globalThis; NativePromise.prototype.then = customThen;'],
+    ['destructured reflective Promise prototype mutation', "const { prototype: promisePrototype } = Promise; Reflect.set(promisePrototype, 'then', customThen);"],
+    ['Promise constructor shadowing', 'const Promise = customPromise;']
+  ];
+  for (const [name, mutation] of mutations) {
+    const result = run(mutation + '\n' + base);
+    assert.equal(result.parseErrors.length, 0, name + ': ' + JSON.stringify(result.parseErrors));
+    assert.ok(result.observations.some(item =>
+      item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+    ), name + ': ' + JSON.stringify(result.observations));
+  }
+
+  const operationEscape = run(base.replace(
+    '  const result = pending.then(operation, operation);',
+    '  globalThis.retainedOperation = operation;\n  const result = pending.then(operation, operation);'
+  ));
+  assert.ok(operationEscape.observations.some(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ), JSON.stringify(operationEscape.observations));
+
+  const resultEscape = run(base.replace(
+    '  pending = result.then(() => undefined, () => undefined);',
+    '  globalThis.retainedResult = result;\n  pending = result.then(() => undefined, () => undefined);'
+  ));
+  assert.ok(resultEscape.observations.some(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('enqueue argument[0]')
+  ), JSON.stringify(resultEscape.observations));
+});
 
 test('retains callback uncertainty through rest parameters and spread forwarding', () => {
   const result = run([
@@ -416,6 +598,36 @@ test('keeps callback calls through shadowed local-helper names uncertain', () =>
   assert.equal(findings.length, 4, JSON.stringify(findings));
   assert.deepEqual(findings.map(item => item.line), [2, 3, 4, 5]);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('resolves a local callback owner when another scope declares the same helper name', () => {
+  const result = run([
+    'function walk(root) { function visit(dir) { if (dir) visit(dir.parent); } visit(root); }',
+    'function visit(node, callback, parent = null) {',
+    '  if (!node) return;',
+    '  callback(node, parent);',
+    '  if (node.child) visit(node.child, callback, node);',
+    '}',
+    'function audit(ast) { visit(ast, node => consume(node)); }',
+    'audit(root);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('visit argument[1]')
+  ).length, 0, JSON.stringify(result.observations));
+});
+
+test('keeps same-named local helper callback forwarding to an external owner unresolved', () => {
+  const result = run([
+    'function walk(root) { function visit(dir) { if (dir) visit(dir.parent); } visit(root); }',
+    'function visit(node, callback) { externalRegistry.register(callback); }',
+    'function audit(ast) { visit(ast, () => consume(ast)); }',
+    'audit(root);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-callback-boundary' && item.detail.includes('visit argument[1]')
+  ).length, 1, JSON.stringify(result.observations));
 });
 
 test('keeps reassigned callback parameters conservative in local helpers', () => {
@@ -777,6 +989,106 @@ test('recognizes unshadowed Chrome Event addListener callback contracts without 
   assert.ok(unresolved.some(item => item.line === 5), JSON.stringify(unresolved));
 });
 
+test('recognizes a non-escaping local IIFE closure factory', () => {
+  const source = [
+    'const isCurrent = (() => {',
+    '  let generation = 0;',
+    '  return () => generation === 0;',
+    '})();',
+    'isCurrent();',
+    'isCurrent();'
+  ].join('\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
+    JSON.stringify(result.observations));
+});
+
+test('keeps IIFE closure factories uncertain when the returned function escapes or is aliased', () => {
+  for (const source of [
+    [
+      'const make = (() => { return () => true; })();',
+      'externalRegistry.register(make);'
+    ].join('\n'),
+    [
+      'const make = (() => { return () => true; })();',
+      'const alias = make;',
+      'alias();'
+    ].join('\n')
+  ]) {
+    const result = run(source);
+    assert.ok(result.observations.some(item => item.kind === 'higher-order-function-factory'),
+      JSON.stringify(result.observations));
+  }
+});
+
+test('proves the passive new-tab scheduler closure remains local to direct invocations', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../extension/blb-passive-new-tab-targets.js'), 'utf8');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'higher-order-function-factory').length, 0,
+    JSON.stringify(result.observations));
+});
+
+test('keeps generation predicate factories unresolved without complete binding ownership proof', () => {
+  const source = [
+    'let generation = 0;',
+    'function makeCurrent() {',
+    '  const token = ++generation;',
+    '  return () => token === generation;',
+    '}',
+    'function isCurrent(check) { return check(); }',
+    'const current = makeCurrent();',
+    'current();',
+    'isCurrent(current);'
+  ].join('\n');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item => item.kind === 'higher-order-function-factory'),
+    JSON.stringify(result.observations));
+});
+
+test('uses scalar generation tokens instead of returning selection-menu predicate closures', () => {
+  const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
+  assert.match(background, /function beginSelectionMenuContextSync\(\)\s*\{\s*return \+\+selectionMenuContextSyncGeneration;\s*\}/);
+  assert.match(background, /function isSelectionMenuContextSyncCurrent\(generation\)\s*\{\s*return generation == null \|\| generation === selectionMenuContextSyncGeneration;\s*\}/);
+  assert.match(background, /syncWebSelectionContextMenuVisibility\(tab, resolveCurrentActiveTab = true, contextGeneration = null\)/);
+  assert.match(background, /syncPdfSelectionContextMenuVisibility\(tab, contextGeneration = null\)/);
+  const result = run(background);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'higher-order-function-factory' && item.line === 7641
+  ).length, 0, JSON.stringify(result.observations.filter(item => item.kind === 'higher-order-function-factory')));
+});
+
+test('does not treat unshadowed Object.prototype.hasOwnProperty.call data arguments as callbacks', () => {
+  const result = run([
+    'function owns(record, key) {',
+    '  return Object.prototype.hasOwnProperty.call(record, key);',
+    '}'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'callback-contract').length, 0,
+    JSON.stringify(result.observations));
+});
+
+test('keeps shadowed hasOwnProperty lookalikes and ordinary function.call callbacks uncertain', () => {
+  const shadowed = run([
+    'function owns(Object, record, key) {',
+    '  return Object.prototype.hasOwnProperty.call(record, key);',
+    '}'
+  ].join('\n'));
+  assert.ok(shadowed.observations.some(item => item.kind === 'callback-contract'),
+    JSON.stringify(shadowed.observations));
+  const callback = run([
+    'function dispatch(handler, context, callback) {',
+    '  return handler.call(context, callback);',
+    '}'
+  ].join('\n'));
+  assert.ok(callback.observations.some(item => item.kind === 'callback-contract'),
+    JSON.stringify(callback.observations));
+});
+
 test('retains callback uncertainty for external invocation methods and computed method dispatch', () => {
   const result = run([
     'function delegate(callback, contract, method) {',
@@ -816,4 +1128,96 @@ test('retains uncertainty for additional external scheduling and listener invoca
   ]) {
     assert.ok(boundaries.some(item => item.detail.includes(method)), method + ': ' + JSON.stringify(boundaries));
   }
+});
+
+
+test('keeps returned-object callback factories out of the Kings Bible browser-test harness', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../tests/browser/kings-bible-collector-behavior.spec.js'), 'utf8');
+  const result = run(source);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.deepEqual(result.observations.filter(item => item.kind === 'higher-order-function-factory'), [],
+    JSON.stringify(result.observations));
+});
+
+test('proves the page-selection error callback through its verified content-script injection contract', () => {
+  const content = fs.readFileSync(path.resolve(__dirname, '../extension/content.js'), 'utf8');
+  const pageButton = fs.readFileSync(path.resolve(__dirname, '../extension/blb-page-selection-button.js'), 'utf8');
+  assert.match(content, /function sendRuntimeMessageWithRetry\(message, sendMessage, onError = null\)/);
+  assert.match(content, /if \(typeof onError === 'function'\)\s*\{\s*onError\(JSON\.stringify\(/);
+  assert.match(content, /function safeRuntimeSendMessage\(message, onError = null\)\s*\{\s*return sendRuntimeMessageWithRetry\([\s\S]*?onError\s*\);\s*\}/);
+  assert.match(content, /BLBPageSelectionButtonModule\.initialize\(\{[\s\S]*?safeRuntimeSendMessage:\s*safeRuntimeSendMessage/);
+  assert.match(pageButton, /function initialize\(\{[^}]*safeRuntimeSendMessage/s);
+  assert.match(pageButton, /await safeRuntimeSendMessage\(message, error\s*=>/);
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-injected-contract-'));
+  const extension = path.join(root, 'extension');
+  fs.mkdirSync(extension, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(extension, 'content.js'), content);
+    fs.writeFileSync(path.join(extension, 'blb-page-selection-button.js'), pageButton);
+    const result = analyze(root);
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+    assert.equal(result.observations.filter(item =>
+      item.kind === 'higher-order-callback-boundary' &&
+      item.file === 'extension/blb-page-selection-button.js' &&
+      item.detail.includes('safeRuntimeSendMessage argument[1]')
+    ).length, 0, JSON.stringify(result.observations));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+
+test('does not misclassify proven clipboard and native DOM setter Function.call data arguments as callbacks', () => {
+  const hyperlinker = fs.readFileSync(path.resolve(__dirname, '../extension/blb-auto-hyperlinker.js'), 'utf8');
+  const handoff = fs.readFileSync(path.resolve(__dirname, '../extension/multiverse-handoff.js'), 'utf8');
+  assert.match(hyperlinker, /const clipboard = navigator\.clipboard;/);
+  assert.match(hyperlinker, /const originalWriteText = clipboard\?\.writeText;/);
+  assert.match(hyperlinker, /clipboard && typeof originalWriteText === "function"/);
+  assert.match(hyperlinker, /originalWriteText\.call\(clipboard, text\)/);
+  assert.match(handoff, /el instanceof HTMLTextAreaElement\?HTMLTextAreaElement\.prototype:HTMLInputElement\.prototype/);
+  assert.match(handoff, /Object\.getOwnPropertyDescriptor\(proto,"value"\)\?\.set/);
+  assert.match(handoff, /setter\.call\(el,value\)/);
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-native-function-call-'));
+  const extension = path.join(root, 'extension');
+  fs.mkdirSync(extension, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(extension, 'blb-auto-hyperlinker.js'), hyperlinker);
+    fs.writeFileSync(path.join(extension, 'multiverse-handoff.js'), handoff);
+    const result = analyze(root);
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+    const callFindings = result.observations.filter(item =>
+      item.kind === 'callback-contract' &&
+      ((item.file === 'extension/blb-auto-hyperlinker.js' && [82, 85].includes(item.line)) ||
+       (item.file === 'extension/multiverse-handoff.js' && item.line === 172))
+    );
+    assert.deepEqual(callFindings, []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('keeps callback arguments to unknown Function.call receivers unresolved', () => {
+  const result = run([
+    'function dispatch(handler, context, callback) {',
+    '  return handler.call(context, callback);',
+    '}'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'callback-contract' && item.detail.includes('call argument[1]')
+  ), JSON.stringify(result.observations));
+});
+
+
+test('distinguishes null-prototype dictionaries from caller-supplied prototype mutation', () => {
+  const safe = run('const dictionary = Object.create(null);');
+  assert.equal(safe.parseErrors.length, 0, JSON.stringify(safe.parseErrors));
+  assert.equal(safe.observations.filter(item =>
+    ['descriptor-or-prototype-mutation', 'prototype-or-descriptor-api'].includes(item.kind)
+  ).length, 0, JSON.stringify(safe.observations));
+
+  const uncertain = run('const prototype = {}; const dictionary = Object.create(prototype);');
+  assert.equal(uncertain.parseErrors.length, 0, JSON.stringify(uncertain.parseErrors));
+  assert.ok(uncertain.observations.some(item => item.kind === 'descriptor-or-prototype-mutation'),
+    JSON.stringify(uncertain.observations));
+  assert.ok(uncertain.observations.some(item => item.kind === 'prototype-or-descriptor-api'),
+    JSON.stringify(uncertain.observations));
 });
