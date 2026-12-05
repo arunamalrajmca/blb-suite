@@ -1455,8 +1455,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
             visitFunctionBody(definition.fn.body, child => {
               if (child.type !== 'CallExpression' || child.callee?.type !== 'Identifier') return;
               const targetBinding = functionBindingVariable(child.callee);
-              const targetDefinitions = targetBinding
+              const exactTargetDefinitions = targetBinding
                 ? localFunctionDefinitionsByBinding.get(targetBinding) || []
+                : [];
+              const targetDefinitions = exactTargetDefinitions.length
+                ? exactTargetDefinitions
                 : lexicalFunctionDefinitionsFor(child.callee);
               const argumentIndex = child.arguments.findIndex(argument =>
                 argument.type === 'Identifier' && argument.name === parameterName
