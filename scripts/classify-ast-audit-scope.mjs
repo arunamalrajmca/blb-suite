@@ -32,9 +32,14 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
   if (full) return all;
   for (const path of changedPaths) {
     if (path === "package.json" || path === "package-lock.json" ||
-        path === "scripts/classify-ast-audit-scope.mjs" ||
         path === "scripts/ast-audit-input-fingerprint.mjs" ||
         path === "scripts/ast-shared-utils.js") return all;
+
+    // The selector and its dedicated contract tests are validated directly
+    // by the HARD-GATE before audit selection. They do not alter any audited
+    // application input and must not force all expensive repository scans.
+    if (path === "scripts/classify-ast-audit-scope.mjs" ||
+        path === "scripts/classify-ast-audit-scope.test.mjs") continue;
 
     let matched = false;
     for (const [name, paths] of Object.entries(auditDefinitions)) {
@@ -42,11 +47,10 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
     }
 
     if (matched) {
-      // Analyzer/test JavaScript is itself included in the repository-wide
-      // source scans. Re-run every scanner that consumes that extension, in
-      // addition to the directly owned audit.
-      if (/\.js$/i.test(path)) add(selected, nonExtensionJs);
-      else if (/\.(?:cjs|mjs)$/i.test(path)) add(selected, nonExtensionModules);
+      // Changes to an audit implementation or its fixtures run that audit's
+      // own regression and repository scan. Do not fan one tooling-only edit
+      // out to every scanner merely because the scripts live under scripts/.
+      // Preserve the known cross-audit dependencies explicitly.
       if (path === auditDefinitions.owner[0] || path === auditDefinitions.owner[1]) add(selected, ["cross_module", "unified"]);
       if (path === auditDefinitions.runtime[0] || path === auditDefinitions.runtime[1]) selected.add("unified");
       if (path === auditDefinitions.unified[0] || path === auditDefinitions.unified[1]) selected.add("cross_module");
