@@ -1378,6 +1378,47 @@ function analyze(root = path.resolve(__dirname, '..')) {
         : null;
     // Index definitions by the exact eslint-scope Variable object. The
     // name-keyed map remains useful for iteration and non-ambiguous fallback.
+    // When scope-manager identity is unavailable for a callsite, resolve a
+    // same-named function only if its declaration scope is the nearest visible
+    // lexical scope. This distinguishes an outer helper from a same-named
+    // declaration nested in an unrelated function without treating names alone
+    // as proof of ownership.
+    const lexicalParentByNode = new WeakMap();
+    visit(ast, (node, parent) => {
+      if (parent) lexicalParentByNode.set(node, parent);
+    });
+    const lexicalScopeTypes = new Set([
+      'Program', 'BlockStatement', 'SwitchStatement', 'CatchClause',
+      'ForStatement', 'ForInStatement', 'ForOfStatement'
+    ]);
+    const lexicalScopeChain = node => {
+      const chain = [];
+      let current = node;
+      while (current) {
+        if (lexicalScopeTypes.has(current.type)) chain.push(current);
+        current = lexicalParentByNode.get(current) || null;
+      }
+      return chain;
+    };
+    const lexicalFunctionDefinitionsFor = identifier => {
+      const callScopes = lexicalScopeChain(identifier);
+      if (!callScopes.length) return [];
+      const candidates = localFunctionDefinitionsByName.get(identifier?.name) || [];
+      let nearestDistance = Infinity;
+      let nearest = [];
+      for (const definition of candidates) {
+        const declarationScopes = lexicalScopeChain(definition.identifier);
+        const distance = callScopes.indexOf(declarationScopes[0]);
+        if (distance < 0) continue;
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = [definition];
+        } else if (distance === nearestDistance) {
+          nearest.push(definition);
+        }
+      }
+      return nearest;
+    };
     const localFunctionDefinitionsByBinding = new Map();
     for (const definitions of localFunctionDefinitions.values()) {
       for (const definition of definitions) {
@@ -1414,7 +1455,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
             visitFunctionBody(definition.fn.body, child => {
               if (child.type !== 'CallExpression' || child.callee?.type !== 'Identifier') return;
               const targetBinding = functionBindingVariable(child.callee);
-              const targetDefinitions = targetBinding ? localFunctionDefinitionsByBinding.get(targetBinding) || [] : [];
+              const targetDefinitions = targetBinding
+                ? localFunctionDefinitionsByBinding.get(targetBinding) || []
+                : lexicalFunctionDefinitionsFor(child.callee);
               const argumentIndex = child.arguments.findIndex(argument =>
                 argument.type === 'Identifier' && argument.name === parameterName
               );
@@ -1448,18 +1491,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const hasKnownLocalCallbackContract = (identifier, index, argumentCount) => {
       const bindingIdentity = functionBindingVariable(identifier);
       const resolved = bindingIdentity ? localFunctionDefinitionsByBinding.get(bindingIdentity) || [] : [];
-      // Name-based fallback is allowed only when the name is globally
-      // unambiguous within this file. A locally-function-shaped shadow (for
-      // example a named function expression) is not sufficient proof that it
-      // shares the outer helper's callback contract.
+      // Prefer exact scope-manager ownership. If that mapping has no entry,
+      // accept only the nearest lexically visible declaration; unrelated
+      // same-name declarations in sibling scopes are excluded.
+      const lexicallyResolved = resolved.length ? [] : lexicalFunctionDefinitionsFor(identifier);
+      // A global name fallback remains limited to truly unambiguous names.
       const hasUnambiguousLocalDefinition =
         localFunctionDefinitionsByName.has(identifier?.name) &&
         !ambiguousLocalFunctionNames.has(identifier?.name);
       const definitions = resolved.length
         ? resolved
-        : hasUnambiguousLocalDefinition
-          ? localFunctionDefinitionsByName.get(identifier?.name) || []
-          : [];
+        : lexicallyResolved.length
+          ? lexicallyResolved
+          : hasUnambiguousLocalDefinition
+            ? localFunctionDefinitionsByName.get(identifier?.name) || []
+            : [];
       const candidates = definitions.filter(definition =>
         localFunctionCanReceiveArgument(definition, argumentCount)
       );
