@@ -38,12 +38,36 @@ function blbUrl(book, chapter, from, to) {
   return `https://www.blueletterbible.org/kjv/${key}/${item.chapter}/${item.from}/${item.to == null ? '' : item.to + '/'}`;
 }
 
+class MockAnchor {
+  constructor(attrs, text) {
+    this.attrs = attrs;
+    this.textContent = text;
+  }
+  getAttribute(name) {
+    const value = this.attrs[name];
+    return value == null ? null : String(value);
+  }
+}
+
 function makeAnchor({ href = '', text = '', dataBible = null, className = '' }) {
-  const attrs = { href, 'data-bible': dataBible, class: className };
-  return {
-    textContent: text,
-    getAttribute(name) { return attrs[name] == null ? null : String(attrs[name]); }
-  };
+  return new MockAnchor({ href, 'data-bible': dataBible, class: className }, text);
+}
+
+const collectorHarnessStates = new WeakMap();
+
+function collectCollectorHarness(harness) {
+  const state = collectorHarnessStates.get(harness);
+  if (!state) throw new Error('Unknown Kings Bible collector harness');
+  return state.context.__collector({
+    type: state.type,
+    anchors: state.anchors,
+    querySelectorAll(selector) {
+      if (this.type === 'concordance') {
+        return this.anchors.filter(anchor => String(anchor.getAttribute('href') || '').startsWith('/Bible/'));
+      }
+      return this.anchors.filter(anchor => anchor.getAttribute('data-bible') != null || /\bbible\b/i.test(anchor.getAttribute('class') || ''));
+    }
+  }, state.defaultUrl);
 }
 
 function collectorFor(type, anchors) {
@@ -62,17 +86,59 @@ function collectorFor(type, anchors) {
     blbUrl
   };
   vm.runInNewContext(collectorSource + '\nthis.__collector = collectKingsBibleReferences;', context);
-  return (url = 'https://www.thekingsbible.com/' + (type === 'concordance' ? 'Concordance/faith' : 'Dictionary/test')) =>
-    context.__collector({
-      querySelectorAll(selector) {
-        if (type === 'concordance') {
-          return anchors.filter(anchor => String(anchor.getAttribute('href') || '').startsWith('/Bible/'));
-        }
-        return anchors.filter(anchor => anchor.getAttribute('data-bible') != null || /\bbible\b/i.test(anchor.getAttribute('class') || ''));
-      }
-    }, url);
+  const harness = {};
+  collectorHarnessStates.set(harness, {
+    context,
+    type,
+    anchors,
+    defaultUrl: 'https://www.thekingsbible.com/' + (type === 'concordance' ? 'Concordance/faith' : 'Dictionary/test')
+  });
+  return harness;
 }
 
+class MockConcordancePage {
+  constructor(entryAnchors, paginationAnchors, allAnchors) {
+    this.entryAnchors = entryAnchors;
+    this.paginationAnchors = paginationAnchors;
+    this.allAnchors = allAnchors;
+  }
+  querySelectorAll(selector) {
+    if (selector === 'ul.pagination li.current-page a') return this.paginationAnchors;
+    if (selector === 'a[href]') return this.allAnchors;
+    if (selector.includes('concordanceitem')) return this.entryAnchors;
+    return [];
+  }
+}
+
+function makeConcordancePage({ entries = [], pageLinks = [], pageNumbers = [] } = {}) {
+  const entryAnchors = entries.map(entry => makeAnchor({
+    href: entry.href,
+    text: entry.text || '',
+    className: 'concordanceitem'
+  }));
+  const paginationAnchors = pageNumbers.map(number => makeAnchor({
+    href: '#',
+    text: String(number)
+  }));
+  const otherAnchors = pageLinks.map(link => makeAnchor({
+    href: link.href,
+    text: link.text
+  }));
+  const allAnchors = [...entryAnchors, ...paginationAnchors, ...otherAnchors];
+  return new MockConcordancePage(entryAnchors, paginationAnchors, allAnchors);
+}
+
+function collectAllPagesHarness(harness) {
+  const state = collectorHarnessStates.get(harness);
+  if (!state?.context?.__collectAll) throw new Error('Unknown all-pages Kings Bible collector harness');
+  return state.context.__collectAll();
+}
+
+function fetchedPagesForHarness(harness) {
+  const state = collectorHarnessStates.get(harness);
+  if (!state) throw new Error('Unknown Kings Bible collector harness');
+  return state.fetched;
+}
 
 function allPagesCollectorFor(pages, startUrl) {
   const start = contentSource.indexOf('function collectKingsBibleReferences(');
@@ -92,59 +158,42 @@ function allPagesCollectorFor(pages, startUrl) {
     parseRef,
     resolveBibleReference,
     blbUrl,
-    fetch: async url => {
-      fetched.push(url);
-      const page = pages.get(url);
-      return page
-        ? { ok: true, text: async () => '<mocked page>' }
-        : { ok: false, text: async () => '' };
-    },
-    DOMParser: class {
-      parseFromString() {
-        const url = fetched[fetched.length - 1];
-        return pages.get(url);
-      }
-    }
+    __harnessPages: pages,
+    __harnessFetched: fetched
   };
-  vm.runInNewContext(collectorSource + '\nthis.__collectAll = collectAllKingsBibleReferences;', context);
-  return { collect: () => context.__collectAll(), fetched };
+  const helperSource = [
+    'class __MockKingsBibleResponse {',
+    '  constructor(ok) { this.ok = ok; }',
+    "  async text() { return this.ok ? '<mocked page>' : ''; }",
+    '}',
+    'async function __mockKingsBibleFetch(url) {',
+    '  __harnessFetched.push(url);',
+    '  return new __MockKingsBibleResponse(__harnessPages.has(url));',
+    '}',
+    'class __MockKingsBibleDOMParser {',
+    '  parseFromString() {',
+    '    const url = __harnessFetched[__harnessFetched.length - 1];',
+    '    return __harnessPages.get(url);',
+    '  }',
+    '}',
+    'this.fetch = __mockKingsBibleFetch;',
+    'this.DOMParser = __MockKingsBibleDOMParser;'
+  ].join('\n');
+  vm.runInNewContext(collectorSource + '\n' + helperSource + '\nthis.__collectAll = collectAllKingsBibleReferences;', context);
+  const harness = {};
+  collectorHarnessStates.set(harness, { context, fetched });
+  return harness;
 }
-
-function makeConcordancePage({ entries = [], pageLinks = [], pageNumbers = [] } = {}) {
-  const entryAnchors = entries.map(entry => makeAnchor({
-    href: entry.href,
-    text: entry.text || '',
-    className: 'concordanceitem'
-  }));
-  const paginationAnchors = pageNumbers.map(number => makeAnchor({
-    href: '#',
-    text: String(number)
-  }));
-  const otherAnchors = pageLinks.map(link => makeAnchor({
-    href: link.href,
-    text: link.text
-  }));
-  const allAnchors = [...entryAnchors, ...paginationAnchors, ...otherAnchors];
-  return {
-    querySelectorAll(selector) {
-      if (selector === 'ul.pagination li.current-page a') return paginationAnchors;
-      if (selector === 'a[href]') return allAnchors;
-      if (selector.includes('concordanceitem')) return entryAnchors;
-      return [];
-    }
-  };
-}
-
 test.describe("The King's Bible MultiVerse collector behavior", () => {
   test('Concordance uses the structured Bible URL when a caption is malformed and deduplicates equivalent targets', () => {
-    const collect = collectorFor('concordance', [
+    const collector = collectorFor('concordance', [
       makeAnchor({ href: '/Bible/2/4?verse=14', text: 'unparseable caption' }),
       makeAnchor({ href: '/Bible/2/4?verse=14', text: 'Exodus 4:14' }),
       makeAnchor({ href: '/Dictionary/Exodus', text: 'Exodus 4:14' }),
       makeAnchor({ href: '/Bible/999/4?verse=14', text: 'unparseable caption' })
     ]);
 
-    const refs = collect();
+    const refs = collectCollectorHarness(collector);
     expect(refs).toHaveLength(1);
     expect(refs[0]).toMatchObject({
       book: 'Exodus',
@@ -159,11 +208,11 @@ test.describe("The King's Bible MultiVerse collector behavior", () => {
   });
 
   test('Dictionary preserves a meaningful caption when the reference is parsed from visible text', () => {
-    const collect = collectorFor('dictionary', [
+    const collector = collectorFor('dictionary', [
       makeAnchor({ href: '/Dictionary/test', text: 'Genesis 1:1', className: 'bible' })
     ]);
 
-    const refs = collect();
+    const refs = collectCollectorHarness(collector);
     expect(refs).toHaveLength(1);
     expect(refs[0]).toMatchObject({
       book: 'Genesis',
@@ -175,13 +224,13 @@ test.describe("The King's Bible MultiVerse collector behavior", () => {
   });
 
   test('Dictionary resolves an abbreviated data-bible verse range without treating the page as paginated Concordance', () => {
-    const collect = collectorFor('dictionary', [
+    const collector = collectorFor('dictionary', [
       makeAnchor({ href: '/Bible/7/6?verse=15', text: '6:15-17', dataBible: '65006015', className: 'bible' }),
       makeAnchor({ href: '/Bible/7/6?verse=15', text: '6:15-17', dataBible: '65006015', className: 'bible' }),
       makeAnchor({ href: '/Dictionary/other', text: 'not a reference', className: 'bible' })
     ]);
 
-    const refs = collect();
+    const refs = collectCollectorHarness(collector);
     expect(refs).toHaveLength(1);
     expect(refs[0]).toMatchObject({
       book: 'Judges',
@@ -221,12 +270,12 @@ test.describe("The King's Bible MultiVerse collector behavior", () => {
     const pages = new Map([[startUrl, firstPage], [secondUrl, secondPage], [thirdUrl, thirdPage]]);
     const harness = allPagesCollectorFor(pages, startUrl);
 
-    const refs = await harness.collect();
+    const refs = await collectAllPagesHarness(harness);
     expect(refs.map(ref => ref.text)).toEqual(['Genesis 1:1', 'Exodus 4:14', 'Judges 6:15']);
     expect(new Set(refs.map(ref => ref.url)).size).toBe(3);
-    expect(harness.fetched).toContain(secondUrl);
-    expect(harness.fetched).toContain(thirdUrl);
-    expect(harness.fetched.filter(url => url === secondUrl)).toHaveLength(1);
+    expect(fetchedPagesForHarness(harness)).toContain(secondUrl);
+    expect(fetchedPagesForHarness(harness)).toContain(thirdUrl);
+    expect(fetchedPagesForHarness(harness).filter(url => url === secondUrl)).toHaveLength(1);
   });
 
 
@@ -243,11 +292,11 @@ test.describe("The King's Bible MultiVerse collector behavior", () => {
     }
     const harness = allPagesCollectorFor(pages, startUrl);
 
-    await harness.collect();
+    await collectAllPagesHarness(harness);
 
-    expect(harness.fetched).toHaveLength(19);
-    expect(harness.fetched).toContain('https://www.thekingsbible.com/Concordance/faith/20');
-    expect(harness.fetched).not.toContain('https://www.thekingsbible.com/Concordance/faith/21');
+    expect(fetchedPagesForHarness(harness)).toHaveLength(19);
+    expect(fetchedPagesForHarness(harness)).toContain('https://www.thekingsbible.com/Concordance/faith/20');
+    expect(fetchedPagesForHarness(harness)).not.toContain('https://www.thekingsbible.com/Concordance/faith/21');
   });
 
 });

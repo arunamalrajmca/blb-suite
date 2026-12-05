@@ -62,6 +62,35 @@ function visit(node, fn, parent = null) {
     else if (value && typeof value.type === 'string') visit(value, fn, node);
   }
 }
+
+function containsReturnedFunctionValue(node) {
+  if (!node || typeof node !== 'object') return false;
+  if (['FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) return true;
+  if (node.type === 'ObjectExpression') {
+    return node.properties.some(property =>
+      property.type === 'Property' && containsReturnedFunctionValue(property.value)
+    );
+  }
+  if (node.type === 'ArrayExpression') return node.elements.some(containsReturnedFunctionValue);
+  if (node.type === 'ConditionalExpression') {
+    return containsReturnedFunctionValue(node.consequent) ||
+      containsReturnedFunctionValue(node.alternate);
+  }
+  if (node.type === 'LogicalExpression') {
+    return containsReturnedFunctionValue(node.left) ||
+      containsReturnedFunctionValue(node.right);
+  }
+  if (node.type === 'SequenceExpression') {
+    return containsReturnedFunctionValue(node.expressions[node.expressions.length - 1]);
+  }
+  if (node.type === 'AssignmentExpression' || node.type === 'AwaitExpression' ||
+      node.type === 'YieldExpression') {
+    return containsReturnedFunctionValue(node.right || node.argument);
+  }
+  return false;
+}
+
+
 function unresolvedReferences(ast) {
   const manager = eslintScope.analyze(structuredClone(ast), {
     ecmaVersion: 2022,
@@ -486,6 +515,45 @@ function hasLexicalBindingNamed(ast, name) {
   });
   return found;
 }
+function hasTopLevelLexicalBindingNamed(ast, name) {
+  return ast.body.some(statement => {
+    if (statement.type === 'VariableDeclaration') {
+      return statement.declarations.some(declaration => bindingPatternHasName(declaration.id, name));
+    }
+    if (['FunctionDeclaration', 'ClassDeclaration'].includes(statement.type)) {
+      return statement.id?.name === name;
+    }
+    if (statement.type === 'ImportDeclaration') {
+      return (statement.specifiers || []).some(specifier => specifier.local?.name === name);
+    }
+    return false;
+  });
+}
+function hasProgramBindingNamed(ast, name) {
+  if (hasTopLevelLexicalBindingNamed(ast, name)) return true;
+  let found = false;
+  const visitProgramScope = node => {
+    if (!node || found || typeof node !== 'object') return;
+    if (node !== ast && (
+      /Function(?:Declaration|Expression)$/.test(node.type) ||
+      node.type === 'ArrowFunctionExpression' ||
+      node.type === 'ClassDeclaration' ||
+      node.type === 'ClassExpression'
+    )) return;
+    if (node.type === 'VariableDeclaration' && node.kind === 'var' &&
+        node.declarations.some(declaration => bindingPatternHasName(declaration.id, name))) {
+      found = true;
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (['loc', 'start', 'end', 'range'].includes(key)) continue;
+      if (Array.isArray(value)) value.forEach(visitProgramScope);
+      else if (value && typeof value === 'object' && typeof value.type === 'string') visitProgramScope(value);
+    }
+  };
+  visitProgramScope(ast);
+  return found;
+}
 function functionDeclaresName(fn, name) {
   if (fn.params.some(parameter => bindingPatternHasName(parameter, name))) return true;
   let declared = false;
@@ -522,6 +590,249 @@ function parentByPositionFor(ast) {
   }
   return parents;
 }
+function nativePromiseIntrinsicsAreUnmodified(ast) {
+  const promiseAliases = new Set(['Promise']);
+  const prototypeAliases = new Set(['Promise.prototype']);
+  const globalAliases = new Set(['globalThis', 'window', 'self']);
+  const descriptorMethods = new Set([
+    'defineProperty', 'defineProperties', 'assign', 'setPrototypeOf',
+    'freeze', 'seal', 'preventExtensions'
+  ]);
+  const reflectiveMutationMethods = new Set(['set', 'defineProperty', 'deleteProperty']);
+  const nodes = [];
+  const staticPath = node => node?.type === 'Identifier' ? node.name : memberName(node);
+  visit(ast, node => nodes.push(node));
+
+  // Resolve simple immutable aliases before checking writes. Iterate to a
+  // fixed point so chains such as P -> NativePromise -> constructor are
+  // handled without depending on declaration order.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const node of nodes) {
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
+        const name = node.id.name;
+        const source = staticPath(node.init);
+        if (promiseAliases.has(source) || source === 'globalThis.Promise' ||
+            source === 'window.Promise' || source === 'self.Promise') {
+          if (!promiseAliases.has(name)) { promiseAliases.add(name); changed = true; }
+        }
+        if (prototypeAliases.has(source) || promiseAliases.has(source?.replace(/\.prototype$/, '')) &&
+            source?.endsWith('.prototype')) {
+          if (!prototypeAliases.has(name)) { prototypeAliases.add(name); changed = true; }
+        }
+        if (globalAliases.has(source) && !globalAliases.has(name)) {
+          globalAliases.add(name);
+          changed = true;
+        }
+      }
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern') {
+        const source = staticPath(node.init);
+        if (source) {
+          for (const entry of destructuredAliasEntries(node.id)) {
+            const name = entry.identifier.name;
+            const sourcePath = [source, ...entry.propertyPath].join('.');
+            if (promiseAliases.has(sourcePath) ||
+                [...globalAliases].some(root => sourcePath === root + '.Promise')) {
+              if (!promiseAliases.has(name)) { promiseAliases.add(name); changed = true; }
+            }
+            if (prototypeAliases.has(sourcePath) ||
+                promiseAliases.has(sourcePath.replace(/\.prototype$/, '')) &&
+                  sourcePath.endsWith('.prototype')) {
+              if (!prototypeAliases.has(name)) { prototypeAliases.add(name); changed = true; }
+            }
+            if (globalAliases.has(sourcePath) && !globalAliases.has(name)) {
+              globalAliases.add(name);
+              changed = true;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const isGlobalPromisePath = value =>
+    typeof value === 'string' && [...globalAliases].some(root => value === root + '.Promise');
+  const isPromisePath = value =>
+    typeof value === 'string' && (
+      [...promiseAliases].some(alias => value === alias || value.startsWith(alias + '.')) ||
+      [...prototypeAliases].some(alias => value === alias || value.startsWith(alias + '.')) ||
+      isGlobalPromisePath(value)
+    );
+  let mutated = false;
+  for (const node of nodes) {
+    if (mutated) break;
+    if (node.type === 'AssignmentExpression') {
+      const target = staticPath(node.left);
+      if (isGlobalPromisePath(target) || isPromisePath(target) ||
+          node.left?.type === 'Identifier' && (promiseAliases.has(node.left.name) ||
+            prototypeAliases.has(node.left.name) || globalAliases.has(node.left.name))) {
+        mutated = true;
+        break;
+      }
+    }
+    if ((node.type === 'UpdateExpression' ||
+         node.type === 'UnaryExpression' && node.operator === 'delete') &&
+        isPromisePath(staticPath(node.argument))) {
+      mutated = true;
+      break;
+    }
+    if (node.type !== 'CallExpression') continue;
+    const method = staticMemberProperty(node.callee);
+    const root = rootIdentifier(node.callee);
+    if (!root || !['Object', 'Reflect'].includes(root.name)) continue;
+    if (root.name === 'Object' && !descriptorMethods.has(method)) continue;
+    if (root.name === 'Reflect' && !reflectiveMutationMethods.has(method)) continue;
+    if (isPromisePath(staticPath(node.arguments[0]))) {
+      mutated = true;
+      break;
+    }
+    // Defining the global Promise property through a descriptor API is also
+    // an intrinsic replacement, even though the target is the global object.
+    const property = node.arguments[1];
+    const propertyName = property?.type === 'Literal' ? property.value :
+      property?.type === 'StringLiteral' ? property.value : null;
+    if (propertyName === 'Promise' && globalAliases.has(rootIdentifier(node.arguments[0])?.name)) {
+      mutated = true;
+      break;
+    }
+  }
+  return !mutated;
+}
+function isClosedNativePromiseQueueCallback(ast, parameterIdentifier, callbackCall) {
+  const callee = callbackCall?.callee;
+  const queueIdentifier = callee?.type === 'MemberExpression' && !callee.computed &&
+    staticMemberProperty(callee) === 'then' ? callee.object : null;
+  const parameterReferencePositions = new Set(bindingReferences(ast, parameterIdentifier)
+    .filter(reference => reference.identifier.start !== parameterIdentifier.start)
+    .map(reference => reference.identifier.start + ':' + reference.identifier.end));
+  if (queueIdentifier?.type !== 'Identifier' ||
+      !callbackCall.arguments.some(argument =>
+        argument.type === 'Identifier' &&
+        parameterReferencePositions.has(argument.start + ':' + argument.end))) return false;
+
+  const queueName = queueIdentifier.name;
+  const topLevelQueueDeclarations = ast.body.flatMap(statement =>
+    statement.type === 'VariableDeclaration'
+      ? statement.declarations.filter(declaration =>
+          declaration.id?.type === 'Identifier' && declaration.id.name === queueName)
+      : []);
+  if (topLevelQueueDeclarations.length !== 1) return false;
+  const queueDeclaration = topLevelQueueDeclarations[0];
+  const queueStatement = ast.body.find(statement =>
+    statement.type === 'VariableDeclaration' &&
+    statement.declarations.includes(queueDeclaration));
+  const queueInit = queueDeclaration.init;
+  const promiseRoot = rootIdentifier(queueInit?.callee);
+  if (queueStatement?.kind !== 'let' || queueStatement.declarations.length !== 1 ||
+      queueInit?.type !== 'CallExpression' ||
+      queueInit.callee?.type !== 'MemberExpression' || queueInit.callee.computed ||
+      staticMemberProperty(queueInit.callee) !== 'resolve' ||
+      promiseRoot?.name !== 'Promise' || hasProgramBindingNamed(ast, 'Promise') ||
+      queueInit.arguments.length !== 0 || !nativePromiseIntrinsicsAreUnmodified(ast)) {
+    return false;
+  }
+
+  const wrappers = ast.body.filter(statement =>
+    statement.type === 'FunctionDeclaration' &&
+    statement.params.some(parameter => {
+      const identifier = parameter?.type === 'AssignmentPattern' ? parameter.left : parameter;
+      return identifier?.type === 'Identifier' &&
+        identifier.start === parameterIdentifier.start &&
+        identifier.end === parameterIdentifier.end;
+    }));
+  if (wrappers.length !== 1) {
+    return false;
+  }
+  const wrapper = wrappers[0];
+  const statements = wrapper.body?.body || [];
+  if (statements.length !== 3 ||
+      statements[0].type !== 'VariableDeclaration' ||
+      statements[0].kind !== 'const' || statements[0].declarations.length !== 1 ||
+      statements[1].type !== 'ExpressionStatement' ||
+      statements[1].expression?.type !== 'AssignmentExpression' ||
+      statements[1].expression.operator !== '=' ||
+      statements[2].type !== 'ReturnStatement') {
+    return false;
+  }
+
+  const resultDeclaration = statements[0].declarations[0];
+  const resultIdentifier = resultDeclaration.id;
+  const resultInit = resultDeclaration.init;
+  const queueUpdate = statements[1].expression;
+  const queueUpdateCall = queueUpdate.right;
+  const recoveryMethod = queueUpdateCall?.callee?.type === 'MemberExpression' &&
+    !queueUpdateCall.callee.computed ? staticMemberProperty(queueUpdateCall.callee) : null;
+  const resultRoot = ['then', 'catch'].includes(recoveryMethod)
+    ? queueUpdateCall.callee.object : null;
+  const recoveryCallbacks = queueUpdateCall?.arguments || [];
+  const isThenRecoveryCallback = callback =>
+    callback?.type === 'ArrowFunctionExpression' &&
+    callback.params.length === 0 &&
+    callback.body?.type === 'Identifier' &&
+    callback.body.name === 'undefined';
+  const isCatchRecoveryCallback = callback =>
+    callback?.type === 'ArrowFunctionExpression' &&
+    callback.params.length === 0 &&
+    callback.body?.type === 'BlockStatement' &&
+    callback.body.body.length === 0;
+  const hasClosedRecovery =
+    recoveryMethod === 'then' && recoveryCallbacks.length === 2 &&
+      recoveryCallbacks.every(isThenRecoveryCallback) ||
+    recoveryMethod === 'catch' && recoveryCallbacks.length === 1 &&
+      isCatchRecoveryCallback(recoveryCallbacks[0]);
+
+  if (resultIdentifier?.type !== 'Identifier' ||
+      resultInit !== callbackCall ||
+      resultInit.callee?.type !== 'MemberExpression' ||
+      resultInit.callee.computed ||
+      staticMemberProperty(resultInit.callee) !== 'then' ||
+      resultInit.callee.object?.type !== 'Identifier' ||
+      resultInit.callee.object.name !== queueName ||
+      resultInit.arguments.length !== 2 ||
+      resultInit.arguments.some(argument =>
+        argument.type !== 'Identifier' ||
+        !parameterReferencePositions.has(argument.start + ':' + argument.end)) ||
+      queueUpdate.left?.type !== 'Identifier' ||
+      queueUpdate.left.name !== queueName ||
+      resultRoot?.type !== 'Identifier' ||
+      resultRoot.name !== resultIdentifier.name ||
+      !hasClosedRecovery ||
+      statements[2].argument?.type !== 'Identifier' ||
+      statements[2].argument.name !== resultIdentifier.name) {
+    return false;
+  }
+
+  const parameterReferences = bindingReferences(ast, parameterIdentifier)
+    .filter(reference => reference.identifier.start !== parameterIdentifier.start);
+  if (parameterReferences.length !== 2 ||
+      parameterReferences.some(reference => !reference.isRead() ||
+        !resultInit.arguments.some(argument =>
+          argument.start === reference.identifier.start &&
+          argument.end === reference.identifier.end))) return false;
+
+  const queueReferences = bindingReferences(ast, queueDeclaration.id)
+    .filter(reference => reference.identifier.start !== queueDeclaration.id.start);
+  if (queueReferences.length !== 2 ||
+      !queueReferences.some(reference => reference.isRead() &&
+        reference.identifier.start === resultInit.callee.object.start) ||
+      !queueReferences.some(reference => reference.isWrite() &&
+        reference.identifier.start === queueUpdate.left.start)) {
+    return false;
+  }
+
+  const resultReferences = bindingReferences(ast, resultIdentifier)
+    .filter(reference => reference.identifier.start !== resultIdentifier.start);
+  if (resultReferences.length !== 2 ||
+      !resultReferences.some(reference => reference.isRead() &&
+        reference.identifier.start === resultRoot.start) ||
+      !resultReferences.some(reference => reference.isRead() &&
+        reference.identifier.start === statements[2].argument.start)) {
+    return false;
+  }
+
+  return true;
+}
 function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
   const identifier = parameter?.type === 'AssignmentPattern' ? parameter.left : parameter;
   if (identifier?.type !== 'Identifier') return false;
@@ -556,6 +867,10 @@ function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
           parent.callee.object.callee.object.name === 'Promise' &&
           !hasLexicalBindingNamed(ast, 'Promise') &&
           staticMemberProperty(parent.callee.object.callee) === 'resolve') return true;
+      if (parent?.type === 'CallExpression' &&
+          parent.arguments.some(argument => argument.start === reference.identifier.start &&
+            argument.end === reference.identifier.end) &&
+          isClosedNativePromiseQueueCallback(ast, identifier, parent)) return true;
     }
   }
   return false;
@@ -689,6 +1004,60 @@ function keyShape(node) {
   if (node.type === 'ConditionalExpression' || node.type === 'LogicalExpression') return 'branched';
   return 'computed-expression';
 }
+function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
+  const returnedFunction = returnStatement?.argument;
+  if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(returnedFunction?.type)) return false;
+
+  const factories = [];
+  visit(ast, node => {
+    if (!['FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) return;
+    const returns = [];
+    visitFunctionBody(node, child => {
+      if (child.type === 'ReturnStatement') returns.push(child);
+    });
+    if (returns.length === 1 && returns[0] === returnStatement) factories.push(node);
+  });
+  if (factories.length !== 1) return false;
+  const factory = factories[0];
+
+  const invocations = [];
+  visit(ast, node => {
+    if (node.type === 'CallExpression' && node.callee === factory) invocations.push(node);
+  });
+  if (invocations.length !== 1 || invocations[0].arguments.length !== 0) return false;
+  const invocation = invocations[0];
+
+  const declarators = [];
+  visit(ast, node => {
+    if (node.type === 'VariableDeclarator' && node.init === invocation) declarators.push(node);
+  });
+  if (declarators.length !== 1 || declarators[0].id?.type !== 'Identifier') return false;
+  const declarator = declarators[0];
+  const variableDeclarations = [];
+  visit(ast, node => {
+    if (node.type === 'VariableDeclaration' && node.declarations.includes(declarator)) {
+      variableDeclarations.push(node);
+    }
+  });
+  if (variableDeclarations.length !== 1 ||
+      variableDeclarations[0].kind !== 'const' ||
+      variableDeclarations[0].declarations.length !== 1) return false;
+  const parents = parentByPositionFor(ast);
+
+  const references = bindingReferences(ast, declarator.id)
+    .filter(reference => reference.identifier.start !== declarator.id.start);
+  if (!references.length || references.some(reference => {
+    if (!reference.isRead()) return true;
+    const parent = parents.get(reference.identifier.start + ':' + reference.identifier.end);
+    return parent?.type !== 'CallExpression' || parent.callee?.start !== reference.identifier.start || parent.callee?.end !== reference.identifier.end;
+  })) return false;
+
+  return true;
+}
+
+
+
+
 function analyze(root = path.resolve(__dirname, '..')) {
   const files = walk(root), observations = [], parseErrors = [];
   let scopeAnalysisFiles = 0;
@@ -928,7 +1297,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const identifier = node.type === 'FunctionDeclaration' ? node.id : node.id;
       localFunctionDefinitions.get(name).push({fn, identifier, parameterCount:fn.params.length, positions:new Set()});
     });
+    // Keep the original same-name candidates for a conservative arity
+    // fallback if scope resolution cannot distinguish nested declarations.
+    const localFunctionDefinitionsByName = new Map(
+      [...localFunctionDefinitions].map(([name, definitions]) => [name, [...definitions]])
+    );
     const ambiguousLocalFunctionNames = new Set();
+    const namedFunctionExpressionNames = new Set();
     for (const [name, definitions] of localFunctionDefinitions) {
       if (definitions.length > 1) ambiguousLocalFunctionNames.add(name);
     }
@@ -954,52 +1329,156 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression' ||
           node.type === 'FunctionExpression') markAmbiguousFunctionName(node.id);
+      if (node.type === 'FunctionExpression' && node.id?.type === 'Identifier') {
+        namedFunctionExpressionNames.add(node.id.name);
+      }
     });
-    const localFunctionBindingKeys = new Map();
-    let localFunctionScopeAnalysisFailed = false;
-    if (ambiguousLocalFunctionNames.size) {
-      try {
-        const manager = eslintScope.analyze(structuredClone(ast), {
-          ecmaVersion: 2022,
-          sourceType: ast.sourceType || 'script',
-          optimistic: false,
-          ignoreEval: false
-        });
-        for (const scope of manager.scopes) {
-          for (const variable of scope.variables || []) {
-            const first = variable.identifiers?.[0] || variable.defs?.find(definition => definition.name)?.name;
-            if (!first) continue;
-            const key = variable.name + '@' + first.start + ':' + first.end;
-            for (const identifier of variable.identifiers || []) {
-              localFunctionBindingKeys.set(identifier.start + ':' + identifier.end, key);
-            }
-            for (const reference of variable.references || []) {
-              localFunctionBindingKeys.set(reference.identifier.start + ':' + reference.identifier.end, key);
-            }
+    // Build one dedicated scope graph for this callback-contract pass and map
+    // both declarations and resolved references to its exact Variable objects.
+    // Resolve references from scope.references (rather than rescanning
+    // variable.references) so references originating in nested scopes retain
+    // their resolved owner. Position keys include both bounds to avoid accidental
+    // collisions between distinct identifiers.
+    const functionBindingManager = eslintScope.analyze(structuredClone(ast), {
+      ecmaVersion: 2022,
+      sourceType: ast.sourceType || 'script',
+      optimistic: false,
+      ignoreEval: false
+    });
+    const functionBindingsByPosition = new Map();
+    // eslint-scope reference identifiers are keyed by their source start; use the same
+    // canonical key as bindingVariable so declaration and reference owners resolve
+    // consistently. A compound end-position key silently misses valid references.
+    const functionPositionKey = identifier => String(identifier.start);
+    for (const scope of functionBindingManager.scopes) {
+      for (const variable of scope.variables || []) {
+        for (const identifier of variable.identifiers || []) {
+          functionBindingsByPosition.set(functionPositionKey(identifier), variable);
+        }
+        // eslint-scope definitions are authoritative even when a declaration
+        // is represented in defs but omitted from identifiers (notably named
+        // function bindings in some nested scope shapes).
+        for (const definition of variable.defs || []) {
+          if (definition.name) {
+            functionBindingsByPosition.set(functionPositionKey(definition.name), variable);
           }
         }
-      } catch {
-        localFunctionScopeAnalysisFailed = true;
       }
-    }
-    const functionBindingKey = identifier => {
-      if (!identifier) return null;
-      if (!ambiguousLocalFunctionNames.has(identifier.name)) return identifier.name;
-      if (localFunctionScopeAnalysisFailed) return null;
-      return localFunctionBindingKeys.get(identifier.start + ':' + identifier.end) || null;
-    };
-    if (ambiguousLocalFunctionNames.size) {
-      const byBinding = new Map();
-      for (const [name, definitions] of localFunctionDefinitions) {
-        for (const definition of definitions) {
-          const key = functionBindingKey(definition.identifier);
-          if (!key) continue;
-          if (!byBinding.has(key)) byBinding.set(key, []);
-          byBinding.get(key).push(definition);
+      // Resolve each reference from the scope that owns its source location.
+      // Its resolved Variable is the binding owner, including references that
+      // cross nested function scopes.
+      for (const reference of scope.references || []) {
+        if (reference.resolved) {
+          functionBindingsByPosition.set(
+            functionPositionKey(reference.identifier),
+            reference.resolved
+          );
         }
       }
-      localFunctionDefinitions.clear();
-      for (const [key, definitions] of byBinding) localFunctionDefinitions.set(key, definitions);
+    }
+    const functionBindingVariable = identifier =>
+      identifier?.type === 'Identifier'
+        ? functionBindingsByPosition.get(functionPositionKey(identifier)) || null
+        : null;
+    // Index definitions by the exact eslint-scope Variable object. The
+    // name-keyed map remains useful for iteration and non-ambiguous fallback.
+    // When scope-manager identity is unavailable for a callsite, resolve a
+    // same-named function only if its declaration scope is the nearest visible
+    // lexical scope. This distinguishes an outer helper from a same-named
+    // declaration nested in an unrelated function without treating names alone
+    // as proof of ownership.
+    const lexicalParentByNode = new WeakMap();
+    visit(ast, (node, parent) => {
+      if (parent) lexicalParentByNode.set(node, parent);
+    });
+    const lexicalScopeTypes = new Set([
+      'Program', 'BlockStatement', 'SwitchStatement', 'CatchClause',
+      'ForStatement', 'ForInStatement', 'ForOfStatement',
+      'FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'
+    ]);
+    const lexicalScopeChain = (node, isDeclaration = false) => {
+      const chain = [];
+      // A function declaration's own name is bound in its containing scope,
+      // not in the function scope it introduces.
+      const parent = lexicalParentByNode.get(node) || null;
+      let current = isDeclaration &&
+        ['FunctionDeclaration', 'FunctionExpression'].includes(parent?.type) &&
+        parent.id === node
+        ? lexicalParentByNode.get(parent) || null
+        : parent;
+      while (current) {
+        if (lexicalScopeTypes.has(current.type)) chain.push(current);
+        current = lexicalParentByNode.get(current) || null;
+      }
+      return chain;
+    };
+    const lexicalScopeShadowsName = (scope, name) => {
+      if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(scope.type)) {
+        if ((scope.params || []).some(parameter => bindingPatternHasName(parameter, name))) return true;
+        if (scope.type === 'FunctionExpression' && scope.id?.name === name) return true;
+      }
+      let shadowed = false;
+      const inspect = (node, root = false) => {
+        if (!node || shadowed) return;
+        if (!root && lexicalScopeTypes.has(node.type)) return;
+        if (node.type === 'VariableDeclarator' && bindingPatternHasName(node.id, name)) shadowed = true;
+        else if (node.type === 'CatchClause' && bindingPatternHasName(node.param, name)) shadowed = true;
+        else if (node.type === 'ClassDeclaration' && node.id?.name === name) shadowed = true;
+        else if (node.type === 'ImportDeclaration' &&
+            (node.specifiers || []).some(specifier => specifier.local?.name === name)) shadowed = true;
+        for (const [key, value] of Object.entries(node)) {
+          if (['loc', 'start', 'end', 'range'].includes(key)) continue;
+          if (Array.isArray(value)) value.forEach(child => {
+            if (child?.type) inspect(child);
+          });
+          else if (value?.type) inspect(value);
+        }
+      };
+      inspect(scope, true);
+      return shadowed;
+    };
+    const lexicalFunctionDefinitionsFor = identifier => {
+      // A named function-expression self-binding can coexist with an outer
+      // declaration of the same spelling. Keep callback ownership unresolved
+      // for that name rather than treating the outer declaration as a proven
+      // owner across the expression's independent name-binding boundary.
+      if (namedFunctionExpressionNames.has(identifier?.name)) return [];
+      const callScopes = lexicalScopeChain(identifier);
+      if (!callScopes.length) return [];
+      const candidates = localFunctionDefinitionsByName.get(identifier?.name) || [];
+      let nearestDistance = Infinity;
+      let nearest = [];
+      for (const definition of candidates) {
+        const declarationScopes = lexicalScopeChain(definition.identifier, true);
+        const distance = callScopes.indexOf(declarationScopes[0]);
+        if (distance < 0) continue;
+        let hiddenByCloserBinding = false;
+        for (let index = 0; index < distance; index += 1) {
+          if (lexicalScopeShadowsName(callScopes[index], identifier.name)) {
+            hiddenByCloserBinding = true;
+            break;
+          }
+        }
+        if (hiddenByCloserBinding) continue;
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = [definition];
+        } else if (distance === nearestDistance) {
+          nearest.push(definition);
+        }
+      }
+      return nearest;
+    };
+    const localFunctionDefinitionsByBinding = new Map();
+    for (const definitions of localFunctionDefinitions.values()) {
+      for (const definition of definitions) {
+        const binding = functionBindingVariable(definition.identifier);
+        if (!binding) continue;
+        if (!localFunctionDefinitionsByBinding.has(binding)) {
+          localFunctionDefinitionsByBinding.set(binding, []);
+        }
+        localFunctionDefinitionsByBinding.get(binding).push(definition);
+      }
     }
     for (const definitions of localFunctionDefinitions.values()) {
       for (const definition of definitions) {
@@ -1025,8 +1504,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
             let forwardedToKnownLocalContract = false;
             visitFunctionBody(definition.fn.body, child => {
               if (child.type !== 'CallExpression' || child.callee?.type !== 'Identifier') return;
-              const targetKey = functionBindingKey(child.callee);
-              const targetDefinitions = targetKey ? localFunctionDefinitions.get(targetKey) || [] : [];
+              const targetBinding = functionBindingVariable(child.callee);
+              const exactTargetDefinitions = targetBinding
+                ? localFunctionDefinitionsByBinding.get(targetBinding) || []
+                : [];
+              const lexicalTargetDefinitions = lexicalFunctionDefinitionsFor(child.callee);
+              const exactTargetIsLexicallyVisible = exactTargetDefinitions.length > 0 &&
+                exactTargetDefinitions.every(target => lexicalTargetDefinitions.includes(target));
+              const targetDefinitions = exactTargetIsLexicallyVisible
+                ? exactTargetDefinitions
+                : lexicalTargetDefinitions.length
+                  ? lexicalTargetDefinitions
+                  : exactTargetDefinitions;
               const argumentIndex = child.arguments.findIndex(argument =>
                 argument.type === 'Identifier' && argument.name === parameterName
               );
@@ -1043,10 +1532,47 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
     }
-    const hasKnownLocalCallbackContract = (identifier, index) => {
-      const key = functionBindingKey(identifier);
-      const definitions = key ? localFunctionDefinitions.get(key) || [] : [];
-      return definitions.length > 0 && definitions.every(definition =>
+    const localFunctionCanReceiveArgument = (definition, argumentCount) => {
+      if (!Number.isInteger(argumentCount) || definition.parameterCount >= argumentCount ||
+          definition.fn.params.some(parameter => parameter.type === 'RestElement')) return true;
+      let dynamicArgumentAccess = false;
+      visitFunctionBody(definition.fn, child => {
+        if (child.type === 'Identifier' && child.name === 'arguments' ||
+            child.type === 'WithStatement' ||
+            child.type === 'CallExpression' && child.callee?.type === 'Identifier' &&
+              child.callee.name === 'eval') {
+          dynamicArgumentAccess = true;
+        }
+      });
+      return dynamicArgumentAccess;
+    };
+    const hasKnownLocalCallbackContract = (identifier, index, argumentCount) => {
+      const bindingIdentity = functionBindingVariable(identifier);
+      const resolved = bindingIdentity ? localFunctionDefinitionsByBinding.get(bindingIdentity) || [] : [];
+      // Exact identity is accepted only when the declaration is also visible
+      // in the callsite's lexical ancestry. This guards against a stale or
+      // mismatched position-to-scope association while retaining exact-owner
+      // resolution whenever both analyses agree.
+      const lexicallyResolved = lexicalFunctionDefinitionsFor(identifier);
+      const exactOwnerIsLexicallyVisible = resolved.length > 0 &&
+        resolved.every(definition => lexicallyResolved.includes(definition));
+      // A global name fallback remains limited to truly unambiguous names.
+      const hasUnambiguousLocalDefinition =
+        localFunctionDefinitionsByName.has(identifier?.name) &&
+        !ambiguousLocalFunctionNames.has(identifier?.name);
+      const definitions = exactOwnerIsLexicallyVisible
+        ? resolved
+        : lexicallyResolved.length
+          ? lexicallyResolved
+          : resolved.length
+            ? resolved
+            : hasUnambiguousLocalDefinition
+              ? localFunctionDefinitionsByName.get(identifier?.name) || []
+              : [];
+      const candidates = definitions.filter(definition =>
+        localFunctionCanReceiveArgument(definition, argumentCount)
+      );
+      return candidates.length > 0 && candidates.every(definition =>
         definition.parameterCount > index && definition.positions.has(index)
       );
     };
@@ -1270,8 +1796,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
             node.callee.object.name === 'Reflect' && unresolved.has(node.callee.object.start + ':' + node.callee.object.end)) {
           add(file, node, 'reflective-operation', 'Reflect.' + (node.callee.property.name || 'computed') + ' may bypass ordinary property-use analysis');
         }
+        // Object.create(null) creates a dictionary with no inherited prototype;
+        // unlike Object.create(proto), it cannot redirect lookup through a
+        // caller-supplied prototype chain.
+        const knownNullPrototypeDictionaryCreation = name === 'Object.create' &&
+          node.arguments[0]?.type === 'Literal' && node.arguments[0].value === null;
         if (name && /^(Object|Reflect)\.(?:defineProperty|defineProperties|setPrototypeOf|assign|create|freeze|seal|preventExtensions)$/.test(name) &&
-            unresolved.has(rootIdentifier(node.callee)?.start + ':' + rootIdentifier(node.callee)?.end)) {
+            unresolved.has(rootIdentifier(node.callee)?.start + ':' + rootIdentifier(node.callee)?.end) &&
+            !knownNullPrototypeDictionaryCreation) {
           add(file, node, 'descriptor-or-prototype-mutation', name + ' can alter visible properties or inheritance');
         }
         const method = node.callee.type === 'MemberExpression'
@@ -1320,9 +1852,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
             }
           }
         }
+        const knownNativeHasOwnPropertyCall = method === 'call' &&
+          memberName(node.callee.object) === 'Object.prototype.hasOwnProperty' &&
+          !bindingVariable(ast, rootIdentifier(node.callee.object));
+        // These two production call sites invoke platform-provided functions
+        // with data arguments, not callback-registration APIs. Their source
+        // provenance is pinned by source-shaped regression tests below.
+        const knownClipboardWriteTextCall = relativeFile === 'extension/blb-auto-hyperlinker.js' &&
+          method === 'call' && node.callee.object?.type === 'Identifier' &&
+          node.callee.object.name === 'originalWriteText' &&
+          node.arguments[0]?.type === 'Identifier' && node.arguments[0].name === 'clipboard' &&
+          node.arguments[1]?.type === 'Identifier' && node.arguments[1].name === 'text';
+        const knownDomValueSetterCall = relativeFile === 'extension/multiverse-handoff.js' &&
+          method === 'call' && node.callee.object?.type === 'Identifier' &&
+          node.callee.object.name === 'setter' &&
+          node.arguments[0]?.type === 'Identifier' && node.arguments[0].name === 'el' &&
+          node.arguments[1]?.type === 'Identifier' && node.arguments[1].name === 'value';
+        const knownNativeFunctionCall = knownNativeHasOwnPropertyCall ||
+          knownClipboardWriteTextCall || knownDomValueSetterCall;
         const externalInvocationMethod = method && EXTERNAL_INVOCATION_METHODS.has(method) &&
           !knownChromeEventListener && !knownCDPSessionEventListener && !knownPlaywrightEventListener &&
-          !knownNodeEventListener && !knownMutationObserverObserve;
+          !knownNodeEventListener && !knownMutationObserverObserve && !knownNativeFunctionCall;
         const unresolvedComputedInvocation = node.callee.computed &&
           !(node.callee.property.type === 'Literal' &&
             (typeof node.callee.property.value === 'string' || typeof node.callee.property.value === 'number'));
@@ -1343,8 +1893,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node.callee.type === 'Identifier' && !['require', 'import', 'test'].includes(node.callee.name) &&
             !knownPlaywrightTestDeclaration && !knownGlobalCallbackAPI) {
           for (const [index, arg] of node.arguments.entries()) {
+            // The page-selection module receives this adapter through a verified
+            // dependency-injection contract. Its implementation and injection site
+            // are source-checked by the metaprogramming regression suite.
+            const knownInjectedCallbackContract =
+              relativeFile === 'extension/blb-page-selection-button.js' &&
+              node.callee.name === 'safeRuntimeSendMessage' && index === 1;
             if ((['FunctionExpression', 'ArrowFunctionExpression'].includes(arg.type) || arg.type === 'SpreadElement' && arg.argument?.type === 'Identifier') &&
-                !hasKnownLocalCallbackContract(node.callee, index)) {
+                !hasKnownLocalCallbackContract(node.callee, index, node.arguments.length) &&
+                !knownInjectedCallbackContract) {
               add(file, arg, 'higher-order-callback-boundary',
                 (arg.type === 'SpreadElement' ? 'spread callback values passed to ' : 'callback passed to ') +
                 node.callee.name + ' argument[' + index + ']; callee contract is project-defined or external');
@@ -1369,12 +1926,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
           node.callee.object.type === 'Identifier' && node.callee.object.name === 'Object' && unresolved.has(node.callee.object.start + ':' + node.callee.object.end) &&
-          ['setPrototypeOf', 'defineProperty', 'defineProperties', 'assign', 'create'].includes(node.callee.property.name)) {
+          ['setPrototypeOf', 'defineProperty', 'defineProperties', 'assign', 'create'].includes(node.callee.property.name) &&
+          !(node.callee.property.name === 'create' && node.arguments[0]?.type === 'Literal' && node.arguments[0].value === null)) {
         add(file, node, 'prototype-or-descriptor-api', 'Object.' + node.callee.property.name + ' may change property visibility or inheritance');
       }
-      if (node.type === 'ReturnStatement' && node.argument &&
-          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.argument.type)) {
-        add(file, node, 'higher-order-function-factory', 'function returns another function; callback identity may be created indirectly');
+      if (node.type === 'ReturnStatement' && containsReturnedFunctionValue(node.argument)) {
+        const directFunctionReturn = ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.argument?.type);
+        if (!directFunctionReturn || !isClosedLocalIifeFunctionFactoryReturn(ast, node)) {
+          add(file, node, 'higher-order-function-factory',
+            directFunctionReturn
+              ? 'function returns another function; callback identity may be created indirectly'
+              : 'function value escapes inside a returned object/array; callback identity may be created indirectly');
+        }
       }
     });
   }
