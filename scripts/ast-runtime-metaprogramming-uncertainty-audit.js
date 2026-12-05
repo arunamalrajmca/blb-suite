@@ -1396,11 +1396,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const chain = [];
       // A function declaration's own name is bound in its containing scope,
       // not in the function scope it introduces.
+      const parent = lexicalParentByNode.get(node) || null;
       let current = isDeclaration &&
-        ['FunctionDeclaration', 'FunctionExpression'].includes(node?.type) &&
-        lexicalParentByNode.get(node)?.id === node
-        ? lexicalParentByNode.get(lexicalParentByNode.get(node))
-        : lexicalParentByNode.get(node) || null;
+        ['FunctionDeclaration', 'FunctionExpression'].includes(parent?.type) &&
+        parent.id === node
+        ? lexicalParentByNode.get(parent) || null
+        : parent;
       while (current) {
         if (lexicalScopeTypes.has(current.type)) chain.push(current);
         current = lexicalParentByNode.get(current) || null;
