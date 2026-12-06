@@ -353,6 +353,45 @@ function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = 
   }
   return 'other-source-expression';
 }
+function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0, seen = new Set()) {
+  if (!node || depth > 8) return [];
+  const merge = groups => [...new Set(groups.flat())].sort();
+  if (node.type === 'Identifier') {
+    const key = bindings.get(node);
+    if (!key || seen.has(key)) return [];
+    const exact = sourceFiles.get(key);
+    if (exact) return [exact];
+    const initializer = initializers.get(key);
+    if (!initializer || initializer.type === 'SourceParameter') return [];
+    const nextSeen = new Set(seen);
+    nextSeen.add(key);
+    return sourceOriginFiles(initializer, initializers, bindings, sourceFiles, depth + 1, nextSeen);
+  }
+  if (node.type === 'BinaryExpression' && node.operator === '+') {
+    return merge([
+      sourceOriginFiles(node.left, initializers, bindings, sourceFiles, depth + 1, seen),
+      sourceOriginFiles(node.right, initializers, bindings, sourceFiles, depth + 1, seen)
+    ]);
+  }
+  if (node.type === 'TemplateLiteral') {
+    return merge(node.expressions.map(expression =>
+      sourceOriginFiles(expression, initializers, bindings, sourceFiles, depth + 1, seen)));
+  }
+  if (node.type === 'ArrayExpression') {
+    return merge(node.elements.filter(Boolean).map(element =>
+      sourceOriginFiles(element, initializers, bindings, sourceFiles, depth + 1, seen)));
+  }
+  if (node.type === 'CallExpression') {
+    const callee = node.callee;
+    const method = callee.type === 'MemberExpression'
+      ? (callee.computed ? callee.property.value : callee.property.name) : callee.name;
+    if (['slice', 'substring', 'substr', 'match', 'replace', 'join'].includes(method) &&
+        callee.type === 'MemberExpression') {
+      return sourceOriginFiles(callee.object, initializers, bindings, sourceFiles, depth + 1, seen);
+    }
+  }
+  return [];
+}
 function markSourceParameterPattern(pattern, bindings, initializers) {
   if (!pattern) return;
   if (pattern.type === 'Identifier') {
@@ -7325,6 +7364,14 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
           const sourceBinding = sourceArg?.type === 'Identifier' ? bindings.get(sourceArg) : null;
           const sourceFile = sourceBinding && sourceFileBindingsByFile.get(file)?.get(sourceBinding);
           const sourceScope = sourceFile ? path.relative(path.dirname(file), sourceFile) : null;
+          const sourceOriginPaths = sourceArg
+            ? sourceOriginFiles(
+              sourceArg,
+              sourceConstructionBindingsByFile.get(file),
+              bindings,
+              sourceFileBindingsByFile.get(file)
+            ).map(sourcePath => path.relative(path.dirname(file), sourcePath))
+            : [];
           if (sourceFile) {
             // The complete VM source is an immutable readFileSync result from
             // one exact repository file. Connect it as an execution edge and
@@ -7336,7 +7383,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             certainty: 'unresolved-dynamic-execution',
             expression: sourceText.slice(node.start, node.end).slice(0, 240),
             executionBoundary: boundary, sourceArgumentForm, sourceConstructionForm: sourceConstruction,
-            scopePath: sourceScope, affectedRoots: []
+            scopePath: sourceScope, sourceOriginPaths, affectedRoots: []
           });
         }
       }
@@ -8604,6 +8651,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
       sourceArgumentForm: site.sourceArgumentForm || null,
       sourceConstructionForm: site.sourceConstructionForm || null,
       sourceScope: site.scopePath || null,
+      sourceOriginScopes: site.sourceOriginPaths || [],
       expression: site.expression, affectedRoots: site.affectedRoots
     })),
     generatedSourceBoundaries,
