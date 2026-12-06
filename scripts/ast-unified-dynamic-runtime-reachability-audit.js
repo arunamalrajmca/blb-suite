@@ -576,6 +576,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const value = staticValue(node.init, constants, 0, bindings), key = bindings.get(node.id);
       if (value !== undefined && key) constants.set(key, value);
     });
+    const constInitializers = new Map();
+    visit(ast, (node, parent) => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          parent?.type === 'VariableDeclaration' && parent.kind === 'const' && node.init) {
+        const key = bindings.get(node.id);
+        if (key) constInitializers.set(key, node.init);
+      }
+    });
     const sourceFileBindings = new Map();
     visit(ast, (node, parent) => {
       if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
@@ -594,23 +602,42 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const moduleName = moduleKey && moduleBindings.get(moduleKey);
       if (!['fs', 'node:fs'].includes(moduleName)) return;
       const pathArg = node.init.arguments[0];
-      let spec = pathArg?.type === 'Literal' && typeof pathArg.value === 'string' ? pathArg.value : undefined;
-      if (typeof spec !== 'string' && pathArg?.type === 'CallExpression' &&
-          pathArg.callee.type === 'MemberExpression' && !pathArg.callee.computed &&
-          pathArg.callee.object.type === 'Identifier' &&
-          ['join', 'resolve'].includes(pathArg.callee.property.name)) {
-        const pathKey = bindings.get(pathArg.callee.object);
-        const pathModule = pathKey && moduleBindings.get(pathKey);
-        if (['path', 'node:path'].includes(pathModule)) {
-          const parts = pathArg.arguments.map(arg =>
-            arg.type === 'Identifier' && arg.name === '__dirname' ? path.dirname(file) :
-            arg.type === 'Identifier' && arg.name === '__filename' ? file :
-            staticValue(arg, constants, 0, bindings));
-          if (parts.every(part => typeof part === 'string')) {
-            spec = pathArg.callee.property.name === 'join' ? path.join(...parts) : path.resolve(...parts);
-          }
+      const resolveImmutablePathString = (expression, depth = 0, seen = new Set()) => {
+        if (!expression || depth > 8) return undefined;
+        if (expression.type === 'Literal' && typeof expression.value === 'string') return expression.value;
+        if (expression.type === 'Identifier') {
+          if (!bindings.get(expression) && expression.name === '__dirname') return path.dirname(file);
+          if (!bindings.get(expression) && expression.name === '__filename') return file;
+          const key = bindings.get(expression);
+          if (!key || seen.has(key)) return undefined;
+          const declaration = constInitializers.get(key);
+          if (!declaration) return undefined;
+          const nextSeen = new Set(seen);
+          nextSeen.add(key);
+          return resolveImmutablePathString(declaration, depth + 1, nextSeen);
         }
-      }
+        if (expression.type === 'TemplateLiteral' && expression.expressions.length === 0) {
+          return expression.quasis[0]?.value?.cooked;
+        }
+        if (expression.type === 'BinaryExpression' && expression.operator === '+') {
+          const left = resolveImmutablePathString(expression.left, depth + 1, seen);
+          const right = resolveImmutablePathString(expression.right, depth + 1, seen);
+          return typeof left === 'string' && typeof right === 'string' ? left + right : undefined;
+        }
+        if (expression.type === 'CallExpression' && expression.callee.type === 'MemberExpression' &&
+            !expression.callee.computed && expression.callee.object.type === 'Identifier' &&
+            ['join', 'resolve'].includes(expression.callee.property.name)) {
+          const pathKey = bindings.get(expression.callee.object);
+          if (!['path', 'node:path'].includes(pathKey && moduleBindings.get(pathKey))) return undefined;
+          const parts = expression.arguments.map(argument =>
+            resolveImmutablePathString(argument, depth + 1, seen));
+          if (parts.some(part => typeof part !== 'string')) return undefined;
+          return expression.callee.property.name === 'join'
+            ? path.join(...parts) : path.resolve(...parts);
+        }
+        return undefined;
+      };
+      const spec = resolveImmutablePathString(pathArg);
       if (typeof spec !== 'string') return;
       const target = resolveFile(file, spec, fileSet);
       if (target) sourceFileBindings.set(key, target);
