@@ -7231,6 +7231,17 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             functionConstructor ? 'function-constructor' : vmExecution ? 'node-vm' :
             moduleCompile ? 'node-module-compile' : wasmExecution ? 'wasm-module-execution' : 'string-timer';
           const sourceArg = vmExecution ? node.arguments[0] : null;
+          // Record only the syntactic form at the execution boundary. This is
+          // deliberately not treated as source provenance: an identifier may
+          // refer to a slice, concatenation, mutable value, or external input.
+          const sourceArgumentForm = !sourceArg ? null :
+            sourceArg.type === 'Identifier' ? 'identifier-reference' :
+            sourceArg.type === 'Literal' ? 'literal' :
+            sourceArg.type === 'TemplateLiteral' ? 'template-literal' :
+            sourceArg.type === 'BinaryExpression' && sourceArg.operator === '+' ? 'concatenation' :
+            sourceArg.type === 'CallExpression' ? 'call-result' :
+            sourceArg.type === 'ArrayExpression' ? 'array-expression' :
+            sourceArg.type === 'ObjectExpression' ? 'object-expression' : 'other-expression';
           const sourceBinding = sourceArg?.type === 'Identifier' ? bindings.get(sourceArg) : null;
           const sourceFile = sourceBinding && sourceFileBindingsByFile.get(file)?.get(sourceBinding);
           const sourceScope = sourceFile ? path.relative(path.dirname(file), sourceFile) : null;
@@ -7244,7 +7255,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             file: rel(root, file), line: node.loc.start.line, kind,
             certainty: 'unresolved-dynamic-execution',
             expression: sourceText.slice(node.start, node.end).slice(0, 240),
-            executionBoundary: boundary, scopePath: sourceScope, affectedRoots: []
+            executionBoundary: boundary, sourceArgumentForm, scopePath: sourceScope, affectedRoots: []
           });
         }
       }
@@ -8466,11 +8477,14 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
   };
   const executionBoundaryCounts = new Map();
   const executionSourceContextCounts = new Map();
+  const executionSourceArgumentFormCounts = new Map();
   for (const site of dynamicExecutionBoundaries) {
     const boundary = site.executionBoundary || '[unclassified]';
     executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
     const context = executionSourceContext(site.file);
     executionSourceContextCounts.set(context, (executionSourceContextCounts.get(context) || 0) + 1);
+    const form = site.sourceArgumentForm || '[not-applicable]';
+    executionSourceArgumentFormCounts.set(form, (executionSourceArgumentFormCounts.get(form) || 0) + 1);
   }
   const generatedSourceKinds = new Set([
     'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-module-source', 'generated-importScripts-source',
@@ -8498,9 +8512,11 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     unresolvedLoaderSites,
     executionBoundaryCounts: Object.fromEntries([...executionBoundaryCounts].sort((a, b) => b[1] - a[1])),
     executionSourceContextCounts: Object.fromEntries([...executionSourceContextCounts].sort((a, b) => a[0].localeCompare(b[0]))),
+    executionSourceArgumentFormCounts: Object.fromEntries([...executionSourceArgumentFormCounts].sort((a, b) => a[0].localeCompare(b[0]))),
     dynamicExecutionBoundaries: dynamicExecutionBoundaries.map(site => ({
       file: site.file, line: site.line, executionBoundary: site.executionBoundary || null,
       sourceContext: executionSourceContext(site.file),
+      sourceArgumentForm: site.sourceArgumentForm || null,
       sourceScope: site.scopePath || null,
       expression: site.expression, affectedRoots: site.affectedRoots
     })),
