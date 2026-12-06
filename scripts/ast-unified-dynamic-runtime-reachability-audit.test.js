@@ -6089,7 +6089,7 @@ test('does not scope Node VM source through mutable path provenance', () => {
       "let sourcePath = path.join(__dirname, '../extension/known-source.js');",
       "const source = fs.readFileSync(sourcePath, 'utf8');",
       'vm.runInNewContext(source, {});'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/known-source.js': 'globalThis.knownSourceExecuted = true;',
     'scripts/unrelated-module.js': 'module.exports = 1;'
   });
