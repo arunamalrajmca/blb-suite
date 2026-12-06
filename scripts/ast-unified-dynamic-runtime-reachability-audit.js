@@ -8474,6 +8474,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     dynamicExecutionBoundaries: dynamicExecutionBoundaries.map(site => ({
       file: site.file, line: site.line, executionBoundary: site.executionBoundary || null,
       sourceContext: executionSourceContext(site.file),
+      sourceScope: site.scopePath || null,
       expression: site.expression, affectedRoots: site.affectedRoots
     })),
     generatedSourceBoundaries,
