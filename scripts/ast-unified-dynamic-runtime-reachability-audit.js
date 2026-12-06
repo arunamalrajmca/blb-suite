@@ -333,6 +333,7 @@ function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = 
   if (node.type === 'Identifier') {
     const key = bindings.get(node);
     if (!key || seen.has(key) || !initializers.has(key)) return 'unresolved-binding';
+    if (initializers.get(key)?.type === 'SourceParameter') return 'function-parameter-source';
     const nextSeen = new Set(seen);
     nextSeen.add(key);
     return sourceConstructionForm(initializers.get(key), initializers, bindings, depth + 1, nextSeen);
@@ -544,6 +545,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
           node.init && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
         const key = bindings.get(node.id);
         if (key) sourceInitializers.set(key, node.init);
+      }
+      if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
+        for (const parameter of node.params || []) {
+          if (parameter.type !== 'Identifier') continue;
+          const key = bindings.get(parameter);
+          if (key && !sourceInitializers.has(key)) sourceInitializers.set(key, { type: 'SourceParameter' });
+        }
       }
     });
     sourceConstructionBindingsByFile.set(file, sourceInitializers);
