@@ -11526,6 +11526,7 @@ test('describes VM source construction without treating assembled source as exac
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
   assert.deepEqual(boundaries.map(item => item.sourceConstructionForm), [
+    'function-parameter-source',
     'extracted-source',
     'concatenated-source',
     'template-generated-source',
