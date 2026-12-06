@@ -328,6 +328,33 @@ function staticValue(node, constants, depth = 0, bindings = null) {
   }
   return undefined;
 }
+function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = new Set()) {
+  if (!node || depth > 8) return 'unresolved-source-expression';
+  if (node.type === 'Identifier') {
+    const key = bindings.get(node);
+    if (!key || seen.has(key) || !initializers.has(key)) return 'unresolved-binding';
+    const nextSeen = new Set(seen);
+    nextSeen.add(key);
+    return sourceConstructionForm(initializers.get(key), initializers, bindings, depth + 1, nextSeen);
+  }
+  if (node.type === 'Literal') return 'literal-source';
+  if (node.type === 'TemplateLiteral') return node.expressions.length ? 'template-generated-source' : 'literal-source';
+  if (node.type === 'BinaryExpression' && node.operator === '+') return 'concatenated-source';
+  if (node.type === 'ArrayExpression') return 'array-source';
+  if (node.type === 'CallExpression') {
+    const callee = node.callee;
+    const method = callee.type === 'MemberExpression'
+      ? (callee.computed ? callee.property.value : callee.property.name) : callee.name;
+    if (method === 'readFileSync') return 'file-read-source';
+    if (['slice', 'substring', 'substr', 'match', 'replace'].includes(method)) return 'extracted-source';
+    if (method === 'join') return 'joined-fragments-source';
+    return 'call-generated-source';
+  }
+  return 'other-source-expression';
+}
+function sourceConstructionFormForSite(node, initializers, bindings) {
+  return sourceConstructionForm(node, initializers || new Map(), bindings || new Map());
+}
 function bindingMap(ast) {
   const manager = eslintScope.analyze(ast, { ecmaVersion: 2022, sourceType: ast.sourceType || 'script', optimistic: false, ignoreEval: false });
   const ids = new Map();
@@ -506,10 +533,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
 
   const resolveInjected = spec => resolveFile(path.join(root, 'extension', 'manifest.json'), spec, fileSet);
-  const bindingByFile = new Map(), constantsByFile = new Map(), sourceFileBindingsByFile = new Map(), functionArraySummaries = [];
+  const bindingByFile = new Map(), constantsByFile = new Map(), sourceFileBindingsByFile = new Map(),
+    sourceConstructionBindingsByFile = new Map(), functionArraySummaries = [];
   for (const [file, ast] of asts) {
     bindingByFile.set(file, bindingMap(ast));
-    const constants = new Map(), bindings = bindingByFile.get(file), moduleBindings = new Map();
+    const sourceInitializers = new Map();
+    const bindings = bindingByFile.get(file);
+    visit(ast, (node, parent) => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          node.init && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
+        const key = bindings.get(node.id);
+        if (key) sourceInitializers.set(key, node.init);
+      }
+    });
+    sourceConstructionBindingsByFile.set(file, sourceInitializers);
+    const constants = new Map(), moduleBindings = new Map();
     constants.set('__globalName:__dirname', path.dirname(file));
     constants.set('__globalName:__filename', file);
     // Immutable literal CommonJS module bindings provide receiver identity.
@@ -7242,6 +7280,9 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             sourceArg.type === 'CallExpression' ? 'call-result' :
             sourceArg.type === 'ArrayExpression' ? 'array-expression' :
             sourceArg.type === 'ObjectExpression' ? 'object-expression' : 'other-expression';
+          const sourceConstructionForm = sourceArg
+            ? sourceConstructionFormForSite(sourceArg, sourceConstructionBindingsByFile.get(file), bindings)
+            : null;
           const sourceBinding = sourceArg?.type === 'Identifier' ? bindings.get(sourceArg) : null;
           const sourceFile = sourceBinding && sourceFileBindingsByFile.get(file)?.get(sourceBinding);
           const sourceScope = sourceFile ? path.relative(path.dirname(file), sourceFile) : null;
@@ -7255,7 +7296,8 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             file: rel(root, file), line: node.loc.start.line, kind,
             certainty: 'unresolved-dynamic-execution',
             expression: sourceText.slice(node.start, node.end).slice(0, 240),
-            executionBoundary: boundary, sourceArgumentForm, scopePath: sourceScope, affectedRoots: []
+            executionBoundary: boundary, sourceArgumentForm, sourceConstructionForm,
+            scopePath: sourceScope, affectedRoots: []
           });
         }
       }
@@ -8478,6 +8520,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
   const executionBoundaryCounts = new Map();
   const executionSourceContextCounts = new Map();
   const executionSourceArgumentFormCounts = new Map();
+  const executionSourceConstructionFormCounts = new Map();
   for (const site of dynamicExecutionBoundaries) {
     const boundary = site.executionBoundary || '[unclassified]';
     executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
@@ -8485,6 +8528,8 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     executionSourceContextCounts.set(context, (executionSourceContextCounts.get(context) || 0) + 1);
     const form = site.sourceArgumentForm || '[not-applicable]';
     executionSourceArgumentFormCounts.set(form, (executionSourceArgumentFormCounts.get(form) || 0) + 1);
+    const construction = site.sourceConstructionForm || '[not-applicable]';
+    executionSourceConstructionFormCounts.set(construction, (executionSourceConstructionFormCounts.get(construction) || 0) + 1);
   }
   const generatedSourceKinds = new Set([
     'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-module-source', 'generated-importScripts-source',
@@ -8513,10 +8558,12 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     executionBoundaryCounts: Object.fromEntries([...executionBoundaryCounts].sort((a, b) => b[1] - a[1])),
     executionSourceContextCounts: Object.fromEntries([...executionSourceContextCounts].sort((a, b) => a[0].localeCompare(b[0]))),
     executionSourceArgumentFormCounts: Object.fromEntries([...executionSourceArgumentFormCounts].sort((a, b) => a[0].localeCompare(b[0]))),
+    executionSourceConstructionFormCounts: Object.fromEntries([...executionSourceConstructionFormCounts].sort((a, b) => a[0].localeCompare(b[0]))),
     dynamicExecutionBoundaries: dynamicExecutionBoundaries.map(site => ({
       file: site.file, line: site.line, executionBoundary: site.executionBoundary || null,
       sourceContext: executionSourceContext(site.file),
       sourceArgumentForm: site.sourceArgumentForm || null,
+      sourceConstructionForm: site.sourceConstructionForm || null,
       sourceScope: site.scopePath || null,
       expression: site.expression, affectedRoots: site.affectedRoots
     })),
