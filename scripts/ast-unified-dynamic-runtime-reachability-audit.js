@@ -7280,7 +7280,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             sourceArg.type === 'CallExpression' ? 'call-result' :
             sourceArg.type === 'ArrayExpression' ? 'array-expression' :
             sourceArg.type === 'ObjectExpression' ? 'object-expression' : 'other-expression';
-          const sourceConstructionForm = sourceArg
+          const sourceConstruction = sourceArg
             ? sourceConstructionFormForSite(sourceArg, sourceConstructionBindingsByFile.get(file), bindings)
             : null;
           const sourceBinding = sourceArg?.type === 'Identifier' ? bindings.get(sourceArg) : null;
@@ -7296,7 +7296,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             file: rel(root, file), line: node.loc.start.line, kind,
             certainty: 'unresolved-dynamic-execution',
             expression: sourceText.slice(node.start, node.end).slice(0, 240),
-            executionBoundary: boundary, sourceArgumentForm, sourceConstructionForm,
+            executionBoundary: boundary, sourceArgumentForm, sourceConstructionForm: sourceConstruction,
             scopePath: sourceScope, affectedRoots: []
           });
         }
