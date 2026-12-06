@@ -11516,6 +11516,7 @@ test('describes VM source construction without treating assembled source as exac
       'const concatenated = raw + suffix;',
       'const templated = `${raw}`;',
       "const joined = [raw, suffix].join('\\n');",
+      'function runOpaque(sourceText) { vm.runInNewContext(sourceText, {}); }',
       'vm.runInNewContext(extracted, {});',
       'vm.runInNewContext(concatenated, {});',
       'vm.runInNewContext(templated, {});',
@@ -11533,6 +11534,9 @@ test('describes VM source construction without treating assembled source as exac
   assert.ok(boundaries.every(item => item.sourceScope === null),
     JSON.stringify(boundaries));
   assert.equal(result.uncertainty.filter(item =>
-    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 4);
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 5);
+  const parameterBoundary = boundaries.find(item => item.expression.includes('sourceText'));
+  assert.equal(parameterBoundary?.sourceConstructionForm, 'function-parameter-source');
+  assert.equal(parameterBoundary?.sourceScope, null);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
