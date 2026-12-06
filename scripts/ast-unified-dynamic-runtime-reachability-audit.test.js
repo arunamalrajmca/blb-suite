@@ -11517,6 +11517,9 @@ test('describes VM source construction without treating assembled source as exac
       'const templated = `${raw}`;',
       "const joined = [raw, suffix].join('\\n');",
       'function runOpaque(sourceText) { vm.runInNewContext(sourceText, {}); }',
+      'function runDestructured({ sourceText }) { vm.runInNewContext(sourceText, {}); }',
+      'function runDefault([sourceText] = []) { vm.runInNewContext(sourceText, {}); }',
+      'function runRest(...sourceParts) { vm.runInNewContext(sourceParts, {}); }',
       'vm.runInNewContext(extracted, {});',
       'vm.runInNewContext(concatenated, {});',
       'vm.runInNewContext(templated, {});',
@@ -11527,6 +11530,9 @@ test('describes VM source construction without treating assembled source as exac
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
   assert.deepEqual(boundaries.map(item => item.sourceConstructionForm), [
     'function-parameter-source',
+    'function-parameter-source',
+    'function-parameter-source',
+    'function-parameter-source',
     'extracted-source',
     'concatenated-source',
     'template-generated-source',
@@ -11535,7 +11541,7 @@ test('describes VM source construction without treating assembled source as exac
   assert.ok(boundaries.every(item => item.sourceScope === null),
     JSON.stringify(boundaries));
   assert.equal(result.uncertainty.filter(item =>
-    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 5);
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 8);
   const parameterBoundary = boundaries.find(item => item.expression.includes('sourceText'));
   assert.equal(parameterBoundary?.sourceConstructionForm, 'function-parameter-source');
   assert.equal(parameterBoundary?.sourceScope, null);
