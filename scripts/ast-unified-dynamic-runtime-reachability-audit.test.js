@@ -11520,7 +11520,7 @@ test('describes VM source construction without treating assembled source as exac
       'vm.runInNewContext(concatenated, {});',
       'vm.runInNewContext(templated, {});',
       'vm.runInNewContext(joined, {});'
-    ].join('\\n')
+    ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
