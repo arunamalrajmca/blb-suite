@@ -385,9 +385,19 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
     const callee = node.callee;
     const method = callee.type === 'MemberExpression'
       ? (callee.computed ? callee.property.value : callee.property.name) : callee.name;
-    if (['slice', 'substring', 'substr', 'match', 'replace', 'join'].includes(method) &&
-        callee.type === 'MemberExpression') {
-      return sourceOriginFiles(callee.object, initializers, bindings, sourceFiles, depth + 1, seen);
+    if (callee.type === 'MemberExpression' &&
+        ['slice', 'substring', 'substr', 'match', 'replace', 'join'].includes(method)) {
+      const inputs = [sourceOriginFiles(callee.object, initializers, bindings, sourceFiles, depth + 1, seen)];
+      // replace() can introduce source through its replacement value, and
+      // join() can introduce source through its separator. Trace those inputs
+      // as well as the receiver; other arguments are patterns/ranges.
+      if (method === 'replace' && node.arguments[1]) {
+        inputs.push(sourceOriginFiles(node.arguments[1], initializers, bindings, sourceFiles, depth + 1, seen));
+      }
+      if (method === 'join' && node.arguments[0]) {
+        inputs.push(sourceOriginFiles(node.arguments[0], initializers, bindings, sourceFiles, depth + 1, seen));
+      }
+      return merge(inputs);
     }
   }
   return [];
