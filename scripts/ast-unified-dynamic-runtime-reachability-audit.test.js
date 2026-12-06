@@ -11521,6 +11521,8 @@ test('rejects ScriptTagger VM queue provenance after queue escape, competing con
 test('describes VM source construction without treating assembled source as exact file provenance', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source-a.js': 'globalThis.sourceA = true;',
+    'extension/source-b.js': 'globalThis.sourceB = true;',
     'scripts/main.js': [
       "const vm = require('node:vm');",
       "const fs = require('node:fs');",
