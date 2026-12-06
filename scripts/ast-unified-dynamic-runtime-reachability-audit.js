@@ -7305,7 +7305,9 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
           const boundary = directEval ? 'direct-eval' : evalAlias ? 'aliased-eval' : indirectEval ? 'indirect-eval' :
             functionConstructor ? 'function-constructor' : vmExecution ? 'node-vm' :
             moduleCompile ? 'node-module-compile' : wasmExecution ? 'wasm-module-execution' : 'string-timer';
-          const sourceArg = vmExecution ? node.arguments[0] : null;
+          const sourceArg = vmExecution || directEval || indirectEval || evalAlias || stringTimer
+            ? node.arguments[0]
+            : functionConstructor ? node.arguments[node.arguments.length - 1] || null : null;
           // Record only the syntactic form at the execution boundary. This is
           // deliberately not treated as source provenance: an identifier may
           // refer to a slice, concatenation, mutable value, or external input.
