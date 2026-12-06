@@ -8429,10 +8429,21 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
   const dynamicExecutionBoundaries = uncertainty.filter(site =>
     ['unresolved-dynamic-execution', 'string-timer-execution'].includes(site.kind)
   );
+  // This is provenance metadata only: test harnesses still execute dynamic source,
+  // so their uncertainty remains visible and is never removed from the inventory.
+  const executionSourceContext = file => {
+    const normalized = String(file || '').replace(/\\\\/g, '/');
+    return normalized.startsWith('tests/') || normalized.startsWith('scripts/test-')
+      ? 'test-source'
+      : 'non-test-source';
+  };
   const executionBoundaryCounts = new Map();
+  const executionSourceContextCounts = new Map();
   for (const site of dynamicExecutionBoundaries) {
     const boundary = site.executionBoundary || '[unclassified]';
     executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
+    const context = executionSourceContext(site.file);
+    executionSourceContextCounts.set(context, (executionSourceContextCounts.get(context) || 0) + 1);
   }
   const generatedSourceKinds = new Set([
     'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-module-source', 'generated-importScripts-source',
@@ -8459,8 +8470,10 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     unresolvedExternalCallbackSites,
     unresolvedLoaderSites,
     executionBoundaryCounts: Object.fromEntries([...executionBoundaryCounts].sort((a, b) => b[1] - a[1])),
+    executionSourceContextCounts: Object.fromEntries([...executionSourceContextCounts].sort((a, b) => a[0].localeCompare(b[0]))),
     dynamicExecutionBoundaries: dynamicExecutionBoundaries.map(site => ({
       file: site.file, line: site.line, executionBoundary: site.executionBoundary || null,
+      sourceContext: executionSourceContext(site.file),
       expression: site.expression, affectedRoots: site.affectedRoots
     })),
     generatedSourceBoundaries,
