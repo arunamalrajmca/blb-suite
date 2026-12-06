@@ -1276,12 +1276,16 @@ test('tracks dynamic execution boundaries as scoped uncertainty', () => {
   assert.equal(result.uncertaintySummary.executionBoundaryCounts['function-constructor'], 1);
   assert.equal(result.uncertaintySummary.executionBoundaryCounts['string-timer'], 1);
   assert.equal(result.uncertaintySummary.executionBoundaryCounts['node-vm'], 1);
-  assert.equal(result.uncertaintySummary.executionSourceArgumentFormCounts['identifier-reference'], 1);
+  assert.equal(result.uncertaintySummary.executionSourceArgumentFormCounts['identifier-reference'], 2);
   const vmBoundary = result.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
     item.executionBoundary === 'node-vm');
+  const evalBoundary = result.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.executionBoundary === 'direct-eval');
   assert.equal(vmBoundary.sourceArgumentForm, 'identifier-reference');
   assert.equal(vmBoundary.sourceConstructionForm, 'unresolved-binding');
-  assert.equal(result.uncertaintySummary.executionSourceConstructionFormCounts['unresolved-binding'], 1);
+  assert.equal(evalBoundary.sourceArgumentForm, 'identifier-reference');
+  assert.equal(evalBoundary.sourceConstructionForm, 'unresolved-binding');
+  assert.equal(result.uncertaintySummary.executionSourceConstructionFormCounts['unresolved-binding'], 2);
   assert.equal(result.uncertaintySummary.dynamicExecutionBoundaries.length, 4);
 });
 
