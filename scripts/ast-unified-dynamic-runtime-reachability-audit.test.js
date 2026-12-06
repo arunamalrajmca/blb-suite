@@ -1279,6 +1279,25 @@ test('tracks dynamic execution boundaries as scoped uncertainty', () => {
   assert.equal(result.uncertaintySummary.dynamicExecutionBoundaries.length, 4);
 });
 
+test('classifies dynamic execution provenance without suppressing test or non-test uncertainty', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node tests/harness/main.js' } }),
+    'tests/harness/main.js': "eval(testSource);",
+    'scripts/test-helper.js': "new Function('return 1')();",
+    'extension/background.js': "eval(runtimeSource);"
+  });
+  const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries;
+  assert.equal(boundaries.length, 3, JSON.stringify(boundaries));
+  assert.equal(boundaries.filter(item => item.sourceContext === 'test-source').length, 2);
+  assert.equal(boundaries.filter(item => item.sourceContext === 'non-test-source').length, 1);
+  assert.equal(result.uncertaintySummary.executionSourceContextCounts['test-source'], 2);
+  assert.equal(result.uncertaintySummary.executionSourceContextCounts['non-test-source'], 1);
+  assert.ok(boundaries.some(item => item.file === 'extension/background.js' &&
+    item.sourceContext === 'non-test-source'));
+  assert.equal(result.uncertainty.filter(item =>
+    ['unresolved-dynamic-execution', 'string-timer-execution'].includes(item.kind)).length, 3);
+});
+
 test('records framework callback ownership and resolves named and inline callbacks', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
