@@ -6064,7 +6064,9 @@ test('scopes Node VM uncertainty to an exact immutable readFileSync source file'
       "const fs = require('node:fs');",
       "const path = require('node:path');",
       "const vm = require('node:vm');",
-      "const source = fs.readFileSync(path.join(__dirname, '../extension/known-source.js'), 'utf8');",
+      "const root = path.resolve(__dirname, '..');",
+      "const sourcePath = path.join(root, 'extension/known-source.js');",
+      "const source = fs.readFileSync(sourcePath, 'utf8');",
       'vm.runInNewContext(source, {});'
     ].join('\n'),
     'extension/known-source.js': 'globalThis.knownSourceExecuted = true;',
@@ -6075,6 +6077,25 @@ test('scopes Node VM uncertainty to an exact immutable readFileSync source file'
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
   assert.equal(vmBoundary.sourceScope, '../extension/known-source.js', JSON.stringify(vmBoundary));
   assert.equal(result.uncertainFiles.some(item => item.file === 'scripts/unrelated-module.js'), false);
+});
+
+test('does not scope Node VM source through mutable path provenance', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "let sourcePath = path.join(__dirname, '../extension/known-source.js');",
+      "const source = fs.readFileSync(sourcePath, 'utf8');",
+      'vm.runInNewContext(source, {});'
+    ].join('\\n'),
+    'extension/known-source.js': 'globalThis.knownSourceExecuted = true;',
+    'scripts/unrelated-module.js': 'module.exports = 1;'
+  });
+  assert.equal(edge(result, 'node-vm-source', 'scripts/main.js', 'extension/known-source.js'), false);
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.executionBoundary === 'node-vm' && !item.scopePath), JSON.stringify(result.uncertainty));
 });
 
 test('keeps Node VM source uncertainty broad when the readFileSync path is dynamic', () => {
