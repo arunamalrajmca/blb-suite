@@ -353,6 +353,37 @@ function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = 
   }
   return 'other-source-expression';
 }
+function markSourceParameterPattern(pattern, bindings, initializers) {
+  if (!pattern) return;
+  if (pattern.type === 'Identifier') {
+    const key = bindings.get(pattern);
+    if (key && !initializers.has(key)) initializers.set(key, { type: 'SourceParameter' });
+    return;
+  }
+  if (pattern.type === 'RestElement') {
+    markSourceParameterPattern(pattern.argument, bindings, initializers);
+    return;
+  }
+  if (pattern.type === 'AssignmentPattern') {
+    markSourceParameterPattern(pattern.left, bindings, initializers);
+    return;
+  }
+  if (pattern.type === 'ArrayPattern') {
+    for (const element of pattern.elements || []) {
+      markSourceParameterPattern(element, bindings, initializers);
+    }
+    return;
+  }
+  if (pattern.type === 'ObjectPattern') {
+    for (const property of pattern.properties || []) {
+      if (property.type === 'RestElement') {
+        markSourceParameterPattern(property.argument, bindings, initializers);
+      } else {
+        markSourceParameterPattern(property.value, bindings, initializers);
+      }
+    }
+  }
+}
 function sourceConstructionFormForSite(node, initializers, bindings) {
   return sourceConstructionForm(node, initializers || new Map(), bindings || new Map());
 }
@@ -548,9 +579,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
         for (const parameter of node.params || []) {
-          if (parameter.type !== 'Identifier') continue;
-          const key = bindings.get(parameter);
-          if (key && !sourceInitializers.has(key)) sourceInitializers.set(key, { type: 'SourceParameter' });
+          markSourceParameterPattern(parameter, bindings, sourceInitializers);
         }
       }
     });
