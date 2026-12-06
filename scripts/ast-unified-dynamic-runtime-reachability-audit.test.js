@@ -28,6 +28,8 @@ function edge(result, kind, from, to) {
 test('resolves named callback owners passed through a same-module registration wrapper', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source-a.js': 'globalThis.fromA = true;',
+    'extension/source-b.js': 'globalThis.fromB = true;',
     'scripts/main.js': [
       'function onMessage(message) { return message; }',
       'function register(callback) { chrome.runtime.onMessage.addListener(callback); }',
@@ -11521,12 +11523,18 @@ test('describes VM source construction without treating assembled source as exac
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'scripts/main.js': [
       "const vm = require('node:vm');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const sourceA = fs.readFileSync(path.join(__dirname, '../extension/source-a.js'), 'utf8');",
+      "const sourceB = fs.readFileSync(path.join(__dirname, '../extension/source-b.js'), 'utf8');",
       "const raw = 'globalThis.fixture = true;';",
       "const suffix = 'globalThis.extra = true;';",
       'const extracted = raw.slice(0);',
       'const concatenated = raw + suffix;',
       'const templated = `${raw}`;',
       "const joined = [raw, suffix].join('\\n');",
+      'const extractedFromFile = sourceA.slice(0);',
+      'const combinedFromFiles = sourceA + sourceB;',
       'function runOpaque(sourceText) { vm.runInNewContext(sourceText, {}); }',
       'function runDestructured({ sourceText }) { vm.runInNewContext(sourceText, {}); }',
       'function runDefault([sourceText] = []) { vm.runInNewContext(sourceText, {}); }',
@@ -11534,7 +11542,9 @@ test('describes VM source construction without treating assembled source as exac
       'vm.runInNewContext(extracted, {});',
       'vm.runInNewContext(concatenated, {});',
       'vm.runInNewContext(templated, {});',
-      'vm.runInNewContext(joined, {});'
+      'vm.runInNewContext(joined, {});',
+      'vm.runInNewContext(extractedFromFile, {});',
+      'vm.runInNewContext(combinedFromFiles, {});'
     ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
@@ -11547,12 +11557,19 @@ test('describes VM source construction without treating assembled source as exac
     'extracted-source',
     'concatenated-source',
     'template-generated-source',
-    'joined-fragments-source'
+    'joined-fragments-source',
+    'extracted-source',
+    'concatenated-source'
   ], JSON.stringify(boundaries));
   assert.ok(boundaries.every(item => item.sourceScope === null),
     JSON.stringify(boundaries));
+  assert.deepEqual(boundaries[8].sourceOriginScopes, ['../extension/source-a.js']);
+  assert.deepEqual(boundaries[9].sourceOriginScopes, [
+    '../extension/source-a.js',
+    '../extension/source-b.js'
+  ]);
   assert.equal(result.uncertainty.filter(item =>
-    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 8);
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 10);
   const parameterBoundary = boundaries.find(item => item.expression.includes('sourceText'));
   assert.equal(parameterBoundary?.sourceConstructionForm, 'function-parameter-source');
   assert.equal(parameterBoundary?.sourceScope, null);
