@@ -11503,3 +11503,36 @@ test('rejects ScriptTagger VM queue provenance after queue escape, competing con
     assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
   }
 });
+
+
+test('describes VM source construction without treating assembled source as exact file provenance', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const vm = require('node:vm');",
+      "const raw = 'globalThis.fixture = true;';",
+      "const suffix = 'globalThis.extra = true;';",
+      'const extracted = raw.slice(0);',
+      'const concatenated = raw + suffix;',
+      'const templated = `${raw}`;',
+      "const joined = [raw, suffix].join('\\n');",
+      'vm.runInNewContext(extracted, {});',
+      'vm.runInNewContext(concatenated, {});',
+      'vm.runInNewContext(templated, {});',
+      'vm.runInNewContext(joined, {});'
+    ].join('\\n')
+  });
+  const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
+  assert.deepEqual(boundaries.map(item => item.sourceConstructionForm), [
+    'extracted-source',
+    'concatenated-source',
+    'template-generated-source',
+    'joined-fragments-source'
+  ], JSON.stringify(boundaries));
+  assert.ok(boundaries.every(item => item.sourceScope === null),
+    JSON.stringify(boundaries));
+  assert.equal(result.uncertainty.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 4);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
