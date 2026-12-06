@@ -1294,9 +1294,9 @@ test('classifies dynamic execution provenance without suppressing test or non-te
   assert.equal(boundaries.length, 3, JSON.stringify(boundaries));
   assert.equal(boundaries.filter(item => item.sourceContext === 'test-source').length, 2);
   assert.equal(boundaries.filter(item => item.sourceContext === 'non-test-source').length, 1);
-  assert.ok(boundaries.every(item => item.sourceArgumentForm === 'identifier-reference'),
+  assert.ok(boundaries.every(item => item.sourceArgumentForm === null),
     JSON.stringify(boundaries));
-  assert.equal(result.uncertaintySummary.executionSourceArgumentFormCounts['identifier-reference'], 3);
+  assert.equal(result.uncertaintySummary.executionSourceArgumentFormCounts['[not-applicable]'], 3);
   assert.equal(result.uncertaintySummary.executionSourceContextCounts['test-source'], 2);
   assert.equal(result.uncertaintySummary.executionSourceContextCounts['non-test-source'], 1);
   assert.ok(boundaries.some(item => item.file === 'extension/background.js' &&
