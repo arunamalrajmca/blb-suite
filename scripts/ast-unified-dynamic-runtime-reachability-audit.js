@@ -328,6 +328,114 @@ function staticValue(node, constants, depth = 0, bindings = null) {
   }
   return undefined;
 }
+function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = new Set()) {
+  if (!node || depth > 8) return 'unresolved-source-expression';
+  if (node.type === 'Identifier') {
+    const key = bindings.get(node);
+    if (!key || seen.has(key) || !initializers.has(key)) return 'unresolved-binding';
+    if (initializers.get(key)?.type === 'SourceParameter') return 'function-parameter-source';
+    const nextSeen = new Set(seen);
+    nextSeen.add(key);
+    return sourceConstructionForm(initializers.get(key), initializers, bindings, depth + 1, nextSeen);
+  }
+  if (node.type === 'Literal') return 'literal-source';
+  if (node.type === 'TemplateLiteral') return node.expressions.length ? 'template-generated-source' : 'literal-source';
+  if (node.type === 'BinaryExpression' && node.operator === '+') return 'concatenated-source';
+  if (node.type === 'ArrayExpression') return 'array-source';
+  if (node.type === 'CallExpression') {
+    const callee = node.callee;
+    const method = callee.type === 'MemberExpression'
+      ? (callee.computed ? callee.property.value : callee.property.name) : callee.name;
+    if (method === 'readFileSync') return 'file-read-source';
+    if (['slice', 'substring', 'substr', 'match', 'replace'].includes(method)) return 'extracted-source';
+    if (method === 'join') return 'joined-fragments-source';
+    return 'call-generated-source';
+  }
+  return 'other-source-expression';
+}
+function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0, seen = new Set()) {
+  if (!node || depth > 8) return [];
+  const merge = groups => [...new Set(groups.flat())].sort();
+  if (node.type === 'Identifier') {
+    const key = bindings.get(node);
+    if (!key || seen.has(key)) return [];
+    const exact = sourceFiles.get(key);
+    if (exact) return [exact];
+    const initializer = initializers.get(key);
+    if (!initializer || initializer.type === 'SourceParameter') return [];
+    const nextSeen = new Set(seen);
+    nextSeen.add(key);
+    return sourceOriginFiles(initializer, initializers, bindings, sourceFiles, depth + 1, nextSeen);
+  }
+  if (node.type === 'BinaryExpression' && node.operator === '+') {
+    return merge([
+      sourceOriginFiles(node.left, initializers, bindings, sourceFiles, depth + 1, seen),
+      sourceOriginFiles(node.right, initializers, bindings, sourceFiles, depth + 1, seen)
+    ]);
+  }
+  if (node.type === 'TemplateLiteral') {
+    return merge(node.expressions.map(expression =>
+      sourceOriginFiles(expression, initializers, bindings, sourceFiles, depth + 1, seen)));
+  }
+  if (node.type === 'ArrayExpression') {
+    return merge(node.elements.filter(Boolean).map(element =>
+      sourceOriginFiles(element, initializers, bindings, sourceFiles, depth + 1, seen)));
+  }
+  if (node.type === 'CallExpression') {
+    const callee = node.callee;
+    const method = callee.type === 'MemberExpression'
+      ? (callee.computed ? callee.property.value : callee.property.name) : callee.name;
+    if (callee.type === 'MemberExpression' &&
+        ['slice', 'substring', 'substr', 'match', 'replace', 'join'].includes(method)) {
+      const inputs = [sourceOriginFiles(callee.object, initializers, bindings, sourceFiles, depth + 1, seen)];
+      // replace() can introduce source through its replacement value, and
+      // join() can introduce source through its separator. Trace those inputs
+      // as well as the receiver; other arguments are patterns/ranges.
+      if (method === 'replace' && node.arguments[1]) {
+        inputs.push(sourceOriginFiles(node.arguments[1], initializers, bindings, sourceFiles, depth + 1, seen));
+      }
+      if (method === 'join' && node.arguments[0]) {
+        inputs.push(sourceOriginFiles(node.arguments[0], initializers, bindings, sourceFiles, depth + 1, seen));
+      }
+      return merge(inputs);
+    }
+  }
+  return [];
+}
+function markSourceParameterPattern(pattern, bindings, initializers) {
+  if (!pattern) return;
+  if (pattern.type === 'Identifier') {
+    const key = bindings.get(pattern);
+    if (key && !initializers.has(key)) initializers.set(key, { type: 'SourceParameter' });
+    return;
+  }
+  if (pattern.type === 'RestElement') {
+    markSourceParameterPattern(pattern.argument, bindings, initializers);
+    return;
+  }
+  if (pattern.type === 'AssignmentPattern') {
+    markSourceParameterPattern(pattern.left, bindings, initializers);
+    return;
+  }
+  if (pattern.type === 'ArrayPattern') {
+    for (const element of pattern.elements || []) {
+      markSourceParameterPattern(element, bindings, initializers);
+    }
+    return;
+  }
+  if (pattern.type === 'ObjectPattern') {
+    for (const property of pattern.properties || []) {
+      if (property.type === 'RestElement') {
+        markSourceParameterPattern(property.argument, bindings, initializers);
+      } else {
+        markSourceParameterPattern(property.value, bindings, initializers);
+      }
+    }
+  }
+}
+function sourceConstructionFormForSite(node, initializers, bindings) {
+  return sourceConstructionForm(node, initializers || new Map(), bindings || new Map());
+}
 function bindingMap(ast) {
   const manager = eslintScope.analyze(ast, { ecmaVersion: 2022, sourceType: ast.sourceType || 'script', optimistic: false, ignoreEval: false });
   const ids = new Map();
@@ -506,10 +614,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
 
   const resolveInjected = spec => resolveFile(path.join(root, 'extension', 'manifest.json'), spec, fileSet);
-  const bindingByFile = new Map(), constantsByFile = new Map(), sourceFileBindingsByFile = new Map(), functionArraySummaries = [];
+  const bindingByFile = new Map(), constantsByFile = new Map(), sourceFileBindingsByFile = new Map(),
+    sourceConstructionBindingsByFile = new Map(), functionArraySummaries = [];
   for (const [file, ast] of asts) {
     bindingByFile.set(file, bindingMap(ast));
-    const constants = new Map(), bindings = bindingByFile.get(file), moduleBindings = new Map();
+    const sourceInitializers = new Map();
+    const bindings = bindingByFile.get(file);
+    visit(ast, (node, parent) => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          node.init && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
+        const key = bindings.get(node.id);
+        if (key) sourceInitializers.set(key, node.init);
+      }
+      if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
+        for (const parameter of node.params || []) {
+          markSourceParameterPattern(parameter, bindings, sourceInitializers);
+        }
+      }
+    });
+    sourceConstructionBindingsByFile.set(file, sourceInitializers);
+    const constants = new Map(), moduleBindings = new Map();
     constants.set('__globalName:__dirname', path.dirname(file));
     constants.set('__globalName:__filename', file);
     // Immutable literal CommonJS module bindings provide receiver identity.
@@ -576,6 +700,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const value = staticValue(node.init, constants, 0, bindings), key = bindings.get(node.id);
       if (value !== undefined && key) constants.set(key, value);
     });
+    const constInitializers = new Map();
+    visit(ast, (node, parent) => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
+          parent?.type === 'VariableDeclaration' && parent.kind === 'const' && node.init) {
+        const key = bindings.get(node.id);
+        if (key) constInitializers.set(key, node.init);
+      }
+    });
     const sourceFileBindings = new Map();
     visit(ast, (node, parent) => {
       if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
@@ -594,23 +726,42 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const moduleName = moduleKey && moduleBindings.get(moduleKey);
       if (!['fs', 'node:fs'].includes(moduleName)) return;
       const pathArg = node.init.arguments[0];
-      let spec = pathArg?.type === 'Literal' && typeof pathArg.value === 'string' ? pathArg.value : undefined;
-      if (typeof spec !== 'string' && pathArg?.type === 'CallExpression' &&
-          pathArg.callee.type === 'MemberExpression' && !pathArg.callee.computed &&
-          pathArg.callee.object.type === 'Identifier' &&
-          ['join', 'resolve'].includes(pathArg.callee.property.name)) {
-        const pathKey = bindings.get(pathArg.callee.object);
-        const pathModule = pathKey && moduleBindings.get(pathKey);
-        if (['path', 'node:path'].includes(pathModule)) {
-          const parts = pathArg.arguments.map(arg =>
-            arg.type === 'Identifier' && arg.name === '__dirname' ? path.dirname(file) :
-            arg.type === 'Identifier' && arg.name === '__filename' ? file :
-            staticValue(arg, constants, 0, bindings));
-          if (parts.every(part => typeof part === 'string')) {
-            spec = pathArg.callee.property.name === 'join' ? path.join(...parts) : path.resolve(...parts);
-          }
+      const resolveImmutablePathString = (expression, depth = 0, seen = new Set()) => {
+        if (!expression || depth > 8) return undefined;
+        if (expression.type === 'Literal' && typeof expression.value === 'string') return expression.value;
+        if (expression.type === 'Identifier') {
+          if (!bindings.get(expression) && expression.name === '__dirname') return path.dirname(file);
+          if (!bindings.get(expression) && expression.name === '__filename') return file;
+          const key = bindings.get(expression);
+          if (!key || seen.has(key)) return undefined;
+          const declaration = constInitializers.get(key);
+          if (!declaration) return undefined;
+          const nextSeen = new Set(seen);
+          nextSeen.add(key);
+          return resolveImmutablePathString(declaration, depth + 1, nextSeen);
         }
-      }
+        if (expression.type === 'TemplateLiteral' && expression.expressions.length === 0) {
+          return expression.quasis[0]?.value?.cooked;
+        }
+        if (expression.type === 'BinaryExpression' && expression.operator === '+') {
+          const left = resolveImmutablePathString(expression.left, depth + 1, seen);
+          const right = resolveImmutablePathString(expression.right, depth + 1, seen);
+          return typeof left === 'string' && typeof right === 'string' ? left + right : undefined;
+        }
+        if (expression.type === 'CallExpression' && expression.callee.type === 'MemberExpression' &&
+            !expression.callee.computed && expression.callee.object.type === 'Identifier' &&
+            ['join', 'resolve'].includes(expression.callee.property.name)) {
+          const pathKey = bindings.get(expression.callee.object);
+          if (!['path', 'node:path'].includes(pathKey && moduleBindings.get(pathKey))) return undefined;
+          const parts = expression.arguments.map(argument =>
+            resolveImmutablePathString(argument, depth + 1, seen));
+          if (parts.some(part => typeof part !== 'string')) return undefined;
+          return expression.callee.property.name === 'join'
+            ? path.join(...parts) : path.resolve(...parts);
+        }
+        return undefined;
+      };
+      const spec = resolveImmutablePathString(pathArg);
       if (typeof spec !== 'string') return;
       const target = resolveFile(file, spec, fileSet);
       if (target) sourceFileBindings.set(key, target);
@@ -7203,10 +7354,34 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
           const boundary = directEval ? 'direct-eval' : evalAlias ? 'aliased-eval' : indirectEval ? 'indirect-eval' :
             functionConstructor ? 'function-constructor' : vmExecution ? 'node-vm' :
             moduleCompile ? 'node-module-compile' : wasmExecution ? 'wasm-module-execution' : 'string-timer';
-          const sourceArg = vmExecution ? node.arguments[0] : null;
+          const sourceArg = vmExecution || directEval || evalAlias || stringTimer
+            ? node.arguments[0]
+            : functionConstructor ? node.arguments[node.arguments.length - 1] || null : null;
+          // Record only the syntactic form at the execution boundary. This is
+          // deliberately not treated as source provenance: an identifier may
+          // refer to a slice, concatenation, mutable value, or external input.
+          const sourceArgumentForm = !sourceArg ? null :
+            sourceArg.type === 'Identifier' ? 'identifier-reference' :
+            sourceArg.type === 'Literal' ? 'literal' :
+            sourceArg.type === 'TemplateLiteral' ? 'template-literal' :
+            sourceArg.type === 'BinaryExpression' && sourceArg.operator === '+' ? 'concatenation' :
+            sourceArg.type === 'CallExpression' ? 'call-result' :
+            sourceArg.type === 'ArrayExpression' ? 'array-expression' :
+            sourceArg.type === 'ObjectExpression' ? 'object-expression' : 'other-expression';
+          const sourceConstruction = sourceArg
+            ? sourceConstructionFormForSite(sourceArg, sourceConstructionBindingsByFile.get(file), bindings)
+            : null;
           const sourceBinding = sourceArg?.type === 'Identifier' ? bindings.get(sourceArg) : null;
           const sourceFile = sourceBinding && sourceFileBindingsByFile.get(file)?.get(sourceBinding);
           const sourceScope = sourceFile ? path.relative(path.dirname(file), sourceFile) : null;
+          const sourceOriginPaths = sourceArg
+            ? sourceOriginFiles(
+              sourceArg,
+              sourceConstructionBindingsByFile.get(file),
+              bindings,
+              sourceFileBindingsByFile.get(file)
+            ).map(sourcePath => path.relative(path.dirname(file), sourcePath))
+            : [];
           if (sourceFile) {
             // The complete VM source is an immutable readFileSync result from
             // one exact repository file. Connect it as an execution edge and
@@ -7217,7 +7392,8 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             file: rel(root, file), line: node.loc.start.line, kind,
             certainty: 'unresolved-dynamic-execution',
             expression: sourceText.slice(node.start, node.end).slice(0, 240),
-            executionBoundary: boundary, scopePath: sourceScope, affectedRoots: []
+            executionBoundary: boundary, sourceArgumentForm, sourceConstructionForm: sourceConstruction,
+            scopePath: sourceScope, sourceOriginPaths, affectedRoots: []
           });
         }
       }
@@ -8429,10 +8605,27 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
   const dynamicExecutionBoundaries = uncertainty.filter(site =>
     ['unresolved-dynamic-execution', 'string-timer-execution'].includes(site.kind)
   );
+  // This is provenance metadata only: test harnesses still execute dynamic source,
+  // so their uncertainty remains visible and is never removed from the inventory.
+  const executionSourceContext = file => {
+    const normalized = String(file || '').replace(/\\\\/g, '/');
+    return normalized.startsWith('tests/') || normalized.startsWith('scripts/test-')
+      ? 'test-source'
+      : 'non-test-source';
+  };
   const executionBoundaryCounts = new Map();
+  const executionSourceContextCounts = new Map();
+  const executionSourceArgumentFormCounts = new Map();
+  const executionSourceConstructionFormCounts = new Map();
   for (const site of dynamicExecutionBoundaries) {
     const boundary = site.executionBoundary || '[unclassified]';
     executionBoundaryCounts.set(boundary, (executionBoundaryCounts.get(boundary) || 0) + 1);
+    const context = executionSourceContext(site.file);
+    executionSourceContextCounts.set(context, (executionSourceContextCounts.get(context) || 0) + 1);
+    const form = site.sourceArgumentForm || '[not-applicable]';
+    executionSourceArgumentFormCounts.set(form, (executionSourceArgumentFormCounts.get(form) || 0) + 1);
+    const construction = site.sourceConstructionForm || '[not-applicable]';
+    executionSourceConstructionFormCounts.set(construction, (executionSourceConstructionFormCounts.get(construction) || 0) + 1);
   }
   const generatedSourceKinds = new Set([
     'generated-script-source', 'generated-worker-source', 'generated-shared-worker-source', 'generated-worklet-source', 'generated-module-source', 'generated-importScripts-source',
@@ -8459,8 +8652,16 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     unresolvedExternalCallbackSites,
     unresolvedLoaderSites,
     executionBoundaryCounts: Object.fromEntries([...executionBoundaryCounts].sort((a, b) => b[1] - a[1])),
+    executionSourceContextCounts: Object.fromEntries([...executionSourceContextCounts].sort((a, b) => a[0].localeCompare(b[0]))),
+    executionSourceArgumentFormCounts: Object.fromEntries([...executionSourceArgumentFormCounts].sort((a, b) => a[0].localeCompare(b[0]))),
+    executionSourceConstructionFormCounts: Object.fromEntries([...executionSourceConstructionFormCounts].sort((a, b) => a[0].localeCompare(b[0]))),
     dynamicExecutionBoundaries: dynamicExecutionBoundaries.map(site => ({
       file: site.file, line: site.line, executionBoundary: site.executionBoundary || null,
+      sourceContext: executionSourceContext(site.file),
+      sourceArgumentForm: site.sourceArgumentForm || null,
+      sourceConstructionForm: site.sourceConstructionForm || null,
+      sourceScope: site.scopePath || null,
+      sourceOriginScopes: site.sourceOriginPaths || [],
       expression: site.expression, affectedRoots: site.affectedRoots
     })),
     generatedSourceBoundaries,

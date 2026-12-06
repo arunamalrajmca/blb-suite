@@ -28,6 +28,8 @@ function edge(result, kind, from, to) {
 test('resolves named callback owners passed through a same-module registration wrapper', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source-a.js': 'globalThis.fromA = true;',
+    'extension/source-b.js': 'globalThis.fromB = true;',
     'scripts/main.js': [
       'function onMessage(message) { return message; }',
       'function register(callback) { chrome.runtime.onMessage.addListener(callback); }',
@@ -1276,7 +1278,46 @@ test('tracks dynamic execution boundaries as scoped uncertainty', () => {
   assert.equal(result.uncertaintySummary.executionBoundaryCounts['function-constructor'], 1);
   assert.equal(result.uncertaintySummary.executionBoundaryCounts['string-timer'], 1);
   assert.equal(result.uncertaintySummary.executionBoundaryCounts['node-vm'], 1);
+  assert.equal(result.uncertaintySummary.executionSourceArgumentFormCounts['identifier-reference'], 2);
+  const vmBoundary = result.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.executionBoundary === 'node-vm');
+  const evalBoundary = result.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.executionBoundary === 'direct-eval');
+  assert.equal(vmBoundary.sourceArgumentForm, 'identifier-reference');
+  assert.equal(vmBoundary.sourceConstructionForm, 'unresolved-binding');
+  assert.equal(evalBoundary.sourceArgumentForm, 'identifier-reference');
+  assert.equal(evalBoundary.sourceConstructionForm, 'unresolved-binding');
+  assert.equal(result.uncertaintySummary.executionSourceConstructionFormCounts['unresolved-binding'], 2);
   assert.equal(result.uncertaintySummary.dynamicExecutionBoundaries.length, 4);
+});
+
+test('classifies dynamic execution provenance without suppressing test or non-test uncertainty', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node tests/harness/main.js' } }),
+    'tests/harness/main.js': "eval(testSource);",
+    'scripts/test-helper.js': "new Function('return 1')();",
+    'extension/background.js': "eval(runtimeSource);"
+  });
+  const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries;
+  assert.equal(boundaries.length, 3, JSON.stringify(boundaries));
+  assert.equal(boundaries.filter(item => item.sourceContext === 'test-source').length, 2);
+  assert.equal(boundaries.filter(item => item.sourceContext === 'non-test-source').length, 1);
+  const evalBoundaries = boundaries.filter(item => item.executionBoundary === 'direct-eval');
+  const functionBoundaries = boundaries.filter(item => item.executionBoundary === 'function-constructor');
+  assert.equal(evalBoundaries.length, 2);
+  assert.ok(evalBoundaries.every(item => item.sourceArgumentForm === 'identifier-reference' &&
+    item.sourceConstructionForm === 'unresolved-binding'));
+  assert.equal(functionBoundaries.length, 1);
+  assert.equal(functionBoundaries[0].sourceArgumentForm, 'literal');
+  assert.equal(functionBoundaries[0].sourceConstructionForm, 'literal-source');
+  assert.equal(result.uncertaintySummary.executionSourceArgumentFormCounts['identifier-reference'], 2);
+  assert.equal(result.uncertaintySummary.executionSourceArgumentFormCounts.literal, 1);
+  assert.equal(result.uncertaintySummary.executionSourceContextCounts['test-source'], 2);
+  assert.equal(result.uncertaintySummary.executionSourceContextCounts['non-test-source'], 1);
+  assert.ok(boundaries.some(item => item.file === 'extension/background.js' &&
+    item.sourceContext === 'non-test-source'));
+  assert.equal(result.uncertainty.filter(item =>
+    ['unresolved-dynamic-execution', 'string-timer-execution'].includes(item.kind)).length, 3);
 });
 
 test('records framework callback ownership and resolves named and inline callbacks', () => {
@@ -6045,14 +6086,39 @@ test('scopes Node VM uncertainty to an exact immutable readFileSync source file'
       "const fs = require('node:fs');",
       "const path = require('node:path');",
       "const vm = require('node:vm');",
-      "const source = fs.readFileSync(path.join(__dirname, '../extension/known-source.js'), 'utf8');",
+      "const root = path.resolve(__dirname, '..');",
+      "const sourcePath = path.join(root, 'extension/known-source.js');",
+      "const source = fs.readFileSync(sourcePath, 'utf8');",
       'vm.runInNewContext(source, {});'
     ].join('\n'),
     'extension/known-source.js': 'globalThis.knownSourceExecuted = true;',
     'scripts/unrelated-module.js': 'module.exports = 1;'
   });
   assert.ok(edge(result, 'node-vm-source', 'scripts/main.js', 'extension/known-source.js'));
+  const vmBoundary = result.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
+  assert.equal(vmBoundary.sourceScope, '../extension/known-source.js', JSON.stringify(vmBoundary));
+  assert.equal(vmBoundary.sourceConstructionForm, 'file-read-source', JSON.stringify(vmBoundary));
   assert.equal(result.uncertainFiles.some(item => item.file === 'scripts/unrelated-module.js'), false);
+});
+
+test('does not scope Node VM source through mutable path provenance', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'scripts/main.js': [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const vm = require('node:vm');",
+      "let sourcePath = path.join(__dirname, '../extension/known-source.js');",
+      "const source = fs.readFileSync(sourcePath, 'utf8');",
+      'vm.runInNewContext(source, {});'
+    ].join('\n'),
+    'extension/known-source.js': 'globalThis.knownSourceExecuted = true;',
+    'scripts/unrelated-module.js': 'module.exports = 1;'
+  });
+  assert.equal(edge(result, 'node-vm-source', 'scripts/main.js', 'extension/known-source.js'), false);
+  assert.ok(result.uncertainty.some(item => item.file === 'scripts/main.js' &&
+    item.executionBoundary === 'node-vm' && !item.scopePath), JSON.stringify(result.uncertainty));
 });
 
 test('keeps Node VM source uncertainty broad when the readFileSync path is dynamic', () => {
@@ -11449,4 +11515,79 @@ test('rejects ScriptTagger VM queue provenance after queue escape, competing con
       candidate.name + ': ' + JSON.stringify(operationSites));
     assert.equal(result.parseErrors.length, 0, candidate.name + ': ' + JSON.stringify(result.parseErrors));
   }
+});
+
+
+test('describes VM source construction without treating assembled source as exact file provenance', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source-a.js': 'globalThis.sourceA = true;',
+    'extension/source-b.js': 'globalThis.sourceB = true;',
+    'scripts/main.js': [
+      "const vm = require('node:vm');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const sourceA = fs.readFileSync(path.resolve(__dirname, '../extension/source-a.js'), 'utf8');",
+      "const sourceB = fs.readFileSync(path.resolve(__dirname, '../extension/source-b.js'), 'utf8');",
+      "const raw = 'globalThis.fixture = true;';",
+      "const suffix = 'globalThis.extra = true;';",
+      'const extracted = raw.slice(0);',
+      'const concatenated = raw + suffix;',
+      'const templated = `${raw}`;',
+      "const joined = [raw, suffix].join('\\n');",
+      'const extractedFromFile = sourceA.slice(0);',
+      'const combinedFromFiles = sourceA + sourceB;',
+      "const replacedFromFiles = sourceA.replace('sourceA', sourceB);",
+      "const joinedWithFileSeparator = [sourceA, 'tail'].join(sourceB);",
+      'function runOpaque(sourceText) { vm.runInNewContext(sourceText, {}); }',
+      'function runDestructured({ sourceText }) { vm.runInNewContext(sourceText, {}); }',
+      'function runDefault([sourceText] = []) { vm.runInNewContext(sourceText, {}); }',
+      'function runRest(...sourceParts) { vm.runInNewContext(sourceParts, {}); }',
+      'vm.runInNewContext(extracted, {});',
+      'vm.runInNewContext(concatenated, {});',
+      'vm.runInNewContext(templated, {});',
+      'vm.runInNewContext(joined, {});',
+      'vm.runInNewContext(extractedFromFile, {});',
+      'vm.runInNewContext(combinedFromFiles, {});',
+      'vm.runInNewContext(replacedFromFiles, {});',
+      'vm.runInNewContext(joinedWithFileSeparator, {});'
+    ].join('\n')
+  });
+  const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
+  assert.deepEqual(boundaries.map(item => item.sourceConstructionForm), [
+    'function-parameter-source',
+    'function-parameter-source',
+    'function-parameter-source',
+    'function-parameter-source',
+    'extracted-source',
+    'concatenated-source',
+    'template-generated-source',
+    'joined-fragments-source',
+    'extracted-source',
+    'concatenated-source',
+    'extracted-source',
+    'joined-fragments-source'
+  ], JSON.stringify(boundaries));
+  assert.ok(boundaries.every(item => item.sourceScope === null),
+    JSON.stringify(boundaries));
+  assert.deepEqual(boundaries[8].sourceOriginScopes, ['../extension/source-a.js']);
+  assert.deepEqual(boundaries[9].sourceOriginScopes, [
+    '../extension/source-a.js',
+    '../extension/source-b.js'
+  ]);
+  assert.deepEqual(boundaries[10].sourceOriginScopes, [
+    '../extension/source-a.js',
+    '../extension/source-b.js'
+  ]);
+  assert.deepEqual(boundaries[11].sourceOriginScopes, [
+    '../extension/source-a.js',
+    '../extension/source-b.js'
+  ]);
+  assert.equal(result.uncertainty.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 12);
+  const parameterBoundary = boundaries.find(item => item.expression.includes('sourceText'));
+  assert.equal(parameterBoundary?.sourceConstructionForm, 'function-parameter-source');
+  assert.equal(parameterBoundary?.sourceScope, null);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });

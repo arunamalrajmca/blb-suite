@@ -17,7 +17,13 @@ async function waitForTab(extensionWorker, predicate, timeout = 10000) {
           urls: [tab.url, tab.pendingUrl].filter(Boolean)
         }))
       ));
-      match = lastTabs.find(predicate) || null;
+      match = null;
+      for (const tab of lastTabs) {
+        if (predicate(tab)) {
+          match = tab;
+          break;
+        }
+      }
       return !!match;
     }, { timeout }).toBeTruthy();
   } catch (error) {

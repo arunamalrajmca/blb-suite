@@ -1089,6 +1089,33 @@ test('keeps shadowed hasOwnProperty lookalikes and ordinary function.call callba
     JSON.stringify(callback.observations));
 });
 
+test('resolves local callback ownership through direct helper invocation and rejects external forwarding', () => {
+  const local = run([
+    'function waitForTab(items, predicate) {',
+    '  let match = null;',
+    '  for (const item of items) {',
+    '    if (predicate(item)) { match = item; break; }',
+    '  }',
+    '  return match;',
+    '}',
+    'function findActiveTab(items) { return waitForTab(items, item => item.active); }'
+  ].join('\n'));
+  assert.equal(local.parseErrors.length, 0, JSON.stringify(local.parseErrors));
+  assert.equal(local.observations.filter(item => item.kind === 'higher-order-callback-boundary').length, 0,
+    JSON.stringify(local.observations));
+
+  const external = run([
+    'function waitForTab(items, predicate) {',
+    '  registerExternal(predicate);',
+    '  return null;',
+    '}',
+    'function findActiveTab(items) { return waitForTab(items, item => item.active); }'
+  ].join('\n'));
+  assert.equal(external.parseErrors.length, 0, JSON.stringify(external.parseErrors));
+  assert.ok(external.observations.some(item => item.kind === 'higher-order-callback-boundary'),
+    JSON.stringify(external.observations));
+});
+
 test('retains callback uncertainty for external invocation methods and computed method dispatch', () => {
   const result = run([
     'function delegate(callback, contract, method) {',
