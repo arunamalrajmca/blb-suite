@@ -11537,6 +11537,8 @@ test('describes VM source construction without treating assembled source as exac
       "const joined = [raw, suffix].join('\\n');",
       'const extractedFromFile = sourceA.slice(0);',
       'const combinedFromFiles = sourceA + sourceB;',
+      "const replacedFromFiles = sourceA.replace('sourceA', sourceB);",
+      "const joinedWithFileSeparator = [sourceA, 'tail'].join(sourceB);",
       'function runOpaque(sourceText) { vm.runInNewContext(sourceText, {}); }',
       'function runDestructured({ sourceText }) { vm.runInNewContext(sourceText, {}); }',
       'function runDefault([sourceText] = []) { vm.runInNewContext(sourceText, {}); }',
@@ -11561,7 +11563,9 @@ test('describes VM source construction without treating assembled source as exac
     'template-generated-source',
     'joined-fragments-source',
     'extracted-source',
-    'concatenated-source'
+    'concatenated-source',
+    'extracted-source',
+    'joined-fragments-source'
   ], JSON.stringify(boundaries));
   assert.ok(boundaries.every(item => item.sourceScope === null),
     JSON.stringify(boundaries));
@@ -11570,8 +11574,16 @@ test('describes VM source construction without treating assembled source as exac
     '../extension/source-a.js',
     '../extension/source-b.js'
   ]);
+  assert.deepEqual(boundaries[10].sourceOriginScopes, [
+    '../extension/source-a.js',
+    '../extension/source-b.js'
+  ]);
+  assert.deepEqual(boundaries[11].sourceOriginScopes, [
+    '../extension/source-a.js',
+    '../extension/source-b.js'
+  ]);
   assert.equal(result.uncertainty.filter(item =>
-    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 10);
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 12);
   const parameterBoundary = boundaries.find(item => item.expression.includes('sourceText'));
   assert.equal(parameterBoundary?.sourceConstructionForm, 'function-parameter-source');
   assert.equal(parameterBoundary?.sourceScope, null);
