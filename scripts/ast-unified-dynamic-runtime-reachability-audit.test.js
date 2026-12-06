@@ -6071,6 +6071,9 @@ test('scopes Node VM uncertainty to an exact immutable readFileSync source file'
     'scripts/unrelated-module.js': 'module.exports = 1;'
   });
   assert.ok(edge(result, 'node-vm-source', 'scripts/main.js', 'extension/known-source.js'));
+  const vmBoundary = result.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
+  assert.equal(vmBoundary.sourceScope, '../extension/known-source.js', JSON.stringify(vmBoundary));
   assert.equal(result.uncertainFiles.some(item => item.file === 'scripts/unrelated-module.js'), false);
 });
 
