@@ -11548,7 +11548,9 @@ test('describes VM source construction without treating assembled source as exac
       'vm.runInNewContext(templated, {});',
       'vm.runInNewContext(joined, {});',
       'vm.runInNewContext(extractedFromFile, {});',
-      'vm.runInNewContext(combinedFromFiles, {});'
+      'vm.runInNewContext(combinedFromFiles, {});',
+      'vm.runInNewContext(replacedFromFiles, {});',
+      'vm.runInNewContext(joinedWithFileSeparator, {});'
     ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
