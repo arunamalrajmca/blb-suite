@@ -1280,6 +1280,8 @@ test('tracks dynamic execution boundaries as scoped uncertainty', () => {
   const vmBoundary = result.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
     item.executionBoundary === 'node-vm');
   assert.equal(vmBoundary.sourceArgumentForm, 'identifier-reference');
+  assert.equal(vmBoundary.sourceConstructionForm, 'unresolved-binding');
+  assert.equal(result.uncertaintySummary.executionSourceConstructionFormCounts['unresolved-binding'], 1);
   assert.equal(result.uncertaintySummary.dynamicExecutionBoundaries.length, 4);
 });
 
@@ -6083,6 +6085,7 @@ test('scopes Node VM uncertainty to an exact immutable readFileSync source file'
   const vmBoundary = result.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
   assert.equal(vmBoundary.sourceScope, '../extension/known-source.js', JSON.stringify(vmBoundary));
+  assert.equal(vmBoundary.sourceConstructionForm, 'file-read-source', JSON.stringify(vmBoundary));
   assert.equal(result.uncertainFiles.some(item => item.file === 'scripts/unrelated-module.js'), false);
 });
 
