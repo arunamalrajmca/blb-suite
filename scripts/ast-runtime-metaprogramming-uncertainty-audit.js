@@ -1689,8 +1689,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'unresolved-alias-identity');
         }
         if (declaration && right?.type === 'MemberExpression' &&
-            right.object?.type === 'Identifier' && rightGlobalObjectOrigin &&
-            !rightGlobalObjectOrigin.stable &&
+            rightGlobalObjectOrigin && !rightGlobalObjectOrigin.stable &&
             ['eval', 'Function'].includes(staticMemberProperty(right))) {
           add(file, node.left, 'dynamic-code-generation-alias-identity',
             'binding ' + node.left.name + ' reads a code-generation property through a reassigned global-object alias; source identity is unresolved',
@@ -1767,7 +1766,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'binding ' + node.id.name + ' reads a code-generation property from a call result with unknown source identity',
             'unresolved-alias-identity');
         }
-        if (init?.type === 'MemberExpression' && init.object?.type === 'Identifier' &&
+        if (init?.type === 'MemberExpression' &&
             initGlobalObjectOrigin && !initGlobalObjectOrigin.stable &&
             ['eval', 'Function'].includes(staticMemberProperty(init))) {
           add(file, node.id, 'dynamic-code-generation-alias-identity',
