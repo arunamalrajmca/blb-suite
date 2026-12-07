@@ -377,6 +377,16 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
       return sourceOriginFiles(mappedArguments[0], initializers, bindings, sourceFiles,
         depth + 1, seen, functionSummaries, callSeen, substitutions);
     }
+    // Some FunctionDeclaration parameter references are exposed by
+    // eslint-scope through a distinct Variable identity from the parameter
+    // declaration. A name-based fallback is safe only for summaries that
+    // separately prove the parameter name is unshadowed throughout the
+    // function's single return expression.
+    const namedArgument = substitutions.get('$source-parameter:' + node.name);
+    if (mappedArguments.length === 0 && namedArgument) {
+      return sourceOriginFiles(namedArgument, initializers, bindings, sourceFiles,
+        depth + 1, seen, functionSummaries, callSeen, substitutions);
+    }
     if (mappedArguments.length > 1 || !key || seen.has(key)) return [];
     const exact = sourceFiles.get(key);
     if (exact) return [exact];
@@ -425,6 +435,9 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
         const mapped = new Map(substitutions);
         summary.params.forEach((parameterKeys, index) => {
           for (const parameterKey of parameterKeys) mapped.set(parameterKey, node.arguments[index]);
+        });
+        summary.parameterNames?.forEach((parameterName, index) => {
+          mapped.set('$source-parameter:' + parameterName, node.arguments[index]);
         });
         const nextCalls = new Set(callSeen);
         nextCalls.add(key);
@@ -900,9 +913,23 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node !== fn && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type) &&
             fn.start < node.start && node.end < fn.end) safe = false;
       });
+      const parameterNames = fn.params.map(parameter => parameter.name);
+      // Name-based parameter fallback is permitted only when each parameter
+      // name is unique and every occurrence inside the function is either its
+      // declaration or part of the one direct return expression. This rules
+      // out block-scoped shadowing and unrelated reads/writes.
+      if (new Set(parameterNames).size !== parameterNames.length) safe = false;
+      visit(fn, node => {
+        if (!safe || node.type !== 'Identifier' || !parameterNames.includes(node.name) ||
+            fn.params.includes(node)) return;
+        if (node.start < returns[0].argument.start || node.end > returns[0].argument.end) {
+          safe = false;
+        }
+      });
       if (safe) {
         const summary = {
           params: parameterKeys,
+          parameterNames,
           returnExpression: returns[0].argument
         };
         sourceFunctionSummaries.set(functionKey, summary);
