@@ -365,11 +365,19 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
   const merge = groups => [...new Set(groups.flat())].sort();
   if (node.type === 'Identifier') {
     const key = bindings.get(node);
-    if (!key || seen.has(key)) return [];
-    if (substitutions.has(key)) {
-      return sourceOriginFiles(substitutions.get(key), initializers, bindings, sourceFiles,
+    // A single source identifier can be represented by multiple resolved
+    // eslint-scope Variable identities (notably function parameters and
+    // declaration-name scopes). Apply a call substitution only when every
+    // matching identity agrees on the same argument expression.
+    const identifierKeys = bindings.allKeysByIdentifier?.get(node) || new Set(key ? [key] : []);
+    const mappedArguments = [...new Set([...identifierKeys]
+      .filter(identifierKey => substitutions.has(identifierKey))
+      .map(identifierKey => substitutions.get(identifierKey)))];
+    if (mappedArguments.length === 1) {
+      return sourceOriginFiles(mappedArguments[0], initializers, bindings, sourceFiles,
         depth + 1, seen, functionSummaries, callSeen, substitutions);
     }
+    if (mappedArguments.length > 1 || !key || seen.has(key)) return [];
     const exact = sourceFiles.get(key);
     if (exact) return [exact];
     const initializer = initializers.get(key);
