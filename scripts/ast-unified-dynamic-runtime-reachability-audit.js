@@ -862,10 +862,20 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node !== fn && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type) &&
             fn.start < node.start && node.end < fn.end) safe = false;
       });
-      if (safe) sourceFunctionSummaries.set(functionKey, {
-        params: parameterKeys,
-        returnExpression: returns[0].argument
-      });
+      if (safe) {
+        const summary = {
+          params: parameterKeys,
+          returnExpression: returns[0].argument
+        };
+        sourceFunctionSummaries.set(functionKey, summary);
+        // eslint-scope can expose a declaration identifier through distinct
+        // outer and inner function-name variables. Call-site references use
+        // the resolved reference key, which need not be the declaration key
+        // selected above. Index the same proven summary under both identities;
+        // no additional function or callsite is admitted by this alias.
+        const referenceKey = bindings.get(bindingIdentifier);
+        if (referenceKey) sourceFunctionSummaries.set(referenceKey, summary);
+      }
     }
     sourceFunctionSummariesByFile.set(file, sourceFunctionSummaries);
     constantsByFile.set(file, constants);
