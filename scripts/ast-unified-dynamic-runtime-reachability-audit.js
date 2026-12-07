@@ -350,7 +350,12 @@ function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = 
       ? (callee.computed ? callee.property.value : callee.property.name) : callee.name;
     if (method === 'readFileSync') return 'file-read-source';
     if (['slice', 'substring', 'substr', 'match', 'replace', 'trim', 'trimStart', 'trimEnd'].includes(method)) return 'extracted-source';
-    if (method === 'join') return 'joined-fragments-source';
+    if (method === 'join') {
+      const receiverForm = callee.type === 'MemberExpression'
+        ? sourceConstructionForm(callee.object, initializers, bindings, depth + 1, seen)
+        : null;
+      return receiverForm === 'mutated-array-source' ? 'mutated-array-source' : 'joined-fragments-source';
+    }
     return 'call-generated-source';
   }
   return 'other-source-expression';
