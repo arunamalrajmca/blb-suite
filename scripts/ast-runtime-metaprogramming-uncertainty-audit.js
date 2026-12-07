@@ -1726,13 +1726,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'unresolved-alias-identity');
         }
         if (declaration && right?.type === 'MemberExpression' &&
-            right.object?.type === 'Identifier' &&
-            (rightGlobalObjectOrigin?.stable) &&
+            rightGlobalObjectOrigin?.stable &&
             ['eval', 'Function'].includes(staticMemberProperty(right))) {
           add(file, node.left, 'dynamic-code-generation-alias',
             'binding ' + node.left.name + ' is assigned a global-object code-generation property; invocation is not proven',
             'unresolved-alias-identity');
-          reportCodeGenerationAliasUse(file, ast, declaration, node.left.name, add, node.left.start);
+          reportCodeGenerationAliasUse(file, ast, declaration, node.left.name, add, node.left.start, unresolved);
         }
         if (declaration && right?.type === 'Identifier' && right.name === 'Reflect' &&
             unresolved.has(right.start + ':' + right.end)) {
@@ -1804,7 +1803,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'unresolved-alias-identity');
         }
         const propertyRoot = init?.type === 'MemberExpression' &&
-          init.object?.type === 'Identifier' && initGlobalObjectOrigin?.stable &&
+          initGlobalObjectOrigin?.stable &&
           ['eval', 'Function'].includes(staticMemberProperty(init));
         if (directGlobalAlias || propertyRoot) {
           add(file, node, 'dynamic-code-generation-alias',
