@@ -335,6 +335,7 @@ function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = 
     if (!key || seen.has(key) || !initializers.has(key)) return 'unresolved-binding';
     if (initializers.get(key)?.type === 'SourceParameter') return 'function-parameter-source';
     if (initializers.get(key)?.type === 'MutableSourceBinding') return 'mutable-binding-source';
+    if (initializers.get(key)?.type === 'MutatedArraySource') return 'mutated-array-source';
     const nextSeen = new Set(seen);
     nextSeen.add(key);
     return sourceConstructionForm(initializers.get(key), initializers, bindings, depth + 1, nextSeen);
@@ -654,6 +655,27 @@ function analyze(root = path.resolve(__dirname, '..')) {
         for (const parameter of node.params || []) {
           markSourceParameterPattern(parameter, bindings, sourceInitializers);
         }
+      }
+    });
+    // A const array is still mutable. Track direct, binding-resolved mutators
+    // and indexed writes so an empty initializer is not mistaken for the
+    // complete source later joined for dynamic execution.
+    const arrayMutators = new Set(['push', 'unshift', 'splice', 'sort', 'reverse', 'copyWithin', 'fill']);
+    visit(ast, node => {
+      let target = null;
+      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+          !node.callee.computed && arrayMutators.has(node.callee.property?.name) &&
+          node.callee.object?.type === 'Identifier') {
+        target = node.callee.object;
+      } else if (node.type === 'AssignmentExpression' && node.left?.type === 'MemberExpression' &&
+          node.left.object?.type === 'Identifier') {
+        target = node.left.object;
+      }
+      if (!target) return;
+      const key = bindings.get(target);
+      const initializer = key && sourceInitializers.get(key);
+      if (initializer?.type === 'ArrayExpression') {
+        sourceInitializers.set(key, { type: 'MutatedArraySource' });
       }
     });
     sourceConstructionBindingsByFile.set(file, sourceInitializers);
