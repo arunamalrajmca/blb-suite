@@ -11543,7 +11543,7 @@ test('describes VM source construction without treating assembled source as exac
       'function runDestructured({ sourceText }) { vm.runInNewContext(sourceText, {}); }',
       'function runDefault([sourceText] = []) { vm.runInNewContext(sourceText, {}); }',
       'function runRest(...sourceParts) { vm.runInNewContext(sourceParts, {}); }',
-      'vm.runInNewContext(extracted, {});',
+      'vm.runInNewContext(extracted, {})',
       'vm.runInNewContext(concatenated, {});',
       'vm.runInNewContext(templated, {});',
       'vm.runInNewContext(joined, {});',
@@ -11638,10 +11638,10 @@ test('traces immutable helper-returned VM source origins without claiming an exa
       "const rewritten = rewriteFunction(other);",
       "const escaped = escapedHelper(original);",
       "const arrowExtracted = sliceHelper(original);",
-      "vm.runInNewContext(extracted, {});",
-      "vm.runInNewContext(rewritten, {});",
-      "vm.runInNewContext(escaped, {});",
-      "vm.runInNewContext(arrowExtracted, {});"
+      "vm.runInNewContext(extracted, {})",
+      "vm.runInNewContext(rewritten, {})",
+      "vm.runInNewContext(escaped, {})",
+      "vm.runInNewContext(arrowExtracted, {})"
     ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
@@ -11654,11 +11654,11 @@ test('traces immutable helper-returned VM source origins without claiming an exa
   const originsByExpression = new Map(boundaries.map(item => [
     item.expression, item.sourceOriginScopes
   ]));
-  assert.deepEqual(originsByExpression.get('vm.runInNewContext(extracted, {});'), ['../extension/source.js'],
+  assert.deepEqual(originsByExpression.get('vm.runInNewContext(extracted, {})'), ['../extension/source.js'],
     JSON.stringify(boundaries));
-  assert.deepEqual(originsByExpression.get('vm.runInNewContext(rewritten, {});'), [], JSON.stringify(boundaries));
-  assert.deepEqual(originsByExpression.get('vm.runInNewContext(escaped, {});'), [], JSON.stringify(boundaries));
-  assert.deepEqual(originsByExpression.get('vm.runInNewContext(arrowExtracted, {});'), ['../extension/source.js'],
+  assert.deepEqual(originsByExpression.get('vm.runInNewContext(rewritten, {})'), [], JSON.stringify(boundaries));
+  assert.deepEqual(originsByExpression.get('vm.runInNewContext(escaped, {})'), [], JSON.stringify(boundaries));
+  assert.deepEqual(originsByExpression.get('vm.runInNewContext(arrowExtracted, {})'), ['../extension/source.js'],
     JSON.stringify(boundaries));
   assert.equal(result.uncertainty.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 4);
