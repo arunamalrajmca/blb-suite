@@ -1308,3 +1308,18 @@ test('traces exact local helper returns of global objects into code-generation a
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-invocation').length, 2,
     JSON.stringify(result.observations));
 });
+
+
+test('retains uncertainty for parameterized local helpers returning possible global objects', () => {
+  const result = run([
+    'function getMaybe(value) { return value; }',
+    'const host = getMaybe(globalThis);',
+    'host.Function("return 1");'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0,
+    JSON.stringify(result.observations));
+  const uncertain = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-identity');
+  assert.equal(uncertain.length, 1, JSON.stringify(result.observations));
+  assert.equal(uncertain[0].certainty, 'unresolved-alias-identity');
+});
