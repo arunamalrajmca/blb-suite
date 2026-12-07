@@ -11603,7 +11603,7 @@ test('traces immutable VM source origins through whitespace trimming', () => {
       "const source = fs.readFileSync(path.resolve(__dirname, '../extension/source.js'), 'utf8');",
       'const trimmed = source.trim();',
       'vm.runInNewContext(trimmed, {});'
-    ].join('\\n')
+    ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
