@@ -1274,6 +1274,8 @@ test('does not promote reassigned or shadowed global-object aliases to host code
     'let host = globalThis;',
     'host = replacement;',
     'host.Function("return 1");',
+    'const { Function: Builder } = host;',
+    'new Builder("return 2");',
     'function local(globalThis) {',
     '  const shadow = globalThis;',
     '  shadow.eval(source);',
@@ -1282,6 +1284,6 @@ test('does not promote reassigned or shadowed global-object aliases to host code
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0);
   const uncertain = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-identity');
-  assert.equal(uncertain.length, 1, JSON.stringify(result.observations));
+  assert.equal(uncertain.length, 2, JSON.stringify(result.observations));
   assert.equal(uncertain[0].certainty, 'unresolved-alias-identity');
 });
