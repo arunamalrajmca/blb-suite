@@ -11651,10 +11651,17 @@ test('traces immutable helper-returned VM source origins without claiming an exa
     JSON.stringify(boundaries));
   assert.ok(boundaries.every(item => item.sourceScope === null),
     JSON.stringify(boundaries));
-  assert.deepEqual(boundaries[0].sourceOriginScopes, ['../extension/source.js']);
-  assert.deepEqual(boundaries[1].sourceOriginScopes, []);
-  assert.deepEqual(boundaries[2].sourceOriginScopes, []);
-  assert.deepEqual(boundaries[3].sourceOriginScopes, ['../extension/source.js']);
+  const originByExpression = new Map(boundaries.map(item => [
+    item.expression, item.sourceOriginScopes
+  ]));
+  assert.deepEqual(boundaries.map(item => ({
+    expression: item.expression, origins: item.sourceOriginScopes
+  })), [
+    { expression: 'vm.runInNewContext(extracted, {});', origins: ['../extension/source.js'] },
+    { expression: 'vm.runInNewContext(rewritten, {});', origins: [] },
+    { expression: 'vm.runInNewContext(escaped, {});', origins: [] },
+    { expression: 'vm.runInNewContext(arrowExtracted, {});', origins: ['../extension/source.js'] }
+  ]);
   assert.equal(result.uncertainty.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 4);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
