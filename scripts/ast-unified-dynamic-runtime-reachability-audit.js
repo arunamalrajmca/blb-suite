@@ -501,7 +501,7 @@ function bindingMap(ast) {
       if (!ref.resolved) continue;
       const key = variableKeys.get(ref.resolved);
       if (key) {
-        ids.set(ref.identifier, key);
+        addIdentifierKey(ref.identifier, key);
         // Parameter references can resolve through multiple eslint-scope
         // Variable identities. Attach each resolved identity to the original
         // declaration so helper-call substitutions cover the actual reads.
