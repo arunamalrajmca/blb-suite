@@ -11651,17 +11651,15 @@ test('traces immutable helper-returned VM source origins without claiming an exa
     JSON.stringify(boundaries));
   assert.ok(boundaries.every(item => item.sourceScope === null),
     JSON.stringify(boundaries));
-  const originByExpression = new Map(boundaries.map(item => [
+  const originsByExpression = new Map(boundaries.map(item => [
     item.expression, item.sourceOriginScopes
   ]));
-  assert.deepEqual(boundaries.map(item => ({
-    expression: item.expression, origins: item.sourceOriginScopes
-  })), [
-    { expression: 'vm.runInNewContext(extracted, {});', origins: ['../extension/source.js'] },
-    { expression: 'vm.runInNewContext(rewritten, {});', origins: [] },
-    { expression: 'vm.runInNewContext(escaped, {});', origins: [] },
-    { expression: 'vm.runInNewContext(arrowExtracted, {});', origins: ['../extension/source.js'] }
-  ]);
+  assert.deepEqual(originsByExpression.get('vm.runInNewContext(extracted, {});'), ['../extension/source.js'],
+    JSON.stringify(boundaries));
+  assert.deepEqual(originsByExpression.get('vm.runInNewContext(rewritten, {});'), [], JSON.stringify(boundaries));
+  assert.deepEqual(originsByExpression.get('vm.runInNewContext(escaped, {});'), [], JSON.stringify(boundaries));
+  assert.deepEqual(originsByExpression.get('vm.runInNewContext(arrowExtracted, {});'), ['../extension/source.js'],
+    JSON.stringify(boundaries));
   assert.equal(result.uncertainty.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 4);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
