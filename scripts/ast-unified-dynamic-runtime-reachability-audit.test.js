@@ -11629,12 +11629,16 @@ test('traces immutable helper-returned VM source origins without claiming an exa
       "const path = require('node:path');",
       "function extractFunction(sourceText) { return sourceText.slice(0); }",
       "function rewriteFunction(sourceText) { sourceText = 'globalThis.rewritten = true;'; return sourceText; }",
+      "function escapeFunction(sourceText) { return sourceText.slice(0); }",
+      "const escapedHelper = escapeFunction;",
       "const original = fs.readFileSync(path.resolve(__dirname, '../extension/source.js'), 'utf8');",
       "const other = fs.readFileSync(path.resolve(__dirname, '../extension/other-source.js'), 'utf8');",
       "const extracted = extractFunction(original);",
       "const rewritten = rewriteFunction(other);",
+      "const escaped = escapedHelper(original);",
       "vm.runInNewContext(extracted, {});",
-      "vm.runInNewContext(rewritten, {});"
+      "vm.runInNewContext(rewritten, {});",
+      "vm.runInNewContext(escaped, {});"
     ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
@@ -11646,8 +11650,9 @@ test('traces immutable helper-returned VM source origins without claiming an exa
     JSON.stringify(boundaries));
   assert.deepEqual(boundaries[0].sourceOriginScopes, ['../extension/source.js']);
   assert.deepEqual(boundaries[1].sourceOriginScopes, []);
+  assert.deepEqual(boundaries[2].sourceOriginScopes, []);
   assert.equal(result.uncertainty.filter(item =>
-    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 2);
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 3);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
