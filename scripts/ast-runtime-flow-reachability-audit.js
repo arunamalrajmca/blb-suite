@@ -96,9 +96,10 @@ function location(root, file, node, category, kind, detail) {
   };
 }
 
-function analyzeFile(root, file) {
-  const source = fs.readFileSync(file, 'utf8');
-  const ast = parse(source, file);
+function analyzeFile(root, file, parsedAst = null) {
+  // The unified analyzer already parsed every source file. Reuse that exact AST
+  // instead of rereading and reparsing it for the runtime-flow subpass.
+  const ast = parsedAst || parse(fs.readFileSync(file, 'utf8'), file);
   const sourceType = ast.sourceType || 'script';
   const manager = eslintScope.analyze(ast, {
     ecmaVersion: 2022, sourceType, optimistic: false,

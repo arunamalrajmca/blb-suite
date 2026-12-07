@@ -9,6 +9,7 @@ const eslintScope = require('eslint-scope');
 
 const SKIP = new Set(['.git', 'node_modules', 'coverage', 'test-results', 'playwright-report', 'dist']);
 const EXT = ['.js', '.cjs', '.mjs'];
+const analysisProfile = { traversalCalls: 0, traversalNodes: 0, traversalDurationMs: 0, bindingAnalysisCalls: 0, bindingAnalysisDurationMs: 0 };
 
 function walk(root) {
   const files = [];
@@ -34,11 +35,22 @@ function parse(file) {
 }
 function visit(node, fn, parent = null) {
   if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
+  const traversalStarted = parent === null ? process.hrtime.bigint() : null;
+  analysisProfile.traversalNodes++;
   fn(node, parent);
-  for (const [key, value] of Object.entries(node)) {
-    if (['loc', 'start', 'end', 'range'].includes(key)) continue;
-    if (Array.isArray(value)) value.forEach(child => visit(child, fn, node));
-    else if (value && typeof value.type === 'string') visit(value, fn, node);
+  for (const key in node) {
+    if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+    if (key === 'loc' || key === 'start' || key === 'end' || key === 'range') continue;
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const child of value) visit(child, fn, node);
+    } else if (value && typeof value.type === 'string') {
+      visit(value, fn, node);
+    }
+  }
+  if (traversalStarted !== null) {
+    analysisProfile.traversalCalls++;
+    analysisProfile.traversalDurationMs += Number(process.hrtime.bigint() - traversalStarted) / 1e6;
   }
 }
 function rel(root, file) { return path.relative(root, file).split(path.sep).join('/'); }
@@ -580,6 +592,11 @@ function directFunctionReturns(functionNode) {
   return returns;
 }
 function analyze(root = path.resolve(__dirname, '..')) {
+  analysisProfile.traversalCalls = 0;
+  analysisProfile.traversalNodes = 0;
+  analysisProfile.traversalDurationMs = 0;
+  analysisProfile.bindingAnalysisCalls = 0;
+  analysisProfile.bindingAnalysisDurationMs = 0;
   root = path.resolve(root);
   const files = walk(root), fileSet = new Set(files), asts = new Map(), errors = [];
   for (const file of files) { try { asts.set(file, parse(file)); } catch (error) { errors.push({ file: rel(root, file), error: error.message }); } }
@@ -729,7 +746,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
     sourceConstructionBindingsByFile = new Map(), sourceFunctionSummariesByFile = new Map(),
     functionArraySummaries = [];
   for (const [file, ast] of asts) {
+    const bindingStarted = process.hrtime.bigint();
     bindingByFile.set(file, bindingMap(ast));
+    analysisProfile.bindingAnalysisCalls++;
+    analysisProfile.bindingAnalysisDurationMs += Number(process.hrtime.bigint() - bindingStarted) / 1e6;
     const sourceInitializers = new Map();
     const bindings = bindingByFile.get(file);
     visit(ast, (node, parent) => {
@@ -8598,8 +8618,20 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
   // These binding-level edges are deliberately namespaced by source file so
   // same-named locals in different modules cannot be conflated.
   const runtimeFlow = require('./ast-runtime-flow-reachability-audit');
-  for (const file of asts.keys()) {
-    const local = runtimeFlow.analyzeFile(root, file);
+  const runtimeFlowProfile = [];
+  const runtimeFlowStarted = process.hrtime.bigint();
+  for (const [file, ast] of asts) {
+    const fileStarted = process.hrtime.bigint();
+    // Reuse the AST parsed above. This removes a second disk read and Acorn
+    // parse per file while retaining the runtime-flow analyzer's own scope and
+    // flow analysis over the same syntax tree.
+    const local = runtimeFlow.analyzeFile(root, file, ast);
+    runtimeFlowProfile.push({
+      file: rel(root, file),
+      durationMs: Number(process.hrtime.bigint() - fileStarted) / 1e6,
+      flowEdges: local.flowEdges.length,
+      findings: local.findings.length
+    });
     for (const edge of local.flowEdges) {
       edges.push({
         from: rel(root, file) + '::' + edge.from,
@@ -8902,7 +8934,16 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     topComputedPropertyKeys,
     topFiles: topUncertaintyFiles
   };
+  runtimeFlowProfile.sort((left, right) =>
+    right.durationMs - left.durationMs || left.file.localeCompare(right.file));
+  const runtimeFlowDurationMs = Number(process.hrtime.bigint() - runtimeFlowStarted) / 1e6;
   return {
+    analysisProfile: { ...analysisProfile },
+    runtimeFlowProfile: {
+      durationMs: runtimeFlowDurationMs,
+      filesAnalyzed: runtimeFlowProfile.length,
+      slowestFiles: runtimeFlowProfile.slice(0, 12)
+    },
     filesAnalyzed: asts.size, parseErrors: errors, roots: [...roots].map(file => rel(root, file)).sort(),
     edges, dynamicSites: sites, uncertainty, uncertaintySummary, functionArraySummaries, reachable: [...reachable].map(file => rel(root, file)).sort(),
     unresolvedByRoot, uncertainFiles, unreachableInventory, definiteUnreachable,
@@ -8916,6 +8957,8 @@ function run(root) {
   console.log('Parse errors: ' + result.parseErrors.length);
   console.log('Execution roots: ' + result.roots.length);
   console.log('Graph edges: ' + result.edges.length);
+  console.log('Unified analyzer traversal/binding profile: ' + JSON.stringify(result.analysisProfile));
+  console.log('Runtime-flow phase profile: ' + JSON.stringify(result.runtimeFlowProfile));
   console.log('Dynamic/runtime sites: ' + result.dynamicSites.length);
   console.log('Scoped uncertainty sites: ' + result.uncertainty.length);
   console.log('Initializer global-object escape blockers by file: ' + JSON.stringify(result.initializerProvenanceDiagnostics.unknownGlobalInitializerAccessFiles));
