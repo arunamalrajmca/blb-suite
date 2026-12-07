@@ -1287,3 +1287,24 @@ test('does not promote reassigned or shadowed global-object aliases to host code
   assert.equal(uncertain.length, 2, JSON.stringify(result.observations));
   assert.equal(uncertain[0].certainty, 'unresolved-alias-identity');
 });
+
+
+test('traces exact local helper returns of global objects into code-generation access', () => {
+  const result = run([
+    'function getGlobal() { return globalThis; }',
+    'const host = getGlobal();',
+    'host.Function("return 1");',
+    'const Builder = getGlobal().Function;',
+    'new Builder("return 2");',
+    'const getWindow = () => window;',
+    'const { eval: compile } = getWindow();',
+    'compile(source);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 2,
+    JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias').length, 2,
+    JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-invocation').length, 2,
+    JSON.stringify(result.observations));
+});
