@@ -157,8 +157,16 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set()) 
     const reads = references.filter(reference => reference.isRead());
     const writes = references.filter(reference => reference.isWrite() &&
       reference.identifier.start !== definition.node.id?.start);
-    if (writes.length || reads.length !== 1 ||
-        reads[0].identifier.start !== expression.callee.start) return null;
+    const parents = parentByPositionFor(ast);
+    if (writes.length || !reads.length || reads.some(reference => {
+      const parent = parents.get(reference.identifier.start + ':' + reference.identifier.end);
+      return reference.identifier.start >= fn.body.start &&
+        reference.identifier.end <= fn.body.end ||
+        parent?.type !== 'CallExpression' ||
+        parent.callee?.start !== reference.identifier.start ||
+        parent.callee?.end !== reference.identifier.end ||
+        parent.arguments.length !== 0;
+    })) return null;
     let returned = null;
     if (fn.body.type === 'BlockStatement') {
       const statements = fn.body.body.filter(statement =>
