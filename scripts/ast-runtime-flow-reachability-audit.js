@@ -54,16 +54,15 @@ function parse(source, filename) {
 function visit(node, callback, parent = null, ancestors = []) {
   if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
   callback(node, parent, ancestors);
-  ancestors.push(node);
+  const next = [...ancestors, node];
   for (const key in node) {
     if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
     if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
     const value = node[key];
     if (Array.isArray(value)) {
-      for (const child of value) visit(child, callback, node, ancestors);
-    } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
+      for (const child of value) visit(child, callback, node, next);
+    } else if (value && typeof value.type === 'string') visit(value, callback, node, next);
   }
-  ancestors.pop();
 }
 
 function propertyName(member) {
@@ -122,7 +121,6 @@ function analyzeFile(root, file, parsedAst = null) {
   }
 
   const declaredNames = new Set();
-  const parentByNode = new WeakMap();
   const collectBindingNames = pattern => {
     if (!pattern) return;
     if (pattern.type === 'Identifier') declaredNames.add(pattern.name);
@@ -135,8 +133,7 @@ function analyzeFile(root, file, parsedAst = null) {
       }
     }
   };
-  visit(ast, (node, parent) => {
-    parentByNode.set(node, parent);
+  visit(ast, node => {
     if (node.type === 'VariableDeclarator') collectBindingNames(node.id);
     if (node.type === 'FunctionDeclaration' || node.type === 'ClassDeclaration' ||
         (node.type === 'FunctionExpression' && node.id)) collectBindingNames(node.id);
@@ -499,14 +496,8 @@ function analyzeFile(root, file, parsedAst = null) {
     if (!objectMethodFunctions.has(key)) objectMethodFunctions.set(key, []);
     objectMethodFunctions.get(key).push(node.value);
   });
-  const ancestorsForNode = node => {
-    const ancestors = [];
-    for (let current = parentByNode.get(node); current; current = parentByNode.get(current)) {
-      ancestors.push(current);
-    }
-    ancestors.reverse();
-    return ancestors;
-  };
+  const ancestorsByNode = new WeakMap();
+  visit(ast, (node, parent, ancestors) => ancestorsByNode.set(node, ancestors));
   const classMethodFunctions = new Map();
   const classStaticBindings = new Map();
   const classInstanceSources = new Map();
@@ -572,7 +563,7 @@ function analyzeFile(root, file, parsedAst = null) {
       const methods = objectMethodFunctions.get(receiver + '::' + property) || [];
       if (methods.length === 1) return methods[0];
     }
-    const ancestors = ancestorsForNode(expression);
+    const ancestors = ancestorsByNode.get(expression) || [];
     let classIdentity = null;
     if (receiverNode.type === 'Identifier') {
       const receiver = bindingId(receiverNode);
@@ -614,7 +605,7 @@ function analyzeFile(root, file, parsedAst = null) {
         const methods = objectMethodFunctions.get(receiver + '::' + property) || [];
         if (methods.length === 1) return methods[0];
       }
-      const ancestors = ancestorsForNode(call);
+      const ancestors = ancestorsByNode.get(call) || [];
       let classIdentity = null;
       if (receiverNode.type === 'Identifier') {
         const receiver = bindingId(receiverNode);
