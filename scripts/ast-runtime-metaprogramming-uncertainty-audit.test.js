@@ -1332,7 +1332,7 @@ test('retains unresolved code-generation boundaries for external call-result obj
     'new Builder("return 2");',
     'const { eval: compile } = externalHost();',
     'compile(source);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0,
     JSON.stringify(result.observations));
