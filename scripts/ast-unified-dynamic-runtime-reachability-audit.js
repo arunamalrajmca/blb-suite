@@ -8598,8 +8598,20 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
   // These binding-level edges are deliberately namespaced by source file so
   // same-named locals in different modules cannot be conflated.
   const runtimeFlow = require('./ast-runtime-flow-reachability-audit');
-  for (const file of asts.keys()) {
-    const local = runtimeFlow.analyzeFile(root, file);
+  const runtimeFlowProfile = [];
+  const runtimeFlowStarted = process.hrtime.bigint();
+  for (const [file, ast] of asts) {
+    const fileStarted = process.hrtime.bigint();
+    // Reuse the AST parsed above. This removes a second disk read and Acorn
+    // parse per file while retaining the runtime-flow analyzer's own scope and
+    // flow analysis over the same syntax tree.
+    const local = runtimeFlow.analyzeFile(root, file, ast);
+    runtimeFlowProfile.push({
+      file: rel(root, file),
+      durationMs: Number(process.hrtime.bigint() - fileStarted) / 1e6,
+      flowEdges: local.flowEdges.length,
+      findings: local.findings.length
+    });
     for (const edge of local.flowEdges) {
       edges.push({
         from: rel(root, file) + '::' + edge.from,
@@ -8902,7 +8914,15 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     topComputedPropertyKeys,
     topFiles: topUncertaintyFiles
   };
+  runtimeFlowProfile.sort((left, right) =>
+    right.durationMs - left.durationMs || left.file.localeCompare(right.file));
+  const runtimeFlowDurationMs = Number(process.hrtime.bigint() - runtimeFlowStarted) / 1e6;
   return {
+    runtimeFlowProfile: {
+      durationMs: runtimeFlowDurationMs,
+      filesAnalyzed: runtimeFlowProfile.length,
+      slowestFiles: runtimeFlowProfile.slice(0, 12)
+    },
     filesAnalyzed: asts.size, parseErrors: errors, roots: [...roots].map(file => rel(root, file)).sort(),
     edges, dynamicSites: sites, uncertainty, uncertaintySummary, functionArraySummaries, reachable: [...reachable].map(file => rel(root, file)).sort(),
     unresolvedByRoot, uncertainFiles, unreachableInventory, definiteUnreachable,
@@ -8916,6 +8936,7 @@ function run(root) {
   console.log('Parse errors: ' + result.parseErrors.length);
   console.log('Execution roots: ' + result.roots.length);
   console.log('Graph edges: ' + result.edges.length);
+  console.log('Runtime-flow phase profile: ' + JSON.stringify(result.runtimeFlowProfile));
   console.log('Dynamic/runtime sites: ' + result.dynamicSites.length);
   console.log('Scoped uncertainty sites: ' + result.uncertainty.length);
   console.log('Initializer global-object escape blockers by file: ' + JSON.stringify(result.initializerProvenanceDiagnostics.unknownGlobalInitializerAccessFiles));
