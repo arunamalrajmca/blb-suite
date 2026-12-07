@@ -819,14 +819,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
     sourceFileBindingsByFile.set(file, sourceFileBindings);
     const sourceFunctionSummaries = new Map();
-    const functionNodes = [];
+    const functionNodes = [], declarationKinds = new Map();
     visit(ast, (node, parent) => {
+      if (node.type === 'VariableDeclaration') {
+        for (const declaration of node.declarations || []) declarationKinds.set(declaration, node.kind);
+      }
       if (node.type === 'FunctionDeclaration' && node.id && parent?.type === 'Program') {
-        functionNodes.push(node);
+        functionNodes.push({ fn: node, bindingIdentifier: node.id });
+      } else if (['FunctionExpression', 'ArrowFunctionExpression'].includes(node.type) &&
+          parent?.type === 'VariableDeclarator' && parent.init === node &&
+          parent.id?.type === 'Identifier' && declarationKinds.get(parent) === 'const' && !node.id) {
+        functionNodes.push({ fn: node, bindingIdentifier: parent.id });
       }
     });
-    for (const fn of functionNodes) {
-      const functionKey = bindings.get(fn.id);
+    for (const { fn, bindingIdentifier } of functionNodes) {
+      const functionKey = bindings.get(bindingIdentifier);
       const returns = directFunctionReturns(fn);
       if (!functionKey || returns.length !== 1 || !returns[0].argument ||
           fn.params.some(parameter => parameter.type !== 'Identifier')) continue;
@@ -835,7 +842,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       let safe = true;
       visit(ast, (node, parent) => {
         if (node.type === 'Identifier' && bindings.get(node) === functionKey &&
-            node !== fn.id && !(parent?.type === 'CallExpression' && parent.callee === node)) safe = false;
+            node !== bindingIdentifier && !(parent?.type === 'CallExpression' && parent.callee === node)) safe = false;
         if (node.type === 'Identifier' && parameterKeys.includes(bindings.get(node))) {
           if ((parent?.type === 'AssignmentExpression' && parent.left === node) ||
               (parent?.type === 'UpdateExpression' && parent.argument === node)) safe = false;
