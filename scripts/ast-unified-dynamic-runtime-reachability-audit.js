@@ -462,21 +462,27 @@ function sourceConstructionFormForSite(node, initializers, bindings) {
 function bindingMap(ast) {
   const manager = eslintScope.analyze(ast, { ecmaVersion: 2022, sourceType: ast.sourceType || 'script', optimistic: false, ignoreEval: false });
   const ids = new Map();
+  const variableKeys = new Map();
   for (const scope of manager.scopes) {
     for (const variable of scope.variables || []) {
       const def = variable.identifiers && variable.identifiers[0];
       const key = variable.name + '@' + (def && def.loc ? def.loc.start.line : 0) + ':' + (def && def.loc ? def.loc.start.column : 0);
+      variableKeys.set(variable, key);
       // A FunctionDeclaration name can be exposed by both its outer
       // declaration binding and its inner function-name scope. Preserve the
-      // first (outer) binding for the shared AST identifier so call-site
-      // references resolve to the same summary key; later inner-scope visits
-      // must not overwrite that identity.
+      // first (outer) binding for the shared AST identifier.
       for (const id of variable.identifiers || []) if (!ids.has(id)) ids.set(id, key);
       for (const item of variable.defs || []) if (item.name && !ids.has(item.name)) ids.set(item.name, key);
     }
-    for (const ref of scope.references || []) if (ref.resolved) {
-      const def = ref.resolved.identifiers && ref.resolved.identifiers[0];
-      ids.set(ref.identifier, ref.resolved.name + '@' + (def && def.loc ? def.loc.start.line : 0) + ':' + (def && def.loc ? def.loc.start.column : 0));
+  }
+  // References must reuse the exact canonical key assigned to their resolved
+  // eslint-scope Variable. Reconstructing the key from a reference's view of
+  // its declaration can diverge for function-name and parameter bindings.
+  for (const scope of manager.scopes) {
+    for (const ref of scope.references || []) {
+      if (!ref.resolved) continue;
+      const key = variableKeys.get(ref.resolved);
+      if (key) ids.set(ref.identifier, key);
     }
   }
   return ids;
