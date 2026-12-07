@@ -430,8 +430,16 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
     }
     if (callee.type === 'Identifier') {
       const key = bindings.get(callee);
-      const summary = key && functionSummaries.get(key);
-      if (summary && !callSeen.has(key) && summary.params.length === node.arguments.length) {
+      // A function declaration can have multiple eslint-scope identities
+      // attached to its declaration node. Resolve a call only when its
+      // reference identities agree on exactly one proven summary; this
+      // recovers declaration/call identity without guessing across overloads.
+      const calleeKeys = bindings.allKeysByIdentifier?.get(callee) || new Set(key ? [key] : []);
+      const summaries = [...new Set([...calleeKeys]
+        .map(calleeKey => functionSummaries.get(calleeKey))
+        .filter(Boolean))];
+      const summary = summaries.length === 1 ? summaries[0] : null;
+      if (summary && key && !callSeen.has(key) && summary.params.length === node.arguments.length) {
         const mapped = new Map(substitutions);
         summary.params.forEach((parameterKeys, index) => {
           for (const parameterKey of parameterKeys) mapped.set(parameterKey, node.arguments[index]);
