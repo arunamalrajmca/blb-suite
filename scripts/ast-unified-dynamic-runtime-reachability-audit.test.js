@@ -11618,7 +11618,7 @@ test('traces immutable VM source origins through whitespace trimming', () => {
 
 
 
-test('keeps helper-returned VM source unresolved without a bounded interprocedural summary', () => {
+test('traces immutable helper-returned VM source origins without claiming an exact whole-file scope', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
     'extension/source.js': 'globalThis.helperSource = true;',
@@ -11642,8 +11642,10 @@ test('keeps helper-returned VM source unresolved without a bounded interprocedur
   assert.equal(boundaries.length, 2, JSON.stringify(boundaries));
   assert.ok(boundaries.every(item => item.sourceConstructionForm === 'call-generated-source'),
     JSON.stringify(boundaries));
-  assert.ok(boundaries.every(item => item.sourceScope === null && item.sourceOriginScopes.length === 0),
+  assert.ok(boundaries.every(item => item.sourceScope === null),
     JSON.stringify(boundaries));
+  assert.deepEqual(boundaries[0].sourceOriginScopes, ['../extension/source.js']);
+  assert.deepEqual(boundaries[1].sourceOriginScopes, []);
   assert.equal(result.uncertainty.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 2);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
