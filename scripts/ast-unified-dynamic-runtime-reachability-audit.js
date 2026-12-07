@@ -334,6 +334,7 @@ function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = 
     const key = bindings.get(node);
     if (!key || seen.has(key) || !initializers.has(key)) return 'unresolved-binding';
     if (initializers.get(key)?.type === 'SourceParameter') return 'function-parameter-source';
+    if (initializers.get(key)?.type === 'MutableSourceBinding') return 'mutable-binding-source';
     const nextSeen = new Set(seen);
     nextSeen.add(key);
     return sourceConstructionForm(initializers.get(key), initializers, bindings, depth + 1, nextSeen);
@@ -622,9 +623,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const bindings = bindingByFile.get(file);
     visit(ast, (node, parent) => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
-          node.init && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
+          parent?.type === 'VariableDeclaration') {
         const key = bindings.get(node.id);
-        if (key) sourceInitializers.set(key, node.init);
+        if (key && parent.kind === 'const' && node.init) {
+          sourceInitializers.set(key, node.init);
+        } else if (key && parent.kind !== 'const') {
+          // Mutable bindings are recorded as a boundary, never followed to
+          // their initializer: later writes may change the executed source.
+          sourceInitializers.set(key, { type: 'MutableSourceBinding' });
+        }
       }
       if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) {
         for (const parameter of node.params || []) {
