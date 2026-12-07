@@ -1291,7 +1291,7 @@ test('does not promote reassigned or shadowed global-object aliases to host code
 
 test('traces exact local helper returns of global objects into code-generation access', () => {
   const result = run([
-    'function getGlobal() { return globalThis; }',
+    'const getGlobal = () => globalThis;',
     'const host = getGlobal();',
     'host.Function("return 1");',
     'const Builder = getGlobal().Function;',
@@ -1312,7 +1312,7 @@ test('traces exact local helper returns of global objects into code-generation a
 
 test('retains uncertainty for parameterized local helpers returning possible global objects', () => {
   const result = run([
-    'function getMaybe(value) { return value; }',
+    'const getMaybe = value => value;',
     'const host = getMaybe(globalThis);',
     'host.Function("return 1");'
   ].join('\n'));
