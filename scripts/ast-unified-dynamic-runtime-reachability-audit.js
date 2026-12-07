@@ -354,12 +354,16 @@ function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = 
   }
   return 'other-source-expression';
 }
-function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0, seen = new Set()) {
+function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0, seen = new Set(), functionSummaries = new Map(), callSeen = new Set(), substitutions = new Map()) {
   if (!node || depth > 8) return [];
   const merge = groups => [...new Set(groups.flat())].sort();
   if (node.type === 'Identifier') {
     const key = bindings.get(node);
     if (!key || seen.has(key)) return [];
+    if (substitutions.has(key)) {
+      return sourceOriginFiles(substitutions.get(key), initializers, bindings, sourceFiles,
+        depth + 1, seen, functionSummaries, callSeen, substitutions);
+    }
     const exact = sourceFiles.get(key);
     if (exact) return [exact];
     const initializer = initializers.get(key);
@@ -370,17 +374,17 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
   }
   if (node.type === 'BinaryExpression' && node.operator === '+') {
     return merge([
-      sourceOriginFiles(node.left, initializers, bindings, sourceFiles, depth + 1, seen),
-      sourceOriginFiles(node.right, initializers, bindings, sourceFiles, depth + 1, seen)
+      sourceOriginFiles(node.left, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions),
+      sourceOriginFiles(node.right, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions)
     ]);
   }
   if (node.type === 'TemplateLiteral') {
     return merge(node.expressions.map(expression =>
-      sourceOriginFiles(expression, initializers, bindings, sourceFiles, depth + 1, seen)));
+      sourceOriginFiles(expression, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions)));
   }
   if (node.type === 'ArrayExpression') {
     return merge(node.elements.filter(Boolean).map(element =>
-      sourceOriginFiles(element, initializers, bindings, sourceFiles, depth + 1, seen)));
+      sourceOriginFiles(element, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions)));
   }
   if (node.type === 'CallExpression') {
     const callee = node.callee;
@@ -388,17 +392,29 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
       ? (callee.computed ? callee.property.value : callee.property.name) : callee.name;
     if (callee.type === 'MemberExpression' &&
         ['slice', 'substring', 'substr', 'match', 'replace', 'join', 'trim', 'trimStart', 'trimEnd'].includes(method)) {
-      const inputs = [sourceOriginFiles(callee.object, initializers, bindings, sourceFiles, depth + 1, seen)];
+      const inputs = [sourceOriginFiles(callee.object, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions)];
       // replace() can introduce source through its replacement value, and
       // join() can introduce source through its separator. Trace those inputs
       // as well as the receiver; other arguments are patterns/ranges.
       if (method === 'replace' && node.arguments[1]) {
-        inputs.push(sourceOriginFiles(node.arguments[1], initializers, bindings, sourceFiles, depth + 1, seen));
+        inputs.push(sourceOriginFiles(node.arguments[1], initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions));
       }
       if (method === 'join' && node.arguments[0]) {
-        inputs.push(sourceOriginFiles(node.arguments[0], initializers, bindings, sourceFiles, depth + 1, seen));
+        inputs.push(sourceOriginFiles(node.arguments[0], initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions));
       }
       return merge(inputs);
+    }
+    if (callee.type === 'Identifier') {
+      const key = bindings.get(callee);
+      const summary = key && functionSummaries.get(key);
+      if (summary && !callSeen.has(key) && summary.params.length === node.arguments.length) {
+        const mapped = new Map(substitutions);
+        summary.params.forEach((parameterKey, index) => mapped.set(parameterKey, node.arguments[index]));
+        const nextCalls = new Set(callSeen);
+        nextCalls.add(key);
+        return sourceOriginFiles(summary.returnExpression, initializers, bindings, sourceFiles,
+          depth + 1, seen, functionSummaries, nextCalls, mapped);
+      }
     }
   }
   return [];
@@ -616,7 +632,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
 
   const resolveInjected = spec => resolveFile(path.join(root, 'extension', 'manifest.json'), spec, fileSet);
   const bindingByFile = new Map(), constantsByFile = new Map(), sourceFileBindingsByFile = new Map(),
-    sourceConstructionBindingsByFile = new Map(), functionArraySummaries = [];
+    sourceConstructionBindingsByFile = new Map(), sourceFunctionSummariesByFile = new Map(),
+    functionArraySummaries = [];
   for (const [file, ast] of asts) {
     bindingByFile.set(file, bindingMap(ast));
     const sourceInitializers = new Map();
@@ -774,6 +791,37 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (target) sourceFileBindings.set(key, target);
     });
     sourceFileBindingsByFile.set(file, sourceFileBindings);
+    const sourceFunctionSummaries = new Map();
+    const functionNodes = [];
+    visit(ast, (node, parent) => {
+      if (node.type === 'FunctionDeclaration' && node.id && parent?.type === 'Program') {
+        functionNodes.push(node);
+      }
+    });
+    for (const fn of functionNodes) {
+      const functionKey = bindings.get(fn.id);
+      const returns = directFunctionReturns(fn);
+      if (!functionKey || returns.length !== 1 || !returns[0].argument ||
+          fn.params.some(parameter => parameter.type !== 'Identifier')) continue;
+      const parameterKeys = fn.params.map(parameter => bindings.get(parameter));
+      if (parameterKeys.some(key => !key)) continue;
+      let safe = true;
+      visit(ast, (node, parent) => {
+        if (node.type === 'Identifier' && bindings.get(node) === functionKey &&
+            node !== fn.id && !(parent?.type === 'CallExpression' && parent.callee === node)) safe = false;
+        if (node.type === 'Identifier' && parameterKeys.includes(bindings.get(node))) {
+          if ((parent?.type === 'AssignmentExpression' && parent.left === node) ||
+              (parent?.type === 'UpdateExpression' && parent.argument === node)) safe = false;
+        }
+        if (node !== fn && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type) &&
+            fn.start < node.start && node.end < fn.end) safe = false;
+      });
+      if (safe) sourceFunctionSummaries.set(functionKey, {
+        params: parameterKeys,
+        returnExpression: returns[0].argument
+      });
+    }
+    sourceFunctionSummariesByFile.set(file, sourceFunctionSummaries);
     constantsByFile.set(file, constants);
   }
 
@@ -7386,7 +7434,10 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
               sourceArg,
               sourceConstructionBindingsByFile.get(file),
               bindings,
-              sourceFileBindingsByFile.get(file)
+              sourceFileBindingsByFile.get(file),
+              0,
+              new Set(),
+              sourceFunctionSummariesByFile.get(file)
             ).map(sourcePath => path.relative(path.dirname(file), sourcePath))
             : [];
           if (sourceFile) {
