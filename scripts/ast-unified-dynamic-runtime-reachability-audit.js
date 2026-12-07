@@ -438,7 +438,11 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
       const summaries = [...new Set([...calleeKeys]
         .map(calleeKey => functionSummaries.get(calleeKey))
         .filter(Boolean))];
-      const summary = summaries.length === 1 ? summaries[0] : null;
+      let summary = summaries.length === 1 ? summaries[0] : null;
+      if (!summary && key && key.startsWith(callee.name + '@')) {
+        const named = functionSummaries.byName?.get(callee.name);
+        if (named && named.functionKey === key) summary = named.summary;
+      }
       if (summary && key && !callSeen.has(key) && summary.params.length === node.arguments.length) {
         const mapped = new Map(substitutions);
         summary.params.forEach((parameterKeys, index) => {
@@ -877,6 +881,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     });
     sourceFileBindingsByFile.set(file, sourceFileBindings);
     const sourceFunctionSummaries = new Map();
+    const sourceFunctionSummariesByName = new Map();
+    const ambiguousSourceFunctionSummaryNames = new Set();
     const functionNodes = [], declarationKinds = new Map();
     visit(ast, (node, parent) => {
       if (node.type === 'VariableDeclaration') {
@@ -952,8 +958,17 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
         const referenceKey = bindings.get(bindingIdentifier);
         if (referenceKey) sourceFunctionSummaries.set(referenceKey, summary);
+        if (fn.type === 'FunctionDeclaration' && ast.body.some(statement => statement === fn)) {
+          if (sourceFunctionSummariesByName.has(fn.id.name)) {
+            sourceFunctionSummariesByName.delete(fn.id.name);
+            ambiguousSourceFunctionSummaryNames.add(fn.id.name);
+          } else if (!ambiguousSourceFunctionSummaryNames.has(fn.id.name)) {
+            sourceFunctionSummariesByName.set(fn.id.name, { summary, functionKey });
+          }
+        }
       }
     }
+    sourceFunctionSummaries.byName = sourceFunctionSummariesByName;
     sourceFunctionSummariesByFile.set(file, sourceFunctionSummaries);
     constantsByFile.set(file, constants);
   }
