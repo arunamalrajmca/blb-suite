@@ -383,7 +383,7 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
     // separately prove the parameter name is unshadowed throughout the
     // function's single return expression.
     const namedArgument = substitutions.get('$source-parameter:' + node.name);
-    if (mappedArguments.length === 0 && namedArgument) {
+    if (namedArgument) {
       return sourceOriginFiles(namedArgument, initializers, bindings, sourceFiles,
         depth + 1, seen, functionSummaries, callSeen, substitutions);
     }
