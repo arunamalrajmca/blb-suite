@@ -316,3 +316,19 @@ Reviewed after PR #1101 on main `a10f76c86d41e05d0b4a21a4ccbaacd3505265f6`.
 - [ ] Run focused analyzer tests, fingerprint-selected AST audits, and required current-head CI. Skipped or manual-only stages must remain separately identified.
 
 **Disposition:** This increment adds a conservative alias-provenance observation only. It does not infer that aliases are called, does not resolve reassignment, and does not suppress reflection or dynamic-key uncertainty. No extension production source, manifest, version metadata, or release artifact is changed.
+
+
+## Global-object alias provenance — PR #1132
+
+- [x] Extend scope-analysis selection so files containing local aliases of `globalThis`, `window`, or `self` receive lexical binding analysis.
+- [x] Trace immutable, statically initialized global-object aliases through simple local alias chains.
+- [x] Recognize `eval` and `Function` property access through those aliases, including direct invocation, copied property aliases, and object destructuring.
+- [x] Preserve `unresolved-alias-identity` when the global-object alias is reassigned; do not classify its later property access as a proven host code-generation API.
+- [x] Keep shadowed global-object parameters outside the host-global classification.
+- [x] Add positive and negative regressions for stable alias chains, destructuring, reassignment, and shadowed roots.
+- [x] Current-head metaprogramming audit tests passed: **77/77**; selected repository AST audit passed. The metaprogramming census reported **1,281 uncertainty observations**; these remain observational findings, not reachability or dead-code conclusions.
+- [ ] Trace global-object aliases through exact local helper returns and parameter forwarding only where complete binding/callsite provenance is established. Preserve uncertainty for ambiguous callers, escapes, and mutable return sources.
+- [ ] Continue reflective/computed-property and indirect-constructor alias review; do not promote dynamic keys or reflective accesses to exact API identity without proof.
+- [ ] Reconcile executable-source inventory with metaprogramming observations by file and location, including parse failures and source types outside the scanner's current inventory.
+
+**Disposition:** stable local alias chains are now recognized without treating reassigned or shadowed aliases as host-global identity. Helper-return forwarding, reflective/dynamic property access, escaped aliases, and external callers remain explicit unresolved boundaries. No extension production behavior, manifest, version metadata, or release artifact changed.
