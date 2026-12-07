@@ -7600,7 +7600,23 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             expression: sourceText.slice(node.start, node.end).slice(0, 240),
             executionBoundary: boundary, sourceArgumentForm, sourceConstructionForm: sourceConstruction,
             scopePath: sourceScope, sourceOriginPaths, affectedRoots: [],
-            sourceFunctionSummaryNames: [...(sourceFunctionSummariesByFile.get(file)?.keys() || [])]
+            sourceFunctionSummaryNames: [...(sourceFunctionSummariesByFile.get(file)?.keys() || [])],
+            sourceFunctionSummaryCallBindings: (() => {
+              const summaries = sourceFunctionSummariesByFile.get(file);
+              const calls = [];
+              visit(ast, candidate => {
+                if (candidate.type !== 'CallExpression' || candidate.callee?.type !== 'Identifier' ||
+                    !summaries?.byName?.has(candidate.callee.name)) return;
+                calls.push({
+                  name: candidate.callee.name,
+                  key: bindings.get(candidate.callee) || null,
+                  keys: [...(bindings.allKeysByIdentifier?.get(candidate.callee) || [])],
+                  summaryKeys: [...summaries.keys()].filter(summaryKey =>
+                    summaryKey.startsWith(candidate.callee.name + '@'))
+                });
+              });
+              return calls;
+            })()
           });
         }
       }
