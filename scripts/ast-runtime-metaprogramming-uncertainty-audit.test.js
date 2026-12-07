@@ -1259,7 +1259,7 @@ test('traces stable global-object aliases and alias chains to code-generation AP
     'const { eval: evaluate, Function: Builder } = hostCopy;',
     'evaluate(source);',
     'new Builder("return 2");'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const direct = result.observations.filter(item => item.kind === 'dynamic-code-generation');
   assert.equal(direct.length, 2, JSON.stringify(result.observations));
@@ -1278,7 +1278,7 @@ test('does not promote reassigned or shadowed global-object aliases to host code
     '  const shadow = globalThis;',
     '  shadow.eval(source);',
     '}'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0);
   const uncertain = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-identity');
