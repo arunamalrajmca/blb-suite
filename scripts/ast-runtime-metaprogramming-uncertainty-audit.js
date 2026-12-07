@@ -138,8 +138,7 @@ function bindingDeclarationIdentifier(ast, identifier) {
   return variable?.identifiers?.[0] || variable?.defs?.find(definition => definition.name)?.name || null;
 }
 function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set()) {
-  if (expression?.type === 'CallExpression' &&
-      expression.callee?.type === 'Identifier' && expression.arguments.length === 0) {
+  if (expression?.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
     const variable = bindingVariable(ast, expression.callee);
     if (!variable) return null;
     const definitions = (variable.defs || []).filter(definition =>
@@ -147,12 +146,14 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set()) 
       definition.type === 'Variable' && definition.node?.type === 'VariableDeclarator' &&
         ['FunctionExpression', 'ArrowFunctionExpression'].includes(definition.node.init?.type)
     );
-    if (definitions.length !== 1) return null;
+    if (definitions.length !== 1) return definitions.length
+      ? { root: null, stable: false, writes: [], ambiguous: true } : null;
     const definition = definitions[0];
     const fn = definition.type === 'FunctionName' ? definition.node : definition.node.init;
-    if (fn.params.length !== 0) return null;
+    const uncertain = { root: null, stable: false, writes: [], ambiguous: true };
+    if (fn.params.length !== 0 || expression.arguments.length !== 0) return uncertain;
     const marker = 'helper:' + (variable.identifiers?.[0]?.start ?? expression.callee.start);
-    if (seen.has(marker)) return null;
+    if (seen.has(marker)) return uncertain;
     const references = variable.references || [];
     const reads = references.filter(reference => reference.isRead());
     const writes = references.filter(reference => reference.isWrite() &&
@@ -166,24 +167,29 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set()) 
         parent.callee?.start !== reference.identifier.start ||
         parent.callee?.end !== reference.identifier.end ||
         parent.arguments.length !== 0;
-    })) return null;
-    let returned = null;
+    })) return uncertain;
+    let returned = null, straightLine = true;
     if (fn.body.type === 'BlockStatement') {
       const statements = fn.body.body.filter(statement =>
         !(statement.type === 'ExpressionStatement' && statement.directive)
       );
-      if (!statements.length || statements.at(-1).type !== 'ReturnStatement') return null;
+      if (!statements.length || statements.at(-1).type !== 'ReturnStatement') {
+        let hasReturn = false;
+        visitFunctionBody(fn.body, child => { if (child.type === 'ReturnStatement' && child.argument) hasReturn = true; });
+        return hasReturn ? uncertain : null;
+      }
       if (statements.slice(0, -1).some(statement => statement.type !== 'VariableDeclaration' ||
           statement.kind !== 'const' ||
           statement.declarations.some(declarator => declarator.init?.type !== 'Identifier' &&
-            declarator.init?.type !== 'CallExpression'))) return null;
+            declarator.init?.type !== 'CallExpression'))) straightLine = false;
       returned = statements.at(-1).argument;
     } else {
       returned = fn.body;
     }
     if (!returned) return null;
+    if (!straightLine || !['Identifier', 'CallExpression'].includes(returned.type)) return uncertain;
     seen.add(marker);
-    return globalObjectAliasOrigin(ast, returned, unresolved, seen);
+    return globalObjectAliasOrigin(ast, returned, unresolved, seen) || uncertain;
   }
   if (expression?.type !== 'Identifier') return null;
   const position = expression.start + ':' + expression.end;
