@@ -970,7 +970,7 @@ function needsScopeAnalysis(ast) {
       needed = true;
     }
     if (node.type === 'VariableDeclarator' &&
-        ((node.init?.type === 'Identifier' && ['eval', 'Function', 'Reflect', 'Object'].includes(node.init.name)) ||
+        ((node.init?.type === 'Identifier' && ['eval', 'Function', 'Reflect', 'Object', 'globalThis', 'window', 'self'].includes(node.init.name)) ||
          (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
           ['globalThis', 'window', 'self'].includes(node.init.object.name) &&
           ['eval', 'Function'].includes(staticMemberProperty(node.init))) ||
@@ -982,7 +982,7 @@ function needsScopeAnalysis(ast) {
       needed = true;
     }
     if (node.type === 'AssignmentExpression' && node.right?.type === 'Identifier' &&
-        ['eval', 'Function', 'Reflect', 'Object'].includes(node.right.name)) {
+        ['eval', 'Function', 'Reflect', 'Object', 'globalThis', 'window', 'self'].includes(node.right.name)) {
       needed = true;
     }
     if (node.type === 'AssignmentExpression' && node.right?.type === 'MemberExpression' &&
