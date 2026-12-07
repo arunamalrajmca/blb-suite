@@ -462,6 +462,13 @@ function sourceConstructionFormForSite(node, initializers, bindings) {
 function bindingMap(ast) {
   const manager = eslintScope.analyze(ast, { ecmaVersion: 2022, sourceType: ast.sourceType || 'script', optimistic: false, ignoreEval: false });
   const ids = new Map();
+  const allKeysByIdentifier = new Map();
+  const addIdentifierKey = (identifier, key) => {
+    if (!identifier || !key) return;
+    if (!allKeysByIdentifier.has(identifier)) allKeysByIdentifier.set(identifier, new Set());
+    allKeysByIdentifier.get(identifier).add(key);
+    if (!ids.has(identifier)) ids.set(identifier, key);
+  };
   const variableKeys = new Map();
   for (const scope of manager.scopes) {
     for (const variable of scope.variables || []) {
@@ -469,10 +476,11 @@ function bindingMap(ast) {
       const key = variable.name + '@' + (def && def.loc ? def.loc.start.line : 0) + ':' + (def && def.loc ? def.loc.start.column : 0);
       variableKeys.set(variable, key);
       // A FunctionDeclaration name can be exposed by both its outer
-      // declaration binding and its inner function-name scope. Preserve the
-      // first (outer) binding for the shared AST identifier.
-      for (const id of variable.identifiers || []) if (!ids.has(id)) ids.set(id, key);
-      for (const item of variable.defs || []) if (item.name && !ids.has(item.name)) ids.set(item.name, key);
+      // declaration binding and its inner function-name scope. Retain every
+      // resolved identity for the shared declaration node; call references
+      // use the identity of their own resolved Variable.
+      for (const id of variable.identifiers || []) addIdentifierKey(id, key);
+      for (const item of variable.defs || []) if (item.name) addIdentifierKey(item.name, key);
     }
   }
   // References must reuse the exact canonical key assigned to their resolved
@@ -485,6 +493,7 @@ function bindingMap(ast) {
       if (key) ids.set(ref.identifier, key);
     }
   }
+  ids.allKeysByIdentifier = allKeysByIdentifier;
   return ids;
 }
 function directFunctionReturns(functionNode) {
@@ -879,6 +888,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         // the resolved reference key, which need not be the declaration key
         // selected above. Index the same proven summary under both identities;
         // no additional function or callsite is admitted by this alias.
+        const declarationKeys = bindings.allKeysByIdentifier?.get(bindingIdentifier) || [];
+        for (const declarationKey of declarationKeys) {
+          sourceFunctionSummaries.set(declarationKey, summary);
+        }
         const referenceKey = bindings.get(bindingIdentifier);
         if (referenceKey) sourceFunctionSummaries.set(referenceKey, summary);
       }
