@@ -142,14 +142,14 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set()) 
     const variable = bindingVariable(ast, expression.callee);
     if (!variable) return null;
     const definitions = (variable.defs || []).filter(definition =>
-      definition.type === 'FunctionName' && definition.node?.type === 'FunctionDeclaration' ||
-      definition.type === 'Variable' && definition.node?.type === 'VariableDeclarator' &&
+      definition.node?.type === 'FunctionDeclaration' ||
+      definition.node?.type === 'VariableDeclarator' &&
         ['FunctionExpression', 'ArrowFunctionExpression'].includes(definition.node.init?.type)
     );
     if (definitions.length !== 1) return definitions.length
       ? { root: null, stable: false, writes: [], ambiguous: true } : null;
     const definition = definitions[0];
-    const fn = definition.type === 'FunctionName' ? definition.node : definition.node.init;
+    const fn = definition.node.type === 'FunctionDeclaration' ? definition.node : definition.node.init;
     const uncertain = { root: null, stable: false, writes: [], ambiguous: true };
     if (fn.params.length !== 0 || expression.arguments.length !== 0) return uncertain;
     const marker = 'helper:' + (variable.identifiers?.[0]?.start ?? expression.callee.start);
