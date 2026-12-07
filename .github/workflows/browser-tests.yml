@@ -156,7 +156,14 @@ jobs:
                   echo "regression tests"
                   node --test "$test_file"
                   echo "repository audit"
-                  node "$audit_file"
+                  if [[ "$name" == "unified" ]]; then
+                    # Node's default ~4 GiB old-space ceiling is below the
+                    # unified audit's measured peak. The hosted Linux runner
+                    # has enough headroom for a bounded 5.5 GiB heap.
+                    node --max-old-space-size=5632 "$audit_file"
+                  else
+                    node "$audit_file"
+                  fi
                   node scripts/ci-section-checkpoint.mjs write "$marker_dir" "ast-$name" "$BLB_CI_CHECKPOINT_SOURCE_SHA" "$fingerprint" "$BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT"
                   echo "completed and checkpointed"
                 } 2>&1 | tee "$log_dir/$name.log" | sed -u "s/^/[$name] /"
