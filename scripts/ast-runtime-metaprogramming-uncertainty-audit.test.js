@@ -1248,3 +1248,40 @@ test('distinguishes null-prototype dictionaries from caller-supplied prototype m
   assert.ok(uncertain.observations.some(item => item.kind === 'prototype-or-descriptor-api'),
     JSON.stringify(uncertain.observations));
 });
+
+
+test('traces stable global-object aliases and alias chains to code-generation APIs', () => {
+  const result = run([
+    'const host = globalThis;',
+    'const hostCopy = host;',
+    'hostCopy.Function("return 1");',
+    'host.eval(source);',
+    'const { eval: evaluate, Function: Builder } = hostCopy;',
+    'evaluate(source);',
+    'new Builder("return 2");'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const direct = result.observations.filter(item => item.kind === 'dynamic-code-generation');
+  assert.equal(direct.length, 2, JSON.stringify(result.observations));
+  const aliases = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias');
+  assert.equal(aliases.length, 2, JSON.stringify(result.observations));
+  const invocations = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-invocation');
+  assert.equal(invocations.length, 2, JSON.stringify(result.observations));
+});
+
+test('does not promote reassigned or shadowed global-object aliases to host code-generation APIs', () => {
+  const result = run([
+    'let host = globalThis;',
+    'host = replacement;',
+    'host.Function("return 1");',
+    'function local(globalThis) {',
+    '  const shadow = globalThis;',
+    '  shadow.eval(source);',
+    '}'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0);
+  const uncertain = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-identity');
+  assert.equal(uncertain.length, 1, JSON.stringify(result.observations));
+  assert.equal(uncertain[0].certainty, 'unresolved-alias-identity');
+});
