@@ -11616,3 +11616,35 @@ test('traces immutable VM source origins through whitespace trimming', () => {
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+
+
+test('keeps helper-returned VM source unresolved without a bounded interprocedural summary', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source.js': 'globalThis.helperSource = true;',
+    'extension/other-source.js': 'globalThis.otherSource = true;',
+    'scripts/main.js': [
+      "const vm = require('node:vm');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "function extractFunction(sourceText) { return sourceText.slice(0); }",
+      "function rewriteFunction(sourceText) { sourceText = 'globalThis.rewritten = true;'; return sourceText; }",
+      "const original = fs.readFileSync(path.resolve(__dirname, '../extension/source.js'), 'utf8');",
+      "const other = fs.readFileSync(path.resolve(__dirname, '../extension/other-source.js'), 'utf8');",
+      "const extracted = extractFunction(original);",
+      "const rewritten = rewriteFunction(other);",
+      "vm.runInNewContext(extracted, {});",
+      "vm.runInNewContext(rewritten, {});"
+    ].join('\\n')
+  });
+  const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
+  assert.equal(boundaries.length, 2, JSON.stringify(boundaries));
+  assert.ok(boundaries.every(item => item.sourceConstructionForm === 'call-generated-source'),
+    JSON.stringify(boundaries));
+  assert.ok(boundaries.every(item => item.sourceScope === null && item.sourceOriginScopes.length === 0),
+    JSON.stringify(boundaries));
+  assert.equal(result.uncertainty.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 2);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
