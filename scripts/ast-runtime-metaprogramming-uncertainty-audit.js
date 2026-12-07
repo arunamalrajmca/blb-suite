@@ -137,13 +137,52 @@ function bindingDeclarationIdentifier(ast, identifier) {
   const variable = bindingVariable(ast, identifier);
   return variable?.identifiers?.[0] || variable?.defs?.find(definition => definition.name)?.name || null;
 }
-function globalObjectAliasOrigin(ast, identifier, unresolved, seen = new Set()) {
-  if (identifier?.type !== 'Identifier') return null;
-  const position = identifier.start + ':' + identifier.end;
-  if (['globalThis', 'window', 'self'].includes(identifier.name) && unresolved.has(position)) {
-    return { root: identifier.name, stable: true, writes: [] };
+function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set()) {
+  if (expression?.type === 'CallExpression' &&
+      expression.callee?.type === 'Identifier' && expression.arguments.length === 0) {
+    const variable = bindingVariable(ast, expression.callee);
+    if (!variable) return null;
+    const definitions = (variable.defs || []).filter(definition =>
+      definition.type === 'FunctionName' && definition.node?.type === 'FunctionDeclaration' ||
+      definition.type === 'Variable' && definition.node?.type === 'VariableDeclarator' &&
+        ['FunctionExpression', 'ArrowFunctionExpression'].includes(definition.node.init?.type)
+    );
+    if (definitions.length !== 1) return null;
+    const definition = definitions[0];
+    const fn = definition.type === 'FunctionName' ? definition.node : definition.node.init;
+    if (fn.params.length !== 0) return null;
+    const marker = 'helper:' + (variable.identifiers?.[0]?.start ?? expression.callee.start);
+    if (seen.has(marker)) return null;
+    const references = variable.references || [];
+    const reads = references.filter(reference => reference.isRead());
+    const writes = references.filter(reference => reference.isWrite() &&
+      reference.identifier.start !== definition.node.id?.start);
+    if (writes.length || reads.length !== 1 ||
+        reads[0].identifier.start !== expression.callee.start) return null;
+    let returned = null;
+    if (fn.body.type === 'BlockStatement') {
+      const statements = fn.body.body.filter(statement =>
+        !(statement.type === 'ExpressionStatement' && statement.directive)
+      );
+      if (!statements.length || statements.at(-1).type !== 'ReturnStatement') return null;
+      if (statements.slice(0, -1).some(statement => statement.type !== 'VariableDeclaration' ||
+          statement.kind !== 'const' ||
+          statement.declarations.some(declarator => declarator.init?.type !== 'Identifier' &&
+            declarator.init?.type !== 'CallExpression'))) return null;
+      returned = statements.at(-1).argument;
+    } else {
+      returned = fn.body;
+    }
+    if (!returned) return null;
+    seen.add(marker);
+    return globalObjectAliasOrigin(ast, returned, unresolved, seen);
   }
-  const variable = bindingVariable(ast, identifier);
+  if (expression?.type !== 'Identifier') return null;
+  const position = expression.start + ':' + expression.end;
+  if (['globalThis', 'window', 'self'].includes(expression.name) && unresolved.has(position)) {
+    return { root: expression.name, stable: true, writes: [] };
+  }
+  const variable = bindingVariable(ast, expression);
   if (!variable) return null;
   const declaration = variable.defs?.filter(definition =>
     definition.type === 'Variable' && definition.node?.type === 'VariableDeclarator' &&
@@ -151,7 +190,7 @@ function globalObjectAliasOrigin(ast, identifier, unresolved, seen = new Set()) 
   );
   if (declaration?.length !== 1) return null;
   const declarator = declaration[0].node;
-  if (declarator.init?.type !== 'Identifier') return null;
+  if (declarator.init?.type !== 'Identifier' && declarator.init?.type !== 'CallExpression') return null;
   const marker = variable.identifiers?.[0]?.start + ':' + variable.identifiers?.[0]?.end;
   if (seen.has(marker)) return null;
   seen.add(marker);
