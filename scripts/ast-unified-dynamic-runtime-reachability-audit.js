@@ -8886,6 +8886,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
       sourceScope: site.scopePath || null,
       sourceOriginScopes: site.sourceOriginPaths || [],
       sourceFunctionSummaryNames: site.sourceFunctionSummaryNames || [],
+      sourceFunctionSummaryCallBindings: site.sourceFunctionSummaryCallBindings || [],
       expression: site.expression, affectedRoots: site.affectedRoots
     })),
     generatedSourceBoundaries,
