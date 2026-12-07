@@ -838,7 +838,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     });
     for (const { fn, bindingIdentifier } of functionNodes) {
-      const functionKey = bindings.get(bindingIdentifier);
+      // FunctionDeclaration references resolve against the outer lexical
+      // binding. eslint-scope also exposes the declaration identifier in an
+      // inner function-name scope, so derive the declaration key from its
+      // source identity rather than whichever scope first indexed that node.
+      // Immutable const function expressions/arrows retain their variable key.
+      const functionKey = fn.type === 'FunctionDeclaration' && fn.id?.loc
+        ? fn.id.name + '@' + fn.id.loc.start.line + ':' + fn.id.loc.start.column
+        : bindings.get(bindingIdentifier);
       const returns = directFunctionReturns(fn);
       if (!functionKey || returns.length !== 1 || !returns[0].argument ||
           fn.params.some(parameter => parameter.type !== 'Identifier')) continue;
