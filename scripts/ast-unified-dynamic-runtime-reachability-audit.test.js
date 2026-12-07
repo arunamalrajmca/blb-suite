@@ -11734,7 +11734,7 @@ test('traces possible immutable VM source origins through conditional and short-
       "const shortCircuit = preferSource(sourceA, sourceB);",
       "vm.runInNewContext(conditional, {});",
       "vm.runInNewContext(shortCircuit, {});"
-    ].join('\\n')
+    ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
