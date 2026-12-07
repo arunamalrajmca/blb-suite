@@ -2282,7 +2282,7 @@ test('reuses a caller-supplied AST without changing runtime-flow findings or edg
       "const entry = registry.get('ready');",
       'entry.callback();',
       'function outer() { const state = registry; return () => state.get("ready"); }'
-    ].join('\\n');
+    ].join('\n');
     fs.writeFileSync(file, source);
     const ast = acorn.parse(source, {
       ecmaVersion: 'latest', sourceType: 'script',
