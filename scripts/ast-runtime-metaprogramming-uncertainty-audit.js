@@ -1583,7 +1583,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
     }
     const resolveLocalGlobalObjectHelper = identifier => {
       const binding = functionBindingVariable(identifier);
-      const definitions = binding ? localFunctionDefinitionsByBinding.get(binding) || [] : [];
+      if (!binding) {
+        const visible = lexicalFunctionDefinitionsFor(identifier);
+        return visible.length || (localFunctionDefinitionsByName.get(identifier?.name) || []).length
+          ? { ambiguous: true } : null;
+      }
+      const definitions = localFunctionDefinitionsByBinding.get(binding) || [];
       if (!definitions.length) return null;
       if (definitions.length !== 1) return { ambiguous: true };
       return {
