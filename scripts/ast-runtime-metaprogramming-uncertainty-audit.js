@@ -1740,6 +1740,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             continue;
           }
           const topLevelProperty = propertyPath.length === 1;
+          if (sourceGlobalObjectOrigin && !sourceGlobalObjectOrigin.stable &&
+              topLevelProperty && ['eval', 'Function'].includes(key)) {
+            add(file, aliasIdentifier, 'dynamic-code-generation-alias-identity',
+              'binding ' + aliasIdentifier.name + ' is destructured from a reassigned global-object alias; code-generation API identity is unresolved',
+              'unresolved-alias-identity');
+          }
           if (isGlobalObject && topLevelProperty && ['eval', 'Function'].includes(key)) {
             add(file, aliasIdentifier, 'dynamic-code-generation-alias',
               'destructured global code-generation property ' + key + ' is retained under a local binding',
