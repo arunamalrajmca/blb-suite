@@ -11635,7 +11635,7 @@ test('keeps helper-returned VM source unresolved without a bounded interprocedur
       "const rewritten = rewriteFunction(other);",
       "vm.runInNewContext(extracted, {});",
       "vm.runInNewContext(rewritten, {});"
-    ].join('\\n')
+    ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
