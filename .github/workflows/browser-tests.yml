@@ -141,6 +141,14 @@ jobs:
                 echo "[$name] Reusing completed audit; all fingerprinted inputs are unchanged."
                 return
               fi
+              # The unified dynamic-runtime audit has a substantially larger
+              # working set than the other AST audits. Drain the other workers
+              # before starting it, and wait for it to finish before launching
+              # another audit, so parallel AST jobs cannot push Node past the
+              # runner's memory limit.
+              if [[ "$name" == "unified" ]]; then
+                while (( active > 0 )); do reap_one; done
+              fi
               echo "[$name] Running audit (checkpoint reason: $(sed -n 's/^reason=//p' <<< "$decision"))."
               (
                 set -euo pipefail
@@ -154,7 +162,11 @@ jobs:
                 } 2>&1 | tee "$log_dir/$name.log" | sed -u "s/^/[$name] /"
               ) &
               active=$((active + 1))
-              if (( active >= 4 )); then reap_one; fi
+              if [[ "$name" == "unified" ]]; then
+                reap_one
+              elif (( active >= 4 )); then
+                reap_one
+              fi
             }
 
             [[ "$RUN_SYMBOL" != "true" ]] || start_audit symbol scripts/ast-symbol-reference-audit.test.js scripts/ast-symbol-reference-audit.js
