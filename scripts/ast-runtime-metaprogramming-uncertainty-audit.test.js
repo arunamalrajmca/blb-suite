@@ -1299,7 +1299,7 @@ test('traces exact local helper returns of global objects into code-generation a
     'const getWindow = () => window;',
     'const { eval: compile } = getWindow();',
     'compile(source);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 2,
     JSON.stringify(result.observations));
