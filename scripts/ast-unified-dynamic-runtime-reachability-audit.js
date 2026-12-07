@@ -7485,7 +7485,8 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
             certainty: 'unresolved-dynamic-execution',
             expression: sourceText.slice(node.start, node.end).slice(0, 240),
             executionBoundary: boundary, sourceArgumentForm, sourceConstructionForm: sourceConstruction,
-            scopePath: sourceScope, sourceOriginPaths, affectedRoots: []
+            scopePath: sourceScope, sourceOriginPaths, affectedRoots: [],
+            sourceFunctionSummaryNames: [...(sourceFunctionSummariesByFile.get(file)?.keys() || [])]
           });
         }
       }
