@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const acorn = require('acorn');
 const { analyzeFile, CATEGORIES } = require('./ast-runtime-flow-reachability-audit');
 
 function audit(source) {
@@ -2268,4 +2269,29 @@ test('does not promote reassigned scheduler, process, or setImmediate aliases to
     ['callback-registration', 'function-reference-registration'].includes(item.kind)).length, 0);
   assert.equal(result.findings.filter(item =>
     item.category === 'asynchronous-scheduling' && item.kind === 'scheduler-call').length, 0);
+});
+
+test('reuses a caller-supplied AST without changing runtime-flow findings or edges', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-flow-cached-ast-'));
+  try {
+    const file = path.join(root, 'fixture.js');
+    const source = [
+      'const registry = new Map();',
+      'const callback = () => service.run();',
+      "registry.set('ready', { callback });",
+      "const entry = registry.get('ready');",
+      'entry.callback();',
+      'function outer() { const state = registry; return () => state.get("ready"); }'
+    ].join('\n');
+    fs.writeFileSync(file, source);
+    const ast = acorn.parse(source, {
+      ecmaVersion: 'latest', sourceType: 'script',
+      locations: true, ranges: true, allowHashBang: true
+    });
+    const independentlyParsed = analyzeFile(root, file);
+    const reusedAst = analyzeFile(root, file, ast);
+    assert.deepEqual(reusedAst, independentlyParsed);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
