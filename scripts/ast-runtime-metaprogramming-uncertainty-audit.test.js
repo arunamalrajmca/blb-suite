@@ -1315,7 +1315,7 @@ test('retains uncertainty for parameterized local helpers returning possible glo
     'function getMaybe(value) { return value; }',
     'const host = getMaybe(globalThis);',
     'host.Function("return 1");'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0,
     JSON.stringify(result.observations));
