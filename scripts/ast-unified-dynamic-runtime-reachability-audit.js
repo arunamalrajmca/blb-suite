@@ -347,7 +347,7 @@ function sourceConstructionForm(node, initializers, bindings, depth = 0, seen = 
     const method = callee.type === 'MemberExpression'
       ? (callee.computed ? callee.property.value : callee.property.name) : callee.name;
     if (method === 'readFileSync') return 'file-read-source';
-    if (['slice', 'substring', 'substr', 'match', 'replace'].includes(method)) return 'extracted-source';
+    if (['slice', 'substring', 'substr', 'match', 'replace', 'trim', 'trimStart', 'trimEnd'].includes(method)) return 'extracted-source';
     if (method === 'join') return 'joined-fragments-source';
     return 'call-generated-source';
   }
@@ -386,7 +386,7 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
     const method = callee.type === 'MemberExpression'
       ? (callee.computed ? callee.property.value : callee.property.name) : callee.name;
     if (callee.type === 'MemberExpression' &&
-        ['slice', 'substring', 'substr', 'match', 'replace', 'join'].includes(method)) {
+        ['slice', 'substring', 'substr', 'match', 'replace', 'join', 'trim', 'trimStart', 'trimEnd'].includes(method)) {
       const inputs = [sourceOriginFiles(callee.object, initializers, bindings, sourceFiles, depth + 1, seen)];
       // replace() can introduce source through its replacement value, and
       // join() can introduce source through its separator. Trace those inputs
