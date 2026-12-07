@@ -415,7 +415,9 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
       const summary = key && functionSummaries.get(key);
       if (summary && !callSeen.has(key) && summary.params.length === node.arguments.length) {
         const mapped = new Map(substitutions);
-        summary.params.forEach((parameterKey, index) => mapped.set(parameterKey, node.arguments[index]));
+        summary.params.forEach((parameterKeys, index) => {
+          for (const parameterKey of parameterKeys) mapped.set(parameterKey, node.arguments[index]);
+        });
         const nextCalls = new Set(callSeen);
         nextCalls.add(key);
         return sourceOriginFiles(summary.returnExpression, initializers, bindings, sourceFiles,
@@ -864,13 +866,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const returns = directFunctionReturns(fn);
       if (!functionKey || returns.length !== 1 || !returns[0].argument ||
           fn.params.some(parameter => parameter.type !== 'Identifier')) continue;
-      const parameterKeys = fn.params.map(parameter => bindings.get(parameter));
-      if (parameterKeys.some(key => !key)) continue;
+      const parameterKeys = fn.params.map(parameter => {
+        const keys = [...(bindings.allKeysByIdentifier?.get(parameter) || [])];
+        const primary = bindings.get(parameter);
+        if (primary && !keys.includes(primary)) keys.unshift(primary);
+        return keys;
+      });
+      if (parameterKeys.some(keys => keys.length === 0)) continue;
+      const parameterBindingKeys = new Set(parameterKeys.flat());
       let safe = true;
       visit(ast, (node, parent) => {
         if (node.type === 'Identifier' && bindings.get(node) === functionKey &&
             node !== bindingIdentifier && !(parent?.type === 'CallExpression' && parent.callee === node)) safe = false;
-        if (node.type === 'Identifier' && parameterKeys.includes(bindings.get(node))) {
+        if (node.type === 'Identifier' && parameterBindingKeys.has(bindings.get(node))) {
           if ((parent?.type === 'AssignmentExpression' && parent.left === node) ||
               (parent?.type === 'UpdateExpression' && parent.argument === node)) safe = false;
         }
