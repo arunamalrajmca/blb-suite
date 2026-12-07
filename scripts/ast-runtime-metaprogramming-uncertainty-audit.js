@@ -141,23 +141,29 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set()) 
   if (expression?.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
     const variable = bindingVariable(ast, expression.callee);
     if (!variable) return null;
-    const definitions = (variable.defs || []).filter(definition =>
-      definition.node?.type === 'FunctionDeclaration' ||
-      definition.node?.type === 'VariableDeclarator' &&
-        ['FunctionExpression', 'ArrowFunctionExpression'].includes(definition.node.init?.type)
-    );
-    if (definitions.length !== 1) return definitions.length
+    const declarationIdentifier = bindingDeclarationIdentifier(ast, expression.callee);
+    if (!declarationIdentifier) return null;
+    const functionDefinitions = [];
+    visit(ast, node => {
+      if (node.type === 'FunctionDeclaration' && node.id?.start === declarationIdentifier.start) {
+        functionDefinitions.push(node);
+      } else if (node.type === 'VariableDeclarator' &&
+          node.id?.type === 'Identifier' && node.id.start === declarationIdentifier.start &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.init?.type)) {
+        functionDefinitions.push(node.init);
+      }
+    });
+    if (functionDefinitions.length !== 1) return functionDefinitions.length
       ? { root: null, stable: false, writes: [], ambiguous: true } : null;
-    const definition = definitions[0];
-    const fn = definition.node.type === 'FunctionDeclaration' ? definition.node : definition.node.init;
+    const fn = functionDefinitions[0];
     const uncertain = { root: null, stable: false, writes: [], ambiguous: true };
     if (fn.params.length !== 0 || expression.arguments.length !== 0) return uncertain;
-    const marker = 'helper:' + (variable.identifiers?.[0]?.start ?? expression.callee.start);
+    const marker = 'helper:' + declarationIdentifier.start;
     if (seen.has(marker)) return uncertain;
     const references = variable.references || [];
     const reads = references.filter(reference => reference.isRead());
     const writes = references.filter(reference => reference.isWrite() &&
-      reference.identifier.start !== definition.node.id?.start);
+      reference.identifier.start !== declarationIdentifier.start);
     const parents = parentByPositionFor(ast);
     if (writes.length || !reads.length || reads.some(reference => {
       const parent = parents.get(reference.identifier.start + ':' + reference.identifier.end);
