@@ -38,10 +38,15 @@ function visit(node, fn, parent = null) {
   const traversalStarted = parent === null ? process.hrtime.bigint() : null;
   analysisProfile.traversalNodes++;
   fn(node, parent);
-  for (const [key, value] of Object.entries(node)) {
-    if (['loc', 'start', 'end', 'range'].includes(key)) continue;
-    if (Array.isArray(value)) value.forEach(child => visit(child, fn, node));
-    else if (value && typeof value.type === 'string') visit(value, fn, node);
+  for (const key in node) {
+    if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+    if (key === 'loc' || key === 'start' || key === 'end' || key === 'range') continue;
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const child of value) visit(child, fn, node);
+    } else if (value && typeof value.type === 'string') {
+      visit(value, fn, node);
+    }
   }
   if (traversalStarted !== null) {
     analysisProfile.traversalCalls++;
