@@ -466,8 +466,13 @@ function bindingMap(ast) {
     for (const variable of scope.variables || []) {
       const def = variable.identifiers && variable.identifiers[0];
       const key = variable.name + '@' + (def && def.loc ? def.loc.start.line : 0) + ':' + (def && def.loc ? def.loc.start.column : 0);
-      for (const id of variable.identifiers || []) ids.set(id, key);
-      for (const item of variable.defs || []) if (item.name) ids.set(item.name, key);
+      // A FunctionDeclaration name can be exposed by both its outer
+      // declaration binding and its inner function-name scope. Preserve the
+      // first (outer) binding for the shared AST identifier so call-site
+      // references resolve to the same summary key; later inner-scope visits
+      // must not overwrite that identity.
+      for (const id of variable.identifiers || []) if (!ids.has(id)) ids.set(id, key);
+      for (const item of variable.defs || []) if (item.name && !ids.has(item.name)) ids.set(item.name, key);
     }
     for (const ref of scope.references || []) if (ref.resolved) {
       const def = ref.resolved.identifiers && ref.resolved.identifiers[0];
