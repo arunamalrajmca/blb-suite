@@ -11716,3 +11716,43 @@ test('keeps mutable array fragments unresolved when joined into VM source', () =
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 1);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+test('traces possible immutable VM source origins through conditional and short-circuit helper returns', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source-a.js': 'globalThis.sourceA = true;',
+    'extension/source-b.js': 'globalThis.sourceB = true;',
+    'scripts/main.js': [
+      "const vm = require('node:vm');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "function chooseSource(primary, fallback, condition) { return condition ? primary.slice(0) : fallback.trim(); }",
+      "function preferSource(primary, fallback) { return primary || fallback; }",
+      "const sourceA = fs.readFileSync(path.resolve(__dirname, '../extension/source-a.js'), 'utf8');",
+      "const sourceB = fs.readFileSync(path.resolve(__dirname, '../extension/source-b.js'), 'utf8');",
+      "const conditional = chooseSource(sourceA, sourceB, process.env.USE_PRIMARY);",
+      "const shortCircuit = preferSource(sourceA, sourceB);",
+      "vm.runInNewContext(conditional, {});",
+      "vm.runInNewContext(shortCircuit, {});"
+    ].join('\n')
+  });
+  const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
+  assert.equal(boundaries.length, 2, JSON.stringify(boundaries));
+  assert.ok(boundaries.every(item => item.sourceConstructionForm === 'call-generated-source'),
+    JSON.stringify(boundaries));
+  assert.ok(boundaries.every(item => item.sourceScope === null),
+    JSON.stringify(boundaries));
+  assert.deepEqual(boundaries[0].sourceOriginScopes, [
+    '../extension/source-a.js',
+    '../extension/source-b.js'
+  ], JSON.stringify(boundaries));
+  assert.deepEqual(boundaries[1].sourceOriginScopes, [
+    '../extension/source-a.js',
+    '../extension/source-b.js'
+  ], JSON.stringify(boundaries));
+  assert.equal(result.uncertainty.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 2);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+

@@ -406,6 +406,22 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
     return merge(node.expressions.map(expression =>
       sourceOriginFiles(expression, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions)));
   }
+  if (node.type === 'ConditionalExpression') {
+    // Either branch may supply the executed source. Preserve every proven
+    // origin without treating the conditional result as one exact file.
+    return merge([
+      sourceOriginFiles(node.consequent, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions),
+      sourceOriginFiles(node.alternate, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions)
+    ]);
+  }
+  if (node.type === 'LogicalExpression') {
+    // Short-circuit expressions can return either operand; union their
+    // proven origins and leave the execution boundary unresolved.
+    return merge([
+      sourceOriginFiles(node.left, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions),
+      sourceOriginFiles(node.right, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions)
+    ]);
+  }
   if (node.type === 'ArrayExpression') {
     return merge(node.elements.filter(Boolean).map(element =>
       sourceOriginFiles(element, initializers, bindings, sourceFiles, depth + 1, seen, functionSummaries, callSeen, substitutions)));
