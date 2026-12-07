@@ -11680,3 +11680,30 @@ test('classifies mutable VM source bindings without inheriting stale file proven
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 1);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('keeps mutable array fragments unresolved when joined into VM source', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source.js': 'globalThis.fromExtension = true;',
+    'scripts/main.js': [
+      "const vm = require('node:vm');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const fragments = [];",
+      "fragments.push(fs.readFileSync(path.resolve(__dirname, '../extension/source.js'), 'utf8'));",
+      "fragments.push('globalThis.fromFixture = true;');",
+      "const assembled = fragments.join('\\n');",
+      "vm.runInNewContext(assembled, {});"
+    ].join('\\n')
+  });
+  const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
+  assert.equal(boundaries.length, 1, JSON.stringify(boundaries));
+  assert.equal(boundaries[0].sourceConstructionForm, 'mutated-array-source');
+  assert.equal(boundaries[0].sourceScope, null);
+  assert.deepEqual(boundaries[0].sourceOriginScopes, []);
+  assert.equal(result.uncertainty.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 1);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
