@@ -1323,3 +1323,20 @@ test('retains uncertainty for parameterized local helpers returning possible glo
   assert.equal(uncertain.length, 1, JSON.stringify(result.observations));
   assert.equal(uncertain[0].certainty, 'unresolved-alias-identity');
 });
+
+
+test('retains unresolved code-generation boundaries for external call-result objects', () => {
+  const result = run([
+    'externalHost().Function("return 1");',
+    'const Builder = externalHost().Function;',
+    'new Builder("return 2");',
+    'const { eval: compile } = externalHost();',
+    'compile(source);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0,
+    JSON.stringify(result.observations));
+  const uncertain = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-identity');
+  assert.equal(uncertain.length, 3, JSON.stringify(result.observations));
+  assert.ok(uncertain.every(item => item.certainty === 'unresolved-alias-identity'));
+});
