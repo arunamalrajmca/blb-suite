@@ -1624,6 +1624,14 @@ function analyze(root = path.resolve(__dirname, '..')) {
           right.object?.type === 'Identifier'
           ? globalObjectAliasOrigin(ast, right.object, unresolved) : null;
         if (declaration && right?.type === 'MemberExpression' &&
+            right.object?.type === 'Identifier' && rightGlobalObjectOrigin &&
+            !rightGlobalObjectOrigin.stable &&
+            ['eval', 'Function'].includes(staticMemberProperty(right))) {
+          add(file, node.left, 'dynamic-code-generation-alias-identity',
+            'binding ' + node.left.name + ' reads a code-generation property through a reassigned global-object alias; source identity is unresolved',
+            'unresolved-alias-identity');
+        }
+        if (declaration && right?.type === 'MemberExpression' &&
             right.object?.type === 'Identifier' &&
             (rightGlobalObjectOrigin?.stable) &&
             ['eval', 'Function'].includes(staticMemberProperty(right))) {
@@ -1689,6 +1697,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const initGlobalObjectOrigin = init?.type === 'MemberExpression' &&
           init.object?.type === 'Identifier'
           ? globalObjectAliasOrigin(ast, init.object, unresolved) : null;
+        if (init?.type === 'MemberExpression' && init.object?.type === 'Identifier' &&
+            initGlobalObjectOrigin && !initGlobalObjectOrigin.stable &&
+            ['eval', 'Function'].includes(staticMemberProperty(init))) {
+          add(file, node.id, 'dynamic-code-generation-alias-identity',
+            'binding ' + node.id.name + ' reads a code-generation property through a reassigned global-object alias; source identity is unresolved',
+            'unresolved-alias-identity');
+        }
         const propertyRoot = init?.type === 'MemberExpression' &&
           init.object?.type === 'Identifier' && initGlobalObjectOrigin?.stable &&
           ['eval', 'Function'].includes(staticMemberProperty(init));
@@ -1820,6 +1835,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
             ['eval', 'Function'].includes(codeGeneratorProperty)) {
           add(file, node, 'dynamic-code-generation',
             codeGeneratorProperty + ' accessed through an unshadowed global object may create executable code dynamically');
+        } else if (codeGeneratorRoot && !codeGeneratorRoot.stable &&
+            ['eval', 'Function'].includes(codeGeneratorProperty)) {
+          add(file, node, 'dynamic-code-generation-alias-identity',
+            codeGeneratorProperty + ' is accessed through a reassigned global-object alias; host API identity and execution are unresolved',
+            'unresolved-alias-identity');
         }
         if ((calleeName === 'Function' && unresolved.has(node.callee.start + ':' + node.callee.end)) ||
             (node.callee.type === 'MemberExpression' && !node.callee.computed && node.callee.property.name === 'constructor')) {
