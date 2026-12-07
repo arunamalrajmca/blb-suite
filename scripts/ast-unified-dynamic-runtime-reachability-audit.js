@@ -439,11 +439,21 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
         .map(calleeKey => functionSummaries.get(calleeKey))
         .filter(Boolean))];
       let summary = summaries.length === 1 ? summaries[0] : null;
-      if (!summary && key && key.startsWith(callee.name + '@')) {
+      let summaryCallKey = key;
+      if (!summary && !key) {
+        // An unresolved call identifier has no lexical binding to a nearer
+        // declaration. Permit only a uniquely proven top-level declaration
+        // summary; duplicate declaration names are removed from this index.
+        const named = functionSummaries.byName?.get(callee.name);
+        if (named) {
+          summary = named.summary;
+          summaryCallKey = named.functionKey;
+        }
+      } else if (!summary && key && key.startsWith(callee.name + '@')) {
         const named = functionSummaries.byName?.get(callee.name);
         if (named && named.functionKey === key) summary = named.summary;
       }
-      if (summary && key && !callSeen.has(key) && summary.params.length === node.arguments.length) {
+      if (summary && summaryCallKey && !callSeen.has(summaryCallKey) && summary.params.length === node.arguments.length) {
         const mapped = new Map(substitutions);
         summary.params.forEach((parameterKeys, index) => {
           for (const parameterKey of parameterKeys) mapped.set(parameterKey, node.arguments[index]);
@@ -452,7 +462,7 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
           mapped.set('$source-parameter:' + parameterName, node.arguments[index]);
         });
         const nextCalls = new Set(callSeen);
-        nextCalls.add(key);
+        nextCalls.add(summaryCallKey);
         return sourceOriginFiles(summary.returnExpression, initializers, bindings, sourceFiles,
           depth + 1, seen, functionSummaries, nextCalls, mapped);
       }
