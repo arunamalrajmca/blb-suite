@@ -137,6 +137,36 @@ function bindingDeclarationIdentifier(ast, identifier) {
   const variable = bindingVariable(ast, identifier);
   return variable?.identifiers?.[0] || variable?.defs?.find(definition => definition.name)?.name || null;
 }
+function globalObjectAliasOrigin(ast, identifier, unresolved, seen = new Set()) {
+  if (identifier?.type !== 'Identifier') return null;
+  const position = identifier.start + ':' + identifier.end;
+  if (['globalThis', 'window', 'self'].includes(identifier.name) && unresolved.has(position)) {
+    return { root: identifier.name, stable: true, writes: [] };
+  }
+  const variable = bindingVariable(ast, identifier);
+  if (!variable) return null;
+  const declaration = variable.defs?.filter(definition =>
+    definition.type === 'Variable' && definition.node?.type === 'VariableDeclarator' &&
+    definition.node.id?.type === 'Identifier'
+  );
+  if (declaration?.length !== 1) return null;
+  const declarator = declaration[0].node;
+  if (declarator.init?.type !== 'Identifier') return null;
+  const marker = variable.identifiers?.[0]?.start + ':' + variable.identifiers?.[0]?.end;
+  if (seen.has(marker)) return null;
+  seen.add(marker);
+  const origin = globalObjectAliasOrigin(ast, declarator.init, unresolved, seen);
+  if (!origin) return null;
+  const writes = (variable.references || []).filter(reference =>
+    reference.isWrite() && reference.identifier.start !== declarator.id.start
+  );
+  return {
+    root: origin.root,
+    stable: origin.stable && writes.length === 0,
+    writes: [...origin.writes, ...writes],
+    declaration: declarator.id
+  };
+}
 function reportAliasEscapes(file, ast, references, aliasName, kind, add) {
   const readPositions = new Set(references.filter(reference => reference.isRead())
     .map(reference => reference.identifier.start + ':' + reference.identifier.end));
@@ -1590,10 +1620,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'unresolved-alias-identity');
           reportCodeGenerationAliasUse(file, ast, declaration, node.left.name, add, node.left.start, unresolved);
         }
+        const rightGlobalObjectOrigin = right?.type === 'MemberExpression' &&
+          right.object?.type === 'Identifier'
+          ? globalObjectAliasOrigin(ast, right.object, unresolved) : null;
         if (declaration && right?.type === 'MemberExpression' &&
             right.object?.type === 'Identifier' &&
-            ['globalThis', 'window', 'self'].includes(right.object.name) &&
-            unresolved.has(right.object.start + ':' + right.object.end) &&
+            (rightGlobalObjectOrigin?.stable) &&
             ['eval', 'Function'].includes(staticMemberProperty(right))) {
           add(file, node.left, 'dynamic-code-generation-alias',
             'binding ' + node.left.name + ' is assigned a global-object code-generation property; invocation is not proven',
@@ -1654,10 +1686,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const directGlobalAlias = init?.type === 'Identifier' &&
           ['eval', 'Function'].includes(init.name) &&
           unresolved.has(init.start + ':' + init.end);
+        const initGlobalObjectOrigin = init?.type === 'MemberExpression' &&
+          init.object?.type === 'Identifier'
+          ? globalObjectAliasOrigin(ast, init.object, unresolved) : null;
         const propertyRoot = init?.type === 'MemberExpression' &&
-          init.object?.type === 'Identifier' &&
-          ['globalThis', 'window', 'self'].includes(init.object.name) &&
-          unresolved.has(init.object.start + ':' + init.object.end) &&
+          init.object?.type === 'Identifier' && initGlobalObjectOrigin?.stable &&
           ['eval', 'Function'].includes(staticMemberProperty(init));
         if (directGlobalAlias || propertyRoot) {
           add(file, node, 'dynamic-code-generation-alias',
@@ -1674,7 +1707,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const sourceName = destructuringSource?.type === 'Identifier' ? destructuringSource.name : null;
         const sourceIsUnshadowed = sourceName !== null &&
           unresolved.has(destructuringSource.start + ':' + destructuringSource.end);
-        const isGlobalObject = sourceIsUnshadowed && ['globalThis', 'window', 'self'].includes(sourceName);
+        const sourceGlobalObjectOrigin = destructuringSource?.type === 'Identifier'
+          ? globalObjectAliasOrigin(ast, destructuringSource, unresolved) : null;
+        const isGlobalObject = sourceIsUnshadowed && ['globalThis', 'window', 'self'].includes(sourceName) ||
+          !!sourceGlobalObjectOrigin?.stable;
         const isReflect = sourceIsUnshadowed && sourceName === 'Reflect';
         const isObject = sourceIsUnshadowed && sourceName === 'Object';
         for (const { key, identifier: aliasIdentifier, propertyPath = [], rest = false } of destructuredAliasEntries(destructuringPattern)) {
@@ -1777,12 +1813,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         }
         const codeGeneratorRoot = node.callee.type === 'MemberExpression' &&
-          node.callee.object.type === 'Identifier' &&
-          ['globalThis', 'window', 'self'].includes(node.callee.object.name)
-          ? node.callee.object : null;
+          node.callee.object.type === 'Identifier'
+          ? globalObjectAliasOrigin(ast, node.callee.object, unresolved) : null;
         const codeGeneratorProperty = staticMemberProperty(node.callee);
-        if (codeGeneratorRoot &&
-            unresolved.has(codeGeneratorRoot.start + ':' + codeGeneratorRoot.end) &&
+        if (codeGeneratorRoot?.stable &&
             ['eval', 'Function'].includes(codeGeneratorProperty)) {
           add(file, node, 'dynamic-code-generation',
             codeGeneratorProperty + ' accessed through an unshadowed global object may create executable code dynamically');
