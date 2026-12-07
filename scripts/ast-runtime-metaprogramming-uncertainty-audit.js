@@ -1008,6 +1008,12 @@ function needsScopeAnalysis(ast) {
         })) {
       needed = true;
     }
+    if ((node.type === 'ReturnStatement' && node.argument?.type === 'Identifier' &&
+         ['globalThis', 'window', 'self'].includes(node.argument.name)) ||
+        (['ArrowFunctionExpression', 'FunctionExpression'].includes(node.type) &&
+         node.body?.type === 'Identifier' && ['globalThis', 'window', 'self'].includes(node.body.name))) {
+      needed = true;
+    }
     if (node.type === 'VariableDeclarator' &&
         ((node.init?.type === 'Identifier' && ['eval', 'Function', 'Reflect', 'Object', 'globalThis', 'window', 'self'].includes(node.init.name)) ||
          (node.init?.type === 'MemberExpression' && node.init.object?.type === 'Identifier' &&
@@ -1659,8 +1665,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             'unresolved-alias-identity');
           reportCodeGenerationAliasUse(file, ast, declaration, node.left.name, add, node.left.start, unresolved);
         }
-        const rightGlobalObjectOrigin = right?.type === 'MemberExpression' &&
-          right.object?.type === 'Identifier'
+        const rightGlobalObjectOrigin = right?.type === 'MemberExpression'
           ? globalObjectAliasOrigin(ast, right.object, unresolved) : null;
         if (declaration && right?.type === 'MemberExpression' &&
             right.object?.type === 'Identifier' && rightGlobalObjectOrigin &&
@@ -1733,8 +1738,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const directGlobalAlias = init?.type === 'Identifier' &&
           ['eval', 'Function'].includes(init.name) &&
           unresolved.has(init.start + ':' + init.end);
-        const initGlobalObjectOrigin = init?.type === 'MemberExpression' &&
-          init.object?.type === 'Identifier'
+        const initGlobalObjectOrigin = init?.type === 'MemberExpression'
           ? globalObjectAliasOrigin(ast, init.object, unresolved) : null;
         if (init?.type === 'MemberExpression' && init.object?.type === 'Identifier' &&
             initGlobalObjectOrigin && !initGlobalObjectOrigin.stable &&
@@ -1761,8 +1765,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const sourceName = destructuringSource?.type === 'Identifier' ? destructuringSource.name : null;
         const sourceIsUnshadowed = sourceName !== null &&
           unresolved.has(destructuringSource.start + ':' + destructuringSource.end);
-        const sourceGlobalObjectOrigin = destructuringSource?.type === 'Identifier'
-          ? globalObjectAliasOrigin(ast, destructuringSource, unresolved) : null;
+        const sourceGlobalObjectOrigin = globalObjectAliasOrigin(ast, destructuringSource, unresolved);
         const isGlobalObject = sourceIsUnshadowed && ['globalThis', 'window', 'self'].includes(sourceName) ||
           !!sourceGlobalObjectOrigin?.stable;
         const isReflect = sourceIsUnshadowed && sourceName === 'Reflect';
@@ -1872,8 +1875,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
               calleeName + ' receives source text instead of a callable callback; the string may execute dynamically');
           }
         }
-        const codeGeneratorRoot = node.callee.type === 'MemberExpression' &&
-          node.callee.object.type === 'Identifier'
+        const codeGeneratorRoot = node.callee.type === 'MemberExpression'
           ? globalObjectAliasOrigin(ast, node.callee.object, unresolved) : null;
         const codeGeneratorProperty = staticMemberProperty(node.callee);
         if (codeGeneratorRoot?.stable &&
