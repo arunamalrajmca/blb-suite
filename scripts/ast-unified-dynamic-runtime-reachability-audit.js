@@ -370,7 +370,7 @@ function sourceOriginFiles(node, initializers, bindings, sourceFiles, depth = 0,
     if (!initializer || initializer.type === 'SourceParameter') return [];
     const nextSeen = new Set(seen);
     nextSeen.add(key);
-    return sourceOriginFiles(initializer, initializers, bindings, sourceFiles, depth + 1, nextSeen);
+    return sourceOriginFiles(initializer, initializers, bindings, sourceFiles, depth + 1, nextSeen, functionSummaries, callSeen, substitutions);
   }
   if (node.type === 'BinaryExpression' && node.operator === '+') {
     return merge([
