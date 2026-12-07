@@ -11661,7 +11661,7 @@ test('classifies mutable VM source bindings without inheriting stale file proven
       "let mutableSource = fs.readFileSync(path.resolve(__dirname, '../extension/source.js'), 'utf8');",
       "mutableSource = 'globalThis.replacementSource = true;';",
       'vm.runInNewContext(mutableSource, {});'
-    ].join('\\n')
+    ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
