@@ -11648,3 +11648,28 @@ test('keeps helper-returned VM source unresolved without a bounded interprocedur
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 2);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+
+test('classifies mutable VM source bindings without inheriting stale file provenance', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source.js': 'globalThis.originalSource = true;',
+    'scripts/main.js': [
+      "const vm = require('node:vm');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "let mutableSource = fs.readFileSync(path.resolve(__dirname, '../extension/source.js'), 'utf8');",
+      "mutableSource = 'globalThis.replacementSource = true;';",
+      'vm.runInNewContext(mutableSource, {});'
+    ].join('\\n')
+  });
+  const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
+  assert.equal(boundaries.length, 1, JSON.stringify(boundaries));
+  assert.equal(boundaries[0].sourceConstructionForm, 'mutable-binding-source');
+  assert.equal(boundaries[0].sourceScope, null);
+  assert.deepEqual(boundaries[0].sourceOriginScopes, []);
+  assert.equal(result.uncertainty.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 1);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
