@@ -11591,3 +11591,28 @@ test('describes VM source construction without treating assembled source as exac
   assert.equal(parameterBoundary?.sourceScope, null);
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
+
+test('traces immutable VM source origins through whitespace trimming', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source.js': 'globalThis.trimmedSource = true;',
+    'scripts/main.js': [
+      "const vm = require('node:vm');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const source = fs.readFileSync(path.resolve(__dirname, '../extension/source.js'), 'utf8');",
+      'const trimmed = source.trim();',
+      'vm.runInNewContext(trimmed, {});'
+    ].join('\\n')
+  });
+  const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
+  assert.equal(boundaries.length, 1, JSON.stringify(boundaries));
+  assert.equal(boundaries[0].sourceConstructionForm, 'extracted-source');
+  assert.equal(boundaries[0].sourceScope, null);
+  assert.deepEqual(boundaries[0].sourceOriginScopes, ['../extension/source.js']);
+  assert.equal(result.uncertainty.filter(item =>
+    item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm').length, 1);
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
