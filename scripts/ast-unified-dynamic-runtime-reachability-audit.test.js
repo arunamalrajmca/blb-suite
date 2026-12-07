@@ -11693,9 +11693,9 @@ test('keeps mutable array fragments unresolved when joined into VM source', () =
       "const fragments = [];",
       "fragments.push(fs.readFileSync(path.resolve(__dirname, '../extension/source.js'), 'utf8'));",
       "fragments.push('globalThis.fromFixture = true;');",
-      "const assembled = fragments.join('\\n');",
+      "const assembled = fragments.join('\n');",
       "vm.runInNewContext(assembled, {});"
-    ].join('\\n')
+    ].join('\n')
   });
   const boundaries = result.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
     item.file === 'scripts/main.js' && item.executionBoundary === 'node-vm');
