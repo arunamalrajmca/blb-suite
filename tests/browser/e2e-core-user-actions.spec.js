@@ -766,6 +766,9 @@ const numberedListBookCases = numberedListBookSlugs
 async function setupNumberedListSerialFixture({page,extensionStorage}) {
   await extensionStorage.set({masterEnabled:true,doubleClickBlbSites:{'example.com':true}});
   await page.goto('https://example.com/',{waitUntil:'domcontentloaded'});
+  // Let the content script finish its asynchronous master/per-site setting reads
+  // before the first synthetic double-click; later labels naturally get this delay.
+  await page.waitForTimeout(500);
   await page.evaluate(({bookNames})=>{
     const cases=[
       ...bookNames.map((name,index)=>[String(index+1),name,'serial-'+(index+1)]),
