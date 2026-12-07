@@ -333,3 +333,25 @@ Reviewed after PR #1101 on main `a10f76c86d41e05d0b4a21a4ccbaacd3505265f6`.
 - [ ] Reconcile executable-source inventory with metaprogramming observations by file and location, including parse failures and source types outside the scanner's current inventory.
 
 **Disposition:** stable local alias chains are now recognized without treating reassigned or shadowed aliases as host-global identity. Parameterized or ambiguously bound helper returns, reflective/dynamic property access, escaped aliases, and external callers remain explicit unresolved boundaries. No extension production behavior, manifest, version metadata, or release artifact changed.
+
+
+## Consolidated PR #1131 — fresh combined-head audit census
+
+Validated combined head `5c9ce4d1ad0622586686737392d6bc2685b76916` (workflow run [47846199102](https://github.com/arunamalrajmca/blb-suite/actions/runs/47846199102)). The repository AST audit completed successfully on this combined head. This section supersedes the earlier pre-consolidation census for the selected audit families.
+
+- [x] Runtime-flow regression suite: **170/170 passed**, 0 failed.
+- [x] Unified runtime/reachability regression suite: **389/389 passed**, 0 failed.
+- [x] Metaprogramming and callback-uncertainty regression suite: **80/80 passed**, 0 failed.
+- [x] Runtime-flow repository inventory: **57,224 findings** and **38,589 explicit runtime-flow edges**. These are conservative inventory metrics, not a dead-code conclusion.
+- [x] Unified audit inventory: **192 files analyzed**, **60,069 graph edges**, **4,931 dynamic/runtime sites**, and **1,380 scoped uncertainty sites**.
+- [x] Metaprogramming inventory: **192 files scanned**, **64 files requiring global-shadow scope analysis**, and **1,282 uncertainty observations**.
+- [x] Runtime-flow phase profile: **438.85s** total; the unified analyzer self-file accounts for **396.76s** (6,480 flow edges; 5,426 findings). The next-largest file is `scripts/ast-runtime-flow-reachability-audit.js` at **34.74s**.
+- [x] Unified analyzer profile: **41,141 traversal calls**, **220,287,350 visited nodes**, **68.15s** traversal time, and **192 binding analyses** taking **0.49s** total. Traversal work, not binding analysis, remains the dominant measurable cost.
+- [x] The metaprogramming inventory retains computed-property, descriptor/prototype mutation, callback-contract, and higher-order callback uncertainty. No uncertainty category was suppressed from the summary census.
+- [ ] Focused regression matrix and package validation were skipped by the change-based selector in this run; obtain an explicit full deterministic HARD-GATE validation before treating those areas as passed.
+- [ ] Continue parameter-forwarding helper analysis only where all callsites, argument origins, binding identity, and non-escape/non-mutation constraints are proven. Keep parameterized/ambiguous helper returns unresolved otherwise.
+- [ ] Continue reflective/computed-property and indirect-constructor review; do not infer API identity from computed keys, reflective enumeration, prototype mutation, or a matching fixture path.
+- [ ] Reconcile executable-source coverage against this metaprogramming census by file and source location. This run selected runtime-flow, unified, and metaprogramming audits; it did not select every other repository-wide AST family.
+- [ ] Preserve the current profile as the combined-head baseline for subsequent measured performance changes; do not retain an optimization that alters findings or uncertainty classifications.
+
+**Validation disposition:** the selected repository AST audit and its three regression suites passed. This does not imply that the full eight-family AST inventory, package validation, deterministic browser regression matrix, or deep/manual browser-concurrency stages passed on this combined head. No production extension source, version metadata, or release artifact changed; PR #1131 remains draft and unmerged.
