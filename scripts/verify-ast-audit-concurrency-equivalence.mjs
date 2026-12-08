@@ -158,7 +158,8 @@ export function normalizeAnalysisOutput(output) {
           .map(item => ({
             ...item,
             durationMs: '<timing>',
-            maxDurationMs: '<timing>'
+            maxDurationMs: '<timing>',
+            maxFile: '<file>'
           }))
           .sort((left, right) => String(left.caller || '').localeCompare(String(right.caller || '')));
         return traversalPrefix + JSON.stringify(profile);
@@ -168,7 +169,9 @@ export function normalizeAnalysisOutput(output) {
           .map(item => ({
             ...item,
             durationMs: '<timing>',
-            maxDurationMs: '<timing>'
+            maxDurationMs: '<timing>',
+            maxFile: '<file>',
+            maxLine: '<line>'
           }))
           .sort((left, right) => String(left.operation || '').localeCompare(String(right.operation || '')));
         return subphasePrefix + JSON.stringify(profile);
