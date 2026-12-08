@@ -27,7 +27,10 @@ export function validateReferenceMatrix(entries) {
 export function selectReferenceMatrix(entries, { full = false, changedSpecs = "", changedBrowserSpecs = "" } = {}) {
   validateReferenceMatrix(entries);
   if (full) return entries;
-  const selected = new Set(String(changedSpecs).split(",").filter(Boolean));
+  const selected = new Set([
+    ...String(changedSpecs).split(",").filter(Boolean),
+    ...String(changedBrowserSpecs).split(",").filter(Boolean)
+  ]);
   const changedBrowser = new Set(String(changedBrowserSpecs).split(",").filter(Boolean));
   return entries.filter(entry => {
     const specs = entry.files || [entry.file || "tests/browser/extension-reference-actions.spec.js"];
