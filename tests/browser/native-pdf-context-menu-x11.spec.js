@@ -219,17 +219,45 @@ test('native Chromium optional-host permission prompt accepts a real grant under
   // per-site revocation through Chrome's own Site access controls.
   await page.goto(`chrome://extensions/?id=${extensionId}`);
   await page.waitForTimeout(750);
-  const detailsText = await page.evaluate(() => {
-    const collect = root => {
-      let output = root.textContent || '';
+  const settingsDiagnostics = await page.evaluate(() => {
+    const textParts = [];
+    const scrollables = [];
+    const matchingElements = [];
+    const visit = root => {
+      if (root.textContent) textParts.push(root.textContent);
       for (const element of root.querySelectorAll('*')) {
-        if (element.shadowRoot) output += '\\n' + collect(element.shadowRoot);
+        if (element.scrollHeight > element.clientHeight + 8) {
+          scrollables.push({
+            tag: element.tagName,
+            id: element.id,
+            className: String(element.className || ''),
+            clientHeight: element.clientHeight,
+            scrollHeight: element.scrollHeight
+          });
+          element.scrollTop = element.scrollHeight;
+        }
+        if ((element.textContent || '').includes('permission-probe.invalid')) {
+          matchingElements.push({
+            tag: element.tagName,
+            id: element.id,
+            className: String(element.className || ''),
+            text: (element.textContent || '').slice(0,500),
+            html: element.outerHTML.slice(0,1500)
+          });
+        }
+        if (element.shadowRoot) visit(element.shadowRoot);
       }
-      return output;
     };
-    return collect(document).replace(/\\s+/g, ' ').trim();
+    visit(document);
+    window.scrollTo(0, document.body.scrollHeight);
+    return {
+      text: textParts.join('\\n').replace(/\\s+/g,' ').trim(),
+      scrollables,
+      matchingElements
+    };
   });
-  console.log('Chrome extension details UI after optional host grant: ' + detailsText.slice(0,12000));
+  fs.writeFileSync(path.join(process.cwd(), 'test-results', 'native-extension-site-access-dom.txt'),
+    JSON.stringify(settingsDiagnostics, null, 2));
   const settingsShot = path.join(process.cwd(), 'test-results', 'native-extension-site-access-settings-x11.png');
   execFileSync('import', ['-window','root',settingsShot]);
   await test.info().attach('native-extension-site-access-settings-x11-screen', {
