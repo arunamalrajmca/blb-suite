@@ -499,8 +499,19 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
     if (!objectMethodFunctions.has(key)) objectMethodFunctions.set(key, []);
     objectMethodFunctions.get(key).push(node.value);
   });
+  const parentByNode = new WeakMap();
+  visit(ast, (node, parent) => parentByNode.set(node, parent));
   const ancestorsByNode = new WeakMap();
-  visit(ast, (node, parent, ancestors) => ancestorsByNode.set(node, ancestors.slice()));
+  const ancestorsForNode = node => {
+    if (ancestorsByNode.has(node)) return ancestorsByNode.get(node);
+    const ancestors = [];
+    for (let current = parentByNode.get(node); current; current = parentByNode.get(current)) {
+      ancestors.push(current);
+    }
+    ancestors.reverse();
+    ancestorsByNode.set(node, ancestors);
+    return ancestors;
+  };
   const classMethodFunctions = new Map();
   const classStaticBindings = new Map();
   const classInstanceSources = new Map();
@@ -566,7 +577,7 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
       const methods = objectMethodFunctions.get(receiver + '::' + property) || [];
       if (methods.length === 1) return methods[0];
     }
-    const ancestors = ancestorsByNode.get(expression) || [];
+    const ancestors = ancestorsForNode(expression);
     let classIdentity = null;
     if (receiverNode.type === 'Identifier') {
       const receiver = bindingId(receiverNode);
@@ -608,7 +619,7 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
         const methods = objectMethodFunctions.get(receiver + '::' + property) || [];
         if (methods.length === 1) return methods[0];
       }
-      const ancestors = ancestorsByNode.get(call) || [];
+      const ancestors = ancestorsForNode(call);
       let classIdentity = null;
       if (receiverNode.type === 'Identifier') {
         const receiver = bindingId(receiverNode);
