@@ -98,7 +98,6 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     execFileSync('xdotool', ['click','--clearmodifiers','1']);
     execFileSync('xdotool', ['key','--clearmodifiers','ctrl+a']);
     await pdfPage.waitForTimeout(250);
-    await pdfPage.waitForTimeout(250);
 
     // Capture the browser window after native PDF text selection so the
     // rendered page and selection state are retained in CI diagnostics.
