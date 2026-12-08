@@ -19,12 +19,16 @@ function reconcile(executable, census) {
     file: normalizeFile(item.file)
   }));
   const extensionFiles = new Set(executableEntries.map(item => normalizeFile(item.file)));
-  const censusExtensionErrors = censusErrors.filter(item => extensionFiles.has(item.file));
+  // Include census-only extension paths too: those are precisely the files
+  // whose parse failures must remain visible when inventory coverage differs.
+  const censusExtensionErrors = censusErrors.filter(item => item.file.startsWith('extension/'));
   const executableParseErrors = (executable.dynamicSites || []).filter(item =>
     item.api === 'source-parse' || item.certainty === 'unparsed-source'
   );
+  // Attribute every extension observation, including observations for files
+  // missing from the executable inventory; do not hide cross-inventory gaps.
   const observations = (census.observations || []).filter(item =>
-    extensionFiles.has(normalizeFile(item.file))
+    normalizeFile(item.file).startsWith('extension/')
   );
   const symlinkRecords = (executable.dynamicSites || [])
     .filter(item => item.api === 'extension-source-symlink')

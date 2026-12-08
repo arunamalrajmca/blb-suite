@@ -80,6 +80,20 @@ test('reports inventory gaps and parse failures without suppressing unresolved f
     ['extension/unparsed.js', 'extension/not-in-census.js']);
 });
 
+test('retains parse failures and observations for extension files missing from executable inventory', () => {
+  const result = reconcile({ entries: [], dynamicSites: [] }, {
+    sourceFiles: ['extension/missed.js'],
+    observations: [{ file: 'extension/missed.js', kind: 'computed-property-name' }],
+    parseErrors: [{ file: 'extension/missed.js', error: 'unexpected token' }]
+  });
+
+  assert.deepEqual(result.missingFromExecutableInventory, ['extension/missed.js']);
+  assert.deepEqual(result.parseFailures, [{ file: 'extension/missed.js', errors: ['unexpected token'] }]);
+  assert.deepEqual(result.filesWithObservations, [{
+    file: 'extension/missed.js', count: 1, executableClassification: 'missing-executable-entry'
+  }]);
+});
+
 test('does not turn an empty uncertainty census into a claim of no dynamic behavior', () => {
   const result = reconcile({
     entries: [{ file: 'extension/worker.js', parseStatus: 'parsed', classification: 'statically-rooted-or-imported' }],
