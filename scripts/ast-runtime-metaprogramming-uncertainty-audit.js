@@ -1946,6 +1946,20 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         });
       }
+      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+          node.callee.computed && staticMemberProperty(node.callee) === null &&
+          node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Reflect' &&
+          unresolved.has(node.callee.object.start + ':' + node.callee.object.end)) {
+        add(file, node.callee, 'computed-reflective-operation-identity',
+          'unshadowed Reflect is invoked through a dynamic computed property; selected reflective operation and semantics are unresolved',
+          'unresolved-alias-identity');
+      }
+      if (node.type === 'NewExpression' && node.callee?.type === 'MemberExpression' &&
+          node.callee.computed && staticMemberProperty(node.callee) === null) {
+        add(file, node.callee, 'computed-constructor-invocation-identity',
+          'constructor is selected through a dynamic computed member; constructor identity and generated-code semantics are unresolved',
+          'unresolved-alias-identity');
+      }
       if (node.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'Proxy' && unresolved.has(node.callee.start + ':' + node.callee.end)) {
         const traps = node.arguments[1]?.type === 'ObjectExpression'
           ? node.arguments[1].properties.filter(p => p.type === 'Property').map(p => p.key.name || p.key.value).filter(Boolean)
