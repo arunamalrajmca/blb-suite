@@ -22,6 +22,7 @@ const CATEGORIES = [
   'asynchronous-scheduling', 'indirect-methods', 'reflection', 'proxies',
   'prototype-mutation', 'custom-runtime-dispatch'
 ];
+const phaseProfilesByResult = new WeakMap();
 
 function walkFiles(root) {
   const files = [];
@@ -2661,11 +2662,12 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
     file: path.relative(root, file).split(path.sep).join('/'),
     functions: functionNodes.length, findings: unique, flowEdges: uniqueEdges
   };
-  // Keep diagnostics available to the unified analyzer without changing the
-  // enumerable public result shape or deterministic deep-equality contracts.
-  Object.defineProperty(result, 'phaseProfile', { value: phaseProfile, enumerable: false });
+  // Keep diagnostics outside the public result and its audited source surface.
+  phaseProfilesByResult.set(result, phaseProfile);
   return result;
 }
+
+function getPhaseProfile(result) { return phaseProfilesByResult.get(result) || null; }
 
 function analyze(root = path.resolve(__dirname, '..')) {
   const files = walkFiles(root);
@@ -2731,4 +2733,4 @@ function run(root = path.resolve(__dirname, '..')) {
 }
 
 if (require.main === module) run(process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '..'));
-module.exports = { CATEGORIES, analyze, analyzeFile, run, walkFiles };
+module.exports = { CATEGORIES, analyze, analyzeFile, getPhaseProfile, run, walkFiles };
