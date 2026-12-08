@@ -344,7 +344,7 @@ function parseMercyHouseBibleLink(href) {
 // The page-world guard can cancel native handlers only after this isolated-world
 // resolver confirms that the link maps to a valid KJV passage.
 function installChristianityLinkRedirect(isEnabled) {
-  window.addEventListener("blb-suite-source-passage-click", event => {
+  const handleSourcePassageClick = event => {
     if (!isEnabled()) return;
     // A string detail crosses Chrome's MAIN/ISOLATED world boundary
     // without exposing a page-owned object to the extension world.
@@ -392,7 +392,9 @@ function installChristianityLinkRedirect(isEnabled) {
     // knows it may also cancel the original click and its native site handlers.
     event.preventDefault();
     openBlbDestinationFromContent(target);
-  }, true);
+  };
+  window.addEventListener("blb-suite-source-passage-click", handleSourcePassageClick, true);
+  return () => window.removeEventListener("blb-suite-source-passage-click", handleSourcePassageClick, true);
 }
 
 const redirectBibleSite = globalThis.BLBSourceBibleRedirectModule.initialize({
@@ -440,9 +442,10 @@ function theKingsBibleLinkTarget(href) {
   return null;
 }
 
+let theKingsBibleClickCleanup = () => {};
 if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.com" &&
     /^\/(?:dictionary|concordance)\//i.test(location.pathname.replace(/\/{2,}/g, "/"))) {
-  document.addEventListener("click", event => {
+  const handleTheKingsBibleClick = event => {
     if (event.defaultPrevented || isModifiedLinkActivation(event)) return;
     if (!theKingsBibleRedirectEnabled || !suiteEnabled) return;
 
@@ -552,7 +555,9 @@ if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.co
     event.preventDefault();
     event.stopImmediatePropagation();
     openBlbDestinationFromContent(target);
-  }, true);
+  };
+  document.addEventListener("click", handleTheKingsBibleClick, true);
+  theKingsBibleClickCleanup = () => document.removeEventListener("click", handleTheKingsBibleClick, true);
 }
 
 function redirectBlbNet() {
@@ -588,8 +593,9 @@ const REDIRECT_HOSTS = new Set([
 let sourceBibleRedirectEnabled = false;
 let sourceBibleRedirectRefreshGeneration = 0;
 let sourceBibleRedirectAttempted = false;
+let sourcePassageClickCleanup = () => {};
 if (["christianity.com", "gotquestions.org", "crosswalk.com", "enduringword.com", "churchofjesuschrist.org", "mercyhouseministry.com", "openbible.info", "crossway.org", "sarata.com", "rediscover.bible", "sagacityweb.com"].includes(location.hostname.toLowerCase().replace(/^www\./, ""))) {
-  installChristianityLinkRedirect(() => suiteEnabled && sourceBibleRedirectEnabled);
+  sourcePassageClickCleanup = installChristianityLinkRedirect(() => suiteEnabled && sourceBibleRedirectEnabled);
 }
 
 // Keep initial source-URL redirects eligible when a page was opened while the
@@ -4264,6 +4270,10 @@ const contentSettingsCleanup = () => {
   contentBundleDisposed = true;
   doubleClickSettingsRefreshGeneration += 1;
   disableDoubleClickBlb();
+  sourcePassageClickCleanup();
+  sourcePassageClickCleanup = () => {};
+  theKingsBibleClickCleanup();
+  theKingsBibleClickCleanup = () => {};
   chrome.storage.onChanged.removeListener(handleContentSettingsChanged);
   chrome.runtime.onMessage.removeListener(contentScriptRefreshHandshakeListener);
   if (globalThis.__blbContentSettingsCleanup === contentSettingsCleanup) {
