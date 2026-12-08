@@ -11761,3 +11761,74 @@ test('traces possible immutable VM source origins through conditional and short-
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+
+
+test('traces immutable dynamic-source arguments across verified Playwright page.evaluate callbacks', () => {
+  const makeFiles = body => ({
+    'package.json': JSON.stringify({
+      scripts: { audit: 'node scripts/main.js' },
+      devDependencies: { '@playwright/test': '1.52.0' }
+    }),
+    'extension/source-a.js': 'globalThis.sourceA = true;',
+    'extension/source-b.js': 'globalThis.sourceB = true;',
+    'tests/browser/fixtures.js': [
+      "const { test: base } = require('@playwright/test');",
+      'const test = base.extend({',
+      '  page: async ({ context }, use) => {',
+      '    const page = await context.newPage();',
+      '    await use(page);',
+      '  }',
+      '});',
+      'module.exports = { test };'
+    ].join('\n'),
+    'tests/browser/page-evaluate-source-origin.spec.js': [
+      "const { test } = require('./fixtures');",
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const sourceA = fs.readFileSync(path.resolve(__dirname, '../../extension/source-a.js'), 'utf8');",
+      "const sourceB = fs.readFileSync(path.resolve(__dirname, '../../extension/source-b.js'), 'utf8');",
+      "const helpers = [sourceA, sourceB].join('\\n');",
+      'test("dynamic source argument", async ({ page }) => {',
+      ...body,
+      '});'
+    ].join('\n')
+  });
+  const positive = run(makeFiles([
+    '  await page.evaluate(helperSource => {',
+    '    new Function(helperSource + "\\nreturn true;")();',
+    '  }, helpers);'
+  ]));
+  const positiveBoundaries = positive.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
+    item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
+    item.executionBoundary === 'function-constructor');
+  assert.equal(positiveBoundaries.length, 1, JSON.stringify(positiveBoundaries));
+  assert.equal(positiveBoundaries[0].sourceConstructionForm, 'concatenated-source');
+  assert.equal(positiveBoundaries[0].sourceScope, null);
+  assert.deepEqual(positiveBoundaries[0].sourceOriginScopes, [
+    '../../extension/source-a.js',
+    '../../extension/source-b.js'
+  ], JSON.stringify(positiveBoundaries));
+
+  const reassigned = run(makeFiles([
+    '  await page.evaluate(helperSource => {',
+    '    helperSource = "globalThis.replacement = true;";',
+    '    new Function(helperSource)();',
+    '  }, helpers);'
+  ]));
+  const reassignedBoundary = reassigned.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
+    item.executionBoundary === 'function-constructor');
+  assert.deepEqual(reassignedBoundary?.sourceOriginScopes, [], JSON.stringify(reassignedBoundary));
+
+  const overridden = run(makeFiles([
+    '  page.evaluate = callback => callback("globalThis.replacement = true;");',
+    '  await page.evaluate(helperSource => new Function(helperSource)(), helpers);'
+  ]));
+  const overriddenBoundary = overridden.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
+    item.executionBoundary === 'function-constructor');
+  assert.deepEqual(overriddenBoundary?.sourceOriginScopes, [], JSON.stringify(overriddenBoundary));
+  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
+  assert.equal(reassigned.parseErrors.length, 0, JSON.stringify(reassigned.parseErrors));
+  assert.equal(overridden.parseErrors.length, 0, JSON.stringify(overridden.parseErrors));
+});

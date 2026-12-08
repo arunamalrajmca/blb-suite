@@ -16,11 +16,18 @@ globalThis.BLBKingsBibleCollector = Object.freeze({
   }) {
     globalThis.__blbKingsBibleCollectorCleanup?.();
     const cleanupCallbacks = [];
-    globalThis.__blbKingsBibleCollectorCleanup = () => {
-      for (const cleanup of cleanupCallbacks.splice(0)) {
-        try { cleanup(); } catch (_) {}
+    let cleanupActive = true;
+    const cleanup = () => {
+      if (!cleanupActive) return;
+      cleanupActive = false;
+      for (const release of cleanupCallbacks.splice(0)) {
+        try { release(); } catch (_) {}
+      }
+      if (globalThis.__blbKingsBibleCollectorCleanup === cleanup) {
+        delete globalThis.__blbKingsBibleCollectorCleanup;
       }
     };
+    globalThis.__blbKingsBibleCollectorCleanup = cleanup;
     const addStartupListener = (eventName, listener) => {
       document.addEventListener(eventName, listener, { once:true });
       cleanupCallbacks.push(() => document.removeEventListener(eventName, listener));
@@ -264,7 +271,7 @@ if (kingsBibleCollectorConfig?.collectorModule === "kings-bible" && kingsBibleEn
   }
 
   async function ensureKingsBibleButton() {
-    if (!(await isSuiteEnabled()) || !isSuiteEnabledNow() || !document.body ||
+    if (!(await isSuiteEnabled()) || !cleanupActive || !isSuiteEnabledNow() || !document.body ||
         document.getElementById("blb-suite-kingsbible-multiverse")) return;
     const button = document.createElement("button");
     button.id = "blb-suite-kingsbible-multiverse";
@@ -272,13 +279,21 @@ if (kingsBibleCollectorConfig?.collectorModule === "kings-bible" && kingsBibleEn
     button.textContent = "Open Bible References in BLB";
     button.title = `Collect all Bible references on this ${kingsBibleEntryType === "concordance" ? "Concordance" : "Dictionary"} page and open them together in BLB MultiVerse.`;
     button.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:2147483647;background:#292a2d;color:#f1f3f4;border:1px solid #505257;border-radius:7px;padding:9px 12px;font:600 13px Arial,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.42)";
-    button.addEventListener("click", event => {
+    const handleKingsBibleButtonClick = event => {
       event.preventDefault();
       event.stopPropagation();
       openAllKingsBibleRefs();
-    });
+    };
+    button.addEventListener("click", handleKingsBibleButtonClick);
     document.body.appendChild(button);
     makeBlbMultiVerseButtonDraggable(button);
+    // The button and its click closure belong to this collector instance.
+    // Retire both before a replacement bundle attempts to create its own button.
+    cleanupCallbacks.push(() => {
+      button.removeEventListener("click", handleKingsBibleButtonClick);
+      button.__blbDragCleanup?.();
+      button.remove();
+    });
   }
 
   const ensureKingsBibleButtonWhenReady = () => ensureKingsBibleButton().catch(() => {});

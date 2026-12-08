@@ -5662,6 +5662,39 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // realm. Test-file lexical bindings outside that callback are not closures
     // available to the worker. Keep the exact verified callback boundary so
     // callback ownership cannot accidentally resolve against the test realm.
+    // Trace source arguments across a verified Playwright Page.evaluate boundary.
+    // The page callback is serialized, so its lexical parameter does not inherit
+    // the test realm's initializer. Substitute only an exact, immutable argument
+    // from a native Page fixture call; reassignment, spreads, destructuring, and
+    // overridden evaluate methods retain unresolved source provenance.
+    const sourceParameterSubstitutionsForBoundary = useNode => {
+      const parents = parentByFile.get(file);
+      let current = useNode;
+      while (current) {
+        if (['ArrowFunctionExpression', 'FunctionExpression'].includes(current.type)) {
+          const call = parents?.get(current);
+          if (call?.type === 'CallExpression' && call.arguments[0] === current &&
+              call.callee?.type === 'MemberExpression' && !call.callee.computed &&
+              call.callee.object?.type === 'Identifier' && call.callee.object.name === 'page' &&
+              call.callee.property?.name === 'evaluate' && isNativePlaywrightEvaluate(call)) {
+            const args = call.arguments.slice(1);
+            if (current.params.length !== args.length ||
+                current.params.some(parameter => parameter?.type !== 'Identifier') ||
+                args.some(argument => !argument || argument.type === 'SpreadElement')) return new Map();
+            const substitutions = new Map();
+            for (let index = 0; index < current.params.length; index++) {
+              const parameter = current.params[index];
+              const key = bindings.get(parameter);
+              if (!key || parameterIsReassigned(file, current, key)) return new Map();
+              substitutions.set(key, args[index]);
+            }
+            return substitutions;
+          }
+        }
+        current = parents?.get(current);
+      }
+      return new Map();
+    };
     const serializedWorkerEvaluateCallbacks = new Set();
     visit(ast, node => {
       if (node.type === 'CallExpression' && isNativePlaywrightEvaluate(node) &&
@@ -7659,7 +7692,9 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
               sourceFileBindingsByFile.get(file),
               0,
               new Set(),
-              sourceFunctionSummariesByFile.get(file)
+              sourceFunctionSummariesByFile.get(file),
+              new Set(),
+              sourceParameterSubstitutionsForBoundary(node)
             ).map(sourcePath => path.relative(path.dirname(file), sourcePath))
             : [];
           if (sourceFile) {
