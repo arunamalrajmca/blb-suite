@@ -935,7 +935,7 @@ test('retains uncertainty for computed reflective and constructor member aliases
     'Reflective(target, key);',
     'Reflective = replacement;',
     'Reflective(target, key);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const identities = result.observations.filter(item => item.kind === 'computed-member-alias-identity');
   assert.equal(identities.length, 2, JSON.stringify(result.observations));
