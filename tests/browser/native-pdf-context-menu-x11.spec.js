@@ -97,6 +97,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'550','307']);
     execFileSync('xdotool', ['click','--clearmodifiers','1']);
     execFileSync('xdotool', ['key','--clearmodifiers','ctrl+a']);
+    await pdfPage.waitForTimeout(250);
     execFileSync('xdotool', ['key','--clearmodifiers','ctrl+c']);
     const copiedPdfSelection = execFileSync('xclip', ['-o','-selection','clipboard','-target','UTF8_STRING'], {
       encoding:'utf8', timeout:5000
