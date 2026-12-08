@@ -73,10 +73,15 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       const tabs = await chrome.tabs.query({active:true,lastFocusedWindow:true});
       const tab = tabs[0];
       return {
+        url: tab?.url || '',
+        title: tab?.title || '',
         pdfViewer: !!tab?.url && isPdfViewerTab(tab),
         menuEligible: !!tab && await shouldShowSelectionContextMenu(tab, '')
       };
-    }), {timeout:20000}).toEqual({pdfViewer:true,menuEligible:true});
+    }), {timeout:20000}).toMatchObject({pdfViewer:true,menuEligible:true});
+    const nativePdfTab = await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0] || null);
+    console.log('Native PDF browser tab: ' + JSON.stringify({url:nativePdfTab?.url,title:nativePdfTab?.title}));
+    expect(nativePdfTab?.url || '').toMatch(/^chrome-extension:\/\//);
 
     // X11 input is required here: Playwright's renderer-level right-click does
     // not select an item from Chromium's browser-owned extension context menu.
@@ -84,6 +89,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     await pdfPage.waitForTimeout(1200);
     const focusedWindow = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
+    console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
     // The test PDF uses a 24pt line near the upper-left page margin. Chromium's
     // default PDF fit-to-width view places that line within this stable region
@@ -100,8 +106,9 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // Preserve the actual X11 desktop menu for diagnosis; Playwright's page
     // screenshot cannot capture Chromium's browser-owned PDF plugin surface.
     try {
-      const desktopShot = path.join(tempRoot, 'x11-context-menu.png');
-      execFileSync('import', ['-window','root',desktopShot]);
+      const desktopShot = path.join(process.cwd(), 'test-results', 'native-pdf-context-menu-x11-screen.png');
+      fs.mkdirSync(path.dirname(desktopShot), {recursive:true});
+      execFileSync('import', ['-window',focusedWindow,desktopShot]);
       await test.info().attach('native-pdf-context-menu-x11-screen', {
         body: fs.readFileSync(desktopShot),
         contentType: 'image/png'
