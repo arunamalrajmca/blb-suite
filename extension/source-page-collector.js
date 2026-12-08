@@ -291,13 +291,21 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
           button.textContent = "Open Bible References in BLB";
           button.title = "Collect all linked Bible references on this page and open them together in BLB MultiVerse.";
           button.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:2147483647;background:#292a2d;color:#f1f3f4;border:1px solid #505257;border-radius:7px;padding:9px 12px;font:600 13px Arial,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.42)";
-          button.addEventListener("click", event => {
+          const handleSourcePageMultiVerseButtonClick = event => {
             event.preventDefault();
             event.stopPropagation();
             openSourcePageBibleReferencesInMultiVerse();
-          });
+          };
+          button.addEventListener("click", handleSourcePageMultiVerseButtonClick);
           document.body.appendChild(button);
           makeBlbMultiVerseButtonDraggable(button);
+          cleanupCallbacks.push(() => {
+            button.removeEventListener("click", handleSourcePageMultiVerseButtonClick);
+            button.__blbDragCleanup?.();
+            button.remove();
+            document.getElementById(buttonId + "-reset-position")?.remove();
+            document.getElementById(statusId)?.remove();
+          });
         }
     
         const ensureSourcePageButtonWhenReady = () => ensureSourcePageMultiVerseButton().catch(() => {});
