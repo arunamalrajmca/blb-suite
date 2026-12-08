@@ -5,33 +5,38 @@ on:
     branches: [ main ]
     types: [opened, synchronize, reopened, labeled]
     paths:
-      - 'extension/background.js'
-      - 'extension/manifest.json'
+      # Native tests load the complete unpacked extension and depend on the
+      # shared Playwright, inventory, and checkpoint runners.
+      - 'extension/**'
       - 'tests/browser/fixtures.js'
       - 'tests/browser/service-worker-shortcut-headed.spec.js'
       - 'tests/browser/native-prerender-activation.spec.js'
-      # The full audit delegates native keyboard and prerender cases to this X11 workflow.
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
+      - '.github/actions/ci-section-checkpoint/action.yml'
       - 'package.json'
       - 'package-lock.json'
+      - 'playwright.config.js'
       - 'scripts/test-suite-inventory.json'
+      - 'scripts/test-suite-inventory.mjs'
       - 'scripts/ci-section-checkpoint.mjs'
-      - '.github/actions/ci-section-checkpoint/action.yml'
   push:
     branches: [ main ]
     paths:
-      - 'extension/background.js'
-      - 'extension/manifest.json'
+      # Keep direct-main pushes aligned with the pull-request trigger contract.
+      - 'extension/**'
       - 'tests/browser/fixtures.js'
       - 'tests/browser/service-worker-shortcut-headed.spec.js'
       - 'tests/browser/native-prerender-activation.spec.js'
-      # The full audit delegates native keyboard and prerender cases to this X11 workflow.
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
+      - '.github/actions/ci-section-checkpoint/action.yml'
       - 'package.json'
       - 'package-lock.json'
+      - 'playwright.config.js'
       - 'scripts/test-suite-inventory.json'
+      - 'scripts/test-suite-inventory.mjs'
+      - 'scripts/ci-section-checkpoint.mjs'
   workflow_dispatch:
 
 concurrency:
