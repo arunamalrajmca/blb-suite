@@ -300,3 +300,121 @@ test.describe("The King's Bible MultiVerse collector behavior", () => {
   });
 
 });
+
+
+test("The King's Bible collector releases its button and click callback on reinjection", async () => {
+  class MockElement {
+    constructor(tagName, ownerDocument) {
+      this.tagName = tagName.toUpperCase();
+      this.ownerDocument = ownerDocument;
+      this.listeners = new Map();
+      this.style = {};
+      this.parentNode = null;
+      this.id = '';
+    }
+    addEventListener(type, listener) {
+      const listeners = this.listeners.get(type) || [];
+      listeners.push(listener);
+      this.listeners.set(type, listeners);
+    }
+    removeEventListener(type, listener) {
+      this.listeners.set(type, (this.listeners.get(type) || []).filter(item => item !== listener));
+    }
+    appendChild(child) {
+      child.parentNode = this;
+      this.ownerDocument.elements.set(child.id, child);
+      return child;
+    }
+    remove() {
+      if (this.parentNode) this.parentNode = null;
+      if (this.id) this.ownerDocument.elements.delete(this.id);
+    }
+  }
+
+  const document = {
+    readyState: 'complete',
+    elements: new Map(),
+    createElement(tagName) { return new MockElement(tagName, this); },
+    getElementById(id) { return this.elements.get(id) || null; },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    removeEventListener() {},
+    body: null,
+    documentElement: { }
+  };
+  document.body = new MockElement('body', document);
+  let dragCleanupCalls = 0;
+  const storageListeners = new Set();
+  const context = {
+    document,
+    location: {
+      hostname: 'www.thekingsbible.com',
+      pathname: '/Dictionary/test',
+      href: 'https://www.thekingsbible.com/Dictionary/test'
+    },
+    URL,
+    BOOKS: books,
+    normalizeSelectionText,
+    parseRef,
+    resolveBibleReference,
+    blbUrl,
+    isSuiteEnabled: async () => true,
+    isSuiteEnabledNow: () => true,
+    makeBlbMultiVerseButtonDraggable(button) {
+      button.__blbDragCleanup = () => { dragCleanupCalls += 1; };
+    },
+    BLBSourcePageCollectorSites: {
+      'thekingsbible.com': { collectorModule: 'kings-bible' }
+    },
+    chrome: {
+      storage: {
+        onChanged: {
+          addListener(listener) { storageListeners.add(listener); },
+          removeListener(listener) { storageListeners.delete(listener); }
+        }
+      }
+    },
+    setTimeout() { return 1; },
+    clearTimeout() {},
+    requestAnimationFrame() { return 1; },
+    cancelAnimationFrame() {},
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    queueMicrotask(callback) { callback(); }
+  };
+  vm.runInNewContext(contentSource, context);
+  const initialize = options => context.BLBKingsBibleCollector.initialize(options);
+  const options = {
+    BOOKS: books,
+    normalizeSelectionText,
+    parseRef,
+    resolveBibleReference,
+    blbUrl,
+    isSuiteEnabled: async () => true,
+    isSuiteEnabledNow: () => true,
+    makeBlbMultiVerseButtonDraggable: context.makeBlbMultiVerseButtonDraggable
+  };
+
+  initialize(options);
+  await Promise.resolve();
+  const firstButton = document.getElementById('blb-suite-kingsbible-multiverse');
+  expect(firstButton).not.toBeNull();
+  const firstClick = firstButton.listeners.get('click') || [];
+  expect(firstClick).toHaveLength(1);
+
+  context.__blbKingsBibleCollectorCleanup();
+  expect(document.getElementById('blb-suite-kingsbible-multiverse')).toBeNull();
+  expect(firstButton.listeners.get('click')).toHaveLength(0);
+  expect(dragCleanupCalls).toBe(1);
+  expect(storageListeners.size).toBe(0);
+
+  initialize(options);
+  await Promise.resolve();
+  const replacementButton = document.getElementById('blb-suite-kingsbible-multiverse');
+  expect(replacementButton).not.toBeNull();
+  expect(replacementButton).not.toBe(firstButton);
+  expect(replacementButton.listeners.get('click')).toHaveLength(1);
+  context.__blbKingsBibleCollectorCleanup();
+});
