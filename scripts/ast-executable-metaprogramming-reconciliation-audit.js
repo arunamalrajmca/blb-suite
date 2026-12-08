@@ -8,7 +8,7 @@ const executableCoverage = require('./ast-executable-source-coverage-audit');
 const metaprogramming = require('./ast-runtime-metaprogramming-uncertainty-audit');
 
 function normalizeFile(file) {
-  return String(file || '').replace(/\\\\/g, '/').replace(/^\\.\\//, '');
+  return String(file || '').replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
 function reconcile(executable, census) {
