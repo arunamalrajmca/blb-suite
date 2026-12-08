@@ -146,6 +146,12 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
         button.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openAllWebsterRefs();});
         mount.appendChild(button);
         makeBlbMultiVerseButtonDraggable(button);
+        cleanupCallbacks.push(() => {
+          button.__blbDragCleanup?.();
+          button.remove();
+          document.getElementById("blb-suite-webster-multiverse-reset-position")?.remove();
+          document.getElementById("blb-suite-webster-status")?.remove();
+        });
       }
     
       // Global external redirects default OFF. Keep this handler fail-closed when storage is empty or unavailable.
