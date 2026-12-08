@@ -12,6 +12,20 @@ const SKIP = new Set(['.git', 'node_modules', 'coverage', 'test-results', 'playw
 const EXT = ['.js', '.cjs', '.mjs'];
 const analysisProfile = { traversalCalls: 0, traversalNodes: 0, traversalDurationMs: 0, bindingAnalysisCalls: 0, bindingAnalysisDurationMs: 0 };
 
+function stableSerialize(value) {
+  if (value === undefined) return 'null';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(stableSerialize).join(',') + ']';
+  return '{' + Object.keys(value).filter(key => value[key] !== undefined).sort()
+    .map(key => JSON.stringify(key) + ':' + stableSerialize(value[key])).join(',') + '}';
+}
+function digestRecords(records) {
+  const serialized = records.map(stableSerialize).sort();
+  const hash = crypto.createHash('sha256');
+  for (const item of serialized) hash.update(item + '\n');
+  return hash.digest('hex');
+}
+
 function walk(root) {
   const files = [];
   function visit(dir) {
