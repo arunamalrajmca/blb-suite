@@ -8622,6 +8622,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
   // same-named locals in different modules cannot be conflated.
   const runtimeFlow = require('./ast-runtime-flow-reachability-audit');
   const runtimeFlowProfile = [];
+  const runtimeFlowSemanticFiles = [];
   const runtimeFlowStarted = process.hrtime.bigint();
   for (const [file, ast] of asts) {
     const fileStarted = process.hrtime.bigint();
@@ -8629,12 +8630,47 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     // parse per file while retaining the runtime-flow analyzer's own scope and
     // flow analysis over the same syntax tree.
     const local = runtimeFlow.analyzeFile(root, file, ast, bindingByFile.get(file).scopeManager);
+    const phaseProfile = runtimeFlow.getPhaseProfile(local);
+    const flowEdgeKinds = {};
+    for (const edge of local.flowEdges) {
+      flowEdgeKinds[edge.kind] = (flowEdgeKinds[edge.kind] || 0) + 1;
+    }
+    const findingCategories = {};
+    const findingKinds = {};
+    for (const finding of local.findings) {
+      findingCategories[finding.category] = (findingCategories[finding.category] || 0) + 1;
+      findingKinds[finding.kind] = (findingKinds[finding.kind] || 0) + 1;
+    }
+    const astTraversals = (phaseProfile?.astTraversals || []).map(traversal => ({
+      caller: traversal.caller,
+      phaseName: traversal.phaseName || null,
+      nodes: traversal.nodes,
+      metrics: Object.fromEntries(Object.entries(traversal.metrics || {})
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([operation, metric]) => [operation, metric.calls]))
+    })).sort((left, right) =>
+      String(left.caller || '').localeCompare(String(right.caller || '')) ||
+      String(left.phaseName || '').localeCompare(String(right.phaseName || '')));
+    runtimeFlowSemanticFiles.push({
+      file: rel(root, file),
+      functions: local.functions,
+      findings: local.findings.length,
+      findingCategories: Object.fromEntries(Object.entries(findingCategories).sort(([left], [right]) => left.localeCompare(right))),
+      findingKinds: Object.fromEntries(Object.entries(findingKinds).sort(([left], [right]) => left.localeCompare(right))),
+      flowEdges: local.flowEdges.length,
+      flowEdgeKinds: Object.fromEntries(Object.entries(flowEdgeKinds).sort(([left], [right]) => left.localeCompare(right))),
+      propertyReadCandidates: phaseProfile?.propertyReadCandidates || 0,
+      containerReadCandidates: phaseProfile?.containerReadCandidates || 0,
+      propertyReadEdges: phaseProfile?.propertyReadEdges || 0,
+      containerReadEdges: phaseProfile?.containerReadEdges || 0,
+      astTraversals
+    });
     runtimeFlowProfile.push({
       file: rel(root, file),
       durationMs: Number(process.hrtime.bigint() - fileStarted) / 1e6,
       flowEdges: local.flowEdges.length,
       findings: local.findings.length,
-      phaseProfile: runtimeFlow.getPhaseProfile(local)
+      phaseProfile
     });
     for (const edge of local.flowEdges) {
       edges.push({
@@ -8946,7 +8982,8 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     runtimeFlowProfile: {
       durationMs: runtimeFlowDurationMs,
       filesAnalyzed: runtimeFlowProfile.length,
-      slowestFiles: runtimeFlowProfile.slice(0, 12)
+      slowestFiles: runtimeFlowProfile.slice(0, 12),
+      semanticFiles: runtimeFlowSemanticFiles.sort((left, right) => left.file.localeCompare(right.file))
     },
     filesAnalyzed: asts.size, parseErrors: errors, roots: [...roots].map(file => rel(root, file)).sort(),
     edges, dynamicSites: sites, uncertainty, uncertaintySummary, functionArraySummaries, reachable: [...reachable].map(file => rel(root, file)).sort(),
