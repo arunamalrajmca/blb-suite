@@ -943,6 +943,23 @@ test('does not treat shadowed eval or global-object aliases as host code-generat
 });
 
 
+test('does not treat shadowed Reflect.apply.bind or Reflect.construct.bind as global reflective execution', () => {
+  const result = run([
+    'function local(Reflect) {',
+    '  const compile = eval;',
+    '  Reflect.apply.bind(Reflect)(compile, null, [source]);',
+    '  Reflect.construct.bind(Reflect)(compile, [source]);',
+    '}'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use').length, 0,
+    JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-escape').length, 2,
+    JSON.stringify(result.observations));
+});
+
 test('tracks code-generation aliases through inline bound Reflect.apply and Reflect.construct', () => {
   const result = run([
     'let compile = eval;',
