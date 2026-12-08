@@ -526,6 +526,33 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, ini
     }
   }
 }
+function reportComputedMemberAliasIdentity(file, ast, identifier, name, member, add, initializerWriteStart = null) {
+  const marker = identifier.start + ':' + identifier.end;
+  const references = bindingReferences(ast, identifier);
+  const key = keyShape(member.property);
+  add(file, identifier, 'computed-member-alias-identity',
+    'binding ' + name + ' captures a computed member value; key shape ' + key +
+      ' may select a constructor or reflective operation, so member identity remains unresolved',
+    'unresolved-alias-identity');
+  reportAliasEscapes(file, ast, references, name, 'computed-member-alias-escape', add);
+  for (const reference of references) {
+    if (reference.isWrite() && reference.identifier.start !== identifier.start &&
+        reference.identifier.start !== initializerWriteStart) {
+      add(file, reference.identifier, 'computed-member-alias-reassignment',
+        'binding ' + name + ' is reassigned after a computed member read; later identity is unresolved',
+        'unresolved-alias-identity');
+    }
+    if (!reference.isRead()) continue;
+    const parent = parentByPositionFor(ast).get(reference.identifier.start + ':' + reference.identifier.end);
+    if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
+        parent.callee?.start === reference.identifier.start &&
+        parent.callee?.end === reference.identifier.end) {
+      add(file, reference.identifier, 'computed-member-alias-invocation',
+        'binding ' + name + ' is invoked or constructed after a computed member read; target identity is unresolved',
+        'unresolved-alias-identity');
+    }
+  }
+}
 function reportReflectiveAliasUse(file, ast, identifier, name, add, initializerWriteStart = null, seenBindings = new Set()) {
   const marker = identifier.start + ':' + identifier.end;
   if (seenBindings.has(marker)) return;
@@ -1757,6 +1784,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
             staticMemberProperty(right) === 'constructor') {
           reportIndirectConstructorAliasUse(file, ast, declaration, node.left.name, add, node.left.start, unresolved);
         }
+        if (declaration && right?.type === 'MemberExpression' && right.computed &&
+            staticMemberProperty(right) === null) {
+          reportComputedMemberAliasIdentity(file, ast, declaration, node.left.name, right, add, node.left.start);
+        }
       }
       // Record aliases as provenance leads, not as proof that the alias is invoked.
       // A later reassignment or escape can change identity; keep that boundary explicit.
@@ -1764,6 +1795,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const init = node.init;
         if (init?.type === 'MemberExpression' && staticMemberProperty(init) === 'constructor') {
           reportIndirectConstructorAliasUse(file, ast, node.id, node.id.name, add, null, unresolved);
+        }
+        if (init?.type === 'MemberExpression' && init.computed &&
+            staticMemberProperty(init) === null) {
+          reportComputedMemberAliasIdentity(file, ast, node.id, node.id.name, init, add);
         }
         if (init?.type === 'Identifier' && init.name === 'Reflect' &&
             unresolved.has(init.start + ':' + init.end)) {
