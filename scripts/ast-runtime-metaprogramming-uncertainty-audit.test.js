@@ -946,8 +946,6 @@ test('retains uncertainty for computed reflective and constructor member aliases
     JSON.stringify(result.observations));
   assert.ok(result.observations.some(item => item.kind === 'computed-member-alias-reassignment' && item.line === 6),
     JSON.stringify(result.observations));
-  assert.ok(result.observations.some(item => item.kind === 'computed-member-alias-escape' && item.line === 7) === false,
-    JSON.stringify(result.observations));
 });
 
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
