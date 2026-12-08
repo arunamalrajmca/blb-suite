@@ -5,7 +5,82 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
+function readCorpusAbCheckpoint(performanceOutputPath, baselineSha) {
+  const samples = [];
+  const seenSamples = new Set();
+  let staleBaselineCheckpoint = false;
+  if (fs.existsSync(performanceOutputPath)) {
+    const contents = fs.readFileSync(performanceOutputPath, 'utf8');
+    const hasTerminatingNewline = /\r?\n$/.test(contents);
+    const lines = contents.split(/\r?\n/);
+    if (hasTerminatingNewline) lines.pop();
+    for (const [lineIndex, line] of lines.entries()) {
+      let record;
+      try { record = JSON.parse(line); }
+      catch {
+        // An interrupted append can leave only the final JSONL record partial.
+        // Discard that tail and let the missing sample/summary be regenerated;
+        // malformed complete records or interior lines remain hard failures.
+        if (!hasTerminatingNewline && lineIndex === lines.length - 1) {
+          console.warn('Ignoring incomplete trailing corpus A/B checkpoint line ' + (lineIndex + 1));
+          break;
+        }
+        throw new Error('Malformed corpus A/B checkpoint at line ' + (lineIndex + 1));
+      }
+      // The final summary record is regenerated after all 30 paired observations.
+      if (!record.sample) continue;
+      if (record.scenario !== 'kjv-short-whitelist-first-use-ab' ||
+          !['baseline', 'candidate'].includes(record.sample.variant) ||
+          !Number.isInteger(record.sample.repetition) || record.sample.repetition < 1 ||
+          record.sample.repetition > 15) {
+        throw new Error('Corpus A/B checkpoint has an invalid sample identity.');
+      }
+      if (record.baselineSha !== baselineSha) {
+        staleBaselineCheckpoint = true;
+        continue;
+      }
+      const key = record.sample.variant + '|' + record.sample.repetition;
+      if (seenSamples.has(key)) throw new Error('Duplicate corpus A/B checkpoint: ' + key);
+      seenSamples.add(key);
+      samples.push(record.sample);
+    }
+  }
+  if (staleBaselineCheckpoint) {
+    samples.length = 0;
+    seenSamples.clear();
+  }
+  return { samples, seenSamples };
+}
+
 test.describe('On-demand normalized KJV corpus loading', () => {
+  test('corpus A/B checkpoint recovery discards only a malformed unterminated tail', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-corpus-checkpoint-test-'));
+    const file = path.join(root, 'samples.jsonl');
+    const baselineSha = 'a'.repeat(40);
+    const sampleRecord = {
+      scenario: 'kjv-short-whitelist-first-use-ab',
+      baselineSha,
+      sample: { variant: 'baseline', repetition: 1 }
+    };
+    const literalBackslashN = String.fromCharCode(92) + 'n';
+    try {
+      fs.writeFileSync(file,
+        JSON.stringify(sampleRecord) + '\n' +
+        JSON.stringify({ scenario: 'kjv-short-whitelist-first-use-ab', baselineSha }) + literalBackslashN
+      );
+      const recovered = readCorpusAbCheckpoint(file, baselineSha);
+      expect(recovered.samples).toEqual([sampleRecord.sample]);
+      expect([...recovered.seenSamples]).toEqual(['baseline|1']);
+
+      fs.writeFileSync(file, JSON.stringify(sampleRecord) + '\n' + '{malformed}' + literalBackslashN);
+      expect(() => readCorpusAbCheckpoint(file, baselineSha)).toThrow('Malformed corpus A/B checkpoint at line 2');
+
+      fs.writeFileSync(file, JSON.stringify(sampleRecord) + '\n' + '{malformed}\n' + JSON.stringify(sampleRecord) + '\n');
+      expect(() => readCorpusAbCheckpoint(file, baselineSha)).toThrow('Malformed corpus A/B checkpoint at line 2');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
   test('ordinary startup and reference-only classification do not load corpus data', async ({ extensionWorker }) => {
     const state = await extensionWorker.evaluate(async () => {
       const before = {
@@ -619,37 +694,7 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
 
   const performanceOutputPath = process.env.BLB_PERF_OUTPUT || path.join(repoRoot, 'blb-corpus-ab-results.jsonl');
   fs.mkdirSync(path.dirname(performanceOutputPath), { recursive: true });
-  const samples = [];
-  const seenSamples = new Set();
-  let staleBaselineCheckpoint = false;
-  if (fs.existsSync(performanceOutputPath)) {
-    const lines = fs.readFileSync(performanceOutputPath, 'utf8').split(/\r?\n/).filter(Boolean);
-    for (const [lineIndex, line] of lines.entries()) {
-      let record;
-      try { record = JSON.parse(line); }
-      catch { throw new Error('Malformed corpus A/B checkpoint at line ' + (lineIndex + 1)); }
-      // The final summary record is regenerated after all 30 paired observations.
-      if (!record.sample) continue;
-      if (record.scenario !== 'kjv-short-whitelist-first-use-ab' ||
-          !['baseline', 'candidate'].includes(record.sample.variant) ||
-          !Number.isInteger(record.sample.repetition) || record.sample.repetition < 1 ||
-          record.sample.repetition > 15) {
-        throw new Error('Corpus A/B checkpoint has an invalid sample identity.');
-      }
-      if (record.baselineSha !== baselineSha) {
-        staleBaselineCheckpoint = true;
-        continue;
-      }
-      const key = record.sample.variant + '|' + record.sample.repetition;
-      if (seenSamples.has(key)) throw new Error('Duplicate corpus A/B checkpoint: ' + key);
-      seenSamples.add(key);
-      samples.push(record.sample);
-    }
-  }
-  if (staleBaselineCheckpoint) {
-    samples.length = 0;
-    seenSamples.clear();
-  }
+  const { samples, seenSamples } = readCorpusAbCheckpoint(performanceOutputPath, baselineSha);
   // Strip any stale summary line while preserving every validated raw sample.
   fs.writeFileSync(performanceOutputPath, samples.map(sample => JSON.stringify({
     scenario:'kjv-short-whitelist-first-use-ab', baselineSha, sample
@@ -756,7 +801,7 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     rawSamples: samples
   };
   const output = JSON.stringify({ scenario: 'kjv-short-whitelist-first-use-ab', ...summary });
-  fs.appendFileSync(performanceOutputPath, output + '\\n');
+  fs.appendFileSync(performanceOutputPath, output + '\n');
   console.log('BLB_CORPUS_AB_OUTPUT ' + performanceOutputPath);
   console.log('BLB_CORPUS_AB_SUMMARY ' + output);
 
