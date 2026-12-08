@@ -1679,28 +1679,26 @@ test('source-page redirect listeners are retired on content bundle reinjection',
   await expectSingleRedirect();
 
   for (let iteration = 0; iteration < 3; iteration++) {
-    const cleanupCalls = await extensionWorker.evaluate(async id => {
+    await extensionWorker.evaluate(async id => {
+      await chrome.scripting.executeScript({
+        target:{tabId:id},
+        files:BLB_CONTENT_SCRIPT_FILES
+      });
+    }, tabId);
+    await expectSingleRedirect();
+  }
+
+  await extensionWorker.evaluate(async id => {
     const [result] = await chrome.scripting.executeScript({
       target:{tabId:id},
       world:'ISOLATED',
       func:() => {
-        globalThis.__blbContentSettingsCleanup?.();
-        const before = globalThis.__blbSourceRedirectMessages.length;
-        window.dispatchEvent(new CustomEvent('blb-suite-source-passage-click',{
-          detail:JSON.stringify({
-            href:'https://www.christianity.com/bible/kjv/john/3-16/',
-            label:'John 3:16'
-          })
-        }));
-        const calls = globalThis.__blbSourceRedirectMessages.length-before;
         chrome.runtime.sendMessage = globalThis.__blbSourceRedirectOriginalSendMessage;
         delete globalThis.__blbSourceRedirectOriginalSendMessage;
-        return calls;
       }
     });
-    return result.result;
+    return result?.result;
   }, tabId);
-  expect(cleanupCalls).toBe(0);
 });
 
 
