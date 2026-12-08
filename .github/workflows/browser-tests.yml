@@ -161,10 +161,10 @@ jobs:
                     node --test "$test_file"
                   fi
                   echo "repository audit"
-                  if [[ "$name" == "unified" ]]; then
-                    # Node's default ~4 GiB old-space ceiling is below the
-                    # unified audit's measured peak. The hosted Linux runner
-                    # has enough headroom for a bounded 5.5 GiB heap.
+                  if [[ "$name" == "runtime" || "$name" == "unified" ]]; then
+                    # Both heavyweight audits can exceed Node's default
+                    # ~4 GiB old-space ceiling on the complete repository.
+                    # They run alone and use a bounded 5.5 GiB heap.
                     if [[ -x /usr/bin/time ]]; then
                       /usr/bin/time -f "[$name] analysis_elapsed_seconds=%e peak_rss_kb=%M" node --max-old-space-size=5632 "$audit_file"
                     else
