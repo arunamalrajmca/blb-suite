@@ -2295,7 +2295,14 @@ test('reuses a caller-supplied AST without changing runtime-flow findings or edg
       ecmaVersion: 2022, sourceType: ast.sourceType || 'script',
       optimistic: false, ignoreEval: false, impliedStrict: false
     });
-    const reusedAstAndScope = analyzeFile(root, file, ast, sharedScopeManager);
+    const originalAnalyze = eslintScope.analyze;
+    let reusedAstAndScope;
+    try {
+      eslintScope.analyze = () => { throw new Error('shared scope manager should avoid a second scope analysis'); };
+      reusedAstAndScope = analyzeFile(root, file, ast, sharedScopeManager);
+    } finally {
+      eslintScope.analyze = originalAnalyze;
+    }
     assert.deepEqual(reusedAst, independentlyParsed);
     assert.deepEqual(reusedAstAndScope, independentlyParsed);
   } finally {
