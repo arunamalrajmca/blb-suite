@@ -3,9 +3,13 @@ name: Popup Chrome-Brave Rendering
 on:
   pull_request:
     paths:
-      - 'extension/popup.html'
-      - 'extension/popup.js'
+      # The comparison loads the unpacked extension and starts its service worker.
+      # Any extension module or manifest change can affect that browser contract.
+      - 'extension/**'
       - 'scripts/test-popup-cross-browser-rendering.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/popup-cross-browser-rendering.yml'
   workflow_dispatch:
 
 permissions:
