@@ -1310,13 +1310,14 @@ test("full audit delegates performance and physical-input tests to workflows tri
     "native Chromium _self prerender activation initializes the activated document without tab replacement",
     "native Chromium _blank prerender activation initializes the activated document without tab replacement",
     "native Chromium PDF viewer selection invokes the real extension context-menu item under X11",
+    "native Chromium optional-host permission prompt accepts a real grant under X11",
     "Show on BLB performance benchmark"
   ]) {
     assert.ok(audit.includes(title), "full audit must explicitly identify delegated test: " + title);
   }
   assert.ok(!audit.includes("physical right-click BLB context-menu action"),
     "the headless full audit must retain the right-click lifecycle regression");
-  assert.ok(audit.includes("Expected to delegate exactly 6 tests"), "full audit must fail if delegated test coverage changes unexpectedly");
+  assert.ok(audit.includes("Expected to delegate exactly 7 tests"), "full audit must fail if delegated test coverage changes unexpectedly");
   assert.ok(audit.includes("Interleaved baseline/candidate performance batch preserves isolated samples"),
     "the batched performance benchmark must remain delegated to its dedicated workflow");
   assert.ok(native.includes("tests/browser/service-worker-shortcut-headed.spec.js"),
