@@ -2335,13 +2335,24 @@ test('prints aggregated AST traversal callsite diagnostics without changing audi
     assert.ok(line, output.join('\\n'));
     const profile = JSON.parse(line.slice('Runtime-flow AST traversal callsite profile: '.length));
     assert.ok(profile.length > 0, line);
+    assert.ok(profile.some(item => item.phaseName === 'async-iterable-source-registration'));
     assert.ok(profile.every(item =>
       typeof item.caller === 'string' &&
+      (item.phaseName === null || typeof item.phaseName === 'string') &&
       Number.isInteger(item.traversals) && item.traversals > 0 &&
       Number.isInteger(item.nodes) && item.nodes > 0 &&
       Number.isFinite(item.durationMs) &&
       Number.isFinite(item.maxDurationMs) &&
       Number.isInteger(item.files) && item.files > 0));
+    const subphaseLine = output.find(item => item.startsWith('Runtime-flow AST traversal subphase profile: '));
+    assert.ok(subphaseLine, output.join('\\n'));
+    const subphases = JSON.parse(subphaseLine.slice('Runtime-flow AST traversal subphase profile: '.length));
+    assert.ok(subphases.some(item => item.operation === 'resolveAsyncIterableExpressions'));
+    assert.ok(subphases.every(item =>
+      typeof item.operation === 'string' &&
+      Number.isInteger(item.calls) && item.calls > 0 &&
+      Number.isFinite(item.durationMs) &&
+      Number.isFinite(item.maxDurationMs)));
   } finally {
     console.log = originalLog;
     fs.rmSync(root, { recursive: true, force: true });
