@@ -335,6 +335,7 @@ function reflectiveInvocationArgumentPositions(ast, unresolved) {
       boundMethod.object?.type === 'Identifier' ? boundMethod.object : null;
     const boundReflectiveMethod = boundMethod?.type === 'MemberExpression' &&
       boundReflectRoot?.name === 'Reflect' &&
+      unresolved.has(boundReflectRoot.start + ':' + boundReflectRoot.end) &&
       ['apply', 'construct'].includes(staticMemberProperty(boundMethod));
     if (!directReflectiveMethod && !boundReflectiveMethod) return;
     const target = node.arguments[0];
