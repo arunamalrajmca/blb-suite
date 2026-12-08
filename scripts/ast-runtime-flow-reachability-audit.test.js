@@ -2327,7 +2327,7 @@ test('prints aggregated AST traversal callsite diagnostics without changing audi
   const output = [];
   try {
     fs.writeFileSync(path.join(root, 'fixture.js'),
-      'const registry = new Map(); registry.set("ready", () => work()); const callback = registry.get("ready"); callback();');
+      'const registry = new Map(); registry.set("ready", () => work()); const callback = registry.get("ready"); callback(); const values = ["alpha", "beta"];');
     console.log = (...args) => output.push(args.join(' '));
     const result = run(root);
     assert.ok(!Object.keys(result).includes('traversalProfiles'));
@@ -2347,7 +2347,8 @@ test('prints aggregated AST traversal callsite diagnostics without changing audi
     const subphaseLine = output.find(item => item.startsWith('Runtime-flow AST traversal subphase profile: '));
     assert.ok(subphaseLine, output.join('\\n'));
     const subphases = JSON.parse(subphaseLine.slice('Runtime-flow AST traversal subphase profile: '.length));
-    assert.ok(subphases.some(item => item.operation === 'resolveAsyncIterableExpressions'));
+    assert.ok(subphases.some(item => item.operation === 'addContainedReferences(array)'));
+    assert.ok(subphases.some(item => item.operation === 'addObjectPropertySlots(array)'));
     assert.ok(subphases.every(item =>
       typeof item.operation === 'string' &&
       Number.isInteger(item.calls) && item.calls > 0 &&
