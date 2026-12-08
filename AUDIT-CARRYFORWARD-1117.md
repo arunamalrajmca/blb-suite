@@ -1062,3 +1062,21 @@ The analyzer's deliberate test-override guard still prevents treating the Map na
 - Package validation and browser feature/spec matrices: selector-skipped.
 
 The callback-owner census is now **3 observations / 2 unique source locations**, all classified `unresolved-callback-owner`. This supersedes the earlier three-location census. The broader audit remains incomplete; no dead-code or unused-code conclusion is implied.
+
+
+## Dynamic-execution source provenance across Playwright page.evaluate — 2026-12-08
+
+### Fresh starting evidence
+
+- The latest completed repository AST audit on PR #1137 head `fd0d902741fda3402d36cb4cdac28cae48780bf6` reported **0 unresolved callback-owner observations**. This supersedes the older three-observation service-worker census recorded above; do not continue treating those three observations as outstanding.
+- Its dynamic-execution inventory contained **47 boundaries**: 46 Node VM boundaries and one Function constructor. All listed execution-boundary source files were under `scripts/` or `tests/`, not production `extension/` code.
+- A source scan of all **42 `extension/*.js` files** found no `eval`, `new Function`, Worker/SharedWorker construction, ServiceWorker registration, Worklet module loading, or dynamically created script element. The background service worker uses a fixed 13-entry `importScripts` filename array. Its `chrome.scripting.executeScript` sites use packaged file arrays or inline functions; no arbitrary source-string injection was found in those sites.
+
+### Identified source-origin gap
+
+- `tests/browser/rediscover-sagacity-button.spec.js` builds `helpers` from source fragments read/extracted from `extension/content.js` and `extension/source-page-collector.js`, then passes the string as the argument to a verified Playwright `page.evaluate()` callback. That serialized callback passes its `helperSource` parameter to `new Function()`.
+- The current dynamic-boundary report correctly identifies the Function-constructor boundary but reports no `sourceOriginScopes`, because the source-provenance walk does not transfer argument identity across the verified Page.evaluate serialization boundary.
+- Added a narrow analyzer proof for inline callbacks passed to a verified, unmodified Playwright Page fixture: exact argument/parameter arity, identifier parameters only, no spread arguments, and no parameter reassignment. The source argument is then traced through the existing immutable source-origin analysis.
+- Added a positive two-file source-origin regression and negative regressions for parameter reassignment and an overridden `page.evaluate` method. These expectations are authored but remain pending execution by the latest-head unified audit test suite.
+
+Audit tooling/tests/documentation only. No production extension behavior, manifest, permissions, storage schema, version, or release changes.
