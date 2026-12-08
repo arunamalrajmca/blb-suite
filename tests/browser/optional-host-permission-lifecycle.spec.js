@@ -1462,12 +1462,20 @@ test('host permission revocation immediately hides both global selection menus',
         // on visibility policy rather than whichever tab/focus event wins a
         // concurrent global-menu refresh.
         selectionMenuKnownPresent = true;
-        await syncWebSelectionContextMenuVisibility({url:'https://example.com/',title:''}, false, () => true);
+        // Use one current context generation for both synchronizers. Their
+        // third argument is a generation token, not a callback; passing a
+        // function makes the stale-context guard reject both visibility updates.
+        const visibilityContextGeneration = beginSelectionMenuContextSync();
+        await syncWebSelectionContextMenuVisibility(
+          {url:'https://example.com/',title:''}, false, visibilityContextGeneration
+        );
         // The PDF menu may not be installable in every Chromium test
         // environment (file-URL menu registration is browser-managed). Exercise
         // its visibility synchronizer with a known-present menu as well.
         pdfSelectionMenuKnownPresent = true;
-        await syncPdfSelectionContextMenuVisibility({url:'https://example.com/',title:''}, () => true);
+        await syncPdfSelectionContextMenuVisibility(
+          {url:'https://example.com/',title:''}, visibilityContextGeneration
+        );
         return updates;
       } finally {
         chrome.permissions.contains = originalContains;
