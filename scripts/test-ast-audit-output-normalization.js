@@ -14,7 +14,7 @@ test('AST concurrency equivalence ignores only wall-clock profile diagnostics', 
     'Unified analyzer traversal/binding profile: {"traversalCalls":10,"traversalDurationMs":4.2}',
     'Runtime-flow phase profile: {"durationMs":90.1,"filesAnalyzed":192}',
     'Runtime-flow AST traversal callsite profile: [{"caller":"at alpha (audit.js:10:2)","phaseName":"async-iterable-source-registration","traversals":2,"nodes":100,"durationMs":4.5,"maxDurationMs":3.2,"files":10},{"caller":"at beta (audit.js:20:2)","phaseName":null,"traversals":1,"nodes":50,"durationMs":2.5,"maxDurationMs":1.7,"files":5}]',
-    'Runtime-flow AST traversal subphase profile: [{"operation":"resolveAsyncIterableExpressions","calls":10,"durationMs":4.5,"maxDurationMs":3.2},{"operation":"classForInstanceExpression","calls":5,"durationMs":2.5,"maxDurationMs":1.7}]',
+    'Runtime-flow AST traversal subphase profile: [{"operation":"addContainedReferences(array)","calls":10,"durationMs":4.5,"maxDurationMs":3.2},{"operation":"addObjectPropertySlots(array)","calls":5,"durationMs":2.5,"maxDurationMs":1.7}]',
     'Uncertainty observations by kind: {"unresolved-computed-property":592}'
   ].join('\n');
   const second = [
@@ -26,7 +26,7 @@ test('AST concurrency equivalence ignores only wall-clock profile diagnostics', 
     'Unified analyzer traversal/binding profile: {"traversalCalls":10,"traversalDurationMs":55.1}',
     'Runtime-flow phase profile: {"durationMs":400.7,"filesAnalyzed":192}',
     'Runtime-flow AST traversal callsite profile: [{"caller":"at beta (audit.js:20:2)","phaseName":null,"traversals":1,"nodes":50,"durationMs":12.5,"maxDurationMs":8.7,"files":5},{"caller":"at alpha (audit.js:10:2)","phaseName":"async-iterable-source-registration","traversals":2,"nodes":100,"durationMs":84.1,"maxDurationMs":70.2,"files":10}]',
-    'Runtime-flow AST traversal subphase profile: [{"operation":"classForInstanceExpression","calls":5,"durationMs":25.5,"maxDurationMs":17.7},{"operation":"resolveAsyncIterableExpressions","calls":10,"durationMs":84.1,"maxDurationMs":70.2}]',
+    'Runtime-flow AST traversal subphase profile: [{"operation":"addObjectPropertySlots(array)","calls":5,"durationMs":25.5,"maxDurationMs":17.7},{"operation":"addContainedReferences(array)","calls":10,"durationMs":84.1,"maxDurationMs":70.2}]',
     'Uncertainty observations by kind: {"unresolved-computed-property":592}'
   ].join('\n');
 
