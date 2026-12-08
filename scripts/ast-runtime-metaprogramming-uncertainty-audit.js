@@ -1908,6 +1908,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
               node.type === 'AssignmentExpression' ? aliasIdentifier.start : null, unresolved);
           }
         }
+        for (const property of destructuringPattern.properties || []) {
+          if (property.type !== 'Property' || !property.computed ||
+              property.value?.type !== 'Identifier') continue;
+          const aliasIdentifier = property.value;
+          const declaration = bindingDeclarationIdentifier(ast, aliasIdentifier) || aliasIdentifier;
+          const computedMember = { type: 'MemberExpression', computed: true, property: property.key };
+          const key = staticMemberProperty(computedMember);
+          if (key === 'constructor') {
+            reportIndirectConstructorAliasUse(file, ast, declaration, aliasIdentifier.name, add,
+              node.type === 'AssignmentExpression' ? aliasIdentifier.start : null, unresolved);
+          } else if (key === null) {
+            reportComputedMemberAliasIdentity(file, ast, declaration, aliasIdentifier.name,
+              computedMember, add,
+              node.type === 'AssignmentExpression' ? aliasIdentifier.start : null);
+          }
+        }
       }
       if (destructuringPattern?.type === 'ArrayPattern' && destructuringSource?.type === 'ArrayExpression') {
         destructuringPattern.elements.forEach((element, index) => {
