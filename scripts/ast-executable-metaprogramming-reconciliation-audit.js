@@ -26,8 +26,16 @@ function reconcile(executable, census) {
   const observations = (census.observations || []).filter(item =>
     extensionFiles.has(normalizeFile(item.file))
   );
+  const symlinkInventoryPaths = new Set((executable.dynamicSites || [])
+    .filter(item => item.api === 'extension-source-symlink')
+    .map(item => normalizeFile(item.file)));
+  const censusExcludedSources = executableEntries
+    .filter(item => !censusFiles.has(normalizeFile(item.file)) &&
+      symlinkInventoryPaths.has(normalizeFile(item.file)))
+    .map(item => normalizeFile(item.file));
   const missingFromCensus = executableEntries
-    .filter(item => !censusFiles.has(normalizeFile(item.file)))
+    .filter(item => !censusFiles.has(normalizeFile(item.file)) &&
+      !symlinkInventoryPaths.has(normalizeFile(item.file)))
     .map(item => normalizeFile(item.file));
   const missingFromExecutableInventory = (census.sourceFiles || [])
     .map(normalizeFile)
@@ -64,6 +72,7 @@ function reconcile(executable, census) {
       executableJavaScriptFiles: executableEntries.length,
       metaprogrammingCensusFiles: censusFiles.size,
       executableFilesMissingFromCensus: missingFromCensus.length,
+      executableSymlinkPathsExcludedFromCensus: censusExcludedSources.length,
       extensionFilesMissingFromExecutableInventory: missingFromExecutableInventory.length,
       extensionParseFailureFiles: parseFailureFiles.length,
       executableUnparsedFiles: executableUnparsed.length,
@@ -72,6 +81,7 @@ function reconcile(executable, census) {
       extensionMetaprogrammingObservations: observations.length
     },
     missingFromCensus,
+    censusExcludedSources,
     missingFromExecutableInventory,
     parseFailures: parseFailureFiles.map(file => ({ file, errors: parseFailures.get(file) })),
     executableUnparsed,
@@ -93,6 +103,7 @@ function run(root = path.resolve(__dirname, '..')) {
   for (const [key, value] of Object.entries(result.summary)) console.log(key + ': ' + value);
   console.log('Metaprogramming observations by kind: ' + JSON.stringify(result.observationCountsByKind));
   for (const item of result.missingFromCensus) console.log('CENSUS-COVERAGE-GAP ' + item);
+  for (const item of result.censusExcludedSources) console.log('CENSUS-SYMLINK-EXCLUSION ' + item + ' — executable inventory follows this internal symlink; metaprogramming census does not follow symlinks');
   for (const item of result.missingFromExecutableInventory) console.log('EXECUTABLE-INVENTORY-GAP ' + item);
   for (const item of result.parseFailures) console.log('PARSE-FAILURE ' + item.file + ' — ' + item.errors.join('; '));
   for (const item of result.unaccountedExecutableFiles) {
