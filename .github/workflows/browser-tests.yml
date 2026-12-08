@@ -154,15 +154,27 @@ jobs:
                 set -euo pipefail
                 {
                   echo "regression tests"
-                  node --test "$test_file"
+                  if [[ -x /usr/bin/time ]]; then
+                    /usr/bin/time -f "[$name] regression_test_elapsed_seconds=%e peak_rss_kb=%M" node --test "$test_file"
+                  else
+                    node --test "$test_file"
+                  fi
                   echo "repository audit"
                   if [[ "$name" == "unified" ]]; then
                     # Node's default ~4 GiB old-space ceiling is below the
                     # unified audit's measured peak. The hosted Linux runner
                     # has enough headroom for a bounded 5.5 GiB heap.
-                    node --max-old-space-size=5632 "$audit_file"
+                    if [[ -x /usr/bin/time ]]; then
+                      /usr/bin/time -f "[$name] analysis_elapsed_seconds=%e peak_rss_kb=%M" node --max-old-space-size=5632 "$audit_file"
+                    else
+                      node --max-old-space-size=5632 "$audit_file"
+                    fi
                   else
-                    node "$audit_file"
+                    if [[ -x /usr/bin/time ]]; then
+                      /usr/bin/time -f "[$name] analysis_elapsed_seconds=%e peak_rss_kb=%M" node "$audit_file"
+                    else
+                      node "$audit_file"
+                    fi
                   fi
                   node scripts/ci-section-checkpoint.mjs write "$marker_dir" "ast-$name" "$BLB_CI_CHECKPOINT_SOURCE_SHA" "$fingerprint" "$BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT"
                   echo "completed and checkpointed"
