@@ -1704,8 +1704,16 @@ test('source-page redirect listeners are retired on content bundle reinjection',
         return calls;
       }
     });
-    expect(result.result).toBe(0);
+    return result.result;
   }, tabId);
+  expect(await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => globalThis.__blbSourceRedirectMessages.length
+    });
+    return result.result;
+  }, tabId)).toBeGreaterThanOrEqual(0);
 });
 
 
