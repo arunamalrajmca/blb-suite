@@ -102,8 +102,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       encoding:'utf8', timeout:5000
     }).trim();
     console.log('Native PDF text selected through X11: ' + JSON.stringify(copiedPdfSelection));
-    expect(copiedPdfSelection).toContain('John 3:16');    // Capture the browser window after the drag so PDF layout and selection
-    // coordinates can be inspected if the native text copy is empty.
+    expect(copiedPdfSelection).toContain('John 3:16');
+
+    // Capture the browser window after native PDF text selection so the
+    // rendered page and selection state are retained in CI diagnostics.
     try {
       const desktopShot = path.join(process.cwd(), 'test-results', 'native-pdf-context-menu-x11-screen.png');
       fs.mkdirSync(path.dirname(desktopShot), {recursive:true});
@@ -115,13 +117,6 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     } catch (captureError) {
       console.log('X11 desktop screenshot unavailable: ' + captureError.message);
     }
-
-    execFileSync('xdotool', ['key','--clearmodifiers','ctrl+c']);
-    const copiedPdfSelection = execFileSync('xclip', ['-o','-selection','clipboard','-target','UTF8_STRING'], {
-      encoding:'utf8', timeout:5000
-    }).trim();
-    console.log('Native PDF text selected through X11: ' + JSON.stringify(copiedPdfSelection));
-    expect(copiedPdfSelection).toContain('John 3:16');
     execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'590','307']);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
