@@ -574,6 +574,9 @@ function bindingMap(ast) {
     }
   }
   ids.allKeysByIdentifier = allKeysByIdentifier;
+  // Share the exact scope graph with runtime-flow analysis instead of
+  // rebuilding the same eslint-scope model for every source file.
+  ids.scopeManager = manager;
   return ids;
 }
 function directFunctionReturns(functionNode) {
@@ -8625,7 +8628,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
     // Reuse the AST parsed above. This removes a second disk read and Acorn
     // parse per file while retaining the runtime-flow analyzer's own scope and
     // flow analysis over the same syntax tree.
-    const local = runtimeFlow.analyzeFile(root, file, ast);
+    const local = runtimeFlow.analyzeFile(root, file, ast, bindingByFile.get(file).scopeManager);
     runtimeFlowProfile.push({
       file: rel(root, file),
       durationMs: Number(process.hrtime.bigint() - fileStarted) / 1e6,
