@@ -4,6 +4,7 @@
 // This pass only adds positive edges and scoped uncertainty; it never proves code dead.
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const acorn = require('acorn');
 const eslintScope = require('eslint-scope');
 
@@ -8657,6 +8658,7 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
       findings: local.findings.length,
       findingCategories: Object.fromEntries(Object.entries(findingCategories).sort(([left], [right]) => left.localeCompare(right))),
       findingKinds: Object.fromEntries(Object.entries(findingKinds).sort(([left], [right]) => left.localeCompare(right))),
+      findingDigest: digestRecords(local.findings),
       flowEdges: local.flowEdges.length,
       flowEdgeKinds: Object.fromEntries(Object.entries(flowEdgeKinds).sort(([left], [right]) => left.localeCompare(right))),
       propertyReadCandidates: phaseProfile?.propertyReadCandidates || 0,
@@ -8986,7 +8988,13 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
       semanticFiles: runtimeFlowSemanticFiles.sort((left, right) => left.file.localeCompare(right.file))
     },
     filesAnalyzed: asts.size, parseErrors: errors, roots: [...roots].map(file => rel(root, file)).sort(),
-    edges, dynamicSites: sites, uncertainty, uncertaintySummary, functionArraySummaries, reachable: [...reachable].map(file => rel(root, file)).sort(),
+    edges, dynamicSites: sites, uncertainty,
+    semanticDigests: {
+      graphEdges: digestRecords(edges),
+      dynamicSites: digestRecords(sites),
+      uncertainty: digestRecords(uncertainty)
+    },
+    uncertaintySummary, functionArraySummaries, reachable: [...reachable].map(file => rel(root, file)).sort(),
     unresolvedByRoot, uncertainFiles, unreachableInventory, definiteUnreachable,
     initializerProvenanceDiagnostics: { unknownGlobalInitializerAccessFiles: [...unknownGlobalInitializerAccessFiles].sort(), unknownGlobalInitializerAccessSites }
   };
@@ -8998,6 +9006,9 @@ function run(root) {
   console.log('Parse errors: ' + result.parseErrors.length);
   console.log('Execution roots: ' + result.roots.length);
   console.log('Graph edges: ' + result.edges.length);
+  console.log('Complete graph-edge digest: ' + result.semanticDigests.graphEdges);
+  console.log('Complete dynamic-site digest: ' + result.semanticDigests.dynamicSites);
+  console.log('Complete uncertainty-observation digest: ' + result.semanticDigests.uncertainty);
   console.log('Unified analyzer traversal/binding profile: ' + JSON.stringify(result.analysisProfile));
   console.log('Runtime-flow phase profile: ' + JSON.stringify(result.runtimeFlowProfile));
   console.log('Dynamic/runtime sites: ' + result.dynamicSites.length);
