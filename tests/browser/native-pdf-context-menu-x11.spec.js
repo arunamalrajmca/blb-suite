@@ -170,3 +170,47 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     fs.rmSync(tempRoot, {recursive:true,force:true,maxRetries:10,retryDelay:200});
   }
 });
+
+
+test('native Chromium optional-host permission prompt accepts a real grant under X11', async ({
+  page, extensionPath, extensionId, extensionWorker
+}) => {
+  test.skip(!headedX11, 'requires the dedicated headed Chromium/X11 workflow');
+  test.setTimeout(60000);
+
+  const permissionPattern = 'https://permission-probe.invalid/*';
+  const htmlPath = path.join(extensionPath, 'native-permission-prompt.html');
+  const scriptPath = path.join(extensionPath, 'native-permission-prompt.js');
+  fs.writeFileSync(htmlPath, `<!doctype html>
+<html><head><meta charset="utf-8"><title>Native permission prompt test</title></head>
+<body><button id="request" type="button">Request optional host access</button>
+<output id="status">pending</output><script src="native-permission-prompt.js"></script></body></html>`);
+  fs.writeFileSync(scriptPath, `document.getElementById('request').addEventListener('click', async () => {
+  const granted = await chrome.permissions.request({origins:['${permissionPattern}']});
+  document.getElementById('status').textContent = granted ? 'granted' : 'denied';
+});`);
+
+  await page.goto(`chrome-extension://${extensionId}/native-permission-prompt.html`);
+  await page.locator('#request').click();
+  await page.waitForTimeout(500);
+
+  // Capture the actual Chrome permission prompt before accepting it. The
+  // prompt belongs to browser chrome, not the extension page renderer.
+  const windowId = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
+  const promptShot = path.join(process.cwd(), 'test-results', 'native-host-permission-prompt-x11.png');
+  fs.mkdirSync(path.dirname(promptShot), {recursive:true});
+  execFileSync('import', ['-window','root',promptShot]);
+  await test.info().attach('native-host-permission-prompt-x11-screen', {
+    body: fs.readFileSync(promptShot),
+    contentType: 'image/png'
+  });
+
+  // Chrome's optional-host prompt focuses its primary Allow action. Accept it
+  // through real X11 keyboard input, then verify the browser granted the host.
+  execFileSync('xdotool', ['windowfocus','--sync',windowId]);
+  execFileSync('xdotool', ['key','--clearmodifiers','Return']);
+  await expect.poll(() => extensionWorker.evaluate(async pattern =>
+    chrome.permissions.contains({origins:[pattern]}), permissionPattern),
+  {timeout:15000, intervals:[100,250,500]}).toBe(true);
+  await expect(page.locator('#status')).toHaveText('granted');
+});
