@@ -239,6 +239,8 @@ test('native Chromium optional-host permission prompt accepts a real grant under
   execFileSync('xdotool', ['windowfocus','--sync',windowId]);
   execFileSync('xdotool', ['key','--clearmodifiers','Page_Down']);
   execFileSync('xdotool', ['key','--clearmodifiers','Page_Down']);
+  execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'700','700']);
+  execFileSync('xdotool', ['click','--repeat','8','--delay','100','5']);
   const settingsScrolledShot = path.join(process.cwd(), 'test-results', 'native-extension-site-access-settings-scrolled-x11.png');
   execFileSync('import', ['-window','root',settingsScrolledShot]);
   await test.info().attach('native-extension-site-access-settings-scrolled-x11-screen', {
