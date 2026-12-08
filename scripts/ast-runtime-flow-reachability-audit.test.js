@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const acorn = require('acorn');
 const eslintScope = require('eslint-scope');
-const { analyzeFile, CATEGORIES } = require('./ast-runtime-flow-reachability-audit');
+const { analyzeFile, CATEGORIES, getPhaseProfile } = require('./ast-runtime-flow-reachability-audit');
 
 function audit(source) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-flow-audit-'));
@@ -2301,13 +2301,16 @@ test('indexes property and container read resolution without cross-object edges'
     edge.from === 'function@4' && edge.to === 'firstProperty@13'));
   assert.ok(result.flowEdges.some(edge => edge.kind === 'property-value-read' &&
     edge.from === 'function@4' && edge.to === 'secondProperty@14'));
+  const phaseProfile = getPhaseProfile(result);
+  assert.ok(phaseProfile);
+  assert.ok(!Object.keys(result).includes('phaseProfile'));
   for (const key of [
     'propertyReadResolutionMs', 'containerReadResolutionMs',
     'propertyCallbackResolutionMs', 'propertyReadCandidates',
     'containerReadCandidates', 'propertyReadEdges', 'containerReadEdges'
-  ]) assert.ok(Number.isFinite(result.phaseProfile[key]), 'missing phase metric ' + key);
-  assert.ok(result.phaseProfile.containerReadCandidates > 0);
-  assert.ok(result.phaseProfile.propertyReadCandidates > 0);
+  ]) assert.ok(Number.isFinite(phaseProfile[key]), 'missing phase metric ' + key);
+  assert.ok(phaseProfile.containerReadCandidates > 0);
+  assert.ok(phaseProfile.propertyReadCandidates > 0);
 });
 
 test('reuses a caller-supplied AST without changing runtime-flow findings or edges', () => {
