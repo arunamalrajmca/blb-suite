@@ -94,9 +94,9 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // The test PDF uses a 24pt line near the upper-left page margin. Chromium's
     // default PDF fit-to-width view places that line within this stable region
     // on the 1280x900 X11 display configured by the workflow.
-    execFileSync('xdotool', ['mousemove','--sync','330','205']);
+    execFileSync('xdotool', ['mousemove','--sync','520','307']);
     execFileSync('xdotool', ['mousedown','1']);
-    execFileSync('xdotool', ['mousemove','--sync','485','205']);
+    execFileSync('xdotool', ['mousemove','--sync','660','307']);
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(250);
 
@@ -120,9 +120,19 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     }).trim();
     console.log('Native PDF text selected through X11: ' + JSON.stringify(copiedPdfSelection));
     expect(copiedPdfSelection).toContain('John 3:16');
-    execFileSync('xdotool', ['mousemove','--sync','400','205']);
+    execFileSync('xdotool', ['mousemove','--sync','590','307']);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
+    try {
+      const menuShot = path.join(process.cwd(), 'test-results', 'native-pdf-context-menu-open-x11.png');
+      execFileSync('import', ['-window',focusedWindow,menuShot]);
+      await test.info().attach('native-pdf-context-menu-open-x11-screen', {
+        body: fs.readFileSync(menuShot),
+        contentType: 'image/png'
+      });
+    } catch (captureError) {
+      console.log('X11 native context-menu screenshot unavailable: ' + captureError.message);
+    }
 
     // The extension action is appended after Chromium's built-in PDF selection
     // actions. End selects the final native menu item without relying on its
