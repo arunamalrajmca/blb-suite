@@ -2657,10 +2657,14 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   const uniqueEdges = [...new Map(flowEdges.map(item => [
     [item.from, item.to, item.kind, item.file, item.line, item.detail].join('|'), item
   ])).values()];
-  return {
+  const result = {
     file: path.relative(root, file).split(path.sep).join('/'),
-    functions: functionNodes.length, findings: unique, flowEdges: uniqueEdges, phaseProfile
+    functions: functionNodes.length, findings: unique, flowEdges: uniqueEdges
   };
+  // Keep diagnostics available to the unified analyzer without changing the
+  // enumerable public result shape or deterministic deep-equality contracts.
+  Object.defineProperty(result, 'phaseProfile', { value: phaseProfile, enumerable: false });
+  return result;
 }
 
 function analyze(root = path.resolve(__dirname, '..')) {
