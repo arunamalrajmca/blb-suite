@@ -94,9 +94,9 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // Focus the browser window and drag across the rendered PDF text using
     // window-relative X11 coordinates. This creates a genuine text selection.
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'510','307']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'530','307']);
     execFileSync('xdotool', ['mousedown','1']);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'690','307']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'680','307']);
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(250);
 
