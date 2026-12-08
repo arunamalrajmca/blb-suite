@@ -926,6 +926,44 @@ test('tracks nested constructor aliases and rest-destructuring uncertainty', () 
   assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-rest-destructuring').length, 1);
 });
 
+test('retains uncertainty for computed reflective and constructor member aliases, including reassignment', () => {
+  const result = run([
+    'const Dynamic = sourceObject[property];',
+    'new Dynamic("return 1");',
+    'let Reflective;',
+    'Reflective = Reflect[method];',
+    'Reflective(target, key);',
+    'Reflective = replacement;',
+    'Reflective(target, key);',
+    'Reflect[operation](compile, null, [source]);',
+    'new sourceObject[constructorKey]("return 2");',
+    'const { [dynamicKey]: DestructuredDynamic } = sourceObject;',
+    'new DestructuredDynamic("return 3");',
+    'const { ["constructor"]: ExplicitDynamic } = sourceObject;',
+    'new ExplicitDynamic("return 4");'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const identities = result.observations.filter(item => item.kind === 'computed-member-alias-identity');
+  assert.equal(identities.length, 3, JSON.stringify(result.observations));
+  assert.ok(identities.every(item => item.certainty === 'unresolved-alias-identity'));
+  assert.ok(result.observations.some(item => item.kind === 'computed-member-alias-invocation' && item.line === 2),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'computed-member-alias-invocation' && item.line === 5),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'computed-member-alias-reassignment' && item.line === 6),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'computed-reflective-operation-identity' && item.line === 8),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'computed-constructor-invocation-identity' && item.line === 9),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'computed-member-alias-identity' && item.line === 10),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'computed-member-alias-invocation' && item.line === 11),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'indirect-constructor-alias' && item.line === 12),
+    JSON.stringify(result.observations));
+});
+
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
     'function local(eval, globalThis, Reflect, Object) {',
@@ -942,6 +980,23 @@ test('does not treat shadowed eval or global-object aliases as host code-generat
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+
+test('does not treat shadowed Reflect.apply.bind or Reflect.construct.bind as global reflective execution', () => {
+  const result = run([
+    'function local(Reflect) {',
+    '  const compile = eval;',
+    '  Reflect.apply.bind(Reflect)(compile, null, [source]);',
+    '  Reflect.construct.bind(Reflect)(compile, [source]);',
+    '}'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use').length, 0,
+    JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-escape').length, 2,
+    JSON.stringify(result.observations));
+});
 
 test('tracks code-generation aliases through inline bound Reflect.apply and Reflect.construct', () => {
   const result = run([

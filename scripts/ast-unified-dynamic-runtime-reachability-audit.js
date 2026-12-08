@@ -8633,7 +8633,8 @@ const callbackRecord = (callback, api, line, expression, sourceNode = null, cert
       file: rel(root, file),
       durationMs: Number(process.hrtime.bigint() - fileStarted) / 1e6,
       flowEdges: local.flowEdges.length,
-      findings: local.findings.length
+      findings: local.findings.length,
+      phaseProfile: runtimeFlow.getPhaseProfile(local)
     });
     for (const edge of local.flowEdges) {
       edges.push({
