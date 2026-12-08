@@ -52,21 +52,41 @@ function parse(source, filename) {
   throw lastError;
 }
 
+let activeVisitProfile = null;
+
 function visit(node, callback, parent = null, ancestors = []) {
   if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
+  const isRootTraversal = parent === null && ancestors.length === 0 && activeVisitProfile;
+  const previousTraversal = isRootTraversal ? activeVisitProfile.current : null;
+  let traversal = null;
+  if (isRootTraversal) {
+    const stack = new Error().stack?.split('\n') || [];
+    traversal = { caller: stack[2]?.trim() || 'unknown', nodes: 0, durationMs: 0 };
+    activeVisitProfile.astTraversals.push(traversal);
+    activeVisitProfile.current = traversal;
+  }
+  if (activeVisitProfile?.current) activeVisitProfile.current.nodes++;
+  const traversalStarted = traversal ? process.hrtime.bigint() : null;
   // Reuse one depth-first ancestor stack instead of allocating a new array
   // for every AST node. Callers that retain ancestry must snapshot it.
-  callback(node, parent, ancestors);
-  ancestors.push(node);
-  for (const key in node) {
-    if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
-    if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
-    const value = node[key];
-    if (Array.isArray(value)) {
-      for (const child of value) visit(child, callback, node, ancestors);
-    } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
+  try {
+    callback(node, parent, ancestors);
+    ancestors.push(node);
+    for (const key in node) {
+      if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+      if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
+      const value = node[key];
+      if (Array.isArray(value)) {
+        for (const child of value) visit(child, callback, node, ancestors);
+      } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
+    }
+  } finally {
+    ancestors.pop();
+    if (traversal) {
+      traversal.durationMs = Number(process.hrtime.bigint() - traversalStarted) / 1e6;
+      activeVisitProfile.current = previousTraversal;
+    }
   }
-  ancestors.pop();
 }
 
 function propertyName(member) {
@@ -102,7 +122,7 @@ function location(root, file, node, category, kind, detail) {
   };
 }
 
-function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
+function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedScopeManager = null) {
   // The unified analyzer already parsed every source file. Reuse that exact AST
   // instead of rereading and reparsing it for the runtime-flow subpass.
   const ast = parsedAst || parse(fs.readFileSync(file, 'utf8'), file);
@@ -2665,6 +2685,19 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   // Keep diagnostics outside the public result and its audited source surface.
   phaseProfilesByResult.set(result, phaseProfile);
   return result;
+}
+
+function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
+  const previousProfile = activeVisitProfile;
+  activeVisitProfile = { astTraversals: [], current: null };
+  try {
+    const result = analyzeFileWithTraversalProfile(root, file, parsedAst, parsedScopeManager);
+    const profile = phaseProfilesByResult.get(result);
+    if (profile) profile.astTraversals = activeVisitProfile.astTraversals;
+    return result;
+  } finally {
+    activeVisitProfile = previousProfile;
+  }
 }
 
 function getPhaseProfile(result) { return phaseProfilesByResult.get(result) || null; }
