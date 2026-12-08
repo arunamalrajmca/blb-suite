@@ -10720,7 +10720,12 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
     ['passed production Map value', passedConsumerValue, lifecycleTest],
     ['replaced production Map value catch method', replacedCatchMethod, lifecycleTest],
     ['defined production Map value catch method', definedCatchMethod, lifecycleTest],
-    ['replaced production Map value prototype', replacedPrototype, lifecycleTest]
+    ['replaced production Map value prototype', replacedPrototype, lifecycleTest],
+    ['different key in self-identity assertion', productionWorker,
+      lifecycleTest.replaceAll('contentScriptInjectionLocks.get(id) === trackedLock',
+        'contentScriptInjectionLocks.get(id + 1) === trackedLock')],
+    ['missing self-identity assertion', productionWorker,
+      lifecycleTest.replaceAll('contentScriptInjectionLocks.get(id) === trackedLock', 'true')]
   ];
   for (const [name, workerSource, testSource] of negatives) {
     const result = runCase(workerSource, testSource);
