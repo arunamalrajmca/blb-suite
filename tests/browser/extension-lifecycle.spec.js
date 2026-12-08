@@ -1616,6 +1616,171 @@ test('BLB navigation modules rescan links added while the master switch is OFF',
 });
 
 
+
+
+test('source-page redirect listeners are retired on content bundle reinjection', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    redirectEnabled:true,
+    pageSelectionButtonSites:{},
+    doubleClickBlbSites:{}
+  });
+  await page.route('https://www.christianity.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>Christianity source redirect lifecycle</title></head><body><main>John 3:16</main></body></html>'
+  }));
+  await page.goto('https://www.christianity.com/wiki/bible/fixture.html', {waitUntil:'domcontentloaded'});
+  await expect(page.locator('html')).toHaveAttribute('data-blb-source-redirect-settings-ready','true',{timeout:10000});
+
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const dispatchPassageClick = () => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        globalThis.__blbSourceRedirectMessages ||= [];
+        if (!globalThis.__blbSourceRedirectOriginalSendMessage) {
+          globalThis.__blbSourceRedirectOriginalSendMessage = chrome.runtime.sendMessage;
+        }
+        chrome.runtime.sendMessage = message => {
+          if (message?.type === 'blbSuiteOpenBackgroundUrl') {
+            globalThis.__blbSourceRedirectMessages.push(message.url);
+          }
+          return Promise.resolve({ok:true});
+        };
+        const before = globalThis.__blbSourceRedirectMessages.length;
+        window.dispatchEvent(new CustomEvent('blb-suite-source-passage-click',{
+          detail:JSON.stringify({
+            href:'https://www.christianity.com/bible/kjv/john/3-16/',
+            label:'John 3:16'
+          })
+        }));
+        return {
+          calls:globalThis.__blbSourceRedirectMessages.length-before,
+          urls:globalThis.__blbSourceRedirectMessages.slice(before)
+        };
+      }
+    });
+    return result.result;
+  }, tabId);
+
+  const expectSingleRedirect = async () => {
+    const result = await dispatchPassageClick();
+    expect(result.calls).toBe(1);
+    expect(result.urls[0]).toContain('/kjv/jhn/3/16/');
+  };
+  await expectSingleRedirect();
+
+  for (let iteration = 0; iteration < 3; iteration++) {
+    await extensionWorker.evaluate(async id => {
+      await chrome.scripting.executeScript({
+        target:{tabId:id},
+        files:BLB_CONTENT_SCRIPT_FILES
+      });
+    }, tabId);
+    await expectSingleRedirect();
+  }
+
+  await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        chrome.runtime.sendMessage = globalThis.__blbSourceRedirectOriginalSendMessage;
+        delete globalThis.__blbSourceRedirectOriginalSendMessage;
+      }
+    });
+    return result?.result;
+  }, tabId);
+});
+
+
+test("The King's Bible click redirect listener is removed when the content bundle is replaced", async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    redirectEnabled:true,
+    pageSelectionButtonSites:{},
+    doubleClickBlbSites:{}
+  });
+  await page.route('https://www.thekingsbible.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>King James Bible redirect lifecycle</title></head><body><a id="kings-bible-reference" class="bible" data-bible="43003016" href="/Bible/43/3">John 3:16</a></body></html>'
+  }));
+  await page.goto('https://www.thekingsbible.com/dictionary/faith', {waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(250);
+
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const dispatchReferenceClick = () => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        globalThis.__blbKingsBibleRedirectMessages ||= [];
+        if (!globalThis.__blbKingsBibleRedirectOriginalSendMessage) {
+          globalThis.__blbKingsBibleRedirectOriginalSendMessage = chrome.runtime.sendMessage;
+        }
+        chrome.runtime.sendMessage = message => {
+          if (message?.type === 'blbSuiteOpenBackgroundUrl') {
+            globalThis.__blbKingsBibleRedirectMessages.push(message.url);
+          }
+          return Promise.resolve({ok:true});
+        };
+        const before = globalThis.__blbKingsBibleRedirectMessages.length;
+        document.querySelector('#kings-bible-reference').dispatchEvent(new MouseEvent('click',{
+          bubbles:true,
+          cancelable:true,
+          button:0
+        }));
+        return {
+          calls:globalThis.__blbKingsBibleRedirectMessages.length-before,
+          urls:globalThis.__blbKingsBibleRedirectMessages.slice(before)
+        };
+      }
+    });
+    return result.result;
+  }, tabId);
+
+  const initial = await dispatchReferenceClick();
+  expect(initial.calls).toBe(1);
+  expect(initial.urls[0]).toContain('/kjv/jhn/3/16/');
+
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
+  }, tabId);
+  await extensionStorage.set({redirectEnabled:false});
+  await page.waitForTimeout(250);
+
+  // The replaced bundle's handler must not retain its old enabled snapshot.
+  // The new bundle sees OFF, so the click must remain native and unopened.
+  const afterDisable = await dispatchReferenceClick();
+  expect(afterDisable).toEqual({calls:0,urls:[]});
+
+  await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
+        chrome.runtime.sendMessage = globalThis.__blbKingsBibleRedirectOriginalSendMessage;
+        delete globalThis.__blbKingsBibleRedirectOriginalSendMessage;
+      }
+    });
+    return result?.result;
+  }, tabId);
+});
+
 test('content settings listener is replaced exactly once on repeated bundle reinjection', async ({
   page, extensionStorage, extensionWorker
 }) => {
