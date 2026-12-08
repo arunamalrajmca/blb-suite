@@ -131,7 +131,8 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
       }
     
       async function addWebsterMultiVerseButton() {
-        if (!collectorActive || isWebsterHomepage()) return;
+        if (!collectorActive) return;
+        if (isWebsterHomepage()) return;
         if (!(await isSuiteEnabled()) || !collectorActive || !isSuiteEnabledNow()) return;
         if (!document.body || document.getElementById("blb-suite-webster-multiverse")) return;
         const mount=document.body || document.documentElement;
