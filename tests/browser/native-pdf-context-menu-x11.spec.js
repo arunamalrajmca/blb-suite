@@ -214,4 +214,26 @@ test('native Chromium optional-host permission prompt accepts a real grant under
     chrome.permissions.contains({origins:[pattern]}), permissionPattern),
   {timeout:15000, intervals:[100,250,500]}).toBe(true);
   await expect(page.locator('#status')).toHaveText('granted');
+
+  // Inspect the real extension details page so the next phase can exercise
+  // per-site revocation through Chrome's own Site access controls.
+  await page.goto(`chrome://extensions/?id=${extensionId}`);
+  await page.waitForTimeout(750);
+  const detailsText = await page.evaluate(() => {
+    const collect = root => {
+      let output = root.textContent || '';
+      for (const element of root.querySelectorAll('*')) {
+        if (element.shadowRoot) output += '\\n' + collect(element.shadowRoot);
+      }
+      return output;
+    };
+    return collect(document).replace(/\\s+/g, ' ').trim();
+  });
+  console.log('Chrome extension details UI after optional host grant: ' + detailsText.slice(0,12000));
+  const settingsShot = path.join(process.cwd(), 'test-results', 'native-extension-site-access-settings-x11.png');
+  execFileSync('import', ['-window','root',settingsShot]);
+  await test.info().attach('native-extension-site-access-settings-x11-screen', {
+    body: fs.readFileSync(settingsShot),
+    contentType: 'image/png'
+  });
 });
