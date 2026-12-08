@@ -31,8 +31,8 @@ test('reconciles extension source coverage and keeps observation counts attached
     executableJavaScriptFiles: 3,
     metaprogrammingCensusFiles: 4,
     executableFilesMissingFromCensus: 0,
-    executableSymlinkPathsExcludedFromCensus: 0,
     extensionFilesMissingFromExecutableInventory: 0,
+    symlinkPathDiscrepancies: 0,
     extensionParseFailureFiles: 0,
     executableUnparsedFiles: 0,
     unaccountedExecutableFiles: 1,
@@ -99,25 +99,48 @@ test('does not turn an empty uncertainty census into a claim of no dynamic behav
   assert.equal(result.summary.executableFilesMissingFromCensus, 0);
 });
 
-test('separates executable symlink paths from genuine census coverage gaps', () => {
+test('separates symlink root-boundary differences from genuine inventory gaps', () => {
   const result = reconcile({
     entries: [
-      { file: 'extension/linked-worker.js', parseStatus: 'parsed', classification: 'statically-rooted-or-imported' },
-      { file: 'extension/missing-worker.js', parseStatus: 'parsed', classification: 'unaccounted-for' }
+      { file: 'extension/linked-dist-worker.js', parseStatus: 'parsed', classification: 'statically-rooted-or-imported' }
     ],
-    dynamicSites: [{
-      file: 'extension/linked-worker.js',
-      api: 'extension-source-symlink',
-      certainty: 'internal-file-symlink'
-    }]
+    dynamicSites: [
+      {
+        file: 'extension/linked-dist-worker.js',
+        api: 'extension-source-symlink',
+        certainty: 'internal-file-symlink',
+        target: 'extension/dist/worker.js'
+      },
+      {
+        file: 'extension/external-link.js',
+        api: 'extension-source-symlink',
+        certainty: 'symlink-outside-extension-root',
+        target: 'tests/shared-worker.js'
+      }
+    ]
   }, {
-    sourceFiles: [],
+    sourceFiles: ['extension/external-link.js'],
     observations: [],
     parseErrors: []
   });
 
-  assert.deepEqual(result.censusExcludedSources, ['extension/linked-worker.js']);
-  assert.deepEqual(result.missingFromCensus, ['extension/missing-worker.js']);
-  assert.equal(result.summary.executableSymlinkPathsExcludedFromCensus, 1);
-  assert.equal(result.summary.executableFilesMissingFromCensus, 1);
+  assert.deepEqual(result.symlinkPathDiscrepancies, [
+    {
+      file: 'extension/linked-dist-worker.js',
+      executableInventory: true,
+      metaprogrammingCensus: false,
+      certainty: 'internal-file-symlink',
+      target: 'extension/dist/worker.js'
+    },
+    {
+      file: 'extension/external-link.js',
+      executableInventory: false,
+      metaprogrammingCensus: true,
+      certainty: 'symlink-outside-extension-root',
+      target: 'tests/shared-worker.js'
+    }
+  ]);
+  assert.deepEqual(result.missingFromCensus, []);
+  assert.deepEqual(result.missingFromExecutableInventory, []);
+  assert.equal(result.summary.symlinkPathDiscrepancies, 2);
 });
