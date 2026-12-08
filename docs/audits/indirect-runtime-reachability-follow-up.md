@@ -364,3 +364,26 @@ The corrected 6 GiB heap allowed the complete AST audit stage to finish. All ten
 The concurrency verifier now removes only those three explicitly identified timing-diagnostic lines before comparing analysis output. All other analysis output remains byte-for-byte compared, including inventory totals, finding/edge counts, uncertainty summaries, parse errors, and other substantive diagnostics. Added regression tests prove that changed timing diagnostics are ignored while changed finding counts still fail comparison. The verifier's exported normalizer is import-safe and creates no temporary directory unless the CLI comparison is actually run.
 
 Validation on the latest head is in progress. The full audit must still complete both parallel repetitions and all remaining repository/browser suites before this stage is considered complete.
+
+
+## Executable-source / metaprogramming reconciliation — next tranche after PR #1131
+
+Starting baseline: merged main at `9c9f60fe2b465a87d20603d66cb1d85112fffc27`.
+
+- [ ] Reconcile every extension JavaScript entry from the executable-source inventory against the repository-wide metaprogramming census, by normalized path.
+- [ ] Report parse failures from either scanner without silently dropping files; keep executable-source unaccounted entries as ownership-review items, never as unused-code conclusions.
+- [ ] Preserve the distinct symlink root boundaries: both scanners follow eligible file symlinks, but the executable-source inventory only follows targets contained within the extension root while the metaprogramming census permits targets contained within the repository root. Report one-sided symlink paths separately from genuine coverage gaps.
+- [ ] Report extension files visible to the metaprogramming census but absent from the executable-source inventory, and inspect every genuine inventory mismatch before changing either scanner.
+- [ ] Attribute metaprogramming observations to exact extension source files and kinds; do not collapse observations from tests/tools into the extension census.
+- [ ] Continue copied `eval`/`Function` alias tracing through reads, writes, reassignment, parameter forwarding, escape and invocation. Promote identity only with binding-level proof.
+- [ ] Review reflective/computed-property access, descriptor/prototype mutation and indirect constructor chains; preserve unresolved classifications for dynamic keys, proxies, escaped aliases and ambiguous receivers.
+- [ ] Run the new reconciliation unit tests, all AST audit test families, the executable-source and metaprogramming analyses, and required CI on the current PR head.
+
+### Initial implementation
+
+- Added `scripts/ast-executable-metaprogramming-reconciliation-audit.js` to join the existing executable-source and metaprogramming inventories by normalized repository-relative path.
+- The report keeps parse failures from both analyzers, observation counts by file and kind, unaccounted executable files, and two-sided inventory discrepancies separate.
+- Symlink paths are classified using each scanner's actual containment boundary: the executable-source scanner is rooted at `extension/`, while the metaprogramming census is rooted at the repository. One-sided symlink paths are reported separately from genuine source-inventory gaps.
+- Added source-shaped unit fixtures for exact-file observation attribution, parse failures, two-sided inventory gaps, empty uncertainty output, unaccounted source retention, and symlink exclusions.
+- This first increment is an inventory reconciliation layer only. It does not alter either underlying scanner's classifications or claim that unaccounted source is unused.
+- Validation is pending on the draft PR; no pass is claimed until CI executes the new tests and both underlying scans.

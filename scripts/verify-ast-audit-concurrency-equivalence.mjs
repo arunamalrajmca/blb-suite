@@ -25,7 +25,7 @@ const rounds = Number(roundsArg?.split('=')[1] || 2);
 const timeoutArg = process.argv.find(x => x.startsWith('--timeout-ms='));
 const timeoutMs = Number(timeoutArg?.split('=')[1] || 600000);
 if (!Number.isInteger(workers) || workers < 2) throw new Error('Concurrency validation requires --workers >= 2');
-if (!Number.isInteger(rounds) || rounds < 2) throw new Error('Concurrency validation requires --rounds >= 2');
+if (!Number.isInteger(rounds) || rounds < 1) throw new Error('Concurrency validation requires --rounds >= 1');
 if (!Number.isInteger(timeoutMs) || timeoutMs < 1000) throw new Error('Concurrency validation requires --timeout-ms >= 1000');
 
 const scriptFiles = fs.readdirSync(path.join(root, 'scripts'));

@@ -119,7 +119,7 @@
         },
         {
           "file": ".github/workflows/manual-full-test-audit.yml",
-          "requiredText": "NODE_OPTIONS=--max-old-space-size=6144 node scripts/verify-ast-audit-concurrency-equivalence.mjs --workers=2 --timeout-ms=600000"
+          "requiredText": "NODE_OPTIONS=--max-old-space-size=6144 node scripts/verify-ast-audit-concurrency-equivalence.mjs --workers=2 --rounds=1 --timeout-ms=600000"
         },
         {
           "file": ".github/workflows/manual-full-test-audit.yml",

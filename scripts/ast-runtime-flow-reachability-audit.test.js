@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const acorn = require('acorn');
+const eslintScope = require('eslint-scope');
 const { analyzeFile, CATEGORIES } = require('./ast-runtime-flow-reachability-audit');
 
 function audit(source) {
@@ -2290,7 +2291,20 @@ test('reuses a caller-supplied AST without changing runtime-flow findings or edg
     });
     const independentlyParsed = analyzeFile(root, file);
     const reusedAst = analyzeFile(root, file, ast);
+    const sharedScopeManager = eslintScope.analyze(ast, {
+      ecmaVersion: 2022, sourceType: ast.sourceType || 'script',
+      optimistic: false, ignoreEval: false, impliedStrict: false
+    });
+    const originalAnalyze = eslintScope.analyze;
+    let reusedAstAndScope;
+    try {
+      eslintScope.analyze = () => { throw new Error('shared scope manager should avoid a second scope analysis'); };
+      reusedAstAndScope = analyzeFile(root, file, ast, sharedScopeManager);
+    } finally {
+      eslintScope.analyze = originalAnalyze;
+    }
     assert.deepEqual(reusedAst, independentlyParsed);
+    assert.deepEqual(reusedAstAndScope, independentlyParsed);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

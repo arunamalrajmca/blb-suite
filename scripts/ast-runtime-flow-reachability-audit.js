@@ -53,16 +53,19 @@ function parse(source, filename) {
 
 function visit(node, callback, parent = null, ancestors = []) {
   if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
+  // Reuse one depth-first ancestor stack instead of allocating a new array
+  // for every AST node. Callers that retain ancestry must snapshot it.
   callback(node, parent, ancestors);
-  const next = [...ancestors, node];
+  ancestors.push(node);
   for (const key in node) {
     if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
     if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
     const value = node[key];
     if (Array.isArray(value)) {
-      for (const child of value) visit(child, callback, node, next);
-    } else if (value && typeof value.type === 'string') visit(value, callback, node, next);
+      for (const child of value) visit(child, callback, node, ancestors);
+    } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
   }
+  ancestors.pop();
 }
 
 function propertyName(member) {
@@ -98,12 +101,12 @@ function location(root, file, node, category, kind, detail) {
   };
 }
 
-function analyzeFile(root, file, parsedAst = null) {
+function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   // The unified analyzer already parsed every source file. Reuse that exact AST
   // instead of rereading and reparsing it for the runtime-flow subpass.
   const ast = parsedAst || parse(fs.readFileSync(file, 'utf8'), file);
   const sourceType = ast.sourceType || 'script';
-  const manager = eslintScope.analyze(ast, {
+  const manager = parsedScopeManager || eslintScope.analyze(ast, {
     ecmaVersion: 2022, sourceType, optimistic: false,
     ignoreEval: false, impliedStrict: false
   });
@@ -496,8 +499,19 @@ function analyzeFile(root, file, parsedAst = null) {
     if (!objectMethodFunctions.has(key)) objectMethodFunctions.set(key, []);
     objectMethodFunctions.get(key).push(node.value);
   });
+  const parentByNode = new WeakMap();
+  visit(ast, (node, parent) => parentByNode.set(node, parent));
   const ancestorsByNode = new WeakMap();
-  visit(ast, (node, parent, ancestors) => ancestorsByNode.set(node, ancestors));
+  const ancestorsForNode = node => {
+    if (ancestorsByNode.has(node)) return ancestorsByNode.get(node);
+    const ancestors = [];
+    for (let current = parentByNode.get(node); current; current = parentByNode.get(current)) {
+      ancestors.push(current);
+    }
+    ancestors.reverse();
+    ancestorsByNode.set(node, ancestors);
+    return ancestors;
+  };
   const classMethodFunctions = new Map();
   const classStaticBindings = new Map();
   const classInstanceSources = new Map();
@@ -563,7 +577,7 @@ function analyzeFile(root, file, parsedAst = null) {
       const methods = objectMethodFunctions.get(receiver + '::' + property) || [];
       if (methods.length === 1) return methods[0];
     }
-    const ancestors = ancestorsByNode.get(expression) || [];
+    const ancestors = ancestorsForNode(expression);
     let classIdentity = null;
     if (receiverNode.type === 'Identifier') {
       const receiver = bindingId(receiverNode);
@@ -605,7 +619,7 @@ function analyzeFile(root, file, parsedAst = null) {
         const methods = objectMethodFunctions.get(receiver + '::' + property) || [];
         if (methods.length === 1) return methods[0];
       }
-      const ancestors = ancestorsByNode.get(call) || [];
+      const ancestors = ancestorsForNode(call);
       let classIdentity = null;
       if (receiverNode.type === 'Identifier') {
         const receiver = bindingId(receiverNode);

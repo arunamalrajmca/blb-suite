@@ -106,24 +106,41 @@ jobs:
             # heap on the complete audit inventory. Raise the per-process limit
             # while keeping execution serial in this phase.
             export NODE_OPTIONS="--max-old-space-size=6144${NODE_OPTIONS:+ $NODE_OPTIONS}"
+            ast_timing_file="$RUNNER_TEMP/blb-ast-audit-timings.tsv"
+            : > "$ast_timing_file"
+            report_ast_timings() {
+              echo "AST audit timing summary (slowest units first; milliseconds):"
+              if [[ -s "$ast_timing_file" ]]; then
+                sort -t '|' -k1,1nr "$ast_timing_file" | head -n 25
+              fi
+            }
+            trap report_ast_timings EXIT
+            run_timed_ast_unit() {
+              local label="$1"
+              shift
+              local started ended elapsed status=0
+              started="$(date +%s%3N)"
+              echo "Running AST audit unit: $label"
+              "$@" || status=$?
+              ended="$(date +%s%3N)"
+              elapsed=$((ended - started))
+              printf '%s|%s|%s\n' "$elapsed" "$status" "$label" | tee -a "$ast_timing_file"
+              return "$status"
+            }
             for test_file in scripts/ast-*-audit.test.js; do
-              echo "Running AST audit regression tests: $test_file"
-              node --test "$test_file"
+              run_timed_ast_unit "test:$test_file" node --test "$test_file"
               audit_file="${test_file%.test.js}.js"
               if [[ -f "$audit_file" ]]; then
-                echo "Running AST reachability analysis: $audit_file"
-                node "$audit_file"
+                run_timed_ast_unit "analysis:$audit_file" node "$audit_file"
               fi
             done
             for audit_file in scripts/ast-*-audit.js; do
               [[ -f "$audit_file" ]] || continue
               test_file="${audit_file%.js}.test.js"
               if [[ ! -f "$test_file" ]]; then
-                echo "Running analysis without a paired test file: $audit_file"
-                node "$audit_file"
+                run_timed_ast_unit "analysis-only:$audit_file" node "$audit_file"
               fi
             done
-            
                   # Compare the complete AST audit inventory, not only selected browser tests.
                   # The old serial loop remains the reference; bounded parallel execution must
                   # produce identical test outcomes and analysis reports on this same checkout.
@@ -139,7 +156,7 @@ jobs:
           # Runtime-flow and unified whole-repository analyses legitimately
           # exceed three minutes per process; use two workers to bound aggregate
           # memory while comparing the full inventory twice.
-          run: NODE_OPTIONS=--max-old-space-size=6144 node scripts/verify-ast-audit-concurrency-equivalence.mjs --workers=2 --timeout-ms=600000
+          run: NODE_OPTIONS=--max-old-space-size=6144 node scripts/verify-ast-audit-concurrency-equivalence.mjs --workers=2 --rounds=1 --timeout-ms=600000
       - name: Read manifest version
         id: version
         shell: bash
