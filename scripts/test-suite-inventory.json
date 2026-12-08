@@ -51,6 +51,13 @@
           "requiredText": "tests/browser/native-pdf-context-menu-x11.spec.js",
           "testFile": "tests/browser/native-pdf-context-menu-x11.spec.js",
           "environment": "x11-headed-chromium"
+        },
+        {
+          "testTitle": "native Chromium optional-host permission prompt accepts a real grant under X11",
+          "workflow": ".github/workflows/browser-native-shortcut.yml",
+          "requiredText": "tests/browser/native-pdf-context-menu-x11.spec.js",
+          "testFile": "tests/browser/native-pdf-context-menu-x11.spec.js",
+          "environment": "x11-headed-chromium"
         }
       ],
       "executionEnvironment": "headless Chromium by default; only native browser UI/activation cases use headed Chromium under Xvfb/X11",
