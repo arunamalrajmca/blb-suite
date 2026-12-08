@@ -6,11 +6,23 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
     // before registering replacements.
     globalThis.__blbSourcePageCollectorCleanup?.();
     const cleanupCallbacks = [];
-    globalThis.__blbSourcePageCollectorCleanup = () => {
-      for (const cleanup of cleanupCallbacks.splice(0)) {
-        try { cleanup(); } catch (_) {}
+    let collectorActive = true;
+    let sourceButtonCheckFrame = 0;
+    const cleanup = () => {
+      if (!collectorActive) return;
+      collectorActive = false;
+      if (sourceButtonCheckFrame) {
+        cancelAnimationFrame(sourceButtonCheckFrame);
+        sourceButtonCheckFrame = 0;
+      }
+      for (const release of cleanupCallbacks.splice(0)) {
+        try { release(); } catch (_) {}
+      }
+      if (globalThis.__blbSourcePageCollectorCleanup === cleanup) {
+        delete globalThis.__blbSourcePageCollectorCleanup;
       }
     };
+    globalThis.__blbSourcePageCollectorCleanup = cleanup;
     const addStartupListener = (eventName, listener) => {
       document.addEventListener(eventName, listener, { once:true });
       cleanupCallbacks.push(() => document.removeEventListener(eventName, listener));
@@ -271,20 +283,29 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         }
     
         async function ensureSourcePageMultiVerseButton() {
-          if (!(await isSuiteEnabled()) || !isSuiteEnabledNow() || !document.body || document.getElementById(buttonId)) return;
+          if (!collectorActive || !(await isSuiteEnabled()) || !collectorActive ||
+              !isSuiteEnabledNow() || !document.body || document.getElementById(buttonId)) return;
           const button = document.createElement("button");
           button.id = buttonId;
           button.type = "button";
           button.textContent = "Open Bible References in BLB";
           button.title = "Collect all linked Bible references on this page and open them together in BLB MultiVerse.";
           button.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:2147483647;background:#292a2d;color:#f1f3f4;border:1px solid #505257;border-radius:7px;padding:9px 12px;font:600 13px Arial,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.42)";
-          button.addEventListener("click", event => {
+          const handleSourcePageMultiVerseButtonClick = event => {
             event.preventDefault();
             event.stopPropagation();
             openSourcePageBibleReferencesInMultiVerse();
-          });
+          };
+          button.addEventListener("click", handleSourcePageMultiVerseButtonClick);
           document.body.appendChild(button);
           makeBlbMultiVerseButtonDraggable(button);
+          cleanupCallbacks.push(() => {
+            button.removeEventListener("click", handleSourcePageMultiVerseButtonClick);
+            button.__blbDragCleanup?.();
+            button.remove();
+            document.getElementById(buttonId + "-reset-position")?.remove();
+            document.getElementById(statusId)?.remove();
+          });
         }
     
         const ensureSourcePageButtonWhenReady = () => ensureSourcePageMultiVerseButton().catch(() => {});
@@ -323,10 +344,12 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         // page-wide subtree observation is unnecessary for this fixed control.
         let sourceButtonCheckScheduled = false;
         const scheduleSourceButtonCheck = () => {
-          if (sourceButtonCheckScheduled) return;
+          if (!collectorActive || sourceButtonCheckScheduled) return;
           sourceButtonCheckScheduled = true;
-          requestAnimationFrame(() => {
+          sourceButtonCheckFrame = requestAnimationFrame(() => {
+            sourceButtonCheckFrame = 0;
             sourceButtonCheckScheduled = false;
+            if (!collectorActive) return;
             if (!document.getElementById(buttonId)) ensureSourcePageButtonWhenReady();
           });
         };

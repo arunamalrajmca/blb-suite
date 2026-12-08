@@ -1348,6 +1348,7 @@ test('source-page collector tears down prior observers and storage listeners on 
         func: () => {
           const cleanup = globalThis.__blbSourcePageCollectorCleanup;
           if (typeof cleanup !== 'function') throw new Error('Source collector cleanup was not registered');
+          globalThis.__blbPreviousSourceCollectorButton = document.getElementById('blb-suite-gotquestions-multiverse');
           globalThis.__blbSourceCollectorCleanupCalls = 0;
           globalThis.__blbSourcePageCollectorCleanup = () => {
             globalThis.__blbSourceCollectorCleanupCalls++;
@@ -1371,6 +1372,22 @@ test('source-page collector tears down prior observers and storage listeners on 
     }, tabId);
     expect(cleanupCalls).toBe(1);
     await expect(page.locator('#blb-suite-gotquestions-multiverse')).toHaveCount(1);
+    const buttonOwnership = await extensionWorker.evaluate(async id => {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: id }, world: 'ISOLATED',
+        func: () => ({
+          previousDisconnected: globalThis.__blbPreviousSourceCollectorButton?.isConnected === false,
+          replacementExists: !!document.getElementById('blb-suite-gotquestions-multiverse'),
+          replacementIsNew: globalThis.__blbPreviousSourceCollectorButton !== document.getElementById('blb-suite-gotquestions-multiverse')
+        })
+      });
+      return result.result;
+    }, tabId);
+    expect(buttonOwnership).toEqual({
+      previousDisconnected: true,
+      replacementExists: true,
+      replacementIsNew: true
+    });
   }
 
   // The replacement observer must still recover the control after the site
@@ -1413,19 +1430,20 @@ test('dictionary collectors clean up prior listeners and observers on bundle rei
     expect(Number.isInteger(tabId)).toBe(true);
 
     for (let iteration = 0; iteration < 2; iteration++) {
-      const wrapped = await extensionWorker.evaluate(async ({ id, cleanupKey }) => {
+      const wrapped = await extensionWorker.evaluate(async ({ id, cleanupKey, button }) => {
         const [result] = await chrome.scripting.executeScript({
           target: { tabId: id }, world: 'ISOLATED',
-          func: key => {
+          func: (key, buttonSelector) => {
             const cleanup = globalThis[key];
             if (typeof cleanup !== 'function') throw new Error('Missing collector cleanup: ' + key);
+            globalThis.__blbPreviousDictionaryCollectorButton = document.querySelector(buttonSelector);
             globalThis.__blbDictionaryCollectorCleanupCalls = 0;
             globalThis[key] = () => { globalThis.__blbDictionaryCollectorCleanupCalls++; cleanup(); };
             return true;
-          }, args: [cleanupKey]
+          }, args: [cleanupKey, button]
         });
         return result.result;
-      }, { id: tabId, cleanupKey: fixture.cleanupKey });
+      }, { id: tabId, cleanupKey: fixture.cleanupKey, button: fixture.button });
       expect(wrapped).toBe(true);
 
       await extensionWorker.evaluate(async id => {
@@ -1440,10 +1458,121 @@ test('dictionary collectors clean up prior listeners and observers on bundle rei
       }, tabId);
       expect(cleanupCalls).toBe(1);
       await expect(page.locator(fixture.button)).toHaveCount(1);
+      const buttonOwnership = await extensionWorker.evaluate(async ({ id, buttonSelector }) => {
+        const [result] = await chrome.scripting.executeScript({
+          target: { tabId: id }, world: 'ISOLATED',
+          func: selector => ({
+            previousDisconnected: globalThis.__blbPreviousDictionaryCollectorButton?.isConnected === false,
+            replacementExists: !!document.querySelector(selector),
+            replacementIsNew: globalThis.__blbPreviousDictionaryCollectorButton !== document.querySelector(selector)
+          }),
+          args: [buttonSelector]
+        });
+        return result.result;
+      }, { id: tabId, buttonSelector: fixture.button });
+      expect(buttonOwnership).toEqual({
+        previousDisconnected: true,
+        replacementExists: true,
+        replacementIsNew: true
+      });
     }
 
     await page.evaluate(() => document.body.replaceWith(document.createElement('body')));
     await expect(page.locator(fixture.button)).toBeVisible({ timeout: 10000 });
+  }
+});
+
+
+
+test('source and Webster collectors ignore observer callbacks queued before cleanup', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled: true,
+    redirectEnabled: false,
+    pageSelectionButtonSites: {},
+    doubleClickBlbSites: {}
+  });
+  const cases = [
+    {
+      url: 'https://www.gotquestions.org/stale-observer-callback.html',
+      route: 'https://www.gotquestions.org/**',
+      button: '#blb-suite-gotquestions-multiverse',
+      cleanupKey: '__blbSourcePageCollectorCleanup'
+    },
+    {
+      url: 'https://webstersdictionary1828.com/dictionary/stale-observer-callback',
+      route: 'https://webstersdictionary1828.com/**',
+      button: '#blb-suite-webster-multiverse',
+      cleanupKey: '__blbWebsterCollectorCleanup'
+    }
+  ];
+
+  for (const fixture of cases) {
+    await context.route(fixture.route, route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><head><title>Stale observer callback</title></head><body><main>John 3:16</main></body></html>'
+    }));
+    await page.goto(fixture.url, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator(fixture.button)).toBeVisible({ timeout: 10000 });
+
+    const tabId = await extensionWorker.evaluate(async () =>
+      (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
+    );
+    await extensionWorker.evaluate(async id => {
+      await chrome.scripting.executeScript({
+        target: { tabId: id },
+        world: 'ISOLATED',
+        func: () => {
+          const callbacks = new Map();
+          let nextId = 0;
+          globalThis.__blbTestQueuedAnimationFrames = callbacks;
+          globalThis.requestAnimationFrame = callback => {
+            const id = ++nextId;
+            callbacks.set(id, callback);
+            return id;
+          };
+          globalThis.cancelAnimationFrame = id => callbacks.delete(id);
+        }
+      });
+    }, tabId);
+
+    // Replacing <body> notifies the collectors' direct-child observers and
+    // queues their button-recovery callback. Retire the collector before
+    // manually delivering the already-captured callback, modelling a callback
+    // that had crossed the browser's cancellation boundary.
+    await page.evaluate(() => {
+      document.body.remove();
+      const replacement = document.createElement('body');
+      replacement.innerHTML = '<main>Replacement article</main>';
+      document.documentElement.appendChild(replacement);
+    });
+    await expect.poll(async () => extensionWorker.evaluate(async id => {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: id },
+        world: 'ISOLATED',
+        func: () => globalThis.__blbTestQueuedAnimationFrames?.size || 0
+      });
+      return result.result;
+    }, tabId), { timeout: 5000 }).toBeGreaterThan(0);
+
+    const delivered = await extensionWorker.evaluate(async ({ id, cleanupKey }) => {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: id },
+        world: 'ISOLATED',
+        func: key => {
+          const queued = Array.from(globalThis.__blbTestQueuedAnimationFrames.values());
+          globalThis[key]?.();
+          queued.forEach(callback => callback(0));
+          return queued.length;
+        },
+        args: [cleanupKey]
+      });
+      return result.result;
+    }, { id: tabId, cleanupKey: fixture.cleanupKey });
+    expect(delivered, fixture.cleanupKey + ' queued observer callback').toBeGreaterThan(0);
+    await expect(page.locator(fixture.button)).toHaveCount(0, { timeout: 1000 });
   }
 });
 
