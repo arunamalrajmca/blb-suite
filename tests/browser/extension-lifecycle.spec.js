@@ -1348,6 +1348,7 @@ test('source-page collector tears down prior observers and storage listeners on 
         func: () => {
           const cleanup = globalThis.__blbSourcePageCollectorCleanup;
           if (typeof cleanup !== 'function') throw new Error('Source collector cleanup was not registered');
+          globalThis.__blbPreviousSourceCollectorButton = document.getElementById('blb-suite-gotquestions-multiverse');
           globalThis.__blbSourceCollectorCleanupCalls = 0;
           globalThis.__blbSourcePageCollectorCleanup = () => {
             globalThis.__blbSourceCollectorCleanupCalls++;
@@ -1371,6 +1372,22 @@ test('source-page collector tears down prior observers and storage listeners on 
     }, tabId);
     expect(cleanupCalls).toBe(1);
     await expect(page.locator('#blb-suite-gotquestions-multiverse')).toHaveCount(1);
+    const buttonOwnership = await extensionWorker.evaluate(async id => {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: id }, world: 'ISOLATED',
+        func: () => ({
+          previousDisconnected: globalThis.__blbPreviousSourceCollectorButton?.isConnected === false,
+          replacementExists: !!document.getElementById('blb-suite-gotquestions-multiverse'),
+          replacementIsNew: globalThis.__blbPreviousSourceCollectorButton !== document.getElementById('blb-suite-gotquestions-multiverse')
+        })
+      });
+      return result.result;
+    }, tabId);
+    expect(buttonOwnership).toEqual({
+      previousDisconnected: true,
+      replacementExists: true,
+      replacementIsNew: true
+    });
   }
 
   // The replacement observer must still recover the control after the site
@@ -1416,16 +1433,17 @@ test('dictionary collectors clean up prior listeners and observers on bundle rei
       const wrapped = await extensionWorker.evaluate(async ({ id, cleanupKey }) => {
         const [result] = await chrome.scripting.executeScript({
           target: { tabId: id }, world: 'ISOLATED',
-          func: key => {
+          func: (key, buttonSelector) => {
             const cleanup = globalThis[key];
             if (typeof cleanup !== 'function') throw new Error('Missing collector cleanup: ' + key);
+            globalThis.__blbPreviousDictionaryCollectorButton = document.querySelector(buttonSelector);
             globalThis.__blbDictionaryCollectorCleanupCalls = 0;
             globalThis[key] = () => { globalThis.__blbDictionaryCollectorCleanupCalls++; cleanup(); };
             return true;
-          }, args: [cleanupKey]
+          }, args: [cleanupKey, fixture.button]
         });
         return result.result;
-      }, { id: tabId, cleanupKey: fixture.cleanupKey });
+      }, { id: tabId, cleanupKey: fixture.cleanupKey, button: fixture.button });
       expect(wrapped).toBe(true);
 
       await extensionWorker.evaluate(async id => {
@@ -1440,6 +1458,23 @@ test('dictionary collectors clean up prior listeners and observers on bundle rei
       }, tabId);
       expect(cleanupCalls).toBe(1);
       await expect(page.locator(fixture.button)).toHaveCount(1);
+      const buttonOwnership = await extensionWorker.evaluate(async ({ id, buttonSelector }) => {
+        const [result] = await chrome.scripting.executeScript({
+          target: { tabId: id }, world: 'ISOLATED',
+          func: selector => ({
+            previousDisconnected: globalThis.__blbPreviousDictionaryCollectorButton?.isConnected === false,
+            replacementExists: !!document.querySelector(selector),
+            replacementIsNew: globalThis.__blbPreviousDictionaryCollectorButton !== document.querySelector(selector)
+          }),
+          args: [buttonSelector]
+        });
+        return result.result;
+      }, { id: tabId, buttonSelector: fixture.button });
+      expect(buttonOwnership).toEqual({
+        previousDisconnected: true,
+        replacementExists: true,
+        replacementIsNew: true
+      });
     }
 
     await page.evaluate(() => document.body.replaceWith(document.createElement('body')));
