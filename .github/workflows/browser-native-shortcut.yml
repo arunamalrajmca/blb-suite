@@ -11,6 +11,7 @@ on:
       - 'tests/browser/fixtures.js'
       - 'tests/browser/service-worker-shortcut-headed.spec.js'
       - 'tests/browser/native-prerender-activation.spec.js'
+      - 'tests/browser/native-pdf-context-menu-x11.spec.js'
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
       - '.github/actions/ci-section-checkpoint/action.yml'
@@ -112,6 +113,7 @@ jobs:
             npx playwright test
             tests/browser/service-worker-shortcut-headed.spec.js
             tests/browser/native-prerender-activation.spec.js
+            tests/browser/native-pdf-context-menu-x11.spec.js
       - name: Upload native shortcut diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
