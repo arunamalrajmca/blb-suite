@@ -936,7 +936,11 @@ test('retains uncertainty for computed reflective and constructor member aliases
     'Reflective = replacement;',
     'Reflective(target, key);',
     'Reflect[operation](compile, null, [source]);',
-    'new sourceObject[constructorKey]("return 2");'
+    'new sourceObject[constructorKey]("return 2");',
+    'const { [dynamicKey]: DestructuredDynamic } = sourceObject;',
+    'new DestructuredDynamic("return 3");',
+    'const { ["constructor"]: ExplicitDynamic } = sourceObject;',
+    'new ExplicitDynamic("return 4");'
   ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const identities = result.observations.filter(item => item.kind === 'computed-member-alias-identity');
@@ -951,6 +955,12 @@ test('retains uncertainty for computed reflective and constructor member aliases
   assert.ok(result.observations.some(item => item.kind === 'computed-reflective-operation-identity' && item.line === 8),
     JSON.stringify(result.observations));
   assert.ok(result.observations.some(item => item.kind === 'computed-constructor-invocation-identity' && item.line === 9),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'computed-member-alias-identity' && item.line === 10),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'computed-member-alias-invocation' && item.line === 11),
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item => item.kind === 'indirect-constructor-alias' && item.line === 12),
     JSON.stringify(result.observations));
 });
 
