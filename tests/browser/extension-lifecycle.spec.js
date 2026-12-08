@@ -1664,7 +1664,7 @@ test('source-page redirect listeners are retired on content bundle reinjection',
 
   expect(await dispatchPassageClick()).toEqual({
     calls:1,
-    urls:[expect.stringMatching(/\\/kjv\\/jhn\\/3\\/16\\//)]
+    urls:[expect.stringContaining('/kjv/jhn/3/16/')]
   });
 
   for (let iteration = 0; iteration < 3; iteration++) {
@@ -1673,7 +1673,7 @@ test('source-page redirect listeners are retired on content bundle reinjection',
     }, tabId);
     expect(await dispatchPassageClick()).toEqual({
       calls:1,
-      urls:[expect.stringMatching(/\\/kjv\\/jhn\\/3\\/16\\//)]
+      urls:[expect.stringContaining('/kjv/jhn/3/16/')]
     });
   }
 
