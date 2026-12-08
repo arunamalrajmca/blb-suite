@@ -398,7 +398,7 @@ test("The King's Bible collector releases its button and click callback on reinj
   };
 
   initialize(options);
-  await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
   const firstButton = document.getElementById('blb-suite-kingsbible-multiverse');
   expect(firstButton).not.toBeNull();
   const firstClick = firstButton.listeners.get('click') || [];
@@ -411,7 +411,7 @@ test("The King's Bible collector releases its button and click callback on reinj
   expect(storageListeners.size).toBe(0);
 
   initialize(options);
-  await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
   const replacementButton = document.getElementById('blb-suite-kingsbible-multiverse');
   expect(replacementButton).not.toBeNull();
   expect(replacementButton).not.toBe(firstButton);
