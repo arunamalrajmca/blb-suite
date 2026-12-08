@@ -950,7 +950,7 @@ test('does not treat shadowed Reflect.apply.bind or Reflect.construct.bind as gl
     '  Reflect.apply.bind(Reflect)(compile, null, [source]);',
     '  Reflect.construct.bind(Reflect)(compile, [source]);',
     '}'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-indirect-use').length, 0,
