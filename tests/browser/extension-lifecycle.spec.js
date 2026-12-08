@@ -1697,6 +1697,66 @@ test('source-page redirect listeners are retired on content bundle reinjection',
   }, tabId);
 });
 
+
+test("The King's Bible click redirect listener is removed when the content bundle is replaced", async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    redirectEnabled:true,
+    pageSelectionButtonSites:{},
+    doubleClickBlbSites:{}
+  });
+  await page.route('https://www.thekingsbible.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>King James Bible redirect lifecycle</title></head><body><a id="kings-bible-reference" class="bible" data-bible="43003016" href="/Bible/43/3">John 3:16</a></body></html>'
+  }));
+  await page.goto('https://www.thekingsbible.com/dictionary/faith', {waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(250);
+
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const dispatchReferenceClick = () => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        globalThis.__blbKingsBibleRedirectOpenCalls ||= [];
+        openBlbDestinationFromContent = url => globalThis.__blbKingsBibleRedirectOpenCalls.push(url);
+        const before = globalThis.__blbKingsBibleRedirectOpenCalls.length;
+        document.querySelector('#kings-bible-reference').dispatchEvent(new MouseEvent('click',{
+          bubbles:true,
+          cancelable:true,
+          button:0
+        }));
+        return {
+          calls:globalThis.__blbKingsBibleRedirectOpenCalls.length-before,
+          urls:globalThis.__blbKingsBibleRedirectOpenCalls.slice(before)
+        };
+      }
+    });
+    return result.result;
+  }, tabId);
+
+  const initial = await dispatchReferenceClick();
+  expect(initial.calls).toBe(1);
+  expect(initial.urls[0]).toContain('/kjv/jhn/3/16/');
+
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
+  }, tabId);
+  await extensionStorage.set({redirectEnabled:false});
+  await page.waitForTimeout(250);
+
+  // The replaced bundle's handler must not retain its old enabled snapshot.
+  // The new bundle sees OFF, so the click must remain native and unopened.
+  expect(await dispatchReferenceClick()).toEqual({calls:0,urls:[]});
+});
+
 test('content settings listener is replaced exactly once on repeated bundle reinjection', async ({
   page, extensionStorage, extensionWorker
 }) => {
