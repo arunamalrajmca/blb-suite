@@ -333,7 +333,10 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
               const slot = propertySlot(object, key);
               const before = flowEdges.length;
               addContainedReferences(property.argument, slot, 'property-store-spread', property);
-              for (const edge of flowEdges.slice(before)) propertyWrites.push({object, property:key, stored:edge.from});
+              for (let edgeIndex = before; edgeIndex < flowEdges.length; edgeIndex++) {
+                const edge = flowEdges[edgeIndex];
+                propertyWrites.push({object, property:key, stored:edge.from});
+              }
             }
           }
           continue;
@@ -345,7 +348,11 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
         const slot = propertySlot(object, fullPath.join('.'));
         const before = flowEdges.length;
         addContainedReferences(property.value, slot, 'property-store', property);
-        for (const edge of flowEdges.slice(before)) propertyWrites.push({object, property:fullPath.join('.'), stored:edge.from});
+        const propertyPath = fullPath.join('.');
+        for (let edgeIndex = before; edgeIndex < flowEdges.length; edgeIndex++) {
+          const edge = flowEdges[edgeIndex];
+          propertyWrites.push({object, property:propertyPath, stored:edge.from});
+        }
         if (property.value.type === 'ObjectExpression' || property.value.type === 'ArrayExpression') {
           addObjectPropertySlots(property.value, object, fullPath, depth + 1);
         }
@@ -357,7 +364,11 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
         const slot = propertySlot(object, fullPath.join('.'));
         const before = flowEdges.length;
         addContainedReferences(element, slot, 'property-store', value);
-        for (const edge of flowEdges.slice(before)) propertyWrites.push({object, property:fullPath.join('.'), stored:edge.from});
+        const propertyPath = fullPath.join('.');
+        for (let edgeIndex = before; edgeIndex < flowEdges.length; edgeIndex++) {
+          const edge = flowEdges[edgeIndex];
+          propertyWrites.push({object, property:propertyPath, stored:edge.from});
+        }
         if (element.type === 'ObjectExpression' || element.type === 'ArrayExpression') {
           addObjectPropertySlots(element, object, fullPath, depth + 1);
         }
