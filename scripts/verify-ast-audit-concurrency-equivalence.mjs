@@ -23,7 +23,7 @@ const workers = Number(workersArg?.split('=')[1] || 4);
 const roundsArg = process.argv.find(x => x.startsWith('--rounds='));
 const rounds = Number(roundsArg?.split('=')[1] || 2);
 const timeoutArg = process.argv.find(x => x.startsWith('--timeout-ms='));
-const timeoutMs = Number(timeoutArg?.split('=')[1] || 180000);
+const timeoutMs = Number(timeoutArg?.split('=')[1] || 600000);
 if (!Number.isInteger(workers) || workers < 2) throw new Error('Concurrency validation requires --workers >= 2');
 if (!Number.isInteger(rounds) || rounds < 2) throw new Error('Concurrency validation requires --rounds >= 2');
 if (!Number.isInteger(timeoutMs) || timeoutMs < 1000) throw new Error('Concurrency validation requires --timeout-ms >= 1000');
@@ -47,7 +47,7 @@ const tasks = taskKeys.map(key => {
     auditFile: auditName ? path.join(root, 'scripts', auditName) : null
   };
 });
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ast-audit-concurrency-'));
+let temp;
 const env = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' };
 
 function digest(file) {
@@ -140,6 +140,18 @@ function normalizeTestOutput(output) {
     .map(line => line.replace(/duration_ms:\s*[0-9.]+/g, 'duration_ms:<timing>'))
     .join('\n').trim();
 }
+
+// Wall-clock diagnostics are intentionally excluded from semantic equivalence:
+// parallel scheduling changes timings and can reorder the "slowest files" list.
+// All substantive summary lines, findings/counts, uncertainty inventories and
+// graph-edge output remain byte-for-byte compared.
+export function normalizeAnalysisOutput(output) {
+  return output.split(/\r?\n/)
+    .filter(line => !/^Slowest runtime-flow files:\s*/.test(line) &&
+      !/^Unified analyzer traversal\/binding profile:\s*/.test(line) &&
+      !/^Runtime-flow phase profile:\s*/.test(line))
+    .join('\n').trim();
+}
 async function executeTask(task, mode) {
   const testOutput = task.testFile
     ? await run(process.execPath, ['--test', task.testFile], mode + '-' + task.key + '-test')
@@ -147,7 +159,7 @@ async function executeTask(task, mode) {
   const auditOutput = task.auditFile
     ? await run(process.execPath, [task.auditFile], mode + '-' + task.key + '-analysis')
     : '';
-  return { test: normalizeTestOutput(testOutput), audit: auditOutput.trim() };
+  return { test: normalizeTestOutput(testOutput), audit: normalizeAnalysisOutput(auditOutput.trim()) };
 }
 async function serial() {
   const results = new Map();
@@ -193,7 +205,8 @@ function compare(reference, candidate, label) {
   }
   if (mismatches.length) throw new Error(label + ' mismatches: ' + JSON.stringify(mismatches, null, 2));
 }
-(async () => {
+async function main() {
+  temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ast-audit-concurrency-'));
   console.log('AST audit serial/parallel equivalence');
   console.log('Commit: ' + (process.env.GITHUB_SHA || 'local checkout'));
   console.log('Fingerprint: ' + JSON.stringify(fingerprint));
@@ -212,9 +225,13 @@ function compare(reference, candidate, label) {
   }
   console.log('PASS: complete AST test outcomes and analysis output matched serial reference in ' + rounds + ' true parallel repetitions.');
   console.log('Scope: this commit, dependency fingerprint, environment, and worker count only; this is not proof of race-freedom for all environments.');
-})().catch(error => {
-  console.error(error.stack || error);
-  process.exitCode = 1;
-}).finally(() => {
-  process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
-});
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  main().catch(error => {
+    console.error(error.stack || error);
+    process.exitCode = 1;
+  }).finally(() => {
+    process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
+  });
+}

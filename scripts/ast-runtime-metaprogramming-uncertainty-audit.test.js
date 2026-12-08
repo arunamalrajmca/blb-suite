@@ -1248,3 +1248,95 @@ test('distinguishes null-prototype dictionaries from caller-supplied prototype m
   assert.ok(uncertain.observations.some(item => item.kind === 'prototype-or-descriptor-api'),
     JSON.stringify(uncertain.observations));
 });
+
+
+test('traces stable global-object aliases and alias chains to code-generation APIs', () => {
+  const result = run([
+    'const host = globalThis;',
+    'const hostCopy = host;',
+    'hostCopy.Function("return 1");',
+    'host.eval(source);',
+    'const { eval: evaluate, Function: Builder } = hostCopy;',
+    'evaluate(source);',
+    'new Builder("return 2");'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const direct = result.observations.filter(item => item.kind === 'dynamic-code-generation');
+  assert.equal(direct.length, 2, JSON.stringify(result.observations));
+  const aliases = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias');
+  assert.equal(aliases.length, 2, JSON.stringify(result.observations));
+  const invocations = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-invocation');
+  assert.equal(invocations.length, 2, JSON.stringify(result.observations));
+});
+
+test('does not promote reassigned or shadowed global-object aliases to host code-generation APIs', () => {
+  const result = run([
+    'let host = globalThis;',
+    'host = replacement;',
+    'host.Function("return 1");',
+    'const { Function: Builder } = host;',
+    'new Builder("return 2");',
+    'function local(globalThis) {',
+    '  const shadow = globalThis;',
+    '  shadow.eval(source);',
+    '}'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0);
+  const uncertain = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-identity');
+  assert.equal(uncertain.length, 2, JSON.stringify(result.observations));
+  assert.equal(uncertain[0].certainty, 'unresolved-alias-identity');
+});
+
+
+test('traces exact local helper returns of global objects into code-generation access', () => {
+  const result = run([
+    'const getGlobal = () => globalThis;',
+    'const host = getGlobal();',
+    'host.Function("return 1");',
+    'const Builder = getGlobal().Function;',
+    'new Builder("return 2");',
+    'const getWindow = () => window;',
+    'const { eval: compile } = getWindow();',
+    'compile(source);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 1,
+    JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias').length, 2,
+    JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-invocation').length, 2,
+    JSON.stringify(result.observations));
+});
+
+
+test('retains uncertainty for parameterized local helpers returning possible global objects', () => {
+  const result = run([
+    'const getMaybe = value => value;',
+    'const host = getMaybe(globalThis);',
+    'host.Function("return 1");'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0,
+    JSON.stringify(result.observations));
+  const uncertain = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-identity');
+  assert.equal(uncertain.length, 1, JSON.stringify(result.observations));
+  assert.equal(uncertain[0].certainty, 'unresolved-alias-identity');
+});
+
+
+test('retains unresolved code-generation boundaries for external call-result objects', () => {
+  const result = run([
+    'externalHost().Function("return 1");',
+    'const Builder = externalHost().Function;',
+    'new Builder("return 2");',
+    'const { eval: compile } = externalHost();',
+    'compile(source);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item => item.kind === 'dynamic-code-generation').length, 0,
+    JSON.stringify(result.observations));
+  const uncertain = result.observations.filter(item => item.kind === 'dynamic-code-generation-alias-identity');
+  assert.equal(uncertain.length, 3, JSON.stringify(result.observations));
+  assert.ok(uncertain.every(item => item.certainty === 'unresolved-alias-identity'));
+});

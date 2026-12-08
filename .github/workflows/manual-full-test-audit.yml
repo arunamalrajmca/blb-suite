@@ -102,6 +102,10 @@ jobs:
           fingerprint: ${{ steps.fingerprints.outputs.ast }}
           run: |
             set -euo pipefail
+            # The unified whole-repository graph exceeds Node's default ~4 GiB
+            # heap on the complete audit inventory. Raise the per-process limit
+            # while keeping execution serial in this phase.
+            export NODE_OPTIONS="--max-old-space-size=6144${NODE_OPTIONS:+ $NODE_OPTIONS}"
             for test_file in scripts/ast-*-audit.test.js; do
               echo "Running AST audit regression tests: $test_file"
               node --test "$test_file"
@@ -132,7 +136,10 @@ jobs:
           cache_prefix: blb-ci-v1-full-audit-ast-concurrency-${{ steps.fingerprints.outputs.astConcurrency }}
           restore_prefix: blb-ci-v1-full-audit-ast-concurrency-
           fingerprint: ${{ steps.fingerprints.outputs.astConcurrency }}
-          run: node scripts/verify-ast-audit-concurrency-equivalence.mjs --workers=4
+          # Runtime-flow and unified whole-repository analyses legitimately
+          # exceed three minutes per process; use two workers to bound aggregate
+          # memory while comparing the full inventory twice.
+          run: NODE_OPTIONS=--max-old-space-size=6144 node scripts/verify-ast-audit-concurrency-equivalence.mjs --workers=2 --timeout-ms=600000
       - name: Read manifest version
         id: version
         shell: bash

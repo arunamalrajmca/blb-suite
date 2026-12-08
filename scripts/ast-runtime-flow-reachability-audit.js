@@ -55,8 +55,10 @@ function visit(node, callback, parent = null, ancestors = []) {
   if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
   callback(node, parent, ancestors);
   const next = [...ancestors, node];
-  for (const [key, value] of Object.entries(node)) {
-    if (['loc', 'range', 'start', 'end'].includes(key)) continue;
+  for (const key in node) {
+    if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+    if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
+    const value = node[key];
     if (Array.isArray(value)) {
       for (const child of value) visit(child, callback, node, next);
     } else if (value && typeof value.type === 'string') visit(value, callback, node, next);
