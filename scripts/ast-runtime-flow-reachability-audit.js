@@ -149,6 +149,11 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
 
   const findings = [];
   const flowEdges = [];
+  const phaseProfile = {
+    propertyReadResolutionMs: 0, containerReadResolutionMs: 0,
+    propertyCallbackResolutionMs: 0, propertyReadCandidates: 0,
+    containerReadCandidates: 0, propertyReadEdges: 0, containerReadEdges: 0
+  };
   const bindingId = node => {
     const variable = node && variableForNode.get(node);
     if (!variable) {
@@ -2431,16 +2436,21 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
 
   // Resolve static object-property writes to subsequent property reads.
   // Unknown computed reads conservatively retain every stored value on the object.
+  const propertyReadResolutionStarted = process.hrtime.bigint();
   for (const read of propertyReads) {
     const readObject = canonicalObject(read.object);
-    const matches = (propertyWritesByObjectForReads.get(readObject) || []).filter(write =>
+    const candidates = propertyWritesByObjectForReads.get(readObject) || [];
+    phaseProfile.propertyReadCandidates += candidates.length;
+    const matches = candidates.filter(write =>
       read.property === null || write.property === null || write.property === read.property || write.property.startsWith(read.property + '.'));
     const destination = read.assigned || 'property-read@' + read.node.loc.start.line;
     for (const write of matches) {
       addEdge(write.stored, destination, 'property-value-read', read.node,
         read.property === null ? 'dynamic property read' : 'property=' + read.property);
+      phaseProfile.propertyReadEdges++;
     }
   }
+  phaseProfile.propertyReadResolutionMs = Number(process.hrtime.bigint() - propertyReadResolutionStarted) / 1e6;
 
   // Copy array-container contents through slice/filter/concat and modern
   // copy-by-change methods. Include literal-array property slots as well as
@@ -2493,17 +2503,32 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   // literal Map/array index narrows known keys; unknown positions conservatively
   // retain every stored value so dynamic access cannot hide a live callback/object.
   const containerCallbackBindings = new Map();
+  // Index by exact object identity to preserve the original strict-equality
+  // matching semantics while avoiding a full write-inventory scan per read.
+  const containerWritesByExactObjectForReads = new Map();
+  const indexContainerWriteForRead = write => {
+    if (!containerWritesByExactObjectForReads.has(write.container)) {
+      containerWritesByExactObjectForReads.set(write.container, []);
+    }
+    containerWritesByExactObjectForReads.get(write.container).push(write);
+  };
+  for (const write of containerWrites) indexContainerWriteForRead(write);
+  const containerReadResolutionStarted = process.hrtime.bigint();
   for (const read of containerReads) {
-    for (const write of containerWrites) {
-      if (write.container !== read.container) continue;
+    const writesForContainer = containerWritesByExactObjectForReads.get(read.container) || [];
+    phaseProfile.containerReadCandidates += writesForContainer.length;
+    // Use a live index loop because splice-derived writes can be appended while
+    // resolving a read. Same-container additions remain visible to this loop.
+    for (let writeIndex = 0; writeIndex < writesForContainer.length; writeIndex++) {
+      const write = writesForContainer[writeIndex];
       if (read.key !== null && write.key !== null && read.key !== write.key) continue;
       if (read.arrayIndex && write.key === null) {
-        const writesForContainer = containerWrites.filter(candidate => candidate.container === read.container);
         if (read.key !== String(arrayInitialLengths.get(read.container)) || writesForContainer.length !== 1) continue;
       }
       addEdge(write.stored, read.assigned,
         read.invoked ? 'container-callback-invocation' : 'container-value-read', read.node,
         read.key === null ? 'dynamic container key' : 'key=' + read.key);
+      phaseProfile.containerReadEdges++;
       // Preserve the function identity when a callback is stored through a
       // local variable binding; the binding edge alone is not a call edge.
       if (write.callbackFunction && read.assigned) {
@@ -2520,17 +2545,21 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
       }
       if (write.objectValue && read.assigned && !read.invoked) linkObjectAlias(read.assigned, write.stored);
       if (read.node.callee?.property?.name === 'splice' && read.assigned) {
-        containerWrites.push({container:read.assigned,key:null,stored:write.stored,node:read.node,objectValue:write.objectValue});
+        const propagatedWrite = {container:read.assigned,key:null,stored:write.stored,node:read.node,objectValue:write.objectValue};
+        containerWrites.push(propagatedWrite);
+        indexContainerWriteForRead(propagatedWrite);
       }
     }
     // Array/object values are represented as property writes until copied or read.
     // Numeric slots model arrays; Object.values/entries for-of loops consume all own values.
-    for (const write of propertyWrites) {
-      if (canonicalObject(write.object) !== canonicalObject(read.container)) continue;
+    const propertyCandidates = propertyWritesByObjectForContainers.get(canonicalObject(read.container)) || [];
+    phaseProfile.containerReadCandidates += propertyCandidates.length;
+    for (const write of propertyCandidates) {
       if (!read.includeObjectValues && write.property !== null && !/^\d+$/.test(write.property)) continue;
       if (read.key !== null && write.property !== null && read.key !== write.property) continue;
       addEdge(write.stored, read.assigned, 'container-value-read', read.node,
         read.key === null ? 'dynamic container key' : 'key=' + read.key);
+      phaseProfile.containerReadEdges++;
       if (read.node.callee?.property?.name === 'splice' && read.assigned) {
         containerWrites.push({
           container:read.assigned,key:null,stored:write.stored,node:read.node,
@@ -2539,6 +2568,7 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
       }
     }
   }
+  phaseProfile.containerReadResolutionMs = Number(process.hrtime.bigint() - containerReadResolutionStarted) / 1e6;
 
   // Resolve property reads after container retrieval has established aliases.
   // A single literal property containing a known function identity can also
@@ -2547,9 +2577,17 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   const callbackInvocationKinds = new Map();
   for (const binding of containerCallbackBindings.keys()) callbackInvocationKinds.set(binding, 'container-callback-invocation');
   for (const binding of factoryCallbackBindings.keys()) callbackInvocationKinds.set(binding, 'function-return-callback-invocation');
+  const functionNodeByIdentity = new Map();
+  for (const fn of functionNodes) {
+    const identity = 'function@' + fn.loc.start.line;
+    if (!functionNodeByIdentity.has(identity)) functionNodeByIdentity.set(identity, fn);
+  }
+  const propertyCallbackResolutionStarted = process.hrtime.bigint();
   for (const read of propertyReads) {
     const readObject = canonicalObject(read.object);
-    const matches = (propertyWritesByObjectForReads.get(readObject) || []).filter(write =>
+    const candidates = propertyWritesByObjectForReads.get(readObject) || [];
+    phaseProfile.propertyReadCandidates += candidates.length;
+    const matches = candidates.filter(write =>
       read.property === null || write.property === null || write.property === read.property || write.property.startsWith(read.property + '.'));
     const destination = read.assigned || 'property-read@' + read.node.loc.start.line;
     const callbackIdentities = new Set(matches.filter(write =>
@@ -2557,7 +2595,7 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
       .map(write => write.stored));
     if (read.assigned && read.property !== null && callbackIdentities.size === 1 && !callbackFunctionBindings.has(read.assigned)) {
       const identity = [...callbackIdentities][0];
-      const callback = functionNodes.find(fn => 'function@' + fn.loc.start.line === identity);
+      const callback = functionNodeByIdentity.get(identity);
       if (callback) {
         callbackFunctionBindings.set(read.assigned, callback);
         callbackInvocationKinds.set(read.assigned, 'property-value-callback-invocation');
@@ -2566,8 +2604,10 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
     for (const write of matches) {
       addEdge(write.stored, destination, 'property-value-read', read.node,
         read.property === null ? 'dynamic property read' : 'property=' + read.property);
+      phaseProfile.propertyReadEdges++;
     }
   }
+  phaseProfile.propertyCallbackResolutionMs = Number(process.hrtime.bigint() - propertyCallbackResolutionStarted) / 1e6;
 
   // Propagate callback identities through immutable local aliases, then
   // connect calls made after a container read, property read, or factory return.
@@ -2604,7 +2644,7 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   ])).values()];
   return {
     file: path.relative(root, file).split(path.sep).join('/'),
-    functions: functionNodes.length, findings: unique, flowEdges: uniqueEdges
+    functions: functionNodes.length, findings: unique, flowEdges: uniqueEdges, phaseProfile
   };
 }
 
