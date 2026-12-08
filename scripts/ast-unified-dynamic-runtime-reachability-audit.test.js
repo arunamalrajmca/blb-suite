@@ -11534,7 +11534,7 @@ test('describes VM source construction without treating assembled source as exac
       'const extracted = raw.slice(0);',
       'const concatenated = raw + suffix;',
       'const templated = `${raw}`;',
-      "const joined = [raw, suffix].join('\\n');",
+      "const joined = [raw, suffix].join('\n');",
       'const extractedFromFile = sourceA.slice(0);',
       'const combinedFromFiles = sourceA + sourceB;',
       "const replacedFromFiles = sourceA.replace('sourceA', sourceB);",
