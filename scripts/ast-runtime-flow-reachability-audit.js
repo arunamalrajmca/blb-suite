@@ -23,6 +23,7 @@ const CATEGORIES = [
   'prototype-mutation', 'custom-runtime-dispatch'
 ];
 const phaseProfilesByResult = new WeakMap();
+const auditPhaseProfilesByResult = new WeakMap();
 
 function walkFiles(root) {
   const files = [];
@@ -52,8 +53,70 @@ function parse(source, filename) {
   throw lastError;
 }
 
+let activeVisitProfile = null;
+
+// Subphase timings are inclusive and can overlap; use them to rank operations, not as additive totals.
+function startTraversalMetric() {
+  const current = activeVisitProfile?.current;
+  if (!current?.phaseName) return null;
+  return { current, file: current.file, started: process.hrtime.bigint() };
+}
+
+function finishTraversalMetric(name, token, sourceNode = null) {
+  if (!token) return;
+  const durationMs = Number(process.hrtime.bigint() - token.started) / 1e6;
+  const metric = token.current.metrics[name] || {
+    calls: 0, durationMs: 0, maxDurationMs: 0, maxFile: null, maxLine: null
+  };
+  metric.calls++;
+  metric.durationMs += durationMs;
+  if (durationMs > metric.maxDurationMs) {
+    metric.maxDurationMs = durationMs;
+    metric.maxFile = token.file;
+    metric.maxLine = sourceNode?.loc?.start?.line ?? null;
+  }
+  token.current.metrics[name] = metric;
+}
+
 function visit(node, callback, parent = null, ancestors = []) {
   if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
+  const profileRoot = parent === null && ancestors.length === 0 ? activeVisitProfile : null;
+  const phaseName = profileRoot?.nextTraversalLabel || null;
+  if (phaseName) {
+    profileRoot.nextTraversalLabel = null;
+    const stack = new Error().stack?.split('\n') || [];
+    const previousTraversal = profileRoot.current;
+    const traversal = {
+      caller: stack[2]?.trim() || 'unknown',
+      phaseName,
+      file: profileRoot.file,
+      durationMs: 0,
+      metrics: Object.create(null)
+    };
+    profileRoot.astTraversals.push(traversal);
+    profileRoot.current = traversal;
+    const traversalStarted = process.hrtime.bigint();
+    // Keep exception-safe profile restoration at the single labelled root,
+    // not in a try/finally on every AST node.
+    try {
+      callback(node, parent, ancestors);
+      ancestors.push(node);
+      for (const key in node) {
+        if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+        if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
+        const value = node[key];
+        if (Array.isArray(value)) {
+          for (const child of value) visit(child, callback, node, ancestors);
+        } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
+      }
+      ancestors.pop();
+    } finally {
+      traversal.durationMs = Number(process.hrtime.bigint() - traversalStarted) / 1e6;
+      profileRoot.current = previousTraversal;
+    }
+    return;
+  }
+
   // Reuse one depth-first ancestor stack instead of allocating a new array
   // for every AST node. Callers that retain ancestry must snapshot it.
   callback(node, parent, ancestors);
@@ -102,7 +165,7 @@ function location(root, file, node, category, kind, detail) {
   };
 }
 
-function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
+function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedScopeManager = null) {
   // The unified analyzer already parsed every source file. Reuse that exact AST
   // instead of rereading and reparsing it for the runtime-flow subpass.
   const ast = parsedAst || parse(fs.readFileSync(file, 'utf8'), file);
@@ -270,7 +333,10 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
               const slot = propertySlot(object, key);
               const before = flowEdges.length;
               addContainedReferences(property.argument, slot, 'property-store-spread', property);
-              for (const edge of flowEdges.slice(before)) propertyWrites.push({object, property:key, stored:edge.from});
+              for (let edgeIndex = before; edgeIndex < flowEdges.length; edgeIndex++) {
+                const edge = flowEdges[edgeIndex];
+                propertyWrites.push({object, property:key, stored:edge.from});
+              }
             }
           }
           continue;
@@ -282,7 +348,11 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
         const slot = propertySlot(object, fullPath.join('.'));
         const before = flowEdges.length;
         addContainedReferences(property.value, slot, 'property-store', property);
-        for (const edge of flowEdges.slice(before)) propertyWrites.push({object, property:fullPath.join('.'), stored:edge.from});
+        const propertyPath = fullPath.join('.');
+        for (let edgeIndex = before; edgeIndex < flowEdges.length; edgeIndex++) {
+          const edge = flowEdges[edgeIndex];
+          propertyWrites.push({object, property:propertyPath, stored:edge.from});
+        }
         if (property.value.type === 'ObjectExpression' || property.value.type === 'ArrayExpression') {
           addObjectPropertySlots(property.value, object, fullPath, depth + 1);
         }
@@ -294,7 +364,11 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
         const slot = propertySlot(object, fullPath.join('.'));
         const before = flowEdges.length;
         addContainedReferences(element, slot, 'property-store', value);
-        for (const edge of flowEdges.slice(before)) propertyWrites.push({object, property:fullPath.join('.'), stored:edge.from});
+        const propertyPath = fullPath.join('.');
+        for (let edgeIndex = before; edgeIndex < flowEdges.length; edgeIndex++) {
+          const edge = flowEdges[edgeIndex];
+          propertyWrites.push({object, property:propertyPath, stored:edge.from});
+        }
         if (element.type === 'ObjectExpression' || element.type === 'ArrayExpression') {
           addObjectPropertySlots(element, object, fullPath, depth + 1);
         }
@@ -1055,6 +1129,7 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   const weakRefSources = new Map();
   const finalizationRegistryCallbacks = new Map();
 
+  if (activeVisitProfile) activeVisitProfile.nextTraversalLabel = 'async-iterable-source-registration';
   visit(ast, (node, parent, ancestors) => {
     if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
       const assigned = bindingId(node.id);
@@ -1074,11 +1149,14 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
       }
       const iteratorClass = classForInstanceExpression(node.init);
       const classIterator = iteratorClass && classAsyncIteratorMethods(iteratorClass);
-      if (classIterator && returnedValues(classIterator.iterator).some(value => value.type === 'ThisExpression')) {
-        // The class itself is the iterator (Symbol.asyncIterator returns this).
-        // The iterable registration below owns its yielded values; retain only
-        // the iterator-instance alias needed for explicit next() calls.
-        asyncIteratorInstanceSources.set(assigned, assigned);
+      if (classIterator) {
+        const returnsThis = returnedValues(classIterator.iterator).some(value => value.type === 'ThisExpression');
+        if (returnsThis) {
+          // The class itself is the iterator (Symbol.asyncIterator returns this).
+          // The iterable registration below owns its yielded values; retain only
+          // the iterator-instance alias needed for explicit next() calls.
+          asyncIteratorInstanceSources.set(assigned, assigned);
+        }
       }
       const asyncIterables = resolveAsyncIterableExpressions(node.init);
       if (asyncIterables.length) {
@@ -1093,15 +1171,21 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
               addObjectPropertySlots(asyncIterable.collection.arguments[0], source);
             }
           } else if (asyncIterable.array) {
+            const containedStarted = startTraversalMetric();
             addContainedReferences(asyncIterable.array, source, 'array-from-source', node.init);
+            finishTraversalMetric('addContainedReferences(array)', containedStarted, asyncIterable.array);
+            const slotsStarted = startTraversalMetric();
             addObjectPropertySlots(asyncIterable.array, source);
-          } else if (asyncIterable.generator) registerAsyncIteratorValues(asyncIterable.generator, source, node.init);
-          else if (asyncIterable.classNode) {
+            finishTraversalMetric('addObjectPropertySlots(array)', slotsStarted, asyncIterable.array);
+          } else if (asyncIterable.generator) {
+            registerAsyncIteratorValues(asyncIterable.generator, source, node.init);
+          } else if (asyncIterable.classNode) {
             if (!registerClassAsyncIterator(asyncIterable.classNode, source, node.init)) {
               registerClassSyncIterator(asyncIterable.classNode, source, node.init);
             }
+          } else {
+            registerAsyncIteratorValues(asyncIterable.iterator, source, node.init, false, asyncIterable.iteratorObject);
           }
-          else registerAsyncIteratorValues(asyncIterable.iterator, source, node.init, false, asyncIterable.iteratorObject);
         }
       }
     }
@@ -2667,6 +2751,22 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   return result;
 }
 
+function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
+  const previousProfile = activeVisitProfile;
+  activeVisitProfile = {
+    astTraversals: [], current: null,
+    file: path.relative(root, file).split(path.sep).join('/')
+  };
+  try {
+    const result = analyzeFileWithTraversalProfile(root, file, parsedAst, parsedScopeManager);
+    const profile = phaseProfilesByResult.get(result);
+    if (profile) profile.astTraversals = activeVisitProfile.astTraversals;
+    return result;
+  } finally {
+    activeVisitProfile = previousProfile;
+  }
+}
+
 function getPhaseProfile(result) { return phaseProfilesByResult.get(result) || null; }
 
 function analyze(root = path.resolve(__dirname, '..')) {
@@ -2674,14 +2774,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const results = [];
   const parseErrors = [];
   const fileTimings = [];
+  const traversalProfiles = [];
   for (const file of files) {
+    const relativeFile = path.relative(root, file).split(path.sep).join('/');
     const started = process.hrtime.bigint();
-    try { results.push(analyzeFile(root, file)); }
-    catch (error) {
-      parseErrors.push({ file: path.relative(root, file).split(path.sep).join('/'), error: error.message });
+    try {
+      const fileResult = analyzeFile(root, file);
+      results.push(fileResult);
+      const profile = getPhaseProfile(fileResult);
+      if (profile?.astTraversals?.length) {
+        traversalProfiles.push({ file: relativeFile, traversals: profile.astTraversals });
+      }
+    } catch (error) {
+      parseErrors.push({ file: relativeFile, error: error.message });
     } finally {
       fileTimings.push({
-        file: path.relative(root, file).split(path.sep).join('/'),
+        file: relativeFile,
         durationMs: Number(process.hrtime.bigint() - started) / 1e6
       });
     }
@@ -2696,7 +2804,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   ]));
   const byKind = {};
   for (const finding of findings) byKind[finding.kind] = (byKind[finding.kind] || 0) + 1;
-  return {
+  const analysisResult = {
     filesAnalyzed: results.length,
     filesFailedToParse: parseErrors.length,
     slowestFiles: fileTimings.slice(0, 12),
@@ -2710,6 +2818,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     parseErrors,
     findings
   };
+  auditPhaseProfilesByResult.set(analysisResult, traversalProfiles);
+  return analysisResult;
 }
 
 function run(root = path.resolve(__dirname, '..')) {
@@ -2722,6 +2832,68 @@ function run(root = path.resolve(__dirname, '..')) {
   console.log('Runtime-flow findings: ' + result.findingCount);
   console.log('Explicit runtime-flow edges: ' + result.flowEdgeCount);
   console.log('Slowest runtime-flow files: ' + JSON.stringify(result.slowestFiles));
+  const traversalTotals = new Map();
+  for (const fileProfile of auditPhaseProfilesByResult.get(result) || []) {
+    for (const traversal of fileProfile.traversals) {
+      const key = traversal.caller || 'unknown callsite';
+      const item = traversalTotals.get(key) || {
+        caller: key, phaseName: traversal.phaseName || null,
+        traversals: 0, durationMs: 0, maxDurationMs: 0,
+        maxFile: null, files: new Set()
+      };
+      item.traversals++;
+      item.durationMs += traversal.durationMs;
+      if (traversal.durationMs > item.maxDurationMs) {
+        item.maxDurationMs = traversal.durationMs;
+        item.maxFile = fileProfile.file;
+      }
+      item.files.add(fileProfile.file);
+      traversalTotals.set(key, item);
+    }
+  }
+  const slowestTraversals = [...traversalTotals.values()]
+    .map(item => ({
+      caller: item.caller,
+      phaseName: item.phaseName,
+      traversals: item.traversals,
+      durationMs: Number(item.durationMs.toFixed(2)),
+      maxDurationMs: Number(item.maxDurationMs.toFixed(2)),
+      maxFile: item.maxFile,
+      files: item.files.size
+    }))
+    .sort((left, right) => right.durationMs - left.durationMs)
+    .slice(0, 30);
+  console.log('Runtime-flow AST traversal callsite profile: ' + JSON.stringify(slowestTraversals));
+  const subphaseTotals = new Map();
+  for (const fileProfile of auditPhaseProfilesByResult.get(result) || []) {
+    for (const traversal of fileProfile.traversals) {
+      for (const [operation, metric] of Object.entries(traversal.metrics || {})) {
+        const total = subphaseTotals.get(operation) || {
+          operation, calls: 0, durationMs: 0, maxDurationMs: 0,
+          maxFile: null, maxLine: null
+        };
+        total.calls += metric.calls;
+        total.durationMs += metric.durationMs;
+        if (metric.maxDurationMs > total.maxDurationMs) {
+          total.maxDurationMs = metric.maxDurationMs;
+          total.maxFile = metric.maxFile;
+          total.maxLine = metric.maxLine;
+        }
+        subphaseTotals.set(operation, total);
+      }
+    }
+  }
+  const slowestSubphases = [...subphaseTotals.values()]
+    .map(item => ({
+      operation: item.operation,
+      calls: item.calls,
+      durationMs: Number(item.durationMs.toFixed(2)),
+      maxDurationMs: Number(item.maxDurationMs.toFixed(2)),
+      maxFile: item.maxFile,
+      maxLine: item.maxLine
+    }))
+    .sort((left, right) => right.durationMs - left.durationMs);
+  console.log('Runtime-flow AST traversal subphase profile: ' + JSON.stringify(slowestSubphases));
   for (const [kind, count] of Object.entries(result.flowEdgeKinds).sort()) {
     console.log('  ' + kind + ': ' + count);
   }

@@ -1,51 +1,70 @@
 # BLB Native Compatibility Audit
 
-## Scope
-Audit the extension for interception or page-level behavior that can unintentionally alter Blue Letter Bible's native functionality.
+## Current source revalidation — 2026-12-08
 
-Reviewed:
-- extension/content.js
-- extension/background.js
-- extension/multiverse-bootstrap-guard.js
-- extension/manifest.json
-- existing browser E2E coverage
+This section supersedes the earlier source descriptions below where they conflict with the current implementation. The review is limited to the extension's native-page interception points and their current browser regression coverage. It is not a claim that every BLB site behavior or browser brand has been tested.
 
-## Findings
+### Clipboard behavior
 
-### 1. Native clipboard — high risk / concrete regression
-The content script installs a capture-phase copy listener on BLB pages and calls preventDefault() and stopImmediatePropagation(). It also wraps navigator.clipboard.writeText.
+- Current implementation: `extension/multiverse-copy.js`.
+- The module activates only on the BLB MultiVerse page.
+- A capture-phase click listener arms a one-task flag only when BLB's own `#copyButton` or `#copyByVerseButton` is clicked.
+- The capture-phase `copy` listener returns without intervention unless that flag is armed. It also returns when the Suite is disabled or `clipboardData` is unavailable.
+- For an armed native-button copy, it preserves BLB's `data-clipboard-text` as `text/plain`, adds `text/html` with recognized verse references linked to their existing BLB verse URLs, and then calls `preventDefault()` to supply the enriched clipboard payload.
+- The current module does **not** replace or wrap `navigator.clipboard.writeText`. The earlier claim that a global `writeText` wrapper is the primary compatibility risk is obsolete.
 
-This is intentionally used for Suite's Copy-as-link enhancement, but it can suppress BLB's own clipboard implementation when both features operate on the same page. The known MultiVerse regression is being handled separately in PR #89.
+Regression coverage:
+- `tests/browser/multiverse-clipboard-reference-pattern.spec.js` checks compact numbered-book recognition.
+- The same spec now dispatches real Chromium `ClipboardEvent` instances and checks that an ordinary copy remains unprevented and that HTML enrichment occurs only after BLB's native Copy button is clicked.
+- `tests/browser/extension-lifecycle.spec.js` checks cleanup of the copy module's listeners on bundle reinjection.
 
-### 2. Native click handling — intentional but high-risk
-Capture-phase click handlers cancel propagation for narrowly targeted feature selectors: BLB parse-popup links, BLB a.nowrap links, and Webster Bible links.
+### Click interception
 
-These are feature-specific overrides, not generic page-wide click suppression. They should remain narrowly scoped to the exact feature selectors.
+- `extension/blb-parse-popup.js` intercepts only unmodified clicks on links inside `.parse-popup`, while the Suite is enabled.
+- `extension/blb-verse-link-navigation.js` intercepts unmodified clicks on BLB `a.nowrap` verse links, with a Criteria Search exception. Its observer processes newly inserted links and manages new-tab targets.
+- `extension/content.js` contains a separate source-specific redirect handler for The King's Bible Dictionary/Concordance pages; it is not a general BLB click interceptor.
+- `extension/blb-page-selection-button.js` prevents default/propagation on the Suite's own floating button to preserve the page selection. Its document-level selection handlers observe mouse and keyboard events; the button's own interaction should not be described as page-wide click suppression.
 
-### 3. Selection monitoring — low interference
-The page-selection feature observes mousedown, mouseup, keydown, and keyup in capture phase, but its monitoring handlers do not preventDefault() or stop propagation. They only invalidate/schedule Suite state.
+These handlers are intentionally narrow, but any change to their selectors, capture phase, or event cancellation requires a native-control regression.
 
-### 4. Double-click — low interference
-The Double-Click BLB listener runs in capture phase but does not cancel the native dblclick event. It reads the current selection/target and sends a Suite action.
+### MultiVerse visibility handoff
 
-### 5. MutationObservers — scoped
-MutationObservers are used for BLB link processing and Webster's page-specific UI. The BLB observer is scoped to BLB pages and schedules link processing rather than replacing page content.
+- Current implementation: `extension/multiverse-handoff.js`.
+- It applies only to BLB search/MultiVerse paths carrying the Suite-owned `blbSuiteMultiVerse=1` query parameter.
+- It temporarily sets `document.documentElement.style.visibility = 'hidden'` while the requested references are retrieved, then reveals the page when the expected result links appear.
+- The current failsafe is **10 seconds**, not 12 seconds.
+- `tests/browser/multiverse-handoff.spec.js` covers hidden/reveal behavior and several no-pending/error/cleanup paths.
 
-### 6. MultiVerse bootstrap visibility — intentional page initialization override
-multiverse-bootstrap-guard.js hides the document only for the Suite-created MultiVerse URL carrying blbSuiteMultiVerse=1, with a 12-second failsafe. It must never apply to ordinary/native MultiVerse navigation.
+### Mutation observers and lifecycle
 
-### 7. Global monkey-patching
-The main compatibility-sensitive monkey patch found is navigator.clipboard.writeText. No comparable global replacement of fetch, XMLHttpRequest, History APIs, or DOM navigation APIs was found in the reviewed extension files.
+- `extension/blb-parse-popup.js` observes inserted DOM nodes to bind only parse-popup links and exposes cleanup that disconnects the observer and aborts listeners.
+- `extension/blb-verse-link-navigation.js` observes inserted nodes and schedules link processing; it has a cleanup lifecycle.
+- `extension/blb-page-selection-button.js` arms its selection-DOM observer only while the floating button needs to remain visible, rather than continuously for the entire enabled lifetime.
+- `tests/browser/extension-lifecycle.spec.js` includes reinjection cleanup coverage for the BLB navigation and MultiVerse copy modules.
+
+### Browser/platform scope
+
+- `playwright.config.js` currently defines one project: `extension-chromium`, using Playwright's Chromium channel.
+- The browser regression suite therefore verifies the Chromium extension harness. It does not establish separate Google Chrome Stable or Brave-specific behavior, even though Brave is Chromium-based.
+- No Firefox/WebKit extension support is claimed by this configuration.
+- If Chrome Stable or Brave compatibility becomes a required release contract, add a separately provisioned, targeted smoke run for that browser rather than treating the current Chromium run as equivalent evidence.
 
 ## Compatibility contract
-1. Suite may augment native BLB behavior only where the feature explicitly requires it.
-2. Capture-phase listeners must not cancel native events unless the affected selector/page/action is the intentional feature target.
-3. Global API wrappers require an explicit compatibility test and a narrowly scoped condition.
-4. Document visibility/initialization changes must be restricted to Suite-owned navigation states.
-5. Native BLB controls, clipboard actions, navigation, selection, keyboard input, and dynamically rendered content require regression coverage when touched.
 
-## Next hardening work
-- Keep PR #89 as the concrete MultiVerse clipboard fix.
-- Add compatibility regression contracts for the high-risk interception points.
-- Add focused native-behavior E2E coverage where the harness can observe the real BLB control.
-- Avoid site-specific exceptions; scope behavior by feature and native control semantics instead.
+1. Intercept native page events only for the exact Suite feature/control that requires it.
+2. Preserve ordinary copy, selection, keyboard input, native links, and navigation unless the user activates the relevant Suite feature.
+3. Clipboard enhancement must retain BLB's plain-text payload and add HTML only for BLB's own MultiVerse Copy action.
+4. Hide or alter page initialization only for Suite-owned navigation state, with a bounded failsafe.
+5. Every capture-phase cancellation, global API wrapper, DOM observer, or page-visibility change requires a focused regression and cleanup path.
+6. Report browser brands and engines actually exercised; do not infer Chrome Stable or Brave validation from a Chromium-only run.
+
+## Remaining targeted verification
+
+- [x] Recheck the clipboard implementation and remove the obsolete `navigator.clipboard.writeText` description.
+- [x] Recheck the MultiVerse handoff condition and current failsafe duration.
+- [x] Add browser-level copy-event regressions for ordinary copy preservation and native-button-only HTML enrichment.
+- [ ] Validate the new copy-event regressions on the current PR head.
+- [ ] Reconcile the current full browser matrix results with the exact test inventory and report any skipped groups separately.
+- [ ] Decide whether Chrome Stable and Brave are explicit supported release targets; if so, add targeted runs for them. Until then, keep their platform status unverified rather than claiming failure or support.
+
+No production extension behavior, manifest permission, version, or release metadata is changed by this audit update.

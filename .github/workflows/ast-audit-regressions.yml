@@ -12,6 +12,8 @@ on:
       - 'scripts/ast-runtime-flow-reachability-audit.test.js'
       - 'scripts/ast-executable-metaprogramming-reconciliation-audit.js'
       - 'scripts/ast-executable-metaprogramming-reconciliation-audit.test.js'
+      - 'scripts/verify-ast-audit-concurrency-equivalence.mjs'
+      - 'scripts/test-ast-audit-output-normalization.js'
       - '.github/workflows/ast-audit-regressions.yml'
 
 permissions:
@@ -45,3 +47,4 @@ jobs:
           scripts/ast-unified-dynamic-runtime-reachability-audit.test.js
           scripts/ast-runtime-flow-reachability-audit.test.js
           scripts/ast-executable-metaprogramming-reconciliation-audit.test.js
+          scripts/test-ast-audit-output-normalization.js

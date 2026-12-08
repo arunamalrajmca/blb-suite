@@ -13,10 +13,16 @@ const shared = [
 ];
 
 const hasPrefix = (file, prefix) => file === prefix || file.startsWith(prefix + '/');
+const browserRuntimeScripts = new Set([
+  'scripts/ci-checkpoint-fingerprints.mjs',
+  'scripts/run-checkpointed-playwright-audit.mjs',
+  'scripts/test-suite-inventory.mjs'
+]);
 const matches = {
   inventory: file => ['extension', 'tests', 'scripts', 'regression-suite', '.github/workflows'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
-  ast: file => ['extension', 'scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
-  astConcurrency: file => ['extension', 'scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
+  // Repository AST analyzers scan test sources as well as production and audit tooling.
+  ast: file => ['extension', 'tests', 'scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
+  astConcurrency: file => ['extension', 'tests', 'scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
   build: file => ['extension', 'scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
   selector: file => ['extension', 'tests/selector', 'scripts', 'regression-suite', '.github/workflows'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
   scripts: file => ['extension', 'scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
@@ -27,7 +33,10 @@ const matches = {
     ['scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
   corpus: file => ['extension', 'scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
   regression: file => ['extension', 'scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file),
-  browser: file => ['extension', 'tests', 'scripts', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) || shared.includes(file)
+  // Browser results depend on runtime/test inputs and the browser inventory/runner,
+  // not on unrelated AST analyzers or PR changed-spec selectors.
+  browser: file => ['extension', 'tests', 'regression-suite'].some(prefix => hasPrefix(file, prefix)) ||
+    browserRuntimeScripts.has(file) || shared.includes(file)
 };
 
 export function fingerprintTreeEntries(entries, predicate) {

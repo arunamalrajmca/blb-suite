@@ -666,14 +666,16 @@ test('persisted runtime content-script registration audit reports missing files 
 test('persisted registration audit runs only on install/update and browser startup events', () => {
   const path = require('node:path');
   const source = fs.readFileSync(path.resolve(__dirname, '../../extension/background.js'), 'utf8');
-  const startupListenerStart = source.lastIndexOf('chrome.runtime.onStartup.addListener(');
-  const installListenerStart = source.lastIndexOf('chrome.runtime.onInstalled.addListener(');
-  const registrationEnd = source.indexOf('const initialSelectionMenuSyncIsCurrent', installListenerStart);
-  expect(startupListenerStart).toBeGreaterThanOrEqual(0);
+  const startupAuditCall = source.lastIndexOf('schedulePersistedRuntimeContentScriptAudit();');
+  const startupListenerStart = source.lastIndexOf('chrome.runtime.onStartup.addListener(', startupAuditCall);
+  const installListener = 'chrome.runtime.onInstalled.addListener(() => schedulePersistedRuntimeContentScriptAudit());';
+  const installListenerStart = source.indexOf(installListener, startupAuditCall);
+  const installListenerEnd = source.indexOf(';', installListenerStart);
+  expect(startupAuditCall).toBeGreaterThan(startupListenerStart);
   expect(installListenerStart).toBeGreaterThan(startupListenerStart);
-  expect(registrationEnd).toBeGreaterThan(installListenerStart);
+  expect(installListenerEnd).toBeGreaterThan(installListenerStart);
 
-  const listenerSource = source.slice(startupListenerStart, registrationEnd);
+  const listenerSource = source.slice(startupListenerStart, installListenerEnd + 1);
   const startupListeners = [];
   const installListeners = [];
   const scheduledAudits = [];

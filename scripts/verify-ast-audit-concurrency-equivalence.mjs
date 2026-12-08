@@ -146,10 +146,38 @@ function normalizeTestOutput(output) {
 // All substantive summary lines, findings/counts, uncertainty inventories and
 // graph-edge output remain byte-for-byte compared.
 export function normalizeAnalysisOutput(output) {
+  const traversalPrefix = 'Runtime-flow AST traversal callsite profile: ';
+  const subphasePrefix = 'Runtime-flow AST traversal subphase profile: ';
   return output.split(/\r?\n/)
     .filter(line => !/^Slowest runtime-flow files:\s*/.test(line) &&
       !/^Unified analyzer traversal\/binding profile:\s*/.test(line) &&
       !/^Runtime-flow phase profile:\s*/.test(line))
+    .map(line => {
+      if (line.startsWith(traversalPrefix)) {
+        const profile = JSON.parse(line.slice(traversalPrefix.length))
+          .map(item => ({
+            ...item,
+            durationMs: '<timing>',
+            maxDurationMs: '<timing>',
+            maxFile: '<file>'
+          }))
+          .sort((left, right) => String(left.caller || '').localeCompare(String(right.caller || '')));
+        return traversalPrefix + JSON.stringify(profile);
+      }
+      if (line.startsWith(subphasePrefix)) {
+        const profile = JSON.parse(line.slice(subphasePrefix.length))
+          .map(item => ({
+            ...item,
+            durationMs: '<timing>',
+            maxDurationMs: '<timing>',
+            maxFile: '<file>',
+            maxLine: '<line>'
+          }))
+          .sort((left, right) => String(left.operation || '').localeCompare(String(right.operation || '')));
+        return subphasePrefix + JSON.stringify(profile);
+      }
+      return line;
+    })
     .join('\n').trim();
 }
 async function executeTask(task, mode) {

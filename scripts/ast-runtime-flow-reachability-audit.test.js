@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const acorn = require('acorn');
 const eslintScope = require('eslint-scope');
-const { analyzeFile, CATEGORIES, getPhaseProfile } = require('./ast-runtime-flow-reachability-audit');
+const { analyzeFile, CATEGORIES, getPhaseProfile, run } = require('./ast-runtime-flow-reachability-audit');
 
 function audit(source) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-flow-audit-'));
@@ -2311,6 +2311,56 @@ test('indexes property and container read resolution without cross-object edges'
   ]) assert.ok(Number.isFinite(phaseProfile[key]), 'missing phase metric ' + key);
   assert.ok(phaseProfile.containerReadCandidates > 0);
   assert.ok(phaseProfile.propertyReadCandidates > 0);
+  assert.ok(Array.isArray(phaseProfile.astTraversals));
+  assert.ok(phaseProfile.astTraversals.length >= 1);
+  for (const traversal of phaseProfile.astTraversals) {
+    assert.ok(typeof traversal.caller === 'string' && traversal.caller.length > 0);
+    assert.equal(traversal.phaseName, 'async-iterable-source-registration');
+    assert.ok(typeof traversal.file === 'string' && traversal.file.length > 0);
+    assert.ok(Number.isFinite(traversal.durationMs) && traversal.durationMs >= 0);
+  }
+  assert.ok(!Object.keys(result).includes('astTraversals'));
+});
+
+test('prints aggregated AST traversal callsite diagnostics without changing audit result shape', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-flow-traversal-profile-'));
+  const originalLog = console.log;
+  const output = [];
+  try {
+    fs.writeFileSync(path.join(root, 'fixture.js'),
+      'const registry = new Map(); registry.set("ready", () => work()); const callback = registry.get("ready"); callback(); const values = ["alpha", "beta"];');
+    console.log = (...args) => output.push(args.join(' '));
+    const result = run(root);
+    assert.ok(!Object.keys(result).includes('traversalProfiles'));
+    const line = output.find(item => item.startsWith('Runtime-flow AST traversal callsite profile: '));
+    assert.ok(line, output.join('\\n'));
+    const profile = JSON.parse(line.slice('Runtime-flow AST traversal callsite profile: '.length));
+    assert.ok(profile.length > 0, line);
+    assert.ok(profile.some(item => item.phaseName === 'async-iterable-source-registration'));
+    assert.ok(profile.every(item =>
+      typeof item.caller === 'string' &&
+      (item.phaseName === null || typeof item.phaseName === 'string') &&
+      Number.isInteger(item.traversals) && item.traversals > 0 &&
+      Number.isFinite(item.durationMs) &&
+      Number.isFinite(item.maxDurationMs) &&
+      typeof item.maxFile === 'string' &&
+      Number.isInteger(item.files) && item.files > 0));
+    const subphaseLine = output.find(item => item.startsWith('Runtime-flow AST traversal subphase profile: '));
+    assert.ok(subphaseLine, output.join('\\n'));
+    const subphases = JSON.parse(subphaseLine.slice('Runtime-flow AST traversal subphase profile: '.length));
+    assert.ok(subphases.some(item => item.operation === 'addContainedReferences(array)'));
+    assert.ok(subphases.some(item => item.operation === 'addObjectPropertySlots(array)'));
+    assert.ok(subphases.every(item =>
+      typeof item.operation === 'string' &&
+      Number.isInteger(item.calls) && item.calls > 0 &&
+      Number.isFinite(item.durationMs) &&
+      Number.isFinite(item.maxDurationMs) &&
+      typeof item.maxFile === 'string' &&
+      Number.isInteger(item.maxLine) && item.maxLine > 0));
+  } finally {
+    console.log = originalLog;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('reuses a caller-supplied AST without changing runtime-flow findings or edges', () => {

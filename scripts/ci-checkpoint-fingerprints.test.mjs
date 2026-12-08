@@ -73,3 +73,62 @@ test('working-tree mutations do not change fingerprints for the same committed t
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('AST fingerprints include test sources while browser checkpoints ignore unrelated audit selectors', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-ci-fingerprint-scope-'));
+  const write = (relative, content) => {
+    const file = path.join(directory, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+  };
+  const commit = message => {
+    execFileSync('git', ['add', '-A'], { cwd: directory });
+    execFileSync('git', ['commit', '-qm', message], { cwd: directory });
+  };
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: directory });
+    execFileSync('git', ['config', 'user.email', 'ci@example.invalid'], { cwd: directory });
+    execFileSync('git', ['config', 'user.name', 'CI Test'], { cwd: directory });
+    write('extension/background.js', '// runtime\n');
+    write('tests/browser/sample.spec.js', 'test("sample", () => {});\n');
+    write('scripts/ast-runtime-flow-reachability-audit.js', '// AST analyzer\n');
+    write('scripts/select-reference-matrix.mjs', '// PR selector\n');
+    write('scripts/run-checkpointed-playwright-audit.mjs', '// browser shard runner\n');
+    write('scripts/test-suite-inventory.mjs', '// inventory runner\n');
+    write('scripts/ci-checkpoint-fingerprints.mjs', '// fingerprint implementation\n');
+    write('package.json', '{"name":"fixture"}\n');
+    write('package-lock.json', '{"lockfileVersion":3}\n');
+    write('playwright.config.js', 'module.exports = {};\n');
+    write('.github/workflows/manual-full-test-audit.yml', 'name: full audit\n');
+    write('.github/actions/ci-section-checkpoint/action.yml', 'name: checkpoint\n');
+    commit('initial checkpoint fixture');
+
+    const before = computeSectionFingerprints(directory);
+    write('scripts/ast-runtime-flow-reachability-audit.js', '// changed AST analyzer\n');
+    commit('change AST analyzer');
+    const afterAst = computeSectionFingerprints(directory);
+    assert.notEqual(afterAst.ast, before.ast, 'AST checkpoints must include analyzer source changes');
+    assert.notEqual(afterAst.astConcurrency, before.astConcurrency, 'serial/parallel checkpoints must include analyzer source changes');
+    assert.equal(afterAst.browser, before.browser, 'AST-only tooling changes must not invalidate browser checkpoints');
+
+    write('scripts/select-reference-matrix.mjs', '// changed PR selector\n');
+    commit('change PR selector');
+    const afterSelector = computeSectionFingerprints(directory);
+    assert.notEqual(afterSelector.selector, afterAst.selector, 'selector checkpoints must include matrix selector changes');
+    assert.equal(afterSelector.browser, afterAst.browser, 'PR selector changes must not invalidate browser checkpoints');
+
+    write('tests/browser/sample.spec.js', 'test("changed sample", () => {});\n');
+    commit('change browser test');
+    const afterTest = computeSectionFingerprints(directory);
+    assert.notEqual(afterTest.ast, afterSelector.ast, 'repository AST audits must include changed browser test sources');
+    assert.notEqual(afterTest.astConcurrency, afterSelector.astConcurrency, 'AST equivalence checkpoints must include changed browser test sources');
+    assert.notEqual(afterTest.browser, afterSelector.browser, 'browser checkpoints must include changed browser test sources');
+
+    write('scripts/run-checkpointed-playwright-audit.mjs', '// changed browser runner\n');
+    commit('change browser runner');
+    const afterRunner = computeSectionFingerprints(directory);
+    assert.notEqual(afterRunner.browser, afterTest.browser, 'browser checkpoints must include browser runner changes');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

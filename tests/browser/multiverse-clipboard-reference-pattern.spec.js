@@ -52,3 +52,85 @@ test.describe('BLB MultiVerse clipboard scope', () => {
     expect(source).toContain('setTimeout(() => { nativeMultiVerseCopyPending = false; }, 0)');
   });
 });
+
+
+test.describe('BLB MultiVerse native clipboard contract', () => {
+  async function loadCopyModule(page) {
+    await page.route('https://www.blueletterbible.org/tools/MultiVerse.cfm*', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html><head><title>MultiVerse copy contract</title></head><body>
+        <button id="copyButton" data-clipboard-text="(John 3:16 KJV)">Copy</button>
+        <a href="https://www.blueletterbible.org/kjv/jhn/3/16/">John 3:16</a>
+      </body></html>`
+    }));
+    await page.goto('https://www.blueletterbible.org/tools/MultiVerse.cfm');
+    await page.addScriptTag({
+      path: path.join(__dirname, '../../extension/multiverse-copy.js')
+    });
+    await page.evaluate(() => {
+      window.BLBMultiVerseCopyModule.initialize({
+        BLBShared: { hostnames: { blbWww: 'www.blueletterbible.org' } },
+        resolveBibleBook: book => book === 'John' ? { urlKey: 'jhn' } : null,
+        isSuiteEnabled: () => true
+      });
+    });
+  }
+
+  test('leaves ordinary copy events to the native page/browser', async ({ page }) => {
+    await loadCopyModule(page);
+    const result = await page.evaluate(() => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', 'ordinary selected text');
+      const event = new ClipboardEvent('copy', {
+        clipboardData,
+        bubbles: true,
+        cancelable: true
+      });
+      document.dispatchEvent(event);
+      return {
+        defaultPrevented: event.defaultPrevented,
+        plain: clipboardData.getData('text/plain'),
+        html: clipboardData.getData('text/html')
+      };
+    });
+
+    expect(result).toEqual({
+      defaultPrevented: false,
+      plain: 'ordinary selected text',
+      html: ''
+    });
+  });
+
+  test('adds HTML links only when BLB native Copy button initiates the copy', async ({ page }) => {
+    await loadCopyModule(page);
+    const result = await page.evaluate(() => {
+      const button = document.querySelector('#copyButton');
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', button.getAttribute('data-clipboard-text'));
+      let copyResult = null;
+      button.addEventListener('click', () => {
+        const event = new ClipboardEvent('copy', {
+          clipboardData,
+          bubbles: true,
+          cancelable: true
+        });
+        document.dispatchEvent(event);
+        copyResult = {
+          defaultPrevented: event.defaultPrevented,
+          plain: clipboardData.getData('text/plain'),
+          html: clipboardData.getData('text/html')
+        };
+      }, { once: true });
+      button.click();
+      return copyResult;
+    });
+
+    expect(result.defaultPrevented).toBe(true);
+    expect(result.plain).toBe('(John 3:16 KJV)');
+    expect(result.html).toContain(
+      '<a href="https://www.blueletterbible.org/kjv/jhn/3/16/"'
+    );
+    expect(result.html).toContain('(John 3:16 KJV)');
+  });
+});
