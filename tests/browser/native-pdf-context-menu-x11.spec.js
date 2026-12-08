@@ -97,9 +97,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
 
-    // The native item is titled "Show on BLB  Alt+B". First-letter selection
-    // avoids depending on unrelated Chromium menu entries or menu coordinates.
-    execFileSync('xdotool', ['key','--clearmodifiers','s']);
+    // The extension action is appended after Chromium's built-in PDF selection
+    // actions. End selects the final native menu item without relying on its
+    // screen coordinates or on first-letter collisions with built-in entries.
+    execFileSync('xdotool', ['key','--clearmodifiers','End']);
     execFileSync('xdotool', ['key','--clearmodifiers','Return']);
 
     await expect.poll(() => extensionWorker.evaluate(async () => {
