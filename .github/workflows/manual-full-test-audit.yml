@@ -111,11 +111,36 @@ jobs:
             report_ast_timings() {
               echo "AST audit timing summary (slowest units first; milliseconds):"
               if [[ -s "$ast_timing_file" ]]; then
-                sort -t 
-            
-                  # Compare the complete AST audit inventory, not only selected browser tests.
-                  # The old serial loop remains the reference; bounded parallel execution must
-                  # produce identical test outcomes and analysis reports on this same checkout.
+                sort -t '|' -k1,1nr "$ast_timing_file" | head -n 25
+              fi
+            }
+            trap report_ast_timings EXIT
+            run_timed_ast_unit() {
+              local label="$1"
+              shift
+              local started ended elapsed status=0
+              started="$(date +%s%3N)"
+              echo "Running AST audit unit: $label"
+              "$@" || status=$?
+              ended="$(date +%s%3N)"
+              elapsed=$((ended - started))
+              printf '%s|%s|%s\n' "$elapsed" "$status" "$label" | tee -a "$ast_timing_file"
+              return "$status"
+            }
+            for test_file in scripts/ast-*-audit.test.js; do
+              run_timed_ast_unit "test:$test_file" node --test "$test_file"
+              audit_file="${test_file%.test.js}.js"
+              if [[ -f "$audit_file" ]]; then
+                run_timed_ast_unit "analysis:$audit_file" node "$audit_file"
+              fi
+            done
+            for audit_file in scripts/ast-*-audit.js; do
+              [[ -f "$audit_file" ]] || continue
+              test_file="${audit_file%.js}.test.js"
+              if [[ ! -f "$test_file" ]]; then
+                run_timed_ast_unit "analysis-only:$audit_file" node "$audit_file"
+              fi
+            done
       - name: Verify AST audit serial-parallel equivalence
         id: ast_concurrency
         uses: ./.github/actions/ci-section-checkpoint
