@@ -130,8 +130,14 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
     try {
+      const visibleWindows = execFileSync('xdotool', ['search','--onlyvisible','--name','.'], {encoding:'utf8'})
+        .trim().split('\n').filter(Boolean).map(id => ({
+          id,
+          name: execFileSync('xdotool', ['getwindowname',id], {encoding:'utf8'}).trim()
+        }));
+      console.log('Visible X11 windows with native context menu open: ' + JSON.stringify(visibleWindows));
       const menuShot = path.join(process.cwd(), 'test-results', 'native-pdf-context-menu-open-x11.png');
-      execFileSync('import', ['-window',focusedWindow,menuShot]);
+      execFileSync('import', ['-window','root',menuShot]);
       await test.info().attach('native-pdf-context-menu-open-x11-screen', {
         body: fs.readFileSync(menuShot),
         contentType: 'image/png'
