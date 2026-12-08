@@ -91,12 +91,13 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
     console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
-    // Focus the rendered PDF text and use Chromium PDF Viewer's native
-    // Select All shortcut. The fixture contains only the target Bible reference.
+    // Focus the browser window and drag across the rendered PDF text using
+    // window-relative X11 coordinates. This creates a genuine text selection.
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'550','307']);
-    execFileSync('xdotool', ['click','--clearmodifiers','1']);
-    execFileSync('xdotool', ['key','--clearmodifiers','ctrl+a']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'510','307']);
+    execFileSync('xdotool', ['mousedown','1']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'690','307']);
+    execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(250);
 
     // Capture the browser window after native PDF text selection so the
