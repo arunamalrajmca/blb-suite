@@ -94,9 +94,9 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // The test PDF uses a 24pt line near the upper-left page margin. Chromium's
     // default PDF fit-to-width view places that line within this stable region
     // on the 1280x900 X11 display configured by the workflow.
-    execFileSync('xdotool', ['mousemove','--sync','520','307']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'520','307']);
     execFileSync('xdotool', ['mousedown','1']);
-    execFileSync('xdotool', ['mousemove','--sync','700','307']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'700','307']);
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(250);
 
@@ -120,7 +120,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     }).trim();
     console.log('Native PDF text selected through X11: ' + JSON.stringify(copiedPdfSelection));
     expect(copiedPdfSelection).toContain('John 3:16');
-    execFileSync('xdotool', ['mousemove','--sync','590','307']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'590','307']);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
     try {
