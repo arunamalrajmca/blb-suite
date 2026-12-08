@@ -43,6 +43,25 @@ const selectorResult = (base, extraEnv = {}) => {
     }));
   return { output, values };
 };
+const referenceMatrixSelector = path.join(__dirname, 'select-reference-matrix.mjs');
+const referenceMatrixResult = (extraEnv = {}) => {
+  const output = run([process.execPath, referenceMatrixSelector], {
+    cwd: root,
+    env: {
+      GITHUB_OUTPUT: '',
+      FULL_BROWSER_SUITE: 'false',
+      CHANGED_SPECS: '',
+      CHANGED_BROWSER_SPECS: '',
+      ...extraEnv
+    }
+  });
+  const values = Object.fromEntries(output.split(/\r?\n/).filter(line => /^[a-z_]+=/.test(line))
+    .map(line => {
+      const index = line.indexOf('=');
+      return [line.slice(0, index), line.slice(index + 1)];
+    }));
+  return { output, values, entries: JSON.parse(values.reference_matrix || '[]') };
+};
 const assertValue = (result, key, value, scenario) => {
   assert.equal(result.values[key], String(value), scenario + ': ' + key + ' expected ' + value + ', got ' + result.values[key] + '\n' + result.output);
 };
@@ -150,6 +169,27 @@ function auditRepositoryTestInventory() {
 
 try {
   auditRepositoryTestInventory();
+
+  // Browser-only edits delegated to the reference matrix must select the
+  // corresponding matrix batch, even when no production-mapped changedSpecs
+  // entry exists. Otherwise the selector can report the spec as mapped while
+  // allocating no runner for it.
+  let matrix = referenceMatrixResult({
+    CHANGED_BROWSER_SPECS: 'tests/browser/multiverse-clipboard-reference-pattern.spec.js'
+  });
+  assertValue(matrix, 'reference_matrix_required', true, 'clipboard browser-spec edit');
+  assert.ok(matrix.entries.some(entry => entry.group === 'selection-parser-batch' &&
+    entry.files?.includes('tests/browser/multiverse-clipboard-reference-pattern.spec.js')),
+  'clipboard browser-spec edits must select the delegated selection-parser matrix batch: ' + matrix.output);
+
+  // The generic extension-reference-actions matrix remains excluded when that
+  // exact file is already delegated to the direct changed-browser runner.
+  matrix = referenceMatrixResult({
+    CHANGED_BROWSER_SPECS: 'tests/browser/extension-reference-actions.spec.js'
+  });
+  assertValue(matrix, 'reference_matrix_required', false, 'generic changed browser spec');
+  console.log('PASS: changed browser-only specs select their delegated reference-matrix batch');
+
   run(['git', 'init', '-q']);
   run(['git', 'config', 'user.name', 'CI Routing Test']);
   run(['git', 'config', 'user.email', 'ci-routing@example.invalid']);
