@@ -5934,6 +5934,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const trackedKey = bindings.get(tracked);
       if (!trackedKey) return false;
       let declaration = null, reassigned = false, escaped = false;
+      const selfIdentityAssertions = [];
       visit(testCallback.body, candidate => {
         if (candidate.type === 'VariableDeclarator' && candidate.id?.type === 'Identifier' &&
             bindings.get(candidate.id) === trackedKey) {
@@ -5957,7 +5958,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
           // The object may refer to itself only for runtime Map-identity
           // assertions inside its own then/catch methods.
           if (declaration?.init && candidate.start >= declaration.init.start &&
-              candidate.end <= declaration.init.end) return;
+              candidate.end <= declaration.init.end) {
+            const comparison = parent?.type === 'BinaryExpression' &&
+              parent.operator === '===' && parent.right === candidate ? parent : null;
+            const mapRead = comparison?.left?.type === 'CallExpression'
+              ? comparison.left : null;
+            const mapMember = mapRead?.callee;
+            const exactIdentityRead = mapMember?.type === 'MemberExpression' &&
+              !mapMember.computed && mapMember.property?.name === 'get' &&
+              mapMember.object?.type === 'Identifier' &&
+              mapMember.object.name === mapName && !bindings.get(mapMember.object) &&
+              mapRead.arguments.length === 1 &&
+              mapRead.arguments[0]?.type === 'Identifier' &&
+              bindings.get(mapRead.arguments[0]) === bindings.get(write.arguments[0]);
+            if (exactIdentityRead) {
+              selfIdentityAssertions.push(candidate);
+              return;
+            }
+          }
           escaped = true;
         }
       });
@@ -5975,6 +5993,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
           thenMethod.params.length !== 2 || catchMethod.params.length !== 1 ||
           thenMethod.params.some(parameter => parameter?.type !== 'Identifier') ||
           catchMethod.params[0]?.type !== 'Identifier') return false;
+      const hasOneExactMapIdentityAssertion = method =>
+        selfIdentityAssertions.filter(reference =>
+          reference.start >= method.body.start && reference.end <= method.body.end
+        ).length === 1;
+      if (selfIdentityAssertions.length !== 2 ||
+          !hasOneExactMapIdentityAssertion(thenMethod) ||
+          !hasOneExactMapIdentityAssertion(catchMethod)) return false;
 
       const isExactWorkerPromiseGate = receiver => {
         if (receiver?.type !== 'Identifier' || !manifestWorkerFile ||
