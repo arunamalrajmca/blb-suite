@@ -6,11 +6,27 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
   initialize({ normalizeSelectionText, parseRef, blbUrl, isSuiteEnabled, isSuiteEnabledNow, isModifiedLinkActivation, makeBlbMultiVerseButtonDraggable }) {
     globalThis.__blbWebsterCollectorCleanup?.();
     const cleanupCallbacks = [];
-    globalThis.__blbWebsterCollectorCleanup = () => {
-      for (const cleanup of cleanupCallbacks.splice(0)) {
-        try { cleanup(); } catch (_) {}
+    let collectorActive = true;
+    let websterButtonCheckFrame = 0;
+    let websterCollectorApi = null;
+    const cleanup = () => {
+      if (!collectorActive) return;
+      collectorActive = false;
+      if (websterButtonCheckFrame) {
+        cancelAnimationFrame(websterButtonCheckFrame);
+        websterButtonCheckFrame = 0;
+      }
+      for (const release of cleanupCallbacks.splice(0)) {
+        try { release(); } catch (_) {}
+      }
+      if (globalThis.__blbWebsterCollectorCleanup === cleanup) {
+        delete globalThis.__blbWebsterCollectorCleanup;
+      }
+      if (websterCollectorApi && globalThis.BLBWebsterCollector === websterCollectorApi) {
+        delete globalThis.BLBWebsterCollector;
       }
     };
+    globalThis.__blbWebsterCollectorCleanup = cleanup;
     const addStartupListener = (eventName, listener) => {
       document.addEventListener(eventName, listener, { once:true });
       cleanupCallbacks.push(() => document.removeEventListener(eventName, listener));
@@ -115,8 +131,8 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
       }
     
       async function addWebsterMultiVerseButton() {
-        if (isWebsterHomepage()) return;
-        if (!(await isSuiteEnabled()) || !isSuiteEnabledNow()) return;
+        if (!collectorActive || isWebsterHomepage()) return;
+        if (!(await isSuiteEnabled()) || !collectorActive || !isSuiteEnabledNow()) return;
         if (!document.body || document.getElementById("blb-suite-webster-multiverse")) return;
         const mount=document.body || document.documentElement;
         if (!mount) return;
@@ -181,6 +197,7 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
       // hard refresh. The duplicate guard inside addWebsterMultiVerseButton()
       // keeps these retries harmless.
       const ensureWebsterButton=()=>{
+        if (!collectorActive) return;
         if (isWebsterHomepage()) {
           const button=document.getElementById("blb-suite-webster-multiverse");
           button?.__blbDragCleanup?.();
@@ -192,7 +209,8 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
         if (!isSuiteEnabledNow()) return;
         addWebsterMultiVerseButton().catch(()=>{});
       };
-      globalThis.BLBWebsterCollector = Object.freeze({ ensureButton: ensureWebsterButton });
+      websterCollectorApi = Object.freeze({ ensureButton: ensureWebsterButton });
+      globalThis.BLBWebsterCollector = websterCollectorApi;
       if (document.readyState==="loading") {
         addStartupListener("DOMContentLoaded", ensureWebsterButton);
       } else {
@@ -203,10 +221,12 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
       scheduleStartupRetry(ensureWebsterButton, 2000);
       let websterButtonCheckScheduled=false;
       const scheduleWebsterButtonCheck=()=>{
-        if (websterButtonCheckScheduled) return;
+        if (!collectorActive || websterButtonCheckScheduled) return;
         websterButtonCheckScheduled=true;
-        requestAnimationFrame(()=>{
+        websterButtonCheckFrame=requestAnimationFrame(()=>{
+          websterButtonCheckFrame=0;
           websterButtonCheckScheduled=false;
+          if (!collectorActive) return;
           if (!document.getElementById("blb-suite-webster-multiverse")) ensureWebsterButton();
         });
       };
