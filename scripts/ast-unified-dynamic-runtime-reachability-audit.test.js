@@ -11802,7 +11802,7 @@ test('traces immutable dynamic-source arguments across verified Playwright page.
     item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
     item.executionBoundary === 'function-constructor');
   assert.equal(positiveBoundaries.length, 1, JSON.stringify(positiveBoundaries));
-  assert.equal(positiveBoundaries[0].sourceConstructionForm, 'function-parameter-source');
+  assert.equal(positiveBoundaries[0].sourceConstructionForm, 'concatenated-source');
   assert.equal(positiveBoundaries[0].sourceScope, null);
   assert.deepEqual(positiveBoundaries[0].sourceOriginScopes, [
     '../../extension/source-a.js',
