@@ -81,7 +81,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     }), {timeout:20000}).toMatchObject({pdfViewer:true,menuEligible:true});
     const nativePdfTab = await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0] || null);
     console.log('Native PDF browser tab: ' + JSON.stringify({url:nativePdfTab?.url,title:nativePdfTab?.title}));
-    expect(nativePdfTab?.url || '').toMatch(/^chrome-extension:\/\//);
+    expect(nativePdfTab?.url || '').toMatch(/\.pdf(?:$|[?#])/i);
 
     // X11 input is required here: Playwright's renderer-level right-click does
     // not select an item from Chromium's browser-owned extension context menu.
@@ -99,6 +99,12 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     execFileSync('xdotool', ['mousemove','--sync','485','205']);
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(250);
+    execFileSync('xdotool', ['key','--clearmodifiers','ctrl+c']);
+    const copiedPdfSelection = execFileSync('xclip', ['-o','-selection','clipboard'], {
+      encoding:'utf8', timeout:5000
+    }).trim();
+    console.log('Native PDF text selected through X11: ' + JSON.stringify(copiedPdfSelection));
+    expect(copiedPdfSelection).toContain('John 3:16');
     execFileSync('xdotool', ['mousemove','--sync','400','205']);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
