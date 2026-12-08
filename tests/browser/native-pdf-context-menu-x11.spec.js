@@ -23,8 +23,8 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // PDF renderer, rather than an HTML imitation or synthetic tab object,
     // will display the document used by this test.
     await page.goto('data:text/html;charset=utf-8,' + encodeURIComponent(`
-      <!doctype html><html><body style="font:24pt Arial;margin:72pt">
-      <p>John 3:16</p></body></html>
+      <!doctype html><html><body style="font:24pt Arial;margin:0;padding:0">
+      <p style="position:absolute;left:72pt;top:72pt;margin:0">John 3:16</p></body></html>
     `));
     cdp = await context.newCDPSession(page);
     const printed = await cdp.send('Page.printToPDF', {
@@ -88,14 +88,27 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // The test PDF uses a 24pt line near the upper-left page margin. Chromium's
     // default PDF fit-to-width view places that line within this stable region
     // on the 1280x900 X11 display configured by the workflow.
-    execFileSync('xdotool', ['mousemove','--sync','300','190']);
+    execFileSync('xdotool', ['mousemove','--sync','330','205']);
     execFileSync('xdotool', ['mousedown','1']);
-    execFileSync('xdotool', ['mousemove','--sync','470','190']);
+    execFileSync('xdotool', ['mousemove','--sync','485','205']);
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(250);
-    execFileSync('xdotool', ['mousemove','--sync','370','190']);
+    execFileSync('xdotool', ['mousemove','--sync','400','205']);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
+
+    // Preserve the actual X11 desktop menu for diagnosis; Playwright's page
+    // screenshot cannot capture Chromium's browser-owned PDF plugin surface.
+    try {
+      const desktopShot = path.join(tempRoot, 'x11-context-menu.png');
+      execFileSync('import', ['-window','root',desktopShot]);
+      await test.info().attach('native-pdf-context-menu-x11-screen', {
+        body: fs.readFileSync(desktopShot),
+        contentType: 'image/png'
+      });
+    } catch (captureError) {
+      console.log('X11 desktop screenshot unavailable: ' + captureError.message);
+    }
 
     // The extension action is appended after Chromium's built-in PDF selection
     // actions. End selects the final native menu item without relying on its
