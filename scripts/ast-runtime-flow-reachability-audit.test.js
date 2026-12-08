@@ -2272,6 +2272,44 @@ test('does not promote reassigned scheduler, process, or setImmediate aliases to
     item.category === 'asynchronous-scheduling' && item.kind === 'scheduler-call').length, 0);
 });
 
+test('indexes property and container read resolution without cross-object edges', () => {
+  const result = audit([
+    'const firstRegistry = new Map();',
+    'const secondRegistry = new Map();',
+    'const firstHandler = () => first();',
+    'const secondHandler = () => second();',
+    "firstRegistry.set('ready', firstHandler);",
+    "secondRegistry.set('ready', secondHandler);",
+    "const firstSelected = firstRegistry.get('ready');",
+    "const secondSelected = secondRegistry.get('ready');",
+    'const firstObject = {};',
+    'const secondObject = {};',
+    'firstObject.ready = firstHandler;',
+    'secondObject.ready = secondHandler;',
+    'const firstProperty = firstObject.ready;',
+    'const secondProperty = secondObject.ready;'
+  ].join('\\n'));
+  assert.ok(result.flowEdges.some(edge => edge.kind === 'container-value-read' &&
+    edge.from === 'firstHandler@3' && edge.to === 'firstSelected@7'));
+  assert.ok(!result.flowEdges.some(edge => edge.kind === 'container-value-read' &&
+    edge.from === 'secondHandler@4' && edge.to === 'firstSelected@7'));
+  assert.ok(result.flowEdges.some(edge => edge.kind === 'container-value-read' &&
+    edge.from === 'secondHandler@4' && edge.to === 'secondSelected@8'));
+  assert.ok(result.flowEdges.some(edge => edge.kind === 'property-value-read' &&
+    edge.from === 'firstHandler@3' && edge.to === 'firstProperty@13'));
+  assert.ok(!result.flowEdges.some(edge => edge.kind === 'property-value-read' &&
+    edge.from === 'secondHandler@4' && edge.to === 'firstProperty@13'));
+  assert.ok(result.flowEdges.some(edge => edge.kind === 'property-value-read' &&
+    edge.from === 'secondHandler@4' && edge.to === 'secondProperty@14'));
+  for (const key of [
+    'propertyReadResolutionMs', 'containerReadResolutionMs',
+    'propertyCallbackResolutionMs', 'propertyReadCandidates',
+    'containerReadCandidates', 'propertyReadEdges', 'containerReadEdges'
+  ]) assert.ok(Number.isFinite(result.phaseProfile[key]), 'missing phase metric ' + key);
+  assert.ok(result.phaseProfile.containerReadCandidates > 0);
+  assert.ok(result.phaseProfile.propertyReadCandidates > 0);
+});
+
 test('reuses a caller-supplied AST without changing runtime-flow findings or edges', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-flow-cached-ast-'));
   try {
