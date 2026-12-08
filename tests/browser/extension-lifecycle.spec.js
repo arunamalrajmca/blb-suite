@@ -1616,6 +1616,87 @@ test('BLB navigation modules rescan links added while the master switch is OFF',
 });
 
 
+
+test('source-page redirect listeners are retired on content bundle reinjection', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    redirectEnabled:true,
+    pageSelectionButtonSites:{},
+    doubleClickBlbSites:{}
+  });
+  await page.route('https://www.christianity.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>Christianity source redirect lifecycle</title></head><body><main>John 3:16</main></body></html>'
+  }));
+  await page.goto('https://www.christianity.com/wiki/bible/fixture.html', {waitUntil:'domcontentloaded'});
+  await expect(page.locator('html')).toHaveAttribute('data-blb-source-redirect-settings-ready','true',{timeout:10000});
+
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const dispatchPassageClick = () => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        globalThis.__blbSourceRedirectOpenCalls ||= [];
+        openBlbDestinationFromContent = url => globalThis.__blbSourceRedirectOpenCalls.push(url);
+        const before = globalThis.__blbSourceRedirectOpenCalls.length;
+        window.dispatchEvent(new CustomEvent('blb-suite-source-passage-click',{
+          detail:JSON.stringify({
+            href:'https://www.christianity.com/bible/kjv/john/3-16/',
+            label:'John 3:16'
+          })
+        }));
+        return {
+          calls:globalThis.__blbSourceRedirectOpenCalls.length-before,
+          urls:globalThis.__blbSourceRedirectOpenCalls.slice(before)
+        };
+      }
+    });
+    return result.result;
+  }, tabId);
+
+  expect(await dispatchPassageClick()).toEqual({
+    calls:1,
+    urls:[expect.stringMatching(/\\/kjv\\/jhn\\/3\\/16\\//)]
+  });
+
+  for (let iteration = 0; iteration < 3; iteration++) {
+    await extensionWorker.evaluate(async id => {
+      await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
+    }, tabId);
+    expect(await dispatchPassageClick()).toEqual({
+      calls:1,
+      urls:[expect.stringMatching(/\\/kjv\\/jhn\\/3\\/16\\//)]
+    });
+  }
+
+  await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        globalThis.__blbContentSettingsCleanup?.();
+        const before = globalThis.__blbSourceRedirectOpenCalls.length;
+        window.dispatchEvent(new CustomEvent('blb-suite-source-passage-click',{
+          detail:JSON.stringify({
+            href:'https://www.christianity.com/bible/kjv/john/3-16/',
+            label:'John 3:16'
+          })
+        }));
+        return globalThis.__blbSourceRedirectOpenCalls.length-before;
+      }
+    });
+    expect(result.result).toBe(0);
+  }, tabId);
+});
+
 test('content settings listener is replaced exactly once on repeated bundle reinjection', async ({
   page, extensionStorage, extensionWorker
 }) => {
