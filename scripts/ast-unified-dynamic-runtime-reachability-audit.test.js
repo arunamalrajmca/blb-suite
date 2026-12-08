@@ -11769,7 +11769,7 @@ test('retains a stable per-file runtime-flow semantic inventory for concurrency 
       'entry.callback();',
       'const values = [callback];',
       'for (const item of values) item();'
-    ].join('\\n')
+    ].join(String.fromCharCode(10))
   });
   const profile = result.runtimeFlowProfile;
   assert.ok(profile);
