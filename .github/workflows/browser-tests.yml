@@ -141,12 +141,13 @@ jobs:
                 echo "[$name] Reusing completed audit; all fingerprinted inputs are unchanged."
                 return
               fi
-              # The unified dynamic-runtime audit has a substantially larger
-              # working set than the other AST audits. Drain the other workers
-              # before starting it, and wait for it to finish before launching
-              # another audit, so parallel AST jobs cannot push Node past the
-              # runner's memory limit.
-              if [[ "$name" == "unified" ]]; then
+              # The runtime-flow and unified dynamic-runtime audits have
+              # substantially larger working sets than the other AST audits.
+              # Drain lighter workers before either starts, then wait for each
+              # heavyweight audit to finish before launching another process.
+              # Keep the remaining audits parallel while preventing their
+              # combined heap use from exhausting the hosted runner.
+              if [[ "$name" == "runtime" || "$name" == "unified" ]]; then
                 while (( active > 0 )); do reap_one; done
               fi
               echo "[$name] Running audit (checkpoint reason: $(sed -n 's/^reason=//p' <<< "$decision"))."
@@ -181,7 +182,7 @@ jobs:
                 } 2>&1 | tee "$log_dir/$name.log" | sed -u "s/^/[$name] /"
               ) &
               active=$((active + 1))
-              if [[ "$name" == "unified" ]]; then
+              if [[ "$name" == "runtime" || "$name" == "unified" ]]; then
                 reap_one
               elif (( active >= 4 )); then
                 reap_one
