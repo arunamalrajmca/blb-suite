@@ -117,6 +117,14 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     } catch (captureError) {
       console.log('X11 desktop screenshot unavailable: ' + captureError.message);
     }
+    const nativeMenuSync = await extensionWorker.evaluate(async () => {
+      const tab = (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0];
+      return {
+        eligible: !!tab && await shouldShowSelectionContextMenu(tab, ''),
+        synced: !!tab && await syncPdfSelectionContextMenuVisibility(tab)
+      };
+    });
+    expect(nativeMenuSync).toEqual({eligible:true,synced:true});
     execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'590','307']);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
@@ -131,10 +139,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       console.log('X11 native context-menu screenshot unavailable: ' + captureError.message);
     }
 
-    // The extension action is appended after Chromium's built-in PDF selection
-    // actions. End selects the final native menu item without relying on its
-    // screen coordinates or on first-letter collisions with built-in entries.
-    execFileSync('xdotool', ['key','--clearmodifiers','End']);
+    // Select the extension action by its initial. Chromium may cycle through
+    // its built-in Search item first, so repeat the letter to reach Show on BLB.
+    execFileSync('xdotool', ['key','--clearmodifiers','s']);
+    execFileSync('xdotool', ['key','--clearmodifiers','s']);
     execFileSync('xdotool', ['key','--clearmodifiers','Return']);
 
     await expect.poll(() => extensionWorker.evaluate(async () => {
