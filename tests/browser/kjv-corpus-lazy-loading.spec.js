@@ -72,7 +72,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       expect(recovered.samples).toEqual([sampleRecord.sample]);
       expect([...recovered.seenSamples]).toEqual(['baseline|1']);
 
-      fs.writeFileSync(file, JSON.stringify(sampleRecord) + '\n' + '{malformed}' + literalBackslashN);
+      fs.writeFileSync(file, JSON.stringify(sampleRecord) + '\n' + '{malformed}\n');
       expect(() => readCorpusAbCheckpoint(file, baselineSha)).toThrow('Malformed corpus A/B checkpoint at line 2');
 
       fs.writeFileSync(file, JSON.stringify(sampleRecord) + '\n' + '{malformed}\n' + JSON.stringify(sampleRecord) + '\n');
