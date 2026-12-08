@@ -2339,7 +2339,7 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
     if (node.type === 'ClassDeclaration' && node.superClass) {
       add('prototype-mutation', 'class-extends', node, 'class inheritance');
     }
-  });
+  }, null, [], 'async-iterable-source-registration');
 
   // Object.fromEntries(Object.entries(source)) recreates the source object's
   // own property values. Resolve both inline and separately stored entry arrays.
@@ -2830,7 +2830,8 @@ function run(root = path.resolve(__dirname, '..')) {
     for (const traversal of fileProfile.traversals) {
       const key = traversal.caller || 'unknown callsite';
       const item = traversalTotals.get(key) || {
-        caller: key, traversals: 0, nodes: 0, durationMs: 0, maxDurationMs: 0, files: new Set()
+        caller: key, phaseName: traversal.phaseName || null,
+        traversals: 0, nodes: 0, durationMs: 0, maxDurationMs: 0, files: new Set()
       };
       item.traversals++;
       item.nodes += traversal.nodes;
@@ -2843,6 +2844,7 @@ function run(root = path.resolve(__dirname, '..')) {
   const slowestTraversals = [...traversalTotals.values()]
     .map(item => ({
       caller: item.caller,
+      phaseName: item.phaseName,
       traversals: item.traversals,
       nodes: item.nodes,
       durationMs: Number(item.durationMs.toFixed(2)),
