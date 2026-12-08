@@ -11756,3 +11756,44 @@ test('traces possible immutable VM source origins through conditional and short-
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+
+test('retains a stable per-file runtime-flow semantic inventory for concurrency comparison', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/source.js': 'globalThis.source = true;',
+    'scripts/main.js': [
+      'const registry = new Map();',
+      'const callback = () => service.run();',
+      "registry.set('ready', { callback });",
+      "const entry = registry.get('ready');",
+      'entry.callback();',
+      'const values = [callback];',
+      'for (const item of values) item();'
+    ].join('\\n')
+  });
+  const profile = result.runtimeFlowProfile;
+  assert.ok(profile);
+  assert.equal(profile.filesAnalyzed, 2);
+  assert.deepEqual(profile.semanticFiles.map(item => item.file), [
+    'extension/source.js',
+    'scripts/main.js'
+  ]);
+  const main = profile.semanticFiles.find(item => item.file === 'scripts/main.js');
+  assert.ok(main);
+  assert.ok(Number.isInteger(main.functions) && main.functions > 0);
+  assert.ok(Number.isInteger(main.findings) && main.findings > 0);
+  assert.ok(Number.isInteger(main.flowEdges) && main.flowEdges > 0);
+  assert.ok(Object.keys(main.findingCategories).length > 0);
+  assert.ok(Object.keys(main.findingKinds).length > 0);
+  assert.ok(Object.keys(main.flowEdgeKinds).length > 0);
+  for (const key of [
+    'propertyReadCandidates', 'containerReadCandidates',
+    'propertyReadEdges', 'containerReadEdges'
+  ]) assert.ok(Number.isInteger(main[key]), 'missing per-file semantic metric ' + key);
+  assert.ok(main.astTraversals.length > 0);
+  assert.ok(main.astTraversals.every(traversal =>
+    typeof traversal.caller === 'string' &&
+    Number.isInteger(traversal.nodes) &&
+    Object.values(traversal.metrics).every(Number.isInteger)));
+  assert.doesNotMatch(JSON.stringify(profile.semanticFiles), /durationMs|maxDurationMs/);
+});
