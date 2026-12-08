@@ -11780,22 +11780,22 @@ test('traces immutable dynamic-source arguments across verified Playwright page.
       '  }',
       '});',
       'module.exports = { test };'
-    ].join('\\n'),
+    ].join('\n'),
     'tests/browser/page-evaluate-source-origin.spec.js': [
       "const { test } = require('./fixtures');",
       "const fs = require('node:fs');",
       "const path = require('node:path');",
       "const sourceA = fs.readFileSync(path.resolve(__dirname, '../../extension/source-a.js'), 'utf8');",
       "const sourceB = fs.readFileSync(path.resolve(__dirname, '../../extension/source-b.js'), 'utf8');",
-      "const helpers = [sourceA, sourceB].join('\\\\n');",
+      "const helpers = [sourceA, sourceB].join('\\n');",
       'test("dynamic source argument", async ({ page }) => {',
       ...body,
       '});'
-    ].join('\\n')
+    ].join('\n')
   });
   const positive = run(makeFiles([
     '  await page.evaluate(helperSource => {',
-    '    new Function(helperSource + "\\\\nreturn true;")();',
+    '    new Function(helperSource + "\\nreturn true;")();',
     '  }, helpers);'
   ]));
   const positiveBoundaries = positive.uncertaintySummary.dynamicExecutionBoundaries.filter(item =>
