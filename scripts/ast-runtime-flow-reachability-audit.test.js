@@ -2288,7 +2288,7 @@ test('indexes property and container read resolution without cross-object edges'
     'secondObject.ready = secondHandler;',
     'const firstProperty = firstObject.ready;',
     'const secondProperty = secondObject.ready;'
-  ].join('\\n'));
+  ].join('\n'));
   assert.ok(result.flowEdges.some(edge => edge.kind === 'container-value-read' &&
     edge.from === 'firstHandler@3' && edge.to === 'firstSelected@7'));
   assert.ok(!result.flowEdges.some(edge => edge.kind === 'container-value-read' &&
