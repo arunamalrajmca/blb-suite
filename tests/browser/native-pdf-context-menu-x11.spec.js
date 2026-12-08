@@ -140,12 +140,11 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       console.log('X11 native context-menu screenshot unavailable: ' + captureError.message);
     }
 
-    // Chromium groups extension context-menu entries under its Extensions
-    // submenu. Open that submenu, then select the Show on BLB item by its initial.
-    execFileSync('xdotool', ['key','--clearmodifiers','e']);
-    execFileSync('xdotool', ['key','--clearmodifiers','Right']);
-    execFileSync('xdotool', ['key','--clearmodifiers','s']);
-    execFileSync('xdotool', ['key','--clearmodifiers','Return']);
+    // The X11 root screenshot places the native "Show on BLB" row at a
+    // stable window-relative point in this fixed 1280x900 PDF viewer layout.
+    // Click the actual browser-owned menu row, not the renderer or handler.
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'715','564']);
+    execFileSync('xdotool', ['click','--clearmodifiers','1']);
 
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
