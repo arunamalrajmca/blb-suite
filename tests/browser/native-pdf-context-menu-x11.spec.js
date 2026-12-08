@@ -140,9 +140,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       console.log('X11 native context-menu screenshot unavailable: ' + captureError.message);
     }
 
-    // Select the extension action by its initial. Chromium may cycle through
-    // its built-in Search item first, so repeat the letter to reach Show on BLB.
-    execFileSync('xdotool', ['key','--clearmodifiers','s']);
+    // Chromium groups extension context-menu entries under its Extensions
+    // submenu. Open that submenu, then select the Show on BLB item by its initial.
+    execFileSync('xdotool', ['key','--clearmodifiers','e']);
+    execFileSync('xdotool', ['key','--clearmodifiers','Right']);
     execFileSync('xdotool', ['key','--clearmodifiers','s']);
     execFileSync('xdotool', ['key','--clearmodifiers','Return']);
 
