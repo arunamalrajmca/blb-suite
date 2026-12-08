@@ -47,7 +47,7 @@ const tasks = taskKeys.map(key => {
     auditFile: auditName ? path.join(root, 'scripts', auditName) : null
   };
 });
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ast-audit-concurrency-'));
+let temp;
 const env = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' };
 
 function digest(file) {
@@ -206,6 +206,7 @@ function compare(reference, candidate, label) {
   if (mismatches.length) throw new Error(label + ' mismatches: ' + JSON.stringify(mismatches, null, 2));
 }
 async function main() {
+  temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ast-audit-concurrency-'));
   console.log('AST audit serial/parallel equivalence');
   console.log('Commit: ' + (process.env.GITHUB_SHA || 'local checkout'));
   console.log('Fingerprint: ' + JSON.stringify(fingerprint));
