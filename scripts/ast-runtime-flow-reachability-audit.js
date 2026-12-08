@@ -2561,10 +2561,12 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
         read.key === null ? 'dynamic container key' : 'key=' + read.key);
       phaseProfile.containerReadEdges++;
       if (read.node.callee?.property?.name === 'splice' && read.assigned) {
-        containerWrites.push({
+        const propagatedWrite = {
           container:read.assigned,key:null,stored:write.stored,node:read.node,
           objectValue:!String(write.stored).startsWith('function@')
-        });
+        };
+        containerWrites.push(propagatedWrite);
+        indexContainerWriteForRead(propagatedWrite);
       }
     }
   }
