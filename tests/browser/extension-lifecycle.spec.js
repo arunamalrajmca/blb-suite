@@ -1430,7 +1430,7 @@ test('dictionary collectors clean up prior listeners and observers on bundle rei
     expect(Number.isInteger(tabId)).toBe(true);
 
     for (let iteration = 0; iteration < 2; iteration++) {
-      const wrapped = await extensionWorker.evaluate(async ({ id, cleanupKey }) => {
+      const wrapped = await extensionWorker.evaluate(async ({ id, cleanupKey, button }) => {
         const [result] = await chrome.scripting.executeScript({
           target: { tabId: id }, world: 'ISOLATED',
           func: (key, buttonSelector) => {
@@ -1440,7 +1440,7 @@ test('dictionary collectors clean up prior listeners and observers on bundle rei
             globalThis.__blbDictionaryCollectorCleanupCalls = 0;
             globalThis[key] = () => { globalThis.__blbDictionaryCollectorCleanupCalls++; cleanup(); };
             return true;
-          }, args: [cleanupKey, fixture.button]
+          }, args: [cleanupKey, button]
         });
         return result.result;
       }, { id: tabId, cleanupKey: fixture.cleanupKey, button: fixture.button });
