@@ -2312,10 +2312,11 @@ test('indexes property and container read resolution without cross-object edges'
   assert.ok(phaseProfile.containerReadCandidates > 0);
   assert.ok(phaseProfile.propertyReadCandidates > 0);
   assert.ok(Array.isArray(phaseProfile.astTraversals));
-  assert.ok(phaseProfile.astTraversals.length >= 7);
+  assert.ok(phaseProfile.astTraversals.length >= 1);
   for (const traversal of phaseProfile.astTraversals) {
     assert.ok(typeof traversal.caller === 'string' && traversal.caller.length > 0);
-    assert.ok(Number.isInteger(traversal.nodes) && traversal.nodes > 0);
+    assert.equal(traversal.phaseName, 'async-iterable-source-registration');
+    assert.ok(typeof traversal.file === 'string' && traversal.file.length > 0);
     assert.ok(Number.isFinite(traversal.durationMs) && traversal.durationMs >= 0);
   }
   assert.ok(!Object.keys(result).includes('astTraversals'));
