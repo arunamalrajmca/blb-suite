@@ -91,16 +91,18 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
     console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
-    // The test PDF uses a 24pt line near the upper-left page margin. Focus the
-    // browser window explicitly, click inside the text, then drag across it.
+    // Focus the rendered PDF text and use Chromium PDF Viewer's native
+    // Select All shortcut. The fixture contains only the target Bible reference.
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'510','307']);
-    execFileSync('xdotool', ['mousedown','1']);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'690','307']);
-    execFileSync('xdotool', ['mouseup','1']);
-    await pdfPage.waitForTimeout(250);
-
-    // Capture the browser window after the drag so PDF layout and selection
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'550','307']);
+    execFileSync('xdotool', ['click','--clearmodifiers','1']);
+    execFileSync('xdotool', ['key','--clearmodifiers','ctrl+a']);
+    execFileSync('xdotool', ['key','--clearmodifiers','ctrl+c']);
+    const copiedPdfSelection = execFileSync('xclip', ['-o','-selection','clipboard','-target','UTF8_STRING'], {
+      encoding:'utf8', timeout:5000
+    }).trim();
+    console.log('Native PDF text selected through X11: ' + JSON.stringify(copiedPdfSelection));
+    expect(copiedPdfSelection).toContain('John 3:16');    // Capture the browser window after the drag so PDF layout and selection
     // coordinates can be inspected if the native text copy is empty.
     try {
       const desktopShot = path.join(process.cwd(), 'test-results', 'native-pdf-context-menu-x11-screen.png');
