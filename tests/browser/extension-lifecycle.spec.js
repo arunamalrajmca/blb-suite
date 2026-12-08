@@ -1617,6 +1617,7 @@ test('BLB navigation modules rescan links added while the master switch is OFF',
 
 
 
+
 test('source-page redirect listeners are retired on content bundle reinjection', async ({
   page, extensionStorage, extensionWorker
 }) => {
@@ -1644,9 +1645,17 @@ test('source-page redirect listeners are retired on content bundle reinjection',
       target:{tabId:id},
       world:'ISOLATED',
       func:() => {
-        globalThis.__blbSourceRedirectOpenCalls ||= [];
-        openBlbDestinationFromContent = url => globalThis.__blbSourceRedirectOpenCalls.push(url);
-        const before = globalThis.__blbSourceRedirectOpenCalls.length;
+        globalThis.__blbSourceRedirectMessages ||= [];
+        if (!globalThis.__blbSourceRedirectOriginalSendMessage) {
+          globalThis.__blbSourceRedirectOriginalSendMessage = chrome.runtime.sendMessage;
+        }
+        chrome.runtime.sendMessage = message => {
+          if (message?.type === 'blbSuiteOpenBackgroundUrl') {
+            globalThis.__blbSourceRedirectMessages.push(message.url);
+          }
+          return Promise.resolve({ok:true});
+        };
+        const before = globalThis.__blbSourceRedirectMessages.length;
         window.dispatchEvent(new CustomEvent('blb-suite-source-passage-click',{
           detail:JSON.stringify({
             href:'https://www.christianity.com/bible/kjv/john/3-16/',
@@ -1654,27 +1663,26 @@ test('source-page redirect listeners are retired on content bundle reinjection',
           })
         }));
         return {
-          calls:globalThis.__blbSourceRedirectOpenCalls.length-before,
-          urls:globalThis.__blbSourceRedirectOpenCalls.slice(before)
+          calls:globalThis.__blbSourceRedirectMessages.length-before,
+          urls:globalThis.__blbSourceRedirectMessages.slice(before)
         };
       }
     });
     return result.result;
   }, tabId);
 
-  expect(await dispatchPassageClick()).toEqual({
-    calls:1,
-    urls:[expect.stringContaining('/kjv/jhn/3/16/')]
-  });
+  const expectSingleRedirect = async () => {
+    const result = await dispatchPassageClick();
+    expect(result.calls).toBe(1);
+    expect(result.urls[0]).toContain('/kjv/jhn/3/16/');
+  };
+  await expectSingleRedirect();
 
   for (let iteration = 0; iteration < 3; iteration++) {
     await extensionWorker.evaluate(async id => {
       await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
     }, tabId);
-    expect(await dispatchPassageClick()).toEqual({
-      calls:1,
-      urls:[expect.stringContaining('/kjv/jhn/3/16/')]
-    });
+    await expectSingleRedirect();
   }
 
   await extensionWorker.evaluate(async id => {
@@ -1683,14 +1691,17 @@ test('source-page redirect listeners are retired on content bundle reinjection',
       world:'ISOLATED',
       func:() => {
         globalThis.__blbContentSettingsCleanup?.();
-        const before = globalThis.__blbSourceRedirectOpenCalls.length;
+        const before = globalThis.__blbSourceRedirectMessages.length;
         window.dispatchEvent(new CustomEvent('blb-suite-source-passage-click',{
           detail:JSON.stringify({
             href:'https://www.christianity.com/bible/kjv/john/3-16/',
             label:'John 3:16'
           })
         }));
-        return globalThis.__blbSourceRedirectOpenCalls.length-before;
+        const calls = globalThis.__blbSourceRedirectMessages.length-before;
+        chrome.runtime.sendMessage = globalThis.__blbSourceRedirectOriginalSendMessage;
+        delete globalThis.__blbSourceRedirectOriginalSendMessage;
+        return calls;
       }
     });
     expect(result.result).toBe(0);
@@ -1725,17 +1736,25 @@ test("The King's Bible click redirect listener is removed when the content bundl
       target:{tabId:id},
       world:'ISOLATED',
       func:() => {
-        globalThis.__blbKingsBibleRedirectOpenCalls ||= [];
-        openBlbDestinationFromContent = url => globalThis.__blbKingsBibleRedirectOpenCalls.push(url);
-        const before = globalThis.__blbKingsBibleRedirectOpenCalls.length;
+        globalThis.__blbKingsBibleRedirectMessages ||= [];
+        if (!globalThis.__blbKingsBibleRedirectOriginalSendMessage) {
+          globalThis.__blbKingsBibleRedirectOriginalSendMessage = chrome.runtime.sendMessage;
+        }
+        chrome.runtime.sendMessage = message => {
+          if (message?.type === 'blbSuiteOpenBackgroundUrl') {
+            globalThis.__blbKingsBibleRedirectMessages.push(message.url);
+          }
+          return Promise.resolve({ok:true});
+        };
+        const before = globalThis.__blbKingsBibleRedirectMessages.length;
         document.querySelector('#kings-bible-reference').dispatchEvent(new MouseEvent('click',{
           bubbles:true,
           cancelable:true,
           button:0
         }));
         return {
-          calls:globalThis.__blbKingsBibleRedirectOpenCalls.length-before,
-          urls:globalThis.__blbKingsBibleRedirectOpenCalls.slice(before)
+          calls:globalThis.__blbKingsBibleRedirectMessages.length-before,
+          urls:globalThis.__blbKingsBibleRedirectMessages.slice(before)
         };
       }
     });
@@ -1754,7 +1773,19 @@ test("The King's Bible click redirect listener is removed when the content bundl
 
   // The replaced bundle's handler must not retain its old enabled snapshot.
   // The new bundle sees OFF, so the click must remain native and unopened.
-  expect(await dispatchReferenceClick()).toEqual({calls:0,urls:[]});
+  const afterDisable = await dispatchReferenceClick();
+  expect(afterDisable).toEqual({calls:0,urls:[]});
+
+  await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
+        chrome.runtime.sendMessage = globalThis.__blbKingsBibleRedirectOriginalSendMessage;
+        delete globalThis.__blbKingsBibleRedirectOriginalSendMessage;
+      }
+    });
+    return result?.result;
+  }, tabId);
 });
 
 test('content settings listener is replaced exactly once on repeated bundle reinjection', async ({
