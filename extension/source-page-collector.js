@@ -6,11 +6,23 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
     // before registering replacements.
     globalThis.__blbSourcePageCollectorCleanup?.();
     const cleanupCallbacks = [];
-    globalThis.__blbSourcePageCollectorCleanup = () => {
-      for (const cleanup of cleanupCallbacks.splice(0)) {
-        try { cleanup(); } catch (_) {}
+    let collectorActive = true;
+    let sourceButtonCheckFrame = 0;
+    const cleanup = () => {
+      if (!collectorActive) return;
+      collectorActive = false;
+      if (sourceButtonCheckFrame) {
+        cancelAnimationFrame(sourceButtonCheckFrame);
+        sourceButtonCheckFrame = 0;
+      }
+      for (const release of cleanupCallbacks.splice(0)) {
+        try { release(); } catch (_) {}
+      }
+      if (globalThis.__blbSourcePageCollectorCleanup === cleanup) {
+        delete globalThis.__blbSourcePageCollectorCleanup;
       }
     };
+    globalThis.__blbSourcePageCollectorCleanup = cleanup;
     const addStartupListener = (eventName, listener) => {
       document.addEventListener(eventName, listener, { once:true });
       cleanupCallbacks.push(() => document.removeEventListener(eventName, listener));
@@ -271,7 +283,8 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         }
     
         async function ensureSourcePageMultiVerseButton() {
-          if (!(await isSuiteEnabled()) || !isSuiteEnabledNow() || !document.body || document.getElementById(buttonId)) return;
+          if (!collectorActive || !(await isSuiteEnabled()) || !collectorActive ||
+              !isSuiteEnabledNow() || !document.body || document.getElementById(buttonId)) return;
           const button = document.createElement("button");
           button.id = buttonId;
           button.type = "button";
@@ -323,10 +336,12 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         // page-wide subtree observation is unnecessary for this fixed control.
         let sourceButtonCheckScheduled = false;
         const scheduleSourceButtonCheck = () => {
-          if (sourceButtonCheckScheduled) return;
+          if (!collectorActive || sourceButtonCheckScheduled) return;
           sourceButtonCheckScheduled = true;
-          requestAnimationFrame(() => {
+          sourceButtonCheckFrame = requestAnimationFrame(() => {
+            sourceButtonCheckFrame = 0;
             sourceButtonCheckScheduled = false;
+            if (!collectorActive) return;
             if (!document.getElementById(buttonId)) ensureSourcePageButtonWhenReady();
           });
         };
