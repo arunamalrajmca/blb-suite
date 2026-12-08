@@ -355,3 +355,12 @@ Validated combined head `5c9ce4d1ad0622586686737392d6bc2685b76916` (workflow run
 - [ ] Preserve the current profile as the combined-head baseline for subsequent measured performance changes; do not retain an optimization that alters findings or uncertainty classifications.
 
 **Validation disposition:** the selected repository AST audit and its three regression suites passed. This does not imply that the full eight-family AST inventory, package validation, deterministic browser regression matrix, or deep/manual browser-concurrency stages passed on this combined head. No production extension source, version metadata, or release artifact changed; PR #1131 remains draft and unmerged.
+
+
+### PR #1131 — timing-independent serial/parallel comparison
+
+The corrected 6 GiB heap allowed the complete AST audit stage to finish. All ten audit units completed in the serial reference and the AST test suite passed; the first parallel comparison then found output differences only in the runtime-flow and unified analyzers. Inspection showed those outputs include wall-clock-only diagnostics: the slowest-file rankings and traversal/runtime-flow profile durations. Those values naturally vary with scheduling and are not semantic audit results.
+
+The concurrency verifier now removes only those three explicitly identified timing-diagnostic lines before comparing analysis output. All other analysis output remains byte-for-byte compared, including inventory totals, finding/edge counts, uncertainty summaries, parse errors, and other substantive diagnostics. Added regression tests prove that changed timing diagnostics are ignored while changed finding counts still fail comparison. The verifier's exported normalizer is import-safe and creates no temporary directory unless the CLI comparison is actually run.
+
+Validation on the latest head is in progress. The full audit must still complete both parallel repetitions and all remaining repository/browser suites before this stage is considered complete.
