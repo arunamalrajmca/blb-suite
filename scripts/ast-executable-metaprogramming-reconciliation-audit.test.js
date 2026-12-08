@@ -31,6 +31,7 @@ test('reconciles extension source coverage and keeps observation counts attached
     executableJavaScriptFiles: 3,
     metaprogrammingCensusFiles: 4,
     executableFilesMissingFromCensus: 0,
+    executableSymlinkPathsExcludedFromCensus: 0,
     extensionFilesMissingFromExecutableInventory: 0,
     extensionParseFailureFiles: 0,
     executableUnparsedFiles: 0,
@@ -96,4 +97,27 @@ test('does not turn an empty uncertainty census into a claim of no dynamic behav
   assert.equal(result.summary.extensionMetaprogrammingObservations, 0);
   assert.equal(result.summary.executableJavaScriptFiles, 1);
   assert.equal(result.summary.executableFilesMissingFromCensus, 0);
+});
+
+test('separates executable symlink paths from genuine census coverage gaps', () => {
+  const result = reconcile({
+    entries: [
+      { file: 'extension/linked-worker.js', parseStatus: 'parsed', classification: 'statically-rooted-or-imported' },
+      { file: 'extension/missing-worker.js', parseStatus: 'parsed', classification: 'unaccounted-for' }
+    ],
+    dynamicSites: [{
+      file: 'extension/linked-worker.js',
+      api: 'extension-source-symlink',
+      certainty: 'internal-file-symlink'
+    }]
+  }, {
+    sourceFiles: [],
+    observations: [],
+    parseErrors: []
+  });
+
+  assert.deepEqual(result.censusExcludedSources, ['extension/linked-worker.js']);
+  assert.deepEqual(result.missingFromCensus, ['extension/missing-worker.js']);
+  assert.equal(result.summary.executableSymlinkPathsExcludedFromCensus, 1);
+  assert.equal(result.summary.executableFilesMissingFromCensus, 1);
 });
