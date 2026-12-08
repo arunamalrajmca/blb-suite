@@ -44,6 +44,13 @@
           "requiredText": "tests/browser/performance-batch.spec.js",
           "testFile": "tests/browser/performance-batch.spec.js",
           "environment": "dedicated-performance-runner"
+        },
+        {
+          "testTitle": "native Chromium PDF viewer selection invokes the real extension context-menu item under X11",
+          "workflow": ".github/workflows/browser-native-shortcut.yml",
+          "requiredText": "tests/browser/native-pdf-context-menu-x11.spec.js",
+          "testFile": "tests/browser/native-pdf-context-menu-x11.spec.js",
+          "environment": "x11-headed-chromium"
         }
       ],
       "executionEnvironment": "headless Chromium by default; only native browser UI/activation cases use headed Chromium under Xvfb/X11",
