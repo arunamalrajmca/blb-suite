@@ -141,25 +141,39 @@ function normalizeTestOutput(output) {
     .join('\n').trim();
 }
 
-// Wall-clock diagnostics are intentionally excluded from semantic equivalence:
-// parallel scheduling changes timings and can reorder the "slowest files" list.
-// All substantive summary lines, findings/counts, uncertainty inventories and
-// graph-edge output remain byte-for-byte compared.
+// Normalize wall-clock diagnostics without discarding operation or finding counts.
+// The unified runtime-flow phase line carries a stable per-file semantic inventory;
+// only its timing-ranked slowestFiles list and total duration are excluded.
 export function normalizeAnalysisOutput(output) {
   const traversalPrefix = 'Runtime-flow AST traversal callsite profile: ';
   const subphasePrefix = 'Runtime-flow AST traversal subphase profile: ';
+  const unifiedProfilePrefix = 'Unified analyzer traversal/binding profile: ';
+  const runtimeFlowProfilePrefix = 'Runtime-flow phase profile: ';
   return output.split(/\r?\n/)
-    .filter(line => !/^Slowest runtime-flow files:\s*/.test(line) &&
-      !/^Unified analyzer traversal\/binding profile:\s*/.test(line) &&
-      !/^Runtime-flow phase profile:\s*/.test(line))
+    .filter(line => !/^Slowest runtime-flow files:\s*/.test(line))
     .map(line => {
+      if (line.startsWith(unifiedProfilePrefix)) {
+        const profile = JSON.parse(line.slice(unifiedProfilePrefix.length));
+        return unifiedProfilePrefix + JSON.stringify({
+          ...profile,
+          traversalDurationMs: '<timing>',
+          bindingAnalysisDurationMs: '<timing>'
+        });
+      }
+      if (line.startsWith(runtimeFlowProfilePrefix)) {
+        const profile = JSON.parse(line.slice(runtimeFlowProfilePrefix.length));
+        return runtimeFlowProfilePrefix + JSON.stringify({
+          filesAnalyzed: profile.filesAnalyzed,
+          semanticFiles: profile.semanticFiles || []
+        });
+      }
       if (line.startsWith(traversalPrefix)) {
         const profile = JSON.parse(line.slice(traversalPrefix.length))
           .map(item => ({
             ...item,
             durationMs: '<timing>',
             maxDurationMs: '<timing>',
-            maxFile: '<file>'
+            maxFile: '<timing-location>'
           }))
           .sort((left, right) => String(left.caller || '').localeCompare(String(right.caller || '')));
         return traversalPrefix + JSON.stringify(profile);
@@ -170,8 +184,8 @@ export function normalizeAnalysisOutput(output) {
             ...item,
             durationMs: '<timing>',
             maxDurationMs: '<timing>',
-            maxFile: '<file>',
-            maxLine: '<line>'
+            maxFile: '<timing-location>',
+            maxLine: '<timing-location>'
           }))
           .sort((left, right) => String(left.operation || '').localeCompare(String(right.operation || '')));
         return subphasePrefix + JSON.stringify(profile);
