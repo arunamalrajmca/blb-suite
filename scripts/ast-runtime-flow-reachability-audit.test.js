@@ -2311,6 +2311,14 @@ test('indexes property and container read resolution without cross-object edges'
   ]) assert.ok(Number.isFinite(phaseProfile[key]), 'missing phase metric ' + key);
   assert.ok(phaseProfile.containerReadCandidates > 0);
   assert.ok(phaseProfile.propertyReadCandidates > 0);
+  assert.ok(Array.isArray(phaseProfile.astTraversals));
+  assert.ok(phaseProfile.astTraversals.length >= 7);
+  for (const traversal of phaseProfile.astTraversals) {
+    assert.ok(typeof traversal.caller === 'string' && traversal.caller.length > 0);
+    assert.ok(Number.isInteger(traversal.nodes) && traversal.nodes > 0);
+    assert.ok(Number.isFinite(traversal.durationMs) && traversal.durationMs >= 0);
+  }
+  assert.ok(!Object.keys(result).includes('astTraversals'));
 });
 
 test('reuses a caller-supplied AST without changing runtime-flow findings or edges', () => {
