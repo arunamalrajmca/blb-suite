@@ -53,16 +53,19 @@ function parse(source, filename) {
 
 function visit(node, callback, parent = null, ancestors = []) {
   if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
+  // Reuse one depth-first ancestor stack instead of allocating a new array
+  // for every AST node. Callers that retain ancestry must snapshot it.
   callback(node, parent, ancestors);
-  const next = [...ancestors, node];
+  ancestors.push(node);
   for (const key in node) {
     if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
     if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
     const value = node[key];
     if (Array.isArray(value)) {
-      for (const child of value) visit(child, callback, node, next);
-    } else if (value && typeof value.type === 'string') visit(value, callback, node, next);
+      for (const child of value) visit(child, callback, node, ancestors);
+    } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
   }
+  ancestors.pop();
 }
 
 function propertyName(member) {
@@ -497,7 +500,7 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
     objectMethodFunctions.get(key).push(node.value);
   });
   const ancestorsByNode = new WeakMap();
-  visit(ast, (node, parent, ancestors) => ancestorsByNode.set(node, ancestors));
+  visit(ast, (node, parent, ancestors) => ancestorsByNode.set(node, ancestors.slice()));
   const classMethodFunctions = new Map();
   const classStaticBindings = new Map();
   const classInstanceSources = new Map();
