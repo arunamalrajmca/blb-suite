@@ -59,64 +59,77 @@ let activeVisitProfile = null;
 function startTraversalMetric() {
   const current = activeVisitProfile?.current;
   if (!current?.phaseName) return null;
-  return { current, started: process.hrtime.bigint() };
+  return { current, file: current.file, started: process.hrtime.bigint() };
 }
 
-function finishTraversalMetric(name, token) {
+function finishTraversalMetric(name, token, sourceNode = null) {
   if (!token) return;
   const durationMs = Number(process.hrtime.bigint() - token.started) / 1e6;
   const metric = token.current.metrics[name] || {
-    calls: 0, durationMs: 0, maxDurationMs: 0
+    calls: 0, durationMs: 0, maxDurationMs: 0, maxFile: null, maxLine: null
   };
   metric.calls++;
   metric.durationMs += durationMs;
-  metric.maxDurationMs = Math.max(metric.maxDurationMs, durationMs);
+  if (durationMs > metric.maxDurationMs) {
+    metric.maxDurationMs = durationMs;
+    metric.maxFile = token.file;
+    metric.maxLine = sourceNode?.loc?.start?.line ?? null;
+  }
   token.current.metrics[name] = metric;
 }
 
 function visit(node, callback, parent = null, ancestors = []) {
   if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
-  const isRootTraversal = parent === null && ancestors.length === 0 && activeVisitProfile;
-  const previousTraversal = isRootTraversal ? activeVisitProfile.current : null;
-  let traversal = null;
-  if (isRootTraversal) {
+  const profileRoot = parent === null && ancestors.length === 0 ? activeVisitProfile : null;
+  const phaseName = profileRoot?.nextTraversalLabel || null;
+  if (phaseName) {
+    profileRoot.nextTraversalLabel = null;
     const stack = new Error().stack?.split('\n') || [];
-    const phaseName = activeVisitProfile.nextTraversalLabel || null;
-    activeVisitProfile.nextTraversalLabel = null;
-    traversal = {
+    const previousTraversal = profileRoot.current;
+    const traversal = {
       caller: stack[2]?.trim() || 'unknown',
       phaseName,
-      nodes: 0,
+      file: profileRoot.file,
       durationMs: 0,
-      metrics: phaseName ? Object.create(null) : null
+      metrics: Object.create(null)
     };
-    activeVisitProfile.astTraversals.push(traversal);
-    activeVisitProfile.current = traversal;
+    profileRoot.astTraversals.push(traversal);
+    profileRoot.current = traversal;
+    const traversalStarted = process.hrtime.bigint();
+    // Keep exception-safe profile restoration at the single labelled root,
+    // not in a try/finally on every AST node.
+    try {
+      callback(node, parent, ancestors);
+      ancestors.push(node);
+      for (const key in node) {
+        if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+        if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
+        const value = node[key];
+        if (Array.isArray(value)) {
+          for (const child of value) visit(child, callback, node, ancestors);
+        } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
+      }
+      ancestors.pop();
+    } finally {
+      traversal.durationMs = Number(process.hrtime.bigint() - traversalStarted) / 1e6;
+      profileRoot.current = previousTraversal;
+    }
+    return;
   }
-  if (activeVisitProfile?.current) activeVisitProfile.current.nodes++;
-  const traversalStarted = traversal ? process.hrtime.bigint() : null;
+
   // Reuse one depth-first ancestor stack instead of allocating a new array
   // for every AST node. Callers that retain ancestry must snapshot it.
-  let pushed = false;
-  try {
-    callback(node, parent, ancestors);
-    ancestors.push(node);
-    pushed = true;
-    for (const key in node) {
-      if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
-      if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
-      const value = node[key];
-      if (Array.isArray(value)) {
-        for (const child of value) visit(child, callback, node, ancestors);
-      } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
-    }
-  } finally {
-    if (pushed) ancestors.pop();
-    if (traversal) {
-      traversal.durationMs = Number(process.hrtime.bigint() - traversalStarted) / 1e6;
-      activeVisitProfile.current = previousTraversal;
-    }
+  callback(node, parent, ancestors);
+  ancestors.push(node);
+  for (const key in node) {
+    if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+    if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const child of value) visit(child, callback, node, ancestors);
+    } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
   }
+  ancestors.pop();
 }
 
 function propertyName(member) {
@@ -1149,10 +1162,10 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
           } else if (asyncIterable.array) {
             const containedStarted = startTraversalMetric();
             addContainedReferences(asyncIterable.array, source, 'array-from-source', node.init);
-            finishTraversalMetric('addContainedReferences(array)', containedStarted);
+            finishTraversalMetric('addContainedReferences(array)', containedStarted, asyncIterable.array);
             const slotsStarted = startTraversalMetric();
             addObjectPropertySlots(asyncIterable.array, source);
-            finishTraversalMetric('addObjectPropertySlots(array)', slotsStarted);
+            finishTraversalMetric('addObjectPropertySlots(array)', slotsStarted, asyncIterable.array);
           } else if (asyncIterable.generator) {
             registerAsyncIteratorValues(asyncIterable.generator, source, node.init);
           } else if (asyncIterable.classNode) {
@@ -2729,7 +2742,10 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
 
 function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   const previousProfile = activeVisitProfile;
-  activeVisitProfile = { astTraversals: [], current: null };
+  activeVisitProfile = {
+    astTraversals: [], current: null,
+    file: path.relative(root, file).split(path.sep).join('/')
+  };
   try {
     const result = analyzeFileWithTraversalProfile(root, file, parsedAst, parsedScopeManager);
     const profile = phaseProfilesByResult.get(result);
@@ -2811,12 +2827,15 @@ function run(root = path.resolve(__dirname, '..')) {
       const key = traversal.caller || 'unknown callsite';
       const item = traversalTotals.get(key) || {
         caller: key, phaseName: traversal.phaseName || null,
-        traversals: 0, nodes: 0, durationMs: 0, maxDurationMs: 0, files: new Set()
+        traversals: 0, durationMs: 0, maxDurationMs: 0,
+        maxFile: null, files: new Set()
       };
       item.traversals++;
-      item.nodes += traversal.nodes;
       item.durationMs += traversal.durationMs;
-      item.maxDurationMs = Math.max(item.maxDurationMs, traversal.durationMs);
+      if (traversal.durationMs > item.maxDurationMs) {
+        item.maxDurationMs = traversal.durationMs;
+        item.maxFile = fileProfile.file;
+      }
       item.files.add(fileProfile.file);
       traversalTotals.set(key, item);
     }
@@ -2826,9 +2845,9 @@ function run(root = path.resolve(__dirname, '..')) {
       caller: item.caller,
       phaseName: item.phaseName,
       traversals: item.traversals,
-      nodes: item.nodes,
       durationMs: Number(item.durationMs.toFixed(2)),
       maxDurationMs: Number(item.maxDurationMs.toFixed(2)),
+      maxFile: item.maxFile,
       files: item.files.size
     }))
     .sort((left, right) => right.durationMs - left.durationMs)
@@ -2839,11 +2858,16 @@ function run(root = path.resolve(__dirname, '..')) {
     for (const traversal of fileProfile.traversals) {
       for (const [operation, metric] of Object.entries(traversal.metrics || {})) {
         const total = subphaseTotals.get(operation) || {
-          operation, calls: 0, durationMs: 0, maxDurationMs: 0
+          operation, calls: 0, durationMs: 0, maxDurationMs: 0,
+          maxFile: null, maxLine: null
         };
         total.calls += metric.calls;
         total.durationMs += metric.durationMs;
-        total.maxDurationMs = Math.max(total.maxDurationMs, metric.maxDurationMs);
+        if (metric.maxDurationMs > total.maxDurationMs) {
+          total.maxDurationMs = metric.maxDurationMs;
+          total.maxFile = metric.maxFile;
+          total.maxLine = metric.maxLine;
+        }
         subphaseTotals.set(operation, total);
       }
     }
@@ -2853,7 +2877,9 @@ function run(root = path.resolve(__dirname, '..')) {
       operation: item.operation,
       calls: item.calls,
       durationMs: Number(item.durationMs.toFixed(2)),
-      maxDurationMs: Number(item.maxDurationMs.toFixed(2))
+      maxDurationMs: Number(item.maxDurationMs.toFixed(2)),
+      maxFile: item.maxFile,
+      maxLine: item.maxLine
     }))
     .sort((left, right) => right.durationMs - left.durationMs);
   console.log('Runtime-flow AST traversal subphase profile: ' + JSON.stringify(slowestSubphases));
