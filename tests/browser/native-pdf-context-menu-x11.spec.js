@@ -96,7 +96,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // on the 1280x900 X11 display configured by the workflow.
     execFileSync('xdotool', ['mousemove','--sync','520','307']);
     execFileSync('xdotool', ['mousedown','1']);
-    execFileSync('xdotool', ['mousemove','--sync','660','307']);
+    execFileSync('xdotool', ['mousemove','--sync','700','307']);
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(250);
 
