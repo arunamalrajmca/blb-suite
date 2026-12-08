@@ -14,7 +14,7 @@ test('AST concurrency equivalence ignores only wall-clock profile diagnostics', 
     'Unified analyzer traversal/binding profile: {"traversalCalls":10,"traversalDurationMs":4.2}',
     'Runtime-flow phase profile: {"durationMs":90.1,"filesAnalyzed":192}',
     'Uncertainty observations by kind: {"unresolved-computed-property":592}'
-  ].join('\\n');
+  ].join('\n');
   const second = [
     'Runtime-flow reachability audit',
     'Files analyzed: 192',
@@ -24,7 +24,7 @@ test('AST concurrency equivalence ignores only wall-clock profile diagnostics', 
     'Unified analyzer traversal/binding profile: {"traversalCalls":10,"traversalDurationMs":55.1}',
     'Runtime-flow phase profile: {"durationMs":400.7,"filesAnalyzed":192}',
     'Uncertainty observations by kind: {"unresolved-computed-property":592}'
-  ].join('\\n');
+  ].join('\n');
 
   assert.equal(normalizeAnalysisOutput(first), normalizeAnalysisOutput(second));
   assert.match(normalizeAnalysisOutput(first), /Runtime-flow findings: 57224/);
@@ -33,7 +33,7 @@ test('AST concurrency equivalence ignores only wall-clock profile diagnostics', 
 
 test('AST concurrency equivalence still detects substantive audit-output changes', async () => {
   const { normalizeAnalysisOutput } = await import('./verify-ast-audit-concurrency-equivalence.mjs');
-  const baseline = normalizeAnalysisOutput('Files analyzed: 192\\nRuntime-flow findings: 57224');
-  const changed = normalizeAnalysisOutput('Files analyzed: 192\\nRuntime-flow findings: 57225');
+  const baseline = normalizeAnalysisOutput('Files analyzed: 192\nRuntime-flow findings: 57224');
+  const changed = normalizeAnalysisOutput('Files analyzed: 192\nRuntime-flow findings: 57225');
   assert.notEqual(baseline, changed);
 });
