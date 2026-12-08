@@ -115,13 +115,17 @@ test('AST concurrency equivalence detects changes to unified and per-file semant
       'semantic change was ignored: ' + before
     );
   }
-  assert.notEqual(
-    normalizeAnalysisOutput(baseline),
-    normalizeAnalysisOutput(baseline.replace(
-      'Complete graph-edge digest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-      'Complete graph-edge digest: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
-    ))
-  );
+  for (const [label, before, after] of [
+    ['Complete graph-edge digest', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'],
+    ['Complete dynamic-site digest', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'],
+    ['Complete uncertainty-observation digest', 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee']
+  ]) {
+    assert.notEqual(
+      normalizeAnalysisOutput(baseline),
+      normalizeAnalysisOutput(baseline.replace(label + ': ' + before, label + ': ' + after)),
+      'semantic digest change was ignored: ' + label
+    );
+  }
 });
 
 test('AST concurrency equivalence still detects substantive top-level audit-output changes', async () => {
