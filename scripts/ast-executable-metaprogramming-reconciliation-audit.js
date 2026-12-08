@@ -114,6 +114,10 @@ function run(root = path.resolve(__dirname, '..')) {
   console.log('Executable-source / metaprogramming reconciliation (inventory, not dead-code proof)');
   for (const [key, value] of Object.entries(result.summary)) console.log(key + ': ' + value);
   console.log('Metaprogramming observations by kind: ' + JSON.stringify(result.observationCountsByKind));
+  for (const item of result.filesWithObservations) {
+    console.log('OBSERVATION-FILE ' + item.file + ' [' + item.executableClassification +
+      '] observations=' + item.count);
+  }
   for (const item of result.missingFromCensus) console.log('CENSUS-COVERAGE-GAP ' + item);
   for (const item of result.symlinkPathDiscrepancies) {
     console.log('SYMLINK-INVENTORY-DIFFERENCE ' + item.file +
