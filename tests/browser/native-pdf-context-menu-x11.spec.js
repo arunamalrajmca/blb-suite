@@ -94,10 +94,9 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // The test PDF uses a 24pt line near the upper-left page margin. Focus the
     // browser window explicitly, click inside the text, then drag across it.
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'535','307']);
-    execFileSync('xdotool', ['click','--clearmodifiers','1']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'510','307']);
     execFileSync('xdotool', ['mousedown','1']);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'700','307']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'690','307']);
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(250);
 
