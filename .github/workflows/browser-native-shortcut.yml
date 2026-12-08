@@ -95,8 +95,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! command -v Xvfb >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1 || ! command -v import >/dev/null 2>&1 || ! command -v xclip >/dev/null 2>&1; then
-            sudo apt-get install -y xvfb xdotool imagemagick xclip
+          if ! command -v Xvfb >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1 || ! command -v import >/dev/null 2>&1; then
+            sudo apt-get install -y xvfb xdotool imagemagick
           else
             echo "Xvfb and xdotool are already installed; skipping apt installation."
           fi
