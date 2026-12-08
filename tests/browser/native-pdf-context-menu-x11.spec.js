@@ -205,10 +205,11 @@ test('native Chromium optional-host permission prompt accepts a real grant under
     contentType: 'image/png'
   });
 
-  // Chrome's optional-host prompt focuses its primary Allow action. Accept it
-  // through real X11 keyboard input, then verify the browser granted the host.
+  // Chrome initially focuses Deny in this prompt. Click the actual Allow
+  // button in the browser-owned permission bubble using window-relative X11 input.
   execFileSync('xdotool', ['windowfocus','--sync',windowId]);
-  execFileSync('xdotool', ['key','--clearmodifiers','Return']);
+  execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'813','257']);
+  execFileSync('xdotool', ['click','--clearmodifiers','1']);
   await expect.poll(() => extensionWorker.evaluate(async pattern =>
     chrome.permissions.contains({origins:[pattern]}), permissionPattern),
   {timeout:15000, intervals:[100,250,500]}).toBe(true);
