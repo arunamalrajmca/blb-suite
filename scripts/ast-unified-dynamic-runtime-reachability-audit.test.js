@@ -11786,6 +11786,10 @@ test('retains a stable per-file runtime-flow semantic inventory for concurrency 
   assert.ok(Object.keys(main.findingCategories).length > 0);
   assert.ok(Object.keys(main.findingKinds).length > 0);
   assert.ok(Object.keys(main.flowEdgeKinds).length > 0);
+  assert.match(main.findingDigest, /^[a-f0-9]{64}$/);
+  assert.match(result.semanticDigests.graphEdges, /^[a-f0-9]{64}$/);
+  assert.match(result.semanticDigests.dynamicSites, /^[a-f0-9]{64}$/);
+  assert.match(result.semanticDigests.uncertainty, /^[a-f0-9]{64}$/);
   for (const key of [
     'propertyReadCandidates', 'containerReadCandidates',
     'propertyReadEdges', 'containerReadEdges'
