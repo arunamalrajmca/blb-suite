@@ -22,6 +22,7 @@ function profileOutput({
     findings,
     findingCategories: { callbacks: 2, mutation: 2 },
     findingKinds: { 'callback-registration': 2, 'member-assignment': 2 },
+    findingDigest: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     flowEdges,
     flowEdgeKinds: { 'callback-registration': 2, 'identifier-alias': 1 },
     propertyReadCandidates,
@@ -40,6 +41,9 @@ function profileOutput({
     'Files analyzed: 2',
     'Runtime-flow findings: 4',
     'Explicit runtime-flow edges: 3',
+    'Complete graph-edge digest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    'Complete dynamic-site digest: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+    'Complete uncertainty-observation digest: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
     'Slowest runtime-flow files: [{"file":"scripts/main.js","durationMs":12.3}]',
     'Unified analyzer traversal/binding profile: ' + JSON.stringify({
       traversalCalls, traversalNodes, traversalDurationMs: 4.2,
@@ -101,7 +105,8 @@ test('AST concurrency equivalence detects changes to unified and per-file semant
     ['"containerReadEdges":3', '"containerReadEdges":4'],
     ['"nodes":20', '"nodes":21'],
     ['"addContainedReferences(array)":10', '"addContainedReferences(array)":11'],
-    ['"callback-registration":2', '"callback-registration":3']
+    ['"callback-registration":2', '"callback-registration":3'],
+    ['"findingDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"', '"findingDigest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"']
   ];
   for (const [before, after] of mutations) {
     assert.notEqual(
@@ -110,6 +115,13 @@ test('AST concurrency equivalence detects changes to unified and per-file semant
       'semantic change was ignored: ' + before
     );
   }
+  assert.notEqual(
+    normalizeAnalysisOutput(baseline),
+    normalizeAnalysisOutput(baseline.replace(
+      'Complete graph-edge digest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      'Complete graph-edge digest: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
+    ))
+  );
 });
 
 test('AST concurrency equivalence still detects substantive top-level audit-output changes', async () => {
