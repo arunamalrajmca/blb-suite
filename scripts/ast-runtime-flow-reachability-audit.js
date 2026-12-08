@@ -73,19 +73,21 @@ function finishTraversalMetric(name, token) {
   token.current.metrics[name] = metric;
 }
 
-function visit(node, callback, parent = null, ancestors = [], phaseName = null) {
+function visit(node, callback, parent = null, ancestors = []) {
   if (!node || typeof node !== 'object' || typeof node.type !== 'string') return;
   const isRootTraversal = parent === null && ancestors.length === 0 && activeVisitProfile;
   const previousTraversal = isRootTraversal ? activeVisitProfile.current : null;
   let traversal = null;
   if (isRootTraversal) {
     const stack = new Error().stack?.split('\n') || [];
+    const phaseName = activeVisitProfile.nextTraversalLabel || null;
+    activeVisitProfile.nextTraversalLabel = null;
     traversal = {
       caller: stack[2]?.trim() || 'unknown',
       phaseName,
       nodes: 0,
       durationMs: 0,
-      metrics: Object.create(null)
+      metrics: phaseName ? Object.create(null) : null
     };
     activeVisitProfile.astTraversals.push(traversal);
     activeVisitProfile.current = traversal;
@@ -104,8 +106,8 @@ function visit(node, callback, parent = null, ancestors = [], phaseName = null) 
       if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
       const value = node[key];
       if (Array.isArray(value)) {
-        for (const child of value) visit(child, callback, node, ancestors, phaseName);
-      } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors, phaseName);
+        for (const child of value) visit(child, callback, node, ancestors);
+      } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
     }
   } finally {
     if (pushed) ancestors.pop();
@@ -1102,39 +1104,28 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
   const weakRefSources = new Map();
   const finalizationRegistryCallbacks = new Map();
 
+  if (activeVisitProfile) activeVisitProfile.nextTraversalLabel = 'async-iterable-source-registration';
   visit(ast, (node, parent, ancestors) => {
     if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
-      const assignedStarted = startTraversalMetric();
       const assigned = bindingId(node.id);
-      finishTraversalMetric('bindingId(variable-declarator)', assignedStarted);
       if (node.init?.type === 'CallExpression' && node.init.callee.type === 'MemberExpression' &&
           node.init.callee.computed && node.init.callee.property.type === 'MemberExpression' &&
           node.init.callee.property.object.type === 'Identifier' && node.init.callee.property.object.name === 'Symbol' &&
           node.init.callee.property.property.type === 'Identifier' && node.init.callee.property.property.name === 'asyncIterator' &&
           node.init.callee.object.type === 'Identifier') {
-        const sourceStarted = startTraversalMetric();
         const source = asyncIterableSources.get(bindingId(node.init.callee.object));
-        finishTraversalMetric('asyncIterator-instance-source-lookup', sourceStarted);
         if (source) asyncIteratorInstanceSources.set(assigned, source);
       }
       if (node.init?.type === 'Identifier') {
-        const aliasStarted = startTraversalMetric();
         const iterableSource = asyncIterableSources.get(bindingId(node.init));
         if (iterableSource) asyncIterableSources.set(assigned, iterableSource);
         const iteratorSource = asyncIteratorInstanceSources.get(bindingId(node.init));
         if (iteratorSource) asyncIteratorInstanceSources.set(assigned, iteratorSource);
-        finishTraversalMetric('identifier-iterator-alias-resolution', aliasStarted);
       }
-      const classStarted = startTraversalMetric();
       const iteratorClass = classForInstanceExpression(node.init);
-      finishTraversalMetric('classForInstanceExpression', classStarted);
-      const methodsStarted = startTraversalMetric();
       const classIterator = iteratorClass && classAsyncIteratorMethods(iteratorClass);
-      finishTraversalMetric('classAsyncIteratorMethods', methodsStarted);
       if (classIterator) {
-        const returnedStarted = startTraversalMetric();
         const returnsThis = returnedValues(classIterator.iterator).some(value => value.type === 'ThisExpression');
-        finishTraversalMetric('returnedValues(class-iterator)', returnedStarted);
         if (returnsThis) {
           // The class itself is the iterator (Symbol.asyncIterator returns this).
           // The iterable registration below owns its yielded values; retain only
@@ -1142,9 +1133,7 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
           asyncIteratorInstanceSources.set(assigned, assigned);
         }
       }
-      const iterableStarted = startTraversalMetric();
       const asyncIterables = resolveAsyncIterableExpressions(node.init);
-      finishTraversalMetric('resolveAsyncIterableExpressions', iterableStarted);
       if (asyncIterables.length) {
         const source = assigned || ('iterable-source@' + node.init.loc.start.line + ':' + node.init.loc.start.column);
         asyncIterableSources.set(assigned, source);
@@ -1153,12 +1142,8 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
             if (asyncIterable.collectionKind === 'Map') mapContainers.add(assigned);
             else if (asyncIterable.collectionKind === 'Set') setContainers.add(assigned);
             if (asyncIterable.collection.arguments[0]) {
-              const containedStarted = startTraversalMetric();
               addContainedReferences(asyncIterable.collection.arguments[0], source, 'iterable-collection-source', node.init);
-              finishTraversalMetric('addContainedReferences(collection)', containedStarted);
-              const slotsStarted = startTraversalMetric();
               addObjectPropertySlots(asyncIterable.collection.arguments[0], source);
-              finishTraversalMetric('addObjectPropertySlots(collection)', slotsStarted);
             }
           } else if (asyncIterable.array) {
             const containedStarted = startTraversalMetric();
@@ -1168,19 +1153,13 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
             addObjectPropertySlots(asyncIterable.array, source);
             finishTraversalMetric('addObjectPropertySlots(array)', slotsStarted);
           } else if (asyncIterable.generator) {
-            const registerStarted = startTraversalMetric();
             registerAsyncIteratorValues(asyncIterable.generator, source, node.init);
-            finishTraversalMetric('registerAsyncIteratorValues(generator)', registerStarted);
           } else if (asyncIterable.classNode) {
-            const registerStarted = startTraversalMetric();
             if (!registerClassAsyncIterator(asyncIterable.classNode, source, node.init)) {
               registerClassSyncIterator(asyncIterable.classNode, source, node.init);
             }
-            finishTraversalMetric('registerClassIterator', registerStarted);
           } else {
-            const registerStarted = startTraversalMetric();
             registerAsyncIteratorValues(asyncIterable.iterator, source, node.init, false, asyncIterable.iteratorObject);
-            finishTraversalMetric('registerAsyncIteratorValues(object)', registerStarted);
           }
         }
       }
@@ -2339,7 +2318,7 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
     if (node.type === 'ClassDeclaration' && node.superClass) {
       add('prototype-mutation', 'class-extends', node, 'class inheritance');
     }
-  }, null, [], 'async-iterable-source-registration');
+  });
 
   // Object.fromEntries(Object.entries(source)) recreates the source object's
   // own property values. Resolve both inline and separately stored entry arrays.
