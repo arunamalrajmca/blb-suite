@@ -2296,11 +2296,11 @@ test('indexes property and container read resolution without cross-object edges'
   assert.ok(result.flowEdges.some(edge => edge.kind === 'container-value-read' &&
     edge.from === 'secondHandler@4' && edge.to === 'secondSelected@8'));
   assert.ok(result.flowEdges.some(edge => edge.kind === 'property-value-read' &&
-    edge.from === 'firstHandler@3' && edge.to === 'firstProperty@13'));
+    edge.from === 'function@3' && edge.to === 'firstProperty@13'));
   assert.ok(!result.flowEdges.some(edge => edge.kind === 'property-value-read' &&
-    edge.from === 'secondHandler@4' && edge.to === 'firstProperty@13'));
+    edge.from === 'function@4' && edge.to === 'firstProperty@13'));
   assert.ok(result.flowEdges.some(edge => edge.kind === 'property-value-read' &&
-    edge.from === 'secondHandler@4' && edge.to === 'secondProperty@14'));
+    edge.from === 'function@4' && edge.to === 'secondProperty@14'));
   for (const key of [
     'propertyReadResolutionMs', 'containerReadResolutionMs',
     'propertyCallbackResolutionMs', 'propertyReadCandidates',
