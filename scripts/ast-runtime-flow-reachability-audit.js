@@ -23,6 +23,7 @@ const CATEGORIES = [
   'prototype-mutation', 'custom-runtime-dispatch'
 ];
 const phaseProfilesByResult = new WeakMap();
+const auditPhaseProfilesByResult = new WeakMap();
 
 function walkFiles(root) {
   const files = [];
@@ -69,9 +70,11 @@ function visit(node, callback, parent = null, ancestors = []) {
   const traversalStarted = traversal ? process.hrtime.bigint() : null;
   // Reuse one depth-first ancestor stack instead of allocating a new array
   // for every AST node. Callers that retain ancestry must snapshot it.
+  let pushed = false;
   try {
     callback(node, parent, ancestors);
     ancestors.push(node);
+    pushed = true;
     for (const key in node) {
       if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
       if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
@@ -81,7 +84,7 @@ function visit(node, callback, parent = null, ancestors = []) {
       } else if (value && typeof value.type === 'string') visit(value, callback, node, ancestors);
     }
   } finally {
-    ancestors.pop();
+    if (pushed) ancestors.pop();
     if (traversal) {
       traversal.durationMs = Number(process.hrtime.bigint() - traversalStarted) / 1e6;
       activeVisitProfile.current = previousTraversal;
@@ -2707,14 +2710,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
   const results = [];
   const parseErrors = [];
   const fileTimings = [];
+  const traversalProfiles = [];
   for (const file of files) {
+    const relativeFile = path.relative(root, file).split(path.sep).join('/');
     const started = process.hrtime.bigint();
-    try { results.push(analyzeFile(root, file)); }
-    catch (error) {
-      parseErrors.push({ file: path.relative(root, file).split(path.sep).join('/'), error: error.message });
+    try {
+      const fileResult = analyzeFile(root, file);
+      results.push(fileResult);
+      const profile = getPhaseProfile(fileResult);
+      if (profile?.astTraversals?.length) {
+        traversalProfiles.push({ file: relativeFile, traversals: profile.astTraversals });
+      }
+    } catch (error) {
+      parseErrors.push({ file: relativeFile, error: error.message });
     } finally {
       fileTimings.push({
-        file: path.relative(root, file).split(path.sep).join('/'),
+        file: relativeFile,
         durationMs: Number(process.hrtime.bigint() - started) / 1e6
       });
     }
@@ -2729,7 +2740,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   ]));
   const byKind = {};
   for (const finding of findings) byKind[finding.kind] = (byKind[finding.kind] || 0) + 1;
-  return {
+  const analysisResult = {
     filesAnalyzed: results.length,
     filesFailedToParse: parseErrors.length,
     slowestFiles: fileTimings.slice(0, 12),
@@ -2743,6 +2754,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     parseErrors,
     findings
   };
+  auditPhaseProfilesByResult.set(analysisResult, traversalProfiles);
+  return analysisResult;
 }
 
 function run(root = path.resolve(__dirname, '..')) {
@@ -2755,6 +2768,33 @@ function run(root = path.resolve(__dirname, '..')) {
   console.log('Runtime-flow findings: ' + result.findingCount);
   console.log('Explicit runtime-flow edges: ' + result.flowEdgeCount);
   console.log('Slowest runtime-flow files: ' + JSON.stringify(result.slowestFiles));
+  const traversalTotals = new Map();
+  for (const fileProfile of auditPhaseProfilesByResult.get(result) || []) {
+    for (const traversal of fileProfile.traversals) {
+      const key = traversal.caller || 'unknown callsite';
+      const item = traversalTotals.get(key) || {
+        caller: key, traversals: 0, nodes: 0, durationMs: 0, maxDurationMs: 0, files: new Set()
+      };
+      item.traversals++;
+      item.nodes += traversal.nodes;
+      item.durationMs += traversal.durationMs;
+      item.maxDurationMs = Math.max(item.maxDurationMs, traversal.durationMs);
+      item.files.add(fileProfile.file);
+      traversalTotals.set(key, item);
+    }
+  }
+  const slowestTraversals = [...traversalTotals.values()]
+    .map(item => ({
+      caller: item.caller,
+      traversals: item.traversals,
+      nodes: item.nodes,
+      durationMs: Number(item.durationMs.toFixed(2)),
+      maxDurationMs: Number(item.maxDurationMs.toFixed(2)),
+      files: item.files.size
+    }))
+    .sort((left, right) => right.durationMs - left.durationMs)
+    .slice(0, 30);
+  console.log('Runtime-flow AST traversal callsite profile: ' + JSON.stringify(slowestTraversals));
   for (const [kind, count] of Object.entries(result.flowEdgeKinds).sort()) {
     console.log('  ' + kind + ': ' + count);
   }
