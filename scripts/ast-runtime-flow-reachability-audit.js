@@ -200,6 +200,9 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   const entryCollectionSources = new Map();
   const fromEntriesRequests = [];
   const objectAliasParents = new Map();
+  // Populated after property writes are collected; alias unions must merge its
+  // buckets so indexed reads preserve the former dynamic canonicalization.
+  let propertyWritesByObjectForContainers = null;
   const canonicalObject = identity => {
     if (!identity) return identity;
     let current = identity;
@@ -217,7 +220,17 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
   const linkObjectAlias = (left, right) => {
     if (!left || !right) return;
     const a = canonicalObject(left), b = canonicalObject(right);
-    if (a !== b) objectAliasParents.set(a, b);
+    if (a !== b) {
+      objectAliasParents.set(a, b);
+      if (propertyWritesByObjectForContainers) {
+        const sourceWrites = propertyWritesByObjectForContainers.get(a);
+        if (sourceWrites) {
+          if (!propertyWritesByObjectForContainers.has(b)) propertyWritesByObjectForContainers.set(b, []);
+          propertyWritesByObjectForContainers.get(b).push(...sourceWrites);
+          propertyWritesByObjectForContainers.delete(a);
+        }
+      }
+    }
   };
   const propertySlot = (object, property) => object + '::property::' + property;
   const propertyKey = (property, computed = false) => {
@@ -2468,7 +2481,7 @@ function analyzeFile(root, file, parsedAst = null, parsedScopeManager = null) {
     return true;
   };
   for (const write of containerWrites) indexContainerWrite(write);
-  const propertyWritesByObjectForContainers = new Map();
+  propertyWritesByObjectForContainers = new Map();
   for (const write of propertyWrites) {
     const object = canonicalObject(write.object);
     if (!propertyWritesByObjectForContainers.has(object)) propertyWritesByObjectForContainers.set(object, []);
