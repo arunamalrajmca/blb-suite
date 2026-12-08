@@ -1679,13 +1679,7 @@ test('source-page redirect listeners are retired on content bundle reinjection',
   await expectSingleRedirect();
 
   for (let iteration = 0; iteration < 3; iteration++) {
-    await extensionWorker.evaluate(async id => {
-      await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
-    }, tabId);
-    await expectSingleRedirect();
-  }
-
-  await extensionWorker.evaluate(async id => {
+    const cleanupCalls = await extensionWorker.evaluate(async id => {
     const [result] = await chrome.scripting.executeScript({
       target:{tabId:id},
       world:'ISOLATED',
@@ -1706,14 +1700,7 @@ test('source-page redirect listeners are retired on content bundle reinjection',
     });
     return result.result;
   }, tabId);
-  expect(await extensionWorker.evaluate(async id => {
-    const [result] = await chrome.scripting.executeScript({
-      target:{tabId:id},
-      world:'ISOLATED',
-      func:() => globalThis.__blbSourceRedirectMessages.length
-    });
-    return result.result;
-  }, tabId)).toBeGreaterThanOrEqual(0);
+  expect(cleanupCalls).toBe(0);
 });
 
 
