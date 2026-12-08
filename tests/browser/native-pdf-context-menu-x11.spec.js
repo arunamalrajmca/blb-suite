@@ -115,7 +115,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     }
 
     execFileSync('xdotool', ['key','--clearmodifiers','ctrl+c']);
-    const copiedPdfSelection = execFileSync('xclip', ['-o','-selection','clipboard'], {
+    const copiedPdfSelection = execFileSync('xclip', ['-o','-selection','clipboard','-target','UTF8_STRING'], {
       encoding:'utf8', timeout:5000
     }).trim();
     console.log('Native PDF text selected through X11: ' + JSON.stringify(copiedPdfSelection));
