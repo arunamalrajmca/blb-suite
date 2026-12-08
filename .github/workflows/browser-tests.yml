@@ -141,12 +141,13 @@ jobs:
                 echo "[$name] Reusing completed audit; all fingerprinted inputs are unchanged."
                 return
               fi
-              # The unified dynamic-runtime audit has a substantially larger
-              # working set than the other AST audits. Drain the other workers
-              # before starting it, and wait for it to finish before launching
-              # another audit, so parallel AST jobs cannot push Node past the
-              # runner's memory limit.
-              if [[ "$name" == "unified" ]]; then
+              # The runtime-flow and unified dynamic-runtime audits have
+              # substantially larger working sets than the other AST audits.
+              # Drain lighter workers before either starts, then wait for each
+              # heavyweight audit to finish before launching another process.
+              # Keep the remaining audits parallel while preventing their
+              # combined heap use from exhausting the hosted runner.
+              if [[ "$name" == "runtime" || "$name" == "unified" ]]; then
                 while (( active > 0 )); do reap_one; done
               fi
               echo "[$name] Running audit (checkpoint reason: $(sed -n 's/^reason=//p' <<< "$decision"))."
@@ -160,10 +161,10 @@ jobs:
                     node --test "$test_file"
                   fi
                   echo "repository audit"
-                  if [[ "$name" == "unified" ]]; then
-                    # Node's default ~4 GiB old-space ceiling is below the
-                    # unified audit's measured peak. The hosted Linux runner
-                    # has enough headroom for a bounded 5.5 GiB heap.
+                  if [[ "$name" == "runtime" || "$name" == "unified" ]]; then
+                    # Both heavyweight audits can exceed Node's default
+                    # ~4 GiB old-space ceiling on the complete repository.
+                    # They run alone and use a bounded 5.5 GiB heap.
                     if [[ -x /usr/bin/time ]]; then
                       /usr/bin/time -f "[$name] analysis_elapsed_seconds=%e peak_rss_kb=%M" node --max-old-space-size=5632 "$audit_file"
                     else
@@ -181,7 +182,7 @@ jobs:
                 } 2>&1 | tee "$log_dir/$name.log" | sed -u "s/^/[$name] /"
               ) &
               active=$((active + 1))
-              if [[ "$name" == "unified" ]]; then
+              if [[ "$name" == "runtime" || "$name" == "unified" ]]; then
                 reap_one
               elif (( active >= 4 )); then
                 reap_one
