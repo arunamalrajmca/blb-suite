@@ -55,6 +55,7 @@ function parse(source, filename) {
 
 let activeVisitProfile = null;
 
+// Subphase timings are inclusive and can overlap; use them to rank operations, not as additive totals.
 function startTraversalMetric() {
   const current = activeVisitProfile?.current;
   if (!current?.phaseName) return null;
