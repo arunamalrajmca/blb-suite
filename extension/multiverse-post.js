@@ -5,6 +5,8 @@
   const handoffParams = new URLSearchParams(location.search);
   const mvTextFromUrl = handoffParams.get('mvText') || '';
   const handoffStartedAt = Date.now();
+  const queueRequestId = globalThis.crypto?.randomUUID?.() ||
+    (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
   const logTiming = details => {
     const entry = {...details, pageUrl:location.href, at:Date.now()};
     console.info('[BLB MV timing]', JSON.stringify(entry));
@@ -39,6 +41,7 @@
         try {
           slot = await chrome.runtime.sendMessage({
             type:'blbSuiteAcquireMultiVersePostSlot',
+            requestId:queueRequestId
           });
           queueError = null;
           break;

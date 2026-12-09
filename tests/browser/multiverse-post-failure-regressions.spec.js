@@ -113,6 +113,10 @@ test('MultiVerse post handoff retries one dropped message channel and submits ex
   await waitForTerminalState(state);
 
   expect(state.queueCalls).toBe(2);
+  const queueRequests = state.messages.filter(message => message.type === 'blbSuiteAcquireMultiVersePostSlot');
+  expect(queueRequests).toHaveLength(2);
+  expect(queueRequests[0].requestId).toBeTruthy();
+  expect(queueRequests[1].requestId).toBe(queueRequests[0].requestId);
   expect(state.forms).toHaveLength(1);
   const [form] = state.forms;
   expect(form.method).toBe('post');
@@ -159,8 +163,11 @@ test('the real service-worker MultiVerse queue assigns simultaneous requests dis
     // handoff page, not from an arbitrary content-script sender.
     await extensionPage.goto(extensionUrl, {waitUntil:'domcontentloaded'});
     const responses = await extensionPage.evaluate(async () =>
-      Promise.all(Array.from({length:4}, () =>
-        chrome.runtime.sendMessage({type:'blbSuiteAcquireMultiVersePostSlot'})
+      Promise.all(Array.from({length:4}, (_, index) =>
+        chrome.runtime.sendMessage({
+          type:'blbSuiteAcquireMultiVersePostSlot',
+          requestId:'fifo-request-' + index
+        })
       ))
     );
 
@@ -184,17 +191,18 @@ test('the MultiVerse POST queue preserves its minimum interval after in-memory w
   const result = await extensionWorker.evaluate(async () => {
     const key = MULTIVERSE_POST_LAST_SCHEDULED_KEY;
     const storage = MULTIVERSE_POST_SCHEDULE_STORAGE;
-    const previous = await storage.get({[key]:0});
+    const reservationsKey = MULTIVERSE_POST_RESERVATIONS_KEY;
+    const previous = await storage.get({[key]:0,[reservationsKey]:{}});
     try {
-      await storage.remove(key);
+      await storage.remove([key,reservationsKey]);
       lastMultiVersePostScheduledAt = 0;
       pendingMultiVersePostSlot = Promise.resolve();
-      const first = await grantMultiVersePostSlot(MULTIVERSE_POST_MIN_INTERVAL_MS, 951001);
+      const first = await grantMultiVersePostSlot(MULTIVERSE_POST_MIN_INTERVAL_MS, 951001, Date.now(), 'restart-first');
       // Model MV3 suspension/restart: all worker globals are reconstructed,
       // while the selected storage area preserves the reservation across worker restarts.
       lastMultiVersePostScheduledAt = 0;
       pendingMultiVersePostSlot = Promise.resolve();
-      const second = await grantMultiVersePostSlot(MULTIVERSE_POST_MIN_INTERVAL_MS, 951002);
+      const second = await grantMultiVersePostSlot(MULTIVERSE_POST_MIN_INTERVAL_MS, 951002, Date.now(), 'restart-second');
       const stored = await storage.get({[key]:0});
       return {
         first:first.submitAt,
@@ -204,6 +212,11 @@ test('the MultiVerse POST queue preserves its minimum interval after in-memory w
     } finally {
       if (previous[key]) await storage.set({[key]:previous[key]});
       else await storage.remove(key);
+      if (Object.keys(previous[reservationsKey] || {}).length) {
+        await storage.set({[reservationsKey]:previous[reservationsKey]});
+      } else {
+        await storage.remove(reservationsKey);
+      }
     }
   });
 
@@ -218,30 +231,38 @@ test('the MultiVerse POST queue preserves its interval across a real MV3 worker 
   const extensionUrl = await extensionWorker.evaluate(() => chrome.runtime.getURL('multiverse-post.html'));
   const extensionPage = await context.newPage();
   let previousValue;
+  let previousReservations;
   let storageArea = 'local';
   const browser = context.browser();
   expect(browser, 'persistent context must expose its Chromium browser').not.toBeNull();
   const cdp = await browser.newBrowserCDPSession();
 
   try {
-    previousValue = await extensionWorker.evaluate(async () => {
+    const previousStorage = await extensionWorker.evaluate(async () => {
       const storage = chrome.storage.session || chrome.storage.local;
-      return (await storage.get({blbSuiteLastMultiVersePostScheduledAt:0}))
-        .blbSuiteLastMultiVersePostScheduledAt;
+      const stored = await storage.get({
+        blbSuiteLastMultiVersePostScheduledAt:0,
+        blbSuiteMultiVersePostReservations:{}
+      });
+      return stored;
     });
+    previousValue = previousStorage.blbSuiteLastMultiVersePostScheduledAt;
+    previousReservations = previousStorage.blbSuiteMultiVersePostReservations;
     storageArea = await extensionWorker.evaluate(() =>
       chrome.storage.session ? 'session' : 'local'
     );
     await extensionWorker.evaluate(async () => {
       const storage = chrome.storage.session || chrome.storage.local;
-      await storage.remove('blbSuiteLastMultiVersePostScheduledAt');
+      await storage.remove(['blbSuiteLastMultiVersePostScheduledAt','blbSuiteMultiVersePostReservations']);
       lastMultiVersePostScheduledAt = 0;
       pendingMultiVersePostSlot = Promise.resolve();
     });
 
     await extensionPage.goto(extensionUrl, {waitUntil:'domcontentloaded'});
-    const first = await extensionPage.evaluate(() =>
-      chrome.runtime.sendMessage({type:'blbSuiteAcquireMultiVersePostSlot'})
+    const firstRequestId = 'worker-retry-after-restart';
+    const first = await extensionPage.evaluate(requestId =>
+      chrome.runtime.sendMessage({type:'blbSuiteAcquireMultiVersePostSlot',requestId}),
+      firstRequestId
     );
     expect(first).toMatchObject({ok:true});
     expect(Number.isFinite(first.submitAt)).toBe(true);
@@ -261,10 +282,20 @@ test('the MultiVerse POST queue preserves its interval across a real MV3 worker 
       return currentTargets.some(target => target.targetId === workerTarget.targetId);
     }, {timeout:5000}).toBe(false);
 
-    // The still-open extension handoff page now sends a fresh request. Chrome
-    // must start a new worker, which must recover the prior slot from storage.
+    // Retrying the same request after worker termination must reuse its
+    // persisted reservation rather than consuming another FIFO slot.
+    const retry = await extensionPage.evaluate(requestId =>
+      chrome.runtime.sendMessage({type:'blbSuiteAcquireMultiVersePostSlot',requestId}),
+      firstRequestId
+    );
+    expect(retry).toEqual(first);
+
+    // A genuinely new request still receives the next spaced FIFO slot.
     const second = await extensionPage.evaluate(() =>
-      chrome.runtime.sendMessage({type:'blbSuiteAcquireMultiVersePostSlot'})
+      chrome.runtime.sendMessage({
+        type:'blbSuiteAcquireMultiVersePostSlot',
+        requestId:'worker-next-request'
+      })
     );
     expect(second).toMatchObject({ok:true});
     expect(second.submitAt - first.submitAt).toBeGreaterThanOrEqual(1500);
@@ -278,15 +309,16 @@ test('the MultiVerse POST queue preserves its interval across a real MV3 worker 
   } finally {
     await cdp.detach();
     if (extensionPage) {
-      if (previousValue) {
-        await extensionPage.evaluate(async ({area,value}) =>
-          chrome.storage[area].set({blbSuiteLastMultiVersePostScheduledAt:value}), {area:storageArea,value:previousValue}
-        ).catch(() => {});
-      } else {
-        await extensionPage.evaluate(async ({area}) =>
-          chrome.storage[area].remove('blbSuiteLastMultiVersePostScheduledAt'), {area:storageArea}
-        ).catch(() => {});
-      }
+      await extensionPage.evaluate(async ({area,value,reservations}) => {
+        const storage = chrome.storage[area];
+        if (value) await storage.set({blbSuiteLastMultiVersePostScheduledAt:value});
+        else await storage.remove('blbSuiteLastMultiVersePostScheduledAt');
+        if (reservations && Object.keys(reservations).length) {
+          await storage.set({blbSuiteMultiVersePostReservations:reservations});
+        } else {
+          await storage.remove('blbSuiteMultiVersePostReservations');
+        }
+      }, {area:storageArea,value:previousValue,reservations:previousReservations}).catch(() => {});
       await extensionPage.close().catch(() => {});
     }
   }

@@ -59,6 +59,10 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
 
     if (/^scripts\/ast-.*(?:\.js|\.mjs)$/.test(path)) return all;
 
+    // Browser and regression test files are validated by focused test workflows.
+    // They are not application/runtime source inputs for repository AST scanners.
+    if (/^(?:tests|regression-suite)\//.test(path) && /\.(?:js|cjs|mjs)$/i.test(path)) continue;
+
     if (path.startsWith("extension/")) {
       if (/\.js$/i.test(path)) {
         add(selected, repoWideJs);
