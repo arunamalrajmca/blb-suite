@@ -1127,6 +1127,9 @@ function analyzeCrossModule(root,files){
 
 function analyzeInterproceduralObjectFlow(root,files,asts,meta){
   const eslintScope=require('eslint-scope');
+  const phaseTimes={scopeIndex:0,functionIndex:0,importResolution:0,functionAliasAnalysis:0,callsiteFlow:0,originPropagation:0,propertyReferenceCollection:0,deduplication:0};
+  let phaseStarted=performance.now();
+  const finishPhase=name=>{phaseTimes[name]+=performance.now()-phaseStarted;phaseStarted=performance.now();};
   const variableForNode=new Map(),topLevel=new Map(),functionForVariable=new Map(),importsForVariable=new Map(),functionAliases=new Map(),parameterValues=new Map();
   const reassignedVariables=new Set(),reassignedParameterVariables=new Set(),reassignedFunctionVariables=new Set(),invalidatedFunctionAliases=new Set();
   for(const [file,ast] of asts){
@@ -1150,6 +1153,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       }
     }
   }
+  finishPhase('scopeIndex');
   const getTop=(file,name)=>topLevel.get(file+'::'+name)||null;
   const addFunction=(file,node,variable)=>{
     if(!variable||!node||!['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression'].includes(node.type))return;
@@ -1165,6 +1169,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       if(declaration.type==='VariableDeclaration')for(const item of declaration.declarations||[])if(item.id.type==='Identifier')addFunction(file,item.init,variableForNode.get(item.id));
     }
   }
+  finishPhase('functionIndex');
   for(const [file,data] of meta)for(const item of data.imports){
     if(!item.local)continue;
     const localVariable=getTop(file,item.local);
@@ -1177,6 +1182,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
     if(!targetVariable)continue;
     importsForVariable.set(localVariable,{file,target:origin.file,exportedLocal:origin.local,imported:item.imported,targetVariable});
   }
+  finishPhase('importResolution');
   // Preserve function identity through local aliases, but never retain an alias
   // after an unknown, conflicting, destructuring, or update write to its binding.
   // Aliases are binding-based, so shadowed names cannot cross-contaminate.
@@ -1217,6 +1223,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
     if((node.type==='ForInStatement'||node.type==='ForOfStatement')&&node.left.type!=='VariableDeclaration')
       invalidatePatternAliases(node.left);
   });
+  finishPhase('functionAliasAnalysis');
   const functionForImportedVariable=new Map();
   for(const [variable,info] of importsForVariable){
     const fn=functionForVariable.get(info.targetVariable);
@@ -1235,6 +1242,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
     }
     return null;
   };
+  finishPhase('functionAliasAnalysis');
   const origins=new Map(),edges=new Map();
   // Destructuring a parameter or local alias is a property read on the
   // originating object. Keep the binding identity instead of pooling names.
@@ -1332,6 +1340,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       }
     });
   }
+  finishPhase('callsiteFlow');
   // Propagate origin sets over directed alias, argument, and return flows.
   const objectImportCount=origins.size;
   const queue=[...origins.keys()];
@@ -1345,6 +1354,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       if(changed&&!queued.has(to)){queue.push(to);queued.add(to);}
     }
   }
+  finishPhase('originPropagation');
   const propertyReferences=[],dynamicPropertyReferences=[];
   const addPatternReferences=(file,variable,pattern,line)=>{
     const objectOrigins=variable&&origins.get(variable);
@@ -1390,8 +1400,14 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       }
     }
   }
+  finishPhase('propertyReferenceCollection');
   const dedupe=items=>[...new Map(items.map(item=>[JSON.stringify(item),item])).values()];
-  return {propertyReferences:dedupe(propertyReferences),dynamicPropertyReferences:dedupe(dynamicPropertyReferences),objectImports:objectImportCount};
+  const deduplicatedPropertyReferences=dedupe(propertyReferences);
+  const deduplicatedDynamicPropertyReferences=dedupe(dynamicPropertyReferences);
+  finishPhase('deduplication');
+  for(const [name,milliseconds] of Object.entries(phaseTimes))
+    console.log('[cross_module] interprocedural_phase_'+name+'_seconds='+(milliseconds/1000).toFixed(3));
+  return {propertyReferences:deduplicatedPropertyReferences,dynamicPropertyReferences:deduplicatedDynamicPropertyReferences,objectImports:objectImportCount};
 }
 
 function analyzeDynamicExecution(root,files,graph){
