@@ -1258,9 +1258,15 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
     }
     return keys;
   };
-  const callsiteMetrics={astNodes:0,callExpressions:0,resolvedCalls:0,returnedValueRequests:0,returnedValueScans:0,returnedValueNodes:0};
+  const callsiteMetrics={astNodes:0,callExpressions:0,resolvedCalls:0,returnedValueRequests:0,returnedValueScans:0,returnedValueNodes:0,returnedValueCacheHits:0};
+  const returnedValuesCache=new Map();
   const returnedValues=(fn,active=new Set())=>{
     if(!fn||active.has(fn.node))return [];
+    const topLevel=active.size===0;
+    if(topLevel&&returnedValuesCache.has(fn.node)){
+      callsiteMetrics.returnedValueCacheHits++;
+      return returnedValuesCache.get(fn.node);
+    }
     callsiteMetrics.returnedValueScans++;
     const next=new Set(active);next.add(fn.node);
     const returned=[];
@@ -1293,7 +1299,11 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       }
     };
     scan(fn.node.body,true);
-    return [...new Map(returned.filter(item=>item.variable).map(item=>[item.variable,item])).values()];
+    const result=[...new Map(returned.filter(item=>item.variable).map(item=>[item.variable,item])).values()];
+    // Recursive results depend on the active-call chain; cache only complete
+    // top-level scans, whose result is independent of the caller's path.
+    if(topLevel)returnedValuesCache.set(fn.node,result);
+    return result;
   };
   const addEdge=(from,to)=>{
     if(!from||!to)return;

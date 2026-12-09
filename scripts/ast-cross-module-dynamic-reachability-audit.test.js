@@ -2568,6 +2568,39 @@ test('does not propagate object identity through reassigned parameters or their 
 });
 
 
+test('reuses completed top-level returned-value scans across repeated callsites',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'interprocedural-return-cache-'));
+ const originalLog=console.log,cacheMetrics=[];
+ try{
+  fs.writeFileSync(path.join(root,'service.js'),'export const service = { start() {}, stop() {} };');
+  fs.writeFileSync(path.join(root,'helper.js'),'export function identity(target) { return target; }');
+  fs.writeFileSync(path.join(root,'consumer.js'),[
+   "import { service as api } from './service.js';",
+   "import { identity } from './helper.js';",
+   'const first = identity(api);',
+   'const second = identity(api);',
+   'first.start();',
+   'second.stop();'
+  ].join('\n'));
+  const files=['service.js','helper.js','consumer.js'].map(file=>path.join(root,file));
+  console.log=(...args)=>{
+   const line=args.join(' ');
+   if(line.includes('interprocedural_callsite_returnedValueCacheHits='))cacheMetrics.push(line);
+  };
+  const result=analyzeCrossModule(root,files);
+  assert.ok(result.interprocedural.propertyReferences.some(item=>item.from==='consumer.js'&&item.to==='service.js'&&item.property==='start'),
+   'the first callsite must retain its returned object origin');
+  assert.ok(result.interprocedural.propertyReferences.some(item=>item.from==='consumer.js'&&item.to==='service.js'&&item.property==='stop'),
+   'the second callsite must retain its returned object origin');
+  assert.ok(cacheMetrics.some(line=>line.endsWith('=1')),
+   'the second top-level request for the same function must reuse its completed scan');
+ }finally{
+  console.log=originalLog;
+  fs.rmSync(root,{recursive:true,force:true});
+ }
+});
+
+
 test('does not treat reassigned exported function bindings as their original imported helper',()=>{
  const fixtures=[
   ['declaration','export function invoke(target) { target.start(); } invoke = runtimeOverride;'],
