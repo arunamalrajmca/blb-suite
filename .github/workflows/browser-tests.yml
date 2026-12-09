@@ -145,7 +145,11 @@ jobs:
               fi
               local decision
               decision="$(node scripts/ci-section-checkpoint.mjs check "$marker_dir" "ast-$name" "$BLB_CI_CHECKPOINT_SOURCE_SHA" "$fingerprint" "$BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT")"
-              if grep -q '^complete=true
+              if grep -q '^complete=true$' <<< "$decision"; then
+                echo "[$name] Reusing completed audit; all fingerprinted inputs are unchanged (input_files=$input_count)." | tee "$log_dir/$name.log"
+                return
+              fi
+              # The runtime-flow and unified dynamic-runtime audits have
               # substantially larger working sets than the other AST audits.
               # Drain lighter workers before either starts, then wait for each
               # heavyweight audit to finish before launching another process.
