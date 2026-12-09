@@ -2610,7 +2610,7 @@ test('reports alias and property-reference traversal work counters',()=>{
   const files=['service.js','consumer.js'].map(file=>path.join(root,file));
   console.log=(...args)=>{
    const line=args.join(' ');
-   if(line.includes('interprocedural_functionAlias_')||line.includes('interprocedural_propertyTraversal_')||line.includes('interprocedural_sharedTraversal_'))metrics.push(line);
+   if(line.includes('interprocedural_functionAlias_')||line.includes('interprocedural_propertyTraversal_')||line.includes('interprocedural_sharedTraversal_')||line.includes('interprocedural_callsite_'))metrics.push(line);
   };
   analyzeCrossModule(root,files);
   for(const metric of [
@@ -2618,6 +2618,8 @@ test('reports alias and property-reference traversal work counters',()=>{
    'interprocedural_functionAlias_variableDeclarators=',
    'interprocedural_functionAlias_assignments=',
    'interprocedural_sharedTraversal_astNodes=',
+   'interprocedural_callsite_candidateNodes=',
+   'interprocedural_callsite_callExpressions=',
    'interprocedural_propertyTraversal_candidateNodes=',
    'interprocedural_propertyTraversal_memberExpressions=',
    'interprocedural_propertyTraversal_identifierObjectMembers='
