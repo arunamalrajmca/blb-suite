@@ -417,6 +417,11 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
   // Follow only value-bearing syntax. Function bodies are deliberately opaque:
   // their lexical captures are inventoried separately and must not be mistaken
   // for values eagerly stored in the wrapper.
+  // Factory return expansion is context-insensitive: each function's explicit
+  // return expressions are already considered together. Prevent recursive and
+  // mutually recursive factories from re-expanding the same function on the
+  // active call path; sibling call sites still receive their own expansion.
+  const activeContainedFactoryExpansions = new Set();
   const addContainedReferences = (value, destination, kind, origin, depth = 0) => {
     if (!value || depth > 12) return;
     if (value.type === 'Identifier') {
@@ -484,9 +489,14 @@ function analyzeFileWithTraversalProfile(root, file, parsedAst = null, parsedSco
     // from causing unbounded analysis.
     if (value.type === 'CallExpression') {
       const called = resolveCalledFunction(value);
-      if (called) {
-        for (const returned of returnedValues(called)) {
-          addContainedReferences(returned, destination, kind + '-factory-return', origin || value, depth + 1);
+      if (called && !activeContainedFactoryExpansions.has(called)) {
+        activeContainedFactoryExpansions.add(called);
+        try {
+          for (const returned of returnedValues(called)) {
+            addContainedReferences(returned, destination, kind + '-factory-return', origin || value, depth + 1);
+          }
+        } finally {
+          activeContainedFactoryExpansions.delete(called);
         }
       }
       return;
