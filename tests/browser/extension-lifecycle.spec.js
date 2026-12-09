@@ -2444,10 +2444,15 @@ test('a pending source-Bible redirect from a retired content bundle is discarded
           let resolveHeld;
           const held = new Promise((resolve, reject) => {
             resolveHeld = resolve;
-            originalGet(keys).then(() => {
-              snapshotReady = true;
-              if (releaseRequested) resolveHeld({redirectEnabled:true});
-            }, reject);
+            (async () => {
+              try {
+                await originalGet(keys);
+                snapshotReady = true;
+                if (releaseRequested) resolveHeld({redirectEnabled:true});
+              } catch (error) {
+                reject(error);
+              }
+            })();
           });
           releasePending = () => {
             releaseRequested = true;
