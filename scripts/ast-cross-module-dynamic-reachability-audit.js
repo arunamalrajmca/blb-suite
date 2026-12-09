@@ -1323,7 +1323,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
           addEdge(variableForNode.get(arg),parameter);
         if(parameterNode?.type==='ObjectPattern'&&arg.type==='Identifier'){
           if(!patternParameterArguments.has(parameterNode))patternParameterArguments.set(parameterNode,new Set());
-          patternParameterFiles.set(parameterNode,file);
+          patternParameterFiles.set(parameterNode,fn.file);
           const argumentVariable=variableForNode.get(arg);
           if(argumentVariable)patternParameterArguments.get(parameterNode).add(argumentVariable);
         }
