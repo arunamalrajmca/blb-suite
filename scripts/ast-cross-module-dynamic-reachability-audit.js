@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { performance } = require('node:perf_hooks');
 const acorn = require('acorn');
 const { buildModuleGraph } = require('./ast-owner-aware-node-reachability-audit');
 const { resolveModuleFile } = require('./ast-unified-dynamic-runtime-reachability-audit');
@@ -1984,7 +1985,16 @@ function analyzeDynamicExecution(root,files,graph){
   return {launches,resolvedLaunchEdges:extra.map(e=>({from:path.relative(root,e.from),to:path.relative(root,e.to)})),reachable:[...reachable].map(f=>path.relative(root,f)).sort(),unresolvedReachable,candidates};
 }
 function run(root=path.resolve(__dirname,'..')){
-  const files=walk(root),graph=buildModuleGraph(root),crossModule=analyzeCrossModule(root,files),dynamic=analyzeDynamicExecution(root,files,graph);
+  const measure=(name,fn)=>{
+    const started=performance.now();
+    const result=fn();
+    console.log('[cross_module] phase_'+name+'_seconds='+((performance.now()-started)/1000).toFixed(2));
+    return result;
+  };
+  const files=measure('file_discovery',()=>walk(root));
+  const graph=measure('module_graph',()=>buildModuleGraph(root));
+  const crossModule=measure('cross_module_analysis',()=>analyzeCrossModule(root,files));
+  const dynamic=measure('dynamic_execution_analysis',()=>analyzeDynamicExecution(root,files,graph));
   console.log('Cross-module and dynamic execution reachability audit');
   console.log('Modules analyzed: '+files.length);
   console.log('Modules with exports: '+crossModule.modulesWithExports);
