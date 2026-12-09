@@ -991,10 +991,13 @@ function exportedNames(file,meta,files,seen=new Set(),root=path.resolve(__dirnam
   return names;
 }
 function analyzeCrossModule(root,files){
-  const parseAndCollectStarted=performance.now();
+  const astParseStarted=performance.now();
   const asts=new Map(files.map(f=>[f,parse(fs.readFileSync(f,'utf8'),f)]));
+  const astParseMs=performance.now()-astParseStarted;
+  const exportCollectionStarted=performance.now();
   const fileSet=new Set(files),meta=new Map([...asts].map(([f,ast])=>[f,collectExportsAndImports(ast,f)]));
-  const parseAndCollectMs=performance.now()-parseAndCollectStarted;
+  const exportCollectionMs=performance.now()-exportCollectionStarted;
+  const parseAndCollectMs=astParseMs+exportCollectionMs;
   const links=[],unresolved=[],externalImports=[],propertyReferences=[],dynamicPropertyReferences=[];
   const profile={originResolutionCalls:0,originResolutionMs:0,exportedNameExpansionCalls:0,exportedNameExpansionMs:0,interproceduralMs:0};
   const originFor=(file,name)=>{
@@ -1102,6 +1105,8 @@ function analyzeCrossModule(root,files){
   const interproceduralStarted=performance.now();
   const interprocedural=analyzeInterproceduralObjectFlow(root,files,asts,meta);
   profile.interproceduralMs=performance.now()-interproceduralStarted;
+  console.log('[cross_module] phase_ast_parsing_seconds='+(astParseMs/1000).toFixed(2));
+  console.log('[cross_module] phase_export_import_metadata_collection_seconds='+(exportCollectionMs/1000).toFixed(2));
   console.log('[cross_module] phase_parse_and_export_collection_seconds='+(parseAndCollectMs/1000).toFixed(2));
   console.log('[cross_module] phase_import_link_resolution_seconds='+(importLinkResolutionMs/1000).toFixed(2));
   console.log('[cross_module] phase_imported_property_scanning_seconds='+(importedPropertyScanMs/1000).toFixed(2));
