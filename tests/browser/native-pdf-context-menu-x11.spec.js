@@ -91,13 +91,25 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
     console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
-    // Focus the rendered PDF text and use Chromium PDF Viewer's native
-    // Select All shortcut. The fixture contains only the target Bible reference.
+    // Focus the rendered PDF text and select it with a real native pointer
+    // drag. Ctrl+A is unreliable in Chromium's PDF viewer on headless X11:
+    // it can focus the viewer without selecting its text, leaving only the
+    // ordinary page context menu available to the extension.
+    await pdfPage.bringToFront();
+    await pdfPage.waitForTimeout(1200);
+    const focusedWindow = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
+    expect(Number.isInteger(Number(focusedWindow))).toBe(true);
+    console.log('Focused native Chromium X11 window: ' + focusedWindow);
+
+    // The generated PDF's selectable 'John 3:16' text is centered in the
+    // fixed 1280x900 X11 viewport. Drag across the full text line so Chromium
+    // exposes an actual selection to the browser-owned context-menu handler.
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'550','307']);
-    execFileSync('xdotool', ['click','--clearmodifiers','1']);
-    execFileSync('xdotool', ['key','--clearmodifiers','ctrl+a']);
-    await pdfPage.waitForTimeout(250);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'515','307']);
+    execFileSync('xdotool', ['mousedown','1']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'670','307']);
+    execFileSync('xdotool', ['mouseup','1']);
+    await pdfPage.waitForTimeout(500);
 
     // Capture the browser window after native PDF text selection so the
     // rendered page and selection state are retained in CI diagnostics.
