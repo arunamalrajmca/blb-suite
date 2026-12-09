@@ -46,8 +46,17 @@ test("extension manifest and HTML changes select only metadata/execution-root co
     ["repository", "owner", "unified", "executable_source"]);
 });
 
-test("non-extension JavaScript changes select all repository-wide source consumers", () => {
-  assert.deepEqual(selectAstAudits(["tests/browser/example.spec.js"]), nonExtensionJs);
+test("browser and regression JavaScript test changes rely on focused tests, not repository-wide AST scans", () => {
+  for (const path of [
+    "tests/browser/example.spec.js",
+    "tests/selector/example.test.mjs",
+    "regression-suite/tests/example.js",
+    "regression-suite/tests/example.mjs"
+  ]) assert.deepEqual(selectAstAudits([path]), [], path);
+});
+
+test("non-test JavaScript changes still select repository-wide source consumers", () => {
+  assert.deepEqual(selectAstAudits(["scripts/example.js"]), nonExtensionJs);
 });
 
 
