@@ -3976,7 +3976,7 @@ const MULTIVERSE_POST_MIN_INTERVAL_MS = 1500;
 const MULTIVERSE_POST_LAST_SCHEDULED_KEY = 'blbSuiteLastMultiVersePostScheduledAt';
 const MULTIVERSE_POST_RESERVATIONS_KEY = 'blbSuiteMultiVersePostReservations';
 const MULTIVERSE_POST_RESERVATION_TTL_MS = 10 * 60 * 1000;
-const MULTIVERSE_POST_MAX_RESERVATIONS = 100;
+const MULTIVERSE_POST_MAX_RESERVATIONS = 500;
 // Prefer session-scoped state, but retain a durable fallback for Chromium
 // builds that expose storage.local without storage.session.
 const MULTIVERSE_POST_SCHEDULE_STORAGE = chrome.storage.session || chrome.storage.local;
