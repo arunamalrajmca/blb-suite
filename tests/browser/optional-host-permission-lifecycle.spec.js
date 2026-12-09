@@ -69,7 +69,10 @@ test('background extension-page messages reject content scripts and bind the Mul
   const handoffPage = await context.newPage();
   await handoffPage.goto(`chrome-extension://${extensionId}/multiverse-post.html`);
   const handoffQueueResponse = await handoffPage.evaluate(async () =>
-    chrome.runtime.sendMessage({ type: 'blbSuiteAcquireMultiVersePostSlot' })
+    chrome.runtime.sendMessage({
+      type: 'blbSuiteAcquireMultiVersePostSlot',
+      requestId: 'optional-host-permission-handoff-test'
+    })
   );
   expect(handoffQueueResponse?.ok).toBe(true);
   expect(Number.isFinite(handoffQueueResponse?.submitAt)).toBe(true);
