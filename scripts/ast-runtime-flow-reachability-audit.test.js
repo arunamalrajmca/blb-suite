@@ -843,6 +843,17 @@ test('traces Map entry values through stored iterators and destructured for-of l
 });
 
 
+test('bounds mutually recursive factory expansion while preserving returned callbacks', () => {
+  const result = audit([
+    'const callback = () => start();',
+    'function first(flag) { if (flag) return second(false); return callback; }',
+    'function second(flag) { if (flag) return first(false); return callback; }',
+    'const wrapped = [first(true)];'
+  ].join('\n'));
+  assert.ok(result.flowEdges.some(edge => edge.from === 'function@1' &&
+    edge.to === 'wrapped@4' && edge.kind.includes('factory-return')));
+});
+
 test('traces callbacks returned by nested factories inside object and array wrappers', () => {
   const result = audit([
     'function makeHandler() { return () => start(); }',

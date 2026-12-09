@@ -130,8 +130,21 @@ jobs:
             start_audit() {
               local name="$1" test_file="$2" audit_file="$3"
               local marker_dir="$BLB_CI_CHECKPOINT_DIR/audits/$name"
-              local fingerprint
-              fingerprint="$(node scripts/ast-audit-input-fingerprint.mjs "$name" | sed -n 's/^fingerprint=//p')"
+              local fingerprint_output fingerprint input_count
+              fingerprint_output="$(node scripts/ast-audit-input-fingerprint.mjs "$name")"
+              fingerprint="$(sed -n 's/^fingerprint=//p' <<< "$fingerprint_output")"
+              input_count="$(sed -n 's/^input_files=//p' <<< "$fingerprint_output")"
+              if [[ ! "$fingerprint" =~ ^[a-f0-9]{64}$ ]]; then
+                echo "::error::Could not determine a valid input fingerprint for $name"
+                failed=1
+                return 1
+              fi
+              if [[ ! "$input_count" =~ ^[0-9]+$ ]]; then
+                echo "::error::Could not determine input file count for $name"
+                failed=1
+                return 1
+              fi
+              printf '%s\n' "$input_count" > "$log_dir/$name.input_files"
               local audit_code_fingerprint
               audit_code_fingerprint="$(sha256sum "$test_file" "$audit_file" scripts/ast-audit-input-fingerprint.mjs scripts/ci-section-checkpoint.mjs .github/workflows/browser-tests.yml | sha256sum | awk '{print $1}')"
               fingerprint="$(printf '%s\n%s\n' "$fingerprint" "$audit_code_fingerprint" | sha256sum | awk '{print $1}')"
@@ -140,10 +153,21 @@ jobs:
                 failed=1
                 return
               fi
-              local decision
-              decision="$(node scripts/ci-section-checkpoint.mjs check "$marker_dir" "ast-$name" "$BLB_CI_CHECKPOINT_SOURCE_SHA" "$fingerprint" "$BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT")"
-              if grep -q '^complete=true$' <<< "$decision"; then
-                echo "[$name] Reusing completed audit; all fingerprinted inputs are unchanged."
+              local decision decision_complete
+              if ! decision="$(node scripts/ci-section-checkpoint.mjs check "$marker_dir" "ast-$name" "$BLB_CI_CHECKPOINT_SOURCE_SHA" "$fingerprint" "$BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT")"; then
+                echo "::error::Checkpoint inspection failed for $name; refusing to run or reuse the audit."
+                failed=1
+                return 1
+              fi
+              decision_complete="$(sed -n 's/^complete=//p' <<< "$decision")"
+              if [[ "$decision_complete" != "true" && "$decision_complete" != "false" ]]; then
+                echo "::error::Checkpoint inspection returned an invalid decision for $name."
+                failed=1
+                return 1
+              fi
+              if [[ "$decision_complete" == "true" ]]; then
+                printf '%s\n' "Reused" > "$log_dir/$name.status"
+                echo "[$name] Reusing completed audit; all fingerprinted inputs are unchanged (input_files=$input_count)."
                 return
               fi
               # The runtime-flow and unified dynamic-runtime audits have
@@ -155,7 +179,8 @@ jobs:
               if [[ "$name" == "runtime" || "$name" == "unified" ]]; then
                 while (( active > 0 )); do reap_one; done
               fi
-              echo "[$name] Running audit (checkpoint reason: $(sed -n 's/^reason=//p' <<< "$decision"))."
+              printf '%s\n' "Ran" > "$log_dir/$name.status"
+              echo "[$name] Running audit (input_files=$input_count; checkpoint reason: $(sed -n 's/^reason=//p' <<< "$decision"))."
               (
                 set -euo pipefail
                 {
@@ -205,6 +230,28 @@ jobs:
             [[ "$RUN_METAPROGRAMMING" != "true" ]] || start_audit metaprogramming scripts/ast-runtime-metaprogramming-uncertainty-audit.test.js scripts/ast-runtime-metaprogramming-uncertainty-audit.js
 
             while (( active > 0 )); do reap_one; done
+
+            {
+              echo "### Repository AST audit measurements"
+              echo
+              echo "| Audit | Input files | Result | Regression tests (s) | Analysis (s) | Peak RSS (KiB) |"
+              echo "|---|---:|---|---:|---:|---:|"
+              for name in symbol repository owner cross_module runtime unified computed executable_source metaprogramming; do
+                [[ -f "$log_dir/$name.input_files" ]] || continue
+                input_count="$(cat "$log_dir/$name.input_files")"
+                status="$(cat "$log_dir/$name.status" 2>/dev/null || echo "Failed")"
+                if grep -q "completed and checkpointed" "$log_dir/$name.log" 2>/dev/null; then
+                  status="Passed"
+                elif [[ "$status" == "Ran" ]]; then
+                  status="Failed"
+                fi
+                test_seconds="$(sed -n 's/.*regression_test_elapsed_seconds=\([0-9.]*\).*/\1/p' "$log_dir/$name.log" | tail -n 1)"
+                analysis_seconds="$(sed -n 's/.*analysis_elapsed_seconds=\([0-9.]*\).*/\1/p' "$log_dir/$name.log" | tail -n 1)"
+                peak_rss="$(sed -n 's/.*peak_rss_kb=\([0-9]*\).*/\1/p' "$log_dir/$name.log" | sort -nr | head -n 1)"
+                echo "| $name | $input_count | $status | ${test_seconds:--} | ${analysis_seconds:--} | ${peak_rss:--} |"
+              done
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+
             if (( failed != 0 )); then
               echo "One or more selected AST audits failed."
               exit 1
