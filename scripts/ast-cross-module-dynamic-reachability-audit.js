@@ -991,8 +991,10 @@ function exportedNames(file,meta,files,seen=new Set(),root=path.resolve(__dirnam
   return names;
 }
 function analyzeCrossModule(root,files){
+  const parseAndCollectStarted=performance.now();
   const asts=new Map(files.map(f=>[f,parse(fs.readFileSync(f,'utf8'),f)]));
   const fileSet=new Set(files),meta=new Map([...asts].map(([f,ast])=>[f,collectExportsAndImports(ast,f)]));
+  const parseAndCollectMs=performance.now()-parseAndCollectStarted;
   const links=[],unresolved=[],externalImports=[],propertyReferences=[],dynamicPropertyReferences=[];
   const profile={originResolutionCalls:0,originResolutionMs:0,exportedNameExpansionCalls:0,exportedNameExpansionMs:0,interproceduralMs:0};
   const originFor=(file,name)=>{
@@ -1007,6 +1009,7 @@ function analyzeCrossModule(root,files){
     try{return exportedNames(...args);}
     finally{profile.exportedNameExpansionMs+=performance.now()-started;}
   };
+  const importLinkResolutionStarted=performance.now();
   for(const [file,data] of meta)for(const item of data.imports){
     const target=resolveLocal(file,item.source,fileSet,root,item.commonjs?'require':'import');
     if(!target){
@@ -1036,6 +1039,8 @@ function analyzeCrossModule(root,files){
       reexport:!!item.reexport,namespace:!!origin?.namespace
     });
   }
+  const importLinkResolutionMs=performance.now()-importLinkResolutionStarted;
+  const importedPropertyScanStarted=performance.now();
   for(const [file,data] of meta)for(const item of data.imports){
     if(!item.local||item.reexport)continue;
     const target=resolveLocal(file,item.source,fileSet,root,item.commonjs?'require':'import');if(!target)continue;
@@ -1093,9 +1098,13 @@ function analyzeCrossModule(root,files){
       if(property===null)dynamicPropertyReferences.push(entry);else propertyReferences.push(entry);
     });
   }
+  const importedPropertyScanMs=performance.now()-importedPropertyScanStarted;
   const interproceduralStarted=performance.now();
   const interprocedural=analyzeInterproceduralObjectFlow(root,files,asts,meta);
   profile.interproceduralMs=performance.now()-interproceduralStarted;
+  console.log('[cross_module] phase_parse_and_export_collection_seconds='+(parseAndCollectMs/1000).toFixed(2));
+  console.log('[cross_module] phase_import_link_resolution_seconds='+(importLinkResolutionMs/1000).toFixed(2));
+  console.log('[cross_module] phase_imported_property_scanning_seconds='+(importedPropertyScanMs/1000).toFixed(2));
   console.log('[cross_module] export_origin_resolution_calls='+profile.originResolutionCalls+' elapsed_seconds='+(profile.originResolutionMs/1000).toFixed(2));
   console.log('[cross_module] exported_name_expansion_calls='+profile.exportedNameExpansionCalls+' elapsed_seconds='+(profile.exportedNameExpansionMs/1000).toFixed(2));
   console.log('[cross_module] interprocedural_object_flow_seconds='+(profile.interproceduralMs/1000).toFixed(2));
