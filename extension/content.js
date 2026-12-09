@@ -3640,7 +3640,7 @@ function handleDoubleClickBlb(event) {
         if (/^\d+$/.test(physicalNumericToken)) selection = physicalNumericToken;
 
         if (!selection) {
-          if (Date.now()-started<1500) requestAnimationFrame(dispatch);
+          if (Date.now()-started<1500) scheduleDoubleClickDispatch(dispatch);
           return true;
         }
 
