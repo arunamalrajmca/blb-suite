@@ -1343,9 +1343,9 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
         continue;
       }
       callsiteMetrics.callExpressions++;
-      if(node.callee.type!=='Identifier')return;
+      if(node.callee.type!=='Identifier')continue;
       const fn=resolveFunction(file,node.callee);
-      if(!fn)return;
+      if(!fn)continue;
       callsiteMetrics.resolvedCalls++;
       for(let i=0;i<Math.min(fn.params.length,node.arguments.length);i++){
         const arg=node.arguments[i], parameter=fn.params[i], parameterNode=fn.paramNodes[i];
