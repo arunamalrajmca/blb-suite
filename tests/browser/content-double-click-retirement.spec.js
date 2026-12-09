@@ -28,7 +28,7 @@ test('retired content bundle cannot dispatch a double-click callback already que
     return result.result;
   }, tabId)).toBe(true);
 
-  const queued = await extensionWorker.evaluate(async id => {
+  const instrumented = await extensionWorker.evaluate(async id => {
     const [result] = await chrome.scripting.executeScript({
       target:{tabId:id},world:'ISOLATED',
       func:() => {
@@ -38,16 +38,40 @@ test('retired content bundle cannot dispatch a double-click callback already que
         const originalCancelAnimationFrame = window.cancelAnimationFrame;
         const originalSendMessage = chrome.runtime.sendMessage;
         const sentMessages = [];
+        const cancelledIds = [];
         window.requestAnimationFrame = callback => {
           const id = nextId++;
           pending.set(id, callback);
           return id;
         };
-        window.cancelAnimationFrame = id => pending.delete(id);
+        window.cancelAnimationFrame = id => {
+          cancelledIds.push(id);
+          pending.delete(id);
+        };
         chrome.runtime.sendMessage = (...args) => {
           sentMessages.push(args[0]);
           return Promise.resolve({ok:true});
         };
+        globalThis.__blbDoubleClickRetirementAudit = {
+          pending, sentMessages, cancelledIds,
+          originalRequestAnimationFrame, originalCancelAnimationFrame, originalSendMessage,
+          restore:() => {
+            window.requestAnimationFrame = originalRequestAnimationFrame;
+            window.cancelAnimationFrame = originalCancelAnimationFrame;
+            chrome.runtime.sendMessage = originalSendMessage;
+          }
+        };
+        return true;
+      }
+    });
+    return result.result;
+  }, tabId);
+  expect(instrumented).toBe(true);
+
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
         const token = document.getElementById('token');
         const selection = window.getSelection();
         const range = document.createRange();
@@ -57,23 +81,32 @@ test('retired content bundle cannot dispatch a double-click callback already que
         token.dispatchEvent(new MouseEvent('dblclick', {
           bubbles:true,cancelable:true,clientX:2,clientY:2
         }));
-        const entries = [...pending.entries()];
-        globalThis.__blbDoubleClickRetirementAudit = {
-          callback:entries[0]?.[1] || null,
-          queuedCount:entries.length,
-          sentMessages,
-          restore:() => {
-            window.requestAnimationFrame = originalRequestAnimationFrame;
-            window.cancelAnimationFrame = originalCancelAnimationFrame;
-            chrome.runtime.sendMessage = originalSendMessage;
-          }
-        };
-        return {queuedCount:entries.length,hasCallback:typeof entries[0]?.[1] === 'function'};
+      }
+    });
+  }, tabId);
+
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => globalThis.__blbDoubleClickRetirementAudit?.pending.size || 0
+    });
+    return result.result;
+  }, tabId)).toBe(1);
+
+  const callbackCaptured = await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
+        const audit = globalThis.__blbDoubleClickRetirementAudit;
+        const [frameId, callback] = [...audit.pending.entries()][0] || [];
+        audit.frameId = frameId;
+        audit.callback = callback;
+        return typeof callback === 'function';
       }
     });
     return result.result;
   }, tabId);
-  expect(queued).toEqual({queuedCount:1,hasCallback:true});
+  expect(callbackCaptured).toBe(true);
 
   const scripts = await extensionWorker.evaluate(() => {
     const manifest = chrome.runtime.getManifest();
@@ -89,6 +122,7 @@ test('retired content bundle cannot dispatch a double-click callback already que
       target:{tabId:id},world:'ISOLATED',
       func:() => {
         const audit = globalThis.__blbDoubleClickRetirementAudit;
+        expectCancelled = audit.cancelledIds.includes(audit.frameId);
         audit.sentMessages.length = 0;
         // Model a frame callback that was dequeued immediately before cleanup:
         // cancelAnimationFrame cannot retract a callback already in the queue.
@@ -96,11 +130,11 @@ test('retired content bundle cannot dispatch a double-click callback already que
         const messages = audit.sentMessages.slice();
         audit.restore();
         delete globalThis.__blbDoubleClickRetirementAudit;
-        return messages;
+        return {messages,frameWasCancelled:expectCancelled};
       }
     });
     return result.result;
   }, tabId);
 
-  expect(retiredDispatch).toEqual([]);
+  expect(retiredDispatch).toEqual({messages:[],frameWasCancelled:true});
 });
