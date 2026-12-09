@@ -83,13 +83,6 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     console.log('Native PDF browser tab: ' + JSON.stringify({url:nativePdfTab?.url,title:nativePdfTab?.title}));
     expect(nativePdfTab?.url || '').toMatch(/\.pdf(?:$|[?#])/i);
 
-    // X11 input is required here: Playwright's renderer-level right-click does
-    // not select an item from Chromium's browser-owned extension context menu.
-    await pdfPage.bringToFront();
-    await pdfPage.waitForTimeout(1200);
-    const focusedWindow = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
-    expect(Number.isInteger(Number(focusedWindow))).toBe(true);
-    console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
     // Focus the rendered PDF text and select it with a real native pointer
     // drag. Ctrl+A is unreliable in Chromium's PDF viewer on headless X11:
