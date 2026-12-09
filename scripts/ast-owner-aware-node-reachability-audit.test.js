@@ -1193,5 +1193,12 @@ test('profiles module graph construction without changing graph results',()=>{
     }
     assert.equal(profile.fileCount,2);
     assert.ok(profile.edgeCount>=1);
+    for(const name of ['parseMs','scopeAnalysisMs','bindingIndexMs','parentIndexMs',
+      'loaderBindingDiscoveryMs','edgeExtractionMs']){
+      assert.ok(Number.isFinite(profile['moduleEdge_'+name])&&profile['moduleEdge_'+name]>=0,name);
+    }
+    for(const name of ['lexicalDirectHits','lexicalFallbackCalls','lexicalFallbackScopeVisits','lexicalFallbackCandidates']){
+      assert.ok(Number.isFinite(profile['moduleEdge_'+name])&&profile['moduleEdge_'+name]>=0,name);
+    }
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
