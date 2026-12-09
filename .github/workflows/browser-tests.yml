@@ -134,10 +134,15 @@ jobs:
               fingerprint_output="$(node scripts/ast-audit-input-fingerprint.mjs "$name")"
               fingerprint="$(sed -n 's/^fingerprint=//p' <<< "$fingerprint_output")"
               input_count="$(sed -n 's/^input_files=//p' <<< "$fingerprint_output")"
+              if [[ ! "$fingerprint" =~ ^[a-f0-9]{64}$ ]]; then
+                echo "::error::Could not determine a valid input fingerprint for $name"
+                failed=1
+                return 1
+              fi
               if [[ ! "$input_count" =~ ^[0-9]+$ ]]; then
                 echo "::error::Could not determine input file count for $name"
                 failed=1
-                return
+                return 1
               fi
               printf '%s\n' "$input_count" > "$log_dir/$name.input_files"
               local audit_code_fingerprint
@@ -148,9 +153,19 @@ jobs:
                 failed=1
                 return
               fi
-              local decision
-              decision="$(node scripts/ci-section-checkpoint.mjs check "$marker_dir" "ast-$name" "$BLB_CI_CHECKPOINT_SOURCE_SHA" "$fingerprint" "$BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT")"
-              if grep -q '^complete=true$' <<< "$decision"; then
+              local decision decision_complete
+              if ! decision="$(node scripts/ci-section-checkpoint.mjs check "$marker_dir" "ast-$name" "$BLB_CI_CHECKPOINT_SOURCE_SHA" "$fingerprint" "$BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT")"; then
+                echo "::error::Checkpoint inspection failed for $name; refusing to run or reuse the audit."
+                failed=1
+                return 1
+              fi
+              decision_complete="$(sed -n 's/^complete=//p' <<< "$decision")"
+              if [[ "$decision_complete" != "true" && "$decision_complete" != "false" ]]; then
+                echo "::error::Checkpoint inspection returned an invalid decision for $name."
+                failed=1
+                return 1
+              fi
+              if [[ "$decision_complete" == "true" ]]; then
                 printf '%s\n' "Reused" > "$log_dir/$name.status"
                 echo "[$name] Reusing completed audit; all fingerprinted inputs are unchanged (input_files=$input_count)."
                 return
