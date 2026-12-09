@@ -1302,23 +1302,32 @@ function discoverNodeEntrypoints(root, files, sourceByFile) {
   return { roots: [...roots].sort(), reasons, unresolvedEntrypoints };
 }
 
-function buildModuleGraph(root) {
+function buildModuleGraph(root,profile=null) {
+  let started=performance.now();
   const fileList = walkFiles(root, file =>
     /\.(?:js|cjs|mjs)$/.test(file) && !relative(root, file).startsWith('extension/')
   );
+  if(profile)profile.fileDiscoveryMs=performance.now()-started;
   const files = new Set(fileList);
+  started=performance.now();
   const sourceByFile = new Map(fileList.map(file => [file, fs.readFileSync(file, 'utf8')]));
+  if(profile)profile.sourceReadMs=performance.now()-started;
   const edges = [];
   const dynamic = [];
   const unresolved = [];
+  started=performance.now();
   for (const [file, source] of sourceByFile) {
     const result = collectModuleEdges(source, file, files, root);
     edges.push(...result.edges);
     dynamic.push(...result.dynamic);
     unresolved.push(...result.edges.filter(edge => edge.unresolved));
   }
+  if(profile)profile.moduleEdgeCollectionMs=performance.now()-started;
 
+  started=performance.now();
   const entrypoints = discoverNodeEntrypoints(root, files, sourceByFile);
+  if(profile)profile.entrypointDiscoveryMs=performance.now()-started;
+  started=performance.now();
   const outgoing = new Map();
   for (const edge of edges) {
     if (!edge.file) continue;
@@ -1341,7 +1350,9 @@ function buildModuleGraph(root) {
       ? 'No static path from a discovered entrypoint; unresolved dynamic module loading may reach this candidate; unresolved workflow entrypoint arguments may also reach this candidate.'
       : 'No path from package scripts, workflow node commands, Playwright configuration, or discovered Playwright tests.'
   }));
-  return {
+  if(profile)profile.reachabilityAndCandidateCollectionMs=performance.now()-started;
+  started=performance.now();
+  const result={
     files: fileList.length,
     roots: entrypoints.roots.map(file => ({
       file: relative(root, file),
@@ -1363,6 +1374,14 @@ function buildModuleGraph(root) {
     reachable: [...reachable].map(file => relative(root, file)).sort(),
     candidates
   };
+  if(profile){
+    profile.resultAssemblyMs=performance.now()-started;
+    profile.totalMs=profile.fileDiscoveryMs+profile.sourceReadMs+profile.moduleEdgeCollectionMs+
+      profile.entrypointDiscoveryMs+profile.reachabilityAndCandidateCollectionMs+profile.resultAssemblyMs;
+    profile.fileCount=fileList.length;
+    profile.edgeCount=edges.length;
+  }
+  return result;
 }
 
 function run(root = path.resolve(__dirname, '..')) {

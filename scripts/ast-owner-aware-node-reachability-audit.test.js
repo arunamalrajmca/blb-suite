@@ -1176,3 +1176,22 @@ test('follows destructured loaders from Node module namespace and CommonJS modul
     assert.ok(reachable.has('scripts/module-destructured-child.js'));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('profiles module graph construction without changing graph results',()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'module-graph-profile-'));
+  try{
+    fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+    fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
+    fs.writeFileSync(path.join(root,'scripts/main.js'),"require('./child.js');");
+    fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports = true;');
+    const baseline=buildModuleGraph(root),profile={};
+    const measured=buildModuleGraph(root,profile);
+    assert.deepEqual(measured,baseline);
+    for(const name of ['fileDiscoveryMs','sourceReadMs','moduleEdgeCollectionMs','entrypointDiscoveryMs',
+      'reachabilityAndCandidateCollectionMs','resultAssemblyMs','totalMs']){
+      assert.ok(Number.isFinite(profile[name])&&profile[name]>=0,name);
+    }
+    assert.equal(profile.fileCount,2);
+    assert.ok(profile.edgeCount>=1);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
