@@ -1903,7 +1903,7 @@ function analyzeDynamicExecution(root,files,graph){
         const variable=bindingForIdentifier(node.id);
         if(node.init?.type==='Identifier'){
           const source=bindingForIdentifier(node.init);
-          if(source)requireAliasEdges.push([source,variable]);
+          if(source&&variable)requireAliasEdges.push([source,variable]);
           if(node.init.name==='require'&&isUnboundGlobal(node.init)&&variable)requireAliases.add(variable);
         }
         if(node.init?.type==='CallExpression'&&node.init.callee?.type==='Identifier'&&
