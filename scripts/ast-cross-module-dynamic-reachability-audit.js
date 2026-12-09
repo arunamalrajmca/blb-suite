@@ -1396,7 +1396,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
 
 function analyzeDynamicExecution(root,files,graph){
   const set=new Set(files),launches=[],extra=[];
-  const profile={parseMs:0,scopeAnalysisMs:0,preparationMs:0,siteScanMs:0};
+  const profile={parseMs:0,scopeAnalysisMs:0,preparationMs:0,siteScanMs:0,bindingLookupMs:0,bindingLookupCalls:0};
   for(const file of files){
     let phaseStarted=performance.now();
     const ast=parse(fs.readFileSync(file,'utf8'),file);
@@ -1415,21 +1415,25 @@ function analyzeDynamicExecution(root,files,graph){
       }
     }
     const bindingForIdentifier=node=>{
-      if(node?.type!=='Identifier')return null;
-      let best=null,bestSpan=Infinity;
-      for(const scope of scopeManager.scopes||[]){
-        const block=scope.block;
-        if(!block||typeof block.start!=='number'||typeof block.end!=='number'||node.start<block.start||node.end>block.end)continue;
-        const variable=scope.set?.get(node.name);
-        if(variable&&block.end-block.start<bestSpan){best=variable;bestSpan=block.end-block.start;}
-      }
-      if(best)return best;
-      const mapped=variableForIdentifier.get(node);
-      if(mapped)return mapped;
-      for(const scope of scopeManager.scopes||[])for(const variable of scope.variables||[]){
-        if((variable.identifiers||[]).includes(node)||(variable.references||[]).some(reference=>reference.identifier===node))return variable;
-      }
-      return null;
+      const lookupStarted=performance.now();
+      profile.bindingLookupCalls++;
+      try{
+        if(node?.type!=='Identifier')return null;
+        let best=null,bestSpan=Infinity;
+        for(const scope of scopeManager.scopes||[]){
+          const block=scope.block;
+          if(!block||typeof block.start!=='number'||typeof block.end!=='number'||node.start<block.start||node.end>block.end)continue;
+          const variable=scope.set?.get(node.name);
+          if(variable&&block.end-block.start<bestSpan){best=variable;bestSpan=block.end-block.start;}
+        }
+        if(best)return best;
+        const mapped=variableForIdentifier.get(node);
+        if(mapped)return mapped;
+        for(const scope of scopeManager.scopes||[])for(const variable of scope.variables||[]){
+          if((variable.identifiers||[]).includes(node)||(variable.references||[]).some(reference=>reference.identifier===node))return variable;
+        }
+        return null;
+      }finally{profile.bindingLookupMs+=performance.now()-lookupStarted;}
     };
     const pathModuleVariables=new Set();
     visit(ast,(node,parent)=>{
@@ -2036,6 +2040,8 @@ function analyzeDynamicExecution(root,files,graph){
   console.log('[cross_module] dynamic_site_preparation_seconds='+(profile.preparationMs/1000).toFixed(2));
   console.log('[cross_module] dynamic_site_scan_seconds='+(profile.siteScanMs/1000).toFixed(2));
   console.log('[cross_module] dynamic_reachability_seconds='+(reachabilityMs/1000).toFixed(2));
+  console.log('[cross_module] dynamic_binding_lookup_seconds='+(profile.bindingLookupMs/1000).toFixed(2));
+  console.log('[cross_module] dynamic_binding_lookup_calls='+profile.bindingLookupCalls);
   return {launches,resolvedLaunchEdges:extra.map(e=>({from:path.relative(root,e.from),to:path.relative(root,e.to)})),reachable:[...reachable].map(f=>path.relative(root,f)).sort(),unresolvedReachable,candidates};
 }
 function run(root=path.resolve(__dirname,'..')){
