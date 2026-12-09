@@ -139,7 +139,7 @@ jobs:
                 failed=1
                 return
               fi
-              printf '%s\\n' "$input_count" > "$log_dir/$name.input_files"
+              printf '%s\n' "$input_count" > "$log_dir/$name.input_files"
               local audit_code_fingerprint
               audit_code_fingerprint="$(sha256sum "$test_file" "$audit_file" scripts/ast-audit-input-fingerprint.mjs scripts/ci-section-checkpoint.mjs .github/workflows/browser-tests.yml | sha256sum | awk '{print $1}')"
               fingerprint="$(printf '%s\n%s\n' "$fingerprint" "$audit_code_fingerprint" | sha256sum | awk '{print $1}')"
@@ -151,7 +151,7 @@ jobs:
               local decision
               decision="$(node scripts/ci-section-checkpoint.mjs check "$marker_dir" "ast-$name" "$BLB_CI_CHECKPOINT_SOURCE_SHA" "$fingerprint" "$BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT")"
               if grep -q '^complete=true$' <<< "$decision"; then
-                printf '%s\\n' "Reused" > "$log_dir/$name.status"
+                printf '%s\n' "Reused" > "$log_dir/$name.status"
                 echo "[$name] Reusing completed audit; all fingerprinted inputs are unchanged (input_files=$input_count)."
                 return
               fi
@@ -164,7 +164,7 @@ jobs:
               if [[ "$name" == "runtime" || "$name" == "unified" ]]; then
                 while (( active > 0 )); do reap_one; done
               fi
-              printf '%s\\n' "Ran" > "$log_dir/$name.status"
+              printf '%s\n' "Ran" > "$log_dir/$name.status"
               echo "[$name] Running audit (input_files=$input_count; checkpoint reason: $(sed -n 's/^reason=//p' <<< "$decision"))."
               (
                 set -euo pipefail
@@ -230,9 +230,9 @@ jobs:
                 elif [[ "$status" == "Ran" ]]; then
                   status="Failed"
                 fi
-                test_seconds="$(sed -n 's/.*regression_test_elapsed_seconds=\\([0-9.]*\\).*/\\1/p' "$log_dir/$name.log" | tail -n 1)"
-                analysis_seconds="$(sed -n 's/.*analysis_elapsed_seconds=\\([0-9.]*\\).*/\\1/p' "$log_dir/$name.log" | tail -n 1)"
-                peak_rss="$(sed -n 's/.*peak_rss_kb=\\([0-9]*\\).*/\\1/p' "$log_dir/$name.log" | sort -nr | head -n 1)"
+                test_seconds="$(sed -n 's/.*regression_test_elapsed_seconds=\([0-9.]*\).*/\1/p' "$log_dir/$name.log" | tail -n 1)"
+                analysis_seconds="$(sed -n 's/.*analysis_elapsed_seconds=\([0-9.]*\).*/\1/p' "$log_dir/$name.log" | tail -n 1)"
+                peak_rss="$(sed -n 's/.*peak_rss_kb=\([0-9]*\).*/\1/p' "$log_dir/$name.log" | sort -nr | head -n 1)"
                 echo "| $name | $input_count | $status | ${test_seconds:--} | ${analysis_seconds:--} | ${peak_rss:--} |"
               done
             } | tee -a "$GITHUB_STEP_SUMMARY"
