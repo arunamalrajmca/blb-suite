@@ -1396,7 +1396,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
 
 function analyzeDynamicExecution(root,files,graph){
   const set=new Set(files),launches=[],extra=[];
-  const profile={parseMs:0,scopeAnalysisMs:0,preparationMs:0,siteScanMs:0,bindingLookupMs:0,bindingLookupCalls:0,bindingLookupCacheHits:0};
+  const profile={parseMs:0,scopeAnalysisMs:0,preparationMs:0,siteScanMs:0,bindingLookupMs:0,bindingLookupCalls:0,bindingLookupCacheHits:0,bindingLookupCacheMisses:0,bindingScopeLookupMs:0,bindingScopeVisits:0,bindingMapFallbackHits:0,bindingDeepFallbackMs:0,bindingDeepFallbackScopeVisits:0,bindingDeepFallbackVariableVisits:0};
   for(const file of files){
     let phaseStarted=performance.now();
     const ast=parse(fs.readFileSync(file,'utf8'),file);
@@ -1424,22 +1424,33 @@ function analyzeDynamicExecution(root,files,graph){
           profile.bindingLookupCacheHits++;
           return bindingCache.get(node);
         }
+        profile.bindingLookupCacheMisses++;
         let best=null,bestSpan=Infinity;
+        const scopeLookupStarted=performance.now();
         for(const scope of scopeManager.scopes||[]){
+          profile.bindingScopeVisits++;
           const block=scope.block;
           if(!block||typeof block.start!=='number'||typeof block.end!=='number'||node.start<block.start||node.end>block.end)continue;
           const variable=scope.set?.get(node.name);
           if(variable&&block.end-block.start<bestSpan){best=variable;bestSpan=block.end-block.start;}
         }
+        profile.bindingScopeLookupMs+=performance.now()-scopeLookupStarted;
         if(best){bindingCache.set(node,best);return best;}
         const mapped=variableForIdentifier.get(node);
-        if(mapped){bindingCache.set(node,mapped);return mapped;}
-        for(const scope of scopeManager.scopes||[])for(const variable of scope.variables||[]){
-          if((variable.identifiers||[]).includes(node)||(variable.references||[]).some(reference=>reference.identifier===node)){
+        if(mapped){profile.bindingMapFallbackHits++;bindingCache.set(node,mapped);return mapped;}
+        const deepFallbackStarted=performance.now();
+        for(const scope of scopeManager.scopes||[]){
+          profile.bindingDeepFallbackScopeVisits++;
+          for(const variable of scope.variables||[]){
+            profile.bindingDeepFallbackVariableVisits++;
+            if((variable.identifiers||[]).includes(node)||(variable.references||[]).some(reference=>reference.identifier===node)){
             bindingCache.set(node,variable);
+            profile.bindingDeepFallbackMs+=performance.now()-deepFallbackStarted;
             return variable;
           }
+          }
         }
+        profile.bindingDeepFallbackMs+=performance.now()-deepFallbackStarted;
         bindingCache.set(node,null);
         return null;
       }finally{profile.bindingLookupMs+=performance.now()-lookupStarted;}
@@ -2060,6 +2071,13 @@ function analyzeDynamicExecution(root,files,graph){
   console.log('[cross_module] dynamic_binding_lookup_seconds='+(profile.bindingLookupMs/1000).toFixed(2));
   console.log('[cross_module] dynamic_binding_lookup_calls='+profile.bindingLookupCalls);
   console.log('[cross_module] dynamic_binding_lookup_cache_hits='+profile.bindingLookupCacheHits);
+  console.log('[cross_module] dynamic_binding_lookup_cache_misses='+profile.bindingLookupCacheMisses);
+  console.log('[cross_module] dynamic_binding_scope_lookup_seconds='+(profile.bindingScopeLookupMs/1000).toFixed(2));
+  console.log('[cross_module] dynamic_binding_scope_visits='+profile.bindingScopeVisits);
+  console.log('[cross_module] dynamic_binding_map_fallback_hits='+profile.bindingMapFallbackHits);
+  console.log('[cross_module] dynamic_binding_deep_fallback_seconds='+(profile.bindingDeepFallbackMs/1000).toFixed(2));
+  console.log('[cross_module] dynamic_binding_deep_fallback_scope_visits='+profile.bindingDeepFallbackScopeVisits);
+  console.log('[cross_module] dynamic_binding_deep_fallback_variable_visits='+profile.bindingDeepFallbackVariableVisits);
   return {launches,resolvedLaunchEdges:extra.map(e=>({from:path.relative(root,e.from),to:path.relative(root,e.to)})),reachable:[...reachable].map(f=>path.relative(root,f)).sort(),unresolvedReachable,candidates};
 }
 function run(root=path.resolve(__dirname,'..')){
