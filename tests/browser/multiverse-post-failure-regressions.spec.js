@@ -238,14 +238,6 @@ test('the MultiVerse POST queue preserves its interval across a real MV3 worker 
   const cdp = await browser.newBrowserCDPSession();
 
   try {
-    previousValue = await extensionWorker.evaluate(async () => {
-      const storage = chrome.storage.session || chrome.storage.local;
-      const stored = await storage.get({
-        blbSuiteLastMultiVersePostScheduledAt:0,
-        blbSuiteMultiVersePostReservations:{}
-      });
-      return stored;
-    });
     const previousStorage = await extensionWorker.evaluate(async () => {
       const storage = chrome.storage.session || chrome.storage.local;
       const stored = await storage.get({
