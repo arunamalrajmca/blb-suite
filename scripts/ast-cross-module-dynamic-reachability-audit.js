@@ -1396,9 +1396,15 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
 
 function analyzeDynamicExecution(root,files,graph){
   const set=new Set(files),launches=[],extra=[];
+  const profile={parseMs:0,scopeAnalysisMs:0,preparationMs:0,siteScanMs:0};
   for(const file of files){
+    let phaseStarted=performance.now();
     const ast=parse(fs.readFileSync(file,'utf8'),file);
+    profile.parseMs+=performance.now()-phaseStarted;
+    phaseStarted=performance.now();
     const scopeManager=require('eslint-scope').analyze(ast,{ecmaVersion:2022,sourceType:ast.sourceType||'script',optimistic:false,ignoreEval:false,impliedStrict:false});
+    profile.scopeAnalysisMs+=performance.now()-phaseStarted;
+    phaseStarted=performance.now();
     const unboundIdentifiers=new Set((scopeManager.globalScope?.through||[]).map(reference=>reference.identifier));
     const isUnboundGlobal=node=>!!node&&node.type==='Identifier'&&unboundIdentifiers.has(node);
     const variableForIdentifier=new Map();
@@ -1893,6 +1899,8 @@ function analyzeDynamicExecution(root,files,graph){
       }
       return null;
     };
+    profile.preparationMs+=performance.now()-phaseStarted;
+    phaseStarted=performance.now();
     visit(ast,n=>{
     if(n.type==='NewExpression'&&(isGlobalWorkerConstructor(n.callee)||n.callee.type==='Identifier'&&workerConstructorAliases.has(bindingForIdentifier(n.callee)))){
       const spec=literalString(n.arguments[0],file),candidate=spec?path.resolve(path.dirname(file),spec):null,target=candidate&&set.has(candidate)?candidate:null;
@@ -2007,7 +2015,9 @@ function analyzeDynamicExecution(root,files,graph){
       if(target)extra.push({from:file,to:target});
     }
     });
+    profile.siteScanMs+=performance.now()-phaseStarted;
   }
+  const reachabilityStarted=performance.now();
   const outgoing=new Map();
   for(const e of graph.edges)if(e.to){const from=path.resolve(root,e.from),to=path.resolve(root,e.to);if(!outgoing.has(from))outgoing.set(from,[]);outgoing.get(from).push(to);}
   for(const e of extra){if(!outgoing.has(e.from))outgoing.set(e.from,[]);outgoing.get(e.from).push(e.to);}
@@ -2020,6 +2030,12 @@ function analyzeDynamicExecution(root,files,graph){
     file:path.relative(root,f),
     status:unresolvedReachable.length||graph.unresolvedEntrypoints?.some(item=>item.kind==='unresolved-workflow-test-entrypoint')?'uncertain-dynamic-loader':'candidate-only'
   }));
+  const reachabilityMs=performance.now()-reachabilityStarted;
+  console.log('[cross_module] dynamic_parse_seconds='+(profile.parseMs/1000).toFixed(2));
+  console.log('[cross_module] dynamic_scope_analysis_seconds='+(profile.scopeAnalysisMs/1000).toFixed(2));
+  console.log('[cross_module] dynamic_site_preparation_seconds='+(profile.preparationMs/1000).toFixed(2));
+  console.log('[cross_module] dynamic_site_scan_seconds='+(profile.siteScanMs/1000).toFixed(2));
+  console.log('[cross_module] dynamic_reachability_seconds='+(reachabilityMs/1000).toFixed(2));
   return {launches,resolvedLaunchEdges:extra.map(e=>({from:path.relative(root,e.from),to:path.relative(root,e.to)})),reachable:[...reachable].map(f=>path.relative(root,f)).sort(),unresolvedReachable,candidates};
 }
 function run(root=path.resolve(__dirname,'..')){
