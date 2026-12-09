@@ -2141,7 +2141,13 @@ function run(root=path.resolve(__dirname,'..')){
     return result;
   };
   const files=measure('file_discovery',()=>walk(root));
-  const graph=measure('module_graph',()=>buildModuleGraph(root));
+  const moduleGraphProfile={};
+  const graph=measure('module_graph',()=>buildModuleGraph(root,moduleGraphProfile));
+  for(const [name,milliseconds] of Object.entries(moduleGraphProfile)){
+    if(name.endsWith('Ms'))console.log('[cross_module] module_graph_'+name.replace(/Ms$/,'')+'_seconds='+(milliseconds/1000).toFixed(3));
+  }
+  console.log('[cross_module] module_graph_file_count='+moduleGraphProfile.fileCount);
+  console.log('[cross_module] module_graph_edge_count='+moduleGraphProfile.edgeCount);
   const crossModule=measure('cross_module_analysis',()=>analyzeCrossModule(root,files));
   const dynamic=measure('dynamic_execution_analysis',()=>analyzeDynamicExecution(root,files,graph));
   console.log('Cross-module and dynamic execution reachability audit');
