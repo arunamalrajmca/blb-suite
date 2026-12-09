@@ -1836,6 +1836,7 @@ function analyzeDynamicExecution(root,files,graph){
       return launches.length?{launches,edges}:null;
     };
     const requireAliases=new Set(),createRequireAliases=new Set(),workerConstructorAliases=new Set(),importScriptsAliases=new Set();
+    const workerAliasEdges=[],importScriptsAliasEdges=[];
     const isGlobalWorkerConstructor=node=>{
       if(node?.type==='Identifier')return ['Worker','SharedWorker'].includes(node.name)&&isUnboundGlobal(node);
       if(node?.type!=='MemberExpression'||node.object.type!=='Identifier')return false;
@@ -1853,38 +1854,42 @@ function analyzeDynamicExecution(root,files,graph){
         if(variable&&isGlobalWorkerConstructor(node.init))workerConstructorAliases.add(variable);
         if(variable&&node.init?.type==='Identifier'&&node.init.name==='importScripts'&&isUnboundGlobal(node.init))importScriptsAliases.add(variable);
         if(variable&&isGlobalImportScriptsMember(node.init))importScriptsAliases.add(variable);
+        if(variable&&node.init?.type==='Identifier'){
+          const source=bindingForIdentifier(node.init);
+          if(source){workerAliasEdges.push([source,variable]);importScriptsAliasEdges.push([source,variable]);}
+        }
       }
       if(node.type==='AssignmentExpression'&&node.left.type==='Identifier'){
         const variable=bindingForIdentifier(node.left);
         if(variable&&isGlobalWorkerConstructor(node.right))workerConstructorAliases.add(variable);
         if(variable&&node.right?.type==='Identifier'&&node.right.name==='importScripts'&&isUnboundGlobal(node.right))importScriptsAliases.add(variable);
         if(variable&&isGlobalImportScriptsMember(node.right))importScriptsAliases.add(variable);
+        if(variable&&node.right?.type==='Identifier'){
+          const source=bindingForIdentifier(node.right);
+          if(source){workerAliasEdges.push([source,variable]);importScriptsAliasEdges.push([source,variable]);}
+        }
       }
     });
-    let workerAliasAdded=true,importScriptsAliasAdded=true;
-    while(workerAliasAdded||importScriptsAliasAdded){
-      workerAliasAdded=false;importScriptsAliasAdded=false;
-      profiledVisit('worker-import-scripts-aliases',(node,parent)=>{
-        if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&node.init?.type==='Identifier'&&parent?.kind==='const'){
-          const source=bindingForIdentifier(node.init),target=bindingForIdentifier(node.id);
-          if(source&&workerConstructorAliases.has(source)&&target&&!workerConstructorAliases.has(target)){
-            workerConstructorAliases.add(target);workerAliasAdded=true;
-          }
-          if(source&&importScriptsAliases.has(source)&&target&&!importScriptsAliases.has(target)){
-            importScriptsAliases.add(target);importScriptsAliasAdded=true;
-          }
+    const propagateAliasEdges=(aliases,edges)=>{
+      const targetsBySource=new Map();
+      for(const [source,target] of edges){
+        let targets=targetsBySource.get(source);
+        if(!targets){targets=[];targetsBySource.set(source,targets);}
+        targets.push(target);
+      }
+      const pending=[...aliases];
+      for(let index=0;index<pending.length;index++){
+        for(const target of targetsBySource.get(pending[index])||[]){
+          if(aliases.has(target))continue;
+          aliases.add(target);
+          pending.push(target);
         }
-        if(node.type==='AssignmentExpression'&&node.left.type==='Identifier'&&node.right?.type==='Identifier'){
-          const source=bindingForIdentifier(node.right),target=bindingForIdentifier(node.left);
-          if(source&&workerConstructorAliases.has(source)&&target&&!workerConstructorAliases.has(target)){
-            workerConstructorAliases.add(target);workerAliasAdded=true;
-          }
-          if(source&&importScriptsAliases.has(source)&&target&&!importScriptsAliases.has(target)){
-            importScriptsAliases.add(target);importScriptsAliasAdded=true;
-          }
-        }
-      });
-    }
+      }
+    };
+    const aliasPropagationStarted=performance.now();
+    propagateAliasEdges(workerConstructorAliases,workerAliasEdges);
+    propagateAliasEdges(importScriptsAliases,importScriptsAliasEdges);
+    preparationPassMs['worker-import-scripts-aliases']=performance.now()-aliasPropagationStarted;
     profiledVisit('create-require-imports',(node,parent)=>{
       if(node.type==='ImportDeclaration'&&node.source?.value==='node:module'){
         for(const specifier of node.specifiers||[]){
