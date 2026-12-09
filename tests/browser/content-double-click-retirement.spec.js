@@ -122,7 +122,7 @@ test('retired content bundle cannot dispatch a double-click callback already que
       target:{tabId:id},world:'ISOLATED',
       func:() => {
         const audit = globalThis.__blbDoubleClickRetirementAudit;
-        expectCancelled = audit.cancelledIds.includes(audit.frameId);
+        const frameWasCancelled = audit.cancelledIds.includes(audit.frameId);
         audit.sentMessages.length = 0;
         // Model a frame callback that was dequeued immediately before cleanup:
         // cancelAnimationFrame cannot retract a callback already in the queue.
@@ -130,7 +130,7 @@ test('retired content bundle cannot dispatch a double-click callback already que
         const messages = audit.sentMessages.slice();
         audit.restore();
         delete globalThis.__blbDoubleClickRetirementAudit;
-        return {messages,frameWasCancelled:expectCancelled};
+        return {messages,frameWasCancelled};
       }
     });
     return result.result;
