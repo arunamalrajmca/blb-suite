@@ -1405,11 +1405,11 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
     }
     if(node.type==='MemberExpression'){
       propertyTraversalMetrics.memberExpressions++;
-      if(node.object.type!=='Identifier')return;
+      if(node.object.type!=='Identifier')continue;
       propertyTraversalMetrics.identifierObjectMembers++;
     const variable=variableForNode.get(node.object);
     const objectOrigins=variable&&origins.get(variable);
-    if(!objectOrigins)return;
+    if(!objectOrigins)continue;
     let property=node.computed?(node.property.type==='Literal'&&(typeof node.property.value==='string'||typeof node.property.value==='number')?String(node.property.value):null):(node.property.name||null);
     if(property===null&&node.computed&&node.property.type==='Identifier'){
       const parameter=variableForNode.get(node.property);
@@ -1418,7 +1418,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
         for(const value of values)for(const origin of objectOrigins.values()){
           propertyReferences.push({from:path.relative(root,file),to:path.relative(root,origin.target),local:node.object.name,exportedLocal:origin.exportedLocal,property:value,line:node.loc.start.line,flow:'interprocedural-parameter-key'});
         }
-        return;
+        continue;
       }
     }
     for(const origin of objectOrigins.values()){
