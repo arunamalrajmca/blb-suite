@@ -1890,6 +1890,7 @@ function analyzeDynamicExecution(root,files,graph){
     propagateAliasEdges(workerConstructorAliases,workerAliasEdges);
     propagateAliasEdges(importScriptsAliases,importScriptsAliasEdges);
     preparationPassMs['worker-import-scripts-aliases']=performance.now()-aliasPropagationStarted;
+    const requireAliasEdges=[];
     profiledVisit('create-require-imports',(node,parent)=>{
       if(node.type==='ImportDeclaration'&&node.source?.value==='node:module'){
         for(const specifier of node.specifiers||[]){
@@ -1900,23 +1901,18 @@ function analyzeDynamicExecution(root,files,graph){
       }
       if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&parent?.kind==='const'){
         const variable=bindingForIdentifier(node.id);
-        if(node.init?.type==='Identifier'&&node.init.name==='require'&&isUnboundGlobal(node.init)&&variable)requireAliases.add(variable);
+        if(node.init?.type==='Identifier'){
+          const source=bindingForIdentifier(node.init);
+          if(source&&variable)requireAliasEdges.push([source,variable]);
+          if(node.init.name==='require'&&isUnboundGlobal(node.init)&&variable)requireAliases.add(variable);
+        }
         if(node.init?.type==='CallExpression'&&node.init.callee?.type==='Identifier'&&
           createRequireAliases.has(bindingForIdentifier(node.init.callee))&&variable)requireAliases.add(variable);
       }
     });
-    let aliasAdded=true;
-    while(aliasAdded){
-      aliasAdded=false;
-      profiledVisit('require-aliases',(node,parent)=>{
-        if(node.type!=='VariableDeclarator'||node.id.type!=='Identifier'||node.init?.type!=='Identifier'
-          ||parent?.kind!=='const')return;
-        const source=bindingForIdentifier(node.init),target=bindingForIdentifier(node.id);
-        if(source&&requireAliases.has(source)&&target&&!requireAliases.has(target)){
-          requireAliases.add(target);aliasAdded=true;
-        }
-      });
-    }
+    const requireAliasPropagationStarted=performance.now();
+    propagateAliasEdges(requireAliases,requireAliasEdges);
+    preparationPassMs['require-aliases']=performance.now()-requireAliasPropagationStarted;
     const isRequireAlias=node=>node?.type==='Identifier'&&((node.name==='require'&&isUnboundGlobal(node))||requireAliases.has(bindingForIdentifier(node)));
     const playwrightChromiumBindings=new Set();
     profiledVisit('playwright-chromium-bindings',node=>{
@@ -1956,7 +1952,12 @@ function analyzeDynamicExecution(root,files,graph){
     };
     const childProcessModuleBindings=new Set(),childProcessFunctionBindings=new Map();
     const isChildProcessSpecifier=node=>node?.type==='Literal'&&['child_process','node:child_process'].includes(node.value);
+    const childProcessAliasEdges=[];
     profiledVisit('child-process-imports',(node,parent)=>{
+      if(node.type==='VariableDeclarator'&&node.id?.type==='Identifier'&&node.init?.type==='Identifier'&&parent?.kind==='const'){
+        const source=bindingForIdentifier(node.init),target=bindingForIdentifier(node.id);
+        if(source&&target)childProcessAliasEdges.push([source,target]);
+      }
       if(node.type==='ImportDeclaration'&&isChildProcessSpecifier(node.source)){
         for(const specifier of node.specifiers||[]){
           const variable=bindingForIdentifier(specifier.local);if(!variable)continue;
@@ -1982,17 +1983,9 @@ function analyzeDynamicExecution(root,files,graph){
         }
       }
     });
-    let childProcessAliasAdded=true;
-    while(childProcessAliasAdded){
-      childProcessAliasAdded=false;
-      profiledVisit('child-process-aliases',(node,parent)=>{
-        if(node.type!=='VariableDeclarator'||node.id.type!=='Identifier'||node.init?.type!=='Identifier'||parent?.kind!=='const')return;
-        const source=bindingForIdentifier(node.init),target=bindingForIdentifier(node.id);
-        if(source&&childProcessModuleBindings.has(source)&&target&&!childProcessModuleBindings.has(target)){
-          childProcessModuleBindings.add(target);childProcessAliasAdded=true;
-        }
-      });
-    }
+    const childProcessAliasPropagationStarted=performance.now();
+    propagateAliasEdges(childProcessModuleBindings,childProcessAliasEdges);
+    preparationPassMs['child-process-aliases']=performance.now()-childProcessAliasPropagationStarted;
     const childProcessMethodForCall=call=>{
       const callee=call.callee;
       if(callee.type==='Identifier')return childProcessFunctionBindings.get(bindingForIdentifier(callee))||null;
