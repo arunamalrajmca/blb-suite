@@ -153,8 +153,8 @@ test('BibleRef range handler remains available but inert across OFF and ON chang
   await expect.poll(() => extensionWorker.evaluate(async () => {
     const tabs = await chrome.tabs.query({});
     const destination = tabs.find(tab =>
-      /blueletterbible\\.org/i.test(tab.url || tab.pendingUrl || '') &&
-      /\\/kjv\\/jhn\\/3\\/16-17\\//i.test(tab.url || tab.pendingUrl || '')
+      /blueletterbible\.org/i.test(tab.url || tab.pendingUrl || '') &&
+      /\/kjv\/jhn\/3\/16-17\//i.test(tab.url || tab.pendingUrl || '')
     );
     return destination?.url || destination?.pendingUrl || '';
   }), {timeout:10000}).toContain('/kjv/jhn/3/16-17/');
