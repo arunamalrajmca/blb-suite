@@ -2078,6 +2078,104 @@ test('a delayed settings callback from the replaced content bundle cannot reclai
 });
 
 
+test('a delayed host-permission snapshot from a retired bundle cannot disable the replacement Show on BLB control', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    redirectEnabled:false,
+    pageSelectionButtonSites:{'example.com':true},
+    doubleClickBlbSites:{},
+    siteHostAccessRevokedSites:{}
+  });
+  await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
+  await expect(page.locator('#blb-suite-page-selection-button')).toBeAttached({timeout:10000});
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  // Delay one startup permission read, but capture its value at invocation.
+  // The old bundle will therefore resume with the stale "revoked" snapshot
+  // even after the replacement bundle has observed the later "granted" state.
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
+        const originalGet = chrome.storage.local.get.bind(chrome.storage.local);
+        let releaseRead;
+        let signalStarted;
+        let signalFinished;
+        let delayed = false;
+        globalThis.__blbPermissionReadStarted = new Promise(resolve => { signalStarted = resolve; });
+        globalThis.__blbPermissionReadFinished = new Promise(resolve => { signalFinished = resolve; });
+        globalThis.__blbReleasePermissionRead = () => releaseRead?.();
+        chrome.storage.local.get = function(keys, callback) {
+          if (!delayed && keys && Object.keys(keys).length === 1 &&
+              Object.prototype.hasOwnProperty.call(keys, 'siteHostAccessRevokedSites')) {
+            delayed = true;
+            const snapshot = originalGet(keys);
+            signalStarted();
+            return new Promise((resolve, reject) => {
+              snapshot.then(value => {
+                releaseRead = () => {
+                  resolve(value);
+                  queueMicrotask(signalFinished);
+                };
+              }, reject);
+            });
+          }
+          return originalGet(keys, callback);
+        };
+        globalThis.__blbRestorePermissionGet = () => { chrome.storage.local.get = originalGet; };
+      }
+    });
+  }, tabId);
+
+  // Bundle A captures "revoked" in its pending read.
+  await extensionStorage.set({siteHostAccessRevokedSites:{'https://example.com/*':true}});
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:async () => { await globalThis.__blbPermissionReadStarted; return true; }
+    });
+    return result.result;
+  }, tabId);
+
+  // Bundle A is first told that access is restored, then is retired by B.
+  await extensionStorage.set({siteHostAccessRevokedSites:{}});
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
+  }, tabId);
+  await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(1);
+
+  // The retired bundle's stale "revoked" callback must not remove B's button.
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:async () => {
+        globalThis.__blbReleasePermissionRead();
+        await globalThis.__blbPermissionReadFinished;
+      }
+    });
+  }, tabId);
+  await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(1);
+
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
+        globalThis.__blbRestorePermissionGet();
+        delete globalThis.__blbRestorePermissionGet;
+        delete globalThis.__blbReleasePermissionRead;
+        delete globalThis.__blbPermissionReadStarted;
+        delete globalThis.__blbPermissionReadFinished;
+      }
+    });
+  }, tabId);
+});
+
 test('queued double-click callbacks stop after feature OFF and content bundle retirement', async ({
   page, extensionStorage, extensionWorker
 }) => {
