@@ -849,7 +849,7 @@ test('bounds mutually recursive factory expansion while preserving returned call
     'function first(flag) { if (flag) return second(false); return callback; }',
     'function second(flag) { if (flag) return first(false); return callback; }',
     'const wrapped = [first(true)];'
-  ].join('\\n'));
+  ].join('\n'));
   assert.ok(result.flowEdges.some(edge => edge.from === 'function@1' &&
     edge.to === 'wrapped@4' && edge.kind.includes('factory-return')));
 });
