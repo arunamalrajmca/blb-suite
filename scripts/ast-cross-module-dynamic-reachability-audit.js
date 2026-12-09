@@ -673,6 +673,7 @@ function collectExportsAndImports(ast,file,profile=null){
     if(method==='create'){recordObjectProperties(value);return;}
     if(['freeze','seal','preventExtensions','setPrototypeOf'].includes(method))recordObjectProperties(value.arguments[0]);
   };
+  const requireAliasEdges=[];
   visit(ast,(n,parent)=>{
     collectNativeMutation(n);
     if(isModuleExportsAssignment(n)){
@@ -689,26 +690,30 @@ function collectExportsAndImports(ast,file,profile=null){
       const variable=variableForIdentifier.get(n.id);
       if(variable&&hasStableBinding(variable))pathIdentifiers.add(variable);
     }
-    if(n.type==='VariableDeclarator'&&n.id.type==='Identifier'&&n.init?.type==='Identifier'
-      &&n.init.name==='require'&&isUnboundGlobal(n.init)&&parent?.type==='VariableDeclaration'&&parent.kind==='const'){
-      const variable=bindingForIdentifier(n.id);
-      if(variable&&parent?.kind==='const')requireAliases.add(variable);
+    if(n.type==='VariableDeclarator'&&n.id.type==='Identifier'&&parent?.kind==='const'){
+      const targetVariable=bindingForIdentifier(n.id);
+      if(n.init?.type==='Identifier'){
+        const sourceVariable=bindingForIdentifier(n.init);
+        if(sourceVariable&&targetVariable)requireAliasEdges.push([sourceVariable,targetVariable]);
+        if(n.init.name==='require'&&isUnboundGlobal(n.init)&&targetVariable)requireAliases.add(targetVariable);
+      }
     }
   });
-  // Close immutable require aliases transitively (const load = require; const run = load).
-  // Each alias must remain a const binding so reassignment cannot manufacture a loader edge.
-  let addedRequireAlias=true;
-  while(addedRequireAlias){
-    addedRequireAlias=false;
-    visit(ast,(n,parent)=>{
-      if(n.type!=='VariableDeclarator'||n.id.type!=='Identifier'||n.init?.type!=='Identifier'
-        ||parent?.kind!=='const')return;
-      const sourceVariable=bindingForIdentifier(n.init),targetVariable=bindingForIdentifier(n.id);
-      if(sourceVariable&&requireAliases.has(sourceVariable)&&targetVariable&&!requireAliases.has(targetVariable)){
-        requireAliases.add(targetVariable);
-        addedRequireAlias=true;
-      }
-    });
+  // Close immutable require aliases transitively using edges collected during
+  // the initial AST traversal, avoiding repeated full-tree scans.
+  const pendingRequireAliases=[...requireAliases];
+  const requireAliasTargets=new Map();
+  for(const [source,target] of requireAliasEdges){
+    let targets=requireAliasTargets.get(source);
+    if(!targets){targets=[];requireAliasTargets.set(source,targets);}
+    targets.push(target);
+  }
+  for(let index=0;index<pendingRequireAliases.length;index++){
+    for(const target of requireAliasTargets.get(pendingRequireAliases[index])||[]){
+      if(requireAliases.has(target))continue;
+      requireAliases.add(target);
+      pendingRequireAliases.push(target);
+    }
   }
   // Resolve path-module aliases through stable CommonJS loader aliases after
   // the first pass has collected loader bindings, independent of declaration order.
