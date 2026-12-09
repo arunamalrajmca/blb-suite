@@ -1442,7 +1442,8 @@ function analyzeDynamicExecution(root,files,graph){
         for(const scope of scopeManager.scopes||[]){
           profile.bindingDeepFallbackScopeVisits++;
           for(const variable of scope.variables||[]){
-          if((variable.identifiers||[]).includes(node)||(variable.references||[]).some(reference=>reference.identifier===node)){
+            profile.bindingDeepFallbackVariableVisits++;
+            if((variable.identifiers||[]).includes(node)||(variable.references||[]).some(reference=>reference.identifier===node)){
             bindingCache.set(node,variable);
             profile.bindingDeepFallbackMs+=performance.now()-deepFallbackStarted;
             return variable;
