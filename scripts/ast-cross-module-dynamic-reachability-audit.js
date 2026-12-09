@@ -62,7 +62,8 @@ function resolveLocal(from,spec,files,root=path.resolve(__dirname,'..'),mode='im
   }
   return resolveModuleFile(from,spec,files,root,mode);
 }
-function collectExportsAndImports(ast,file){
+function collectExportsAndImports(ast,file,profile=null){
+  const collectionStarted=performance.now();
   const exports=new Map(),imports=[],pathIdentifiers=new Set(),requireAliases=new Set(),commonJsExportNames=new Set();
   let exportsAliasDetached=false;
   const setCommonJsExport=(name,local)=>{
@@ -98,7 +99,10 @@ function collectExportsAndImports(ast,file){
     clearCommonJsExportOwners();
     exportsAliasDetached=true;
   };
+  const scopeAnalysisStarted=performance.now();
   const scopeManager=require('eslint-scope').analyze(ast,{ecmaVersion:2022,sourceType:ast.sourceType||'script',optimistic:false,ignoreEval:false,impliedStrict:false});
+  const scopeAnalysisMs=performance.now()-scopeAnalysisStarted;
+  if(profile)profile.scopeAnalysisMs+=scopeAnalysisMs;
   const unboundIdentifiers=new Set((scopeManager.globalScope?.through||[]).map(reference=>reference.identifier));
   const variableForIdentifier=new Map();
   for(const scope of scopeManager.scopes){
@@ -930,6 +934,7 @@ function collectExportsAndImports(ast,file){
       }
     }
   });
+  if(profile)profile.otherMs+=performance.now()-collectionStarted-scopeAnalysisMs;
   return {exports,imports};
 }
 function resolveExportOrigin(file,name,meta,files,active=new Set(),root=path.resolve(__dirname,'..')){
@@ -995,7 +1000,8 @@ function analyzeCrossModule(root,files){
   const asts=new Map(files.map(f=>[f,parse(fs.readFileSync(f,'utf8'),f)]));
   const astParseMs=performance.now()-astParseStarted;
   const exportCollectionStarted=performance.now();
-  const fileSet=new Set(files),meta=new Map([...asts].map(([f,ast])=>[f,collectExportsAndImports(ast,f)]));
+  const metadataCollectionProfile={scopeAnalysisMs:0,otherMs:0};
+  const fileSet=new Set(files),meta=new Map([...asts].map(([f,ast])=>[f,collectExportsAndImports(ast,f,metadataCollectionProfile)]));
   const exportCollectionMs=performance.now()-exportCollectionStarted;
   const parseAndCollectMs=astParseMs+exportCollectionMs;
   const links=[],unresolved=[],externalImports=[],propertyReferences=[],dynamicPropertyReferences=[];
@@ -1107,6 +1113,8 @@ function analyzeCrossModule(root,files){
   profile.interproceduralMs=performance.now()-interproceduralStarted;
   console.log('[cross_module] phase_ast_parsing_seconds='+(astParseMs/1000).toFixed(2));
   console.log('[cross_module] phase_export_import_metadata_collection_seconds='+(exportCollectionMs/1000).toFixed(2));
+  console.log('[cross_module] phase_eslint_scope_analysis_seconds='+(metadataCollectionProfile.scopeAnalysisMs/1000).toFixed(2));
+  console.log('[cross_module] phase_export_import_collection_logic_seconds='+(metadataCollectionProfile.otherMs/1000).toFixed(2));
   console.log('[cross_module] phase_parse_and_export_collection_seconds='+(parseAndCollectMs/1000).toFixed(2));
   console.log('[cross_module] phase_import_link_resolution_seconds='+(importLinkResolutionMs/1000).toFixed(2));
   console.log('[cross_module] phase_imported_property_scanning_seconds='+(importedPropertyScanMs/1000).toFixed(2));
