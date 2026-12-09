@@ -96,6 +96,12 @@ test('checkpoint execution rule is opt-in for the AST audit section only', () =>
   assert.match(astJob, /always_run: 'true'/);
   assert.match(astJob, /cache_prefix: blb-ast-audits-v1/);
   assert.match(astJob, /ast-audit-input-fingerprint\.mjs/);
+  assert.match(astJob, /Could not determine a valid input fingerprint/);
+  assert.match(astJob, /Checkpoint inspection failed for \$\{name\}/);
+  assert.match(astJob, /Checkpoint inspection returned an invalid decision/);
+  assert.match(astJob, /decision_complete/);
+  assert.match(astJob, /Reusing completed audit; all fingerprinted inputs are unchanged/);
+  assert.match(astJob, /Repository AST audit measurements/);
   assert.match(astJob, /All selected AST audits passed or were safely restored/);
   assert.doesNotMatch(packageJob, /uses: \.\/\.github\/actions\/ci-section-checkpoint/);
   assert.match(packageJob, /node regression-suite\/tests\/kjv-corpus-integrity\.mjs extension/);
