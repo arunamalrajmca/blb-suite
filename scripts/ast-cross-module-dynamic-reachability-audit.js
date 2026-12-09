@@ -1206,13 +1206,17 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
     else if(pattern.type==='ObjectPattern')for(const property of pattern.properties||[])
       invalidatePatternAliases(property.type==='RestElement'?property.argument:property.value);
   };
+  const aliasTraversalMetrics={astNodes:0,variableDeclarators:0,assignments:0};
   for(const [file,ast] of asts) visit(ast,node=>{
+    aliasTraversalMetrics.astNodes++;
     if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'){
+      aliasTraversalMetrics.variableDeclarators++;
       const target=variableForNode.get(node.id);
       if(node.init?.type==='Identifier')assignFunctionAlias(target,variableForNode.get(node.init));
       else if(node.init)invalidateFunctionAlias(target);
     }
     if(node.type==='AssignmentExpression'){
+      aliasTraversalMetrics.assignments++;
       if(node.left.type==='Identifier'){
         if(node.operator==='='&&node.right.type==='Identifier')
           assignFunctionAlias(variableForNode.get(node.left),variableForNode.get(node.right));
@@ -1224,6 +1228,8 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       invalidatePatternAliases(node.left);
   });
   finishPhase('functionAliasAnalysis');
+  for(const [name,value] of Object.entries(aliasTraversalMetrics))
+    console.log('[cross_module] interprocedural_functionAlias_'+name+'='+value);
   const functionForImportedVariable=new Map();
   for(const [variable,info] of importsForVariable){
     const fn=functionForVariable.get(info.targetVariable);
@@ -1385,11 +1391,16 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       if(key.dynamic)dynamicPropertyReferences.push(entry);else propertyReferences.push(entry);
     }
   };
+  const propertyTraversalMetrics={astNodes:0,memberExpressions:0,identifierObjectMembers:0};
   for(const [file,ast] of asts)visit(ast,node=>{
+    propertyTraversalMetrics.astNodes++;
     if(node.type==='VariableDeclarator'&&node.id.type==='ObjectPattern'&&node.init?.type==='Identifier'){
       addPatternReferences(file,variableForNode.get(node.init),node.id,node.loc.start.line);
     }
-    if(node.type==='MemberExpression'&&node.object.type==='Identifier'){
+    if(node.type==='MemberExpression'){
+      propertyTraversalMetrics.memberExpressions++;
+      if(node.object.type!=='Identifier')return;
+      propertyTraversalMetrics.identifierObjectMembers++;
     const variable=variableForNode.get(node.object);
     const objectOrigins=variable&&origins.get(variable);
     if(!objectOrigins)return;
@@ -1422,6 +1433,8 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
     }
   }
   finishPhase('propertyReferenceCollection');
+  for(const [name,value] of Object.entries(propertyTraversalMetrics))
+    console.log('[cross_module] interprocedural_propertyTraversal_'+name+'='+value);
   const dedupe=items=>[...new Map(items.map(item=>[JSON.stringify(item),item])).values()];
   const deduplicatedPropertyReferences=dedupe(propertyReferences);
   const deduplicatedDynamicPropertyReferences=dedupe(dynamicPropertyReferences);

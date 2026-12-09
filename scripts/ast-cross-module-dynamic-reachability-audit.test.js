@@ -2601,6 +2601,33 @@ test('reuses completed top-level returned-value scans across repeated callsites'
 });
 
 
+test('reports alias and property-reference traversal work counters',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'interprocedural-traversal-metrics-'));
+ const originalLog=console.log,metrics=[];
+ try{
+  fs.writeFileSync(path.join(root,'service.js'),'export const service = { start() {} };');
+  fs.writeFileSync(path.join(root,'consumer.js'),"import { service } from './service.js'; const alias = service; alias.start();");
+  const files=['service.js','consumer.js'].map(file=>path.join(root,file));
+  console.log=(...args)=>{
+   const line=args.join(' ');
+   if(line.includes('interprocedural_functionAlias_')||line.includes('interprocedural_propertyTraversal_'))metrics.push(line);
+  };
+  analyzeCrossModule(root,files);
+  for(const metric of [
+   'interprocedural_functionAlias_astNodes=',
+   'interprocedural_functionAlias_variableDeclarators=',
+   'interprocedural_functionAlias_assignments=',
+   'interprocedural_propertyTraversal_astNodes=',
+   'interprocedural_propertyTraversal_memberExpressions=',
+   'interprocedural_propertyTraversal_identifierObjectMembers='
+  ])assert.ok(metrics.some(line=>line.includes(metric)),`expected traversal metric ${metric}`);
+ }finally{
+  console.log=originalLog;
+  fs.rmSync(root,{recursive:true,force:true});
+ }
+});
+
+
 test('does not treat reassigned exported function bindings as their original imported helper',()=>{
  const fixtures=[
   ['declaration','export function invoke(target) { target.start(); } invoke = runtimeOverride;'],
