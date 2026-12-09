@@ -1208,12 +1208,14 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
   };
   const aliasTraversalMetrics={astNodes:0,variableDeclarators:0,assignments:0};
   const sharedTraversalMetrics={astNodes:0};
-  const propertyTraversalNodes=[];
-  for(const [file,ast] of asts) visit(ast,node=>{
+  const propertyTraversalNodes=[],callsiteTraversalNodes=[];
+  for(const [file,ast] of asts) visit(ast,(node,parentNode)=>{
     aliasTraversalMetrics.astNodes++;
     sharedTraversalMetrics.astNodes++;
     if((node.type==='VariableDeclarator'&&node.id.type==='ObjectPattern'&&node.init?.type==='Identifier')||node.type==='MemberExpression')
       propertyTraversalNodes.push({file,node});
+    if((node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&node.init?.type==='Identifier')||node.type==='CallExpression')
+      callsiteTraversalNodes.push({file,node,parentNode});
     if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'){
       aliasTraversalMetrics.variableDeclarators++;
       const target=variableForNode.get(node.id);
@@ -1270,7 +1272,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
     }
     return keys;
   };
-  const callsiteMetrics={astNodes:0,callExpressions:0,resolvedCalls:0,returnedValueRequests:0,returnedValueScans:0,returnedValueNodes:0,returnedValueCacheHits:0};
+  const callsiteMetrics={candidateNodes:0,callExpressions:0,resolvedCalls:0,returnedValueRequests:0,returnedValueScans:0,returnedValueNodes:0,returnedValueCacheHits:0};
   const returnedValuesCache=new Map();
   const returnedValues=(fn,active=new Set())=>{
     if(!fn||active.has(fn.node))return [];
@@ -1333,18 +1335,17 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
     if(functionForVariable.has(info.targetVariable)||reassignedVariables.has(info.targetVariable))continue;
     addOrigin(variable,{file:path.relative(root,info.target),target:info.target,exportedLocal:info.exportedLocal});
   }
-  for(const [file,ast] of asts){
-    visit(ast,(node,parentNode)=>{
-      callsiteMetrics.astNodes++;
-      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&node.init?.type==='Identifier'){
+  for(const {file,node,parentNode} of callsiteTraversalNodes){
+      callsiteMetrics.candidateNodes++;
+      if(node.type==='VariableDeclarator'){
         const target=variableForNode.get(node.id);
         if(target&&!reassignedVariables.has(target))addEdge(variableForNode.get(node.init),target);
+        continue;
       }
-      if(node.type!=='CallExpression')return;
       callsiteMetrics.callExpressions++;
-      if(node.callee.type!=='Identifier')return;
+      if(node.callee.type!=='Identifier')continue;
       const fn=resolveFunction(file,node.callee);
-      if(!fn)return;
+      if(!fn)continue;
       callsiteMetrics.resolvedCalls++;
       for(let i=0;i<Math.min(fn.params.length,node.arguments.length);i++){
         const arg=node.arguments[i], parameter=fn.params[i], parameterNode=fn.paramNodes[i];
@@ -1369,7 +1370,6 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
         if(returned.length===1)addEdge(returned[0].variable,assigned);
         else if(returned.length>1)for(const item of returned)addEdge(item.variable,assigned);
       }
-    });
   }
   finishPhase('callsiteFlow');
   for(const [name,value] of Object.entries(callsiteMetrics))
