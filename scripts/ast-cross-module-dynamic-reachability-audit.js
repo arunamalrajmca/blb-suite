@@ -994,7 +994,19 @@ function analyzeCrossModule(root,files){
   const asts=new Map(files.map(f=>[f,parse(fs.readFileSync(f,'utf8'),f)]));
   const fileSet=new Set(files),meta=new Map([...asts].map(([f,ast])=>[f,collectExportsAndImports(ast,f)]));
   const links=[],unresolved=[],externalImports=[],propertyReferences=[],dynamicPropertyReferences=[];
-  const originFor=(file,name)=>resolveExportOrigin(file,name,meta,files,new Set(),root);
+  const profile={originResolutionCalls:0,originResolutionMs:0,exportedNameExpansionCalls:0,exportedNameExpansionMs:0,interproceduralMs:0};
+  const originFor=(file,name)=>{
+    const started=performance.now();
+    profile.originResolutionCalls++;
+    try{return resolveExportOrigin(file,name,meta,files,new Set(),root);}
+    finally{profile.originResolutionMs+=performance.now()-started;}
+  };
+  const expandExportedNames=(...args)=>{
+    const started=performance.now();
+    profile.exportedNameExpansionCalls++;
+    try{return exportedNames(...args);}
+    finally{profile.exportedNameExpansionMs+=performance.now()-started;}
+  };
   for(const [file,data] of meta)for(const item of data.imports){
     const target=resolveLocal(file,item.source,fileSet,root,item.commonjs?'require':'import');
     if(!target){
@@ -1008,7 +1020,7 @@ function analyzeCrossModule(root,files){
       continue;
     }
     if(item.reexportAll){
-      for(const name of exportedNames(target,meta,files,new Set(),root)){
+      for(const name of expandExportedNames(target,meta,files,new Set(),root)){
         if(name==='default')continue;
         const origin=originFor(target,name);
         links.push({from:path.relative(root,file),to:path.relative(root,target),imported:name,exportedLocal:origin?.local??null,originFile:origin?path.relative(root,origin.file):null,unresolvedExport:!origin,reexport:true,namespace:!!origin?.namespace});
@@ -1081,7 +1093,12 @@ function analyzeCrossModule(root,files){
       if(property===null)dynamicPropertyReferences.push(entry);else propertyReferences.push(entry);
     });
   }
+  const interproceduralStarted=performance.now();
   const interprocedural=analyzeInterproceduralObjectFlow(root,files,asts,meta);
+  profile.interproceduralMs=performance.now()-interproceduralStarted;
+  console.log('[cross_module] export_origin_resolution_calls='+profile.originResolutionCalls+' elapsed_seconds='+(profile.originResolutionMs/1000).toFixed(2));
+  console.log('[cross_module] exported_name_expansion_calls='+profile.exportedNameExpansionCalls+' elapsed_seconds='+(profile.exportedNameExpansionMs/1000).toFixed(2));
+  console.log('[cross_module] interprocedural_object_flow_seconds='+(profile.interproceduralMs/1000).toFixed(2));
   for(const item of interprocedural.propertyReferences)if(!propertyReferences.some(x=>x.from===item.from&&x.to===item.to&&x.local===item.local&&x.property===item.property&&x.line===item.line))propertyReferences.push(item);
   for(const item of interprocedural.dynamicPropertyReferences)if(!dynamicPropertyReferences.some(x=>x.from===item.from&&x.to===item.to&&x.local===item.local&&x.line===item.line))dynamicPropertyReferences.push(item);
   return {modulesWithExports:[...meta.values()].filter(x=>x.exports.size||x.imports.some(i=>i.reexport||i.reexportAll||i.reexportNamespace)).length,links,unresolved,externalImports,propertyReferences,dynamicPropertyReferences,interprocedural};
