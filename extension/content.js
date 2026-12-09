@@ -4176,6 +4176,7 @@ function siteHostPermissionStorageKey() {
 
 let siteHostAccessRevocationGeneration = 0;
 function applySiteHostAccessRevocation(revoked) {
+  if (contentBundleDisposed) return;
   const next = revoked === true;
   if (next === siteHostAccessRevoked) return;
   siteHostAccessRevoked = next;
@@ -4191,7 +4192,7 @@ function applySiteHostAccessRevocation(revoked) {
 
 const initialSiteHostAccessRevocationGeneration = siteHostAccessRevocationGeneration;
 chrome.storage.local.get({siteHostAccessRevokedSites:{}}).then(data => {
-  if (initialSiteHostAccessRevocationGeneration !== siteHostAccessRevocationGeneration) return;
+  if (contentBundleDisposed || initialSiteHostAccessRevocationGeneration !== siteHostAccessRevocationGeneration) return;
   const revokedSites = data.siteHostAccessRevokedSites && typeof data.siteHostAccessRevokedSites === 'object'
     ? data.siteHostAccessRevokedSites : {};
   applySiteHostAccessRevocation(revokedSites[siteHostPermissionStorageKey()] === true);
@@ -4292,6 +4293,7 @@ const contentSettingsCleanup = () => {
   // Retire this closure before invalidating pending work or releasing listeners.
   // Queued storage/message callbacks must not start a fresh refresh after cleanup.
   contentBundleDisposed = true;
+  siteHostAccessRevocationGeneration += 1;
   doubleClickSettingsRefreshGeneration += 1;
   disableDoubleClickBlb();
   sourcePassageClickCleanup();
