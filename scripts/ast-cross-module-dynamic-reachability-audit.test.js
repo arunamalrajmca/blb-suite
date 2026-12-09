@@ -2610,7 +2610,7 @@ test('reports alias and property-reference traversal work counters',()=>{
   const files=['service.js','consumer.js'].map(file=>path.join(root,file));
   console.log=(...args)=>{
    const line=args.join(' ');
-   if(line.includes('interprocedural_functionAlias_')||line.includes('interprocedural_propertyTraversal_'))metrics.push(line);
+   if(line.includes('interprocedural_functionAlias_')||line.includes('interprocedural_propertyTraversal_')||line.includes('interprocedural_sharedTraversal_'))metrics.push(line);
   };
   analyzeCrossModule(root,files);
   for(const metric of [
