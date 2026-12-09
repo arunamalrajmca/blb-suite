@@ -3974,6 +3974,9 @@ const ASYNC_MESSAGE_TYPES = new Set(["blbSuiteBeginStudyTopicSelection","blbSuit
 // Each handoff page waits until its reserved timestamp before submitting its POST.
 const MULTIVERSE_POST_MIN_INTERVAL_MS = 1500;
 const MULTIVERSE_POST_LAST_SCHEDULED_KEY = 'blbSuiteLastMultiVersePostScheduledAt';
+const MULTIVERSE_POST_RESERVATIONS_KEY = 'blbSuiteMultiVersePostReservations';
+const MULTIVERSE_POST_RESERVATION_TTL_MS = 10 * 60 * 1000;
+const MULTIVERSE_POST_MAX_RESERVATIONS = 100;
 // Prefer session-scoped state, but retain a durable fallback for Chromium
 // builds that expose storage.local without storage.session.
 const MULTIVERSE_POST_SCHEDULE_STORAGE = chrome.storage.session || chrome.storage.local;
@@ -3988,19 +3991,58 @@ let pendingMultiVersePostSlot = Promise.resolve();
 // session storage; the local-storage fallback is safe because expired timestamps
 // do not delay later submissions.
 // All MultiVerse submissions use one shared FIFO schedule and one interval, regardless of source.
-function grantMultiVersePostSlot(minimumIntervalMs, tabId = null, queuedAt = Date.now()) {
+function grantMultiVersePostSlot(minimumIntervalMs, tabId = null, queuedAt = Date.now(), requestId = '') {
   const slot = pendingMultiVersePostSlot.then(async () => {
     const queueStartedAt = Date.now();
-    const stored = await MULTIVERSE_POST_SCHEDULE_STORAGE.get({[MULTIVERSE_POST_LAST_SCHEDULED_KEY]:0});
+    const stored = await MULTIVERSE_POST_SCHEDULE_STORAGE.get({
+      [MULTIVERSE_POST_LAST_SCHEDULED_KEY]:0,
+      [MULTIVERSE_POST_RESERVATIONS_KEY]:{}
+    });
     const persistedLastScheduledAt = Number(stored[MULTIVERSE_POST_LAST_SCHEDULED_KEY]) || 0;
+    const reservations = stored[MULTIVERSE_POST_RESERVATIONS_KEY] &&
+      typeof stored[MULTIVERSE_POST_RESERVATIONS_KEY] === 'object' &&
+      !Array.isArray(stored[MULTIVERSE_POST_RESERVATIONS_KEY])
+      ? stored[MULTIVERSE_POST_RESERVATIONS_KEY]
+      : {};
+    const existingReservation = requestId ? reservations[requestId] : null;
+    const existingSubmitAt = Number(existingReservation?.submitAt);
+    const existingCreatedAt = Number(existingReservation?.createdAt);
+    if (Number.isFinite(existingSubmitAt) && existingSubmitAt > 0 &&
+        Number.isFinite(existingCreatedAt) &&
+        queueStartedAt - existingCreatedAt <= MULTIVERSE_POST_RESERVATION_TTL_MS) {
+      console.info(
+        '[BLB MV timing] stage=queue-slot-reused' +
+        ' tabId=' + tabId +
+        ' requestId=' + requestId +
+        ' scheduledAt=' + existingSubmitAt
+      );
+      return {ok:true, submitAt:existingSubmitAt};
+    }
+
     const previousScheduledAt = Math.max(lastMultiVersePostScheduledAt, persistedLastScheduledAt);
     const scheduledAt = Math.max(queueStartedAt, previousScheduledAt + minimumIntervalMs);
     const intervalWaitMs = scheduledAt - queueStartedAt;
     lastMultiVersePostScheduledAt = scheduledAt;
-    await MULTIVERSE_POST_SCHEDULE_STORAGE.set({[MULTIVERSE_POST_LAST_SCHEDULED_KEY]:scheduledAt});
+
+    // Keep a bounded, session-persisted idempotency ledger so a retry after a
+    // lost response or MV3 worker restart reuses its original FIFO reservation.
+    const retainedReservations = Object.entries(reservations)
+      .filter(([, reservation]) => {
+        const createdAt = Number(reservation?.createdAt);
+        return Number.isFinite(createdAt) &&
+          queueStartedAt - createdAt <= MULTIVERSE_POST_RESERVATION_TTL_MS;
+      })
+      .slice(-MULTIVERSE_POST_MAX_RESERVATIONS + 1);
+    const nextReservations = Object.fromEntries(retainedReservations);
+    if (requestId) nextReservations[requestId] = {submitAt:scheduledAt, createdAt:queueStartedAt};
+    await MULTIVERSE_POST_SCHEDULE_STORAGE.set({
+      [MULTIVERSE_POST_LAST_SCHEDULED_KEY]:scheduledAt,
+      [MULTIVERSE_POST_RESERVATIONS_KEY]:nextReservations
+    });
     console.info(
       '[BLB MV timing] stage=queue-slot-reserved' +
       ' tabId=' + tabId +
+      ' requestId=' + requestId +
       ' queuedAt=' + queuedAt +
       ' queueStartedAt=' + queueStartedAt +
       ' scheduledAt=' + scheduledAt +
@@ -4020,11 +4062,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   const queuedAt = Date.now();
   const tabId = sender?.tab?.id ?? null;
-  console.info('[BLB MV timing]', {stage:'queue-request-received', tabId, queuedAt});
+  const requestId = typeof message.requestId === 'string' ? message.requestId.trim() : '';
+  if (!requestId || requestId.length > 128) {
+    sendResponse({ok:false, error:'Invalid Multi-Verse queue request ID'});
+    return false;
+  }
+  console.info('[BLB MV timing]', {stage:'queue-request-received', tabId, requestId, queuedAt});
   const respondSafely = response => {
     try { sendResponse(response); } catch (_) {}
   };
-  grantMultiVersePostSlot(MULTIVERSE_POST_MIN_INTERVAL_MS, tabId, queuedAt).then(
+  grantMultiVersePostSlot(MULTIVERSE_POST_MIN_INTERVAL_MS, tabId, queuedAt, requestId).then(
     respondSafely,
     error => respondSafely({ok:false, error:String(error)})
   );
