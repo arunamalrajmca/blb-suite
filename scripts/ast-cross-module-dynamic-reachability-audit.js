@@ -1207,8 +1207,13 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       invalidatePatternAliases(property.type==='RestElement'?property.argument:property.value);
   };
   const aliasTraversalMetrics={astNodes:0,variableDeclarators:0,assignments:0};
+  const sharedTraversalMetrics={astNodes:0};
+  const propertyTraversalNodes=[];
   for(const [file,ast] of asts) visit(ast,node=>{
     aliasTraversalMetrics.astNodes++;
+    sharedTraversalMetrics.astNodes++;
+    if((node.type==='VariableDeclarator'&&node.id.type==='ObjectPattern'&&node.init?.type==='Identifier')||node.type==='MemberExpression')
+      propertyTraversalNodes.push({file,node});
     if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'){
       aliasTraversalMetrics.variableDeclarators++;
       const target=variableForNode.get(node.id);
@@ -1230,6 +1235,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
   finishPhase('functionAliasAnalysis');
   for(const [name,value] of Object.entries(aliasTraversalMetrics))
     console.log('[cross_module] interprocedural_functionAlias_'+name+'='+value);
+  console.log('[cross_module] interprocedural_sharedTraversal_astNodes='+sharedTraversalMetrics.astNodes);
   const functionForImportedVariable=new Map();
   for(const [variable,info] of importsForVariable){
     const fn=functionForVariable.get(info.targetVariable);
@@ -1391,9 +1397,9 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       if(key.dynamic)dynamicPropertyReferences.push(entry);else propertyReferences.push(entry);
     }
   };
-  const propertyTraversalMetrics={astNodes:0,memberExpressions:0,identifierObjectMembers:0};
-  for(const [file,ast] of asts)visit(ast,node=>{
-    propertyTraversalMetrics.astNodes++;
+  const propertyTraversalMetrics={candidateNodes:0,memberExpressions:0,identifierObjectMembers:0};
+  for(const {file,node} of propertyTraversalNodes){
+    propertyTraversalMetrics.candidateNodes++;
     if(node.type==='VariableDeclarator'&&node.id.type==='ObjectPattern'&&node.init?.type==='Identifier'){
       addPatternReferences(file,variableForNode.get(node.init),node.id,node.loc.start.line);
     }
@@ -1420,7 +1426,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       if(property===null)dynamicPropertyReferences.push(entry);else propertyReferences.push(entry);
     }
     }
-  });
+  }
   // Apply object-pattern parameter reads to every statically observed callsite.
   for(const [pattern,argumentsSet] of patternParameterArguments){
     for(const argumentVariable of argumentsSet){
