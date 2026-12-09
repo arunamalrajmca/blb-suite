@@ -143,6 +143,34 @@ test('carries composite-action and working-directory shell roots through dynamic
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
+test('resolves dynamic bindings when ESM imports follow their uses',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'late-static-import-dynamic-bindings-'));
+ try{
+  fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
+  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({type:'module',scripts:{run:'node scripts/main.mjs'}}));
+  fs.writeFileSync(path.join(root,'scripts/main.mjs'),[
+   'const loader = createRequire(import.meta.url);',
+   "const childProcess = loader('node:child_process');",
+   'const childProcessAlias = childProcess;',
+   "const { spawn } = loader('node:child_process');",
+   "const { chromium } = loader('@playwright/test');",
+   'const chromiumPath = chromium.executablePath();',
+   "childProcessAlias.fork('./fork-child.mjs');",
+   "spawn('node', ['./spawn-child.mjs']);",
+   "spawn(chromiumPath, ['--headless']);",
+   "import { createRequire } from 'node:module';"
+  ].join('\n'));
+  fs.writeFileSync(path.join(root,'scripts/fork-child.mjs'),'export const forked = true;');
+  fs.writeFileSync(path.join(root,'spawn-child.mjs'),'export const spawned = true;');
+  const files=['scripts/main.mjs','scripts/fork-child.mjs','spawn-child.mjs'].map(name=>path.join(root,name));
+  const result=analyzeDynamicExecution(root,files,buildModuleGraph(root));
+  assert.ok(result.resolvedLaunchEdges.some(edge=>edge.from==='scripts/main.mjs'&&edge.to==='scripts/fork-child.mjs'));
+  assert.ok(result.resolvedLaunchEdges.some(edge=>edge.from==='scripts/main.mjs'&&edge.to==='spawn-child.mjs'));
+  assert.equal(result.launches.filter(site=>site.certainty==='external-command').length,1);
+  assert.equal(result.unresolvedReachable.length,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('tracks importScripts arguments and immutable worker constructor aliases',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'worker-loader-aliases-'));
  try{

@@ -1539,18 +1539,25 @@ function analyzeDynamicExecution(root,files,graph){
       try{return visit(ast,callback);}
       finally{preparationPassMs[name]=(preparationPassMs[name]||0)+performance.now()-started;}
     };
-    profiledVisit('path-module-imports',(node,parent)=>{
-      if(node.type==='ImportDeclaration'&&['path','node:path'].includes(node.source?.value)){
-        for(const specifier of node.specifiers||[]){
-          if(specifier.type==='ImportDefaultSpecifier'||specifier.type==='ImportNamespaceSpecifier'){
-            const variable=bindingForIdentifier(specifier.local);if(variable)pathModuleVariables.add(variable);
-          }
+    const createRequireAliases=new Set();
+    const childProcessModuleBindings=new Set(),childProcessFunctionBindings=new Map();
+    const isChildProcessSpecifier=node=>node?.type==='Literal'&&['child_process','node:child_process'].includes(node.value);
+    profiledVisit('static-import-bindings',node=>{
+      if(node.type!=='ImportDeclaration')return;
+      if(['path','node:path'].includes(node.source?.value))for(const specifier of node.specifiers||[]){
+        if(specifier.type==='ImportDefaultSpecifier'||specifier.type==='ImportNamespaceSpecifier'){
+          const variable=bindingForIdentifier(specifier.local);if(variable)pathModuleVariables.add(variable);
         }
       }
-      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&node.init?.type==='CallExpression'
-        &&parent?.kind==='const'&&node.init.callee.type==='Identifier'&&node.init.callee.name==='require'
-        &&isUnboundGlobal(node.init.callee)&&['path','node:path'].includes(literalString(node.init.arguments[0],file))){
-        const variable=bindingForIdentifier(node.id);if(variable)pathModuleVariables.add(variable);
+      if(node.source?.value==='node:module')for(const specifier of node.specifiers||[]){
+        if(specifier.type==='ImportSpecifier'&&(specifier.imported?.name||specifier.imported?.value)==='createRequire'){
+          const variable=bindingForIdentifier(specifier.local);if(variable)createRequireAliases.add(variable);
+        }
+      }
+      if(isChildProcessSpecifier(node.source))for(const specifier of node.specifiers||[]){
+        const variable=bindingForIdentifier(specifier.local);if(!variable)continue;
+        if(specifier.type==='ImportNamespaceSpecifier'||specifier.type==='ImportDefaultSpecifier')childProcessModuleBindings.add(variable);
+        else if(['fork','spawn','spawnSync','execFile','execFileSync','exec','execSync'].includes(specifier.imported?.name))childProcessFunctionBindings.set(variable,specifier.imported.name);
       }
     });
     const staticArrayElements=(node,active=new Set(),depth=0)=>{
@@ -1840,8 +1847,9 @@ function analyzeDynamicExecution(root,files,graph){
       });
       return launches.length?{launches,edges}:null;
     };
-    const requireAliases=new Set(),createRequireAliases=new Set(),workerConstructorAliases=new Set(),importScriptsAliases=new Set();
-    const workerAliasEdges=[],importScriptsAliasEdges=[];
+    const requireAliases=new Set(),workerConstructorAliases=new Set(),importScriptsAliases=new Set();
+    const workerAliasEdges=[],importScriptsAliasEdges=[],requireAliasEdges=[],childProcessAliasEdges=[];
+    const playwrightCandidateDeclarators=[],childProcessCandidateDeclarators=[];
     const isGlobalWorkerConstructor=node=>{
       if(node?.type==='Identifier')return ['Worker','SharedWorker'].includes(node.name)&&isUnboundGlobal(node);
       if(node?.type!=='MemberExpression'||node.object.type!=='Identifier')return false;
@@ -1853,17 +1861,7 @@ function analyzeDynamicExecution(root,files,graph){
       const property=node.computed&&node.property.type==='Literal'?String(node.property.value):node.property.name;
       return property==='importScripts'&&['window','globalThis','self'].includes(node.object.name)&&isUnboundGlobal(node.object);
     };
-    profiledVisit('worker-and-import-scripts-bindings',(node,parent)=>{
-      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&parent?.kind==='const'){
-        const variable=bindingForIdentifier(node.id);
-        if(variable&&isGlobalWorkerConstructor(node.init))workerConstructorAliases.add(variable);
-        if(variable&&node.init?.type==='Identifier'&&node.init.name==='importScripts'&&isUnboundGlobal(node.init))importScriptsAliases.add(variable);
-        if(variable&&isGlobalImportScriptsMember(node.init))importScriptsAliases.add(variable);
-        if(variable&&node.init?.type==='Identifier'){
-          const source=bindingForIdentifier(node.init);
-          if(source){workerAliasEdges.push([source,variable]);importScriptsAliasEdges.push([source,variable]);}
-        }
-      }
+    profiledVisit('dynamic-binding-declarations',(node,parent)=>{
       if(node.type==='AssignmentExpression'&&node.left.type==='Identifier'){
         const variable=bindingForIdentifier(node.left);
         if(variable&&isGlobalWorkerConstructor(node.right))workerConstructorAliases.add(variable);
@@ -1874,74 +1872,69 @@ function analyzeDynamicExecution(root,files,graph){
           if(source){workerAliasEdges.push([source,variable]);importScriptsAliasEdges.push([source,variable]);}
         }
       }
+      if(node.type!=='VariableDeclarator')return;
+      if(node.id?.type==='ObjectPattern'&&node.init?.type==='CallExpression'){
+        playwrightCandidateDeclarators.push(node);childProcessCandidateDeclarators.push({node,parent});return;
+      }
+      if(node.id?.type!=='Identifier')return;
+      const variable=bindingForIdentifier(node.id);
+      if(parent?.kind==='const'){
+        if(node.init?.type==='Identifier'){
+          const source=bindingForIdentifier(node.init);
+          if(source&&variable){
+            workerAliasEdges.push([source,variable]);importScriptsAliasEdges.push([source,variable]);
+            requireAliasEdges.push([source,variable]);childProcessAliasEdges.push([source,variable]);
+          }
+          if(node.init.name==='require'&&isUnboundGlobal(node.init)&&variable)requireAliases.add(variable);
+        }
+        if(node.init?.type==='CallExpression'){
+          if(node.init.callee?.type==='Identifier'&&createRequireAliases.has(bindingForIdentifier(node.init.callee))&&variable)requireAliases.add(variable);
+          if(node.init.callee?.type==='Identifier'&&node.init.callee.name==='require'&&isUnboundGlobal(node.init.callee)
+            &&['path','node:path'].includes(literalString(node.init.arguments[0],file))&&variable)pathModuleVariables.add(variable);
+          childProcessCandidateDeclarators.push({node,parent});
+        }
+        if(variable&&isGlobalWorkerConstructor(node.init))workerConstructorAliases.add(variable);
+        if(variable&&node.init?.type==='Identifier'&&node.init.name==='importScripts'&&isUnboundGlobal(node.init))importScriptsAliases.add(variable);
+        if(variable&&isGlobalImportScriptsMember(node.init))importScriptsAliases.add(variable);
+      }
     });
     const propagateAliasEdges=(aliases,edges)=>{
       const targetsBySource=new Map();
       for(const [source,target] of edges){
-        let targets=targetsBySource.get(source);
-        if(!targets){targets=[];targetsBySource.set(source,targets);}
-        targets.push(target);
+        let targets=targetsBySource.get(source);if(!targets){targets=[];targetsBySource.set(source,targets);}targets.push(target);
       }
       const pending=[...aliases];
-      for(let index=0;index<pending.length;index++){
-        for(const target of targetsBySource.get(pending[index])||[]){
-          if(aliases.has(target))continue;
-          aliases.add(target);
-          pending.push(target);
-        }
+      for(let index=0;index<pending.length;index++)for(const target of targetsBySource.get(pending[index])||[]){
+        if(aliases.has(target))continue;aliases.add(target);pending.push(target);
       }
     };
     const aliasPropagationStarted=performance.now();
     propagateAliasEdges(workerConstructorAliases,workerAliasEdges);
     propagateAliasEdges(importScriptsAliases,importScriptsAliasEdges);
     preparationPassMs['worker-import-scripts-aliases']=performance.now()-aliasPropagationStarted;
-    const requireAliasEdges=[];
-    profiledVisit('create-require-imports',(node,parent)=>{
-      if(node.type==='ImportDeclaration'&&node.source?.value==='node:module'){
-        for(const specifier of node.specifiers||[]){
-          if(specifier.type==='ImportSpecifier'&&(specifier.imported?.name||specifier.imported?.value)==='createRequire'){
-            const variable=bindingForIdentifier(specifier.local);if(variable)createRequireAliases.add(variable);
-          }
-        }
-      }
-      if(node.type==='VariableDeclarator'&&node.id.type==='Identifier'&&parent?.kind==='const'){
-        const variable=bindingForIdentifier(node.id);
-        if(node.init?.type==='Identifier'){
-          const source=bindingForIdentifier(node.init);
-          if(source&&variable)requireAliasEdges.push([source,variable]);
-          if(node.init.name==='require'&&isUnboundGlobal(node.init)&&variable)requireAliases.add(variable);
-        }
-        if(node.init?.type==='CallExpression'&&node.init.callee?.type==='Identifier'&&
-          createRequireAliases.has(bindingForIdentifier(node.init.callee))&&variable)requireAliases.add(variable);
-      }
-    });
     const requireAliasPropagationStarted=performance.now();
     propagateAliasEdges(requireAliases,requireAliasEdges);
     preparationPassMs['require-aliases']=performance.now()-requireAliasPropagationStarted;
     const isRequireAlias=node=>node?.type==='Identifier'&&((node.name==='require'&&isUnboundGlobal(node))||requireAliases.has(bindingForIdentifier(node)));
-    const playwrightChromiumBindings=new Set();
-    profiledVisit('playwright-chromium-bindings',node=>{
-      if(node.type!=='VariableDeclarator'||node.id?.type!=='ObjectPattern'||
-        node.init?.type!=='CallExpression'||node.init.callee?.type!=='Identifier'||
-        !isRequireAlias(node.init.callee)||literalString(node.init.arguments[0],file)!=='@playwright/test')return;
+    const playwrightBindingResolutionStarted=performance.now(),playwrightChromiumBindings=new Set();
+    for(const node of playwrightCandidateDeclarators){
+      if(node.init?.callee?.type!=='Identifier'||!isRequireAlias(node.init.callee)||literalString(node.init.arguments[0],file)!=='@playwright/test')continue;
       for(const property of node.id.properties||[]){
         if(property.type!=='Property')continue;
-        const key=property.computed?literalString(property.key,file):
-          property.key?.type==='Identifier'?property.key.name:literalString(property.key,file);
-        if(key==='chromium'&&property.value?.type==='Identifier'){
-          const variable=bindingForIdentifier(property.value);if(variable)playwrightChromiumBindings.add(variable);
-        }
+        const key=property.computed?literalString(property.key,file):property.key?.type==='Identifier'?property.key.name:literalString(property.key,file);
+        if(key==='chromium'&&property.value?.type==='Identifier'){const variable=bindingForIdentifier(property.value);if(variable)playwrightChromiumBindings.add(variable);}
       }
-    });
+    }
+    preparationPassMs['playwright-chromium-bindings-resolution']=performance.now()-playwrightBindingResolutionStarted;
     const isPlaywrightChromiumExecutable=node=>{
       if(!node)return false;
       if(node.type==='Identifier'){
         const variable=bindingForIdentifier(node),definition=(variable?.defs||[]).find(item=>item.type==='Variable');
         return !!definition&&definition.parent?.kind==='const'&&isPlaywrightChromiumExecutable(definition.node?.init);
       }
-      return node.type==='CallExpression'&&node.callee?.type==='MemberExpression'&&
-        !node.callee.computed&&node.callee.property?.name==='executablePath'&&
-        node.callee.object?.type==='Identifier'&&playwrightChromiumBindings.has(bindingForIdentifier(node.callee.object));
+      return node.type==='CallExpression'&&node.callee?.type==='MemberExpression'&&!node.callee.computed
+        &&node.callee.property?.name==='executablePath'&&node.callee.object?.type==='Identifier'
+        &&playwrightChromiumBindings.has(bindingForIdentifier(node.callee.object));
     };
     const isResolvedPackageCli=node=>{
       if(!node)return false;
@@ -1949,48 +1942,30 @@ function analyzeDynamicExecution(root,files,graph){
         const variable=bindingForIdentifier(node),definition=(variable?.defs||[]).find(item=>item.type==='Variable');
         return !!definition&&definition.parent?.kind==='const'&&isResolvedPackageCli(definition.node?.init);
       }
-      if(node.type!=='CallExpression'||node.callee?.type!=='MemberExpression'||
-        node.callee.computed||node.callee.property?.name!=='resolve'||
-        !isRequireAlias(node.callee.object))return false;
+      if(node.type!=='CallExpression'||node.callee?.type!=='MemberExpression'||node.callee.computed
+        ||node.callee.property?.name!=='resolve'||!isRequireAlias(node.callee.object))return false;
       const request=literalString(node.arguments[0],file,pathModuleVariables,unboundIdentifiers,variableForIdentifier);
       return typeof request==='string'&&!!request&&!request.startsWith('.')&&!path.isAbsolute(request);
     };
-    const childProcessModuleBindings=new Set(),childProcessFunctionBindings=new Map();
-    const isChildProcessSpecifier=node=>node?.type==='Literal'&&['child_process','node:child_process'].includes(node.value);
-    const childProcessAliasEdges=[];
-    profiledVisit('child-process-imports',(node,parent)=>{
-      if(node.type==='VariableDeclarator'&&node.id?.type==='Identifier'&&node.init?.type==='Identifier'&&parent?.kind==='const'){
-        const source=bindingForIdentifier(node.init),target=bindingForIdentifier(node.id);
-        if(source&&target)childProcessAliasEdges.push([source,target]);
-      }
-      if(node.type==='ImportDeclaration'&&isChildProcessSpecifier(node.source)){
-        for(const specifier of node.specifiers||[]){
-          const variable=bindingForIdentifier(specifier.local);if(!variable)continue;
-          if(specifier.type==='ImportNamespaceSpecifier'||specifier.type==='ImportDefaultSpecifier')childProcessModuleBindings.add(variable);
-          else if(['fork','spawn','spawnSync','execFile','execFileSync','exec','execSync'].includes(specifier.imported?.name))childProcessFunctionBindings.set(variable,specifier.imported.name);
-        }
-      }
-      if(node.type!=='VariableDeclarator'||!node.init||node.init.type!=='CallExpression')return;
+    const childProcessBindingResolutionStarted=performance.now();
+    for(const {node,parent} of childProcessCandidateDeclarators){
+      if(node.init?.type!=='CallExpression')continue;
       const callee=node.init.callee;
       const isRequire=(callee.type==='Identifier'&&(isUnboundGlobal(callee)||isRequireAlias(callee)))
-        ||(callee.type==='MemberExpression'&&callee.object.type==='Identifier'&&callee.object.name==='module'&&isUnboundGlobal(callee.object)&&callee.property.name==='require');
-      if(!isRequire||!isChildProcessSpecifier(node.init.arguments[0]))return;
-      if(parent?.kind!=='const')return;
-      if(node.id.type==='Identifier'){
-        const variable=bindingForIdentifier(node.id);if(variable)childProcessModuleBindings.add(variable);
-      }else if(node.id.type==='ObjectPattern'){
-        for(const property of node.id.properties||[]){
-          if(property.type!=='Property'||property.value.type!=='Identifier')continue;
-          const name=property.key.name||property.key.value;
-          if(['fork','spawn','spawnSync','execFile','execFileSync','exec','execSync'].includes(name)){
-            const variable=bindingForIdentifier(property.value);if(variable)childProcessFunctionBindings.set(variable,String(name));
-          }
+        ||(callee.type==='MemberExpression'&&callee.object.type==='Identifier'&&callee.object.name==='module'
+          &&isUnboundGlobal(callee.object)&&callee.property.name==='require');
+      if(!isRequire||!isChildProcessSpecifier(node.init.arguments[0])||parent?.kind!=='const')continue;
+      if(node.id.type==='Identifier'){const variable=bindingForIdentifier(node.id);if(variable)childProcessModuleBindings.add(variable);}
+      else if(node.id.type==='ObjectPattern')for(const property of node.id.properties||[]){
+        if(property.type!=='Property'||property.value.type!=='Identifier')continue;
+        const name=property.key.name||property.key.value;
+        if(['fork','spawn','spawnSync','execFile','execFileSync','exec','execSync'].includes(name)){
+          const variable=bindingForIdentifier(property.value);if(variable)childProcessFunctionBindings.set(variable,String(name));
         }
       }
-    });
-    const childProcessAliasPropagationStarted=performance.now();
+    }
     propagateAliasEdges(childProcessModuleBindings,childProcessAliasEdges);
-    preparationPassMs['child-process-aliases']=performance.now()-childProcessAliasPropagationStarted;
+    preparationPassMs['child-process-bindings-resolution']=performance.now()-childProcessBindingResolutionStarted;
     const childProcessMethodForCall=call=>{
       const callee=call.callee;
       if(callee.type==='Identifier')return childProcessFunctionBindings.get(bindingForIdentifier(callee))||null;
@@ -1998,8 +1973,7 @@ function analyzeDynamicExecution(root,files,graph){
       const method=callee.computed&&callee.property.type==='Literal'?String(callee.property.value):callee.property.name;
       if(callee.object.type==='Identifier'&&childProcessModuleBindings.has(bindingForIdentifier(callee.object)))return method;
       if(callee.object.type==='CallExpression'){
-        const factory=callee.object.callee;
-        const isRequire=factory.type==='Identifier'&&(isUnboundGlobal(factory)||isRequireAlias(factory));
+        const factory=callee.object.callee,isRequire=factory.type==='Identifier'&&(isUnboundGlobal(factory)||isRequireAlias(factory));
         if(isRequire&&isChildProcessSpecifier(callee.object.arguments[0]))return method;
       }
       return null;
