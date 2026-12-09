@@ -159,7 +159,7 @@ test('resolves dynamic bindings when ESM imports follow their uses',()=>{
    "spawn('node', ['./spawn-child.mjs']);",
    "spawn(chromiumPath, ['--headless']);",
    "import { createRequire } from 'node:module';"
-  ].join('\\n'));
+  ].join('\n'));
   fs.writeFileSync(path.join(root,'scripts/fork-child.mjs'),'export const forked = true;');
   fs.writeFileSync(path.join(root,'spawn-child.mjs'),'export const spawned = true;');
   const files=['scripts/main.mjs','scripts/fork-child.mjs','spawn-child.mjs'].map(name=>path.join(root,name));
