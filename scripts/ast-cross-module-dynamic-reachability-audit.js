@@ -1396,7 +1396,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
 
 function analyzeDynamicExecution(root,files,graph){
   const set=new Set(files),launches=[],extra=[];
-  const profile={parseMs:0,scopeAnalysisMs:0,preparationMs:0,siteScanMs:0,bindingLookupMs:0,bindingLookupCalls:0,bindingLookupCacheHits:0,bindingLookupCacheMisses:0,bindingScopeLookupMs:0,bindingScopeLookupCalls:0,bindingScopeVisits:0,bindingScopeContainingScopes:0,bindingScopeNameMatches:0,bindingScopeMaxVisits:0,bindingMapFallbackHits:0};
+  const profile={parseMs:0,scopeAnalysisMs:0,preparationMs:0,siteScanMs:0,bindingLookupMs:0,bindingLookupCalls:0,bindingLookupCacheHits:0,bindingLookupCacheMisses:0,bindingScopeIndexBuildMs:0,bindingScopeIndexEntries:0,bindingScopeIndexNames:0,bindingScopeLookupMs:0,bindingScopeLookupCalls:0,bindingScopeVisits:0,bindingScopeContainingScopes:0,bindingScopeNameMatches:0,bindingScopeMaxVisits:0,bindingMapFallbackHits:0};
   for(const file of files){
     let phaseStarted=performance.now();
     const ast=parse(fs.readFileSync(file,'utf8'),file);
@@ -1414,6 +1414,23 @@ function analyzeDynamicExecution(root,files,graph){
         for(const reference of variable.references||[])variableForIdentifier.set(reference.identifier,variable);
       }
     }
+    // Preserve scopeManager.scopes order within each name bucket so equal-span
+    // matches retain the original first-scope tie-break.
+    const scopeIndexStarted=performance.now();
+    const scopesByVariableName=new Map();
+    for(const scope of scopeManager.scopes||[]){
+      for(const [name,variable] of scope.set||[]){
+        let candidates=scopesByVariableName.get(name);
+        if(!candidates){candidates=[];scopesByVariableName.set(name,candidates);}
+        const block=scope.block;
+        candidates.push({scope,variable,block,span:
+          block&&typeof block.start==='number'&&typeof block.end==='number'?block.end-block.start:Infinity});
+        profile.bindingScopeIndexEntries++;
+
+      }
+    }
+    profile.bindingScopeIndexNames+=scopesByVariableName.size;
+    profile.bindingScopeIndexBuildMs+=performance.now()-scopeIndexStarted;
     const bindingCache=new WeakMap();
     const bindingForIdentifier=node=>{
       const lookupStarted=performance.now();
@@ -1429,16 +1446,16 @@ function analyzeDynamicExecution(root,files,graph){
         const scopeLookupStarted=performance.now();
         profile.bindingScopeLookupCalls++;
         let lookupVisits=0;
-        for(const scope of scopeManager.scopes||[]){
+        for(const candidate of scopesByVariableName.get(node.name)||[]){
           profile.bindingScopeVisits++;
           lookupVisits++;
-          const block=scope.block;
+          const block=candidate.block;
           if(!block||typeof block.start!=='number'||typeof block.end!=='number'||node.start<block.start||node.end>block.end)continue;
           profile.bindingScopeContainingScopes++;
-          const variable=scope.set?.get(node.name);
+          const variable=candidate.variable;
           if(variable){
             profile.bindingScopeNameMatches++;
-            if(block.end-block.start<bestSpan){best=variable;bestSpan=block.end-block.start;}
+            if(candidate.span<bestSpan){best=variable;bestSpan=candidate.span;}
           }
         }
         if(lookupVisits>profile.bindingScopeMaxVisits)profile.bindingScopeMaxVisits=lookupVisits;
@@ -2071,12 +2088,15 @@ function analyzeDynamicExecution(root,files,graph){
   console.log('[cross_module] dynamic_binding_lookup_calls='+profile.bindingLookupCalls);
   console.log('[cross_module] dynamic_binding_lookup_cache_hits='+profile.bindingLookupCacheHits);
   console.log('[cross_module] dynamic_binding_lookup_cache_misses='+profile.bindingLookupCacheMisses);
+  console.log('[cross_module] dynamic_binding_scope_index_build_seconds='+(profile.bindingScopeIndexBuildMs/1000).toFixed(2));
+  console.log('[cross_module] dynamic_binding_scope_index_entries='+profile.bindingScopeIndexEntries);
+  console.log('[cross_module] dynamic_binding_scope_index_names='+profile.bindingScopeIndexNames);
   console.log('[cross_module] dynamic_binding_scope_lookup_seconds='+(profile.bindingScopeLookupMs/1000).toFixed(2));
   console.log('[cross_module] dynamic_binding_scope_lookup_calls='+profile.bindingScopeLookupCalls);
-  console.log('[cross_module] dynamic_binding_scope_visits='+profile.bindingScopeVisits);
+  console.log('[cross_module] dynamic_binding_scope_candidate_visits='+profile.bindingScopeVisits);
   console.log('[cross_module] dynamic_binding_scope_containing_scopes='+profile.bindingScopeContainingScopes);
   console.log('[cross_module] dynamic_binding_scope_name_matches='+profile.bindingScopeNameMatches);
-  console.log('[cross_module] dynamic_binding_scope_max_visits='+profile.bindingScopeMaxVisits);
+  console.log('[cross_module] dynamic_binding_scope_max_candidates='+profile.bindingScopeMaxVisits);
   console.log('[cross_module] dynamic_binding_map_fallback_hits='+profile.bindingMapFallbackHits);
   return {launches,resolvedLaunchEdges:extra.map(e=>({from:path.relative(root,e.from),to:path.relative(root,e.to)})),reachable:[...reachable].map(f=>path.relative(root,f)).sort(),unresolvedReachable,candidates};
 }
