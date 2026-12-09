@@ -103,7 +103,7 @@ function collectExportsAndImports(ast,file,profile=null){
   const scopeManager=require('eslint-scope').analyze(ast,{ecmaVersion:2022,sourceType:ast.sourceType||'script',optimistic:false,ignoreEval:false,impliedStrict:false});
   const scopeAnalysisMs=performance.now()-scopeAnalysisStarted;
   if(profile)profile.scopeAnalysisMs+=scopeAnalysisMs;
-  const unboundIdentifiers=new Set((scopeManager.globalScope?.through||[]).map(reference=>reference.identifier));
+  const unboundIdentifiers=new Set(scopeManager.scopes.flatMap(scope=>(scope.through||[]).map(reference=>reference.identifier)));
   const variableForIdentifier=new Map();
   for(const scope of scopeManager.scopes){
     for(const variable of scope.variables||[]){
@@ -112,7 +112,7 @@ function collectExportsAndImports(ast,file,profile=null){
     }
     for(const reference of scope.references||[])if(reference.resolved)variableForIdentifier.set(reference.identifier,reference.resolved);
   }
-  const isUnboundGlobal=node=>!!node&&node.type==='Identifier'&&(unboundIdentifiers.has(node)||(scopeManager.scopes||[]).some(scope=>(scope.through||[]).some(reference=>reference.identifier===node)));
+  const isUnboundGlobal=node=>!!node&&node.type==='Identifier'&&unboundIdentifiers.has(node);
   const bindingForIdentifier=identifier=>{
     if(!identifier||identifier.type!=='Identifier')return null;
     const mapped=variableForIdentifier.get(identifier);
@@ -245,8 +245,7 @@ function collectExportsAndImports(ast,file,profile=null){
   const isModuleExportsReference=node=>node?.type==='MemberExpression'&&node.object.type==='Identifier'
     &&node.object.name==='module'&&isUnboundGlobal(node.object)&&memberName(node)==='exports';
   const moduleExportsReplacements=[];
-  const resolveVariable=identifier=>(scopeManager.scopes||[]).flatMap(scope=>scope.references||[])
-    .find(item=>item.identifier===identifier)?.resolved||null;
+  const resolveVariable=identifier=>variableForIdentifier.get(identifier)||null;
   const resolveVariableDeclarator=identifier=>{
     const definition=resolveVariable(identifier)?.defs?.find(item=>item.type==='Variable');
     return definition?.node?.type==='VariableDeclarator'?definition.node:null;
