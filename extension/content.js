@@ -3388,6 +3388,25 @@ let doubleClickSettingsRefreshGeneration = 0;
 // Once this content-script instance is replaced, no outstanding callback or
 // event delivery from its closure may change document-level listener ownership.
 let contentBundleDisposed = false;
+const pendingDoubleClickAnimationFrames = new Set();
+function cancelPendingDoubleClickAnimationFrames() {
+  for (const frameId of pendingDoubleClickAnimationFrames) {
+    try { cancelAnimationFrame(frameId); } catch (_) {}
+  }
+  pendingDoubleClickAnimationFrames.clear();
+}
+function scheduleDoubleClickDispatch(dispatch) {
+  if (contentBundleDisposed || !suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return null;
+  const frameId = requestAnimationFrame(() => {
+    pendingDoubleClickAnimationFrames.delete(frameId);
+    // cancelAnimationFrame cannot retract a callback that has already been
+    // dequeued. Recheck both bundle ownership and live feature eligibility.
+    if (contentBundleDisposed || !suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return;
+    dispatch();
+  });
+  pendingDoubleClickAnimationFrames.add(frameId);
+  return frameId;
+}
 const recentDoubleClickDestinations = new WeakMap();
 let doubleClickRequestSequence = 0;
 const DOUBLE_CLICK_WINDOW_GUARD = '__blbSuiteDoubleClickBoundV2';
@@ -3552,6 +3571,7 @@ window.__blbSuiteResolveVerseCueContext = function(selectionText) {
 
 function handleDoubleClickBlb(event) {
   try {
+    if (contentBundleDisposed) return;
     if (isSensitiveSiteUrl(location.href) || isDoubleClickExcludedTarget(event.target)) return;
 
     // Bind the document listener before asynchronous startup settings finish.
@@ -3560,6 +3580,7 @@ function handleDoubleClickBlb(event) {
     // per-site settings have become authoritative.
     if (!suiteSettingsReady || !doubleClickSettingsReady) {
       void ensureDoubleClickSettingsReady().then(() => {
+        if (contentBundleDisposed) return;
         if (suiteEnabled && !siteHostAccessRevoked && doubleClickBlbEnabled) {
           handleDoubleClickBlb(event);
         }
@@ -3572,6 +3593,7 @@ function handleDoubleClickBlb(event) {
     const requestId=`dblclick-${Date.now()}-${++doubleClickRequestSequence}`;
     const dispatch=()=>{
       try {
+        if (contentBundleDisposed || !suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return false;
         // Re-read the native selection on every frame until Chromium commits
         // the current double-click. The physical event coordinates remain the
         // authoritative target while the Selection is settling.
@@ -3624,7 +3646,7 @@ function handleDoubleClickBlb(event) {
         if (/^\d+$/.test(physicalNumericToken)) selection = physicalNumericToken;
 
         if (!selection) {
-          if (Date.now()-started<1500) requestAnimationFrame(dispatch);
+          if (Date.now()-started<1500) scheduleDoubleClickDispatch(dispatch);
           return true;
         }
 
@@ -3929,7 +3951,7 @@ function handleDoubleClickBlb(event) {
         // Wait for the native selection/context to settle only for a number
         // that could be a standalone book number or part of a Bible reference.
         if (isNumericBookCandidate && !blockContext && !isNumberedListSerial && Date.now()-started<1500) {
-          requestAnimationFrame(dispatch);
+          scheduleDoubleClickDispatch(dispatch);
           return true;
         }
 
@@ -3974,7 +3996,7 @@ function handleDoubleClickBlb(event) {
             });
             return true;
           }
-          if (isNumericBookCandidate && Date.now()-started<1500) requestAnimationFrame(dispatch);
+          if (isNumericBookCandidate && Date.now()-started<1500) scheduleDoubleClickDispatch(dispatch);
           return true;
         }
 
@@ -4022,7 +4044,7 @@ function handleDoubleClickBlb(event) {
       }
     };
 
-    requestAnimationFrame(dispatch);
+    scheduleDoubleClickDispatch(dispatch);
   } catch (_) {}
 }
 
@@ -4042,6 +4064,8 @@ function enableDoubleClickBlb() {
 }
 
 function disableDoubleClickBlb() {
+  // Feature OFF and permission revocation retire pending work as well as the listener.
+  cancelPendingDoubleClickAnimationFrames();
   // A retired bundle may still have an already-queued callback. It may remove
   // only its own listener; never remove or clear the replacement bundle's
   // handler from the shared window guard.
