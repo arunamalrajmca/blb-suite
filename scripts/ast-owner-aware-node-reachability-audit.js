@@ -567,11 +567,17 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
     for (const reference of scope.references || []) referenceByNode.set(reference.identifier, reference);
   }
   const variableByDefinitionNode = new Map();
+  const scopesByVariableName = new Map();
   for (const scope of scopeManager.scopes) {
     for (const variable of scope.variables || []) {
       for (const definition of variable.defs || []) {
         if (definition.name) variableByDefinitionNode.set(definition.name, variable);
       }
+    }
+    for (const name of scope.set?.keys?.() || []) {
+      let scopes = scopesByVariableName.get(name);
+      if (!scopes) scopesByVariableName.set(name, scopes = []);
+      scopes.push(scope);
     }
   }
   addProfile('bindingIndexMs', phaseStarted);
@@ -593,16 +599,23 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
       return direct.resolved;
     }
     if (profile) profile.lexicalFallbackCalls = (profile.lexicalFallbackCalls || 0) + 1;
-    const candidates = scopeManager.scopes.filter(scope =>
-      scope.set?.has(identifier.name) && scope.block &&
-      scope.block.start <= identifier.start && identifier.end <= scope.block.end
-    ).sort((left, right) =>
-      (left.block.end - left.block.start) - (right.block.end - right.block.start));
-    if (profile) {
-      profile.lexicalFallbackScopeVisits = (profile.lexicalFallbackScopeVisits || 0) + scopeManager.scopes.length;
-      profile.lexicalFallbackCandidates = (profile.lexicalFallbackCandidates || 0) + candidates.length;
+    const scopes = scopesByVariableName.get(identifier.name) || [];
+    let resolved = null;
+    let resolvedBlockSize = Infinity;
+    let candidateCount = 0;
+    for (const scope of scopes) {
+      if (profile) profile.lexicalFallbackScopeVisits = (profile.lexicalFallbackScopeVisits || 0) + 1;
+      const block = scope.block;
+      if (!block || block.start > identifier.start || identifier.end > block.end) continue;
+      candidateCount += 1;
+      const blockSize = block.end - block.start;
+      if (blockSize < resolvedBlockSize) {
+        resolved = scope.set.get(identifier.name) || null;
+        resolvedBlockSize = blockSize;
+      }
     }
-    return candidates[0]?.set.get(identifier.name) || null;
+    if (profile) profile.lexicalFallbackCandidates = (profile.lexicalFallbackCandidates || 0) + candidateCount;
+    return resolved;
   }
   function isNodeModuleIdentifier(identifier) {
     if (!identifier || identifier.type !== 'Identifier') return false;
