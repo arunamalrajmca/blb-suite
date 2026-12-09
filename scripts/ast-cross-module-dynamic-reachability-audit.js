@@ -1246,7 +1246,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
   const origins=new Map(),edges=new Map();
   // Destructuring a parameter or local alias is a property read on the
   // originating object. Keep the binding identity instead of pooling names.
-  const patternParameterArguments=new Map();
+  const patternParameterArguments=new Map(),patternParameterFiles=new Map();
   const patternKeys=pattern=> {
     const keys=[];
     for(const property of pattern?.properties||[]){
@@ -1323,6 +1323,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
           addEdge(variableForNode.get(arg),parameter);
         if(parameterNode?.type==='ObjectPattern'&&arg.type==='Identifier'){
           if(!patternParameterArguments.has(parameterNode))patternParameterArguments.set(parameterNode,new Set());
+          patternParameterFiles.set(parameterNode,file);
           const argumentVariable=variableForNode.get(arg);
           if(argumentVariable)patternParameterArguments.get(parameterNode).add(argumentVariable);
         }
@@ -1395,7 +1396,7 @@ function analyzeInterproceduralObjectFlow(root,files,asts,meta){
       const objectOrigins=origins.get(argumentVariable);
       if(!objectOrigins)continue;
       for(const key of patternKeys(pattern))for(const origin of objectOrigins.values()){
-        const entry={from:path.relative(root, [...asts].find(([,ast])=>{let found=false;visit(ast,node=>{if(node===pattern)found=true;});return found;})?.[0]||root),to:path.relative(root,origin.target),local:'[parameter-pattern]',exportedLocal:origin.exportedLocal,property:key.property,line:pattern.loc.start.line,flow:'interprocedural-parameter-destructuring'};
+        const entry={from:path.relative(root,patternParameterFiles.get(pattern)||root),to:path.relative(root,origin.target),local:'[parameter-pattern]',exportedLocal:origin.exportedLocal,property:key.property,line:pattern.loc.start.line,flow:'interprocedural-parameter-destructuring'};
         if(key.dynamic)dynamicPropertyReferences.push(entry);else propertyReferences.push(entry);
       }
     }
