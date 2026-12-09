@@ -4294,6 +4294,7 @@ const contentSettingsCleanup = () => {
   // Queued storage/message callbacks must not start a fresh refresh after cleanup.
   contentBundleDisposed = true;
   siteHostAccessRevocationGeneration += 1;
+  sourceBibleRedirectRefreshGeneration += 1;
   doubleClickSettingsRefreshGeneration += 1;
   disableDoubleClickBlb();
   sourcePassageClickCleanup();
