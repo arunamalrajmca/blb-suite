@@ -131,7 +131,10 @@ jobs:
               local name="$1" test_file="$2" audit_file="$3"
               local marker_dir="$BLB_CI_CHECKPOINT_DIR/audits/$name"
               local fingerprint
-              fingerprint="$(node scripts/ast-audit-input-fingerprint.mjs "$name" | sed -n 's/^fingerprint=//p')"
+              local input_report input_count
+              input_report="$(node scripts/ast-audit-input-fingerprint.mjs "$name")"
+              fingerprint="$(sed -n 's/^fingerprint=//p' <<< "$input_report")"
+              input_count="$(sed -n 's/^input_files=//p' <<< "$input_report")"
               local audit_code_fingerprint
               audit_code_fingerprint="$(sha256sum "$test_file" "$audit_file" scripts/ast-audit-input-fingerprint.mjs scripts/ci-section-checkpoint.mjs .github/workflows/browser-tests.yml | sha256sum | awk '{print $1}')"
               fingerprint="$(printf '%s\n%s\n' "$fingerprint" "$audit_code_fingerprint" | sha256sum | awk '{print $1}')"
@@ -155,7 +158,7 @@ jobs:
               if [[ "$name" == "runtime" || "$name" == "unified" ]]; then
                 while (( active > 0 )); do reap_one; done
               fi
-              echo "[$name] Running audit (checkpoint reason: $(sed -n 's/^reason=//p' <<< "$decision"))."
+              echo "[$name] Running audit (checkpoint reason: $(sed -n 's/^reason=//p' <<< "$decision"); input_files=$input_count)."
               (
                 set -euo pipefail
                 {
@@ -210,6 +213,23 @@ jobs:
               exit 1
             fi
             echo "All selected AST audits passed or were safely restored from matching input checkpoints."
+
+            {
+              echo "### Repository AST audit measurements"
+              echo
+              echo "| Audit | Input files | Regression-test seconds | Analysis seconds | Peak RSS (KiB) |"
+              echo "|---|---:|---:|---:|---:|"
+              for name in symbol repository owner cross_module runtime unified computed executable_source metaprogramming; do
+                [[ -f "$log_dir/$name.log" ]] || continue
+                input_count="$(sed -n 's/.*input_files=\([0-9][0-9]*\).*/\1/p' "$log_dir/$name.log" | head -n 1)"
+                test_seconds="$(sed -n 's/.*regression_test_elapsed_seconds=\([0-9.]*\).*/\1/p' "$log_dir/$name.log" | tail -n 1)"
+                analysis_seconds="$(sed -n 's/.*analysis_elapsed_seconds=\([0-9.]*\).*/\1/p' "$log_dir/$name.log" | tail -n 1)"
+                peak_rss="$(sed -n 's/.*analysis_elapsed_seconds=[0-9.]* peak_rss_kb=\([0-9][0-9]*\).*/\1/p' "$log_dir/$name.log" | tail -n 1)"
+                echo "| $name | ${input_count:-n/a} | ${test_seconds:-n/a} | ${analysis_seconds:-checkpoint reused} | ${peak_rss:-n/a} |"
+              done
+              echo
+              echo "Measurements are emitted only for audits that ran; a matching checkpoint is reported as reused."
+            } >> "$GITHUB_STEP_SUMMARY"
 
   regression-package:
     name: Package validation
