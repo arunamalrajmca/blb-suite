@@ -3389,13 +3389,19 @@ let doubleClickSettingsRefreshGeneration = 0;
 // event delivery from its closure may change document-level listener ownership.
 let contentBundleDisposed = false;
 const pendingDoubleClickAnimationFrames = new Set();
+function cancelPendingDoubleClickAnimationFrames() {
+  for (const frameId of pendingDoubleClickAnimationFrames) {
+    try { cancelAnimationFrame(frameId); } catch (_) {}
+  }
+  pendingDoubleClickAnimationFrames.clear();
+}
 function scheduleDoubleClickDispatch(dispatch) {
-  if (contentBundleDisposed) return null;
+  if (contentBundleDisposed || !suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return null;
   const frameId = requestAnimationFrame(() => {
     pendingDoubleClickAnimationFrames.delete(frameId);
     // cancelAnimationFrame cannot retract a callback that has already been
-    // dequeued. The disposal check is the final ownership boundary.
-    if (contentBundleDisposed) return;
+    // dequeued. Recheck both bundle ownership and live feature eligibility.
+    if (contentBundleDisposed || !suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return;
     dispatch();
   });
   pendingDoubleClickAnimationFrames.add(frameId);
@@ -3587,7 +3593,7 @@ function handleDoubleClickBlb(event) {
     const requestId=`dblclick-${Date.now()}-${++doubleClickRequestSequence}`;
     const dispatch=()=>{
       try {
-        if (contentBundleDisposed) return false;
+        if (contentBundleDisposed || !suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return false;
         // Re-read the native selection on every frame until Chromium commits
         // the current double-click. The physical event coordinates remain the
         // authoritative target while the Selection is settling.
@@ -4058,6 +4064,8 @@ function enableDoubleClickBlb() {
 }
 
 function disableDoubleClickBlb() {
+  // Feature OFF and permission revocation retire pending work as well as the listener.
+  cancelPendingDoubleClickAnimationFrames();
   // A retired bundle may still have an already-queued callback. It may remove
   // only its own listener; never remove or clear the replacement bundle's
   // handler from the shared window guard.
@@ -4285,10 +4293,6 @@ const contentSettingsCleanup = () => {
   // Queued storage/message callbacks must not start a fresh refresh after cleanup.
   contentBundleDisposed = true;
   doubleClickSettingsRefreshGeneration += 1;
-  for (const frameId of pendingDoubleClickAnimationFrames) {
-    try { cancelAnimationFrame(frameId); } catch (_) {}
-  }
-  pendingDoubleClickAnimationFrames.clear();
   disableDoubleClickBlb();
   sourcePassageClickCleanup();
   sourcePassageClickCleanup = () => {};
