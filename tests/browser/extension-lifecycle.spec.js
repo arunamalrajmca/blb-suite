@@ -2393,3 +2393,129 @@ test('queued double-click callbacks stop after feature OFF and content bundle re
 
   expect(retiredDispatch).toEqual({messages:[],frameWasCancelled:true});
 });
+
+
+
+test('a pending source-Bible redirect from a retired content bundle is discarded after reinjection', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  const sourceUrl = 'https://www.bible.com/bible/1/John.3.16';
+  await extensionStorage.set({
+    masterEnabled:true,
+    redirectEnabled:false,
+    pageSelectionButtonSites:{},
+    doubleClickBlbSites:{},
+    siteHostAccessRevokedSites:{}
+  });
+  await page.route('https://www.bible.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>Source Bible passage</title></head><body>John 3:16</body></html>'
+  }));
+  await page.goto(sourceUrl, {waitUntil:'domcontentloaded'});
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  // Install the isolated-world read gate before injecting the content bundle.
+  // The first redirectEnabled read belongs to The King's Bible setting; hold
+  // the second, which is the source-Bible redirect refresh, with a stale
+  // enabled snapshot. Later bundle reads use the actual disabled setting.
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        const originalGet = chrome.storage.local.get.bind(chrome.storage.local);
+        let redirectReadCount = 0;
+        let releasePending = null;
+        let signalStarted;
+        const started = new Promise(resolve => { signalStarted = resolve; });
+        chrome.storage.local.get = function(keys, callback) {
+          const redirectOnly = keys && typeof keys === 'object' && !Array.isArray(keys) &&
+            Object.keys(keys).length === 1 &&
+            Object.prototype.hasOwnProperty.call(keys, 'redirectEnabled');
+          if (!redirectOnly) return originalGet(keys, callback);
+          redirectReadCount += 1;
+          if (redirectReadCount !== 2) return originalGet(keys, callback);
+          let snapshotReady = false;
+          let releaseRequested = false;
+          let resolveHeld;
+          const held = new Promise((resolve, reject) => {
+            resolveHeld = resolve;
+            originalGet(keys).then(() => {
+              snapshotReady = true;
+              if (releaseRequested) resolveHeld({redirectEnabled:true});
+            }, reject);
+          });
+          releasePending = () => {
+            releaseRequested = true;
+            if (snapshotReady) resolveHeld({redirectEnabled:true});
+          };
+          signalStarted();
+          return held;
+        };
+        globalThis.__blbSourceRedirectRetirementRace = {
+          started,
+          release() { releasePending?.(); },
+          get redirectReadCount() { return redirectReadCount; },
+          restore() { chrome.storage.local.get = originalGet; }
+        };
+      }
+    });
+  }, tabId);
+
+  try {
+    // Injecting the bundle starts its source-redirect refresh, which pauses on
+    // the deliberately stale enabled snapshot.
+    await extensionWorker.evaluate(async id => {
+      await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
+      const [result] = await chrome.scripting.executeScript({
+        target:{tabId:id},
+        world:'ISOLATED',
+        func:async () => {
+          await globalThis.__blbSourceRedirectRetirementRace.started;
+          return true;
+        }
+      });
+      return result.result;
+    }, tabId);
+
+    // Reinjecting the same bundle runs the prior bundle's cleanup before the
+    // replacement's source-redirect refresh reads the real disabled setting.
+    await extensionWorker.evaluate(async id => {
+      await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
+    }, tabId);
+    await expect.poll(() => page.locator('html').getAttribute('data-blb-source-redirect-settings-ready'), {
+      timeout:15000
+    }).toBe('true');
+
+    // Once the retired bundle resumes, its captured enabled snapshot must be
+    // rejected by the cleanup generation change rather than redirecting the tab.
+    await extensionWorker.evaluate(async id => {
+      await chrome.scripting.executeScript({
+        target:{tabId:id},
+        world:'ISOLATED',
+        func:() => globalThis.__blbSourceRedirectRetirementRace.release()
+      });
+    }, tabId);
+    await page.waitForTimeout(500);
+    expect(page.url()).toBe(sourceUrl);
+  } finally {
+    await extensionWorker.evaluate(async id => {
+      try {
+        await chrome.scripting.executeScript({
+          target:{tabId:id},
+          world:'ISOLATED',
+          func:() => {
+            const race = globalThis.__blbSourceRedirectRetirementRace;
+            race?.release();
+            race?.restore();
+            delete globalThis.__blbSourceRedirectRetirementRace;
+          }
+        });
+      } catch (_) {}
+    }, tabId);
+  }
+});
