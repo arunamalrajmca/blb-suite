@@ -2078,7 +2078,7 @@ test('a delayed settings callback from the replaced content bundle cannot reclai
 });
 
 
-test('retired content bundle cannot dispatch a double-click callback already queued for animation frame', async ({
+test('queued double-click callbacks stop after feature OFF and content bundle retirement', async ({
   page, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.set({
@@ -2185,6 +2185,85 @@ test('retired content bundle cannot dispatch a double-click callback already que
     return result.result;
   }, tabId);
   expect(callbackCaptured).toBe(true);
+
+  // A per-site OFF transition must cancel pending work, and a callback already
+  // dequeued before cancellation must still fail its live eligibility check.
+  await extensionStorage.set({doubleClickBlbSites:{'example.com':false}});
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
+        const audit = globalThis.__blbDoubleClickRetirementAudit;
+        return audit.cancelledIds.includes(audit.frameId);
+      }
+    });
+    return result.result;
+  }, tabId)).toBe(true);
+
+  const featureOffDispatch = await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
+        const audit = globalThis.__blbDoubleClickRetirementAudit;
+        audit.sentMessages.length = 0;
+        audit.callback();
+        return audit.sentMessages.slice();
+      }
+    });
+    return result.result;
+  }, tabId);
+  expect(featureOffDispatch).toEqual([]);
+
+  // Re-enable and queue a fresh gesture so the second half independently
+  // verifies that reinjection retires the new bundle's outstanding callback.
+  await extensionStorage.set({doubleClickBlbSites:{'example.com':true}});
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => typeof window.__blbSuiteDoubleClickBoundV2 === 'function'
+    });
+    return result.result;
+  }, tabId)).toBe(true);
+
+  await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
+        const token = document.getElementById('token');
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(token);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        token.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles:true,cancelable:true,clientX:2,clientY:2
+        }));
+      }
+    });
+  }, tabId);
+
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => globalThis.__blbDoubleClickRetirementAudit?.pending.size || 0
+    });
+    return result.result;
+  }, tabId)).toBe(1);
+
+  const secondCallbackCaptured = await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => {
+        const audit = globalThis.__blbDoubleClickRetirementAudit;
+        const [frameId, callback] = [...audit.pending.entries()][0] || [];
+        audit.frameId = frameId;
+        audit.callback = callback;
+        return typeof callback === 'function';
+      }
+    });
+    return result.result;
+  }, tabId);
+  expect(secondCallbackCaptured).toBe(true);
 
   const scripts = await extensionWorker.evaluate(() => {
     const manifest = chrome.runtime.getManifest();
