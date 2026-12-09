@@ -545,6 +545,11 @@ function resolveModuleSpecifier(fromFile, specifier, files, root = process.cwd()
 }
 
 function collectModuleEdges(source, filename, files, root = process.cwd(), profile = null) {
+  if (profile) {
+    for (const name of ['lexicalDirectHits', 'lexicalFallbackCalls', 'lexicalFallbackScopeVisits', 'lexicalFallbackCandidates']) {
+      if (profile[name] === undefined) profile[name] = 0;
+    }
+  }
   function addProfile(name, started) {
     if (profile) profile[name] = (profile[name] || 0) + performance.now() - started;
   }
