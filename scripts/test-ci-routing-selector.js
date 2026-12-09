@@ -225,6 +225,7 @@ try {
     'tests/browser/bibleref-range-redirect-lifecycle.spec.js',
     'tests/browser/pdf-selection-regressions.spec.js',
     'tests/browser/native-prerender-activation.spec.js',
+    'tests/browser/native-pdf-context-menu-x11.spec.js',
     'tests/browser/message-port-forwarding.spec.js',
     'tests/browser/study-session-popup-ui-regression.spec.js',
     'tests/browser/study-session-concurrency.spec.js',

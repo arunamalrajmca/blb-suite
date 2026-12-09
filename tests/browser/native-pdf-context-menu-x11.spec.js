@@ -1,0 +1,267 @@
+const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const { execFileSync } = require('node:child_process');
+
+const headedX11 = process.env.BLB_HEADFUL_EXTENSION_TESTS === '1';
+
+test('native Chromium PDF viewer selection invokes the real extension context-menu item under X11', async ({
+  page, context, extensionWorker
+}) => {
+  test.skip(!headedX11, 'requires the dedicated headed Chromium/X11 workflow');
+  test.setTimeout(90000);
+
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-x11-pdf-menu-'));
+  let server;
+  let pdfPage;
+  let cdp;
+
+  try {
+    // Generate a genuine one-page PDF with selectable text. The browser's own
+    // PDF renderer, rather than an HTML imitation or synthetic tab object,
+    // will display the document used by this test.
+    await page.goto('data:text/html;charset=utf-8,' + encodeURIComponent(`
+      <!doctype html><html><body style="font:24pt Arial;margin:0;padding:0">
+      <p style="position:absolute;left:72pt;top:72pt;margin:0">John 3:16</p></body></html>
+    `));
+    cdp = await context.newCDPSession(page);
+    const printed = await cdp.send('Page.printToPDF', {
+      printBackground: true,
+      preferCSSPageSize: true,
+      paperWidth: 8.5,
+      paperHeight: 11,
+      marginTop: 0.5,
+      marginBottom: 0.5,
+      marginLeft: 0.5,
+      marginRight: 0.5
+    });
+    const pdfBytes = Buffer.from(printed.data, 'base64');
+    expect(pdfBytes.subarray(0, 5).toString()).toBe('%PDF-');
+    const pdfPath = path.join(tempRoot, 'native-selection.pdf');
+    fs.writeFileSync(pdfPath, pdfBytes);
+
+    server = http.createServer((request, response) => {
+      response.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'inline; filename="native-selection.pdf"',
+        'Content-Length': pdfBytes.length,
+        'Cache-Control': 'no-store'
+      });
+      response.end(pdfBytes);
+    });
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+
+    await extensionWorker.evaluate(async () => {
+      await chrome.storage.local.set({
+        masterEnabled: true,
+        redirectEnabled: false,
+        pageSelectionButtonSites: { '__blb_pdf_viewer__': true },
+        doubleClickBlbSites: {}
+      });
+    });
+
+    pdfPage = await context.newPage();
+    await pdfPage.goto(`http://127.0.0.1:${server.address().port}/native-selection.pdf`, {
+      waitUntil: 'load'
+    });
+    await expect.poll(() => extensionWorker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({active:true,lastFocusedWindow:true});
+      const tab = tabs[0];
+      return {
+        url: tab?.url || '',
+        title: tab?.title || '',
+        pdfViewer: !!tab?.url && isPdfViewerTab(tab),
+        menuEligible: !!tab && await shouldShowSelectionContextMenu(tab, '')
+      };
+    }), {timeout:20000}).toMatchObject({pdfViewer:true,menuEligible:true});
+    const nativePdfTab = await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0] || null);
+    console.log('Native PDF browser tab: ' + JSON.stringify({url:nativePdfTab?.url,title:nativePdfTab?.title}));
+    expect(nativePdfTab?.url || '').toMatch(/\.pdf(?:$|[?#])/i);
+
+    // X11 input is required here: Playwright's renderer-level right-click does
+    // not select an item from Chromium's browser-owned extension context menu.
+    await pdfPage.bringToFront();
+    await pdfPage.waitForTimeout(1200);
+    const focusedWindow = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
+    expect(Number.isInteger(Number(focusedWindow))).toBe(true);
+    console.log('Focused native Chromium X11 window: ' + focusedWindow);
+
+    // Focus the rendered PDF text and use Chromium PDF Viewer's native
+    // Select All shortcut. The fixture contains only the target Bible reference.
+    execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'550','307']);
+    execFileSync('xdotool', ['click','--clearmodifiers','1']);
+    execFileSync('xdotool', ['key','--clearmodifiers','ctrl+a']);
+    await pdfPage.waitForTimeout(250);
+
+    // Capture the browser window after native PDF text selection so the
+    // rendered page and selection state are retained in CI diagnostics.
+    try {
+      const desktopShot = path.join(process.cwd(), 'test-results', 'native-pdf-context-menu-x11-screen.png');
+      fs.mkdirSync(path.dirname(desktopShot), {recursive:true});
+      execFileSync('import', ['-window',focusedWindow,desktopShot]);
+      await test.info().attach('native-pdf-context-menu-x11-screen', {
+        body: fs.readFileSync(desktopShot),
+        contentType: 'image/png'
+      });
+    } catch (captureError) {
+      console.log('X11 desktop screenshot unavailable: ' + captureError.message);
+    }
+    const nativeMenuSync = await extensionWorker.evaluate(async () => {
+      const tab = (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0];
+      return {
+        eligible: !!tab && await shouldShowSelectionContextMenu(tab, ''),
+        synced: !!tab && await syncPdfSelectionContextMenuVisibility(tab)
+      };
+    });
+    expect(nativeMenuSync).toEqual({eligible:true,synced:true});
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'590','307']);
+    execFileSync('xdotool', ['click','--clearmodifiers','3']);
+    await pdfPage.waitForTimeout(250);
+    try {
+      const visibleWindows = execFileSync('xdotool', ['search','--onlyvisible','--name','.'], {encoding:'utf8'})
+        .trim().split('\n').filter(Boolean).map(id => ({
+          id,
+          name: execFileSync('xdotool', ['getwindowname',id], {encoding:'utf8'}).trim()
+        }));
+      console.log('Visible X11 windows with native context menu open: ' + JSON.stringify(visibleWindows));
+      const menuShot = path.join(process.cwd(), 'test-results', 'native-pdf-context-menu-open-x11.png');
+      execFileSync('import', ['-window','root',menuShot]);
+      await test.info().attach('native-pdf-context-menu-open-x11-screen', {
+        body: fs.readFileSync(menuShot),
+        contentType: 'image/png'
+      });
+    } catch (captureError) {
+      console.log('X11 native context-menu screenshot unavailable: ' + captureError.message);
+    }
+
+    // The X11 root screenshot places the native "Show on BLB" row at a
+    // stable window-relative point in this fixed 1280x900 PDF viewer layout.
+    // Click the actual browser-owned menu row, not the renderer or handler.
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'715','564']);
+    execFileSync('xdotool', ['click','--clearmodifiers','1']);
+
+    await expect.poll(() => extensionWorker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      return tabs.some(tab => tab.active &&
+        String(tab.url || tab.pendingUrl || '').includes('/kjv/jhn/3/16/'));
+    }), {timeout:20000, intervals:[100,250,500,1000]}).toBe(true);
+  } catch (error) {
+    let screenshotPath = '';
+    try {
+      if (pdfPage) {
+        screenshotPath = path.join(tempRoot, 'pdf-viewer-failure.png');
+        await pdfPage.screenshot({path:screenshotPath});
+      }
+    } catch (_) {}
+    throw new Error(error.message + (screenshotPath ? '\nPDF viewer screenshot: ' + screenshotPath : ''));
+  } finally {
+    if (cdp) await cdp.detach().catch(() => {});
+    if (pdfPage) await pdfPage.close().catch(() => {});
+    if (server) {
+      server.closeAllConnections?.();
+      await new Promise(resolve => server.close(resolve));
+    }
+    fs.rmSync(tempRoot, {recursive:true,force:true,maxRetries:10,retryDelay:200});
+  }
+});
+
+
+test('native Chromium optional-host permission prompt accepts a real grant under X11', async ({
+  page, extensionPath, extensionId, extensionWorker
+}) => {
+  test.skip(!headedX11, 'requires the dedicated headed Chromium/X11 workflow');
+  test.setTimeout(60000);
+
+  const permissionPattern = 'https://permission-probe.invalid/*';
+  const htmlPath = path.join(extensionPath, 'native-permission-prompt.html');
+  const scriptPath = path.join(extensionPath, 'native-permission-prompt.js');
+  fs.writeFileSync(htmlPath, `<!doctype html>
+<html><head><meta charset="utf-8"><title>Native permission prompt test</title></head>
+<body><button id="request" type="button">Request optional host access</button>
+<output id="status">pending</output><script src="native-permission-prompt.js"></script></body></html>`);
+  fs.writeFileSync(scriptPath, `document.getElementById('request').addEventListener('click', async () => {
+  const granted = await chrome.permissions.request({origins:['${permissionPattern}']});
+  document.getElementById('status').textContent = granted ? 'granted' : 'denied';
+});`);
+
+  await page.goto(`chrome-extension://${extensionId}/native-permission-prompt.html`);
+  await page.locator('#request').click();
+  await page.waitForTimeout(500);
+
+  // Capture the actual Chrome permission prompt before accepting it. The
+  // prompt belongs to browser chrome, not the extension page renderer.
+  const windowId = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
+  const promptShot = path.join(process.cwd(), 'test-results', 'native-host-permission-prompt-x11.png');
+  fs.mkdirSync(path.dirname(promptShot), {recursive:true});
+  execFileSync('import', ['-window','root',promptShot]);
+  await test.info().attach('native-host-permission-prompt-x11-screen', {
+    body: fs.readFileSync(promptShot),
+    contentType: 'image/png'
+  });
+
+  // Chrome initially focuses Deny in this prompt. Click the actual Allow
+  // button in the browser-owned permission bubble using window-relative X11 input.
+  execFileSync('xdotool', ['windowfocus','--sync',windowId]);
+  execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'813','257']);
+  execFileSync('xdotool', ['click','--clearmodifiers','1']);
+  await expect.poll(() => extensionWorker.evaluate(async pattern =>
+    chrome.permissions.contains({origins:[pattern]}), permissionPattern),
+  {timeout:15000, intervals:[100,250,500]}).toBe(true);
+  await expect(page.locator('#status')).toHaveText('granted');
+
+  // Inspect the real extension details page so the next phase can exercise
+  // per-site revocation through Chrome's own Site access controls.
+  await page.goto(`chrome://extensions/?id=${extensionId}`);
+  await page.waitForTimeout(750);
+  const settingsDiagnostics = await page.evaluate(() => {
+    const textParts = [];
+    const scrollables = [];
+    const matchingElements = [];
+    const visit = root => {
+      if (root.textContent) textParts.push(root.textContent);
+      for (const element of root.querySelectorAll('*')) {
+        if (element.scrollHeight > element.clientHeight + 8) {
+          scrollables.push({
+            tag: element.tagName,
+            id: element.id,
+            className: String(element.className || ''),
+            clientHeight: element.clientHeight,
+            scrollHeight: element.scrollHeight
+          });
+          element.scrollTop = element.scrollHeight;
+        }
+        if ((element.textContent || '').includes('permission-probe.invalid')) {
+          matchingElements.push({
+            tag: element.tagName,
+            id: element.id,
+            className: String(element.className || ''),
+            text: (element.textContent || '').slice(0,500),
+            html: element.outerHTML.slice(0,1500)
+          });
+        }
+        if (element.shadowRoot) visit(element.shadowRoot);
+      }
+    };
+    visit(document);
+    window.scrollTo(0, document.body.scrollHeight);
+    return {
+      text: textParts.join('\\n').replace(/\\s+/g,' ').trim(),
+      scrollables,
+      matchingElements
+    };
+  });
+  fs.writeFileSync(path.join(process.cwd(), 'test-results', 'native-extension-site-access-dom.txt'),
+    JSON.stringify(settingsDiagnostics, null, 2));
+  const settingsShot = path.join(process.cwd(), 'test-results', 'native-extension-site-access-settings-x11.png');
+  execFileSync('import', ['-window','root',settingsShot]);
+  await test.info().attach('native-extension-site-access-settings-x11-screen', {
+    body: fs.readFileSync(settingsShot),
+    contentType: 'image/png'
+  });
+});

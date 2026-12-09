@@ -11,6 +11,7 @@ on:
       - 'tests/browser/fixtures.js'
       - 'tests/browser/service-worker-shortcut-headed.spec.js'
       - 'tests/browser/native-prerender-activation.spec.js'
+      - 'tests/browser/native-pdf-context-menu-x11.spec.js'
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
       - '.github/actions/ci-section-checkpoint/action.yml'
@@ -28,6 +29,7 @@ on:
       - 'tests/browser/fixtures.js'
       - 'tests/browser/service-worker-shortcut-headed.spec.js'
       - 'tests/browser/native-prerender-activation.spec.js'
+      - 'tests/browser/native-pdf-context-menu-x11.spec.js'
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
       - '.github/actions/ci-section-checkpoint/action.yml'
@@ -93,8 +95,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! command -v Xvfb >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1; then
-            sudo apt-get install -y xvfb xdotool
+          if ! command -v Xvfb >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1 || ! command -v import >/dev/null 2>&1; then
+            sudo apt-get install -y xvfb xdotool imagemagick
           else
             echo "Xvfb and xdotool are already installed; skipping apt installation."
           fi
@@ -104,14 +106,15 @@ jobs:
         uses: ./.github/actions/ci-section-checkpoint
         with:
           section: native-x11-regressions
-          cache_prefix: blb-ci-v1-native-x11-${{ github.sha }}-${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/service-worker-shortcut-headed.spec.js', 'tests/browser/native-prerender-activation.spec.js', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-shortcut.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
-          fingerprint: ${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/service-worker-shortcut-headed.spec.js', 'tests/browser/native-prerender-activation.spec.js', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-shortcut.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          cache_prefix: blb-ci-v1-native-x11-${{ github.sha }}-${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/service-worker-shortcut-headed.spec.js', 'tests/browser/native-prerender-activation.spec.js', 'tests/browser/native-pdf-context-menu-x11.spec.js', 'scripts/test-suite-inventory.json', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-shortcut.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          fingerprint: ${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/service-worker-shortcut-headed.spec.js', 'tests/browser/native-prerender-activation.spec.js', 'tests/browser/native-pdf-context-menu-x11.spec.js', 'scripts/test-suite-inventory.json', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-shortcut.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
           run: >-
             BLB_HEADFUL_EXTENSION_TESTS=1
             xvfb-run -a --server-args='-screen 0 1280x900x24'
             npx playwright test
             tests/browser/service-worker-shortcut-headed.spec.js
             tests/browser/native-prerender-activation.spec.js
+            tests/browser/native-pdf-context-menu-x11.spec.js
       - name: Upload native shortcut diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6

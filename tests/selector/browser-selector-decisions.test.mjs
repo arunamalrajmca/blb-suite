@@ -112,6 +112,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/bibleref-range-redirect-lifecycle.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/pdf-selection-regressions.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/native-prerender-activation.spec.js", "const { test } = require('./fixtures');\\n");
+  put(root, "tests/browser/native-pdf-context-menu-x11.spec.js", "const { test } = require('./fixtures');\\n");
   put(root, "tests/browser/message-port-forwarding.spec.js", "const { test, expect } = require('./fixtures');\\n");
   put(root, "tests/browser/redirect-hostnames.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kings-bible-collector-behavior.spec.js", "import { test } from '@playwright/test';\n");
@@ -1308,19 +1309,23 @@ test("full audit delegates performance and physical-input tests to workflows tri
     "a real MV3 service-worker termination is recovered by the physical Alt+B browser shortcut",
     "native Chromium _self prerender activation initializes the activated document without tab replacement",
     "native Chromium _blank prerender activation initializes the activated document without tab replacement",
+    "native Chromium PDF viewer selection invokes the real extension context-menu item under X11",
+    "native Chromium optional-host permission prompt accepts a real grant under X11",
     "Show on BLB performance benchmark"
   ]) {
     assert.ok(audit.includes(title), "full audit must explicitly identify delegated test: " + title);
   }
   assert.ok(!audit.includes("physical right-click BLB context-menu action"),
     "the headless full audit must retain the right-click lifecycle regression");
-  assert.ok(audit.includes("Expected to delegate exactly 5 tests"), "full audit must fail if delegated test coverage changes unexpectedly");
+  assert.ok(audit.includes("Expected to delegate exactly 7 tests"), "full audit must fail if delegated test coverage changes unexpectedly");
   assert.ok(audit.includes("Interleaved baseline/candidate performance batch preserves isolated samples"),
     "the batched performance benchmark must remain delegated to its dedicated workflow");
   assert.ok(native.includes("tests/browser/service-worker-shortcut-headed.spec.js"),
     "the physical Alt+B test must have a dedicated native-browser owner");
   assert.ok(native.includes("tests/browser/native-prerender-activation.spec.js"),
     "both native prerender tests must execute in the Xvfb-backed browser workflow");
+  assert.ok(native.includes("tests/browser/native-pdf-context-menu-x11.spec.js"),
+    "native PDF context-menu interaction must execute in the Xvfb-backed browser workflow");
   assert.ok(native.includes(".github/workflows/manual-full-test-audit.yml"),
     "full-audit changes must trigger the native shortcut workflow");
   assert.ok(performance.includes("tests/browser/performance-batch.spec.js --workers=1"),
