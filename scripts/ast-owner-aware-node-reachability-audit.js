@@ -544,11 +544,19 @@ function resolveModuleSpecifier(fromFile, specifier, files, root = process.cwd()
   return { external: true, specifier };
 }
 
-function collectModuleEdges(source, filename, files, root = process.cwd()) {
+function collectModuleEdges(source, filename, files, root = process.cwd(), profile = null) {
+  function addProfile(name, started) {
+    if (profile) profile[name] = (profile[name] || 0) + performance.now() - started;
+  }
+  let phaseStarted = profile ? performance.now() : 0;
   const parsed = parseSource(source, filename);
+  addProfile('parseMs', phaseStarted);
   const edges = [];
   const dynamic = [];
+  phaseStarted = profile ? performance.now() : 0;
   const scopeManager = getScopeManager(parsed.ast, parsed.sourceType);
+  addProfile('scopeAnalysisMs', phaseStarted);
+  phaseStarted = profile ? performance.now() : 0;
   const referenceByNode = new Map();
   for (const scope of scopeManager.scopes) {
     for (const reference of scope.references || []) referenceByNode.set(reference.identifier, reference);
@@ -561,6 +569,7 @@ function collectModuleEdges(source, filename, files, root = process.cwd()) {
       }
     }
   }
+  addProfile('bindingIndexMs', phaseStarted);
   const requireAliasVariables = new Set();
   const moduleObjectAliasVariables = new Set();
   const moduleNamespaceAliasVariables = new Set();
@@ -568,16 +577,26 @@ function collectModuleEdges(source, filename, files, root = process.cwd()) {
   const createRequireFactoryVariables = new Set();
   const invalidatedFactoryVariables = new Set();
   const parentByNode = new Map();
+  phaseStarted = profile ? performance.now() : 0;
   walkAst(parsed.ast, (node, parent) => { if (parent) parentByNode.set(node, parent); });
+  addProfile('parentIndexMs', phaseStarted);
   function resolveLexicalVariable(identifier) {
     if (!identifier || identifier.type !== 'Identifier') return null;
     const direct = referenceByNode.get(identifier);
-    if (direct?.resolved) return direct.resolved;
+    if (direct?.resolved) {
+      if (profile) profile.lexicalDirectHits = (profile.lexicalDirectHits || 0) + 1;
+      return direct.resolved;
+    }
+    if (profile) profile.lexicalFallbackCalls = (profile.lexicalFallbackCalls || 0) + 1;
     const candidates = scopeManager.scopes.filter(scope =>
       scope.set?.has(identifier.name) && scope.block &&
       scope.block.start <= identifier.start && identifier.end <= scope.block.end
     ).sort((left, right) =>
       (left.block.end - left.block.start) - (right.block.end - right.block.start));
+    if (profile) {
+      profile.lexicalFallbackScopeVisits = (profile.lexicalFallbackScopeVisits || 0) + scopeManager.scopes.length;
+      profile.lexicalFallbackCandidates = (profile.lexicalFallbackCandidates || 0) + candidates.length;
+    }
     return candidates[0]?.set.get(identifier.name) || null;
   }
   function isNodeModuleIdentifier(identifier) {
@@ -743,7 +762,8 @@ function collectModuleEdges(source, filename, files, root = process.cwd()) {
       return false;
     });
   }
-    walkAst(parsed.ast, node => {
+    phaseStarted = profile ? performance.now() : 0;
+  walkAst(parsed.ast, node => {
     if (node.type === 'ImportDeclaration' && ['node:module', 'module'].includes(node.source.value)) {
       for (const specifier of node.specifiers) {
         if (specifier.type === 'ImportNamespaceSpecifier') {
@@ -948,6 +968,8 @@ function collectModuleEdges(source, filename, files, root = process.cwd()) {
       }
     }
   });
+  addProfile('loaderBindingDiscoveryMs', phaseStarted);
+  phaseStarted = profile ? performance.now() : 0;
   walkAst(parsed.ast, node => {
     let specifier = null;
     let kind = null;
@@ -1090,6 +1112,7 @@ function collectModuleEdges(source, filename, files, root = process.cwd()) {
       }
     }
   });
+  addProfile('edgeExtractionMs', phaseStarted);
   return { edges, dynamic };
 }
 
@@ -1315,14 +1338,18 @@ function buildModuleGraph(root,profile=null) {
   const edges = [];
   const dynamic = [];
   const unresolved = [];
+  const moduleEdgeProfile = profile ? {} : null;
   started=performance.now();
   for (const [file, source] of sourceByFile) {
-    const result = collectModuleEdges(source, file, files, root);
+    const result = collectModuleEdges(source, file, files, root, moduleEdgeProfile);
     edges.push(...result.edges);
     dynamic.push(...result.dynamic);
     unresolved.push(...result.edges.filter(edge => edge.unresolved));
   }
-  if(profile)profile.moduleEdgeCollectionMs=performance.now()-started;
+  if(profile) {
+    profile.moduleEdgeCollectionMs=performance.now()-started;
+    for (const [name,value] of Object.entries(moduleEdgeProfile)) profile['moduleEdge_'+name]=value;
+  }
 
   started=performance.now();
   const entrypoints = discoverNodeEntrypoints(root, files, sourceByFile);
