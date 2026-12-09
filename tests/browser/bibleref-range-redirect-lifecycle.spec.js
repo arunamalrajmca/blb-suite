@@ -96,6 +96,71 @@ test('enabling global redirects activates BibleRef visible-range routing on an a
 });
 
 
+test('BibleRef range handler remains available but inert across OFF and ON changes in the same document', async ({
+  page,
+  extensionStorage,
+  extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    redirectEnabled:true,
+    pageSelectionButtonSites:{},
+    doubleClickBlbSites:{}
+  });
+
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>BibleRef toggle-cycle source</title></head><body><a id="bibleref-toggle-cycle" target="_blank" href="https://www.bibleref.com/John/3/John-3-16.html">John 3:16-17</a></body></html>'
+  }));
+  await page.route('https://www.bibleref.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>Original BibleRef destination</title></head><body>Original destination</body></html>'
+  }));
+  await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>BLB destination</title></head><body>BLB</body></html>'
+  }));
+
+  await page.goto('https://example.com/toggle-cycle', {waitUntil:'domcontentloaded'});
+  const sourceTabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
+  );
+  const rangeHandlerLoaded = () => extensionWorker.evaluate(async tabId => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId},
+      world:'ISOLATED',
+      func:() => Boolean(globalThis.__blbSuiteBibleRefRangeRedirectLoaded)
+    });
+    return result?.result === true;
+  }, sourceTabId);
+  await expect.poll(rangeHandlerLoaded, {timeout:10000}).toBe(true);
+
+  // OFF must stop interception without destroying the document-lifetime
+  // listener: the same already-open document must be able to reactivate on ON.
+  await extensionStorage.set({redirectEnabled:false});
+  const originalPopupPromise = page.waitForEvent('popup');
+  await page.locator('#bibleref-toggle-cycle').click();
+  const originalPopup = await originalPopupPromise;
+  await expect(originalPopup).toHaveURL(/bibleref\.com\/John\/3\/John-3-16\.html/);
+  await originalPopup.close();
+  expect(await rangeHandlerLoaded()).toBe(true);
+
+  await extensionStorage.set({redirectEnabled:true});
+  await page.locator('#bibleref-toggle-cycle').click();
+  await expect.poll(() => extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    const destination = tabs.find(tab =>
+      /blueletterbible\\.org/i.test(tab.url || tab.pendingUrl || '') &&
+      /\\/kjv\\/jhn\\/3\\/16-17\\//i.test(tab.url || tab.pendingUrl || '')
+    );
+    return destination?.url || destination?.pendingUrl || '';
+  }), {timeout:10000}).toContain('/kjv/jhn/3/16-17/');
+});
+
+
 test('redirectEnabled storage changes install and remove the two BLB DNR fallback rules', async ({
   extensionStorage,
   extensionWorker
