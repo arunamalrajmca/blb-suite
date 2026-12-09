@@ -91,6 +91,11 @@ jobs:
         run: npm install --prefer-offline --no-audit --no-fund --no-save --package-lock=false --ignore-scripts acorn@8.15.0 eslint-scope@8.4.0
       - name: Test AST audit scope selector
         run: node --test scripts/classify-ast-audit-scope.test.mjs
+      - name: Test executable-source/metaprogramming reconciliation
+        if: ${{ steps.audit-scope.outputs.run_any == 'true' || steps.audit-scope-manual.outputs.run_any == 'true' }}
+        run: |
+          node --test scripts/ast-executable-metaprogramming-reconciliation-audit.test.js
+          node scripts/ast-executable-metaprogramming-reconciliation-audit.js
       - name: Test AST audit input fingerprinting
         run: node --test scripts/ast-audit-input-fingerprint.test.mjs
       - name: Run selected repository-wide AST audits with per-audit checkpoints
