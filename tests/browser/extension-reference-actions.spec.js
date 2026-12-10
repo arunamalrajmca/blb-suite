@@ -1100,7 +1100,7 @@ test.describe('core user-visible E2E', () => {
       loaded:true,
       doubleClickBound:true
     });
-    await expect(page.locator('#blb-suite-page-selection-button')).toBeAttached();
+    await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(0);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(originalTimeOrigin);
 
     // A second X.com tab must receive the registered bundle on its first
@@ -1124,7 +1124,7 @@ test.describe('core user-visible E2E', () => {
       return injected.result;
     }, secondXTabId);
     await expect.poll(secondTabActivation).toMatchObject({loaded:true,doubleClickBound:true});
-    await expect(secondXPage.locator('#blb-suite-page-selection-button')).toBeAttached();
+    await expect(secondXPage.locator('#blb-suite-page-selection-button')).toHaveCount(0);
     await secondXPage.close();
     await page.bringToFront();
 
