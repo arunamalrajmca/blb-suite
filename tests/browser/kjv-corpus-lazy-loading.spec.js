@@ -162,7 +162,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       chrome.tabs.update = async details => { navigations.push(details.url); return {}; };
       recordStudyEntry = async () => {};
       try {
-        await handleBCommand('saved how', 'currentTab');
+        await handleBCommand('the Lord said', 'currentTab');
         return {
           navigations,
           versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
