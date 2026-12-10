@@ -499,22 +499,19 @@
       document.addEventListener('keydown', handleBlbPageSelectionKeyDown, true);
       document.addEventListener('mouseup', handleBlbPageSelectionMouseUp, true);
       document.addEventListener('keyup', handleBlbPageSelectionKeyUp, true);
-      // Replace a button left behind by an invalidated content-script
-      // context after extension reload/update; its old listener cannot message
-      // the newly active background worker.
-      addBlbPageSelectionButton({replaceExisting:true});
-      // Synchronize the native right-click item immediately with the same
-      // site-based setting that controls this floating button. This prevents the
-      // first right-click after page load from seeing stale visibility from the
-      // previously active tab.
+      // Keep the native right-click item synchronized without creating the
+      // floating control on every enabled page. The control is created lazily
+      // when a live selection needs it, avoiding hidden DOM, drag handlers, and
+      // visibility observers during ordinary page startup.
       safeRuntimeSendMessage({type:'blbSuiteSyncSelectionContextMenu'});
-      // A fresh page must not inherit a stale right-click item from the previous
-      // document. The floating button starts hidden until a valid selection exists.
-      setBlbPageButtonVisible(false);
       // A selection can be made before asynchronous site settings finish loading,
-      // while the page-button listeners are not attached yet. Reconcile the live
-      // selection after monitoring starts so that an early mouseup is not lost.
-      scheduleFinalBlbPageSelectionButtonUpdate();
+      // while the page-button listeners are not attached yet. Reconcile only an
+      // actual live selection after monitoring starts; an empty startup selection
+      // must not construct the floating control.
+      const liveSelection = window.getSelection?.();
+      if (liveSelection?.rangeCount && !liveSelection.isCollapsed) {
+        scheduleFinalBlbPageSelectionButtonUpdate();
+      }
     }
     
     function disableBlbPageButtonMonitoring() {
