@@ -547,9 +547,10 @@ function resolveModuleSpecifier(fromFile, specifier, files, root = process.cwd()
 function collectModuleEdges(source, filename, files, root = process.cwd(), profile = null) {
   if (profile) {
     for (const name of ['lexicalDirectHits', 'lexicalFallbackCalls', 'lexicalFallbackScopeVisits', 'lexicalFallbackCandidates',
-      'edgeExtractionNodeVisits', 'edgeExtractionCallNodes', 'edgeExtractionImportNodes',
-      'edgeExtractionNewNodes', 'edgeExtractionCandidateNodes', 'edgeExtractionResolutionCalls',
-      'requireNamePrefilterSkips']) {
+      'edgeExtractionNodeVisits', 'edgeExtractionCallNodes', 'edgeExtractionIdentifierCalleeCalls',
+      'edgeExtractionMemberCalleeCalls', 'edgeExtractionNestedCalleeCalls', 'edgeExtractionOtherCalleeCalls',
+      'edgeExtractionImportNodes', 'edgeExtractionNewNodes', 'edgeExtractionCandidateNodes',
+      'edgeExtractionResolutionCalls', 'requireNamePrefilterSkips']) {
       if (profile[name] === undefined) profile[name] = 0;
     }
   }
@@ -1014,7 +1015,13 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
   walkAst(parsed.ast, node => {
     if (profile) {
       profile.edgeExtractionNodeVisits += 1;
-      if (node.type === 'CallExpression') profile.edgeExtractionCallNodes += 1;
+      if (node.type === 'CallExpression') {
+        profile.edgeExtractionCallNodes += 1;
+        if (node.callee.type === 'Identifier') profile.edgeExtractionIdentifierCalleeCalls += 1;
+        else if (node.callee.type === 'MemberExpression') profile.edgeExtractionMemberCalleeCalls += 1;
+        else if (node.callee.type === 'CallExpression') profile.edgeExtractionNestedCalleeCalls += 1;
+        else profile.edgeExtractionOtherCalleeCalls += 1;
+      }
       if (node.type === 'ImportExpression' || node.type === 'ImportDeclaration' ||
           node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration') {
         profile.edgeExtractionImportNodes += 1;
