@@ -302,6 +302,47 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
     }
 
     expect(records).toHaveLength(SAMPLE_COUNT * 3);
+
+    const median = values => {
+      const sorted = values.slice().sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2
+        ? sorted[middle]
+        : (sorted[middle - 1] + sorted[middle]) / 2;
+    };
+    const rendererHeapBytes = Object.fromEntries(['baseline', 'candidate', 'control'].map(variant => {
+      const stage = variant === 'control' ? 'control-after-1-tabs' : 'after-1-content-tabs';
+      return [variant, records
+        .filter(record => record.variant === variant)
+        .map(record => record.measurements.find(measurement => measurement.stage === stage)?.rendererUsedHeapBytes)
+        .filter(Number.isFinite)];
+    }));
+    const pairedRendererHeapMiB = Object.fromEntries(['baseline', 'candidate'].map(variant => {
+      const differences = records
+        .filter(record => record.variant === variant)
+        .map(record => {
+          const extensionStage = record.measurements.find(measurement => measurement.stage === 'after-1-content-tabs');
+          const controlRecord = records.find(candidate =>
+            candidate.variant === 'control' && candidate.repetition === record.repetition
+          );
+          const controlStage = controlRecord?.measurements.find(measurement =>
+            measurement.stage === 'control-after-1-tabs'
+          );
+          return (extensionStage.rendererUsedHeapBytes - controlStage.rendererUsedHeapBytes) / (1024 * 1024);
+        });
+      return [variant, Number(median(differences).toFixed(3))];
+    }));
+    console.log('BLB_RENDERER_HEAP_SUMMARY ' + JSON.stringify({
+      unit: 'MiB',
+      repetitions: SAMPLE_COUNT,
+      medianUsedHeapMiB: Object.fromEntries(
+        Object.entries(rendererHeapBytes).map(([variant, values]) =>
+          [variant, Number((median(values) / (1024 * 1024)).toFixed(3))]
+        )
+      ),
+      pairedExtensionMinusControlMedianMiB: pairedRendererHeapMiB
+    }));
+
     for (const record of records) {
       expect(record.measurements).toHaveLength(record.variant === 'control' ? 4 : 6);
       for (const measurement of record.measurements) {
