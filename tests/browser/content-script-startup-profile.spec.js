@@ -16,6 +16,7 @@ function median(values) {
 function summarizeProfile(profile, extensionId) {
   const nodes = new Map(profile.nodes.map(node => [node.id, node]));
   const cpuByFile = new Map();
+  let extensionSampleCount = 0;
   const samples = profile.samples || [];
   const deltas = profile.timeDeltas || [];
 
@@ -23,6 +24,7 @@ function summarizeProfile(profile, extensionId) {
     const node = nodes.get(samples[index]);
     const url = node?.callFrame?.url || '';
     if (!url.startsWith('chrome-extension://' + extensionId + '/')) continue;
+    extensionSampleCount++;
     const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
     cpuByFile.set(file, (cpuByFile.get(file) || 0) + Number(deltas[index] || 0));
   }
@@ -33,7 +35,7 @@ function summarizeProfile(profile, extensionId) {
 
   return {
     sampledExtensionCpuMs: Number(files.reduce((sum, item) => sum + item.sampledCpuMs, 0).toFixed(3)),
-    extensionSampleCount: files.reduce((sum, item) => sum + Math.round(item.sampledCpuMs * 1000), 0),
+    extensionSampleCount,
     files
   };
 }
@@ -75,9 +77,10 @@ test('profile ordinary-site content-script startup CPU by extension file', async
       const startedAt = Date.now();
       await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
 
-      await expect.poll(() => page.evaluate(() =>
-        window.__blbSuiteContentScriptLoadedV2 === true
-      ), { timeout: 15000 }).toBeTruthy();
+      // Content scripts execute in an isolated world, so their window markers
+      // are not visible to page.evaluate(). The shared DOM button is the
+      // observable readiness signal for this enabled feature.
+      await expect(page.locator('#blb-suite-page-selection-button')).toBeAttached({ timeout: 15000 });
 
       // Include the asynchronous content.js initialization that follows its
       // top-level marker, but avoid measuring an arbitrary long idle period.
