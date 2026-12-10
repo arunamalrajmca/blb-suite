@@ -101,13 +101,11 @@ test('retains unknown callers for callback-taking functions returned by exported
       scripts: { audit: 'node scripts/main.js' }
     }),
     'scripts/main.js': [
-      'export function makeRegistrar() {',
-      '  return function register(handler) {',
-      '    chrome.runtime.onMessage.addListener(handler);',
-      '  };',
+      'function register(handler) {',
+      '  chrome.runtime.onMessage.addListener(handler);',
       '}',
+      'export function makeRegistrar() { return register; }',
       'function localHandler(message) { return message; }',
-      'const register = makeRegistrar();',
       'register(localHandler);'
     ].join('\n')
   });
