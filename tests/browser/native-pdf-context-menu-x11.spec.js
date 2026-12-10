@@ -179,6 +179,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     execFileSync('xdotool', ['key','--clearmodifiers','End']);
     execFileSync('xdotool', ['key','--clearmodifiers','Up']);
     execFileSync('xdotool', ['key','--clearmodifiers','Return']);
+    await pdfPage.waitForTimeout(500);
+    const tabsAfterMenuAction = await extensionWorker.evaluate(async () =>
+      (await chrome.tabs.query({})).map(tab => ({active:tab.active,url:tab.url || tab.pendingUrl || ''})));
+    console.log('Tabs after native Show on BLB menu action: ' + JSON.stringify(tabsAfterMenuAction));
 
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
