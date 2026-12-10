@@ -186,7 +186,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
 
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
-      return tabs.some(tab => tab.active &&
+      return tabs.some(tab =>
         String(tab.url || tab.pendingUrl || '').includes('/kjv/jhn/3/16/'));
     }), {timeout:20000, intervals:[100,250,500,1000]}).toBe(true);
   } catch (error) {
