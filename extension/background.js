@@ -6771,11 +6771,10 @@ async function classifySelectionForBlb(selectionText) {
       && shortPhraseWords.length <= 4) {
     const shortPhrase = shortPhraseWords.join(' ');
     if (KJV_PASSAGE_SHORT_WHITELIST.has(shortPhrase)) {
-      await ensureKjvVerseEntriesLoaded();
-      if (findExactKjvPhraseInLoadedCorpus(shortPhraseWords)) {
-        const query = makeQuotedCriteriaOrQuery([shortPhrase]);
-        return {valid:true, type:'KJV_PASSAGE', text:query, kjvPassageQuery:query};
-      }
+      // The curated whitelist is validated against normalized KJV verse text
+      // by the focused regression test. Avoid loading the corpus for this path.
+      const query = makeQuotedCriteriaOrQuery([shortPhrase]);
+      return {valid:true, type:'KJV_PASSAGE', text:query, kjvPassageQuery:query};
     }
   }
 
