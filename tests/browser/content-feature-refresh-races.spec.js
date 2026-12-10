@@ -26,6 +26,15 @@ test('latest per-site selection settings win when content-script storage reads r
     body:'<!doctype html><html><head><title>Selection feature race</title></head><body><p>John 3:16</p></body></html>'
   }));
   await page.goto('https://example.com/selection-feature-race.html', {waitUntil:'domcontentloaded'});
+  await page.evaluate(() => {
+    const target = document.querySelector('p');
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
+  });
   const tabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({url:'https://example.com/selection-feature-race.html'}))[0]?.id
   );
