@@ -152,7 +152,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       await ensureKjvVerseEntriesLoaded();
       const phrases = [...KJV_PASSAGE_SHORT_WHITELIST];
       const missing = phrases.filter(phrase =>
-        !findExactKjvPhraseInLoadedCorpus(phrase.split(/\\s+/))
+        !findExactKjvPhraseInLoadedCorpus(phrase.split(/\s+/))
       );
       return {phrases, missing};
     });
