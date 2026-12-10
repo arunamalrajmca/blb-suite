@@ -17,6 +17,8 @@ function summarizeProfile(profile, extensionId) {
   const nodes = new Map(profile.nodes.map(node => [node.id, node]));
   const cpuByFile = new Map();
   const cpuByFunction = new Map();
+  const sampledTicksByLine = new Map();
+  const visitedPositionNodes = new Set();
   let extensionSampleCount = 0;
   const samples = profile.samples || [];
   const deltas = profile.timeDeltas || [];
@@ -35,11 +37,27 @@ function summarizeProfile(profile, extensionId) {
     const column = Number.isInteger(frame.columnNumber) ? frame.columnNumber + 1 : 0;
     const key = file + ' :: ' + functionName + ' @ ' + line + ':' + column;
     cpuByFunction.set(key, (cpuByFunction.get(key) || 0) + microseconds);
+    // V8 positionTicks attribute a function's sampled execution to source lines.
+    // They are node-level aggregates, so collect each node only once rather
+    // than once for every sample that references it.
+    if (!visitedPositionNodes.has(node.id)) {
+      visitedPositionNodes.add(node.id);
+      for (const position of node.positionTicks || []) {
+        const sourceLine = Number(position.line);
+        const ticks = Number(position.ticks);
+        if (!Number.isInteger(sourceLine) || sourceLine < 1 || !Number.isFinite(ticks) || ticks <= 0) continue;
+        const lineKey = file + ':' + sourceLine;
+        sampledTicksByLine.set(lineKey, (sampledTicksByLine.get(lineKey) || 0) + ticks);
+      }
+    }
   }
 
   const files = [...cpuByFile.entries()]
     .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
     .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.file.localeCompare(right.file));
+  const lines = [...sampledTicksByLine.entries()]
+    .map(([source, sampledTicks]) => ({ source, sampledTicks, approximateSampledCpuMs: Number(sampledTicks.toFixed(3)) }))
+    .sort((left, right) => right.sampledTicks - left.sampledTicks || left.source.localeCompare(right.source));
   const functions = [...cpuByFunction.entries()]
     .map(([functionName, microseconds]) => ({ function: functionName, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
     .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.function.localeCompare(right.function));
@@ -48,11 +66,12 @@ function summarizeProfile(profile, extensionId) {
     sampledExtensionCpuMs: Number(files.reduce((sum, item) => sum + item.sampledCpuMs, 0).toFixed(3)),
     extensionSampleCount,
     files,
-    functions
+    functions,
+    lines
   };
 }
 
-test('profile ordinary-site content-script startup CPU after alias and regex optimizations', async ({
+test('profile ordinary-site content-script startup CPU by source line', async ({
   context, extensionStorage, extensionId, extensionWorker
 }) => {
   test.setTimeout(10 * 60 * 1000);
@@ -115,7 +134,8 @@ test('profile ordinary-site content-script startup CPU after alias and regex opt
         sampledExtensionCpuMs: profile.sampledExtensionCpuMs,
         extensionSampleCount: profile.extensionSampleCount,
         files: profile.files,
-        functions: profile.functions
+        functions: profile.functions,
+        lines: profile.lines
       };
       measurements.push(measurement);
       fs.appendFileSync(outputPath, JSON.stringify(measurement) + '\n');
@@ -131,12 +151,16 @@ test('profile ordinary-site content-script startup CPU after alias and regex opt
   const totalCpu = measurements.map(item => item.sampledExtensionCpuMs);
   const aggregateByFile = new Map();
   const aggregateByFunction = new Map();
+  const aggregateByLine = new Map();
   for (const measurement of measurements) {
     for (const file of measurement.files) {
       aggregateByFile.set(file.file, (aggregateByFile.get(file.file) || 0) + file.sampledCpuMs);
     }
     for (const fn of measurement.functions) {
       aggregateByFunction.set(fn.function, (aggregateByFunction.get(fn.function) || 0) + fn.sampledCpuMs);
+    }
+    for (const line of measurement.lines) {
+      aggregateByLine.set(line.source, (aggregateByLine.get(line.source) || 0) + line.sampledTicks);
     }
   }
   const report = {
@@ -149,6 +173,10 @@ test('profile ordinary-site content-script startup CPU after alias and regex opt
     aggregateSampledCpuByFile: [...aggregateByFile.entries()]
       .map(([file, sampledCpuMs]) => ({ file, sampledCpuMs: Number(sampledCpuMs.toFixed(3)) }))
       .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.file.localeCompare(right.file)),
+    aggregateSampledTicksBySourceLine: [...aggregateByLine.entries()]
+      .map(([source, sampledTicks]) => ({ source, sampledTicks, approximateSampledCpuMs: Number(sampledTicks.toFixed(3)) }))
+      .sort((left, right) => right.sampledTicks - left.sampledTicks || left.source.localeCompare(right.source))
+      .slice(0, 40),
     aggregateSampledCpuByFunction: [...aggregateByFunction.entries()]
       .map(([fn, sampledCpuMs]) => ({ function: fn, sampledCpuMs: Number(sampledCpuMs.toFixed(3)) }))
       .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.function.localeCompare(right.function))
