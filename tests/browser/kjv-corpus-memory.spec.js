@@ -157,6 +157,31 @@ async function measureVariant(variant, extensionPath) {
     measurements.push(await measureState(context, worker, extensionPath, 'after-whitelist'));
     await worker.evaluate(() => classifySelectionForBlb('For God so loved the world'));
     measurements.push(await measureState(context, worker, extensionPath, 'after-indexed-lookup'));
+
+    // Exercise the real per-site content-script registration path rather than
+    // adding synthetic manifest matches that would bypass production setup.
+    await worker.evaluate(() => chrome.storage.local.set({
+      masterEnabled: true,
+      pageSelectionButtonSites: { 'example.com': true }
+    }));
+    const contentPages = [];
+    for (let tabCount = 1; tabCount <= 10; tabCount++) {
+      const page = await context.newPage();
+      await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(
+        () => window.__blbSuiteContentScriptLoadedV2 === true,
+        { timeout: 10000 }
+      );
+      contentPages.push(page);
+      if ([1, 5, 10].includes(tabCount)) {
+        measurements.push(await measureState(
+          context,
+          worker,
+          extensionPath,
+          'after-' + tabCount + '-content-tabs'
+        ));
+      }
+    }
     return { variant, measurements };
   } finally {
     await context.close();
@@ -206,7 +231,7 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
 
     expect(records).toHaveLength(SAMPLE_COUNT * 2);
     for (const record of records) {
-      expect(record.measurements).toHaveLength(3);
+      expect(record.measurements).toHaveLength(6);
       for (const measurement of record.measurements) {
         expect(measurement.usedHeapBytes).toBeGreaterThan(0);
         expect(measurement.rssKb).toBeGreaterThan(0);
