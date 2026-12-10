@@ -3371,6 +3371,28 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (key) addCallbackOwner(file + '::' + key, '[unresolved-external-caller]', { unresolved: true });
     }
   };
+  const markUnknownReturnedCallbackCallers = (file, exportedFunction) => {
+    const returnedExpressions = [];
+    const collectReturns = node => {
+      if (!node || typeof node !== 'object') return;
+      if (node !== exportedFunction &&
+          ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) return;
+      if (node.type === 'ReturnStatement' && node.argument) {
+        returnedExpressions.push(node.argument);
+        return;
+      }
+      for (const [key, value] of Object.entries(node)) {
+        if (['loc', 'start', 'end', 'range'].includes(key)) continue;
+        if (Array.isArray(value)) value.forEach(collectReturns);
+        else if (value && typeof value.type === 'string') collectReturns(value);
+      }
+    };
+    collectReturns(exportedFunction.body);
+    for (const expression of returnedExpressions) {
+      const owner = resolveReturnedCallbackOwner(file, expression);
+      if (owner && !owner.unresolved) markUnknownCallbackCallers(owner.file, owner.node);
+    }
+  };
   for (const [file, ast] of asts) {
     const parents = parentByFile.get(file);
     visit(ast, node => {
@@ -3379,6 +3401,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (packagePublicEntrypointFiles.has(file) &&
             (parent?.type === 'ExportNamedDeclaration' || parent?.type === 'ExportDefaultDeclaration')) {
           markUnknownCallbackCallers(file, node);
+          // A public factory can return a nested callback-taking function.
+          // Its parameter callers are just as open-ended as the factory's
+          // callers, even when this repository also shows one local invocation.
+          markUnknownReturnedCallbackCallers(file, node);
         }
       }
       if (node.type === 'AssignmentExpression') {
