@@ -1,5 +1,25 @@
 const { test, expect } = require('./fixtures');
 
+async function createLiveSelection(extensionWorker, tabId) {
+  return extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        const target = document.querySelector('p') || document.body;
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
+        return selection.toString();
+      }
+    });
+    return result.result;
+  }, tabId);
+}
+
 async function isolatedTabState(extensionWorker, tabId) {
   const [result] = await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
     target:{tabId:id},
@@ -528,8 +548,18 @@ test('X.com site activation waits for the content-script refresh listener withou
       });
       return {result,...state.result};
     }, tabId), {timeout:15000}).toMatchObject({
-      result:true,loaded:true,button:true,doubleClick:true
+      result:true,loaded:true,button:false,doubleClick:true
     });
+    await page.evaluate(() => {
+      const target = document.querySelector('p');
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
+    });
+    await expect(page.locator('#blb-suite-page-selection-button')).toBeVisible({timeout:10000});
     expect(await page.evaluate(() => performance.timeOrigin)).toBeTruthy();
   } finally {
     await extensionWorker.evaluate(() => {
@@ -627,6 +657,11 @@ test('per-site feature changes activate every already-open tab on the matching h
     });
     for (const tabId of tabIds) {
       await expect.poll(() => isolatedTabState(extensionWorker, tabId), {timeout:15000}).toEqual({
+        floatingButtonPresent:false,
+        doubleClickEnabled:true
+      });
+      await createLiveSelection(extensionWorker, tabId);
+      await expect.poll(() => isolatedTabState(extensionWorker, tabId), {timeout:10000}).toEqual({
         floatingButtonPresent:true,
         doubleClickEnabled:true
       });
@@ -716,6 +751,11 @@ test('host permission revocation disables both site features in every open tab u
       const injected = await extensionWorker.evaluate(id => ensureContentScriptInTab(id), tabId);
       expect(injected).toBe(true);
       await expect.poll(() => isolatedTabState(extensionWorker, tabId), {timeout:15000}).toEqual({
+        floatingButtonPresent:false,
+        doubleClickEnabled:true
+      });
+      await createLiveSelection(extensionWorker, tabId);
+      await expect.poll(() => isolatedTabState(extensionWorker, tabId), {timeout:10000}).toEqual({
         floatingButtonPresent:true,
         doubleClickEnabled:true
       });
