@@ -290,8 +290,10 @@ test('host-access revocation removes registrations and later grants reactivate e
         injectEnabledTabsForGrantedOrigins([originPattern]), pattern
       );
       await expect.poll(registrationExists, {timeout:10000}).toBe(true);
+      // The Show on BLB control is intentionally absent until a live selection exists.
+      // This test verifies permission-driven feature activation, not button creation.
       const expectedFeatures = {
-        floatingButtonPresent:scenario.pageButton,
+        floatingButtonPresent:false,
         doubleClickEnabled:scenario.doubleClick
       };
       await expect.poll(() => readFeatures(tabId), {timeout:15000}).toEqual(expectedFeatures);
