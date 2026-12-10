@@ -850,11 +850,11 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     // reference/range resolution is requested.
     expect(sample.corpusLoadedAtStartup).toBe(false);
     expect(sample.corpusStillLoadedAfterFastPaths).toBe(false);
-    expect(sample.afterFirstPhrase.versesLoaded).toBe(true);
+    expect(sample.afterFirstPhrase.versesLoaded).toBe(sample.variant === 'baseline');
     expect(sample.afterDeferredUse.versesLoaded).toBe(true);
     expect(sample.afterDeferredUse.wordIndexLoaded).toBe(true);
-    // Current main already contains the short-phrase whitelist optimization,
-    // so both variants must defer the word and phrase indexes at this point.
+    // Only the candidate bypasses verse-corpus loading for the curated
+    // whitelist phrase. Both variants defer the word and phrase indexes.
     expect(sample.afterFirstPhrase.wordIndexLoaded).toBe(false);
     expect(sample.afterFirstPhrase.phraseIndexLoaded).toBe(false);
     // The longer exact passage loads the word index, but not the phrase index.
