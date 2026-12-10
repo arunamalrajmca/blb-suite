@@ -146,3 +146,67 @@ test('profile ordinary-site content-script startup CPU by extension file', async
   };
   console.log('BLB_CONTENT_STARTUP_CPU_SUMMARY ' + JSON.stringify(report));
 });
+
+
+test('measure precompiled sensitive URL keyword matching against legacy regex construction', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    const keywords = BLBShared.sensitiveSiteUrlKeywords;
+    const patterns = BLBShared.sensitiveSiteUrlKeywordPatterns;
+    const parts = [
+      'example.com',
+      '/account/payments/details',
+      '/records/medical-record',
+      '/online/banking/transfer',
+      '/profile/preferences',
+      'flow=insurance-claim',
+      'search=personal-data',
+      '/articles/gardening'
+    ];
+    const legacyMatch = part => keywords.some(keyword => {
+      const keywordPattern = keyword.replace(/-/g, '[- ]');
+      return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i').test(part);
+    });
+    const precompiledMatch = part => patterns.some(pattern => pattern.test(part));
+    const run = matcher => {
+      let matches = 0;
+      for (let iteration = 0; iteration < 400; iteration++) {
+        for (const part of parts) if (matcher(part)) matches++;
+      }
+      return matches;
+    };
+    const samples = [];
+    for (let sample = 0; sample < 7; sample++) {
+      // Warm both paths and alternate order to reduce systematic ordering bias.
+      run(legacyMatch);
+      run(precompiledMatch);
+      const first = sample % 2 === 0 ? legacyMatch : precompiledMatch;
+      const second = sample % 2 === 0 ? precompiledMatch : legacyMatch;
+      const firstStart = performance.now();
+      const firstMatches = run(first);
+      const firstMs = performance.now() - firstStart;
+      const secondStart = performance.now();
+      const secondMatches = run(second);
+      const secondMs = performance.now() - secondStart;
+      samples.push({
+        legacyMs: sample % 2 === 0 ? firstMs : secondMs,
+        precompiledMs: sample % 2 === 0 ? secondMs : firstMs,
+        legacyMatches: sample % 2 === 0 ? firstMatches : secondMatches,
+        precompiledMatches: sample % 2 === 0 ? secondMatches : firstMatches
+      });
+    }
+    const median = values => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)];
+    };
+    return {
+      samples,
+      medianLegacyMs: Number(median(samples.map(sample => sample.legacyMs)).toFixed(3)),
+      medianPrecompiledMs: Number(median(samples.map(sample => sample.precompiledMs)).toFixed(3)),
+      medianChangePercent: Number(((median(samples.map(sample => sample.precompiledMs)) /
+        median(samples.map(sample => sample.legacyMs)) - 1) * 100).toFixed(1)),
+      equivalentResults: samples.every(sample => sample.legacyMatches === sample.precompiledMatches)
+    };
+  });
+  console.log('BLB_SENSITIVE_URL_REGEX_BENCHMARK ' + JSON.stringify(result));
+  expect(result.equivalentResults).toBe(true);
+});
