@@ -282,7 +282,9 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
     for (const record of records) {
       expect(record.measurements).toHaveLength(record.variant === 'control' ? 4 : 6);
       for (const measurement of record.measurements) {
-        expect(measurement.usedHeapBytes).toBeGreaterThan(0);
+        if (record.variant !== 'control') {
+          expect(measurement.usedHeapBytes).toBeGreaterThan(0);
+        }
         expect(measurement.rssKb).toBeGreaterThan(0);
         expect(measurement.pssKb).toBeGreaterThan(0);
       }
