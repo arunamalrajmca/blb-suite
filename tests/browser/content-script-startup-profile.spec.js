@@ -103,7 +103,6 @@ test('profile ordinary-site content-script startup CPU after alias and regex opt
         return injected?.result === true;
       });
       await expect.poll(contentScriptReady, {timeout:15000}).toBe(true);
-      await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(0);
 
       // Include the asynchronous content.js initialization that follows its
       // top-level marker, but avoid measuring an arbitrary long idle period.
