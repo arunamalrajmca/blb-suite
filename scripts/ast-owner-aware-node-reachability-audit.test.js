@@ -1202,7 +1202,9 @@ test('profiles module graph construction without changing graph results',()=>{
       assert.ok(Number.isFinite(profile['moduleEdge_'+name])&&profile['moduleEdge_'+name]>=0,name);
     }
     for(const name of ['edgeExtractionNodeVisits','edgeExtractionCallNodes','edgeExtractionIdentifierCalleeCalls',
-      'edgeExtractionMemberCalleeCalls','edgeExtractionNestedCalleeCalls','edgeExtractionOtherCalleeCalls',
+      'edgeExtractionMemberCalleeCalls','edgeExtractionLoaderMethodMemberCalls',
+      'edgeExtractionOtherStaticMemberCalls','edgeExtractionDynamicMemberCalls',
+      'edgeExtractionNestedCalleeCalls','edgeExtractionOtherCalleeCalls',
       'edgeExtractionImportNodes','edgeExtractionNewNodes','edgeExtractionCandidateNodes',
       'edgeExtractionResolutionCalls','requireNamePrefilterSkips']){
       assert.ok(Number.isFinite(profile['moduleEdge_'+name])&&profile['moduleEdge_'+name]>=0,name);
@@ -1218,6 +1220,15 @@ test('profiles module graph construction without changing graph results',()=>{
     );
     assert.ok(profile.moduleEdge_edgeExtractionIdentifierCalleeCalls > 0);
     assert.ok(profile.moduleEdge_edgeExtractionMemberCalleeCalls > 0);
+    assert.equal(
+      profile.moduleEdge_edgeExtractionLoaderMethodMemberCalls +
+      profile.moduleEdge_edgeExtractionOtherStaticMemberCalls +
+      profile.moduleEdge_edgeExtractionDynamicMemberCalls,
+      profile.moduleEdge_edgeExtractionMemberCalleeCalls
+    );
+    assert.ok(profile.moduleEdge_edgeExtractionLoaderMethodMemberCalls > 0);
+    assert.ok(profile.moduleEdge_edgeExtractionOtherStaticMemberCalls > 0);
+    assert.ok(profile.moduleEdge_edgeExtractionDynamicMemberCalls > 0);
     assert.ok(profile.moduleEdge_edgeExtractionNestedCalleeCalls > 0);
     assert.ok(profile.moduleEdge_requireNamePrefilterSkips > 0);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
