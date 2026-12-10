@@ -1,5 +1,25 @@
 const { test, expect } = require('./fixtures');
 
+async function createLiveSelection(extensionWorker, tabId) {
+  return extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        const target = document.querySelector('p') || document.body;
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
+        return selection.toString();
+      }
+    });
+    return result.result;
+  }, tabId);
+}
+
 async function isolatedTabState(extensionWorker, tabId) {
   const [result] = await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
     target:{tabId:id},
@@ -26,6 +46,15 @@ test('latest per-site selection settings win when content-script storage reads r
     body:'<!doctype html><html><head><title>Selection feature race</title></head><body><p>John 3:16</p></body></html>'
   }));
   await page.goto('https://example.com/selection-feature-race.html', {waitUntil:'domcontentloaded'});
+  await page.evaluate(() => {
+    const target = document.querySelector('p');
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
+  });
   const tabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({url:'https://example.com/selection-feature-race.html'}))[0]?.id
   );
@@ -224,7 +253,18 @@ test('repeated per-site feature toggles do not accumulate page-selection or doub
   );
   expect(Number.isInteger(tabId)).toBe(true);
   const button = page.locator('#blb-suite-page-selection-button');
-  await expect(button).toHaveCount(1);
+  await expect(button).toHaveCount(0);
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        const handlers = window.__blbSuitePageButtonHandlersV2 || {};
+        return ['mousedown','keydown','mouseup','keyup'].every(type => typeof handlers[type] === 'function');
+      }
+    });
+    return result.result;
+  }, tabId), {timeout:10000}).toBe(true);
 
   const instrumented = await extensionWorker.evaluate(async id => {
     const [result] = await chrome.scripting.executeScript({
@@ -284,7 +324,7 @@ test('repeated per-site feature toggles do not accumulate page-selection or doub
       pageSelectionButtonSites:{'example.com':true},
       doubleClickBlbSites:{'example.com':true}
     });
-    await expect(button).toHaveCount(1);
+    await expect(button).toHaveCount(0);
     await expect.poll(readActiveListeners).toEqual({
       mousedown:1, keydown:1, mouseup:1, keyup:1, dblclick:1
     });
@@ -519,8 +559,18 @@ test('X.com site activation waits for the content-script refresh listener withou
       });
       return {result,...state.result};
     }, tabId), {timeout:15000}).toMatchObject({
-      result:true,loaded:true,button:true,doubleClick:true
+      result:true,loaded:true,button:false,doubleClick:true
     });
+    await page.evaluate(() => {
+      const target = document.querySelector('p');
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
+    });
+    await expect(page.locator('#blb-suite-page-selection-button')).toBeVisible({timeout:10000});
     expect(await page.evaluate(() => performance.timeOrigin)).toBeTruthy();
   } finally {
     await extensionWorker.evaluate(() => {
@@ -618,6 +668,11 @@ test('per-site feature changes activate every already-open tab on the matching h
     });
     for (const tabId of tabIds) {
       await expect.poll(() => isolatedTabState(extensionWorker, tabId), {timeout:15000}).toEqual({
+        floatingButtonPresent:false,
+        doubleClickEnabled:true
+      });
+      await createLiveSelection(extensionWorker, tabId);
+      await expect.poll(() => isolatedTabState(extensionWorker, tabId), {timeout:10000}).toEqual({
         floatingButtonPresent:true,
         doubleClickEnabled:true
       });
@@ -707,6 +762,11 @@ test('host permission revocation disables both site features in every open tab u
       const injected = await extensionWorker.evaluate(id => ensureContentScriptInTab(id), tabId);
       expect(injected).toBe(true);
       await expect.poll(() => isolatedTabState(extensionWorker, tabId), {timeout:15000}).toEqual({
+        floatingButtonPresent:false,
+        doubleClickEnabled:true
+      });
+      await createLiveSelection(extensionWorker, tabId);
+      await expect.poll(() => isolatedTabState(extensionWorker, tabId), {timeout:10000}).toEqual({
         floatingButtonPresent:true,
         doubleClickEnabled:true
       });
@@ -783,12 +843,23 @@ test('content-script reinjection replaces the page-selection runtime message lis
     body: '<!doctype html><html><head><title>Page button reinjection</title></head><body><p>John 3:16</p></body></html>'
   }));
   await page.goto('https://example.com/page-button-reinjection.html', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(1);
+  await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(0);
 
   const tabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({ url: 'https://example.com/page-button-reinjection.html' }))[0]?.id
   );
   expect(Number.isInteger(tabId)).toBe(true);
+  // Lazy creation removes the DOM button as a readiness signal. Wait for the
+  // page-selection module's cleanup hook, which is installed after its runtime
+  // message listener and lifecycle are initialized.
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => typeof window.__blbPageSelectionButtonCleanup === 'function'
+    });
+    return injected.result;
+  }, tabId), {timeout:10000}).toBe(true);
 
   const initial = await extensionWorker.evaluate(async id => {
     const [injected] = await chrome.scripting.executeScript({
