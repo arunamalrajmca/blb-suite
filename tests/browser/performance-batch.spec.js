@@ -127,10 +127,10 @@ async function selectReference(expect, page, id) {
     selection.addRange(range);
   }, id);
   const button = page.locator('#blb-suite-page-selection-button');
-  await expect(button).toBeAttached({ timeout: 10000 });
   await page.evaluate(() => document.dispatchEvent(
     new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window })
   ));
+  await expect(button).toBeAttached({ timeout: 10000 });
   await expect(button).toBeVisible({ timeout: 10000 });
 }
 
@@ -261,10 +261,10 @@ async function runScenario(expect, scenario, page, context, worker, extensionId)
       selection.addRange(range);
     });
     const button = page.locator('#blb-suite-page-selection-button');
-    await expect(button).toBeAttached({ timeout: 10000 });
     await page.evaluate(() => document.dispatchEvent(
       new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window })
     ));
+    await expect(button).toBeAttached({ timeout: 10000 });
     await expect(button).toBeVisible({ timeout: 10000 });
     await closeBlbTabs(worker);
     const before = new Set((await getBlbTabs(worker)).map(tab => tab.id));
