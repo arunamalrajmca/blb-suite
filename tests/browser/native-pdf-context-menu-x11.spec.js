@@ -173,10 +173,11 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       console.log('X11 native context-menu screenshot unavailable: ' + captureError.message);
     }
 
-    // Use the native menu's keyboard type-ahead rather than clicking a
-    // hard-coded row coordinate. The real Chromium context menu remains open
-    // and receives the action; no extension handler is invoked directly.
-    execFileSync('xdotool', ['key','--clearmodifiers','s']);
+    // Match the complete extension-menu label. A single 's' is ambiguous
+    // because the browser's Search Google item also begins with that letter.
+    // Type-ahead still operates the real Chromium context menu; no extension
+    // handler is invoked directly.
+    execFileSync('xdotool', ['type','--clearmodifiers','--delay','40','Show on BLB']);
     execFileSync('xdotool', ['key','--clearmodifiers','Return']);
 
     await expect.poll(() => extensionWorker.evaluate(async () => {
