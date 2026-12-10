@@ -229,6 +229,14 @@ async function measureVariant(variant, extensionPath) {
     await worker.evaluate(() => classifySelectionForBlb('For God so loved the world'));
     measurements.push(await measureState(context, worker, extensionPath, 'after-indexed-lookup'));
 
+    // This mixed-reference paragraph exercises residual phrase absence checks.
+    // Measure after its classification to capture any retained full-corpus
+    // phrase sets separately from the reusable corpus and word postings.
+    await worker.evaluate(() => classifySelectionForBlb(
+      'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.'
+    ));
+    measurements.push(await measureState(context, worker, extensionPath, 'after-residual-phrase-scan'));
+
     // Exercise the real per-site content-script registration path rather than
     // adding synthetic manifest matches that would bypass production setup.
     await worker.evaluate(() => chrome.storage.local.set({
@@ -364,7 +372,7 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
     }));
 
     for (const record of records) {
-      expect(record.measurements).toHaveLength(record.variant === 'control' ? 4 : 8);
+      expect(record.measurements).toHaveLength(record.variant === 'control' ? 4 : 9);
       for (const measurement of record.measurements) {
         if (record.variant !== 'control') {
           expect(measurement.usedHeapBytes).toBeGreaterThan(0);

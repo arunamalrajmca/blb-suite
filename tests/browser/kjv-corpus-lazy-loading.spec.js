@@ -68,7 +68,7 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
       'removeKjvVerseTextFromSelection',
       'removeQuotedTextFromSelection',
       'extractKjvPassageSearchQuery',
-      'getKjvResidualPhraseIndex',
+      'residualPhraseExistsInCorpus',
       'residualPhraseDefinitelyAbsent',
       'isGeneratedKjvPhraseCandidate',
       'isKjvScannerCandidate',
@@ -166,6 +166,62 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
 
   const outputPath = process.env.BLB_CLASSIFICATION_PROFILE_OUTPUT;
   if (outputPath) fs.writeFileSync(outputPath, JSON.stringify(profile, null, 2) + '\n');
+});
+
+test('residual phrase absence checks preserve exact contiguous corpus semantics', async ({ extensionWorker }) => {
+  const results = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const presentPhrases = [
+      ['for', 'god', 'so'],
+      ['for', 'god', 'so', 'loved'],
+      ['for', 'god', 'so', 'loved', 'the']
+    ];
+    const absentCandidates = {
+      3: [
+        ['world', 'so', 'loved'], ['loved', 'so', 'god'],
+        ['god', 'for', 'world'], ['world', 'god', 'for']
+      ],
+      4: [
+        ['world', 'so', 'loved', 'for'], ['loved', 'so', 'god', 'for'],
+        ['god', 'for', 'world', 'so']
+      ],
+      5: [
+        ['world', 'so', 'loved', 'for', 'god'],
+        ['loved', 'so', 'god', 'for', 'world'],
+        ['god', 'for', 'world', 'so', 'loved']
+      ]
+    };
+    const absentPhrases = {};
+    for (const length of [3, 4, 5]) {
+      absentPhrases[length] = absentCandidates[length].find(words =>
+        words.every(word => !!KJV_CORPUS_WORD_VERSE_INDEX[word])
+          && !findExactKjvPhraseInLoadedCorpus(words)
+      );
+      if (!absentPhrases[length]) throw new Error('Could not find deterministic absent phrase for length ' + length);
+    }
+
+    const cases = [
+      ...presentPhrases.map(words => ({words, expectedAbsent:false})),
+      ...Object.values(absentPhrases).map(words => ({words, expectedAbsent:true})),
+      {words:['for','god','so','loved','the','world','not','in','vain'], expectedAbsent:false},
+      {words:[...absentPhrases[5],'and','the','lord'], expectedAbsent:true}
+    ];
+    return cases.map(({words, expectedAbsent}) => {
+      const oracleWords = words.length > 5 ? words.slice(0, 5) : words;
+      const oracleAbsent = !findExactKjvPhraseInLoadedCorpus(oracleWords);
+      return {
+        words,
+        expectedAbsent,
+        oracleAbsent,
+        actualAbsent:residualPhraseDefinitelyAbsent(words)
+      };
+    });
+  });
+
+  expect(results.every(result =>
+    result.oracleAbsent === result.expectedAbsent
+      && result.actualAbsent === result.expectedAbsent
+  )).toBe(true);
 });
 
 test.describe('On-demand normalized KJV corpus loading', () => {
