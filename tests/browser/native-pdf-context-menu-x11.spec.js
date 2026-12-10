@@ -176,8 +176,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // Click the actual Show on BLB row in Chromium's native context menu.
     // Its position is measured from the captured 1280×900 X11 menu layout;
     // keep the action as native pointer input, not a direct extension call.
-    const menuItemX = windowSize.X + Math.round(windowSize.WIDTH * 0.66);
-    const menuItemY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.72);
+    // The X11 workflow pins the desktop to 1280×900; the captured native
+    // menu places this row at approximately (840, 620) screen coordinates.
+    const menuItemX = 840;
+    const menuItemY = 620;
     execFileSync('xdotool', ['mousemove','--sync',String(menuItemX),String(menuItemY)]);
     execFileSync('xdotool', ['click','--clearmodifiers','1']);
 
