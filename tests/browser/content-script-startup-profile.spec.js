@@ -71,7 +71,7 @@ function summarizeProfile(profile, extensionId) {
   };
 }
 
-test('profile ordinary-site content-script startup CPU by source line', async ({
+test('profile ordinary-site content-script startup CPU after lazy KJV word-index initialization', async ({
   context, extensionStorage, extensionId, extensionWorker
 }) => {
   test.setTimeout(10 * 60 * 1000);
