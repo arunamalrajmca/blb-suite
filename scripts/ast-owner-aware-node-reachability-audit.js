@@ -548,7 +548,8 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
   if (profile) {
     for (const name of ['lexicalDirectHits', 'lexicalFallbackCalls', 'lexicalFallbackScopeVisits', 'lexicalFallbackCandidates',
       'edgeExtractionNodeVisits', 'edgeExtractionCallNodes', 'edgeExtractionImportNodes',
-      'edgeExtractionNewNodes', 'edgeExtractionCandidateNodes', 'edgeExtractionResolutionCalls']) {
+      'edgeExtractionNewNodes', 'edgeExtractionCandidateNodes', 'edgeExtractionResolutionCalls',
+      'requireNamePrefilterSkips']) {
       if (profile[name] === undefined) profile[name] = 0;
     }
   }
@@ -744,8 +745,13 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
     }
     return false;
   }
+  let requireAliasNames = null;
   function isRequireIdentifier(identifier, seen = new Set()) {
     if (!identifier || identifier.type !== 'Identifier') return false;
+    if (requireAliasNames && identifier.name !== 'require' && !requireAliasNames.has(identifier.name)) {
+      if (profile) profile.requireNamePrefilterSkips += 1;
+      return false;
+    }
     const variable = resolveLexicalVariable(identifier);
     if (!variable) return identifier.name === 'require';
     if (seen.has(variable)) return false;
@@ -1002,6 +1008,7 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
       }
     }
   });
+  requireAliasNames = new Set([...requireAliasVariables].map(variable => variable.name));
   addProfile('loaderBindingDiscoveryMs', phaseStarted);
   phaseStarted = profile ? performance.now() : 0;
   walkAst(parsed.ast, node => {
