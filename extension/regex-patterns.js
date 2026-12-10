@@ -9,7 +9,7 @@ globalThis.__blbSuiteContentBundleEvaluationCountV1 =
  * Use factories for RegExp values so stateful flags never leak lastIndex
  * between independent operations.
  */
-const BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERNS = Object.freeze([
+const BLB_SENSITIVE_SITE_URL_KEYWORDS = Object.freeze([
   'payments', 'hospital', 'healthcare', 'medical', 'mychart', 'clinic', 'pharmacy', 'prescription',
   'diagnosis', 'treatment', 'medical-record', 'dental', 'surgery', 'therapy',
   'laboratory', 'lab', 'insurance', 'insurer', 'insurance-claim', 'policies',
@@ -18,10 +18,13 @@ const BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERNS = Object.freeze([
   'financial', 'finance', 'tax', 'investment', 'wallet', 'billing', 'invoice',
   'transaction', 'transfer', 'deposit', 'withdrawal', 'confidential',
   'personal-data', 'attorney', 'legal', 'lawsuit'
-].map(keyword => {
-  const keywordPattern = keyword.replace(/-/g, '[- ]');
-  return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i');
-}));
+]);
+const BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERNS = Object.freeze(
+  BLB_SENSITIVE_SITE_URL_KEYWORDS.map(keyword => {
+    const keywordPattern = keyword.replace(/-/g, '[- ]');
+    return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i');
+  })
+);
 
 globalThis.BLBShared = Object.freeze({
   hostnames: Object.freeze({
@@ -38,16 +41,7 @@ globalThis.BLBShared = Object.freeze({
   // URL keywords intentionally favor broad suppression on potentially sensitive pages.
   // Keep this list centralized so URL classification can be extended without
   // adding another inline regular expression.
-  sensitiveSiteUrlKeywords: Object.freeze([
-    'payments', 'hospital', 'healthcare', 'medical', 'mychart', 'clinic', 'pharmacy', 'prescription',
-    'diagnosis', 'treatment', 'medical-record', 'dental', 'surgery', 'therapy',
-    'laboratory', 'lab', 'insurance', 'insurer', 'insurance-claim', 'policies',
-    'claim', 'claims', 'premium', 'beneficiary', 'coverage', 'reimbursement',
-    'banking', 'banker', 'credit', 'credit-card', 'credit-union', 'mortgage',
-    'financial', 'finance', 'tax', 'investment', 'wallet', 'billing', 'invoice',
-    'transaction', 'transfer', 'deposit', 'withdrawal', 'confidential',
-    'personal-data', 'attorney', 'legal', 'lawsuit'
-  ]),
+  sensitiveSiteUrlKeywords: BLB_SENSITIVE_SITE_URL_KEYWORDS,
   sensitiveSiteUrlKeywordPatterns: BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERNS,
   // Curated domain suffixes cover providers whose hostnames do not reveal
   // their category (for example chase.com). This reviewed seed list is not a
