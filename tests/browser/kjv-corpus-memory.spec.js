@@ -168,6 +168,13 @@ async function measureVariant(variant, extensionPath) {
     for (let tabCount = 1; tabCount <= 10; tabCount++) {
       const page = await context.newPage();
       await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+      const activated = await worker.evaluate(async url => {
+        const tabs = await chrome.tabs.query({});
+        const tab = tabs.find(candidate => candidate.url === url || candidate.pendingUrl === url);
+        if (!Number.isInteger(tab?.id)) return false;
+        return ensureContentScriptInTabWithRetry(tab.id, url);
+      }, page.url());
+      if (!activated) throw new Error('Production content-script activation failed for ' + page.url());
       await page.waitForFunction(
         () => window.__blbSuiteContentScriptLoadedV2 === true,
         null,
