@@ -52,7 +52,7 @@ function summarizeProfile(profile, extensionId) {
   };
 }
 
-test('profile ordinary-site content-script startup CPU by extension file', async ({
+test('profile ordinary-site content-script startup CPU after alias and regex optimizations', async ({
   context, extensionStorage, extensionId
 }) => {
   test.setTimeout(10 * 60 * 1000);
