@@ -116,7 +116,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // The captured focused-window screenshot places the text center at
     // approximately 79% of the window height (the root screenshot includes
     // additional window-manager space). Aim at the glyph center, not 75%.
-    const centerY = Math.round(windowSize.HEIGHT * 0.79);
+    const centerY = Math.round(windowSize.HEIGHT * 0.792);
     const selectionStartX = centerX - 90;
     const selectionEndX = centerX + 90;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
