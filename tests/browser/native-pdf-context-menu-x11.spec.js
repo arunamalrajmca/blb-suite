@@ -113,11 +113,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
     const centerX = Math.round(windowSize.WIDTH / 2);
-    // At the PDF viewer's default 100% zoom, the 11-inch page is taller than
-    // the viewport; its centered text lies around three quarters of the X11 window height.
-    // The window geometry includes the browser chrome; 80% overshoots the
-    // rendered text in the 1280x900 headed runner.
-    const centerY = Math.round(windowSize.HEIGHT * 0.75);
+    // The PDF screenshot places the rendered text center at about 76% of
+    // the full X11 window height (the browser chrome is included in HEIGHT).
+    // Keep the drag and right-click on the actual text baseline, not above it.
+    const centerY = Math.round(windowSize.HEIGHT * 0.76);
     const selectionStartX = centerX - 105;
     const selectionEndX = centerX + 105;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
