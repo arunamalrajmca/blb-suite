@@ -97,15 +97,21 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
     console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
-    // Keep the PDF viewer layout unchanged. The screenshot places the text
-    // near 79.2% of the browser-window height; derive its screen coordinate
-    // from the actual window geometry before sending real X11 pointer events.
+    // Read the real window geometry so all pointer input uses screen
+    // coordinates rather than synthetic window-relative X events.
     const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',focusedWindow], {encoding:'utf8'});
     const windowSize = Object.fromEntries(geometry.split(/\r?\n/)
       .map(line => line.match(/^(X|Y|WIDTH|HEIGHT)=(\d+)$/))
       .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
+
+    // Close the PDF thumbnail sidebar with a real pointer click. Leaving it
+    // open shifts the rendered page and its selectable text about 150px right.
+    execFileSync('xdotool', ['mousemove','--sync',String(windowSize.X + 32),String(windowSize.Y + 115)]);
+    execFileSync('xdotool', ['click','--clearmodifiers','1']);
+    await pdfPage.waitForTimeout(350);
+
     const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
     // The captured native viewer screenshot places the glyph at y≈675 in an
     // 851px window. Use absolute X11 screen coordinates; --window sends
