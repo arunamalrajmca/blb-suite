@@ -175,6 +175,10 @@ async function measureVariant(variant, extensionPath) {
         return ensureContentScriptInTabWithRetry(tab.id, url);
       }, page.url());
       if (!activated) throw new Error('Production content-script activation failed for ' + page.url());
+      // Persistent registrations apply to subsequent document loads. Reload
+      // after the production registration step so the page receives the bundle
+      // through Chrome's normal registered-content-script lifecycle.
+      await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForFunction(
         () => window.__blbSuiteContentScriptLoadedV2 === true,
         null,
