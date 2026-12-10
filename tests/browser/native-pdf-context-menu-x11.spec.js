@@ -23,8 +23,12 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // PDF renderer, rather than an HTML imitation or synthetic tab object,
     // will display the document used by this test.
     await page.goto('data:text/html;charset=utf-8,' + encodeURIComponent(`
-      <!doctype html><html><body style="font:24pt Arial;margin:0;padding:0">
-      <p style="position:absolute;left:72pt;top:72pt;margin:0">John 3:16</p></body></html>
+      <!doctype html><html><head><style>
+      @page { size: 8.5in 11in; margin: 0; }
+      html, body { width: 8.5in; height: 11in; margin: 0; padding: 0; }
+      p { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+          margin: 0; white-space: nowrap; font: 24pt Arial; }
+      </style></head><body><p>John 3:16</p></body></html>
     `));
     cdp = await context.newCDPSession(page);
     const printed = await cdp.send('Page.printToPDF', {
@@ -93,13 +97,25 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
     console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
-    // The generated PDF's selectable 'John 3:16' text is centered in the
-    // fixed 1280x900 X11 viewport. Drag across the full text line so Chromium
-    // exposes an actual selection to the browser-owned context-menu handler.
+    // Center the text on the PDF page and derive the native pointer path from
+    // the actual Chromium window geometry. This avoids assuming a fixed X11
+    // window size or a fixed PDF page offset.
+    const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',focusedWindow], {encoding:'utf8'});
+    const windowSize = Object.fromEntries(geometry.split(/\r?\n/)
+      .map(line => line.match(/^(X|Y|WIDTH|HEIGHT)=(\d+)$/))
+      .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
+    expect(windowSize.WIDTH).toBeGreaterThan(0);
+    expect(windowSize.HEIGHT).toBeGreaterThan(0);
+    const centerX = Math.round(windowSize.WIDTH / 2);
+    const centerY = Math.round(windowSize.HEIGHT / 2);
+    const selectionStartX = centerX - 105;
+    const selectionEndX = centerX + 105;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'515','307']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,
+      String(selectionStartX),String(centerY)]);
     execFileSync('xdotool', ['mousedown','1']);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'670','307']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,
+      String(selectionEndX),String(centerY)]);
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(500);
 
@@ -144,11 +160,12 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       console.log('X11 native context-menu screenshot unavailable: ' + captureError.message);
     }
 
-    // The X11 root screenshot places the native "Show on BLB" row at a
-    // stable window-relative point in this fixed 1280x900 PDF viewer layout.
-    // Click the actual browser-owned menu row, not the renderer or handler.
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'715','564']);
-    execFileSync('xdotool', ['click','--clearmodifiers','1']);
+    // Use the native menu's keyboard type-ahead rather than clicking a
+    // hard-coded row coordinate. The real Chromium context menu remains open
+    // and receives the action; no extension handler is invoked directly.
+    execFileSync('xdotool', ['key','--clearmodifiers','s']);
+    execFileSync('xdotool', ['type','--clearmodifiers','--delay','40','Show on BLB']);
+    execFileSync('xdotool', ['key','--clearmodifiers','Return']);
 
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
