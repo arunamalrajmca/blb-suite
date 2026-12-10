@@ -18,6 +18,11 @@ on:
       - 'package-lock.json'
       - 'tests/browser/kjv-corpus-memory.spec.js'
       - '.github/workflows/browser-e2e-performance.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - 'tests/browser/kjv-corpus-memory.spec.js'
+      - '.github/workflows/browser-e2e-performance.yml'
   workflow_dispatch:
 
 concurrency:
