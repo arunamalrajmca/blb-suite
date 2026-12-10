@@ -61,7 +61,17 @@ test('selection pipeline phase benchmark: parser, live DOM context, and KJV corp
     doubleClickBlbSites: { 'example.com': true }
   });
   await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#blb-suite-page-selection-button')).toBeAttached({ timeout: 10000 });
+  const contentScriptReady = () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
+    if (!Number.isInteger(tab?.id)) return false;
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => window.__blbSuiteContentScriptLoadedV2 === true
+    });
+    return injected?.result === true;
+  });
+  await expect.poll(contentScriptReady, { timeout: 10000 }).toBe(true);
   const selectionProbe = await page.evaluate(() => {
     const paragraph = document.createElement('p');
     paragraph.id = 'blb-selection-phase-context-fixture';
@@ -74,6 +84,7 @@ test('selection pipeline phase benchmark: parser, live DOM context, and KJV corp
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     return {
       text: selection.toString(),
       rangeCount: selection.rangeCount,
@@ -82,6 +93,7 @@ test('selection pipeline phase benchmark: parser, live DOM context, and KJV corp
   });
   expect(selectionProbe.text).toBe('John');
   expect(selectionProbe.rangeCount).toBe(1);
+  await expect(page.locator('#blb-suite-page-selection-button')).toBeAttached({ timeout: 10000 });
   const domMeasurement = await extensionWorker.evaluate(async () => {
     const tabs = await chrome.tabs.query({ url: 'https://example.com/*' });
     const tab = tabs[0];
