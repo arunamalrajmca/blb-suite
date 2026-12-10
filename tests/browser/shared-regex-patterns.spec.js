@@ -645,6 +645,7 @@ test('Chrome Web Store suppresses all extension injection and selection actions 
   });
 });
 
+// Compare the production combined matcher against the retained per-keyword regex catalog.
 test('combined sensitive URL keyword pattern preserves matching and reduces matcher passes', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => {
     const keywords = BLBShared.sensitiveSiteUrlKeywords;
