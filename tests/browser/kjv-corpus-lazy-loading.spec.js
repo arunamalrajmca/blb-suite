@@ -111,7 +111,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       const decision = await classifySelectionForBlb('For God so loved the world');
       return {
         decisionType: decision.type,
-        versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
         verseCount: KJV_CORPUS_VERSES?.length,
         indexLoaded: (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX)
           && typeof KJV_CORPUS_WORD_VERSE_INDEX === 'object',
@@ -128,25 +128,56 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(['KJV_PHRASE', 'KJV_REFERENCE_RANGE']).toContain(result.decisionType);
   });
 
-  test('short exact whitelist phrases verify against verse text without loading the large indexes', async ({ extensionWorker }) => {
+  test('short exact whitelist phrases return without loading corpus data', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const decision = await classifySelectionForBlb('God is love');
       return {
         decisionType: decision.type,
         query: decision.kjvPassageQuery,
-        versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
         wordIndexLoaded: (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX),
-        phraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX,
-        exactMatch: !!findExactKjvPhraseInLoadedCorpus(['god', 'is', 'love'])
+        phraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX
       };
     });
 
     expect(result.decisionType).toBe('KJV_PASSAGE');
     expect(result.query).toBe('"god is love"');
-    expect(result.versesLoaded).toBe(true);
+    expect(result.versesLoaded).toBe(false);
     expect(result.wordIndexLoaded).toBe(false);
     expect(result.phraseIndexLoaded).toBe(false);
-    expect(result.exactMatch).toBe(true);
+  });
+
+  test('every curated short-whitelist phrase is present in the normalized KJV corpus', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      await ensureKjvVerseEntriesLoaded();
+      const phrases = [...KJV_PASSAGE_SHORT_WHITELIST];
+      const missing = phrases.filter(phrase =>
+        !findExactKjvPhraseInLoadedCorpus(phrase.split(/\s+/))
+      );
+      return {phrases, missing};
+    });
+
+    expect(result.phrases.length).toBeGreaterThan(0);
+    expect(result.missing).toEqual([]);
+  });
+
+  test('generated short phrases preserve Criteria Search and load the phrase index on demand', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const decision = await classifySelectionForBlb('good conscience');
+      return {
+        decisionType: decision.type,
+        query: decision.kjvPassageQuery,
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
+        wordIndexLoaded: (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX),
+        phraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX
+      };
+    });
+
+    expect(result.decisionType).toBe('KJV_PASSAGE');
+    expect(result.query).toContain('good conscience');
+    expect(result.versesLoaded).toBe(true);
+    expect(result.wordIndexLoaded).toBe(true);
+    expect(result.phraseIndexLoaded).toBe(true);
   });
 
   test('non-whitelist short phrases retain indexed corpus verification', async ({ extensionWorker }) => {
@@ -155,7 +186,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       return {
         decisionType: decision.type,
         query: decision.kjvPassageQuery,
-        versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
         wordIndexLoaded: (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX),
         phraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX
       };
@@ -194,7 +225,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         return {
           type: decision.type,
           query: decision.kjvPassageQuery,
-          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
           wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
             && !!KJV_CORPUS_WORD_VERSE_INDEX,
           phraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX
@@ -203,7 +234,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       expect(beforeRestart).toEqual({
         type: 'KJV_PASSAGE',
         query: '"god is love"',
-        versesLoaded: true,
+        versesLoaded: false,
         wordIndexLoaded: false,
         phraseIndexLoaded: false
       });
@@ -229,6 +260,13 @@ test.describe('On-demand normalized KJV corpus loading', () => {
           wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
         };
         const phrase = await classifySelectionForBlb('God is love');
+        const afterWhitelistPhrase = {
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
+          wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
+            && !!KJV_CORPUS_WORD_VERSE_INDEX,
+          phraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX
+        };
+        const passage = await classifySelectionForBlb('For God so loved the world');
         return {
           initial,
           referenceType: reference.type,
@@ -236,10 +274,12 @@ test.describe('On-demand normalized KJV corpus loading', () => {
           afterFastPaths,
           phraseType: phrase.type,
           phraseQuery: phrase.kjvPassageQuery,
-          versesLoadedAfterPhrase: Array.isArray(KJV_CORPUS_VERSES),
-          wordIndexLoadedAfterPhrase: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
+          afterWhitelistPhrase,
+          passageType: passage.type,
+          versesLoadedAfterPassage: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
+          wordIndexLoadedAfterPassage: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
             && !!KJV_CORPUS_WORD_VERSE_INDEX,
-          phraseIndexLoadedAfterPhrase: !!KJV_CORPUS_PHRASE_INDEX
+          phraseIndexLoadedAfterPassage: !!KJV_CORPUS_PHRASE_INDEX
         };
       });
 
@@ -249,9 +289,15 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       expect(afterRestart.afterFastPaths).toEqual({ versesLoaded:false, wordIndexLoaded:false });
       expect(afterRestart.phraseType).toBe('KJV_PASSAGE');
       expect(afterRestart.phraseQuery).toBe('"god is love"');
-      expect(afterRestart.versesLoadedAfterPhrase).toBe(true);
-      expect(afterRestart.wordIndexLoadedAfterPhrase).toBe(false);
-      expect(afterRestart.phraseIndexLoadedAfterPhrase).toBe(false);
+      expect(afterRestart.afterWhitelistPhrase).toEqual({
+        versesLoaded:false,
+        wordIndexLoaded:false,
+        phraseIndexLoaded:false
+      });
+      expect(afterRestart.passageType).toBe('KJV_REFERENCE_RANGE');
+      expect(afterRestart.versesLoadedAfterPassage).toBe(true);
+      expect(afterRestart.wordIndexLoadedAfterPassage).toBe(true);
+      expect(afterRestart.phraseIndexLoadedAfterPassage).toBe(false);
     } finally {
       await restartedContext.close();
     }
@@ -376,7 +422,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       return {
         firstAttemptFailed,
         requests,
-        versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
         indexLoaded: (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX)
       };
     });
@@ -629,7 +675,7 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
         const firstPhraseUseMs = performance.now() - firstPhraseStartedAt;
         const firstUseProfileEvents = [...(globalThis.__BLB_PROFILE_LOAD__?.events || [])];
         const afterFirstPhrase = {
-          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
           wordIndexLoaded: (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX),
           phraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX
         };
@@ -641,7 +687,7 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
         const deferredWordIndexUseMs = performance.now() - deferredStartedAt;
         const deferredUseProfileEvents = [...(globalThis.__BLB_PROFILE_LOAD__?.events || [])];
         const afterDeferredUse = {
-          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
           wordIndexLoaded: (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX),
           phraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX
         };
@@ -819,11 +865,11 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     // reference/range resolution is requested.
     expect(sample.corpusLoadedAtStartup).toBe(false);
     expect(sample.corpusStillLoadedAfterFastPaths).toBe(false);
-    expect(sample.afterFirstPhrase.versesLoaded).toBe(true);
+    expect(sample.afterFirstPhrase.versesLoaded).toBe(sample.variant === 'baseline');
     expect(sample.afterDeferredUse.versesLoaded).toBe(true);
     expect(sample.afterDeferredUse.wordIndexLoaded).toBe(true);
-    // Current main already contains the short-phrase whitelist optimization,
-    // so both variants must defer the word and phrase indexes at this point.
+    // Only the candidate bypasses verse-corpus loading for the curated
+    // whitelist phrase. Both variants defer the word and phrase indexes.
     expect(sample.afterFirstPhrase.wordIndexLoaded).toBe(false);
     expect(sample.afterFirstPhrase.phraseIndexLoaded).toBe(false);
     // The longer exact passage loads the word index, but not the phrase index.
