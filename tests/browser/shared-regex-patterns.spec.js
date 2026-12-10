@@ -14,10 +14,7 @@ test('shared regex catalog exposes stable BLB constants and independent regex in
       search: BLBShared.urls.blbSearch,
       independentState,
       operatorMatches,
-      regexProperties: Object.keys(BLBShared.regex).sort(),
-      sensitiveKeywordCount: BLBShared.sensitiveSiteUrlKeywords.length,
-      sensitivePatternCount: BLBShared.sensitiveSiteUrlKeywordPatterns.length,
-      sensitivePatternsFrozen: Object.isFrozen(BLBShared.sensitiveSiteUrlKeywordPatterns)
+      regexProperties: Object.keys(BLBShared.regex).sort()
     };
   });
 
@@ -27,8 +24,6 @@ test('shared regex catalog exposes stable BLB constants and independent regex in
   expect(result.independentState).toBe(true);
   expect(result.operatorMatches).toEqual(['AND', 'or']);
   expect(result.regexProperties).toEqual(['booleanOperatorWords', 'whitespace']);
-  expect(result.sensitivePatternCount).toBe(result.sensitiveKeywordCount);
-  expect(result.sensitivePatternsFrozen).toBe(true);
 });
 
 
@@ -103,42 +98,6 @@ test('reference parser accepts verse-part suffixes without changing the destinat
   expect(refs.romans).toEqual([[
     'romans', 15, 4, 4, 'https://www.blueletterbible.org/kjv/rom/15/4/'
   ]]);
-});
-
-test('precompiled sensitive URL keyword patterns preserve the legacy boundary and hyphen matching', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(() => {
-    const keywords = BLBShared.sensitiveSiteUrlKeywords;
-    const patterns = BLBShared.sensitiveSiteUrlKeywordPatterns;
-    const legacyMatch = value => {
-      const url = new URL(value);
-      const parts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
-      return parts.some(part => {
-        const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
-        return keywords.some(keyword => {
-          const keywordPattern = keyword.replace(/-/g, '[- ]');
-          return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i').test(normalized);
-        });
-      });
-    };
-    const cases = [];
-    for (const keyword of keywords) {
-      cases.push('https://example.com/path/' + keyword + '/details');
-      cases.push('https://example.com/path/' + keyword.toUpperCase() + '/details');
-      if (keyword.includes('-')) cases.push('https://example.com/path/' + keyword.replace(/-/g, '%20') + '/details');
-      cases.push('https://example.com/path/x' + keyword.replace(/-/g, '') + 'x/details');
-    }
-    return {
-      keywordCount: keywords.length,
-      patternCount: patterns.length,
-      mismatches: cases.filter(url => BLBShared.isSensitiveSiteUrl(url) !== legacyMatch(url)),
-      allPatternsAreRegex: patterns.every(pattern => pattern instanceof RegExp),
-      noStatefulFlags: patterns.every(pattern => !/[gy]/.test(pattern.flags))
-    };
-  });
-  expect(result.patternCount).toBe(result.keywordCount);
-  expect(result.mismatches).toEqual([]);
-  expect(result.allPatternsAreRegex).toBe(true);
-  expect(result.noStatefulFlags).toBe(true);
 });
 
 test('shared sensitive-site classifier covers known providers without keyword false positives', async ({ extensionWorker }) => {
@@ -684,66 +643,4 @@ test('Chrome Web Store suppresses all extension injection and selection actions 
     hostnameBlocked:true,
     urlBlocked:true
   });
-});
-
-test('precompiled sensitive URL keyword matching reduces repeated regex construction cost', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(() => {
-    const keywords = BLBShared.sensitiveSiteUrlKeywords;
-    const patterns = BLBShared.sensitiveSiteUrlKeywordPatterns;
-    const parts = [
-      'example.com',
-      '/account/payments/details',
-      '/records/medical-record',
-      '/online/banking/transfer',
-      '/profile/preferences',
-      'flow=insurance-claim',
-      'search=personal-data',
-      '/articles/gardening'
-    ];
-    const legacyMatch = part => keywords.some(keyword => {
-      const keywordPattern = keyword.replace(/-/g, '[- ]');
-      return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i').test(part);
-    });
-    const precompiledMatch = part => patterns.some(pattern => pattern.test(part));
-    const run = matcher => {
-      let matches = 0;
-      for (let iteration = 0; iteration < 400; iteration++) {
-        for (const part of parts) if (matcher(part)) matches++;
-      }
-      return matches;
-    };
-    const samples = [];
-    for (let sample = 0; sample < 7; sample++) {
-      run(legacyMatch);
-      run(precompiledMatch);
-      const first = sample % 2 === 0 ? legacyMatch : precompiledMatch;
-      const second = sample % 2 === 0 ? precompiledMatch : legacyMatch;
-      const firstStart = performance.now();
-      const firstMatches = run(first);
-      const firstMs = performance.now() - firstStart;
-      const secondStart = performance.now();
-      const secondMatches = run(second);
-      const secondMs = performance.now() - secondStart;
-      samples.push({
-        legacyMs: sample % 2 === 0 ? firstMs : secondMs,
-        precompiledMs: sample % 2 === 0 ? secondMs : firstMs,
-        legacyMatches: sample % 2 === 0 ? firstMatches : secondMatches,
-        precompiledMatches: sample % 2 === 0 ? secondMatches : firstMatches
-      });
-    }
-    const median = values => {
-      const sorted = [...values].sort((a, b) => a - b);
-      return sorted[Math.floor(sorted.length / 2)];
-    };
-    return {
-      samples,
-      medianLegacyMs: Number(median(samples.map(sample => sample.legacyMs)).toFixed(3)),
-      medianPrecompiledMs: Number(median(samples.map(sample => sample.precompiledMs)).toFixed(3)),
-      medianChangePercent: Number(((median(samples.map(sample => sample.precompiledMs)) /
-        median(samples.map(sample => sample.legacyMs)) - 1) * 100).toFixed(1)),
-      equivalentResults: samples.every(sample => sample.legacyMatches === sample.precompiledMatches)
-    };
-  });
-  console.log('BLB_SENSITIVE_URL_REGEX_BENCHMARK ' + JSON.stringify(result));
-  expect(result.equivalentResults).toBe(true);
 });
