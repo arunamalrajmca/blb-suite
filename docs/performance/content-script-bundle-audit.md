@@ -25,7 +25,7 @@ The groups describe responsibilities, not independent loadable chunks. Several f
 
 ### 2. Ordinary-site feature activation currently selects the full bundle
 
-`contentScriptFilesForTab()` returns the full 22-file bundle when a supported source collector is enabled, when a per-site page-button or Double-Click preference is enabled, or when Redirect is enabled on a configured redirect host. Thus enabling only one site feature can still register all 22 isolated-world files.
+`contentScriptFilesForTab()` returns the full 22-file bundle for hosts present in the source-page collector registry, when a per-site page-button or Double-Click preference is enabled, or when Redirect is enabled on a configured redirect host. Thus enabling only one site feature can still register all 22 isolated-world files.
 
 When global Redirect is enabled on a host that needs only the generic handlers, the selector returns the two redirect-only scripts instead:
 
