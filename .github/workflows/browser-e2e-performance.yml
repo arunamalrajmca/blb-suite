@@ -299,21 +299,41 @@ jobs:
       - name: Install dependencies
         run: npm install --prefer-offline --no-audit --no-fund
 
+      - name: Prepare exact PR-base extension for matched profiling
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch origin "$PR_BASE_SHA" --depth=1
+          git worktree add "$RUNNER_TEMP/blb-startup-baseline" "$PR_BASE_SHA"
+
+      - name: Run exhaustive book-alias equivalence test
+        run: node scripts/test-book-alias-map-equivalence.js
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Run 11-sample content-script startup CPU profile
+      - name: Profile 11 baseline activations
         env:
+          BLB_EXTENSION_PATH: ${{ runner.temp }}/blb-startup-baseline/extension
           BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 11
-          BLB_CONTENT_STARTUP_PROFILE_OUTPUT: test-results/content-script-startup-profile.jsonl
+          BLB_CONTENT_STARTUP_PROFILE_OUTPUT: ${{ runner.temp }}/content-script-startup-baseline.jsonl
         run: npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
 
-      - name: Upload raw CPU profiles
+      - name: Profile 11 optimized candidate activations
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 11
+          BLB_CONTENT_STARTUP_PROFILE_OUTPUT: ${{ runner.temp }}/content-script-startup-candidate.jsonl
+        run: npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
+
+      - name: Upload matched baseline and candidate CPU profiles
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: blb-content-script-startup-cpu-profile
-          path: test-results/content-script-startup-profile.jsonl
+          path: |
+            ${{ runner.temp }}/content-script-startup-baseline.jsonl
+            ${{ runner.temp }}/content-script-startup-candidate.jsonl
           if-no-files-found: ignore
           retention-days: 30
 
