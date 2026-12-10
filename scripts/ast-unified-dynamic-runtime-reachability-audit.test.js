@@ -94,6 +94,39 @@ test('retains unknown external callers for exported callback-parameter functions
 });
 
 
+test('retains unknown callers for callback-taking functions returned by exported factories', () => {
+  const result = run({
+    'package.json': JSON.stringify({
+      main: 'scripts/main.js',
+      scripts: { audit: 'node scripts/main.js' }
+    }),
+    'scripts/main.js': [
+      'export function makeRegistrar() {',
+      '  return function register(handler) {',
+      '    chrome.runtime.onMessage.addListener(handler);',
+      '  };',
+      '}',
+      'function localHandler(message) { return message; }',
+      'const register = makeRegistrar();',
+      'register(localHandler);'
+    ].join('\\n')
+  });
+  const registration = result.dynamicSites.find(item =>
+    item.kind === 'external-callback-registration' &&
+    item.expression === 'chrome.runtime.onMessage.addListener');
+  assert.ok(registration, JSON.stringify(result.dynamicSites));
+  assert.equal(registration.certainty, 'partially-resolved-interprocedural-callback-arguments',
+    JSON.stringify(registration));
+  assert.ok(registration.callbackTargets.some(target => target.includes('localHandler')),
+    JSON.stringify(registration));
+  assert.equal(result.uncertainty.filter(item =>
+    item.kind === 'unresolved-external-callback-owner' &&
+    item.registrationApi === 'chrome.runtime.onMessage.addListener').length, 1,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+
 test('keeps nested callback wrappers uncertain when an intermediate parameter has no known caller', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
