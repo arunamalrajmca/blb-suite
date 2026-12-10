@@ -234,7 +234,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       expect(beforeRestart).toEqual({
         type: 'KJV_PASSAGE',
         query: '"god is love"',
-        versesLoaded: true,
+        versesLoaded: false,
         wordIndexLoaded: false,
         phraseIndexLoaded: false
       });
@@ -260,6 +260,13 @@ test.describe('On-demand normalized KJV corpus loading', () => {
           wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
         };
         const phrase = await classifySelectionForBlb('God is love');
+        const afterWhitelistPhrase = {
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
+          wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
+            && !!KJV_CORPUS_WORD_VERSE_INDEX,
+          phraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX
+        };
+        const passage = await classifySelectionForBlb('For God so loved the world');
         return {
           initial,
           referenceType: reference.type,
@@ -267,10 +274,12 @@ test.describe('On-demand normalized KJV corpus loading', () => {
           afterFastPaths,
           phraseType: phrase.type,
           phraseQuery: phrase.kjvPassageQuery,
-          versesLoadedAfterPhrase: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
-          wordIndexLoadedAfterPhrase: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
+          afterWhitelistPhrase,
+          passageType: passage.type,
+          versesLoadedAfterPassage: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
+          wordIndexLoadedAfterPassage: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
             && !!KJV_CORPUS_WORD_VERSE_INDEX,
-          phraseIndexLoadedAfterPhrase: !!KJV_CORPUS_PHRASE_INDEX
+          phraseIndexLoadedAfterPassage: !!KJV_CORPUS_PHRASE_INDEX
         };
       });
 
@@ -280,9 +289,15 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       expect(afterRestart.afterFastPaths).toEqual({ versesLoaded:false, wordIndexLoaded:false });
       expect(afterRestart.phraseType).toBe('KJV_PASSAGE');
       expect(afterRestart.phraseQuery).toBe('"god is love"');
-      expect(afterRestart.versesLoadedAfterPhrase).toBe(true);
-      expect(afterRestart.wordIndexLoadedAfterPhrase).toBe(false);
-      expect(afterRestart.phraseIndexLoadedAfterPhrase).toBe(false);
+      expect(afterRestart.afterWhitelistPhrase).toEqual({
+        versesLoaded:false,
+        wordIndexLoaded:false,
+        phraseIndexLoaded:false
+      });
+      expect(afterRestart.passageType).toBe('KJV_REFERENCE_RANGE');
+      expect(afterRestart.versesLoadedAfterPassage).toBe(true);
+      expect(afterRestart.wordIndexLoadedAfterPassage).toBe(true);
+      expect(afterRestart.phraseIndexLoadedAfterPassage).toBe(false);
     } finally {
       await restartedContext.close();
     }
