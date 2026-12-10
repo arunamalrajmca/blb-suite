@@ -9,6 +9,21 @@ const {
   activateBlbTabForPath
 } = require('./extension-test-helpers');
 
+async function createLiveSelectionForPageButton(page, paragraphId) {
+  await page.evaluate(id => {
+    const paragraph = document.createElement('p');
+    paragraph.id = id;
+    paragraph.textContent = 'John 3:16';
+    document.body.appendChild(paragraph);
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
+  }, paragraphId);
+}
+
 test('MV3 service worker starts', async ({ context, extensionId }) => {
   expect(extensionId).toMatch(/^[a-z]{32}$/);
   expect(context.serviceWorkers().length).toBeGreaterThan(0);
@@ -852,6 +867,8 @@ test('reinjecting the current content bundle replaces a stale Show on BLB contro
     doubleClickBlbSites:{}
   });
   await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
+  // The floating control is created lazily only after a live selection.
+  await createLiveSelectionForPageButton(page, 'blb-e2e-pre-reload-show-on-blb');
   const button = page.locator('#blb-suite-page-selection-button');
   await expect(button).toBeAttached({timeout:10000});
   await page.evaluate(() => {
@@ -1920,6 +1937,7 @@ test('content settings listener is replaced exactly once on repeated bundle rein
     doubleClickBlbSites:{}
   });
   await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
+  await createLiveSelectionForPageButton(page, 'blb-e2e-content-settings-reinjection');
   await expect(page.locator('#blb-suite-page-selection-button')).toBeAttached({timeout:10000});
 
   const tabId = await extensionWorker.evaluate(async () =>
@@ -2089,6 +2107,7 @@ test('a delayed host-permission snapshot from a retired bundle cannot disable th
     siteHostAccessRevokedSites:{}
   });
   await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
+  await createLiveSelectionForPageButton(page, 'blb-e2e-permission-snapshot-reinjection');
   await expect(page.locator('#blb-suite-page-selection-button')).toBeAttached({timeout:10000});
   const tabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id

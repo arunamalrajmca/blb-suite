@@ -81,6 +81,26 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+  test('KJV word membership index defers Set allocation until its first lookup', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(() => {
+      const isSet = KJV_CORPUS_WORD_INDEX instanceof Set;
+      const before = KJV_CORPUS_WORD_INDEX.initialized;
+      const knownWord = KJV_CORPUS_WORD_INDEX.has('grace');
+      const knownApostropheWord = KJV_CORPUS_WORD_INDEX.has("aaron's");
+      const unknownWord = KJV_CORPUS_WORD_INDEX.has('notawordblbsuite');
+      const after = KJV_CORPUS_WORD_INDEX.initialized;
+      return { isSet, before, knownWord, knownApostropheWord, unknownWord, after };
+    });
+    expect(result).toEqual({
+      isSet: true,
+      before: false,
+      knownWord: true,
+      knownApostropheWord: true,
+      unknownWord: false,
+      after: true
+    });
+  });
+
   test('ordinary startup and reference-only classification do not load corpus data', async ({ extensionWorker }) => {
     const state = await extensionWorker.evaluate(async () => {
       const before = {
