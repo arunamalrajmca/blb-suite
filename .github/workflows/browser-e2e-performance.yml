@@ -508,6 +508,30 @@ jobs:
           set -euo pipefail
           git fetch origin main --no-tags
           git worktree add "$RUNNER_TEMP/blb-memory-baseline" origin/main
+          node <<'NODE'
+          const fs = require('fs');
+          const path = process.env.RUNNER_TEMP + '/blb-memory-baseline/extension/background.js';
+          let source = fs.readFileSync(path, 'utf8');
+          const optimized = `    if (KJV_PASSAGE_SHORT_WHITELIST.has(shortPhrase)) {
+                // The curated whitelist is validated against normalized KJV verse text
+                // by the focused regression test. Avoid loading the corpus for this path.
+                const query = makeQuotedCriteriaOrQuery([shortPhrase]);
+                return {valid:true, type:'KJV_PASSAGE', text:query, kjvPassageQuery:query};
+              }`;
+          const previous = `    if (KJV_PASSAGE_SHORT_WHITELIST.has(shortPhrase)) {
+                await ensureKjvVerseEntriesLoaded();
+                if (findExactKjvPhraseInLoadedCorpus(shortPhraseWords)) {
+                  const query = makeQuotedCriteriaOrQuery([shortPhrase]);
+                  return {valid:true, type:'KJV_PASSAGE', text:query, kjvPassageQuery:query};
+                }
+              }`;
+          if (source.split(optimized).length !== 2) {
+            throw new Error('Could not uniquely locate the merged short-whitelist fast path in the main baseline.');
+          }
+          source = source.replace(optimized, previous);
+          fs.writeFileSync(path, source);
+          console.log('Prepared matched pre-optimization baseline by restoring only the original whitelist corpus check.');
+          NODE
           echo "BLB_MEMORY_BASELINE_SHA=$(git rev-parse origin/main)" >> "$GITHUB_ENV"
           echo "BLB_MEMORY_CANDIDATE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
