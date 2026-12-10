@@ -170,6 +170,7 @@ async function measureVariant(variant, extensionPath) {
       await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(
         () => window.__blbSuiteContentScriptLoadedV2 === true,
+        null,
         { timeout: 10000 }
       );
       contentPages.push(page);
