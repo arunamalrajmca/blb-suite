@@ -2154,7 +2154,7 @@ function run(root=path.resolve(__dirname,'..')){
     'edgeExtractionOtherStaticMemberCalls','edgeExtractionDynamicMemberCalls',
     'edgeExtractionNestedCalleeCalls','edgeExtractionOtherCalleeCalls',
     'edgeExtractionImportNodes','edgeExtractionNewNodes','edgeExtractionCandidateNodes',
-    'edgeExtractionResolutionCalls','requireNamePrefilterSkips']){
+    'edgeExtractionStaticModuleRequestChecks','edgeExtractionResolutionCalls','requireNamePrefilterSkips']){
     console.log('[cross_module] module_edge_'+name+'='+ (moduleGraphProfile['moduleEdge_'+name] || 0));
   }
   const crossModule=measure('cross_module_analysis',()=>analyzeCrossModule(root,files));
