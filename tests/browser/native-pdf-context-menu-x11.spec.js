@@ -140,7 +140,8 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       };
     });
     expect(nativeMenuSync).toEqual({eligible:true,synced:true});
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'590','307']);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,
+      String(centerX),String(centerY)]);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
     try {
@@ -163,7 +164,6 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // Use the native menu's keyboard type-ahead rather than clicking a
     // hard-coded row coordinate. The real Chromium context menu remains open
     // and receives the action; no extension handler is invoked directly.
-    execFileSync('xdotool', ['key','--clearmodifiers','s']);
     execFileSync('xdotool', ['type','--clearmodifiers','--delay','40','Show on BLB']);
     execFileSync('xdotool', ['key','--clearmodifiers','Return']);
 
