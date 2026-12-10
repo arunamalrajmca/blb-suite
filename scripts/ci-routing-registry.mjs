@@ -231,6 +231,7 @@ export const mappedSpecs = new Set(["tests/browser/redirect-hostnames.spec.js",
   "tests/browser/criteria-search-navigation.spec.js",
   "tests/browser/performance.spec.js",
   "tests/browser/performance-batch.spec.js",
+  "tests/browser/kjv-corpus-memory.spec.js",
   "tests/browser/site-feature-defaults.spec.js",
   "tests/browser/master-toggle-four-action-recovery.spec.js",
   "tests/browser/webster-collector-behavior.spec.js",
@@ -253,7 +254,7 @@ export const mappedSpecs = new Set(["tests/browser/redirect-hostnames.spec.js",
   "tests/browser/native-pdf-context-menu-x11.spec.js",
   "tests/browser/message-port-forwarding.spec.js"
 ]);
-export const separatelyManagedSpecs = new Set(["tests/browser/multiverse-tab-reuse.spec.js", "tests/browser/performance.spec.js", "tests/browser/performance-batch.spec.js", "tests/browser/native-prerender-activation.spec.js", "tests/browser/native-pdf-context-menu-x11.spec.js"]);
+export const separatelyManagedSpecs = new Set(["tests/browser/multiverse-tab-reuse.spec.js", "tests/browser/performance.spec.js", "tests/browser/performance-batch.spec.js", "tests/browser/kjv-corpus-memory.spec.js", "tests/browser/native-prerender-activation.spec.js", "tests/browser/native-pdf-context-menu-x11.spec.js"]);
 export const studySessionSpecs = new Set(["tests/browser/feature-lifecycle-regressions.spec.js",
   "tests/browser/study-backup-restore.spec.js",
   "tests/browser/study-reference-capture.spec.js",

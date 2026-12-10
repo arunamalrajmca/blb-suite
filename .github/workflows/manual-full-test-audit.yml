@@ -394,6 +394,7 @@ jobs:
             echo "environment_fingerprint=$environment_fingerprint" >> "$GITHUB_OUTPUT"
             list_output="$RUNNER_TEMP/blb-playwright-list.txt"
             test_list="$RUNNER_TEMP/blb-playwright-test-list.txt"
+            # Delegated performance case: measures service-worker heap and Chromium process-tree RSS/PSS before and after lazy corpus use.
             if ! npx playwright test --list --reporter=list > "$list_output" 2>&1; then
               cat "$list_output"
               exit 1

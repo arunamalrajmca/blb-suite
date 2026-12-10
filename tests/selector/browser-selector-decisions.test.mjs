@@ -130,6 +130,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/multiverse-post-failure-regressions.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/performance.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/performance-batch.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/kjv-corpus-memory.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/scripttagger-global-injection.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/site-feature-defaults.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/study-session-popup-ui-regression.spec.js", "import { test } from '@playwright/test';\n");
@@ -701,6 +702,7 @@ test("performance benchmark specs stay in the dedicated interleaved runner", () 
     commitChange(root, "extension/background.js", "// shared runtime change\\n");
     commitChange(root, "tests/browser/performance.spec.js", "// benchmark regression change\\n");
     commitChange(root, "tests/browser/performance-batch.spec.js", "// batched benchmark regression change\\n");
+    commitChange(root, "tests/browser/kjv-corpus-memory.spec.js", "// memory benchmark regression change\\n");
     const output = select(root, base);
     assert.match(output, /full_browser_suite=true/);
     assert.match(output, /changed_browser_specs=\n/);
