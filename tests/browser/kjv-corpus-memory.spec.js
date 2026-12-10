@@ -175,15 +175,20 @@ async function measureVariant(variant, extensionPath) {
         return ensureContentScriptInTabWithRetry(tab.id, url);
       }, page.url());
       if (!activated) throw new Error('Production content-script activation failed for ' + page.url());
-      // Persistent registrations apply to subsequent document loads. Reload
-      // after the production registration step so the page receives the bundle
-      // through Chrome's normal registered-content-script lifecycle.
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(
-        () => window.__blbSuiteContentScriptLoadedV2 === true,
-        null,
-        { timeout: 10000 }
-      );
+      // Content-script globals live in Chrome's isolated world, so inspect
+      // the marker through scripting.executeScript rather than page.evaluate.
+      const bundleLoaded = await worker.evaluate(async url => {
+        const tabs = await chrome.tabs.query({});
+        const tab = tabs.find(candidate => candidate.url === url || candidate.pendingUrl === url);
+        if (!Number.isInteger(tab?.id)) return false;
+        const [probe] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          world: 'ISOLATED',
+          func: () => window.__blbSuiteContentScriptFileExecutedV3 === true
+        });
+        return probe?.result === true;
+      }, page.url());
+      if (!bundleLoaded) throw new Error('Content-script bundle was not present in the isolated world for ' + page.url());
       contentPages.push(page);
       if ([1, 5, 10].includes(tabCount)) {
         measurements.push(await measureState(
