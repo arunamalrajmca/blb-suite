@@ -16,8 +16,6 @@ on:
       - '!extension/THIRD-PARTY-NOTICES.txt'
       - 'package.json'
       - 'package-lock.json'
-      - 'tests/browser/kjv-corpus-memory.spec.js'
-      - '.github/workflows/browser-e2e-performance.yml'
   push:
     branches: [ main ]
     paths:
