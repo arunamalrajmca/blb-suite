@@ -101,6 +101,85 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     });
   });
 
+  test('multi-word quoted omnibox exact matches defer the word-to-verse index', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originalUpdate = chrome.tabs.update;
+      const originalRecordStudySearchTerm = recordStudySearchTerm;
+      const navigations = [];
+      chrome.tabs.update = async details => { navigations.push(details.url); return {}; };
+      recordStudySearchTerm = async () => {};
+      try {
+        await handleBCommand('"For God so loved the world"', 'currentTab');
+        return {
+          navigations,
+          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
+        };
+      } finally {
+        chrome.tabs.update = originalUpdate;
+        recordStudySearchTerm = originalRecordStudySearchTerm;
+      }
+    });
+
+    expect(result.navigations).toEqual(['https://www.blueletterbible.org/kjv/jhn/3/16/']);
+    expect(result.versesLoaded).toBe(true);
+    expect(result.wordIndexLoaded).toBe(false);
+  });
+
+  test('multi-word unquoted exact omnibox matches defer the word-to-verse index', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originalUpdate = chrome.tabs.update;
+      const originalRecordStudyEntry = recordStudyEntry;
+      const originalRecordStudySearchTerm = recordStudySearchTerm;
+      const navigations = [];
+      chrome.tabs.update = async details => { navigations.push(details.url); return {}; };
+      recordStudyEntry = async () => {};
+      recordStudySearchTerm = async () => {};
+      try {
+        await handleBCommand('For God so loved the world', 'currentTab');
+        return {
+          navigations,
+          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
+        };
+      } finally {
+        chrome.tabs.update = originalUpdate;
+        recordStudyEntry = originalRecordStudyEntry;
+        recordStudySearchTerm = originalRecordStudySearchTerm;
+      }
+    });
+
+    expect(result.navigations).toEqual(['https://www.blueletterbible.org/kjv/jhn/3/16/']);
+    expect(result.versesLoaded).toBe(true);
+    expect(result.wordIndexLoaded).toBe(false);
+  });
+
+  test('multi-word omnibox fallback still loads the word-to-verse index', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originalUpdate = chrome.tabs.update;
+      const originalRecordStudyEntry = recordStudyEntry;
+      const navigations = [];
+      chrome.tabs.update = async details => { navigations.push(details.url); return {}; };
+      recordStudyEntry = async () => {};
+      try {
+        await handleBCommand('the Lord said', 'currentTab');
+        return {
+          navigations,
+          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
+        };
+      } finally {
+        chrome.tabs.update = originalUpdate;
+        recordStudyEntry = originalRecordStudyEntry;
+      }
+    });
+
+    expect(result.versesLoaded).toBe(true);
+    expect(result.wordIndexLoaded).toBe(true);
+    expect(result.navigations).toHaveLength(1);
+    expect(result.navigations[0]).toContain('/search/search.cfm?Criteria=');
+  });
+
   test('ordinary startup and reference-only classification do not load corpus data', async ({ extensionWorker }) => {
     const state = await extensionWorker.evaluate(async () => {
       const before = {
@@ -880,12 +959,12 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     expect(sample.phraseType).toBe('KJV_PASSAGE');
     expect(sample.phraseQuery).toBe('"god is love"');
     expect(sample.passageRef).toEqual({ book: 'john', chapter: 3, from: 16, to: 16 });
-    // Both variants preserve lazy startup. The candidate short-phrase path
-    // loads only verse text; the word index remains deferred until indexed
-    // reference/range resolution is requested.
+    // Both variants inherit the already-merged short-whitelist fast path:
+    // neither loads verse entries or the word index for this exact short phrase.
+    // The later indexed passage request still loads both datasets.
     expect(sample.corpusLoadedAtStartup).toBe(false);
     expect(sample.corpusStillLoadedAfterFastPaths).toBe(false);
-    expect(sample.afterFirstPhrase.versesLoaded).toBe(sample.variant === 'baseline');
+    expect(sample.afterFirstPhrase.versesLoaded).toBe(false);
     expect(sample.afterDeferredUse.versesLoaded).toBe(true);
     expect(sample.afterDeferredUse.wordIndexLoaded).toBe(true);
     // Only the candidate bypasses verse-corpus loading for the curated
