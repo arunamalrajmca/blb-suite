@@ -5,10 +5,11 @@ on:
   pull_request:
     branches: [ main ]
     types: [opened, synchronize, reopened, labeled]
-    # Run measured end-user performance qualification only when shipped
-    # extension code or its production dependency manifest changes. Test,
-    # CI, workflow, and developer-tooling changes alone are not performance
-    # changes under the suite's end-user performance definition.
+    # Keep the workflow eligible for its explicitly titled, test-only memory
+    # measurement PR. Individual jobs remain label/title gated, so ordinary
+    # test and workflow changes do not launch end-user performance suites.
+  push:
+    branches: [ main ]
     paths:
       - 'extension/**'
       - '!extension/icons/**'
@@ -16,13 +17,6 @@ on:
       - '!extension/THIRD-PARTY-NOTICES.txt'
       - 'package.json'
       - 'package-lock.json'
-      - 'tests/browser/kjv-corpus-memory.spec.js'
-      - '.github/workflows/browser-e2e-performance.yml'
-  push:
-    branches: [ main ]
-    paths:
-      - 'tests/browser/kjv-corpus-memory.spec.js'
-      - '.github/workflows/browser-e2e-performance.yml'
   workflow_dispatch:
 
 concurrency:
