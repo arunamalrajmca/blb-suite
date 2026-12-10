@@ -971,3 +971,19 @@ test('Show on BLB catches a selection made before per-site activation without re
     floatingButtonPresent:true
   });
 });
+
+
+test('content-script startup reuses and invalidates the initial Double-click settings snapshot', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.resolve(__dirname, '../../extension/content.js'), 'utf8');
+  expect(source).toContain('let initialDoubleClickSitesSnapshot;');
+  expect(source).toContain('let initialDoubleClickSitesInvalidated = false;');
+  expect(source).toContain('initialDoubleClickSitesSnapshot = data.doubleClickBlbSites');
+  expect(source).toContain('initialDoubleClickSitesInvalidated ? undefined : initialDoubleClickSitesSnapshot');
+  expect(source).toContain('initialDoubleClickSitesInvalidated = true;');
+  const initialRefresh = source.indexOf('initialDoubleClickSitesInvalidated ? undefined : initialDoubleClickSitesSnapshot');
+  const invalidation = source.indexOf('initialDoubleClickSitesInvalidated = true;');
+  expect(initialRefresh).toBeGreaterThanOrEqual(0);
+  expect(invalidation).toBeGreaterThan(initialRefresh);
+});

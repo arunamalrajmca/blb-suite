@@ -117,7 +117,13 @@ let suiteSettingsGeneration = 0;
 // storage read on every copy/click/selection event while still reacting
 // immediately to later setting changes through chrome.storage.onChanged.
 const initialSuiteSettingsGeneration = suiteSettingsGeneration;
+let initialDoubleClickSitesSnapshot;
+let initialDoubleClickSitesInvalidated = false;
 const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, doubleClickBlbSites:{}}).then(data => {
+  if (!initialDoubleClickSitesInvalidated) {
+    initialDoubleClickSitesSnapshot = data.doubleClickBlbSites && typeof data.doubleClickBlbSites === 'object'
+      ? data.doubleClickBlbSites : {};
+  }
   if (initialSuiteSettingsGeneration === suiteSettingsGeneration) {
     suiteEnabled = data.masterEnabled !== false;
   }
@@ -4077,7 +4083,7 @@ function disableDoubleClickBlb() {
   doubleClickBound = false;
 }
 
-async function refreshDoubleClickBlb() {
+async function refreshDoubleClickBlb(initialSitesSnapshot) {
   if (contentBundleDisposed) return;
   const generation = ++doubleClickSettingsRefreshGeneration;
   try {
@@ -4087,7 +4093,9 @@ async function refreshDoubleClickBlb() {
       disableDoubleClickBlb();
       return;
     }
-    const data = await chrome.storage.local.get({doubleClickBlbSites:{}});
+    const sitesSnapshot = initialSitesSnapshot === undefined
+      ? (await chrome.storage.local.get({doubleClickBlbSites:{}})).doubleClickBlbSites
+      : initialSitesSnapshot;
     if (contentBundleDisposed || generation !== doubleClickSettingsRefreshGeneration) return;
     // Permission revocation may occur while the storage read is pending. Recheck
     // the gate after awaiting so a stale enabled snapshot cannot restore listeners.
@@ -4096,8 +4104,7 @@ async function refreshDoubleClickBlb() {
       disableDoubleClickBlb();
       return;
     }
-    const sites = data.doubleClickBlbSites && typeof data.doubleClickBlbSites === 'object'
-      ? data.doubleClickBlbSites : {};
+    const sites = sitesSnapshot && typeof sitesSnapshot === 'object' ? sitesSnapshot : {};
     const hasExplicitPreference = Object.prototype.hasOwnProperty.call(sites, siteKey);
     doubleClickBlbEnabled = hasExplicitPreference && sites[siteKey] === true;
     if (doubleClickBlbEnabled) enableDoubleClickBlb();
@@ -4115,7 +4122,9 @@ function ensureDoubleClickSettingsReady() {
   if (doubleClickSettingsReady) return Promise.resolve();
   if (!doubleClickSettingsRefreshPromise) {
     doubleClickSettingsRefreshPromise = suiteSettingsReadyPromise
-      .then(() => refreshDoubleClickBlb())
+      .then(() => refreshDoubleClickBlb(
+        initialDoubleClickSitesInvalidated ? undefined : initialDoubleClickSitesSnapshot
+      ))
       .catch(() => {})
       .then(() => {
         doubleClickSettingsReady = true;
@@ -4260,6 +4269,9 @@ function handleContentSettingsChanged(changes, area) {
   }
 
   if (changes.doubleClickBlbSites) {
+    // A preference update can race the initial settings read. Discard that
+    // snapshot so the first refresh uses the newer authoritative value.
+    initialDoubleClickSitesInvalidated = true;
     refreshDoubleClickBlb();
   }
 }
