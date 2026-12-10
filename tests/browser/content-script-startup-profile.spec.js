@@ -175,6 +175,31 @@ test('measure precompiled sensitive URL keyword matching against legacy regex co
       return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i').test(part);
     });
     const precompiledMatch = part => patterns.some(pattern => pattern.test(part));
+    const legacyUrlMatch = value => {
+      const raw = String(value || '').trim();
+      if (/^(?:chrome|brave):\\/\\//i.test(raw)) return true;
+      try {
+        const url = new URL(raw);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return BLBShared.isSensitiveSiteHostname(raw);
+        const searchableParts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
+        return searchableParts.some(part => {
+          const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
+          return legacyMatch(normalized);
+        }) || BLBShared.isSensitiveSiteHostname(url.hostname);
+      } catch (_) {
+        return BLBShared.isSensitiveSiteHostname(raw);
+      }
+    };
+    const classifierCases = [];
+    for (const keyword of keywords) {
+      classifierCases.push('https://example.com/path/' + keyword + '/details');
+      classifierCases.push('https://example.com/path/' + keyword.toUpperCase() + '/details');
+      if (keyword.includes('-')) classifierCases.push('https://example.com/path/' + keyword.replace(/-/g, '%20') + '/details');
+      classifierCases.push('https://example.com/path/x' + keyword.replace(/-/g, '') + 'x/details');
+    }
+    const classifierMismatches = classifierCases.filter(url =>
+      BLBShared.isSensitiveSiteUrl(url) !== legacyUrlMatch(url)
+    );
     const run = matcher => {
       let matches = 0;
       for (let iteration = 0; iteration < 400; iteration++) {
@@ -208,6 +233,8 @@ test('measure precompiled sensitive URL keyword matching against legacy regex co
     };
     return {
       samples,
+      classifierCaseCount: classifierCases.length,
+      classifierMismatches,
       medianLegacyMs: Number(median(samples.map(sample => sample.legacyMs)).toFixed(3)),
       medianPrecompiledMs: Number(median(samples.map(sample => sample.precompiledMs)).toFixed(3)),
       medianChangePercent: Number(((median(samples.map(sample => sample.precompiledMs)) /
@@ -217,4 +244,6 @@ test('measure precompiled sensitive URL keyword matching against legacy regex co
   });
   console.log('BLB_SENSITIVE_URL_REGEX_BENCHMARK ' + JSON.stringify(result));
   expect(result.equivalentResults).toBe(true);
+  expect(result.classifierCaseCount).toBeGreaterThan(0);
+  expect(result.classifierMismatches).toEqual([]);
 });
