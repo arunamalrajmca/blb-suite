@@ -1890,7 +1890,13 @@ async function handleBCommand(text, disposition = 'currentTab') {
       // exact single-result optimization. A quoted phrase with exactly one
       // KJV verse match opens that verse directly; multiple/zero matches keep
       // the established native BLB quoted-search behavior.
-      await ensureKjvVerseCorpusLoaded();
+      // Multi-word exact phrase matching scans only the normalized verse
+      // entries. Defer the larger word→verse index unless this is a single word.
+      if (/\s/.test(normalizeOmniboxSearchPhrase(phrase))) {
+        await ensureKjvVerseEntriesLoaded();
+      } else {
+        await ensureKjvVerseCorpusLoaded();
+      }
       const singleMatch = findSingleKjvPhraseMatch(phrase);
       if (singleMatch) {
         await openSingleKjvVerse(singleMatch, 'currentTab');
@@ -1963,7 +1969,16 @@ async function handleBCommand(text, disposition = 'currentTab') {
   }
 
   const hasBooleanOperators = hasUnquotedBooleanOperator(t);
-  if (!hasBooleanOperators) await ensureKjvVerseCorpusLoaded();
+  const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);
+  if (!hasBooleanOperators) {
+    // Multi-word exact phrase matching needs the verse corpus, not the
+    // word→verse postings. Keep that additional index deferred on direct hits.
+    if (/\s/.test(normalizedOmniboxPhrase)) {
+      await ensureKjvVerseEntriesLoaded();
+    } else {
+      await ensureKjvVerseCorpusLoaded();
+    }
+  }
   const singleKjvMatch = hasBooleanOperators ? null : findSingleKjvPhraseMatch(t);
   if (singleKjvMatch) {
     if (await openSingleKjvVerse(singleKjvMatch)) {
@@ -1972,6 +1987,9 @@ async function handleBCommand(text, disposition = 'currentTab') {
     }
   }
 
+  // Only the fallback word-intersection resolver needs the word→verse index.
+  // Load it after the exact multi-word phrase fast path has had a chance to return.
+  if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();
   const singleKjvWordMatch = hasBooleanOperators ? null : findSingleKjvWordIntersectionMatch(t);
   if (singleKjvWordMatch) {
     if (await openSingleKjvVerse(singleKjvWordMatch)) {
