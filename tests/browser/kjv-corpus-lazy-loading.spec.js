@@ -959,12 +959,12 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     expect(sample.phraseType).toBe('KJV_PASSAGE');
     expect(sample.phraseQuery).toBe('"god is love"');
     expect(sample.passageRef).toEqual({ book: 'john', chapter: 3, from: 16, to: 16 });
-    // Both variants preserve lazy startup. The candidate short-phrase path
-    // loads only verse text; the word index remains deferred until indexed
-    // reference/range resolution is requested.
+    // Both variants inherit the already-merged short-whitelist fast path:
+    // neither loads verse entries or the word index for this exact short phrase.
+    // The later indexed passage request still loads both datasets.
     expect(sample.corpusLoadedAtStartup).toBe(false);
     expect(sample.corpusStillLoadedAfterFastPaths).toBe(false);
-    expect(sample.afterFirstPhrase.versesLoaded).toBe(sample.variant === 'baseline');
+    expect(sample.afterFirstPhrase.versesLoaded).toBe(false);
     expect(sample.afterDeferredUse.versesLoaded).toBe(true);
     expect(sample.afterDeferredUse.wordIndexLoaded).toBe(true);
     // Only the candidate bypasses verse-corpus loading for the curated
