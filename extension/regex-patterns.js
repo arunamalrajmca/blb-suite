@@ -25,6 +25,12 @@ const BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERNS = Object.freeze(
     return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i');
   })
 );
+const BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERN = new RegExp(
+  '(?:^|[^a-z0-9])(?:' +
+    BLB_SENSITIVE_SITE_URL_KEYWORDS.map(keyword => keyword.replace(/-/g, '[- ]')).join('|') +
+  ')(?:$|[^a-z0-9])',
+  'i'
+);
 
 globalThis.BLBShared = Object.freeze({
   hostnames: Object.freeze({
@@ -43,6 +49,7 @@ globalThis.BLBShared = Object.freeze({
   // adding another inline regular expression.
   sensitiveSiteUrlKeywords: BLB_SENSITIVE_SITE_URL_KEYWORDS,
   sensitiveSiteUrlKeywordPatterns: BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERNS,
+  sensitiveSiteUrlKeywordPattern: BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERN,
   // Curated domain suffixes cover providers whose hostnames do not reveal
   // their category (for example chase.com). This reviewed seed list is not a
   // complete global directory; expand it only with targeted tests. It is static:
@@ -86,7 +93,7 @@ globalThis.BLBShared = Object.freeze({
       const searchableParts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
       const containsSensitiveKeyword = searchableParts.some(part => {
         const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
-        return this.sensitiveSiteUrlKeywordPatterns.some(pattern => pattern.test(normalized));
+        return this.sensitiveSiteUrlKeywordPattern.test(normalized);
       });
       return containsSensitiveKeyword || this.isSensitiveSiteHostname(url.hostname);
     } catch (_) {
