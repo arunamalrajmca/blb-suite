@@ -113,18 +113,20 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
     const centerX = Math.round(windowSize.WIDTH / 2);
-    // The PDF screenshot places the rendered text center at about 76% of
-    // the full X11 window height (the browser chrome is included in HEIGHT).
-    // Keep the drag and right-click on the actual text baseline, not above it.
-    const centerY = Math.round(windowSize.HEIGHT * 0.76);
-    const selectionStartX = centerX - 105;
-    const selectionEndX = centerX + 105;
+    // The captured X11 screenshot places the text center at 75% of the
+    // window height. Drag across the glyphs with pauses so Chromium's PDF
+    // text layer receives a complete native pointer gesture.
+    const centerY = Math.round(windowSize.HEIGHT * 0.75);
+    const selectionStartX = centerX - 90;
+    const selectionEndX = centerX + 90;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,
       String(selectionStartX),String(centerY)]);
     execFileSync('xdotool', ['mousedown','1']);
+    execFileSync('sleep', ['0.2']);
     execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,
       String(selectionEndX),String(centerY)]);
+    execFileSync('sleep', ['0.2']);
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(500);
 
