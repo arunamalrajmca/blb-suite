@@ -838,6 +838,17 @@ test('content-script reinjection replaces the page-selection runtime message lis
     (await chrome.tabs.query({ url: 'https://example.com/page-button-reinjection.html' }))[0]?.id
   );
   expect(Number.isInteger(tabId)).toBe(true);
+  // Lazy creation removes the DOM button as a readiness signal. Wait for the
+  // page-selection module's cleanup hook, which is installed after its runtime
+  // message listener and lifecycle are initialized.
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => typeof window.__blbPageSelectionButtonCleanup === 'function'
+    });
+    return injected.result;
+  }, tabId), {timeout:10000}).toBe(true);
 
   const initial = await extensionWorker.evaluate(async id => {
     const [injected] = await chrome.scripting.executeScript({
