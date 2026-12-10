@@ -65,6 +65,12 @@ jobs:
        
         run: npx playwright install --with-deps chromium
 
+      - name: Profile ordinary-site content-script startup CPU
+        env:
+          BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 11
+          BLB_CONTENT_STARTUP_PROFILE_OUTPUT: test-results/content-script-startup-profile.jsonl
+        run: npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
+
       - name: Read manifest version
        
         id: version
