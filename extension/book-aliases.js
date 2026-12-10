@@ -16,7 +16,24 @@ const NUMBERED_BOOK_SUFFIX_ALIASES = {
   john: ['John', 'Jn', 'Jo', 'Jhn']
 };
 
-function buildBookAliases(book) {
+// Index the explicit alias table once by its normalized target. The target
+// normalization intentionally matches the former per-book comparison exactly
+// (lowercase only; no trimming), preserving all existing alias semantics.
+function buildExtraBookAliasIndex() {
+  const aliasesByTarget = new Map();
+  for (const [alias, target] of Object.entries(EXTRA_BOOK_ALIASES)) {
+    const canonical = String(target).toLowerCase();
+    let aliases = aliasesByTarget.get(canonical);
+    if (!aliases) {
+      aliases = [];
+      aliasesByTarget.set(canonical, aliases);
+    }
+    aliases.push(alias);
+  }
+  return aliasesByTarget;
+}
+
+function buildBookAliases(book, aliasesByTarget) {
   const aliases = new Set();
   const canonical = String(book?.name || '').toLowerCase().trim();
   const urlKey = String(book?.urlKey || '').toLowerCase().trim();
@@ -32,17 +49,24 @@ function buildBookAliases(book) {
     aliases.add(a);
   };
 
-  for (const [alias, target] of Object.entries(EXTRA_BOOK_ALIASES)) {
-    const a = String(alias || '').toLowerCase().trim();
-    if (String(target).toLowerCase() === canonical && a) add(a);
+  if (aliasesByTarget) {
+    for (const alias of (aliasesByTarget.get(canonical) || [])) add(alias);
+  } else {
+    // Preserve the original one-argument helper behavior for any existing
+    // callers while the map builder uses the pre-indexed fast path.
+    for (const [alias, target] of Object.entries(EXTRA_BOOK_ALIASES)) {
+      const a = String(alias || '').toLowerCase().trim();
+      if (String(target).toLowerCase() === canonical && a) add(a);
+    }
   }
   return [...aliases];
 }
 
 function buildBookAliasMap() {
   const map = Object.create(null);
+  const aliasesByTarget = buildExtraBookAliasIndex();
   for (const book of (typeof BOOKS !== 'undefined' ? BOOKS : [])) {
-    for (const alias of buildBookAliases(book)) map[alias] = book.name;
+    for (const alias of buildBookAliases(book, aliasesByTarget)) map[alias] = book.name;
   }
   return map;
 }
