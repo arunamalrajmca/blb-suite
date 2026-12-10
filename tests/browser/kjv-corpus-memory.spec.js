@@ -114,6 +114,25 @@ async function measureState(context, worker, extensionPath, stage) {
   return { stage, ...heap, ...processMemory };
 }
 
+async function readRendererHeap(context, page) {
+  // A one-tab context gives this page its own renderer measurement. Runtime
+  // heap usage includes the page's isolated extension world as well as the
+  // ordinary page world, unlike page.evaluate(performance.memory).
+  const cdp = await context.newCDPSession(page);
+  try {
+    await cdp.send('HeapProfiler.collectGarbage');
+    const heap = await cdp.send('Runtime.getHeapUsage');
+    return {
+      rendererUsedHeapBytes: heap.usedSize,
+      rendererTotalHeapBytes: heap.totalSize,
+      rendererEmbedderHeapBytes: heap.embedderHeapUsedSize,
+      rendererBackingStorageBytes: heap.backingStorageSize
+    };
+  } finally {
+    await cdp.detach();
+  }
+}
+
 async function measureControlVariant() {
   const profilePath = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-memory-control-'));
   const context = await chromium.launchPersistentContext(profilePath, {
@@ -132,7 +151,9 @@ async function measureControlVariant() {
       const page = await context.newPage();
       await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
       if ([1, 5, 10].includes(tabCount)) {
-        measurements.push(readControlState('control-after-' + tabCount + '-tabs'));
+        const state = readControlState('control-after-' + tabCount + '-tabs');
+        if (tabCount === 1) Object.assign(state, await readRendererHeap(context, page));
+        measurements.push(state);
       }
     }
     return { variant: 'control', measurements };
@@ -221,12 +242,14 @@ async function measureVariant(variant, extensionPath) {
       if (!bundleLoaded) throw new Error('Content-script bundle was not present in the isolated world for ' + page.url());
       contentPages.push(page);
       if ([1, 5, 10].includes(tabCount)) {
-        measurements.push(await measureState(
+        const state = await measureState(
           context,
           worker,
           extensionPath,
           'after-' + tabCount + '-content-tabs'
-        ));
+        );
+        if (tabCount === 1) Object.assign(state, await readRendererHeap(context, page));
+        measurements.push(state);
       }
     }
     return { variant, measurements };
@@ -279,6 +302,47 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
     }
 
     expect(records).toHaveLength(SAMPLE_COUNT * 3);
+
+    const median = values => {
+      const sorted = values.slice().sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2
+        ? sorted[middle]
+        : (sorted[middle - 1] + sorted[middle]) / 2;
+    };
+    const rendererHeapBytes = Object.fromEntries(['baseline', 'candidate', 'control'].map(variant => {
+      const stage = variant === 'control' ? 'control-after-1-tabs' : 'after-1-content-tabs';
+      return [variant, records
+        .filter(record => record.variant === variant)
+        .map(record => record.measurements.find(measurement => measurement.stage === stage)?.rendererUsedHeapBytes)
+        .filter(Number.isFinite)];
+    }));
+    const pairedRendererHeapMiB = Object.fromEntries(['baseline', 'candidate'].map(variant => {
+      const differences = records
+        .filter(record => record.variant === variant)
+        .map(record => {
+          const extensionStage = record.measurements.find(measurement => measurement.stage === 'after-1-content-tabs');
+          const controlRecord = records.find(candidate =>
+            candidate.variant === 'control' && candidate.repetition === record.repetition
+          );
+          const controlStage = controlRecord?.measurements.find(measurement =>
+            measurement.stage === 'control-after-1-tabs'
+          );
+          return (extensionStage.rendererUsedHeapBytes - controlStage.rendererUsedHeapBytes) / (1024 * 1024);
+        });
+      return [variant, Number(median(differences).toFixed(3))];
+    }));
+    console.log('BLB_RENDERER_HEAP_SUMMARY ' + JSON.stringify({
+      unit: 'MiB',
+      repetitions: SAMPLE_COUNT,
+      medianUsedHeapMiB: Object.fromEntries(
+        Object.entries(rendererHeapBytes).map(([variant, values]) =>
+          [variant, Number((median(values) / (1024 * 1024)).toFixed(3))]
+        )
+      ),
+      pairedExtensionMinusControlMedianMiB: pairedRendererHeapMiB
+    }));
+
     for (const record of records) {
       expect(record.measurements).toHaveLength(record.variant === 'control' ? 4 : 6);
       for (const measurement of record.measurements) {
@@ -287,6 +351,11 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
         }
         expect(measurement.rssKb).toBeGreaterThan(0);
         expect(measurement.pssKb).toBeGreaterThan(0);
+        if (measurement.stage === 'after-1-content-tabs' ||
+            measurement.stage === 'control-after-1-tabs') {
+          expect(measurement.rendererUsedHeapBytes).toBeGreaterThan(0);
+          expect(measurement.rendererTotalHeapBytes).toBeGreaterThan(0);
+        }
       }
     }
   });
