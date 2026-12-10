@@ -151,6 +151,12 @@ test('profile ordinary-site content-script startup CPU by extension file', async
 // Keep this focused benchmark in the startup-performance workflow so the
 // runtime change is measured alongside the matched 11-activation CPU profile.
 test('measure precompiled sensitive URL keyword matching against legacy regex construction', async ({ extensionWorker }) => {
+  const hasPrecompiledCatalog = await extensionWorker.evaluate(() =>
+    Array.isArray(BLBShared.sensitiveSiteUrlKeywordPatterns)
+  );
+  // The matched-profile workflow runs this same spec against the unchanged
+  // PR-base extension first. Run this candidate-only microbenchmark there.
+  test.skip(!hasPrecompiledCatalog, 'Precompiled URL keyword catalog is not present in the PR-base extension.');
   const result = await extensionWorker.evaluate(() => {
     const keywords = BLBShared.sensitiveSiteUrlKeywords;
     const patterns = BLBShared.sensitiveSiteUrlKeywordPatterns;
