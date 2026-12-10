@@ -122,9 +122,13 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
     execFileSync('xdotool', ['mousedown','1']);
-    execFileSync('sleep', ['0.2']);
-    execFileSync('xdotool', ['mousemove','--sync',String(selectionEndX),String(centerY)]);
-    execFileSync('sleep', ['0.2']);
+    // Send intermediate motion events while the button is held. A single
+    // instantaneous jump can be missed by the native PDF text-selection layer.
+    for (let step = 1; step <= 12; step += 1) {
+      const x = Math.round(selectionStartX + (selectionEndX - selectionStartX) * step / 12);
+      execFileSync('xdotool', ['mousemove','--sync',String(x),String(centerY)]);
+      execFileSync('sleep', ['0.03']);
+    }
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(500);
 
