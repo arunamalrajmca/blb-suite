@@ -254,6 +254,17 @@ test('repeated per-site feature toggles do not accumulate page-selection or doub
   expect(Number.isInteger(tabId)).toBe(true);
   const button = page.locator('#blb-suite-page-selection-button');
   await expect(button).toHaveCount(0);
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        const handlers = window.__blbSuitePageButtonHandlersV2 || {};
+        return ['mousedown','keydown','mouseup','keyup'].every(type => typeof handlers[type] === 'function');
+      }
+    });
+    return result.result;
+  }, tabId), {timeout:10000}).toBe(true);
 
   const instrumented = await extensionWorker.evaluate(async id => {
     const [result] = await chrome.scripting.executeScript({
