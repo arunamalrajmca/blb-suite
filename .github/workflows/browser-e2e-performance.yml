@@ -411,6 +411,64 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  paragraph-classification-profile:
+    name: Paragraph classification subphase profile
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile paragraph classification')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Cache npm download data
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node22-npm-
+
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Profile cold and warm paragraph classification
+        env:
+          BLB_CLASSIFICATION_PROFILE_OUTPUT: ${{ runner.temp }}/paragraph-classification-profile.json
+        run: |
+          npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep "profiles cold and warm paragraph classification subphases" --workers=1 --reporter=line
+          test -s "$BLB_CLASSIFICATION_PROFILE_OUTPUT"
+          echo "## Paragraph classification subphase profile" >> "$GITHUB_STEP_SUMMARY"
+          printf '\x60\x60\x60json\n' >> "$GITHUB_STEP_SUMMARY"
+          cat "$BLB_CLASSIFICATION_PROFILE_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n\x60\x60\x60\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload paragraph classification profile
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: blb-paragraph-classification-profile
+          path: ${{ runner.temp }}/paragraph-classification-profile.json
+          if-no-files-found: ignore
+          retention-days: 30
+
   observer-ab:
     name: Interleaved selection handoff with observer on/off
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 234 }}
