@@ -53,7 +53,7 @@ function summarizeProfile(profile, extensionId) {
 }
 
 test('profile ordinary-site content-script startup CPU after alias and regex optimizations', async ({
-  context, extensionStorage, extensionId
+  context, extensionStorage, extensionId, extensionWorker
 }) => {
   test.setTimeout(10 * 60 * 1000);
   if (!Number.isInteger(sampleCount) || sampleCount < 11) {
@@ -89,10 +89,21 @@ test('profile ordinary-site content-script startup CPU after alias and regex opt
       const startedAt = Date.now();
       await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
 
-      // Content scripts execute in an isolated world, so their window markers
-      // are not visible to page.evaluate(). The shared DOM button is the
-      // observable readiness signal for this enabled feature.
-      await expect(page.locator('#blb-suite-page-selection-button')).toBeAttached({ timeout: 15000 });
+      // Content scripts execute in an isolated world, so inspect their readiness
+      // marker through the extension worker. The optimized path intentionally
+      // does not create a hidden floating button until a selection exists.
+      const contentScriptReady = () => extensionWorker.evaluate(async () => {
+        const [tab] = await chrome.tabs.query({url:'https://example.com/'});
+        if (!Number.isInteger(tab?.id)) return false;
+        const [injected] = await chrome.scripting.executeScript({
+          target:{tabId:tab.id},
+          world:'ISOLATED',
+          func:() => window.__blbSuiteContentScriptLoadedV2 === true
+        });
+        return injected?.result === true;
+      });
+      await expect.poll(contentScriptReady, {timeout:15000}).toBe(true);
+      await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(0);
 
       // Include the asynchronous content.js initialization that follows its
       // top-level marker, but avoid measuring an arbitrary long idle period.
