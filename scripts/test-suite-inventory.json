@@ -39,6 +39,13 @@
           "environment": "dedicated-performance-runner"
         },
         {
+          "testTitle": "measures service-worker heap and Chromium process-tree RSS/PSS before and after lazy corpus use",
+          "workflow": ".github/workflows/browser-e2e-performance.yml",
+          "requiredText": "tests/browser/kjv-corpus-memory.spec.js",
+          "testFile": "tests/browser/kjv-corpus-memory.spec.js",
+          "environment": "dedicated-performance-runner"
+        },
+        {
           "testTitle": "Interleaved baseline/candidate performance batch preserves isolated samples",
           "workflow": ".github/workflows/browser-e2e-performance.yml",
           "requiredText": "tests/browser/performance-batch.spec.js",
