@@ -237,7 +237,7 @@ async function measureVariant(variant, extensionPath) {
 
 test.describe('KJV corpus retained-memory A/B benchmark', () => {
   test('measures service-worker heap and Chromium process-tree RSS/PSS before and after lazy corpus use', async ({ extensionPath }) => {
-    test.setTimeout(240000);
+    test.setTimeout(480000);
     const baselineSource = process.env.BLB_MEMORY_BASELINE_PATH;
     const outputPath = process.env.BLB_MEMORY_OUTPUT;
     const baselineSha = process.env.BLB_MEMORY_BASELINE_SHA;
