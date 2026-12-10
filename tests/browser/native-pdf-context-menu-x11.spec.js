@@ -97,9 +97,15 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
     console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
-    // Center the text on the PDF page and derive the native pointer path from
-    // the actual Chromium window geometry. This avoids assuming a fixed X11
-    // window size or a fixed PDF page offset.
+    // Chromium opens its PDF thumbnail sidebar by default. Close it through
+    // the real PDF toolbar so the page is centered in the available viewport;
+    // the toolbar and the full-height PDF page also place the page's midpoint
+    // below the window midpoint. Derive the target from the actual window size.
+    execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
+    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'32','115']);
+    execFileSync('xdotool', ['click','--clearmodifiers','1']);
+    await pdfPage.waitForTimeout(350);
+
     const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',focusedWindow], {encoding:'utf8'});
     const windowSize = Object.fromEntries(geometry.split(/\r?\n/)
       .map(line => line.match(/^(X|Y|WIDTH|HEIGHT)=(\d+)$/))
@@ -107,7 +113,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
     const centerX = Math.round(windowSize.WIDTH / 2);
-    const centerY = Math.round(windowSize.HEIGHT / 2);
+    // At the PDF viewer's default 100% zoom, the 11-inch page is taller than
+    // the viewport; its centered text lies around three quarters of the window
+    // height (the viewer toolbar occupies the top portion).
+    const centerY = Math.round(windowSize.HEIGHT * 0.75);
     const selectionStartX = centerX - 105;
     const selectionEndX = centerX + 105;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
