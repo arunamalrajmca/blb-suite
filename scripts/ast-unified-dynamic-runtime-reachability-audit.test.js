@@ -109,7 +109,7 @@ test('retains unknown callers for callback-taking functions returned by exported
       'function localHandler(message) { return message; }',
       'const register = makeRegistrar();',
       'register(localHandler);'
-    ].join('\\n')
+    ].join('\n')
   });
   const registration = result.dynamicSites.find(item =>
     item.kind === 'external-callback-registration' &&
