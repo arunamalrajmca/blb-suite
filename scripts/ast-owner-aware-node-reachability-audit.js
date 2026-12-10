@@ -546,7 +546,9 @@ function resolveModuleSpecifier(fromFile, specifier, files, root = process.cwd()
 
 function collectModuleEdges(source, filename, files, root = process.cwd(), profile = null) {
   if (profile) {
-    for (const name of ['lexicalDirectHits', 'lexicalFallbackCalls', 'lexicalFallbackScopeVisits', 'lexicalFallbackCandidates']) {
+    for (const name of ['lexicalDirectHits', 'lexicalFallbackCalls', 'lexicalFallbackScopeVisits', 'lexicalFallbackCandidates',
+      'edgeExtractionNodeVisits', 'edgeExtractionCallNodes', 'edgeExtractionImportNodes',
+      'edgeExtractionNewNodes', 'edgeExtractionCandidateNodes', 'edgeExtractionResolutionCalls']) {
       if (profile[name] === undefined) profile[name] = 0;
     }
   }
@@ -1003,6 +1005,20 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
   addProfile('loaderBindingDiscoveryMs', phaseStarted);
   phaseStarted = profile ? performance.now() : 0;
   walkAst(parsed.ast, node => {
+    if (profile) {
+      profile.edgeExtractionNodeVisits += 1;
+      if (node.type === 'CallExpression') profile.edgeExtractionCallNodes += 1;
+      if (node.type === 'ImportExpression' || node.type === 'ImportDeclaration' ||
+          node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration') {
+        profile.edgeExtractionImportNodes += 1;
+      }
+      if (node.type === 'NewExpression') profile.edgeExtractionNewNodes += 1;
+      if (node.type === 'CallExpression' || node.type === 'ImportExpression' ||
+          node.type === 'ImportDeclaration' || node.type === 'ExportNamedDeclaration' ||
+          node.type === 'ExportAllDeclaration' || node.type === 'NewExpression') {
+        profile.edgeExtractionCandidateNodes += 1;
+      }
+    }
     let specifier = null;
     let kind = null;
     if ((node.type === 'ImportDeclaration' || node.type === 'ExportNamedDeclaration' ||
@@ -1078,6 +1094,7 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
         }
         if (request && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(request)) {
           const specifier = request.startsWith('.') || request.startsWith('/') ? request : './' + request;
+           if (profile) profile.edgeExtractionResolutionCalls += 1;
           const resolution = resolveModuleSpecifier(baseFile, specifier, files, root, 'import');
           edges.push({ from: filename, specifier: request, kind: 'worker-thread-static-launch', ...resolution });
         }
@@ -1122,6 +1139,7 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
         if (launchedScript) {
           const request = launchedScript.startsWith('.') || launchedScript.startsWith('/')
             ? launchedScript : './' + launchedScript;
+           if (profile) profile.edgeExtractionResolutionCalls += 1;
           const resolution = resolveModuleSpecifier(path.join(root, 'package.json'), request, files, root, 'require');
           edges.push({ from: filename, specifier: launchedScript, kind: 'child-process-static-launch', ...resolution });
         }
@@ -1137,6 +1155,7 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
       }
     }
     if (specifier !== null) {
+          if (profile) profile.edgeExtractionResolutionCalls += 1;
       const resolution = resolveModuleSpecifier(filename, specifier, files, root, kind === 'require' || kind === 'module.require' ? 'require' : 'import');
       edges.push({ from: filename, specifier, kind, ...resolution });
       for (const alternative of resolution.alternatives || []) {
