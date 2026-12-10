@@ -3626,6 +3626,8 @@ test('precompiled sensitive URL keyword patterns preserve matching and reduce re
     const result = await extensionWorker.evaluate(() => {
       const keywords = BLBShared.sensitiveSiteUrlKeywords;
       const patterns = BLBShared.sensitiveSiteUrlKeywordPatterns;
+      const combinedPattern = BLBShared.sensitiveSiteUrlKeywordPattern;
+      const combinedMatch = part => combinedPattern.test(part);
       const legacyMatch = part => keywords.some(keyword => {
         const keywordPattern = keyword.replace(/-/g, '[- ]');
         return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i').test(part);
@@ -3679,6 +3681,25 @@ test('precompiled sensitive URL keyword patterns preserve matching and reduce re
           precompiledMatches: sample % 2 === 0 ? secondMatches : firstMatches
         });
       }
+      const combinedSamples = [];
+      for (let sample = 0; sample < 7; sample++) {
+        run(part => patterns.some(pattern => pattern.test(part)));
+        run(combinedMatch);
+        const first = sample % 2 === 0 ? part => patterns.some(pattern => pattern.test(part)) : combinedMatch;
+        const second = sample % 2 === 0 ? combinedMatch : part => patterns.some(pattern => pattern.test(part));
+        const firstStart = performance.now();
+        const firstMatches = run(first);
+        const firstMs = performance.now() - firstStart;
+        const secondStart = performance.now();
+        const secondMatches = run(second);
+        const secondMs = performance.now() - secondStart;
+        combinedSamples.push({
+          patternArrayMs: sample % 2 === 0 ? firstMs : secondMs,
+          combinedMs: sample % 2 === 0 ? secondMs : firstMs,
+          patternArrayMatches: sample % 2 === 0 ? firstMatches : secondMatches,
+          combinedMatches: sample % 2 === 0 ? secondMatches : firstMatches
+        });
+      }
       const median = values => {
         const sorted = [...values].sort((a, b) => a - b);
         return sorted[Math.floor(sorted.length / 2)];
@@ -3689,13 +3710,20 @@ test('precompiled sensitive URL keyword patterns preserve matching and reduce re
         patternsFrozen: Object.isFrozen(patterns),
         allPatternsAreRegex: patterns.every(pattern => pattern instanceof RegExp),
         noStatefulFlags: patterns.every(pattern => !/[gy]/.test(pattern.flags)),
+        combinedIsRegex: combinedPattern instanceof RegExp,
+        combinedFlags: combinedPattern.flags,
         mismatches,
         samples,
         medianLegacyMs: Number(median(samples.map(sample => sample.legacyMs)).toFixed(3)),
         medianPrecompiledMs: Number(median(samples.map(sample => sample.precompiledMs)).toFixed(3)),
         medianChangePercent: Number(((median(samples.map(sample => sample.precompiledMs)) /
           median(samples.map(sample => sample.legacyMs)) - 1) * 100).toFixed(1)),
-        equivalentResults: samples.every(sample => sample.legacyMatches === sample.precompiledMatches)
+        equivalentResults: samples.every(sample => sample.legacyMatches === sample.precompiledMatches),
+        combinedSamples,
+        medianPatternArrayMs: Number(median(combinedSamples.map(sample => sample.patternArrayMs)).toFixed(3)),
+        medianCombinedMs: Number(median(combinedSamples.map(sample => sample.combinedMs)).toFixed(3)),
+        combinedMedianChangePercent: Number(((median(combinedSamples.map(sample => sample.combinedMs)) / median(combinedSamples.map(sample => sample.patternArrayMs)) - 1) * 100).toFixed(1)),
+        combinedEquivalentResults: combinedSamples.every(sample => sample.patternArrayMatches === sample.combinedMatches)
       };
     });
     console.log('BLB_SENSITIVE_URL_REGEX_BENCHMARK ' + JSON.stringify(result));
@@ -3703,7 +3731,10 @@ test('precompiled sensitive URL keyword patterns preserve matching and reduce re
     expect(result.patternsFrozen).toBe(true);
     expect(result.allPatternsAreRegex).toBe(true);
     expect(result.noStatefulFlags).toBe(true);
+    expect(result.combinedIsRegex).toBe(true);
+    expect(result.combinedFlags).toBe('i');
     expect(result.mismatches).toEqual([]);
     expect(result.equivalentResults).toBe(true);
+    expect(result.combinedEquivalentResults).toBe(true);
   });
 
