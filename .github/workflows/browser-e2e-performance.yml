@@ -487,8 +487,8 @@ jobs:
 
 
   kjv-corpus-memory:
-    name: KJV corpus retained-memory A/B measurement
-    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') }}
+    name: Runtime and content-script retained-memory A/B measurement
+    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') || startsWith(github.event.pull_request.title, '[Performance] Measure content-script memory') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
