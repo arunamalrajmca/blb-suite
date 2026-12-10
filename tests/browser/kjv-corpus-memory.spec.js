@@ -206,6 +206,26 @@ async function measureVariant(variant, extensionPath) {
     measurements.push(await measureState(context, worker, extensionPath, 'startup'));
     await worker.evaluate(() => classifySelectionForBlb('God is love'));
     measurements.push(await measureState(context, worker, extensionPath, 'after-whitelist'));
+
+    // Measure the exact multi-word omnibox path before any other indexed
+    // lookup can retain the word→verse postings in the service worker.
+    const runOmniboxQuery = query => worker.evaluate(async value => {
+      const originalUpdate = chrome.tabs.update;
+      const originalRecordStudySearchTerm = recordStudySearchTerm;
+      chrome.tabs.update = async () => ({});
+      recordStudySearchTerm = async () => {};
+      try {
+        await handleBCommand(value, 'currentTab');
+      } finally {
+        chrome.tabs.update = originalUpdate;
+        recordStudySearchTerm = originalRecordStudySearchTerm;
+      }
+    }, query);
+    await runOmniboxQuery('For God so loved the world');
+    measurements.push(await measureState(context, worker, extensionPath, 'after-omnibox-exact-phrase'));
+    await runOmniboxQuery('the Lord said');
+    measurements.push(await measureState(context, worker, extensionPath, 'after-omnibox-word-fallback'));
+
     await worker.evaluate(() => classifySelectionForBlb('For God so loved the world'));
     measurements.push(await measureState(context, worker, extensionPath, 'after-indexed-lookup'));
 
@@ -344,7 +364,7 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
     }));
 
     for (const record of records) {
-      expect(record.measurements).toHaveLength(record.variant === 'control' ? 4 : 6);
+      expect(record.measurements).toHaveLength(record.variant === 'control' ? 4 : 8);
       for (const measurement of record.measurements) {
         if (record.variant !== 'control') {
           expect(measurement.usedHeapBytes).toBeGreaterThan(0);
