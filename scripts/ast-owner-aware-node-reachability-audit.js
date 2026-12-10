@@ -1094,7 +1094,7 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
         }
         if (request && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(request)) {
           const specifier = request.startsWith('.') || request.startsWith('/') ? request : './' + request;
-           if (profile) profile.edgeExtractionResolutionCalls += 1;
+          if (profile) profile.edgeExtractionResolutionCalls += 1;
           const resolution = resolveModuleSpecifier(baseFile, specifier, files, root, 'import');
           edges.push({ from: filename, specifier: request, kind: 'worker-thread-static-launch', ...resolution });
         }
@@ -1155,7 +1155,7 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
       }
     }
     if (specifier !== null) {
-          if (profile) profile.edgeExtractionResolutionCalls += 1;
+      if (profile) profile.edgeExtractionResolutionCalls += 1;
       const resolution = resolveModuleSpecifier(filename, specifier, files, root, kind === 'require' || kind === 'module.require' ? 'require' : 'import');
       edges.push({ from: filename, specifier, kind, ...resolution });
       for (const alternative of resolution.alternatives || []) {
