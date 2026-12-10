@@ -482,9 +482,9 @@ jobs:
 
   kjv-corpus-memory:
     name: Runtime and content-script retained-memory A/B measurement
-    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') || startsWith(github.event.pull_request.title, '[Performance] Measure content-script memory') }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') || startsWith(github.event.pull_request.title, '[Performance] Measure content-script memory') || startsWith(github.event.pull_request.title, '[Performance] Attribute content-script memory') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout candidate
         uses: actions/checkout@v5
@@ -560,7 +560,30 @@ jobs:
             console.log('| '+stage+' | '+variant+' | '+(median(values.map(v=>v.usedHeapBytes))/1048576).toFixed(2)+' | '+(median(values.map(v=>v.rssKb))/1024).toFixed(2)+' | '+(median(values.map(v=>v.pssKb))/1024).toFixed(2)+' |');
           }
           console.log('');
-          console.log('Seven interleaved fresh-context repetitions per variant. Heap is post-GC V8 worker heap; RSS/PSS aggregate the Chromium process tree. RSS may double-count shared pages; PSS apportions them.');
+          console.log('## Estimated incremental extension memory per tab');
+          console.log('');
+          console.log('Difference-in-differences: (extension PSS at N tabs minus extension PSS at zero tabs) minus (browser-only PSS at N tabs minus browser-only PSS at zero tabs).');
+          console.log('');
+          console.log('| Tabs | Browser-only PSS increase (MiB) | Extension-on PSS increase (MiB) | Estimated extension increment (MiB) |');
+          console.log('|---:|---:|---:|---:|');
+          for (const count of [1,5,10]) {
+            const controlStage='control-after-'+count+'-tabs';
+            const controlDeltas=records.filter(r=>r.variant==='control').map(r=>{
+              const start=r.measurements.find(m=>m.stage==='control-startup');
+              const current=r.measurements.find(m=>m.stage===controlStage);
+              return (current.pssKb-start.pssKb)/1024;
+            });
+            const extensionDeltas=records.filter(r=>r.variant==='candidate').map(r=>{
+              const start=r.measurements.find(m=>m.stage==='after-indexed-lookup');
+              const current=r.measurements.find(m=>m.stage==='after-'+count+'-content-tabs');
+              return (current.pssKb-start.pssKb)/1024;
+            });
+            const controlMedian=median(controlDeltas);
+            const extensionMedian=median(extensionDeltas);
+            console.log('| '+count+' | '+controlMedian.toFixed(2)+' | '+extensionMedian.toFixed(2)+' | '+(extensionMedian-controlMedian).toFixed(2)+' |');
+          }
+          console.log('');
+          console.log('Seven interleaved fresh-context repetitions per variant, including a browser-only control with the same example.com tabs. Estimated extension increment is a process-tree PSS difference-in-differences, not a per-renderer heap measurement.');
           NODE
 
       - name: Upload raw memory samples
