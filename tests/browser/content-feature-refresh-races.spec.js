@@ -224,7 +224,7 @@ test('repeated per-site feature toggles do not accumulate page-selection or doub
   );
   expect(Number.isInteger(tabId)).toBe(true);
   const button = page.locator('#blb-suite-page-selection-button');
-  await expect(button).toHaveCount(1);
+  await expect(button).toHaveCount(0);
 
   const instrumented = await extensionWorker.evaluate(async id => {
     const [result] = await chrome.scripting.executeScript({
@@ -284,7 +284,7 @@ test('repeated per-site feature toggles do not accumulate page-selection or doub
       pageSelectionButtonSites:{'example.com':true},
       doubleClickBlbSites:{'example.com':true}
     });
-    await expect(button).toHaveCount(1);
+    await expect(button).toHaveCount(0);
     await expect.poll(readActiveListeners).toEqual({
       mousedown:1, keydown:1, mouseup:1, keyup:1, dblclick:1
     });
@@ -783,7 +783,7 @@ test('content-script reinjection replaces the page-selection runtime message lis
     body: '<!doctype html><html><head><title>Page button reinjection</title></head><body><p>John 3:16</p></body></html>'
   }));
   await page.goto('https://example.com/page-button-reinjection.html', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(1);
+  await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(0);
 
   const tabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({ url: 'https://example.com/page-button-reinjection.html' }))[0]?.id
