@@ -5923,33 +5923,75 @@ function findKjvVerseRangeForSelection(selectionText) {
 
 const kjvResidualShortPhraseCache = new Map();
 const kjvResidualWordVerseCache = new Map();
-const kjvResidualPhraseIndexByLength = new Map();
 const kjvResidualPhraseCountCache = new Map();
 
-function getKjvResidualPhraseIndex(length) {
-  const n = Number(length);
-  if (n < 3 || n > 5 || !Array.isArray(KJV_CORPUS_VERSES)) return null;
-  if (kjvResidualPhraseIndexByLength.has(n)) return kjvResidualPhraseIndexByLength.get(n);
-  const index = new Set();
-  for (const entry of KJV_CORPUS_VERSES) {
-    const words = normalizeKjvPassageWords(entry[3]);
-    for (let i = 0; i <= words.length - n; i++) {
-      index.add(words.slice(i, i + n).join(' '));
+function hasSortedKjvVerseIndex(indexes, target) {
+  let low = 0;
+  let high = indexes.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const value = indexes[middle];
+    if (value === target) return true;
+    if (value < target) low = middle + 1;
+    else high = middle - 1;
+  }
+  return false;
+}
+
+function residualPhraseExistsInCorpus(phraseWords) {
+  const words = (Array.isArray(phraseWords) ? phraseWords : [])
+    .map(word => String(word || '').toLowerCase().trim())
+    .filter(Boolean);
+  if (words.length < 3 || words.length > 5 || words.length !== phraseWords.length) return null;
+  if (!Array.isArray(KJV_CORPUS_VERSES) || !KJV_CORPUS_WORD_VERSE_INDEX) return null;
+
+  // The word→verse postings are sorted by corpus index. Intersect their
+  // candidate verse lists, starting with the rarest word, then verify exact
+  // adjacency inside each candidate verse. This preserves the old full-corpus
+  // phrase-set result without building three large Sets over every verse.
+  const postings = words.map(decodeKjvResidualWordVerseIndexes);
+  if (postings.some(indexes => !indexes.length)) return false;
+
+  let anchorIndex = 0;
+  for (let i = 1; i < postings.length; i++) {
+    if (postings[i].length < postings[anchorIndex].length) anchorIndex = i;
+  }
+
+  for (const verseIndex of postings[anchorIndex]) {
+    let candidate = true;
+    for (let i = 0; i < postings.length; i++) {
+      if (i === anchorIndex) continue;
+      if (!hasSortedKjvVerseIndex(postings[i], verseIndex)) {
+        candidate = false;
+        break;
+      }
+    }
+    if (!candidate) continue;
+
+    const entry = KJV_CORPUS_VERSES[verseIndex];
+    const verseWords = entry ? normalizeKjvPassageWords(entry[3]) : [];
+    for (let start = 0; start <= verseWords.length - words.length; start++) {
+      let same = true;
+      for (let i = 0; i < words.length; i++) {
+        if (verseWords[start + i] !== words[i]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return true;
     }
   }
-  kjvResidualPhraseIndexByLength.set(n, index);
-  return index;
+  return false;
 }
 
 function residualPhraseDefinitelyAbsent(phraseWords) {
-  const n = phraseWords.length;
-  if (n >= 3 && n <= 5) {
-    return !getKjvResidualPhraseIndex(n).has(phraseWords.join(' '));
-  }
-  if (n > 5) {
-    return !getKjvResidualPhraseIndex(5).has(phraseWords.slice(0, 5).join(' '));
-  }
-  return false;
+  const n = Array.isArray(phraseWords) ? phraseWords.length : 0;
+  const words = n > 5 ? phraseWords.slice(0, 5) : phraseWords;
+  if (!Array.isArray(words) || words.length < 3 || words.length > 5) return false;
+  // If the compact postings are unavailable, fail open and let the later
+  // exact KJV candidate verifier decide. Never reject a phrase on missing data.
+  const exists = residualPhraseExistsInCorpus(words);
+  return exists === false;
 }
 
 function decodeKjvResidualWordVerseIndexes(word) {
