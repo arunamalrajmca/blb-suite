@@ -148,6 +148,8 @@ test('profile ordinary-site content-script startup CPU by extension file', async
 });
 
 
+// Keep this focused benchmark in the startup-performance workflow so the
+// runtime change is measured alongside the matched 11-activation CPU profile.
 test('measure precompiled sensitive URL keyword matching against legacy regex construction', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => {
     const keywords = BLBShared.sensitiveSiteUrlKeywords;
