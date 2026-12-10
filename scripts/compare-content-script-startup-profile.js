@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Summarize the matched 11-sample renderer CPU profiles for baseline/candidate.
+ * Summarize matched renderer CPU profiles for baseline/candidate.
  * Sampling is approximate; this reports evidence without hiding the raw data.
  */
 const fs = require('node:fs');
@@ -10,9 +10,11 @@ if (!baselinePath || !candidatePath) {
 }
 function read(file) {
   const rows = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map(JSON.parse);
-  if (rows.length !== 11) throw new Error(`${file} must contain exactly 11 samples; found ${rows.length}`);
+  if (rows.length < 11) throw new Error(`${file} must contain at least 11 samples; found ${rows.length}`);
   for (const [index, row] of rows.entries()) {
-    if (row.sample !== index + 1 || !Number.isFinite(row.sampledExtensionCpuMs)) {
+    if (row.sample !== index + 1 ||
+        !Number.isFinite(row.sampledExtensionCpuMs) ||
+        !Number.isFinite(row.elapsedMs)) {
       throw new Error(`${file} has an invalid sample at row ${index + 1}`);
     }
   }
@@ -21,11 +23,16 @@ function read(file) {
 const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const baseline = read(baselinePath);
 const candidate = read(candidatePath);
+if (baseline.length !== candidate.length) {
+  throw new Error(`Matched profiles must have equal sample counts; baseline=${baseline.length}, candidate=${candidate.length}`);
+}
 const baselineMedian = median(baseline.map(row => row.sampledExtensionCpuMs));
 const candidateMedian = median(candidate.map(row => row.sampledExtensionCpuMs));
 const changePct = baselineMedian === 0 ? null : (candidateMedian - baselineMedian) / baselineMedian * 100;
 const fmt = value => value.toFixed(3);
 console.log('## Matched content-script startup CPU');
+console.log('');
+console.log(`Matched activations per variant: ${baseline.length}`);
 console.log('');
 console.log('| Measure | Exact PR-base baseline | Optimized candidate |');
 console.log('|---|---:|---:|');
