@@ -3619,5 +3619,90 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
   expect(audit.wordCollisions.every(row =>
     row.decisionType === 'BOOK' || row.decisionType === 'KJV_WORD'
   )).toBe(true);
+
+  test('precompiled sensitive URL keyword patterns preserve matching and reduce repeated regex construction', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(() => {
+      const keywords = BLBShared.sensitiveSiteUrlKeywords;
+      const patterns = BLBShared.sensitiveSiteUrlKeywordPatterns;
+      const legacyMatch = part => keywords.some(keyword => {
+        const keywordPattern = keyword.replace(/-/g, '[- ]');
+        return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i').test(part);
+      });
+      const classifierCases = [];
+      for (const keyword of keywords) {
+        classifierCases.push('https://example.com/path/' + keyword + '/details');
+        classifierCases.push('https://example.com/path/' + keyword.toUpperCase() + '/details');
+        if (keyword.includes('-')) classifierCases.push('https://example.com/path/' + keyword.replace(/-/g, '%20') + '/details');
+        classifierCases.push('https://example.com/path/x' + keyword.replace(/-/g, '') + 'x/details');
+      }
+      const legacyUrlMatch = value => {
+        const url = new URL(value);
+        const parts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
+        return parts.some(part => {
+          const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
+          return legacyMatch(normalized);
+        });
+      };
+      const mismatches = classifierCases.filter(url =>
+        BLBShared.isSensitiveSiteUrl(url) !== legacyUrlMatch(url)
+      );
+      const parts = [
+        'example.com', '/account/payments/details', '/records/medical-record',
+        '/online/banking/transfer', '/profile/preferences',
+        'flow=insurance-claim', 'search=personal-data', '/articles/gardening'
+      ];
+      const run = matcher => {
+        let matches = 0;
+        for (let iteration = 0; iteration < 400; iteration++) {
+          for (const part of parts) if (matcher(part)) matches++;
+        }
+        return matches;
+      };
+      const samples = [];
+      for (let sample = 0; sample < 7; sample++) {
+        run(legacyMatch);
+        run(part => patterns.some(pattern => pattern.test(part)));
+        const first = sample % 2 === 0 ? legacyMatch : part => patterns.some(pattern => pattern.test(part));
+        const second = sample % 2 === 0 ? part => patterns.some(pattern => pattern.test(part)) : legacyMatch;
+        const firstStart = performance.now();
+        const firstMatches = run(first);
+        const firstMs = performance.now() - firstStart;
+        const secondStart = performance.now();
+        const secondMatches = run(second);
+        const secondMs = performance.now() - secondStart;
+        samples.push({
+          legacyMs: sample % 2 === 0 ? firstMs : secondMs,
+          precompiledMs: sample % 2 === 0 ? secondMs : firstMs,
+          legacyMatches: sample % 2 === 0 ? firstMatches : secondMatches,
+          precompiledMatches: sample % 2 === 0 ? secondMatches : firstMatches
+        });
+      }
+      const median = values => {
+        const sorted = [...values].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+      };
+      return {
+        keywordCount: keywords.length,
+        patternCount: patterns.length,
+        patternsFrozen: Object.isFrozen(patterns),
+        allPatternsAreRegex: patterns.every(pattern => pattern instanceof RegExp),
+        noStatefulFlags: patterns.every(pattern => !/[gy]/.test(pattern.flags)),
+        mismatches,
+        samples,
+        medianLegacyMs: Number(median(samples.map(sample => sample.legacyMs)).toFixed(3)),
+        medianPrecompiledMs: Number(median(samples.map(sample => sample.precompiledMs)).toFixed(3)),
+        medianChangePercent: Number(((median(samples.map(sample => sample.precompiledMs)) /
+          median(samples.map(sample => sample.legacyMs)) - 1) * 100).toFixed(1)),
+        equivalentResults: samples.every(sample => sample.legacyMatches === sample.precompiledMatches)
+      };
+    });
+    console.log('BLB_SENSITIVE_URL_REGEX_BENCHMARK ' + JSON.stringify(result));
+    expect(result.patternCount).toBe(result.keywordCount);
+    expect(result.patternsFrozen).toBe(true);
+    expect(result.allPatternsAreRegex).toBe(true);
+    expect(result.noStatefulFlags).toBe(true);
+    expect(result.mismatches).toEqual([]);
+    expect(result.equivalentResults).toBe(true);
+  });
 });
 
