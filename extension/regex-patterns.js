@@ -72,12 +72,12 @@ globalThis.BLBShared = Object.freeze({
   // no browsing, network requests, or classification work occurs at runtime.
   sensitiveSiteDomainSuffixes: BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES,
   isSensitiveSiteHostname(value) {
-    let host = String(value || '').trim().toLowerCase().replace(/\\.$/, '');
+    let host = String(value || '').trim().toLowerCase().replace(/\.$/, '');
     try {
-      if (/^[a-z][a-z\\d+.-]*:\\/\\//i.test(host)) host = new URL(host).hostname.toLowerCase().replace(/\\.$/, '');
+      if (/^[a-z][a-z\d+.-]*:\/\//i.test(host)) host = new URL(host).hostname.toLowerCase().replace(/\.$/, '');
     } catch (_) {}
     if (host.startsWith('www.')) host = host.slice(4);
-    if (!host || host === 'localhost' || /^127(?:\\.\\d{1,3}){3}$/.test(host)) return false;
+    if (!host || host === 'localhost' || /^127(?:\.\d{1,3}){3}$/.test(host)) return false;
     // Russian country-code domains are treated as sensitive by policy.
     if (host === 'ru' || host.endsWith('.ru')) return true;
     if (BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET.has(host)) return true;
@@ -85,13 +85,13 @@ globalThis.BLBShared = Object.freeze({
     while ((dot = host.indexOf('.', dot + 1)) !== -1) {
       if (BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET.has(host.slice(dot + 1))) return true;
     }
-    if (/(?:^|\\.)gov(?:\\.[a-z]{2})+$/i.test(host)) return true;
+    if (/(?:^|\.)gov(?:\.[a-z]{2})+$/i.test(host)) return true;
     return /(?:^|[.-])(?:bank|banking|banker|credit.?union|hospital|hospitals|health|healthcare|clinic|medical|patient|mychart|insurance|insurer|assurance|claims)(?:[.-]|$)/i.test(host);
   },
   isSensitiveSiteUrl(value) {
     const raw = String(value || '').trim();
     // Browser-internal pages are always restricted; they are not ordinary web hosts.
-    if (/^(?:chrome|brave):\\/\\//i.test(raw)) return true;
+    if (/^(?:chrome|brave):\/\//i.test(raw)) return true;
     try {
       const url = new URL(raw);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') return this.isSensitiveSiteHostname(raw);
@@ -110,7 +110,7 @@ globalThis.BLBShared = Object.freeze({
   },
   regex: Object.freeze({
     // Shared text normalization and search syntax.
-    whitespace: () => /\\s+/g,
-    booleanOperatorWords: () => /\\b(?:and|or|not)\\b/gi
+    whitespace: () => /\s+/g,
+    booleanOperatorWords: () => /\b(?:and|or|not)\b/gi
   })
 });
