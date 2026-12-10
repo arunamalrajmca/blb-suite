@@ -173,15 +173,12 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       console.log('X11 native context-menu screenshot unavailable: ' + captureError.message);
     }
 
-    // Click the actual Show on BLB row in Chromium's native context menu.
-    // Its position is measured from the captured 1280×900 X11 menu layout;
-    // keep the action as native pointer input, not a direct extension call.
-    // The X11 workflow pins the desktop to 1280×900; the captured native
-    // menu places this row at approximately (840, 620) screen coordinates.
-    const menuItemX = 840;
-    const menuItemY = 620;
-    execFileSync('xdotool', ['mousemove','--sync',String(menuItemX),String(menuItemY)]);
-    execFileSync('xdotool', ['click','--clearmodifiers','1']);
+    // The extension item is immediately above Chromium's final Inspect
+    // item. Navigate the native menu from End to Up, then activate it; this
+    // avoids ambiguous text prefixes and screen-coordinate assumptions.
+    execFileSync('xdotool', ['key','--clearmodifiers','End']);
+    execFileSync('xdotool', ['key','--clearmodifiers','Up']);
+    execFileSync('xdotool', ['key','--clearmodifiers','Return']);
 
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
