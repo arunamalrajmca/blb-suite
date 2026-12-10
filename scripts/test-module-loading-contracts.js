@@ -125,14 +125,22 @@ if (!importMatch) {
   }
   const shortWhitelistFastPath = background.indexOf('const shortPhraseWords = normalizeKjvPassageWords(remainingText);');
   const indexedCriteriaPath = background.indexOf('if (remainingWordCount >= KJV_PASSAGE_MIN_WORDS) {', shortWhitelistFastPath);
-  if (shortWhitelistFastPath < 0
-      || indexedCriteriaPath <= shortWhitelistFastPath
-      || !background.includes('KJV_PASSAGE_SHORT_WHITELIST.has(shortPhrase)')
-      || !background.includes('await ensureKjvVerseEntriesLoaded();')
-      || !background.includes('findExactKjvPhraseInLoadedCorpus(shortPhraseWords)')) {
-    fail('exact short whitelist phrases use verse-only loading with authoritative contiguous-text verification');
+  const shortWhitelistBlock = shortWhitelistFastPath >= 0 && indexedCriteriaPath > shortWhitelistFastPath
+    ? background.slice(shortWhitelistFastPath, indexedCriteriaPath)
+    : '';
+  const lazyLoadingRegression = read('tests/browser/kjv-corpus-lazy-loading.spec.js');
+  if (!shortWhitelistBlock
+      || !shortWhitelistBlock.includes('KJV_PASSAGE_SHORT_WHITELIST.has(shortPhrase)')
+      || !shortWhitelistBlock.includes('makeQuotedCriteriaOrQuery([shortPhrase])')
+      || !shortWhitelistBlock.includes("return {valid:true, type:'KJV_PASSAGE'")
+      || shortWhitelistBlock.includes('ensureKjvVerseEntriesLoaded')
+      || shortWhitelistBlock.includes('findExactKjvPhraseInLoadedCorpus')
+      || !lazyLoadingRegression.includes('every curated short-whitelist phrase is present in the normalized KJV corpus')
+      || !lazyLoadingRegression.includes('await ensureKjvVerseEntriesLoaded();')
+      || !lazyLoadingRegression.includes('findExactKjvPhraseInLoadedCorpus(phrase.split(/\\s+/))')) {
+    fail('short whitelist phrases bypass runtime corpus loading and are validated against normalized KJV verse text by regression coverage');
   } else {
-    pass('exact short whitelist phrases use verse-only loading with authoritative contiguous-text verification');
+    pass('short whitelist phrases bypass runtime corpus loading and retain corpus-backed whitelist validation');
   }
   for (const file of ['kjv-corpus-word-verse-index.js', 'kjv-corpus-verses.js']) {
     if (imports.includes(file)) {
