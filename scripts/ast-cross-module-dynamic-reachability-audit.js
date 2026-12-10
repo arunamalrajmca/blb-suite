@@ -2150,7 +2150,9 @@ function run(root=path.resolve(__dirname,'..')){
   console.log('[cross_module] module_graph_edge_count='+moduleGraphProfile.edgeCount);
   for(const name of ['lexicalDirectHits','lexicalFallbackCalls','lexicalFallbackScopeVisits','lexicalFallbackCandidates',
     'edgeExtractionNodeVisits','edgeExtractionCallNodes','edgeExtractionIdentifierCalleeCalls',
-    'edgeExtractionMemberCalleeCalls','edgeExtractionNestedCalleeCalls','edgeExtractionOtherCalleeCalls',
+    'edgeExtractionMemberCalleeCalls','edgeExtractionLoaderMethodMemberCalls',
+    'edgeExtractionOtherStaticMemberCalls','edgeExtractionDynamicMemberCalls',
+    'edgeExtractionNestedCalleeCalls','edgeExtractionOtherCalleeCalls',
     'edgeExtractionImportNodes','edgeExtractionNewNodes','edgeExtractionCandidateNodes',
     'edgeExtractionResolutionCalls','requireNamePrefilterSkips']){
     console.log('[cross_module] module_edge_'+name+'='+ (moduleGraphProfile['moduleEdge_'+name] || 0));

@@ -548,7 +548,9 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
   if (profile) {
     for (const name of ['lexicalDirectHits', 'lexicalFallbackCalls', 'lexicalFallbackScopeVisits', 'lexicalFallbackCandidates',
       'edgeExtractionNodeVisits', 'edgeExtractionCallNodes', 'edgeExtractionIdentifierCalleeCalls',
-      'edgeExtractionMemberCalleeCalls', 'edgeExtractionNestedCalleeCalls', 'edgeExtractionOtherCalleeCalls',
+      'edgeExtractionMemberCalleeCalls', 'edgeExtractionLoaderMethodMemberCalls',
+      'edgeExtractionOtherStaticMemberCalls', 'edgeExtractionDynamicMemberCalls',
+      'edgeExtractionNestedCalleeCalls', 'edgeExtractionOtherCalleeCalls',
       'edgeExtractionImportNodes', 'edgeExtractionNewNodes', 'edgeExtractionCandidateNodes',
       'edgeExtractionResolutionCalls', 'requireNamePrefilterSkips']) {
       if (profile[name] === undefined) profile[name] = 0;
@@ -1018,7 +1020,17 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
       if (node.type === 'CallExpression') {
         profile.edgeExtractionCallNodes += 1;
         if (node.callee.type === 'Identifier') profile.edgeExtractionIdentifierCalleeCalls += 1;
-        else if (node.callee.type === 'MemberExpression') profile.edgeExtractionMemberCalleeCalls += 1;
+        else if (node.callee.type === 'MemberExpression') {
+          profile.edgeExtractionMemberCalleeCalls += 1;
+          const memberKey = staticKey(node.callee.property, node.callee.computed);
+          if (['call', 'apply', 'bind', 'require', 'createRequire'].includes(memberKey)) {
+            profile.edgeExtractionLoaderMethodMemberCalls += 1;
+          } else if (memberKey !== null) {
+            profile.edgeExtractionOtherStaticMemberCalls += 1;
+          } else {
+            profile.edgeExtractionDynamicMemberCalls += 1;
+          }
+        }
         else if (node.callee.type === 'CallExpression') profile.edgeExtractionNestedCalleeCalls += 1;
         else profile.edgeExtractionOtherCalleeCalls += 1;
       }
