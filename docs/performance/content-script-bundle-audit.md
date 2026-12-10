@@ -15,7 +15,7 @@ The shared bundle is:
 |---|---|---|
 | Reference foundation | `regex-patterns.js`, `kjv-corpus-word-index.js`, `books.js`, `book-aliases.js`, `reference-core.js` | Shared reference parsing, book resolution, KJV word/phrase verification and reference data used by selection and navigation paths. |
 | Source-site collectors | `source-page-collector-sites.js`, `kings-bible-collector.js`, `webster-collector.js`, `source-page-collector.js` | Host registry and source-page collection/lookup behavior. |
-| Source and BLB navigation | `source-bible-redirect.js`, `blb-verse-link-navigation.js`, `blb-parse-popup.js`, `blb-passive-new-tab-targets.js` | Source Bible-link interpretation, BLB link routing, parse-popup click routing and passive verse-link targets. |
+| Source and BLB navigation | `source-bible-redirect.js`, `blb-parse-popup.js` | Source Bible-link interpretation and BLB parse-popup click routing. |
 | Selection and action UI | `content.js`, `blb-page-selection-button.js`, `blb-draggable-button.js` | Shared selection/action coordinator plus the page-level Show on BLB button and its positioning behavior. |
 | Study and MultiVerse | `study-reference-capture.js`, `multiverse-copy.js`, `multiverse-handoff.js`, `multiverse-tool-view.js` | Study passage capture, copy integration and MultiVerse handoff/view behavior. |
 | Other page integrations | `criteria-search-navigation.js`, `blb-auto-hyperlinker.js` | Criteria Search navigation and clipboard HTML hyperlinking. |
