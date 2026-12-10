@@ -14,7 +14,10 @@ test('shared regex catalog exposes stable BLB constants and independent regex in
       search: BLBShared.urls.blbSearch,
       independentState,
       operatorMatches,
-      regexProperties: Object.keys(BLBShared.regex).sort()
+      regexProperties: Object.keys(BLBShared.regex).sort(),
+      sensitiveKeywordCount: BLBShared.sensitiveSiteUrlKeywords.length,
+      sensitivePatternCount: BLBShared.sensitiveSiteUrlKeywordPatterns.length,
+      sensitivePatternsFrozen: Object.isFrozen(BLBShared.sensitiveSiteUrlKeywordPatterns)
     };
   });
 
@@ -24,6 +27,8 @@ test('shared regex catalog exposes stable BLB constants and independent regex in
   expect(result.independentState).toBe(true);
   expect(result.operatorMatches).toEqual(['AND', 'or']);
   expect(result.regexProperties).toEqual(['booleanOperatorWords', 'whitespace']);
+  expect(result.sensitivePatternCount).toBe(result.sensitiveKeywordCount);
+  expect(result.sensitivePatternsFrozen).toBe(true);
 });
 
 
@@ -98,6 +103,42 @@ test('reference parser accepts verse-part suffixes without changing the destinat
   expect(refs.romans).toEqual([[
     'romans', 15, 4, 4, 'https://www.blueletterbible.org/kjv/rom/15/4/'
   ]]);
+});
+
+test('precompiled sensitive URL keyword patterns preserve the legacy boundary and hyphen matching', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    const keywords = BLBShared.sensitiveSiteUrlKeywords;
+    const patterns = BLBShared.sensitiveSiteUrlKeywordPatterns;
+    const legacyMatch = value => {
+      const url = new URL(value);
+      const parts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
+      return parts.some(part => {
+        const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
+        return keywords.some(keyword => {
+          const keywordPattern = keyword.replace(/-/g, '[- ]');
+          return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i').test(normalized);
+        });
+      });
+    };
+    const cases = [];
+    for (const keyword of keywords) {
+      cases.push('https://example.com/path/' + keyword + '/details');
+      cases.push('https://example.com/path/' + keyword.toUpperCase() + '/details');
+      if (keyword.includes('-')) cases.push('https://example.com/path/' + keyword.replace(/-/g, '%20') + '/details');
+      cases.push('https://example.com/path/x' + keyword.replace(/-/g, '') + 'x/details');
+    }
+    return {
+      keywordCount: keywords.length,
+      patternCount: patterns.length,
+      mismatches: cases.filter(url => BLBShared.isSensitiveSiteUrl(url) !== legacyMatch(url)),
+      allPatternsAreRegex: patterns.every(pattern => pattern instanceof RegExp),
+      noStatefulFlags: patterns.every(pattern => !/[gy]/.test(pattern.flags))
+    };
+  });
+  expect(result.patternCount).toBe(result.keywordCount);
+  expect(result.mismatches).toEqual([]);
+  expect(result.allPatternsAreRegex).toBe(true);
+  expect(result.noStatefulFlags).toBe(true);
 });
 
 test('shared sensitive-site classifier covers known providers without keyword false positives', async ({ extensionWorker }) => {
