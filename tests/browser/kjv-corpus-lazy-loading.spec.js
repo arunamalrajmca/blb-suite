@@ -127,7 +127,7 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
     const corpusState = () => ({
       verseEntriesLoaded: Array.isArray(globalThis.KJV_CORPUS_VERSES),
       wordVerseIndexLoaded: !!globalThis.KJV_CORPUS_WORD_VERSE_INDEX,
-      phraseIndexLoaded: !!globalThis.KJV_CORPUS_PHRASE_INDEX
+      phraseIndexLoaded: typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
     });
     const runOnce = async () => {
       resetMetrics();
