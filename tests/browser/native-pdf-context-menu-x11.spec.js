@@ -113,10 +113,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
     const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
-    // The screenshot confirms the glyph center is at y≈675 in the 851px
-    // window. Use absolute X11 screen coordinates: xdotool's --window mode
-    // sends synthetic X events, which Chromium's PDF text layer ignores.
-    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
+    // The captured 1280×720 PDF viewport places the centered glyph at its
+    // vertical midpoint. Use absolute X11 screen coordinates: xdotool's
+    // --window mode sends synthetic events ignored by Chromium's PDF text layer.
+    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT / 2);
     const selectionStartX = centerX - 90;
     const selectionEndX = centerX + 90;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
