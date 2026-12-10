@@ -7,7 +7,7 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
-    "test:static": "node scripts/validate-build.js"
+    "test:static": "node scripts/validate-build.js && node scripts/audit-content-script-bundle.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"
