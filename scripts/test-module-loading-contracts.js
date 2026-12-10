@@ -160,8 +160,10 @@ if (!importMatch) {
   const phraseIndexLoadsAfterRangeCheck = corpusRangeCallIndex >= 0
     && residualCriteriaBranchIndex > corpusRangeCallIndex
     && deferredPhraseIndexLoadIndex > residualCriteriaBranchIndex;
-  if (!background.includes('await ensureKjvVerseCorpusLoaded();\n      const singleMatch = findSingleKjvPhraseMatch(phrase)')
-      || !background.includes('if (!hasBooleanOperators) await ensureKjvVerseCorpusLoaded();\n  const singleKjvMatch =')
+  if (!background.includes('if (/\\s/.test(normalizeOmniboxSearchPhrase(phrase))) {\n        await ensureKjvVerseEntriesLoaded();\n      } else {\n        await ensureKjvVerseCorpusLoaded();\n      }\n      const singleMatch = findSingleKjvPhraseMatch(phrase)')
+      || !background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
+      || !background.includes('if (/\\s/.test(normalizedOmniboxPhrase)) {\n      await ensureKjvVerseEntriesLoaded();\n    } else {\n      await ensureKjvVerseCorpusLoaded();\n    }')
+      || !background.includes('if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();\n  const singleKjvWordMatch =')
       || !background.includes('if (normalizeKjvPassageWords(source).length >= 5) await ensureKjvVerseCorpusLoaded();')
       || !background.includes('const corpusRange = findKjvVerseRangeForSelection(source)')
       || !phraseIndexLoadsAfterRangeCheck
