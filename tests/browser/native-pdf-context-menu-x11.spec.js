@@ -164,7 +164,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // Use the native menu's keyboard type-ahead rather than clicking a
     // hard-coded row coordinate. The real Chromium context menu remains open
     // and receives the action; no extension handler is invoked directly.
-    execFileSync('xdotool', ['type','--clearmodifiers','--delay','40','Show on BLB']);
+    execFileSync('xdotool', ['key','--clearmodifiers','s']);
     execFileSync('xdotool', ['key','--clearmodifiers','Return']);
 
     await expect.poll(() => extensionWorker.evaluate(async () => {
