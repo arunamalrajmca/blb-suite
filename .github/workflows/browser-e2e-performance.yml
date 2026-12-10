@@ -74,7 +74,7 @@ jobs:
        
         env:
           BLB_PERF_TARGET: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'Optimize KJV verse-range resolver')) && 'kjv-range-resolver' || '' }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
           if [[ "$BLB_PERF_TARGET" == "kjv-range-resolver" ]]; then
             # The range-resolver PR is based directly on current main.
@@ -325,6 +325,9 @@ jobs:
           BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 11
           BLB_CONTENT_STARTUP_PROFILE_OUTPUT: ${{ runner.temp }}/content-script-startup-candidate.jsonl
         run: npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
+
+      - name: Compare matched startup CPU profiles
+        run: node scripts/compare-content-script-startup-profile.js "$RUNNER_TEMP/content-script-startup-baseline.jsonl" "$RUNNER_TEMP/content-script-startup-candidate.jsonl"
 
       - name: Upload matched baseline and candidate CPU profiles
         if: always()
