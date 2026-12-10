@@ -1056,16 +1056,19 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
       specifier = node.source.value;
       kind = node.type === 'ImportDeclaration' ? 'import' : 're-export';
     } else if (node.type === 'ImportExpression') {
-      if (readStaticModuleRequest(node.source) !== null) {
-        specifier = readStaticModuleRequest(node.source);
+      const request = readStaticModuleRequest(node.source);
+      if (request !== null) {
+        specifier = request;
         kind = 'dynamic-import-literal';
       } else {
         dynamic.push({ file: filename, line: node.loc.start.line, kind: 'dynamic-import-nonliteral' });
       }
     } else if (node.type === 'CallExpression' && node.callee.type === 'Identifier' &&
                isRequireIdentifier(node.callee)) {
-      if (node.arguments.length === 1 && readStaticModuleRequest(node.arguments[0]) !== null) {
-        specifier = readStaticModuleRequest(node.arguments[0]);
+      const request = node.arguments.length === 1
+        ? readStaticModuleRequest(node.arguments[0]) : null;
+      if (request !== null) {
+        specifier = request;
         kind = 'require';
       } else {
         dynamic.push({ file: filename, line: node.loc.start.line, kind: 'dynamic-require' });
@@ -1084,16 +1087,19 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
         ? node.arguments[1]
         : node.arguments[1]?.type === 'ArrayExpression' && node.arguments[1].elements.length === 1
           ? node.arguments[1].elements[0] : null;
-      if (readStaticModuleRequest(supplied) !== null) {
-        specifier = readStaticModuleRequest(supplied);
+      const request = readStaticModuleRequest(supplied);
+      if (request !== null) {
+        specifier = request;
         kind = method === 'call' ? 'require-call-wrapper' : 'require-apply-wrapper';
       } else {
         dynamic.push({ file: filename, line: node.loc.start.line, kind: 'dynamic-require-' + method + '-wrapper' });
       }
     } else if (node.type === 'CallExpression' && node.callee.type === 'CallExpression' &&
                isRequireExpression(node.callee)) {
-      if (node.arguments.length === 1 && readStaticModuleRequest(node.arguments[0]) !== null) {
-        specifier = readStaticModuleRequest(node.arguments[0]);
+      const request = node.arguments.length === 1
+        ? readStaticModuleRequest(node.arguments[0]) : null;
+      if (request !== null) {
+        specifier = request;
         kind = 'inline-bound-require';
       } else {
         dynamic.push({ file: filename, line: node.loc.start.line, kind: 'dynamic-inline-bound-require' });
@@ -1101,8 +1107,9 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
     } else if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
                node.callee.object.type === 'Identifier' && isNodeModuleIdentifier(node.callee.object) &&
                staticKey(node.callee.property, node.callee.computed) === 'require') {
-      if (readStaticModuleRequest(node.arguments[0]) !== null) {
-        specifier = readStaticModuleRequest(node.arguments[0]);
+      const request = readStaticModuleRequest(node.arguments[0]);
+      if (request !== null) {
+        specifier = request;
         kind = 'module.require';
       } else {
         dynamic.push({ file: filename, line: node.loc.start.line, kind: 'dynamic-module-require' });
