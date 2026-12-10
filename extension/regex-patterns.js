@@ -9,6 +9,20 @@ globalThis.__blbSuiteContentBundleEvaluationCountV1 =
  * Use factories for RegExp values so stateful flags never leak lastIndex
  * between independent operations.
  */
+const BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERNS = Object.freeze([
+  'payments', 'hospital', 'healthcare', 'medical', 'mychart', 'clinic', 'pharmacy', 'prescription',
+  'diagnosis', 'treatment', 'medical-record', 'dental', 'surgery', 'therapy',
+  'laboratory', 'lab', 'insurance', 'insurer', 'insurance-claim', 'policies',
+  'claim', 'claims', 'premium', 'beneficiary', 'coverage', 'reimbursement',
+  'banking', 'banker', 'credit', 'credit-card', 'credit-union', 'mortgage',
+  'financial', 'finance', 'tax', 'investment', 'wallet', 'billing', 'invoice',
+  'transaction', 'transfer', 'deposit', 'withdrawal', 'confidential',
+  'personal-data', 'attorney', 'legal', 'lawsuit'
+].map(keyword => {
+  const keywordPattern = keyword.replace(/-/g, '[- ]');
+  return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i');
+}));
+
 globalThis.BLBShared = Object.freeze({
   hostnames: Object.freeze({
     blb: 'blueletterbible.org',
@@ -34,6 +48,7 @@ globalThis.BLBShared = Object.freeze({
     'transaction', 'transfer', 'deposit', 'withdrawal', 'confidential',
     'personal-data', 'attorney', 'legal', 'lawsuit'
   ]),
+  sensitiveSiteUrlKeywordPatterns: BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERNS,
   // Curated domain suffixes cover providers whose hostnames do not reveal
   // their category (for example chase.com). This reviewed seed list is not a
   // complete global directory; expand it only with targeted tests. It is static:
@@ -77,10 +92,7 @@ globalThis.BLBShared = Object.freeze({
       const searchableParts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
       const containsSensitiveKeyword = searchableParts.some(part => {
         const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
-        return this.sensitiveSiteUrlKeywords.some(keyword => {
-          const keywordPattern = keyword.replace(/-/g, '[- ]');
-          return new RegExp('(?:^|[^a-z0-9])' + keywordPattern + '(?:$|[^a-z0-9])', 'i').test(normalized);
-        });
+        return this.sensitiveSiteUrlKeywordPatterns.some(pattern => pattern.test(normalized));
       });
       return containsSensitiveKeyword || this.isSensitiveSiteHostname(url.hostname);
     } catch (_) {
