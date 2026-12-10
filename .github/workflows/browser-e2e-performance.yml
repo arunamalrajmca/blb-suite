@@ -315,14 +315,14 @@ jobs:
       - name: Profile 11 baseline activations
         env:
           BLB_EXTENSION_PATH: ${{ runner.temp }}/blb-startup-baseline/extension
-          BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 11
+          BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 31
           BLB_CONTENT_STARTUP_PROFILE_OUTPUT: ${{ runner.temp }}/content-script-startup-baseline.jsonl
         run: npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
 
       - name: Profile 11 optimized candidate activations
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
-          BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 11
+          BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 31
           BLB_CONTENT_STARTUP_PROFILE_OUTPUT: ${{ runner.temp }}/content-script-startup-candidate.jsonl
         run: npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
 
