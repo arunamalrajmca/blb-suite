@@ -1182,7 +1182,7 @@ test('profiles module graph construction without changing graph results',()=>{
   try{
     fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
     fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
-    fs.writeFileSync(path.join(root,'scripts/main.js'),"require('./child.js');");
+    fs.writeFileSync(path.join(root,'scripts/main.js'),"let load; ({ require: load } = module); load('./child.js');");
     fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports = true;');
     const baseline=buildModuleGraph(root),profile={};
     const measured=buildModuleGraph(root,profile);
@@ -1193,6 +1193,7 @@ test('profiles module graph construction without changing graph results',()=>{
     }
     assert.equal(profile.fileCount,2);
     assert.ok(profile.edgeCount>=1);
+    assert.ok(profile.moduleEdge_parentIndexEntries>0);
     for(const name of ['parseMs','scopeAnalysisMs','bindingIndexMs','parentIndexMs',
       'loaderBindingDiscoveryMs','edgeExtractionMs']){
       assert.ok(Number.isFinite(profile['moduleEdge_'+name])&&profile['moduleEdge_'+name]>=0,name);

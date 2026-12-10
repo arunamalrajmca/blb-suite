@@ -588,8 +588,22 @@ function collectModuleEdges(source, filename, files, root = process.cwd(), profi
   const createRequireFactoryVariables = new Set();
   const invalidatedFactoryVariables = new Set();
   const parentByNode = new Map();
+  const writeIdentifierNodes = new Set();
+  for (const scope of scopeManager.scopes) {
+    for (const variable of scope.variables || []) {
+      for (const reference of variable.references || []) {
+        if (reference.isWrite()) writeIdentifierNodes.add(reference.identifier);
+      }
+    }
+  }
+  const parentIndexNodeTypes = new Set(['AssignmentPattern', 'Property', 'ObjectPattern', 'AssignmentExpression']);
   phaseStarted = profile ? performance.now() : 0;
-  walkAst(parsed.ast, (node, parent) => { if (parent) parentByNode.set(node, parent); });
+  walkAst(parsed.ast, (node, parent) => {
+    if (parent && (writeIdentifierNodes.has(node) || parentIndexNodeTypes.has(node.type))) {
+      parentByNode.set(node, parent);
+    }
+  });
+  if (profile) profile.parentIndexEntries = (profile.parentIndexEntries || 0) + parentByNode.size;
   addProfile('parentIndexMs', phaseStarted);
   function resolveLexicalVariable(identifier) {
     if (!identifier || identifier.type !== 'Identifier') return null;
