@@ -16,27 +16,39 @@ function median(values) {
 function summarizeProfile(profile, extensionId) {
   const nodes = new Map(profile.nodes.map(node => [node.id, node]));
   const cpuByFile = new Map();
+  const cpuByFunction = new Map();
   let extensionSampleCount = 0;
   const samples = profile.samples || [];
   const deltas = profile.timeDeltas || [];
 
   for (let index = 0; index < samples.length; index++) {
     const node = nodes.get(samples[index]);
-    const url = node?.callFrame?.url || '';
+    const frame = node?.callFrame || {};
+    const url = frame.url || '';
     if (!url.startsWith('chrome-extension://' + extensionId + '/')) continue;
     extensionSampleCount++;
     const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
-    cpuByFile.set(file, (cpuByFile.get(file) || 0) + Number(deltas[index] || 0));
+    const microseconds = Number(deltas[index] || 0);
+    cpuByFile.set(file, (cpuByFile.get(file) || 0) + microseconds);
+    const functionName = String(frame.functionName || '(anonymous)');
+    const line = Number.isInteger(frame.lineNumber) ? frame.lineNumber + 1 : 0;
+    const column = Number.isInteger(frame.columnNumber) ? frame.columnNumber + 1 : 0;
+    const key = file + ' :: ' + functionName + ' @ ' + line + ':' + column;
+    cpuByFunction.set(key, (cpuByFunction.get(key) || 0) + microseconds);
   }
 
   const files = [...cpuByFile.entries()]
     .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
     .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.file.localeCompare(right.file));
+  const functions = [...cpuByFunction.entries()]
+    .map(([functionName, microseconds]) => ({ function: functionName, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
+    .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.function.localeCompare(right.function));
 
   return {
     sampledExtensionCpuMs: Number(files.reduce((sum, item) => sum + item.sampledCpuMs, 0).toFixed(3)),
     extensionSampleCount,
-    files
+    files,
+    functions
   };
 }
 
@@ -92,7 +104,8 @@ test('profile ordinary-site content-script startup CPU by extension file', async
         elapsedMs: Date.now() - startedAt,
         sampledExtensionCpuMs: profile.sampledExtensionCpuMs,
         extensionSampleCount: profile.extensionSampleCount,
-        files: profile.files
+        files: profile.files,
+        functions: profile.functions
       };
       measurements.push(measurement);
       fs.appendFileSync(outputPath, JSON.stringify(measurement) + '\n');
@@ -106,9 +119,13 @@ test('profile ordinary-site content-script startup CPU by extension file', async
 
   const totalCpu = measurements.map(item => item.sampledExtensionCpuMs);
   const aggregateByFile = new Map();
+  const aggregateByFunction = new Map();
   for (const measurement of measurements) {
     for (const file of measurement.files) {
       aggregateByFile.set(file.file, (aggregateByFile.get(file.file) || 0) + file.sampledCpuMs);
+    }
+    for (const fn of measurement.functions) {
+      aggregateByFunction.set(fn.function, (aggregateByFunction.get(fn.function) || 0) + fn.sampledCpuMs);
     }
   }
   const report = {
@@ -120,7 +137,11 @@ test('profile ordinary-site content-script startup CPU by extension file', async
     medianElapsedActivationMs: Number(median(measurements.map(item => item.elapsedMs)).toFixed(1)),
     aggregateSampledCpuByFile: [...aggregateByFile.entries()]
       .map(([file, sampledCpuMs]) => ({ file, sampledCpuMs: Number(sampledCpuMs.toFixed(3)) }))
-      .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.file.localeCompare(right.file))
+      .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.file.localeCompare(right.file)),
+    aggregateSampledCpuByFunction: [...aggregateByFunction.entries()]
+      .map(([fn, sampledCpuMs]) => ({ function: fn, sampledCpuMs: Number(sampledCpuMs.toFixed(3)) }))
+      .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.function.localeCompare(right.function))
+      .slice(0, 25)
   };
   console.log('BLB_CONTENT_STARTUP_CPU_SUMMARY ' + JSON.stringify(report));
 });
