@@ -113,7 +113,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         return {
           navigations,
           versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
-          wordIndexLoaded: !!KJV_CORPUS_WORD_VERSE_INDEX
+          wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
         };
       } finally {
         chrome.tabs.update = originalUpdate;
@@ -140,7 +140,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         return {
           navigations,
           versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
-          wordIndexLoaded: !!KJV_CORPUS_WORD_VERSE_INDEX
+          wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
         };
       } finally {
         chrome.tabs.update = originalUpdate;
@@ -166,7 +166,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         return {
           navigations,
           versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
-          wordIndexLoaded: !!KJV_CORPUS_WORD_VERSE_INDEX
+          wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
         };
       } finally {
         chrome.tabs.update = originalUpdate;
