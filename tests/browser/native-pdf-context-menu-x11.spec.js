@@ -112,22 +112,20 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
-    const centerX = Math.round(windowSize.WIDTH / 2);
-    // The captured focused-window screenshot places the text center at
-    // approximately 79% of the window height (the root screenshot includes
-    // additional window-manager space). Aim at the glyph center, not 75%.
-    const centerY = Math.round(windowSize.HEIGHT * 0.792);
+    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
+    // The screenshot confirms the glyph center is at y≈675 in the 851px
+    // window. Use absolute X11 screen coordinates: xdotool's --window mode
+    // sends synthetic X events, which Chromium's PDF text layer ignores.
+    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
     const selectionStartX = centerX - 90;
     const selectionEndX = centerX + 90;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,
-      String(selectionStartX),String(centerY)]);
-    execFileSync('xdotool', ['mousedown','1']);
+    execFileSync('mousemove','--sync',String(selectionStartX),String(centerY));
+    execFileSync('mousedown','1');
     execFileSync('sleep', ['0.2']);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,
-      String(selectionEndX),String(centerY)]);
+    execFileSync('mousemove','--sync',String(selectionEndX),String(centerY));
     execFileSync('sleep', ['0.2']);
-    execFileSync('xdotool', ['mouseup','1']);
+    execFileSync('mouseup','1');
     await pdfPage.waitForTimeout(500);
 
     // Capture the browser window after native PDF text selection so the
@@ -151,8 +149,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       };
     });
     expect(nativeMenuSync).toEqual({eligible:true,synced:true});
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,
-      String(centerX),String(centerY)]);
+    execFileSync('xdotool', ['mousemove','--sync',String(centerX),String(centerY)]);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
     try {
