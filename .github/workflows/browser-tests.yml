@@ -166,6 +166,10 @@ jobs:
                 return 1
               fi
               if [[ "$decision_complete" == "true" ]]; then
+                # The summary reads every selected audit's local log, including
+                # cached audits. Create an empty log so a valid checkpoint reuse
+                # does not make the summary fail under set -e/pipefail.
+                : > "$log_dir/$name.log"
                 printf '%s\n' "Reused" > "$log_dir/$name.status"
                 echo "[$name] Reusing completed audit; all fingerprinted inputs are unchanged (input_files=$input_count)."
                 return
