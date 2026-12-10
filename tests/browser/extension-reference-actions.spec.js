@@ -3620,7 +3620,9 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
     row.decisionType === 'BOOK' || row.decisionType === 'KJV_WORD'
   )).toBe(true);
 
-  test('precompiled sensitive URL keyword patterns preserve matching and reduce repeated regex construction', async ({ extensionWorker }) => {
+});
+
+test('precompiled sensitive URL keyword patterns preserve matching and reduce repeated regex construction', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(() => {
       const keywords = BLBShared.sensitiveSiteUrlKeywords;
       const patterns = BLBShared.sensitiveSiteUrlKeywordPatterns;
@@ -3704,5 +3706,4 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
     expect(result.mismatches).toEqual([]);
     expect(result.equivalentResults).toBe(true);
   });
-});
 
