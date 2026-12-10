@@ -97,15 +97,9 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
     console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
-    // Chromium opens its PDF thumbnail sidebar by default. Close it through
-    // the real PDF toolbar so the page is centered in the available viewport;
-    // the toolbar and the full-height PDF page also place the page's midpoint
-    // below the window midpoint. Derive the target from the actual window size.
-    execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
-    execFileSync('xdotool', ['mousemove','--sync','--window',focusedWindow,'32','115']);
-    execFileSync('xdotool', ['click','--clearmodifiers','1']);
-    await pdfPage.waitForTimeout(350);
-
+    // Keep the PDF viewer layout unchanged. The screenshot places the text
+    // near 79.2% of the browser-window height; derive its screen coordinate
+    // from the actual window geometry before sending real X11 pointer events.
     const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',focusedWindow], {encoding:'utf8'});
     const windowSize = Object.fromEntries(geometry.split(/\r?\n/)
       .map(line => line.match(/^(X|Y|WIDTH|HEIGHT)=(\d+)$/))
@@ -113,10 +107,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
     const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
-    // The captured 1280×720 PDF viewport places the centered glyph at its
-    // vertical midpoint. Use absolute X11 screen coordinates: xdotool's
-    // --window mode sends synthetic events ignored by Chromium's PDF text layer.
-    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT / 2);
+    // The captured native viewer screenshot places the glyph at y≈675 in an
+    // 851px window. Use absolute X11 screen coordinates; --window sends
+    // synthetic events that Chromium's PDF text layer ignores.
+    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
     const selectionStartX = centerX - 90;
     const selectionEndX = centerX + 90;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
