@@ -626,11 +626,14 @@
         const hasExplicitPreference = Object.prototype.hasOwnProperty.call(sites, siteKey);
         // Show on BLB is OFF by default; only an explicit per-site choice enables it.
         const shouldEnable = hasExplicitPreference && sites[siteKey] === true;
-        // Keep the native context-menu item in lockstep with the exact setting that
-        // controls the floating Show on BLB button.
-        await safeRuntimeSendMessage({type:'blbSuiteSyncSelectionContextMenu'});
         if (!pageButtonModuleActive || generation !== pageButtonSettingsRefreshGeneration) return;
         if (!isSuiteEnabledNow() || !shouldEnable) {
+          // Keep the native context-menu item synchronized when monitoring is
+          // disabled. The enabled path performs this sync in
+          // enableBlbPageButtonMonitoring(), so sending it here would duplicate
+          // the same runtime message on every enabled-site refresh.
+          await safeRuntimeSendMessage({type:'blbSuiteSyncSelectionContextMenu'});
+          if (!pageButtonModuleActive || generation !== pageButtonSettingsRefreshGeneration) return;
           disableBlbPageButtonMonitoring();
           return;
         }
