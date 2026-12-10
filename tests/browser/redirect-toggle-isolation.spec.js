@@ -45,7 +45,7 @@ test.describe('site feature fail-closed guards', () => {
 
   test('Double-click disables itself when site settings cannot be read', () => {
     const source = fs.readFileSync(path.resolve(__dirname, '../../extension/content.js'), 'utf8');
-    const start = source.indexOf('async function refreshDoubleClickBlb() {');
+    const start = source.indexOf('async function refreshDoubleClickBlb(initialSitesSnapshot) {');
     const end = source.indexOf('\nfunction ensureDoubleClickSettingsReady()', start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
