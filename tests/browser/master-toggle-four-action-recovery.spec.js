@@ -156,8 +156,9 @@ test('master OFF-to-ON recovery preserves all four reference actions and opens t
     });
     gateInstalled = false;
 
+    // The lazy Show on BLB control is created only after a live selection.
     await expect.poll(readFeatureState,{timeout:15000}).toMatchObject({
-      handshake:true,button:true,doubleClick:true
+      handshake:true,button:false,doubleClick:true
     });
 
     // Match the established contextual single-word cue fixture: selecting
