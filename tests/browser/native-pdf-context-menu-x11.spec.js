@@ -120,12 +120,12 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     const selectionStartX = centerX - 90;
     const selectionEndX = centerX + 90;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
-    execFileSync('mousemove','--sync',String(selectionStartX),String(centerY));
-    execFileSync('mousedown','1');
+    execFileSync('mousemove', ['--sync',String(selectionStartX),String(centerY)]);
+    execFileSync('mousedown', ['1']);
     execFileSync('sleep', ['0.2']);
-    execFileSync('mousemove','--sync',String(selectionEndX),String(centerY));
+    execFileSync('mousemove', ['--sync',String(selectionEndX),String(centerY)]);
     execFileSync('sleep', ['0.2']);
-    execFileSync('mouseup','1');
+    execFileSync('mouseup', ['1']);
     await pdfPage.waitForTimeout(500);
 
     // Capture the browser window after native PDF text selection so the
