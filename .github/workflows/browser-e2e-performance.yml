@@ -65,12 +65,6 @@ jobs:
        
         run: npx playwright install --with-deps chromium
 
-      - name: Profile ordinary-site content-script startup CPU
-        env:
-          BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 11
-          BLB_CONTENT_STARTUP_PROFILE_OUTPUT: test-results/content-script-startup-profile.jsonl
-        run: npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
-
       - name: Read manifest version
        
         id: version
@@ -269,6 +263,59 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+
+  content-script-startup-cpu-profile:
+    name: Content-script startup CPU attribution
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile content-script startup CPU')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Cache npm download data
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node22-npm-
+
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run 11-sample content-script startup CPU profile
+        env:
+          BLB_CONTENT_STARTUP_PROFILE_SAMPLES: 11
+          BLB_CONTENT_STARTUP_PROFILE_OUTPUT: test-results/content-script-startup-profile.jsonl
+        run: npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
+
+      - name: Upload raw CPU profiles
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: blb-content-script-startup-cpu-profile
+          path: test-results/content-script-startup-profile.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
 
   corpus-lazy-load-ab:
     name: KJV corpus lazy-load A/B qualification
