@@ -117,8 +117,8 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // 851px window. Use absolute X11 screen coordinates; --window sends
     // synthetic events that Chromium's PDF text layer ignores.
     const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
-    const selectionStartX = centerX - 90;
-    const selectionEndX = centerX + 90;
+    const selectionStartX = centerX - 65;
+    const selectionEndX = centerX + 70;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
     execFileSync('xdotool', ['mousedown','1']);
