@@ -111,6 +111,7 @@ test('profile ordinary-site content-script startup CPU by extension file', async
       fs.appendFileSync(outputPath, JSON.stringify(measurement) + '\n');
       console.log('BLB_CONTENT_STARTUP_CPU ' + JSON.stringify(measurement));
       expect(profile.extensionSampleCount, 'CPU profiler did not capture extension JavaScript').toBeGreaterThan(0);
+      expect(profile.functions.length, 'CPU profiler did not capture function-level attribution').toBeGreaterThan(0);
     } finally {
       await cdp.detach().catch(() => {});
       await page.close();
