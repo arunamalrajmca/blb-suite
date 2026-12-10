@@ -31,6 +31,22 @@ const BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERN = new RegExp(
   ')(?:$|[^a-z0-9])',
   'i'
 );
+const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
+  'bank', 'bank.in', 'insurance', 'gov', 'gov.in', 'gov.scot', 'gov.wales',
+  'chase.com', 'citi.com', 'bankofamerica.com', 'wellsfargo.com',
+  'capitalone.com', 'discover.com', 'americanexpress.com',
+  'hdfcbank.com', 'icicibank.com', 'sbi.co.in', 'axisbank.com', 'kotak.com',
+  'mychart.com', 'mayoclinic.org', 'clevelandclinic.org', 'hopkinsmedicine.org',
+  'massgeneralbrigham.org', 'uclahealth.org', 'kp.org', 'apollohospitals.com',
+  'unitedhealthcare.com', 'uhc.com', 'aetna.com', 'cigna.com', 'humana.com',
+  'anthem.com', 'bcbs.com', 'geico.com', 'progressive.com', 'statefarm.com',
+  'allstate.com', 'licindia.in', 'policybazaar.com', 'healthcare.gov', 'accounts.google.com', 'chrome.google.com', 'chromewebstore.google.com', 'github.com',
+  'cameo.com', 'imdb.com', 'sensibull.com', 'zerodha.com', 'tradingview.com',
+  'amazon.com', 'amazon.in', 'paypal.com', 'flipkart.com'
+]);
+// Hostname suffix checks use a Set plus the hostname's dot boundaries rather
+// than scanning every curated domain for every ordinary page activation.
+const BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES);
 
 globalThis.BLBShared = Object.freeze({
   hostnames: Object.freeze({
@@ -54,19 +70,7 @@ globalThis.BLBShared = Object.freeze({
   // their category (for example chase.com). This reviewed seed list is not a
   // complete global directory; expand it only with targeted tests. It is static:
   // no browsing, network requests, or classification work occurs at runtime.
-  sensitiveSiteDomainSuffixes: Object.freeze([
-    'bank', 'bank.in', 'insurance', 'gov', 'gov.in', 'gov.scot', 'gov.wales',
-    'chase.com', 'citi.com', 'bankofamerica.com', 'wellsfargo.com',
-    'capitalone.com', 'discover.com', 'americanexpress.com',
-    'hdfcbank.com', 'icicibank.com', 'sbi.co.in', 'axisbank.com', 'kotak.com',
-    'mychart.com', 'mayoclinic.org', 'clevelandclinic.org', 'hopkinsmedicine.org',
-    'massgeneralbrigham.org', 'uclahealth.org', 'kp.org', 'apollohospitals.com',
-    'unitedhealthcare.com', 'uhc.com', 'aetna.com', 'cigna.com', 'humana.com',
-    'anthem.com', 'bcbs.com', 'geico.com', 'progressive.com', 'statefarm.com',
-    'allstate.com', 'licindia.in', 'policybazaar.com', 'healthcare.gov', 'accounts.google.com', 'chrome.google.com', 'chromewebstore.google.com', 'github.com',
-    'cameo.com', 'imdb.com', 'sensibull.com', 'zerodha.com', 'tradingview.com',
-    'amazon.com', 'amazon.in', 'paypal.com', 'flipkart.com'
-  ]),
+  sensitiveSiteDomainSuffixes: BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES,
   isSensitiveSiteHostname(value) {
     let host = String(value || '').trim().toLowerCase().replace(/\.$/, '');
     try {
@@ -76,7 +80,11 @@ globalThis.BLBShared = Object.freeze({
     if (!host || host === 'localhost' || /^127(?:\.\d{1,3}){3}$/.test(host)) return false;
     // Russian country-code domains are treated as sensitive by policy.
     if (host === 'ru' || host.endsWith('.ru')) return true;
-    if (this.sensitiveSiteDomainSuffixes.some(domain => host === domain || host.endsWith('.' + domain))) return true;
+    if (BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET.has(host)) return true;
+    let dot = -1;
+    while ((dot = host.indexOf('.', dot + 1)) !== -1) {
+      if (BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET.has(host.slice(dot + 1))) return true;
+    }
     if (/(?:^|\.)gov(?:\.[a-z]{2})+$/i.test(host)) return true;
     return /(?:^|[.-])(?:bank|banking|banker|credit.?union|hospital|hospitals|health|healthcare|clinic|medical|patient|mychart|insurance|insurer|assurance|claims)(?:[.-]|$)/i.test(host);
   },

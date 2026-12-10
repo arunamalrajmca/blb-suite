@@ -644,3 +644,26 @@ test('Chrome Web Store suppresses all extension injection and selection actions 
     urlBlocked:true
   });
 });
+
+
+test('sensitive hostname suffix index preserves every curated suffix and rejects lookalikes', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    const suffixes = BLBShared.sensitiveSiteDomainSuffixes;
+    return {
+      exactMatches: suffixes.every(domain => BLBShared.isSensitiveSiteHostname(domain)),
+      subdomainMatches: suffixes.every(domain => BLBShared.isSensitiveSiteHostname('portal.' + domain)),
+      lookalikes: [
+        'notgithub.com',
+        'example.gov.com',
+        'github.com.evil.test',
+        'example.ru.com',
+        'notbank.com',
+        'notchase.com'
+      ].map(host => BLBShared.isSensitiveSiteHostname(host))
+    };
+  });
+
+  expect(result.exactMatches).toBe(true);
+  expect(result.subdomainMatches).toBe(true);
+  expect(result.lookalikes).toEqual([false, false, false, false, false, false]);
+});
