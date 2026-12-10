@@ -1182,7 +1182,7 @@ test('profiles module graph construction without changing graph results',()=>{
   try{
     fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
     fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
-    fs.writeFileSync(path.join(root,'scripts/main.js'),"let load; ({ require: load } = module); load('./child.js'); ordinaryFunction();");
+    fs.writeFileSync(path.join(root,'scripts/main.js'),"let load; ({ require: load } = module); load('./child.js'); ordinaryFunction(); object.method(); factory()();");
     fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports = true;');
     const baseline=buildModuleGraph(root),profile={};
     const measured=buildModuleGraph(root,profile);
@@ -1201,13 +1201,24 @@ test('profiles module graph construction without changing graph results',()=>{
     for(const name of ['lexicalDirectHits','lexicalFallbackCalls','lexicalFallbackScopeVisits','lexicalFallbackCandidates']){
       assert.ok(Number.isFinite(profile['moduleEdge_'+name])&&profile['moduleEdge_'+name]>=0,name);
     }
-    for(const name of ['edgeExtractionNodeVisits','edgeExtractionCallNodes','edgeExtractionImportNodes',
-      'edgeExtractionNewNodes','edgeExtractionCandidateNodes','edgeExtractionResolutionCalls',
-      'requireNamePrefilterSkips']){
+    for(const name of ['edgeExtractionNodeVisits','edgeExtractionCallNodes','edgeExtractionIdentifierCalleeCalls',
+      'edgeExtractionMemberCalleeCalls','edgeExtractionNestedCalleeCalls','edgeExtractionOtherCalleeCalls',
+      'edgeExtractionImportNodes','edgeExtractionNewNodes','edgeExtractionCandidateNodes',
+      'edgeExtractionResolutionCalls','requireNamePrefilterSkips']){
       assert.ok(Number.isFinite(profile['moduleEdge_'+name])&&profile['moduleEdge_'+name]>=0,name);
     }
     assert.ok(profile.moduleEdge_edgeExtractionNodeVisits >= profile.moduleEdge_edgeExtractionCandidateNodes);
     assert.ok(profile.moduleEdge_edgeExtractionCandidateNodes > 0);
+    assert.equal(
+      profile.moduleEdge_edgeExtractionIdentifierCalleeCalls +
+      profile.moduleEdge_edgeExtractionMemberCalleeCalls +
+      profile.moduleEdge_edgeExtractionNestedCalleeCalls +
+      profile.moduleEdge_edgeExtractionOtherCalleeCalls,
+      profile.moduleEdge_edgeExtractionCallNodes
+    );
+    assert.ok(profile.moduleEdge_edgeExtractionIdentifierCalleeCalls > 0);
+    assert.ok(profile.moduleEdge_edgeExtractionMemberCalleeCalls > 0);
+    assert.ok(profile.moduleEdge_edgeExtractionNestedCalleeCalls > 0);
     assert.ok(profile.moduleEdge_requireNamePrefilterSkips > 0);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
