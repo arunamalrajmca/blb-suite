@@ -2148,7 +2148,9 @@ function run(root=path.resolve(__dirname,'..')){
   }
   console.log('[cross_module] module_graph_file_count='+moduleGraphProfile.fileCount);
   console.log('[cross_module] module_graph_edge_count='+moduleGraphProfile.edgeCount);
-  for(const name of ['lexicalDirectHits','lexicalFallbackCalls','lexicalFallbackScopeVisits','lexicalFallbackCandidates']){
+  for(const name of ['lexicalDirectHits','lexicalFallbackCalls','lexicalFallbackScopeVisits','lexicalFallbackCandidates',
+    'edgeExtractionNodeVisits','edgeExtractionCallNodes','edgeExtractionImportNodes',
+    'edgeExtractionNewNodes','edgeExtractionCandidateNodes','edgeExtractionResolutionCalls']){
     console.log('[cross_module] module_edge_'+name+'='+ (moduleGraphProfile['moduleEdge_'+name] || 0));
   }
   const crossModule=measure('cross_module_analysis',()=>analyzeCrossModule(root,files));
