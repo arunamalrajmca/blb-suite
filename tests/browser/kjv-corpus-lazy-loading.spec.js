@@ -168,6 +168,29 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
   if (outputPath) fs.writeFileSync(outputPath, JSON.stringify(profile, null, 2) + '\n');
 });
 
+test('residual phrase absence uses compact postings without building corpus-wide phrase indexes', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseEntriesLoaded();
+    await ensureKjvWordVerseIndexLoaded();
+    const cachedPhraseIndexLengths = [...kjvResidualPhraseIndexByLength.keys()];
+    const knownKjvPrefix = residualPhraseDefinitelyAbsent(['for', 'God', 'so', 'loved', 'the']);
+    const absentPhrase = residualPhraseDefinitelyAbsent(['free', 'gift', 'is', 'offered', 'through']);
+    const knownLongPrefix = residualPhraseDefinitelyAbsent(['for', 'God', 'so', 'loved', 'the', 'world']);
+    return {
+      knownKjvPrefix,
+      absentPhrase,
+      knownLongPrefix,
+      cachedPhraseIndexLengths,
+      finalPhraseIndexLengths: [...kjvResidualPhraseIndexByLength.keys()]
+    };
+  });
+
+  expect(result.knownKjvPrefix).toBe(false);
+  expect(result.absentPhrase).toBe(true);
+  expect(result.knownLongPrefix).toBe(false);
+  expect(result.finalPhraseIndexLengths).toEqual(result.cachedPhraseIndexLengths);
+});
+
 test.describe('On-demand normalized KJV corpus loading', () => {
   test('corpus A/B checkpoint recovery discards only a malformed unterminated tail', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-corpus-checkpoint-test-'));

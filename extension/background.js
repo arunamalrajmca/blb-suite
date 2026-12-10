@@ -5942,14 +5942,13 @@ function getKjvResidualPhraseIndex(length) {
 }
 
 function residualPhraseDefinitelyAbsent(phraseWords) {
-  const n = phraseWords.length;
-  if (n >= 3 && n <= 5) {
-    return !getKjvResidualPhraseIndex(n).has(phraseWords.join(' '));
-  }
-  if (n > 5) {
-    return !getKjvResidualPhraseIndex(5).has(phraseWords.slice(0, 5).join(' '));
-  }
-  return false;
+  const n = Array.isArray(phraseWords) ? phraseWords.length : 0;
+  if (n < 3 || !Array.isArray(KJV_CORPUS_VERSES) || !KJV_CORPUS_WORD_VERSE_INDEX) return false;
+  // Preserve the existing five-word prefix gate for longer scanner candidates,
+  // but verify it through the compact word→verse postings instead of lazily
+  // constructing corpus-wide 3-, 4-, and 5-word phrase Sets.
+  const probeWords = n > 5 ? phraseWords.slice(0, 5) : phraseWords;
+  return residualPhraseExistsInCorpus(probeWords) === false;
 }
 
 function decodeKjvResidualWordVerseIndexes(word) {
@@ -5971,6 +5970,35 @@ function decodeKjvResidualWordVerseIndexes(word) {
   }
   kjvResidualWordVerseCache.set(key, indexes);
   return indexes;
+}
+
+function residualPhraseExistsInCorpus(phraseWords) {
+  if (!Array.isArray(phraseWords) || phraseWords.length < 3 ||
+      !Array.isArray(KJV_CORPUS_VERSES) || !KJV_CORPUS_WORD_VERSE_INDEX) return null;
+  const postings = phraseWords.map(word => decodeKjvResidualWordVerseIndexes(word));
+  if (postings.some(indexes => !indexes.length)) return false;
+
+  let anchor = 0;
+  for (let i = 1; i < postings.length; i++) {
+    if (postings[i].length < postings[anchor].length) anchor = i;
+  }
+  const otherVerseSets = postings.map((indexes, i) => i === anchor ? null : new Set(indexes));
+  for (const verseIndex of postings[anchor]) {
+    if (otherVerseSets.some((set, i) => i !== anchor && !set.has(verseIndex))) continue;
+    const entry = KJV_CORPUS_VERSES[verseIndex];
+    const verseWords = entry ? normalizeKjvPassageWords(entry[3]) : [];
+    for (let start = 0; start <= verseWords.length - phraseWords.length; start++) {
+      let matches = true;
+      for (let offset = 0; offset < phraseWords.length; offset++) {
+        if (verseWords[start + offset] !== phraseWords[offset]) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) return true;
+    }
+  }
+  return false;
 }
 
 function isResidualProseShortKjvPhraseInCorpus(phraseWords) {
