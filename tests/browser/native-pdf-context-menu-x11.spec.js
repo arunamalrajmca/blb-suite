@@ -113,10 +113,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
     const centerX = Math.round(windowSize.WIDTH / 2);
-    // The captured X11 screenshot places the text center at 75% of the
-    // window height. Drag across the glyphs with pauses so Chromium's PDF
-    // text layer receives a complete native pointer gesture.
-    const centerY = Math.round(windowSize.HEIGHT * 0.75);
+    // The captured focused-window screenshot places the text center at
+    // approximately 79% of the window height (the root screenshot includes
+    // additional window-manager space). Aim at the glyph center, not 75%.
+    const centerY = Math.round(windowSize.HEIGHT * 0.79);
     const selectionStartX = centerX - 90;
     const selectionEndX = centerX + 90;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
