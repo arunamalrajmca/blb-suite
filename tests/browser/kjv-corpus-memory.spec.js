@@ -8,7 +8,7 @@ const { execFileSync } = require('node:child_process');
 const SAMPLE_COUNT = 7;
 const TEST_HOSTS = ['https://example.com/*'];
 
-function readProcessTreeMemory(extensionPath) {
+function readProcessTreeMemory(extensionPath, controlProfilePath = '') {
   const procEntries = fs.readdirSync('/proc').filter(entry => /^\d+$/.test(entry));
   const processes = new Map();
   for (const entry of procEntries) {
@@ -23,9 +23,11 @@ function readProcessTreeMemory(extensionPath) {
     } catch {}
   }
 
+  const rootMarker = extensionPath
+    ? '--load-extension=' + extensionPath
+    : '--user-data-dir=' + controlProfilePath;
   const root = [...processes.values()].find(process =>
-    process.cmdline.includes('--load-extension=' + extensionPath) &&
-    !process.cmdline.includes('--type=')
+    process.cmdline.includes(rootMarker) && !process.cmdline.includes('--type=')
   );
   if (!root) throw new Error('Could not identify the Chromium browser process for the measured extension.');
 
@@ -110,6 +112,34 @@ async function measureState(context, worker, extensionPath, stage) {
   const heap = await readServiceWorkerHeap(context, worker);
   const processMemory = readProcessTreeMemory(extensionPath);
   return { stage, ...heap, ...processMemory };
+}
+
+async function measureControlVariant() {
+  const profilePath = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-memory-control-'));
+  const context = await chromium.launchPersistentContext(profilePath, {
+    channel: 'chromium',
+    headless: true,
+    args: ['--headless=new', '--no-first-run', '--no-default-browser-check']
+  });
+  try {
+    const measurements = [];
+    const readControlState = stage => ({
+      stage,
+      ...readProcessTreeMemory('', profilePath)
+    });
+    measurements.push(readControlState('control-startup'));
+    for (let tabCount = 1; tabCount <= 10; tabCount++) {
+      const page = await context.newPage();
+      await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+      if ([1, 5, 10].includes(tabCount)) {
+        measurements.push(readControlState('control-after-' + tabCount + '-tabs'));
+      }
+    }
+    return { variant: 'control', measurements };
+  } finally {
+    await context.close();
+    fs.rmSync(profilePath, { recursive: true, force: true });
+  }
 }
 
 async function prepareBaselineExtension(sourcePath) {
@@ -225,10 +255,12 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
     try {
       for (let repetition = 1; repetition <= SAMPLE_COUNT; repetition++) {
         const order = repetition % 2 === 1
-          ? [['baseline', baseline.extensionPath], ['candidate', extensionPath]]
-          : [['candidate', extensionPath], ['baseline', baseline.extensionPath]];
+          ? [['baseline', baseline.extensionPath], ['candidate', extensionPath], ['control', '']]
+          : [['control', ''], ['candidate', extensionPath], ['baseline', baseline.extensionPath]];
         for (const [variant, pathForVariant] of order) {
-          const result = await measureVariant(variant, pathForVariant);
+          const result = variant === 'control'
+            ? await measureControlVariant()
+            : await measureVariant(variant, pathForVariant);
           const record = {
             scenario: 'kjv-corpus-retained-memory',
             repetition,
@@ -246,9 +278,9 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
       fs.rmSync(baseline.root, { recursive: true, force: true });
     }
 
-    expect(records).toHaveLength(SAMPLE_COUNT * 2);
+    expect(records).toHaveLength(SAMPLE_COUNT * 3);
     for (const record of records) {
-      expect(record.measurements).toHaveLength(6);
+      expect(record.measurements).toHaveLength(record.variant === 'control' ? 4 : 6);
       for (const measurement of record.measurements) {
         expect(measurement.usedHeapBytes).toBeGreaterThan(0);
         expect(measurement.rssKb).toBeGreaterThan(0);
