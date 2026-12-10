@@ -1182,7 +1182,7 @@ test('profiles module graph construction without changing graph results',()=>{
   try{
     fs.mkdirSync(path.join(root,'scripts'),{recursive:true});
     fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{run:'node scripts/main.js'}}));
-    fs.writeFileSync(path.join(root,'scripts/main.js'),"let load; ({ require: load } = module); load('./child.js'); Math.max(1, 2);");
+    fs.writeFileSync(path.join(root,'scripts/main.js'),"let load; ({ require: load } = module); load('./child.js'); ordinaryFunction();");
     fs.writeFileSync(path.join(root,'scripts/child.js'),'module.exports = true;');
     const baseline=buildModuleGraph(root),profile={};
     const measured=buildModuleGraph(root,profile);
