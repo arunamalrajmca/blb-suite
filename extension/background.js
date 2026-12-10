@@ -5662,7 +5662,7 @@ function isKjvScannerCandidate(text, wordCount) {
   // Verify the exact contiguous phrase against the compact residual index so
   // this does not admit arbitrary three-word prose.
   if (wordCount === 3 && meaningfulWords.length >= 2) {
-    return getKjvResidualPhraseIndex(3)?.has(normalized) === true;
+    return residualPhraseExistsInCorpus(words) === true;
   }
   return false;
 }
