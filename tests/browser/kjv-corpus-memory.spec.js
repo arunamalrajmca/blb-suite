@@ -171,7 +171,8 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
     const baselineSha = process.env.BLB_MEMORY_BASELINE_SHA;
     const candidateSha = process.env.BLB_MEMORY_CANDIDATE_SHA;
     if (!baselineSource || !outputPath || !baselineSha || !candidateSha) {
-      throw new Error('Memory benchmark requires baseline path, output path, and both commit SHAs.');
+      test.skip(true, 'Dedicated memory benchmark runs only in the matched-memory workflow job.');
+      return;
     }
 
     const baseline = await prepareBaselineExtension(baselineSource);
