@@ -134,6 +134,16 @@ async function selectReference(expect, page, id) {
   await expect(button).toBeVisible({ timeout: 10000 });
 }
 
+async function ensurePageSelectionContentScript(worker, page) {
+  const activated = await worker.evaluate(async url => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find(candidate => candidate.url === url || candidate.pendingUrl === url);
+    if (!Number.isInteger(tab?.id)) return false;
+    return ensureContentScriptInTabWithRetry(tab.id, url);
+  }, page.url());
+  if (!activated) throw new Error('Production content-script activation failed for ' + page.url());
+}
+
 async function sendSelectionMessage(worker, page, message) {
   const pageUrl = page.url();
   const tabId = await worker.evaluate(async url => {
@@ -159,6 +169,7 @@ async function runScenario(expect, scenario, page, context, worker, extensionId)
   if (scenario === 'selection') {
     await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000);
+    await ensurePageSelectionContentScript(worker, page);
     await selectReference(expect, page, 'blb-perf-selection');
     const button = page.locator('#blb-suite-page-selection-button');
     await expect(button).toBeVisible({ timeout: 10000 });
@@ -237,6 +248,7 @@ async function runScenario(expect, scenario, page, context, worker, extensionId)
   if (scenario === 'paragraph-two-tab') {
     await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000);
+    await ensurePageSelectionContentScript(worker, page);
     await page.evaluate(() => {
       const el = document.createElement('p');
       el.id = 'blb-perf-paragraph';
