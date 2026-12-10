@@ -971,3 +971,88 @@ test('Show on BLB catches a selection made before per-site activation without re
     floatingButtonPresent:true
   });
 });
+
+
+test('content-script startup reuses the initial Double-click settings read', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'example.com':false},
+    doubleClickBlbSites:{'example.com':true},
+    redirectEnabled:false
+  });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>Initial settings reuse</title></head><body><p>John 3:16</p></body></html>'
+  }));
+  await page.goto('https://example.com/initial-settings-reuse.html', {waitUntil:'domcontentloaded'});
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({url:'https://example.com/initial-settings-reuse.html'}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+  await expect.poll(() => isolatedTabState(extensionWorker, tabId)).toMatchObject({
+    doubleClickEnabled:true
+  });
+
+  const installed = await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        const local = chrome.storage.local;
+        const originalGet = local.get.bind(local);
+        globalThis.__blbInitialSettingsReadAudit = {count:0, originalGet};
+        Object.defineProperty(local, 'get', {
+          configurable:true,
+          value:async (...args) => {
+            const keys = args[0];
+            if (keys && typeof keys === 'object' &&
+                Object.prototype.hasOwnProperty.call(keys, 'doubleClickBlbSites')) {
+              globalThis.__blbInitialSettingsReadAudit.count += 1;
+            }
+            return originalGet(...args);
+          }
+        });
+        return true;
+      }
+    });
+    return result.result;
+  }, tabId);
+  expect(installed).toBe(true);
+
+  try {
+    await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      files:['content.js']
+    }), tabId);
+    await expect.poll(() => isolatedTabState(extensionWorker, tabId)).toMatchObject({
+      doubleClickEnabled:true
+    });
+    const reads = await extensionWorker.evaluate(async id => {
+      const [result] = await chrome.scripting.executeScript({
+        target:{tabId:id},
+        world:'ISOLATED',
+        func:() => globalThis.__blbInitialSettingsReadAudit?.count ?? -1
+      });
+      return result.result;
+    }, tabId);
+    expect(reads).toBe(1);
+  } finally {
+    await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        const audit = globalThis.__blbInitialSettingsReadAudit;
+        if (!audit) return;
+        Object.defineProperty(chrome.storage.local, 'get', {
+          configurable:true,
+          value:audit.originalGet
+        });
+        delete globalThis.__blbInitialSettingsReadAudit;
+      }
+    }), tabId).catch(() => {});
+  }
+});
