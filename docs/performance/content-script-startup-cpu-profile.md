@@ -6,7 +6,7 @@
 
 The benchmark enables only the ordinary-site Show on BLB page-selection button preference for `example.com`, then opens 11 fresh tabs in the same instrumented Chromium extension context. Each page is served a deterministic local HTML response while retaining the real `https://example.com/` origin, so the production dynamic content-script registration path is exercised without depending on external page availability.
 
-A Chromium DevTools Protocol CPU profile starts before navigation and stops after the content-script load marker appears and a short 250 ms initialization window elapses. Profile sample deltas are attributed to extension script URLs and aggregated by file.
+A Chromium DevTools Protocol CPU profile starts before navigation and stops after the Show on BLB button element appears and a short 250 ms initialization window elapses. Profile sample deltas are attributed to extension script URLs and aggregated by file.
 
 ## Run
 
