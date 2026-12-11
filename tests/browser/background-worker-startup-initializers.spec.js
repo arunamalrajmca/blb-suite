@@ -3,6 +3,7 @@ const { chromium } = require('@playwright/test');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 test('profile background startup listener registrations and synchronous initializers', async () => {
   test.skip(process.env.BLB_PROFILE_BACKGROUND_STARTUP_INITIALIZERS !== '1',
@@ -36,7 +37,7 @@ test('profile background startup listener registrations and synchronous initiali
     const importMatch = source.match(importLoop);
     if (!importMatch) throw new Error('Unable to locate background startup import loop');
 
-    source = 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\n' + source;
+    source = "self.addEventListener('error', event => { globalThis.__BLB_STARTUP_SCRIPT_ERROR__ = {message:String(event.message || ''), filename:String(event.filename || ''), line:event.lineno || 0}; });\\n" + 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\\n' + source;
     const helpers = [
       'const __BLB_STARTUP_INITIALIZER_TIMINGS = [];',
       'const __BLB_STARTUP_LISTENER_TIMINGS = [];',
@@ -99,6 +100,7 @@ test('profile background startup listener registrations and synchronous initiali
       ''
     ].join('\n');
     fs.writeFileSync(backgroundPath, source);
+    execFileSync(process.execPath, ['--check', backgroundPath], { stdio: 'pipe' });
 
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.writeFileSync(outputPath, '');
@@ -150,7 +152,7 @@ test('profile background startup listener registrations and synchronous initiali
           };
         }, repetition);
 
-        expect(sample.requiredFunctionsAvailable).toBe(true);
+        expect(sample.missingMarkers).not.toBe(true);\n        expect(sample.requiredFunctionsAvailable).toBe(true);
         expect(sample.vocabularyDeferred).toBe(true);
         expect(sample.listenerTimings.length).toBeGreaterThanOrEqual(15);
         expect(sample.initializerTimings.length).toBeGreaterThanOrEqual(5);
