@@ -108,7 +108,11 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
 
     // Close the PDF thumbnail sidebar with a real pointer click. Leaving it
     // open shifts the rendered page and its selectable text about 150px right.
-    execFileSync('xdotool', ['mousemove','--sync',String(windowSize.X + 32),String(windowSize.Y + 115)]);
+    // The toolbar hamburger is centered about 125px below the X11 window origin
+    // (the browser tab/address chrome occupies the first ~96px). Clicking at
+    // 115px can miss the control, leaving the thumbnail sidebar open and
+    // shifting the PDF text 150px right of the selection coordinates below.
+    execFileSync('xdotool', ['mousemove','--sync',String(windowSize.X + 32),String(windowSize.Y + 125)]);
     execFileSync('xdotool', ['click','--clearmodifiers','1']);
     await pdfPage.waitForTimeout(350);
 
