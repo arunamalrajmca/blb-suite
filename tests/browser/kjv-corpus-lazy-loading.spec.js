@@ -1165,8 +1165,11 @@ test('measures whether explicit-reference residual classification requires the p
       const withoutPhraseIndex = await classifySelectionForBlb(source);
       const phraseIndexStayedUnloaded = !KJV_CORPUS_PHRASE_INDEX;
 
-      // Restore the real loader and compare the established result.
+      // Restore the real loader, explicitly load the index, then compare
+      // against the established indexed-corpus result. The optimized path
+      // intentionally does not request this loader itself.
       globalThis.ensureKjvPhraseIndexLoaded = originalLoader;
+      await ensureKjvPhraseIndexLoaded();
       const withPhraseIndex = await classifySelectionForBlb(source);
       const summarize = result => ({
         valid: !!result?.valid,
