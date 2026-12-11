@@ -28,11 +28,32 @@ for (const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS) {
     throw error;
   }
 }
-// Load the lexical vocabulary only when a background path actually needs word membership.
-// This keeps the 12,780-word payload out of routine service-worker startup.
-function ensureKjvCorpusWordIndexLoaded() {
-  if (typeof KJV_CORPUS_WORD_INDEX !== 'undefined') return;
-  importScripts('kjv-corpus-word-index.js');
+// The background worker loads the vocabulary as data only when a word lookup needs it.
+// Content scripts keep their existing synchronous lazy Set implementation.
+let KJV_CORPUS_WORD_INDEX = null;
+let kjvCorpusWordIndexLoadPromise = null;
+async function ensureKjvCorpusWordIndexLoaded() {
+  if (KJV_CORPUS_WORD_INDEX instanceof Set) return;
+  if (!kjvCorpusWordIndexLoadPromise) {
+    kjvCorpusWordIndexLoadPromise = (async () => {
+      const response = await fetch(chrome.runtime.getURL('kjv-corpus-word-index.js'));
+      if (!response.ok) {
+        throw new Error('Unable to fetch packaged KJV vocabulary: HTTP ' + response.status);
+      }
+      const source = await response.text();
+      const match = source.match(/const serializedWords = ("(?:\\.|[^"\\])*");/);
+      if (!match) throw new Error('Packaged KJV vocabulary has an unexpected format');
+      const words = JSON.parse(match[1]).split('\\n');
+      if (words.length !== 12780 || words.some(word => !word)) {
+        throw new Error('Packaged KJV vocabulary is empty or invalid');
+      }
+      KJV_CORPUS_WORD_INDEX = new Set(words);
+    })().catch(error => {
+      kjvCorpusWordIndexLoadPromise = null;
+      throw error;
+    });
+  }
+  await kjvCorpusWordIndexLoadPromise;
 }
 
 let KJV_CORPUS_PHRASE_INDEX = null;
@@ -1183,7 +1204,7 @@ async function recordStudySearchTermUnlocked(text) {
   // the selected word in lowercase, so without this normalization History
   // would show e.g. "grace" instead of "Grace".
   const isSingleWord = /^[A-Za-z]+$/.test(rawTerm);
-  if (isSingleWord) ensureKjvCorpusWordIndexLoaded();
+  if (isSingleWord) await ensureKjvCorpusWordIndexLoaded();
   const term = (isSingleWord && KJV_CORPUS_WORD_INDEX.has(rawTerm.toLowerCase()))
     ? titleCaseStudyNote(rawTerm)
     : rawTerm;
@@ -5490,11 +5511,11 @@ function stripLeadingSelectionMarkers(selectionText) {
   return globalThis.BLBSelectionTextHelpers.stripLeadingSelectionMarkers(selectionText);
 }
 
-function isKjvVocabularySelection(selectionText) {
+async function isKjvVocabularySelection(selectionText) {
   const source = stripLeadingSelectionMarkers(selectionText);
   const words = source.match(/\S+/g) || [];
   if (!source || !words.length) return false;
-  ensureKjvCorpusWordIndexLoaded();
+  await ensureKjvCorpusWordIndexLoaded();
   return words.every(word => {
     const normalized = String(word).trim()
       .replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')
@@ -6892,7 +6913,7 @@ async function classifySelectionForBlb(selectionText) {
   // references were resolved immediately above. Avoid the heavier multi-pass
   // reference parser for ordinary KJV words and phrases.
   if (!hasNumber) {
-    if (wordCount === 1 && isKjvVocabularySelection(source)) {
+    if (wordCount === 1 && await isKjvVocabularySelection(source)) {
       return {valid:true, type:'KJV_WORD', text:source};
     }
     if (wordCount > 1) {
@@ -6923,7 +6944,7 @@ async function classifySelectionForBlb(selectionText) {
     return {valid:false, type:'INVALID', text:source};
   }
 
-  if (isKjvVocabularySelection(source)) {
+  if (await isKjvVocabularySelection(source)) {
     return {
       valid:true,
       type: wordCount === 1 ? 'KJV_WORD' : 'KJV_PHRASE',
@@ -7363,7 +7384,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // Kept for compatibility with older cached decisions. Current bare-book
     // decisions are emitted as KJV_WORD or BOOK_HOME above.
     const bookName = String(decision.bookOnly.book?.name || '').trim();
-    ensureKjvCorpusWordIndexLoaded();
+    await ensureKjvCorpusWordIndexLoaded();
     const isSingleKjvWord = /^[A-Za-z]+$/.test(bookName) && KJV_CORPUS_WORD_INDEX.has(bookName.toLowerCase());
     if (isSingleKjvWord) {
       await openBlbDestination(`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(bookName).replace(/%20/g,'+')}`, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
