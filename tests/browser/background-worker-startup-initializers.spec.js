@@ -72,7 +72,7 @@ test('profile background startup listener registrations and synchronous initiali
     const aliasInitialization = 'bookData.forEach(book => { book.aliases = buildBookAliases(book); });';
     if (!source.includes(aliasInitialization)) throw new Error('Book alias initialization statement was not found');
     source = source.replace(aliasInitialization,
-      "__BLB_PROFILE_TIME_STARTUP_CALL('book-alias-initialization', () => " + aliasInitialization + ');');
+      "__BLB_PROFILE_TIME_STARTUP_CALL('book-alias-initialization', () => { " + aliasInitialization + " });");
 
     const normalizationCall = 'BLBStudySessionNormalization.createStudySessionNormalizationHelpers({ canonicalStoredRef })';
     if (!source.includes(normalizationCall)) throw new Error('Study normalization initializer was not found');
