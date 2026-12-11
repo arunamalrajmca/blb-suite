@@ -545,7 +545,7 @@ jobs:
             manifest.host_permissions = [...new Set([...(manifest.host_permissions || []), 'https://example.com/*'])];
             fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
           }
-          const path = process.env.RUNNER_TEMP + '/observer-off/content.js';
+          const path = process.env.RUNNER_TEMP + '/observer-off/blb-page-selection-button.js';
           const source = fs.readFileSync(path, 'utf8');
           const needle = 'if (!pageButtonDomObserver) {';
           if (source.split(needle).length !== 2) throw new Error('Expected exactly one observer construction guard');
