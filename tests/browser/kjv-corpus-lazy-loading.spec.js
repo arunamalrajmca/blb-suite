@@ -1189,8 +1189,8 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     // The later indexed passage request still loads both datasets.
     expect(sample.corpusLoadedAtStartup).toBe(false);
     expect(sample.corpusStillLoadedAfterFastPaths).toBe(false);
-    expect(sample.wordVocabularyLoadedAtStartup).toBe(sample.variant === 'baseline');
-    expect(sample.wordVocabularyLoadedAfterReference).toBe(sample.variant === 'baseline');
+    expect(sample.wordVocabularyLoadedAtStartup).toBe(false);
+    expect(sample.wordVocabularyLoadedAfterReference).toBe(false);
     expect(sample.wordVocabularyLoadedAfterSingleWord).toBe(true);
     expect(sample.afterFirstPhrase.versesLoaded).toBe(false);
     expect(sample.afterDeferredUse.versesLoaded).toBe(true);
