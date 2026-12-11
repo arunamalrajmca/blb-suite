@@ -1,4 +1,6 @@
 const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
 
 async function createLiveSelection(extensionWorker, tabId) {
   return extensionWorker.evaluate(async id => {
