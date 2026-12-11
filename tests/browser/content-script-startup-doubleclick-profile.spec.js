@@ -96,9 +96,22 @@ test('profile interleaved Double-click enabled and disabled startup CPU', async 
         });
         await expect.poll(contentScriptReady,{timeout:15000}).toBe(true);
         await page.waitForTimeout(250);
+        const sensitiveUrlProfile = await extensionWorker.evaluate(async () => {
+          const [tab] = await chrome.tabs.query({ url: 'https://example.com/' });
+          if (!Number.isInteger(tab?.id)) return null;
+          const [result] = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            world: 'ISOLATED',
+            func: () => globalThis.__BLB_SENSITIVE_URL_PROFILE__ || null
+          });
+          return result?.result || null;
+        });
+        if (process.env.BLB_PROFILE_SENSITIVE_URL_CLASSIFICATION === '1') {
+          expect(sensitiveUrlProfile?.calls).toBeGreaterThan(0);
+        }
         const stopped=await cdp.send('Profiler.stop');
         const profile=summarizeProfile(stopped.profile,extensionId);
-        const record={sample,variant,elapsedMs:Date.now()-startedAt,sampledExtensionCpuMs:profile.sampledExtensionCpuMs,extensionSampleCount:profile.extensionSampleCount,files:profile.files,functions:profile.functions,stacks:profile.stacks,contentScriptStacks:profile.contentScriptStacks};
+        const record={sample,variant,elapsedMs:Date.now()-startedAt,sampledExtensionCpuMs:profile.sampledExtensionCpuMs,extensionSampleCount:profile.extensionSampleCount,files:profile.files,functions:profile.functions,stacks:profile.stacks,contentScriptStacks:profile.contentScriptStacks,sensitiveUrlProfile};
         measurements.push(record);
         fs.appendFileSync(outputPath,JSON.stringify(record)+'\n');
         console.log('BLB_CONTENT_STARTUP_DOUBLECLICK_CPU '+JSON.stringify(record));
