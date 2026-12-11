@@ -913,3 +913,101 @@ jobs:
           path: ${{ runner.temp }}/background-worker-top-level-profile.jsonl
           if-no-files-found: ignore
           retention-days: 30
+
+
+  background-startup-initializers-profile:
+    name: Background startup listener and initializer profile
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile background startup initializers') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Cache npm download data
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node22-npm-
+
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Run 31 fresh-worker startup initializer profiles
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_PROFILE_BACKGROUND_STARTUP_INITIALIZERS: 1
+          BLB_BACKGROUND_STARTUP_INITIALIZER_SAMPLES: 31
+          BLB_BACKGROUND_STARTUP_INITIALIZER_OUTPUT: ${{ runner.temp }}/background-startup-initializers.jsonl
+        run: |
+          npx playwright test tests/browser/background-worker-startup-initializers.spec.js --grep "profile background startup listener registrations and synchronous initializers" --workers=1 --reporter=line
+          test -s "$BLB_BACKGROUND_STARTUP_INITIALIZER_OUTPUT"
+
+      - name: Summarize background startup initializer timings
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/background-startup-initializers.jsonl
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
+          const median = values => {
+            const sorted = [...values].sort((a, b) => a - b);
+            return sorted[Math.floor(sorted.length / 2)];
+          };
+          const initializerNames = [...new Set(rows.flatMap(row => row.initializerTimings.map(item => item.name)))];
+          const listenerNames = [...new Set(rows.flatMap(row => row.listenerTimings.map(item => item.event)))];
+          const lines = [
+            '## Background startup initializer profile',
+            '',
+            '| Measurement | Median |',
+            '|---|---:|',
+            '| Post-import top-level execution | ' + median(rows.map(row => row.postImportTopLevelMs)).toFixed(2) + ' ms |',
+            '| Listener registration total | ' + median(rows.map(row => row.listenerTimings.reduce((sum, item) => sum + item.durationMs, 0))).toFixed(2) + ' ms |',
+            '',
+            '### Synchronous startup calls',
+            '',
+            '| Initializer | Median |',
+            '|---|---:|',
+            ...initializerNames.map(name => '| ' + name + ' | ' + median(rows.flatMap(row => row.initializerTimings.filter(item => item.name === name).map(item => item.durationMs))).toFixed(3) + ' ms |'),
+            '',
+            '### Listener registrations',
+            '',
+            '| Event | Median |',
+            '|---|---:|',
+            ...listenerNames.map(event => '| ' + event + ' | ' + median(rows.flatMap(row => row.listenerTimings.filter(item => item.event === event).map(item => item.durationMs))).toFixed(3) + ' ms |'),
+            '',
+            'Samples: ' + rows.length
+          ];
+          const summary = lines.join('\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
+          console.log(summary);
+          NODE
+
+      - name: Upload background startup initializer profile
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: blb-background-startup-initializers-profile
+          path: ${{ runner.temp }}/background-startup-initializers.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
