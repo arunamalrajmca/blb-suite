@@ -90,6 +90,25 @@ const test = base.extend({
         );
         fs.writeFileSync(patternsPath, patterns);
       }
+      if (process.env.BLB_PROFILE_CONTENT_SCRIPT_EVALUATION === '1') {
+        const profileManifestPath = path.join(extensionPath, 'manifest.json');
+        const profileManifest = JSON.parse(fs.readFileSync(profileManifestPath, 'utf8'));
+        const scripts = (profileManifest.content_scripts || []).flatMap(entry => entry.js || []);
+        if (!scripts.length) throw new Error('No manifest content scripts found for evaluation profiling');
+        for (const script of scripts) {
+          const scriptPath = path.join(extensionPath, script);
+          let source = fs.readFileSync(scriptPath, 'utf8');
+          const prefix = "\\nglobalThis.__BLB_SCRIPT_EVAL_START__ = performance.now();\\n";
+          const suffix = "\\n;(() => {\\n" +
+            "  const startedAt = globalThis.__BLB_SCRIPT_EVAL_START__;\\n" +
+            "  const rows = globalThis.__BLB_SCRIPT_EVAL_TIMINGS__ || (globalThis.__BLB_SCRIPT_EVAL_TIMINGS__ = []);\\n" +
+            "  rows.push({ file: " + JSON.stringify(script) + ", durationMs: performance.now() - startedAt });\\n" +
+            "  delete globalThis.__BLB_SCRIPT_EVAL_START__;\\n" +
+            "})();\\n";
+          source = prefix + source + suffix;
+          fs.writeFileSync(scriptPath, source);
+        }
+      }
       // Generate the compressed search sidecars from the authoritative source
       // datasets before launching the unpacked test extension.
       execFileSync(process.execPath, [
