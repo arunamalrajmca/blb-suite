@@ -1003,6 +1003,46 @@ jobs:
           console.log(summary);
           NODE
 
+      - name: Summarize background startup initializer timings
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/background-startup-initializers.jsonl
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
+          const median = values => {
+            const sorted = [...values].sort((a, b) => a - b);
+            return sorted[Math.floor(sorted.length / 2)];
+          };
+          const initializerNames = [...new Set(rows.flatMap(row => row.initializerTimings.map(item => item.name)))];
+          const listenerNames = [...new Set(rows.flatMap(row => row.listenerTimings.map(item => item.event)))];
+          const lines = [
+            '## Background startup initializer profile',
+            '',
+            '| Measurement | Median |',
+            '|---|---:|',
+            '| Post-import top-level execution | ' + median(rows.map(row => row.postImportTopLevelMs)).toFixed(2) + ' ms |',
+            '| Listener registration total | ' + median(rows.map(row => row.listenerTimings.reduce((sum, item) => sum + item.durationMs, 0))).toFixed(2) + ' ms |',
+            '',
+            '### Synchronous startup calls',
+            '',
+            '| Initializer | Median |',
+            '|---|---:|',
+            ...initializerNames.map(name => '| ' + name + ' | ' + median(rows.flatMap(row => row.initializerTimings.filter(item => item.name === name).map(item => item.durationMs))).toFixed(3) + ' ms |'),
+            '',
+            '### Listener registrations',
+            '',
+            '| Event | Median |',
+            '|---|---:|',
+            ...listenerNames.map(event => '| ' + event + ' | ' + median(rows.flatMap(row => row.listenerTimings.filter(item => item.event === event).map(item => item.durationMs))).toFixed(3) + ' ms |'),
+            '',
+            'Samples: ' + rows.length
+          ];
+          const summary = lines.join('\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
+          console.log(summary);
+          NODE
+
       - name: Upload background startup initializer profile
         if: always()
         uses: actions/upload-artifact@v6
