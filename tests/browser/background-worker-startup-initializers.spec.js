@@ -152,7 +152,8 @@ test('profile background startup listener registrations and synchronous initiali
           };
         }, repetition);
 
-        expect(sample.missingMarkers).not.toBe(true);\n        expect(sample.requiredFunctionsAvailable).toBe(true);
+        expect(sample.missingMarkers).not.toBe(true);
+        expect(sample.requiredFunctionsAvailable).toBe(true);
         expect(sample.vocabularyDeferred).toBe(true);
         expect(sample.listenerTimings.length).toBeGreaterThanOrEqual(15);
         expect(sample.initializerTimings.length).toBeGreaterThanOrEqual(5);
