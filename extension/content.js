@@ -119,12 +119,18 @@ let suiteSettingsGeneration = 0;
 const initialSuiteSettingsGeneration = suiteSettingsGeneration;
 let initialDoubleClickSitesSnapshot;
 let initialDoubleClickSitesInvalidated = false;
+let initialPageSelectionButtonSitesSnapshot;
+let initialPageSelectionButtonSitesInvalidated = false;
 let initialSiteHostAccessRevokedSitesSnapshot;
 let initialSiteHostAccessRevokedSitesLoaded = false;
-const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, doubleClickBlbSites:{}, siteHostAccessRevokedSites:{}}).then(data => {
+const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, doubleClickBlbSites:{}, pageSelectionButtonSites:{}, siteHostAccessRevokedSites:{}}).then(data => {
   if (!initialDoubleClickSitesInvalidated) {
     initialDoubleClickSitesSnapshot = data.doubleClickBlbSites && typeof data.doubleClickBlbSites === 'object'
       ? data.doubleClickBlbSites : {};
+  }
+  if (!initialPageSelectionButtonSitesInvalidated) {
+    initialPageSelectionButtonSitesSnapshot = data.pageSelectionButtonSites && typeof data.pageSelectionButtonSites === 'object'
+      ? data.pageSelectionButtonSites : {};
   }
   initialSiteHostAccessRevokedSitesSnapshot = data.siteHostAccessRevokedSites;
   initialSiteHostAccessRevokedSitesLoaded = true;
@@ -4174,7 +4180,9 @@ const blbPageSelectionButton = globalThis.BLBPageSelectionButtonModule.initializ
   suiteSettingsReadyPromise: suiteSettingsReadyPromise,
   isSuiteEnabledNow: () => suiteEnabled && !siteHostAccessRevoked,
   makeBlbMultiVerseButtonDraggable: makeBlbMultiVerseButtonDraggable,
-  getPageSelectionSiteKey: getPageSelectionSiteKey
+  getPageSelectionSiteKey: getPageSelectionSiteKey,
+  getInitialPageSelectionButtonSitesSnapshot: () => initialPageSelectionButtonSitesInvalidated
+    ? undefined : initialPageSelectionButtonSitesSnapshot
 });
 
 
@@ -4274,6 +4282,7 @@ function handleContentSettingsChanged(changes, area) {
     void refreshDoubleClickBlb();
   }
 
+  if (changes.pageSelectionButtonSites) initialPageSelectionButtonSitesInvalidated = true;
   if (changes.pageSelectionButtonSites && suiteEnabled) {
     if (siteHostAccessRevoked) blbPageSelectionButton.disable();
     else blbPageSelectionButton.refresh();
