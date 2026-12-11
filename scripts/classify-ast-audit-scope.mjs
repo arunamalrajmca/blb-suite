@@ -57,6 +57,13 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
       continue;
     }
 
+    // CI routing registries and their test harnesses describe test selection;
+    // they are not application/runtime inputs for repository AST analysis.
+    // Their behavior is covered by focused routing and selector contracts.
+    if (path === "scripts/ci-routing-registry.mjs" ||
+        /^scripts\/test-[^/]+\.(?:js|cjs|mjs)$/i.test(path) ||
+        /^scripts\/[^/]+\.test\.(?:js|cjs|mjs)$/i.test(path)) continue;
+
     if (/^scripts\/ast-.*(?:\.js|\.mjs)$/.test(path)) return all;
 
     // Browser and regression test files are validated by focused test workflows.

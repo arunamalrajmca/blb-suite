@@ -29,6 +29,23 @@ test("module-format changes select only scanners that parse CJS/MJS files", () =
   assert.deepEqual(selectAstAudits(["scripts/classify-ast-audit-scope.test.mjs"]), []);
 });
 
+test("CI routing registries and their test harnesses do not trigger repository-wide AST scans", () => {
+  assert.deepEqual(selectAstAudits([
+    "scripts/ci-routing-registry.mjs",
+    "scripts/test-ci-routing-selector.js"
+  ]), []);
+});
+
+test("popup profiling PR changes select only workflow-root audits, not scans triggered by CI test tooling", () => {
+  assert.deepEqual(selectAstAudits([
+    ".github/workflows/browser-e2e-performance.yml",
+    "scripts/ci-routing-registry.mjs",
+    "scripts/test-ci-routing-selector.js",
+    "tests/browser/popup-startup-profile.spec.js",
+    "tests/selector/browser-selector-decisions.test.mjs"
+  ]), ["owner", "cross_module", "unified"]);
+});
+
 test("extension JavaScript changes select every whole-repository JS consumer but not the Node-only graph", () => {
   assert.deepEqual(selectAstAudits(["extension/background.js"]),
     ["symbol", "repository", "owner", "runtime", "unified", "computed", "executable_source", "metaprogramming"]);
