@@ -316,7 +316,6 @@ test('profile synchronous content module initializers on an ordinary site', asyn
     'source-bible-redirect',
     'multiverse-copy',
     'auto-hyperlinker',
-    'parse-popup',
     'verse-link-navigation',
     'multiverse-tool-view',
     'criteria-search-navigation',
