@@ -1003,6 +1003,23 @@ test('content-script startup reuses and invalidates the initial Double-click set
   expect(invalidation).toBeGreaterThan(initialRefresh);
 });
 
+
+test('content-script startup reuses and invalidates the initial redirect settings snapshot', async () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../../extension/content.js'), 'utf8');
+  expect(source).toContain('redirectEnabled:false');
+  expect(source).toContain('initialRedirectEnabledSnapshot = data.redirectEnabled === true;');
+  expect(source).toContain('initialRedirectEnabledLoaded = true;');
+  expect(source).toContain('initialRedirectEnabledInvalidated = true;');
+  expect(source).toContain('if (!initialRedirectEnabledLoaded && !initialRedirectEnabledInvalidated) {');
+  expect(source).toContain('initialRedirectEnabledSnapshot;');
+  const initialRead = source.indexOf('initialRedirectEnabledSnapshot = data.redirectEnabled === true;');
+  const invalidation = source.indexOf('initialRedirectEnabledInvalidated = true;');
+  const fallbackRead = source.indexOf('if (!initialRedirectEnabledLoaded && !initialRedirectEnabledInvalidated) {');
+  expect(initialRead).toBeGreaterThanOrEqual(0);
+  expect(invalidation).toBeGreaterThan(initialRead);
+  expect(fallbackRead).toBeGreaterThan(initialRead);
+});
+
 test('content-script startup reuses the initial site-host revocation settings snapshot', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
