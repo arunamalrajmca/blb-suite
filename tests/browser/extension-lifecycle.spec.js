@@ -77,8 +77,8 @@ test('KJV phrase candidate index loads only when Criteria phrase matching needs 
   }));
   expect(afterMixedSelection).toEqual({ loaded: false, keys: 0 });
 
-  // An ordinary multi-word KJV phrase still needs the generated candidate
-  // index, so verify that the deferred asset loads on this actual path.
+  // An ordinary short KJV phrase outside the whitelist needs the generated
+  // candidate index, so verify that the deferred asset loads on this path.
   const ordinaryPhrase = await extensionWorker.evaluate(async () =>
     classifySelectionForBlb('grace and peace')
   );
