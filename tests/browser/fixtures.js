@@ -63,6 +63,33 @@ const test = base.extend({
     try {
       const copyStartedAt = process.hrtime.bigint();
       fs.cpSync(sourceExtensionPath, extensionPath, { recursive: true });
+      if (process.env.BLB_PROFILE_SENSITIVE_URL_CLASSIFICATION === '1') {
+        const patternsPath = path.join(extensionPath, 'regex-patterns.js');
+        let patterns = fs.readFileSync(patternsPath, 'utf8');
+        const rawInput = "    const raw = String(value || '').trim();";
+        const cacheCheck = "    if (raw === lastSensitiveSiteUrlInput) return lastSensitiveSiteUrlResult;";
+        const cacheStore = "    lastSensitiveSiteUrlInput = raw;\n    lastSensitiveSiteUrlResult = result;";
+        if (!patterns.includes(rawInput) || !patterns.includes(cacheCheck) || !patterns.includes(cacheStore)) {
+          throw new Error('Unable to instrument sensitive-site URL classification for profiling');
+        }
+        patterns = patterns.replace(rawInput,
+          "    const __blbProfile = globalThis.__BLB_SENSITIVE_URL_PROFILE__;\n" +
+          "    const __blbStartedAt = __blbProfile ? performance.now() : 0;\n" +
+          "    if (__blbProfile) __blbProfile.calls++;\n" + rawInput);
+        patterns = patterns.replace(cacheCheck,
+          "    if (raw === lastSensitiveSiteUrlInput) {\n" +
+          "      if (__blbProfile) { __blbProfile.cacheHits++; __blbProfile.elapsedMs += performance.now() - __blbStartedAt; }\n" +
+          "      return lastSensitiveSiteUrlResult;\n" +
+          "    }\n" +
+          "    if (__blbProfile) __blbProfile.cacheMisses++;");
+        patterns = patterns.replace(cacheStore,
+          "    if (__blbProfile) __blbProfile.elapsedMs += performance.now() - __blbStartedAt;\n" + cacheStore);
+        patterns = patterns.replace(
+          '/* Shared, named patterns and constants for the BLB Suite extension.',
+          "if (typeof window !== 'undefined') globalThis.__BLB_SENSITIVE_URL_PROFILE__ = { calls: 0, cacheHits: 0, cacheMisses: 0, elapsedMs: 0 };\n\n/* Shared, named patterns and constants for the BLB Suite extension."
+        );
+        fs.writeFileSync(patternsPath, patterns);
+      }
       // Generate the compressed search sidecars from the authoritative source
       // datasets before launching the unpacked test extension.
       execFileSync(process.execPath, [
