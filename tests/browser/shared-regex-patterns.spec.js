@@ -667,3 +667,37 @@ test('sensitive hostname suffix index preserves every curated suffix and rejects
   expect(result.subdomainMatches).toBe(true);
   expect(result.lookalikes).toEqual([false, false, false, false, false, false]);
 });
+
+
+test('sensitive URL classification reuses only the last exact URL and reclassifies navigation changes', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    const NativeURL = globalThis.URL;
+    let constructions = 0;
+    globalThis.URL = class CountingURL extends NativeURL {
+      constructor(...args) {
+        super(...args);
+        constructions++;
+      }
+    };
+    try {
+      const first = BLBShared.isSensitiveSiteUrl('https://example.com/account/profile');
+      const afterFirst = constructions;
+      const repeated = BLBShared.isSensitiveSiteUrl('https://example.com/account/profile');
+      const afterRepeated = constructions;
+      const changed = BLBShared.isSensitiveSiteUrl('https://example.com/payments');
+      const afterChanged = constructions;
+      return {first, repeated, changed, afterFirst, afterRepeated, afterChanged};
+    } finally {
+      globalThis.URL = NativeURL;
+    }
+  });
+
+  expect(result).toEqual({
+    first: false,
+    repeated: false,
+    changed: true,
+    afterFirst: 1,
+    afterRepeated: 1,
+    afterChanged: 2
+  });
+});
