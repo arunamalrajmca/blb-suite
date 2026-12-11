@@ -224,3 +224,75 @@ test('BLB clipboard hyperlinker cancels delayed registration and restores its wr
     restoredAfterSecondCleanup: true
   });
 });
+
+test('ordinary pages skip inactive BLB clipboard setup', async ({ page, extensionStorage, extensionWorker }) => {
+  await extensionStorage.set({ masterEnabled: true });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><html><head><title>Ordinary page</title></head><body><main>Ordinary page</main></body></html>'
+  }));
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({ url: 'https://example.com/' }))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const result = await extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: () => {
+        const originalAbortController = globalThis.AbortController;
+        const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+        let abortControllerCreations = 0;
+        let clipboardReads = 0;
+        globalThis.AbortController = class extends originalAbortController {
+          constructor(...args) {
+            super(...args);
+            abortControllerCreations++;
+          }
+        };
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          get() {
+            clipboardReads++;
+            return undefined;
+          }
+        });
+        try {
+          const instance = globalThis.BLBAutoHyperlinkerModule.initialize({
+            BLBShared: {
+              hostnames: { blb: 'blueletterbible.org' },
+              urls: { blbHome: 'https://www.blueletterbible.org/' }
+            },
+            isSuiteEnabledNow: () => true,
+            isSuiteEnabled: async () => true,
+            suiteSettingsReadyPromise: Promise.resolve(true)
+          });
+          const result = {
+            abortControllerCreations,
+            clipboardReads,
+            registeredCleanup: typeof globalThis.__blbAutoHyperlinkerCleanup === 'function',
+            cleanupAvailable: typeof instance?.cleanup === 'function'
+          };
+          instance?.cleanup?.();
+          return result;
+        } finally {
+          globalThis.AbortController = originalAbortController;
+          if (originalClipboardDescriptor) Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
+          else delete navigator.clipboard;
+        }
+      }
+    });
+    return injected?.result;
+  }, tabId);
+
+  expect(result).toEqual({
+    abortControllerCreations: 0,
+    clipboardReads: 0,
+    registeredCleanup: false,
+    cleanupAvailable: true
+  });
+});
