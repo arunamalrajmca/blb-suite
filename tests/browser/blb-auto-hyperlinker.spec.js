@@ -226,13 +226,23 @@ test('BLB clipboard hyperlinker cancels delayed registration and restores its wr
 });
 
 test('ordinary pages skip inactive BLB clipboard setup', async ({ page, extensionStorage, extensionWorker }) => {
-  await extensionStorage.set({ masterEnabled: true });
+  await extensionStorage.set({ masterEnabled: true, pageSelectionButtonSites: { 'example.com': true } });
   await page.route('https://example.com/**', route => route.fulfill({
     status: 200,
     contentType: 'text/html; charset=utf-8',
     body: '<!doctype html><html><head><title>Ordinary page</title></head><body><main>Ordinary page</main></body></html>'
   }));
   await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/' });
+    if (!Number.isInteger(tab?.id)) return false;
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => window.__blbSuiteContentScriptLoadedV2 === true
+    });
+    return injected?.result === true;
+  }), { timeout: 15000 }).toBe(true);
 
   const tabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({ url: 'https://example.com/' }))[0]?.id
