@@ -22,8 +22,6 @@
     let pageButtonDomObserver = null;
     let pageButtonDomValidationFrame = 0;
     let pageButtonSelectionTimer = 0;
-    let pageButtonStartupTimer = 0;
-    let pageButtonStartupListener = null;
     let pageButtonModuleActive = true;
 
     function isSingleTokenSelection(value) {
@@ -651,17 +649,9 @@
       pageButtonModuleActive = false;
       pageButtonSettingsRefreshGeneration++;
       pageButtonValidationToken++;
-      if (pageButtonStartupTimer) {
-        clearTimeout(pageButtonStartupTimer);
-        pageButtonStartupTimer = 0;
-      }
       if (pageButtonSelectionTimer) {
         clearTimeout(pageButtonSelectionTimer);
         pageButtonSelectionTimer = 0;
-      }
-      if (pageButtonStartupListener) {
-        document.removeEventListener('DOMContentLoaded', pageButtonStartupListener);
-        pageButtonStartupListener = null;
       }
       if (pageButtonSelectionFrame) {
         cancelAnimationFrame(pageButtonSelectionFrame);
@@ -686,17 +676,6 @@
           refreshBlbPageSelectionButton(initialSitesSnapshot).catch(()=>{});
         }
       }).catch(()=>{});
-      if (document.readyState === 'loading') {
-        pageButtonStartupListener = () => {
-          if (pageButtonModuleActive) refreshBlbPageSelectionButton().catch(()=>{});
-        };
-        document.addEventListener('DOMContentLoaded', pageButtonStartupListener, {once:true});
-      } else {
-        pageButtonStartupTimer = setTimeout(() => {
-          pageButtonStartupTimer = 0;
-          if (pageButtonModuleActive) refreshBlbPageSelectionButton().catch(()=>{});
-        }, 0);
-      }
     }
     
     
