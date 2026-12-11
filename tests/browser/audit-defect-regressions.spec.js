@@ -43,7 +43,7 @@ function makeWebsterRedirectHarness({ initialEnabled = true, response = { ok: tr
     },
     location: { assign(url) { assigned.push(url); } },
     suiteSettingsReadyPromise: Promise.resolve(),
-    getInitialRedirectEnabledSnapshot: () => undefined,
+    getInitialRedirectEnabledSnapshot: () => initialEnabled,
     isSuiteEnabledNow: () => true,
     isModifiedLinkActivation: () => false,
     normalizeSelectionText: value => String(value || '').trim(),
