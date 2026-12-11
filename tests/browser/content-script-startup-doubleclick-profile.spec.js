@@ -9,6 +9,12 @@ function summarizeProfile(profile, extensionId) {
   const nodes = new Map(profile.nodes.map(node => [node.id, node]));
   const cpuByFile = new Map();
   const cpuByFunction = new Map();
+  const cpuByStack = new Map();
+  const cpuByContentStack = new Map();
+  const parentById = new Map();
+  for (const parent of profile.nodes) {
+    for (const childId of parent.children || []) parentById.set(childId, parent.id);
+  }
   let extensionSampleCount = 0;
   for (let index = 0; index < (profile.samples || []).length; index++) {
     const node = nodes.get(profile.samples[index]);
@@ -19,6 +25,27 @@ function summarizeProfile(profile, extensionId) {
     const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
     const microseconds = Number((profile.timeDeltas || [])[index] || 0);
     cpuByFile.set(file, (cpuByFile.get(file) || 0) + microseconds);
+    const stackFrames = [];
+    let stackNode = node;
+    while (stackNode) {
+      const stackFrame = stackNode.callFrame || {};
+      const stackUrl = stackFrame.url || '';
+      if (stackUrl.startsWith('chrome-extension://' + extensionId + '/')) {
+        const stackFile = stackUrl.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
+        const stackLine = Number.isInteger(stackFrame.lineNumber) ? stackFrame.lineNumber + 1 : 0;
+        const stackColumn = Number.isInteger(stackFrame.columnNumber) ? stackFrame.columnNumber + 1 : 0;
+        stackFrames.push(stackFile + ' :: ' + String(stackFrame.functionName || '(anonymous)') + ' @ ' + stackLine + ':' + stackColumn);
+      }
+      stackNode = nodes.get(parentById.get(stackNode.id));
+    }
+    stackFrames.reverse();
+    if (stackFrames.length) {
+      const stackKey = stackFrames.join(' <- ');
+      cpuByStack.set(stackKey, (cpuByStack.get(stackKey) || 0) + microseconds);
+      if (stackFrames.some(item => item.startsWith('content.js :: '))) {
+        cpuByContentStack.set(stackKey, (cpuByContentStack.get(stackKey) || 0) + microseconds);
+      }
+    }
     const fn = String(frame.functionName || '(anonymous)');
     const line = Number.isInteger(frame.lineNumber) ? frame.lineNumber + 1 : 0;
     const column = Number.isInteger(frame.columnNumber) ? frame.columnNumber + 1 : 0;
@@ -27,7 +54,9 @@ function summarizeProfile(profile, extensionId) {
   }
   const files = [...cpuByFile.entries()].map(([file,us])=>({file,sampledCpuMs:Number((us/1000).toFixed(3))})).sort((a,b)=>b.sampledCpuMs-a.sampledCpuMs);
   const functions = [...cpuByFunction.entries()].map(([fn,us])=>({function:fn,sampledCpuMs:Number((us/1000).toFixed(3))})).sort((a,b)=>b.sampledCpuMs-a.sampledCpuMs);
-  return {sampledExtensionCpuMs:Number(files.reduce((sum,item)=>sum+item.sampledCpuMs,0).toFixed(3)),extensionSampleCount,files,functions};
+  const stacks = [...cpuByStack.entries()].map(([stack,us])=>({stack,sampledCpuMs:Number((us/1000).toFixed(3))})).sort((a,b)=>b.sampledCpuMs-a.sampledCpuMs).slice(0,50);
+  const contentScriptStacks = [...cpuByContentStack.entries()].map(([stack,us])=>({stack,sampledCpuMs:Number((us/1000).toFixed(3))})).sort((a,b)=>b.sampledCpuMs-a.sampledCpuMs).slice(0,50);
+  return {sampledExtensionCpuMs:Number(files.reduce((sum,item)=>sum+item.sampledCpuMs,0).toFixed(3)),extensionSampleCount,files,functions,stacks,contentScriptStacks};
 }
 const median = values => [...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
 
@@ -69,7 +98,7 @@ test('profile interleaved Double-click enabled and disabled startup CPU', async 
         await page.waitForTimeout(250);
         const stopped=await cdp.send('Profiler.stop');
         const profile=summarizeProfile(stopped.profile,extensionId);
-        const record={sample,variant,elapsedMs:Date.now()-startedAt,sampledExtensionCpuMs:profile.sampledExtensionCpuMs,extensionSampleCount:profile.extensionSampleCount,files:profile.files,functions:profile.functions};
+        const record={sample,variant,elapsedMs:Date.now()-startedAt,sampledExtensionCpuMs:profile.sampledExtensionCpuMs,extensionSampleCount:profile.extensionSampleCount,files:profile.files,functions:profile.functions,stacks:profile.stacks,contentScriptStacks:profile.contentScriptStacks};
         measurements.push(record);
         fs.appendFileSync(outputPath,JSON.stringify(record)+'\n');
         console.log('BLB_CONTENT_STARTUP_DOUBLECLICK_CPU '+JSON.stringify(record));
