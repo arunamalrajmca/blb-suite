@@ -1,6 +1,6 @@
 // Floating Show on BLB page-selection control and its lifecycle.
 (function (global) {
-  function initialize({ BLBShared, KJV_CORPUS_WORD_INDEX, isNumberedBookSuffixCandidate, getNumberedBookSuffixSearchText, resolveBibleReference, resolveBibleBook, resolveBibleReferenceText, normalizeSelectionText, normalizeDoubleClickToken, getContextualBibleReference, safeRuntimeSendMessage, isSensitiveSiteHostname, isSensitiveSiteUrl, refreshDoubleClickBlb, suiteSettingsReadyPromise, isSuiteEnabledNow, makeBlbMultiVerseButtonDraggable, getPageSelectionSiteKey }) {
+  function initialize({ BLBShared, KJV_CORPUS_WORD_INDEX, isNumberedBookSuffixCandidate, getNumberedBookSuffixSearchText, resolveBibleReference, resolveBibleBook, resolveBibleReferenceText, normalizeSelectionText, normalizeDoubleClickToken, getContextualBibleReference, safeRuntimeSendMessage, isSensitiveSiteHostname, isSensitiveSiteUrl, refreshDoubleClickBlb, suiteSettingsReadyPromise, isSuiteEnabledNow, makeBlbMultiVerseButtonDraggable, getPageSelectionSiteKey, getInitialPageSelectionButtonSitesSnapshot }) {
     global.__blbPageSelectionButtonCleanup?.();
     // ---------- Floating page selection button ----------
     // This feature is intentionally dormant unless the user enables "Show on BLB".
@@ -609,7 +609,7 @@
     };
     chrome.runtime.onMessage.addListener(pageButtonRuntimeMessageHandler);
 
-    async function refreshBlbPageSelectionButton() {
+    async function refreshBlbPageSelectionButton(initialSitesSnapshot) {
       if (!pageButtonModuleActive) return;
       const generation = ++pageButtonSettingsRefreshGeneration;
       try {
@@ -618,11 +618,11 @@
           return;
         }
         const siteKey = getPageSelectionSiteKey();
-        const data = await chrome.storage.local.get({pageSelectionButtonSites:{}});
+        const sitesSnapshot = initialSitesSnapshot === undefined
+          ? (await chrome.storage.local.get({pageSelectionButtonSites:{}})).pageSelectionButtonSites
+          : initialSitesSnapshot;
         if (!pageButtonModuleActive || generation !== pageButtonSettingsRefreshGeneration) return;
-        const sites = data.pageSelectionButtonSites && typeof data.pageSelectionButtonSites === 'object'
-          ? data.pageSelectionButtonSites
-          : {};
+        const sites = sitesSnapshot && typeof sitesSnapshot === 'object' ? sitesSnapshot : {};
         const hasExplicitPreference = Object.prototype.hasOwnProperty.call(sites, siteKey);
         // Show on BLB is OFF by default; only an explicit per-site choice enables it.
         const shouldEnable = hasExplicitPreference && sites[siteKey] === true;
@@ -678,7 +678,13 @@
 
     if (!isBlbPageButtonExcludedSite() && !isSensitiveSiteUrl(location.href)) {
       suiteSettingsReadyPromise.then(() => {
-        if (pageButtonModuleActive) refreshBlbPageSelectionButton().catch(()=>{});
+        // A settings event or another refresh may have superseded startup while
+        // the combined settings read was pending. Do not launch a second read.
+        if (pageButtonModuleActive && pageButtonSettingsRefreshGeneration === 0) {
+          const initialSitesSnapshot = typeof getInitialPageSelectionButtonSitesSnapshot === 'function'
+            ? getInitialPageSelectionButtonSitesSnapshot() : undefined;
+          refreshBlbPageSelectionButton(initialSitesSnapshot).catch(()=>{});
+        }
       }).catch(()=>{});
       if (document.readyState === 'loading') {
         pageButtonStartupListener = () => {

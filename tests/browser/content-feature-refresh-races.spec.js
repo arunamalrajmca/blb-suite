@@ -1,4 +1,6 @@
 const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
 
 async function createLiveSelection(extensionWorker, tabId) {
   return extensionWorker.evaluate(async id => {
@@ -31,6 +33,19 @@ async function isolatedTabState(extensionWorker, tabId) {
   }), tabId);
   return result.result;
 }
+
+test('page-selection startup reuses the initial settings snapshot and retains the storage fallback', () => {
+  const contentSource = fs.readFileSync(path.resolve(__dirname, '../../extension/content.js'), 'utf8');
+  const moduleSource = fs.readFileSync(path.resolve(__dirname, '../../extension/blb-page-selection-button.js'), 'utf8');
+  expect(contentSource).toContain("pageSelectionButtonSites:{}");
+  expect(contentSource).toContain("getInitialPageSelectionButtonSitesSnapshot");
+  expect(contentSource).toContain("initialPageSelectionButtonSitesInvalidated");
+  expect(moduleSource).toContain("async function refreshBlbPageSelectionButton(initialSitesSnapshot)");
+  expect(moduleSource).toContain("initialSitesSnapshot === undefined");
+  expect(moduleSource).toContain("chrome.storage.local.get({pageSelectionButtonSites:{}})");
+  expect(moduleSource).toContain("pageButtonSettingsRefreshGeneration === 0");
+});
+
 
 test('latest per-site selection settings win when content-script storage reads resolve out of order', async ({
   page, extensionStorage, extensionWorker
