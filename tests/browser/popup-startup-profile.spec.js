@@ -1,0 +1,94 @@
+const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('profile popup cold-document startup and primary UI readiness', async ({
+  context, extensionId, extensionStorage
+}) => {
+  const sampleCount = Number(process.env.BLB_POPUP_STARTUP_SAMPLES || 31);
+  const outputPath = path.resolve(
+    process.env.BLB_POPUP_STARTUP_OUTPUT ||
+    path.join(__dirname, '../../test-results/popup-startup-profile.jsonl')
+  );
+  const median = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+
+  test.setTimeout(10 * 60 * 1000);
+  if (!Number.isInteger(sampleCount) || sampleCount < 11) {
+    throw new Error('BLB_POPUP_STARTUP_SAMPLES must be an integer of at least 11');
+  }
+
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: {},
+    doubleClickBlbSites: {},
+    redirectEnabled: false,
+    popupTheme: 'dark'
+  });
+
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, '');
+  const measurements = [];
+
+  for (let sample = 1; sample <= sampleCount; sample++) {
+    const popup = await context.newPage();
+    try {
+      const startedAt = Date.now();
+      await popup.goto(`chrome-extension://${extensionId}/popup.html`, {
+        waitUntil: 'domcontentloaded'
+      });
+      await expect(popup.locator('body')).not.toHaveClass(/popup-loading/, { timeout: 15000 });
+
+      const timing = await popup.evaluate(() => {
+        const navigation = performance.getEntriesByType('navigation')[0];
+        return {
+          domContentLoadedMs: navigation
+            ? Number(navigation.domContentLoadedEventEnd.toFixed(3))
+            : null,
+          loadEventMs: navigation
+            ? Number(navigation.loadEventEnd.toFixed(3))
+            : null,
+          primaryUiReadyMs: Number(performance.now().toFixed(3)),
+          primaryControlsPresent: Boolean(
+            document.querySelector('#master') &&
+            document.querySelector('#pageButton') &&
+            document.querySelector('#doubleClick') &&
+            document.querySelector('#redirectEnabled')
+          ),
+          loadingClassRemoved: !document.body.classList.contains('popup-loading')
+        };
+      });
+
+      expect(timing.primaryControlsPresent).toBe(true);
+      expect(timing.loadingClassRemoved).toBe(true);
+      expect(Number.isFinite(timing.primaryUiReadyMs)).toBe(true);
+
+      const record = {
+        sample,
+        wallClockToPrimaryReadyMs: Date.now() - startedAt,
+        ...timing
+      };
+      measurements.push(record);
+      fs.appendFileSync(outputPath, JSON.stringify(record) + '\n');
+      console.log('BLB_POPUP_STARTUP_SAMPLE ' + JSON.stringify(record));
+    } finally {
+      await popup.close();
+    }
+  }
+
+  const report = {
+    scenario: 'fresh popup document; extension worker and browser profile remain running; master enabled; no optional page features enabled',
+    samples: measurements.length,
+    medianDomContentLoadedMs: Number(median(measurements.map(row => row.domContentLoadedMs)).toFixed(3)),
+    medianLoadEventMs: Number(median(measurements.map(row => row.loadEventMs)).toFixed(3)),
+    medianPrimaryUiReadyMs: Number(median(measurements.map(row => row.primaryUiReadyMs)).toFixed(3)),
+    medianWallClockToPrimaryReadyMs: Number(median(measurements.map(row => row.wallClockToPrimaryReadyMs)).toFixed(3)),
+    minPrimaryUiReadyMs: Math.min(...measurements.map(row => row.primaryUiReadyMs)),
+    maxPrimaryUiReadyMs: Math.max(...measurements.map(row => row.primaryUiReadyMs))
+  };
+  console.log('BLB_POPUP_STARTUP_SUMMARY ' + JSON.stringify(report));
+  fs.appendFileSync(outputPath, JSON.stringify({ summary: report }) + '\n');
+  expect(measurements).toHaveLength(sampleCount);
+});
