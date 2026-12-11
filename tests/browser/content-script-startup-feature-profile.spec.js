@@ -43,7 +43,8 @@ test('profile interleaved Show on BLB page-button enabled and disabled startup C
       await extensionStorage.set({
         masterEnabled:true,
         pageSelectionButtonSites:variant==='enabled'?{'example.com':true}:{},
-        doubleClickBlbSites:{},
+        // Keep content.js registered in both variants; only the page-button preference changes.
+        doubleClickBlbSites:{'example.com':true},
         redirectEnabled:false
       });
       const page=await context.newPage();
