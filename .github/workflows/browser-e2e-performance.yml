@@ -552,7 +552,7 @@ jobs:
           if (source.split(needle).length !== 2) throw new Error('Expected exactly one observer construction guard');
           fs.writeFileSync(path, source.replace(needle, 'if (false && !pageButtonDomObserver) {'));
           NODE
-          grep -n "false && !pageButtonDomObserver" "$RUNNER_TEMP/observer-off/content.js"
+          grep -n "false && !pageButtonDomObserver" "$RUNNER_TEMP/observer-off/blb-page-selection-button.js"
       - name: Interleaved A/B benchmark with per-sample recovery
         uses: ./.github/actions/ci-section-checkpoint
         with:
