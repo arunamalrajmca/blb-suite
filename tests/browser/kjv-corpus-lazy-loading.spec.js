@@ -1252,3 +1252,193 @@ test('measures whether explicit-reference residual classification requires the p
   expect(comparison.withoutPhraseIndex.refs).toEqual(comparison.withPhraseIndex.refs);
   expect(comparison.withoutPhraseIndex.kjvPassageQuery).toBe(comparison.withPhraseIndex.kjvPassageQuery);
 });
+
+
+test('profile background service-worker startup with individual versus batched imports', async () => {
+  test.skip(process.env.BLB_PROFILE_BACKGROUND_IMPORT_BATCHING !== '1',
+    'background import batching is measured only in its dedicated profiling workflow');
+  test.setTimeout(20 * 60 * 1000);
+
+  const sampleCount = Number(process.env.BLB_BACKGROUND_IMPORT_PROFILE_SAMPLES || 31);
+  const outputPath = path.resolve(
+    process.env.BLB_BACKGROUND_IMPORT_PROFILE_OUTPUT ||
+    path.join(__dirname, '../../test-results/background-import-profile.jsonl')
+  );
+  const sourceExtensionPath = path.resolve(
+    process.env.BLB_EXTENSION_PATH || path.join(__dirname, '../../extension')
+  );
+  if (!Number.isInteger(sampleCount) || sampleCount < 11) {
+    throw new Error('BLB_BACKGROUND_IMPORT_PROFILE_SAMPLES must be an integer of at least 11');
+  }
+
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-background-import-profile-'));
+  const variants = {
+    individual: path.join(tempRoot, 'individual'),
+    batched: path.join(tempRoot, 'batched')
+  };
+  const median = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+
+  try {
+    for (const [variant, extensionDir] of Object.entries(variants)) {
+      fs.cpSync(sourceExtensionPath, extensionDir, { recursive: true });
+      const backgroundPath = path.join(extensionDir, 'background.js');
+      let source = fs.readFileSync(backgroundPath, 'utf8');
+      const arrayMatch = source.match(/^\uFEFF?\s*const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);/);
+      const loopMatch = source.match(/for\s*\(const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS\)\s*\{\s*try\s*\{\s*importScripts\(scriptFile\);\s*\}\s*catch\s*\(error\)\s*\{[\s\S]*?\n  \}\n\}/);
+      if (!arrayMatch || !loopMatch) {
+        throw new Error('Unable to locate the ordered background startup imports for A/B profiling');
+      }
+      const scriptNames = [...arrayMatch[1].matchAll(/['"]([^'"]+\.js)['"]/g)].map(match => match[1]);
+      if (scriptNames.length !== 12) {
+        throw new Error('Expected 12 eager background imports, found ' + scriptNames.length);
+      }
+
+      source = source.replace(arrayMatch[0],
+        'const __BLB_IMPORT_PROFILE_BOOTSTRAP_AT = performance.now();\n' + arrayMatch[0]);
+
+      let replacement;
+      if (variant === 'individual') {
+        replacement = [
+          'const __BLB_IMPORT_PROFILE_PHASES = [];',
+          'for (const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS) {',
+          '  const __blbImportStartedAt = performance.now();',
+          '  try { importScripts(scriptFile); }',
+          "  catch (error) { console.error('KJV Scripture Tools background startup import failed:', scriptFile, error); throw error; }",
+          '  __BLB_IMPORT_PROFILE_PHASES.push({ script:scriptFile, durationMs:performance.now() - __blbImportStartedAt });',
+          '}',
+          'globalThis.__BLB_BACKGROUND_IMPORT_PROFILE__ = {',
+          "  mode:'individual',",
+          '  bootstrapAt:__BLB_IMPORT_PROFILE_BOOTSTRAP_AT,',
+          '  importCount:__BLB_IMPORT_PROFILE_PHASES.length,',
+          '  importDurationMs:__BLB_IMPORT_PROFILE_PHASES.reduce((sum, phase) => sum + phase.durationMs, 0),',
+          '  phases:__BLB_IMPORT_PROFILE_PHASES',
+          '};'
+        ].join('\n') + '\n';
+      } else {
+        replacement = [
+          'const __BLB_IMPORT_PROFILE_STARTED_AT = performance.now();',
+          'try { importScripts(...BLB_BACKGROUND_STARTUP_IMPORTS); }',
+          "catch (error) { console.error('KJV Scripture Tools batched background startup imports failed:', BLB_BACKGROUND_STARTUP_IMPORTS, error); throw error; }",
+          'globalThis.__BLB_BACKGROUND_IMPORT_PROFILE__ = {',
+          "  mode:'batched',",
+          '  bootstrapAt:__BLB_IMPORT_PROFILE_BOOTSTRAP_AT,',
+          '  importCount:BLB_BACKGROUND_STARTUP_IMPORTS.length,',
+          '  importDurationMs:performance.now() - __BLB_IMPORT_PROFILE_STARTED_AT,',
+          '  phases:[]',
+          '};'
+        ].join('\n') + '\n';
+      }
+      source = source.replace(loopMatch[0], replacement);
+      fs.writeFileSync(backgroundPath, source);
+    }
+
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    fs.writeFileSync(outputPath, '');
+    const samples = [];
+
+    const measure = async (variant, repetition) => {
+      const extensionDir = variants[variant];
+      const context = await chromium.launchPersistentContext('', {
+        channel: 'chromium',
+        headless: true,
+        args: [
+          '--headless=new',
+          '--disable-extensions-except=' + extensionDir,
+          '--load-extension=' + extensionDir,
+          '--no-first-run',
+          '--no-default-browser-check'
+        ]
+      });
+      try {
+        let [worker] = context.serviceWorkers();
+        if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 20000 });
+        const result = await worker.evaluate(async () => {
+          const deadline = performance.now() + 10000;
+          while (!globalThis.__BLB_BACKGROUND_IMPORT_PROFILE__ && performance.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 5));
+          }
+          const profile = globalThis.__BLB_BACKGROUND_IMPORT_PROFILE__;
+          if (!profile) throw new Error('Background import profile was not initialized');
+          return {
+            mode: profile.mode,
+            startupToFirstEvaluationMs: performance.now() - profile.bootstrapAt,
+            importDurationMs: profile.importDurationMs,
+            importCount: profile.importCount,
+            requiredFunctionsAvailable:
+              typeof classifySelectionForBlb === 'function' &&
+              typeof resolveBibleReference === 'function' &&
+              Array.isArray(BOOKS),
+            vocabularyDeferred: !(KJV_CORPUS_WORD_INDEX instanceof Set)
+          };
+        });
+        expect(result.mode).toBe(variant);
+        expect(result.importCount).toBe(12);
+        expect(result.requiredFunctionsAvailable).toBe(true);
+        expect(result.vocabularyDeferred).toBe(true);
+        expect(Number.isFinite(result.startupToFirstEvaluationMs)).toBe(true);
+        expect(Number.isFinite(result.importDurationMs)).toBe(true);
+        return { variant, repetition, ...result };
+      } finally {
+        await context.close();
+      }
+    };
+
+    for (let repetition = 1; repetition <= sampleCount; repetition++) {
+      const order = repetition % 2 === 1
+        ? ['individual', 'batched']
+        : ['batched', 'individual'];
+      for (const variant of order) {
+        const sample = await measure(variant, repetition);
+        samples.push(sample);
+        fs.appendFileSync(outputPath, JSON.stringify(sample) + '\n');
+        console.log('BLB_BACKGROUND_IMPORT_PROFILE_SAMPLE ' + JSON.stringify(sample));
+      }
+    }
+
+    const summarize = variant => {
+      const rows = samples.filter(sample => sample.variant === variant);
+      return {
+        repetitions: rows.length,
+        startupToFirstEvaluationMs: median(rows.map(row => row.startupToFirstEvaluationMs)),
+        importDurationMs: median(rows.map(row => row.importDurationMs))
+      };
+    };
+    const paired = [];
+    for (let repetition = 1; repetition <= sampleCount; repetition++) {
+      const individual = samples.find(row => row.variant === 'individual' && row.repetition === repetition);
+      const batched = samples.find(row => row.variant === 'batched' && row.repetition === repetition);
+      if (!individual || !batched) continue;
+      paired.push({
+        repetition,
+        individualImportMs: individual.importDurationMs,
+        batchedImportMs: batched.importDurationMs,
+        importDeltaMs: batched.importDurationMs - individual.importDurationMs,
+        individualStartupMs: individual.startupToFirstEvaluationMs,
+        batchedStartupMs: batched.startupToFirstEvaluationMs,
+        startupDeltaMs: batched.startupToFirstEvaluationMs - individual.startupToFirstEvaluationMs
+      });
+    }
+    const report = {
+      samplesPerVariant: sampleCount,
+      importedScriptCount: 12,
+      individual: summarize('individual'),
+      batched: summarize('batched'),
+      paired: {
+        repetitions: paired.length,
+        medianImportDeltaMs: median(paired.map(row => row.importDeltaMs)),
+        medianStartupDeltaMs: median(paired.map(row => row.startupDeltaMs)),
+        importImprovedPairs: paired.filter(row => row.importDeltaMs < 0).length,
+        startupImprovedPairs: paired.filter(row => row.startupDeltaMs < 0).length,
+        rows: paired
+      }
+    };
+    console.log('BLB_BACKGROUND_IMPORT_PROFILE_SUMMARY ' + JSON.stringify(report));
+    expect(samples).toHaveLength(sampleCount * 2);
+    expect(paired).toHaveLength(sampleCount);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});

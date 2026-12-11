@@ -768,3 +768,61 @@ jobs:
           path: ${{ runner.temp }}/blb-kjv-memory-results.jsonl
           if-no-files-found: ignore
           retention-days: 30
+
+
+  background-import-batching-profile:
+    name: Background service-worker import batching profile
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile background service-worker startup') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Cache npm download data
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node22-npm-
+
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Run 31 paired background import profiles
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_PROFILE_BACKGROUND_IMPORT_BATCHING: 1
+          BLB_BACKGROUND_IMPORT_PROFILE_SAMPLES: 31
+          BLB_BACKGROUND_IMPORT_PROFILE_OUTPUT: ${{ runner.temp }}/background-import-profile.jsonl
+        run: |
+          npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep "profile background service-worker startup with individual versus batched imports" --workers=1 --reporter=line
+          test -s "$BLB_BACKGROUND_IMPORT_PROFILE_OUTPUT"
+
+      - name: Upload background import profile
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: blb-background-import-batching-profile
+          path: ${{ runner.temp }}/background-import-profile.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
