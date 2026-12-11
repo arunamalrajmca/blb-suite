@@ -1442,3 +1442,121 @@ test('profile background service-worker startup with individual versus batched i
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
 });
+
+
+test('profile background worker top-level execution separately from startup imports', async () => {
+  test.skip(process.env.BLB_PROFILE_BACKGROUND_WORKER_TOP_LEVEL !== '1',
+    'background worker top-level profiling runs only in its dedicated workflow');
+  test.setTimeout(20 * 60 * 1000);
+
+  const sampleCount = Number(process.env.BLB_BACKGROUND_WORKER_PROFILE_SAMPLES || 31);
+  const outputPath = path.resolve(
+    process.env.BLB_BACKGROUND_WORKER_PROFILE_OUTPUT ||
+    path.join(__dirname, '../../test-results/background-worker-top-level-profile.jsonl')
+  );
+  const sourceExtensionPath = path.resolve(
+    process.env.BLB_EXTENSION_PATH || path.join(__dirname, '../../extension')
+  );
+  if (!Number.isInteger(sampleCount) || sampleCount < 11) {
+    throw new Error('BLB_BACKGROUND_WORKER_PROFILE_SAMPLES must be an integer of at least 11');
+  }
+
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-background-worker-profile-'));
+  const extensionDir = path.join(tempRoot, 'instrumented-extension');
+  const median = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+
+  try {
+    fs.cpSync(sourceExtensionPath, extensionDir, { recursive: true });
+    const backgroundPath = path.join(extensionDir, 'background.js');
+    let source = fs.readFileSync(backgroundPath, 'utf8');
+    const importLoop = /for\s*\(const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS\)\s*\{\s*try\s*\{\s*importScripts\(scriptFile\);\s*\}\s*catch\s*\(error\)\s*\{[\s\S]*?\n  \}\n\}/;
+    if (!source.includes('const BLB_BACKGROUND_STARTUP_IMPORTS = [') || !importLoop.test(source)) {
+      throw new Error('Unable to locate background startup import block for instrumentation');
+    }
+    source = 'globalThis.__BLB_BACKGROUND_PROFILE_STARTED_AT__ = performance.now();\n' + source;
+    source = source.replace(importLoop, match =>
+      match + '\nglobalThis.__BLB_BACKGROUND_PROFILE_IMPORTS_FINISHED_AT__ = performance.now();'
+    );
+    source += '\nglobalThis.__BLB_BACKGROUND_PROFILE_SCRIPT_FINISHED_AT__ = performance.now();\n';
+    fs.writeFileSync(backgroundPath, source);
+
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    fs.writeFileSync(outputPath, '');
+    const samples = [];
+
+    for (let repetition = 1; repetition <= sampleCount; repetition++) {
+      const context = await chromium.launchPersistentContext('', {
+        channel: 'chromium',
+        headless: true,
+        args: [
+          '--headless=new',
+          '--disable-extensions-except=' + extensionDir,
+          '--load-extension=' + extensionDir,
+          '--no-first-run',
+          '--no-default-browser-check'
+        ]
+      });
+      try {
+        let [worker] = context.serviceWorkers();
+        if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 20000 });
+        const sample = await worker.evaluate(async repetitionNumber => {
+          const deadline = performance.now() + 10000;
+          while (
+            (!Number.isFinite(globalThis.__BLB_BACKGROUND_PROFILE_STARTED_AT__) ||
+             !Number.isFinite(globalThis.__BLB_BACKGROUND_PROFILE_IMPORTS_FINISHED_AT__) ||
+             !Number.isFinite(globalThis.__BLB_BACKGROUND_PROFILE_SCRIPT_FINISHED_AT__)) &&
+            performance.now() < deadline
+          ) {
+            await new Promise(resolve => setTimeout(resolve, 5));
+          }
+          const startedAt = globalThis.__BLB_BACKGROUND_PROFILE_STARTED_AT__;
+          const importsFinishedAt = globalThis.__BLB_BACKGROUND_PROFILE_IMPORTS_FINISHED_AT__;
+          const scriptFinishedAt = globalThis.__BLB_BACKGROUND_PROFILE_SCRIPT_FINISHED_AT__;
+          if (![startedAt, importsFinishedAt, scriptFinishedAt].every(Number.isFinite)) {
+            throw new Error('Background worker top-level timing markers were not initialized');
+          }
+          return {
+            repetition: repetitionNumber,
+            importsMs: importsFinishedAt - startedAt,
+            postImportTopLevelMs: scriptFinishedAt - importsFinishedAt,
+            totalTopLevelMs: scriptFinishedAt - startedAt,
+            importCount: BLB_BACKGROUND_STARTUP_IMPORTS.length,
+            requiredFunctionsAvailable:
+              typeof classifySelectionForBlb === 'function' &&
+              typeof resolveBibleReference === 'function' &&
+              Array.isArray(BOOKS),
+            vocabularyDeferred: !(KJV_CORPUS_WORD_INDEX instanceof Set)
+          };
+        }, repetition);
+        expect(sample.importCount).toBe(12);
+        expect(sample.requiredFunctionsAvailable).toBe(true);
+        expect(sample.vocabularyDeferred).toBe(true);
+        for (const key of ['importsMs', 'postImportTopLevelMs', 'totalTopLevelMs']) {
+          expect(Number.isFinite(sample[key])).toBe(true);
+          expect(sample[key]).toBeGreaterThanOrEqual(0);
+        }
+        samples.push(sample);
+        fs.appendFileSync(outputPath, JSON.stringify(sample) + '\n');
+        console.log('BLB_BACKGROUND_WORKER_TOP_LEVEL_SAMPLE ' + JSON.stringify(sample));
+      } finally {
+        await context.close();
+      }
+    }
+
+    const report = {
+      samples: samples.length,
+      importCount: 12,
+      medianImportsMs: median(samples.map(sample => sample.importsMs)),
+      medianPostImportTopLevelMs: median(samples.map(sample => sample.postImportTopLevelMs)),
+      medianTotalTopLevelMs: median(samples.map(sample => sample.totalTopLevelMs)),
+      samplesData: samples
+    };
+    console.log('BLB_BACKGROUND_WORKER_TOP_LEVEL_SUMMARY ' + JSON.stringify(report));
+    expect(samples).toHaveLength(sampleCount);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
