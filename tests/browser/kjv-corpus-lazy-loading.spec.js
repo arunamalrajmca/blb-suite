@@ -835,32 +835,39 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
         + 'globalThis.__BLB_PROFILE_LOAD__ = { events: [] };');
     }
 
+    const assignmentStart = source.indexOf('async function fetchPackagedJsonAssignment(');
+    const assignmentEnd = source.indexOf('\nasync function fetchPackagedGzipJson(', assignmentStart);
+    if (assignmentStart < 0 || assignmentEnd <= assignmentStart) {
+      throw new Error('Unable to isolate packaged JSON fetch/read/parse helper');
+    }
+    let assignmentLoader = source.slice(assignmentStart, assignmentEnd);
     const fetchStart = "  const response = await fetch(chrome.runtime.getURL(filename));";
     const fetchEnd = "  const source = await response.text();";
     const extractStart = "  const start = source.indexOf(assignment);";
     const extractEnd = "  const json = source.slice(start + assignment.length, end);";
-    const parseLine = source.split('\n').find(line =>
+    const parseLine = assignmentLoader.split('\n').find(line =>
       line.trim().startsWith('return JSON.parse(allowTrailingObjectComma ? json.replace(')
     );
-    if (!source.includes(fetchStart) || !source.includes(fetchEnd) || !parseLine) {
+    if (!assignmentLoader.includes(fetchStart) || !assignmentLoader.includes(fetchEnd) || !parseLine) {
       throw new Error('Unable to instrument packaged JSON fetch/read/parse phases');
     }
-    source = source.replace(fetchStart,
+    assignmentLoader = assignmentLoader.replace(fetchStart,
       "  const __blbFetchStarted = performance.now();\n" + fetchStart);
-    source = source.replace("  if (!response.ok) {",
+    assignmentLoader = assignmentLoader.replace("  if (!response.ok) {",
       "  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-fetch', file: filename, durationMs: performance.now() - __blbFetchStarted });\n  if (!response.ok) {");
-    source = source.replace(fetchEnd,
+    assignmentLoader = assignmentLoader.replace(fetchEnd,
       "  const __blbReadStarted = performance.now();\n" + fetchEnd +
       "\n  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-read', file: filename, durationMs: performance.now() - __blbReadStarted });");
-    source = source.replace(extractStart,
+    assignmentLoader = assignmentLoader.replace(extractStart,
       "  const __blbExtractStarted = performance.now();\n" + extractStart);
-    source = source.replace(extractEnd,
+    assignmentLoader = assignmentLoader.replace(extractEnd,
       extractEnd + "\n  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-extract', file: filename, durationMs: performance.now() - __blbExtractStarted });");
-    source = source.replace(parseLine,
+    assignmentLoader = assignmentLoader.replace(parseLine,
       "  const __blbParseStarted = performance.now();\n" +
       "  const __blbParsed = JSON.parse(allowTrailingObjectComma ? json.replace(/,(\\s*})$/, '$1') : json);\n" +
       "  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-parse', file: filename, durationMs: performance.now() - __blbParseStarted });\n" +
       "  return __blbParsed;");
+    source = source.slice(0, assignmentStart) + assignmentLoader + source.slice(assignmentEnd);
     const gzipStart = source.indexOf('async function fetchPackagedGzipJson(filename) {');
     const gzipEnd = source.indexOf('\nasync function ensureKjvVerseCorpusLoaded()', gzipStart);
     if (gzipStart >= 0 && gzipEnd > gzipStart) {
