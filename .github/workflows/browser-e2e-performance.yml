@@ -338,6 +338,7 @@ jobs:
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
           BLB_CONTENT_STARTUP_DOUBLECLICK_PROFILE_SAMPLES: 31
+          BLB_PROFILE_SENSITIVE_URL_CLASSIFICATION: 1
           BLB_CONTENT_STARTUP_DOUBLECLICK_PROFILE_OUTPUT: ${{ runner.temp }}/content-script-startup-doubleclick-profile.jsonl
         run: |
           npx playwright test tests/browser/content-script-startup-doubleclick-profile.spec.js --workers=1
