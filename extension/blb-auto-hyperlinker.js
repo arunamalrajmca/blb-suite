@@ -15,18 +15,8 @@
     return `<!DOCTYPE html><html><body><!--StartFragment--><span style="font-family:Arial,sans-serif;">${html}</span><!--EndFragment--></body></html>`;
   }
 
-  const inactiveInstance = Object.freeze({ cleanup() {} });
-
   function initialize({ BLBShared, isSuiteEnabledNow, isSuiteEnabled, suiteSettingsReadyPromise }) {
     global.__blbAutoHyperlinkerCleanup?.();
-
-    // This feature only applies to ordinary BLB passage pages. Avoid allocating
-    // an AbortController or inspecting/wrapping the clipboard on every other site.
-    if (!(location.hostname.endsWith(BLBShared.hostnames.blb) &&
-        !/(?:\/search\/(?:search|preSearch)\.cfm|\/tools\/MultiVerse\.cfm)$/i.test(location.pathname))) {
-      return inactiveInstance;
-    }
-
     let active = true;
     const listenerController = new AbortController();
     const clipboard = navigator.clipboard;
@@ -58,6 +48,11 @@
       }
     };
     global.__blbAutoHyperlinkerCleanup = cleanup;
+
+    if (!(location.hostname.endsWith(BLBShared.hostnames.blb) &&
+        !/(?:\/search\/(?:search|preSearch)\.cfm|\/tools\/MultiVerse\.cfm)$/i.test(location.pathname))) {
+      return Object.freeze({ cleanup });
+    }
 
     // The cached master flag starts fail-closed and is populated asynchronously.
     // Register the synchronous copy handler only after that initial read settles,
