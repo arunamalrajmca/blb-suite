@@ -41,7 +41,7 @@ test('page-selection startup reuses the initial settings snapshot and retains th
   expect(contentSource).toContain("getInitialPageSelectionButtonSitesSnapshot");
   expect(contentSource).toContain("initialPageSelectionButtonSitesInvalidated");
   expect(moduleSource).toContain("async function refreshBlbPageSelectionButton(initialSitesSnapshot)");
-  expect(moduleSource).toContain("initialSitesSnapshot !== undefined");
+  expect(moduleSource).toContain("initialSitesSnapshot === undefined");
   expect(moduleSource).toContain("chrome.storage.local.get({pageSelectionButtonSites:{}})");
   expect(moduleSource).toContain("pageButtonSettingsRefreshGeneration === 0");
 });
