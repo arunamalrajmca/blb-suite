@@ -987,3 +987,19 @@ test('content-script startup reuses and invalidates the initial Double-click set
   expect(initialRefresh).toBeGreaterThanOrEqual(0);
   expect(invalidation).toBeGreaterThan(initialRefresh);
 });
+
+test('content-script startup reuses the initial site-host revocation settings snapshot', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.resolve(__dirname, '../../extension/content.js'), 'utf8');
+  expect(source).toContain('siteHostAccessRevokedSites:{}');
+  expect(source).toContain('initialSiteHostAccessRevokedSitesSnapshot = data.siteHostAccessRevokedSites;');
+  expect(source).toContain('initialSiteHostAccessRevokedSitesLoaded = true;');
+  expect(source).toContain('void suiteSettingsReadyPromise.then(async () => {');
+  expect(source).toContain('if (!initialSiteHostAccessRevokedSitesLoaded) {');
+  expect(source).toContain("chrome.storage.local.get({siteHostAccessRevokedSites:{}})");
+  const initialRead = source.indexOf('initialSiteHostAccessRevokedSitesSnapshot = data.siteHostAccessRevokedSites;');
+  const fallbackRead = source.indexOf("chrome.storage.local.get({siteHostAccessRevokedSites:{}})");
+  expect(initialRead).toBeGreaterThanOrEqual(0);
+  expect(fallbackRead).toBeGreaterThan(initialRead);
+});
