@@ -14,16 +14,14 @@ async function selectReference(page, id) {
     sel.addRange(range);
   }, id);
 
-  // The content script enables page-selection monitoring asynchronously after
-  // reading extension storage. If the synthetic mouseup fires before that
-  // initialization completes, the selection remains valid but the extension
-  // never receives the event and the button stays hidden. Wait for the control
-  // to be mounted, then replay the user-level selection event.
-  const button = page.locator('#blb-suite-page-selection-button');
-  await expect(button).toBeAttached({ timeout: 10000 });
+  // The selection is created before the extension receives the user-level
+  // mouseup event. That event triggers the page button to mount; wait for it
+  // afterward rather than waiting for an element that does not exist yet.
   await page.evaluate(() => {
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
   });
+  const button = page.locator('#blb-suite-page-selection-button');
+  await expect(button).toBeAttached({ timeout: 10000 });
   await expect(button).toBeVisible({ timeout: 10000 });
 }
 
@@ -155,6 +153,7 @@ async function writeSample(scenario, handoffMs, extra = {}) {
 }
 
 test('Show on BLB performance benchmark', async ({ page, context, extensionStorage, extensionId, extensionWorker }) => {
+  test.skip(!process.env.BLB_PERF_OUTPUT, 'performance benchmark runs only in its dedicated workflow');
   await extensionStorage.set({ masterEnabled: true, pageSelectionButtonSites: { 'example.com': true } });
 
   const scenario = process.env.BLB_PERF_SCENARIO || 'fresh';

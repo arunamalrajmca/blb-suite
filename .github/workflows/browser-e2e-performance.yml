@@ -24,6 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Comprehensive profiling attributes costs; optimization thresholds stay out of this investigation PR.
   performance:
     name: Measured performance qualification
     # The full audit delegates both performance specs to this measured benchmark.
@@ -266,7 +267,7 @@ jobs:
 
   content-script-startup-cpu-profile:
     name: Content-script startup CPU attribution
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile content-script startup CPU')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -379,7 +380,7 @@ jobs:
 
   corpus-lazy-load-ab:
     name: KJV corpus lazy-load A/B qualification
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -450,7 +451,7 @@ jobs:
 
   paragraph-classification-profile:
     name: Paragraph classification subphase profile
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile paragraph classification')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -508,7 +509,7 @@ jobs:
 
   observer-ab:
     name: Interleaved selection handoff with observer on/off
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 234 }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -545,13 +546,13 @@ jobs:
             manifest.host_permissions = [...new Set([...(manifest.host_permissions || []), 'https://example.com/*'])];
             fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
           }
-          const path = process.env.RUNNER_TEMP + '/observer-off/content.js';
+          const path = process.env.RUNNER_TEMP + '/observer-off/blb-page-selection-button.js';
           const source = fs.readFileSync(path, 'utf8');
           const needle = 'if (!pageButtonDomObserver) {';
           if (source.split(needle).length !== 2) throw new Error('Expected exactly one observer construction guard');
           fs.writeFileSync(path, source.replace(needle, 'if (false && !pageButtonDomObserver) {'));
           NODE
-          grep -n "false && !pageButtonDomObserver" "$RUNNER_TEMP/observer-off/content.js"
+          grep -n "false && !pageButtonDomObserver" "$RUNNER_TEMP/observer-off/blb-page-selection-button.js"
       - name: Interleaved A/B benchmark with per-sample recovery
         uses: ./.github/actions/ci-section-checkpoint
         with:
@@ -653,7 +654,7 @@ jobs:
 
   kjv-corpus-memory:
     name: Runtime and content-script retained-memory A/B measurement
-    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') || startsWith(github.event.pull_request.title, '[Performance] Measure content-script memory') || startsWith(github.event.pull_request.title, '[Performance] Attribute content-script memory') }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') || startsWith(github.event.pull_request.title, '[Performance] Measure content-script memory') || startsWith(github.event.pull_request.title, '[Performance] Attribute content-script memory') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -772,7 +773,7 @@ jobs:
 
   background-import-batching-profile:
     name: Background service-worker import batching profile
-    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile background service-worker startup') }}
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -830,7 +831,7 @@ jobs:
 
   background-worker-top-level-profile:
     name: Background worker top-level execution profile
-    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile background worker top-level execution') }}
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -911,5 +912,103 @@ jobs:
         with:
           name: blb-background-worker-top-level-profile
           path: ${{ runner.temp }}/background-worker-top-level-profile.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
+
+
+  background-startup-initializers-profile:
+    name: Background startup listener and initializer profile
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Cache npm download data
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node22-npm-
+
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Run 31 fresh-worker startup initializer profiles
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_PROFILE_BACKGROUND_STARTUP_INITIALIZERS: 1
+          BLB_BACKGROUND_STARTUP_INITIALIZER_SAMPLES: 31
+          BLB_BACKGROUND_STARTUP_INITIALIZER_OUTPUT: ${{ runner.temp }}/background-startup-initializers.jsonl
+        run: |
+          npx playwright test tests/browser/background-worker-startup-initializers.spec.js --grep "profile background startup listener registrations and synchronous initializers" --workers=1 --reporter=line
+          test -s "$BLB_BACKGROUND_STARTUP_INITIALIZER_OUTPUT"
+
+      - name: Summarize background startup initializer timings
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/background-startup-initializers.jsonl
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
+          const median = values => {
+            const sorted = [...values].sort((a, b) => a - b);
+            return sorted[Math.floor(sorted.length / 2)];
+          };
+          const initializerNames = [...new Set(rows.flatMap(row => row.initializerTimings.map(item => item.name)))];
+          const listenerNames = [...new Set(rows.flatMap(row => row.listenerTimings.map(item => item.event)))];
+          const lines = [
+            '## Background startup initializer profile',
+            '',
+            '| Measurement | Median |',
+            '|---|---:|',
+            '| Post-import top-level execution | ' + median(rows.map(row => row.postImportTopLevelMs)).toFixed(2) + ' ms |',
+            '| Listener registration total | ' + median(rows.map(row => row.listenerTimings.reduce((sum, item) => sum + item.durationMs, 0))).toFixed(2) + ' ms |',
+            '',
+            '### Synchronous startup calls',
+            '',
+            '| Initializer | Median |',
+            '|---|---:|',
+            ...initializerNames.map(name => '| ' + name + ' | ' + median(rows.flatMap(row => row.initializerTimings.filter(item => item.name === name).map(item => item.durationMs))).toFixed(3) + ' ms |'),
+            '',
+            '### Listener registrations',
+            '',
+            '| Event | Median |',
+            '|---|---:|',
+            ...listenerNames.map(event => '| ' + event + ' | ' + median(rows.flatMap(row => row.listenerTimings.filter(item => item.event === event).map(item => item.durationMs))).toFixed(3) + ' ms |'),
+            '',
+            'Samples: ' + rows.length
+          ];
+          const summary = lines.join('\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
+          console.log(summary);
+          NODE
+
+      - name: Upload background startup initializer profile
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: blb-background-startup-initializers-profile
+          path: ${{ runner.temp }}/background-startup-initializers.jsonl
           if-no-files-found: ignore
           retention-days: 30
