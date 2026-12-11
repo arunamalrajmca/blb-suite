@@ -1152,3 +1152,46 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     expect(sample.warmPassageType).toBe('KJV_REFERENCE_RANGE');
   }
 });
+
+test('measures whether explicit-reference residual classification requires the phrase index', async ({ extensionWorker }) => {
+  const selectionText = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
+  const comparison = await extensionWorker.evaluate(async source => {
+    const originalLoader = ensureKjvPhraseIndexLoaded;
+    const originalIndex = KJV_CORPUS_PHRASE_INDEX;
+    try {
+      // First run without loading the generated phrase candidate index.
+      globalThis.ensureKjvPhraseIndexLoaded = async () => {};
+      const withoutPhraseIndex = await classifySelectionForBlb(source);
+      const phraseIndexStayedUnloaded = !KJV_CORPUS_PHRASE_INDEX;
+
+      // Restore the real loader and compare the established result.
+      globalThis.ensureKjvPhraseIndexLoaded = originalLoader;
+      const withPhraseIndex = await classifySelectionForBlb(source);
+      const summarize = result => ({
+        valid: !!result?.valid,
+        type: String(result?.type || ''),
+        refs: Array.isArray(result?.refs) ? result.refs.map(ref => String(ref.reference || ref.text || '')) : [],
+        kjvPassageQuery: String(result?.kjvPassageQuery || '')
+      });
+      return {
+        phraseIndexStayedUnloaded,
+        withoutPhraseIndex: summarize(withoutPhraseIndex),
+        withPhraseIndex: summarize(withPhraseIndex),
+        phraseIndexLoadedAfterComparison: !!KJV_CORPUS_PHRASE_INDEX
+      };
+    } finally {
+      globalThis.ensureKjvPhraseIndexLoaded = originalLoader;
+      if (!originalIndex && KJV_CORPUS_PHRASE_INDEX) {
+        // Keep the real loaded index intact for the remainder of this worker.
+      }
+    }
+  }, selectionText);
+
+  console.log('BLB_PHRASE_INDEX_REFERENCE_COMPARISON ' + JSON.stringify(comparison));
+  expect(comparison.phraseIndexStayedUnloaded).toBe(true);
+  expect(comparison.phraseIndexLoadedAfterComparison).toBe(true);
+  expect(comparison.withoutPhraseIndex.valid).toBe(true);
+  expect(comparison.withoutPhraseIndex.type).toBe(comparison.withPhraseIndex.type);
+  expect(comparison.withoutPhraseIndex.refs).toEqual(comparison.withPhraseIndex.refs);
+  expect(comparison.withoutPhraseIndex.kjvPassageQuery).toBe(comparison.withPhraseIndex.kjvPassageQuery);
+});
