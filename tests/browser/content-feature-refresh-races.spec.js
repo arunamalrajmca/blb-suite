@@ -32,6 +32,87 @@ async function isolatedTabState(extensionWorker, tabId) {
   return result.result;
 }
 
+test('page-selection startup reuses the initial settings snapshot and retains the storage fallback', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'example.com':true},
+    doubleClickBlbSites:{}
+  });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>Page button settings snapshot</title></head><body><p>Startup fixture</p></body></html>'
+  }));
+  await page.goto('https://example.com/page-button-settings-snapshot.html', {waitUntil:'domcontentloaded'});
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({url:'https://example.com/page-button-settings-snapshot.html'}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const result = await extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:async () => {
+        const originalGet = chrome.storage.local.get.bind(chrome.storage.local);
+        const pageSettingsReads = [];
+        Object.defineProperty(chrome.storage.local, 'get', {
+          configurable:true,
+          value:async (...args) => {
+            const keys = args[0];
+            if (keys && typeof keys === 'object' && 'pageSelectionButtonSites' in keys) {
+              pageSettingsReads.push(keys);
+            }
+            return originalGet(...args);
+          }
+        });
+        const initialize = snapshotProvider => BLBPageSelectionButtonModule.initialize({
+          BLBShared,
+          BOOKS,
+          BOOK_ALIASES,
+          KJV_CORPUS_WORD_INDEX,
+          isNumberedBookSuffixCandidate:isNumberedBookSuffixCandidateToken,
+          getNumberedBookSuffixSearchText:getSelectedNumberedBookSuffixSearchText,
+          canonicalStrongValue,
+          resolveBibleReference,
+          resolveBibleBook,
+          resolveBibleReferenceText,
+          normalizeSelectionText,
+          normalizeDoubleClickToken,
+          getContextualBibleReference,
+          safeRuntimeSendMessage,
+          isSensitiveSiteHostname,
+          isSensitiveSiteUrl,
+          refreshDoubleClickBlb,
+          suiteSettingsReadyPromise:Promise.resolve(),
+          isSuiteEnabledNow:() => true,
+          makeBlbMultiVerseButtonDraggable,
+          getPageSelectionSiteKey:() => 'example.com',
+          getInitialPageSelectionButtonSitesSnapshot:snapshotProvider
+        });
+        initialize(() => ({'example.com':true}));
+        await new Promise(resolve => setTimeout(resolve, 25));
+        const snapshotReadCount = pageSettingsReads.length;
+        globalThis.__blbPageSelectionButtonCleanup?.();
+        initialize(() => undefined);
+        await new Promise(resolve => setTimeout(resolve, 25));
+        const fallbackReadCount = pageSettingsReads.length - snapshotReadCount;
+        globalThis.__blbPageSelectionButtonCleanup?.();
+        Object.defineProperty(chrome.storage.local, 'get', {
+          configurable:true,
+          value:originalGet
+        });
+        return {snapshotReadCount, fallbackReadCount};
+      }
+    });
+    return injected.result;
+  }, tabId);
+
+  expect(result).toEqual({snapshotReadCount:0, fallbackReadCount:1});
+});
+
 test('latest per-site selection settings win when content-script storage reads resolve out of order', async ({
   page, extensionStorage, extensionWorker
 }) => {
