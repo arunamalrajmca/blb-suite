@@ -119,11 +119,15 @@ let suiteSettingsGeneration = 0;
 const initialSuiteSettingsGeneration = suiteSettingsGeneration;
 let initialDoubleClickSitesSnapshot;
 let initialDoubleClickSitesInvalidated = false;
-const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, doubleClickBlbSites:{}}).then(data => {
+let initialSiteHostAccessRevokedSitesSnapshot;
+let initialSiteHostAccessRevokedSitesLoaded = false;
+const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, doubleClickBlbSites:{}, siteHostAccessRevokedSites:{}}).then(data => {
   if (!initialDoubleClickSitesInvalidated) {
     initialDoubleClickSitesSnapshot = data.doubleClickBlbSites && typeof data.doubleClickBlbSites === 'object'
       ? data.doubleClickBlbSites : {};
   }
+  initialSiteHostAccessRevokedSitesSnapshot = data.siteHostAccessRevokedSites;
+  initialSiteHostAccessRevokedSitesLoaded = true;
   if (initialSuiteSettingsGeneration === suiteSettingsGeneration) {
     suiteEnabled = data.masterEnabled !== false;
   }
@@ -4200,11 +4204,18 @@ function applySiteHostAccessRevocation(revoked) {
 }
 
 const initialSiteHostAccessRevocationGeneration = siteHostAccessRevocationGeneration;
-chrome.storage.local.get({siteHostAccessRevokedSites:{}}).then(data => {
+void suiteSettingsReadyPromise.then(async () => {
   if (contentBundleDisposed || initialSiteHostAccessRevocationGeneration !== siteHostAccessRevocationGeneration) return;
-  const revokedSites = data.siteHostAccessRevokedSites && typeof data.siteHostAccessRevokedSites === 'object'
-    ? data.siteHostAccessRevokedSites : {};
-  applySiteHostAccessRevocation(revokedSites[siteHostPermissionStorageKey()] === true);
+  let revokedSites = initialSiteHostAccessRevokedSitesSnapshot;
+  if (!initialSiteHostAccessRevokedSitesLoaded) {
+    // Preserve the independent recovery path if the combined initial settings
+    // read failed; normal startup reuses its snapshot without another storage read.
+    const data = await chrome.storage.local.get({siteHostAccessRevokedSites:{}});
+    if (contentBundleDisposed || initialSiteHostAccessRevocationGeneration !== siteHostAccessRevocationGeneration) return;
+    revokedSites = data.siteHostAccessRevokedSites;
+  }
+  const sites = revokedSites && typeof revokedSites === 'object' ? revokedSites : {};
+  applySiteHostAccessRevocation(sites[siteHostPermissionStorageKey()] === true);
 }).catch(() => {});
 
 function handleContentSettingsChanged(changes, area) {
