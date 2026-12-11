@@ -6839,7 +6839,15 @@ async function classifySelectionForBlb(selectionText) {
   }
 
   if (remainingWordCount >= KJV_PASSAGE_MIN_WORDS) {
-    await Promise.all([ensureKjvVerseCorpusLoaded(), ensureKjvPhraseIndexLoaded()]);
+    // Explicit-reference residual prose uses the complete corpus scanner, but
+    // does not need the generated phrase candidate index. Keep that asset
+    // deferred for this path; ordinary multi-word KJV phrase searches below
+    // still load it through their unchanged classification branch.
+    if (extractedRefs.length) {
+      await ensureKjvVerseCorpusLoaded();
+    } else {
+      await Promise.all([ensureKjvVerseCorpusLoaded(), ensureKjvPhraseIndexLoaded()]);
+    }
     // Keep the cited-verse wording excluded all the way through the final
     // Criteria Search extraction. This is a second guard after physical text
     // removal: if punctuation, typography, or a partial citation caused a

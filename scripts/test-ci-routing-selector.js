@@ -256,6 +256,7 @@ try {
     'tests/browser/study-reference-capture.spec.js',
     'tests/browser/case-sensitive-routing-behavior.spec.js',
     'tests/browser/kjv-corpus-lazy-loading.spec.js',
+    'tests/browser/explicit-reference-phrase-index-guard.spec.js',
     'tests/browser/performance.spec.js',
     'tests/browser/performance-batch.spec.js',
     'tests/browser/content-script-startup-profile.spec.js',

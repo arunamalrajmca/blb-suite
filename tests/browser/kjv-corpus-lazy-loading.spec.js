@@ -165,7 +165,8 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
   expect(profile.wrappedFunctions).toContain('hasSortedKjvVerseIndex');
   expect(profile.cold.corpusState.verseEntriesLoaded).toBe(true);
   expect(profile.cold.corpusState.wordVerseIndexLoaded).toBe(true);
-  expect(profile.cold.corpusState.phraseIndexLoaded).toBe(true);
+  // Explicit-reference residual classification must not load the phrase index.
+  expect(profile.cold.corpusState.phraseIndexLoaded).toBe(false);
   expect(profile.warm.result.valid).toBe(true);
 
   const outputPath = process.env.BLB_CLASSIFICATION_PROFILE_OUTPUT;
@@ -1164,13 +1165,16 @@ test('measures whether explicit-reference residual classification requires the p
       const withoutPhraseIndex = await classifySelectionForBlb(source);
       const phraseIndexStayedUnloaded = !KJV_CORPUS_PHRASE_INDEX;
 
-      // Restore the real loader and compare the established result.
+      // Restore the real loader, explicitly load the index, then compare
+      // against the established indexed-corpus result. The optimized path
+      // intentionally does not request this loader itself.
       globalThis.ensureKjvPhraseIndexLoaded = originalLoader;
+      await ensureKjvPhraseIndexLoaded();
       const withPhraseIndex = await classifySelectionForBlb(source);
       const summarize = result => ({
         valid: !!result?.valid,
         type: String(result?.type || ''),
-        refs: Array.isArray(result?.refs) ? result.refs.map(ref => String(ref.reference || ref.text || '')) : [],
+        refs: Array.isArray(result?.refs) ? result.refs.map(ref => JSON.stringify(ref)) : [],
         kjvPassageQuery: String(result?.kjvPassageQuery || '')
       });
       return {
@@ -1191,6 +1195,8 @@ test('measures whether explicit-reference residual classification requires the p
   expect(comparison.phraseIndexStayedUnloaded).toBe(true);
   expect(comparison.phraseIndexLoadedAfterComparison).toBe(true);
   expect(comparison.withoutPhraseIndex.valid).toBe(true);
+  expect(comparison.withoutPhraseIndex.type).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(comparison.withoutPhraseIndex.refs).toHaveLength(2);
   expect(comparison.withoutPhraseIndex.type).toBe(comparison.withPhraseIndex.type);
   expect(comparison.withoutPhraseIndex.refs).toEqual(comparison.withPhraseIndex.refs);
   expect(comparison.withoutPhraseIndex.kjvPassageQuery).toBe(comparison.withPhraseIndex.kjvPassageQuery);
