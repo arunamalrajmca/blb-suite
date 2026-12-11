@@ -98,13 +98,13 @@ const test = base.extend({
         for (const script of scripts) {
           const scriptPath = path.join(extensionPath, script);
           let source = fs.readFileSync(scriptPath, 'utf8');
-          const prefix = "\\nglobalThis.__BLB_SCRIPT_EVAL_START__ = performance.now();\\n";
-          const suffix = "\\n;(() => {\\n" +
-            "  const startedAt = globalThis.__BLB_SCRIPT_EVAL_START__;\\n" +
-            "  const rows = globalThis.__BLB_SCRIPT_EVAL_TIMINGS__ || (globalThis.__BLB_SCRIPT_EVAL_TIMINGS__ = []);\\n" +
-            "  rows.push({ file: " + JSON.stringify(script) + ", durationMs: performance.now() - startedAt });\\n" +
-            "  delete globalThis.__BLB_SCRIPT_EVAL_START__;\\n" +
-            "})();\\n";
+          const prefix = "\nglobalThis.__BLB_SCRIPT_EVAL_START__ = performance.now();\n";
+          const suffix = "\n;(() => {\n" +
+            "  const startedAt = globalThis.__BLB_SCRIPT_EVAL_START__;\n" +
+            "  const rows = globalThis.__BLB_SCRIPT_EVAL_TIMINGS__ || (globalThis.__BLB_SCRIPT_EVAL_TIMINGS__ = []);\n" +
+            "  rows.push({ file: " + JSON.stringify(script) + ", durationMs: performance.now() - startedAt });\n" +
+            "  delete globalThis.__BLB_SCRIPT_EVAL_START__;\n" +
+            "})();\n";
           source = prefix + source + suffix;
           fs.writeFileSync(scriptPath, source);
         }
