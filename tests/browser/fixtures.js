@@ -109,6 +109,65 @@ const test = base.extend({
           fs.writeFileSync(scriptPath, source);
         }
       }
+      if (process.env.BLB_PROFILE_CONTENT_MODULE_INITIALIZERS === '1') {
+        const contentPath = path.join(extensionPath, 'content.js');
+        let source = fs.readFileSync(contentPath, 'utf8');
+        const marker = "try { window.__blbSuiteContentScriptFileExecutedV3 = true; } catch (_) {}";
+        if (!source.includes(marker)) {
+          throw new Error('Unable to locate the content-script bootstrap marker for module profiling');
+        }
+        const instrumentation = `globalThis.__BLB_MODULE_INIT_TIMINGS__ = [];
+globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
+  if (typeof initializer !== 'function') return undefined;
+  const startedAt = performance.now();
+  try { return initializer(config); }
+  finally {
+    globalThis.__BLB_MODULE_INIT_TIMINGS__.push({
+      module: name,
+      durationMs: performance.now() - startedAt
+    });
+  }
+};
+`;
+        source = source.replace(marker, instrumentation + marker);
+        const callSites = [
+          ['const redirectBibleSite = globalThis.BLBSourceBibleRedirectModule.initialize({',
+            "const redirectBibleSite = globalThis.__BLB_PROFILE_MODULE_INIT__('source-bible-redirect', globalThis.BLBSourceBibleRedirectModule.initialize.bind(globalThis.BLBSourceBibleRedirectModule), {"],
+          ['globalThis.BLBMultiVerseCopyModule?.initialize({',
+            "globalThis.__BLB_PROFILE_MODULE_INIT__('multiverse-copy', globalThis.BLBMultiVerseCopyModule?.initialize.bind(globalThis.BLBMultiVerseCopyModule), {"],
+          ['globalThis.BLBAutoHyperlinkerModule?.initialize({',
+            "globalThis.__BLB_PROFILE_MODULE_INIT__('auto-hyperlinker', globalThis.BLBAutoHyperlinkerModule?.initialize.bind(globalThis.BLBAutoHyperlinkerModule), {"],
+          ['blbParsePopupNavigation = globalThis.BLBParsePopupModule?.initialize({',
+            "blbParsePopupNavigation = globalThis.__BLB_PROFILE_MODULE_INIT__('parse-popup', globalThis.BLBParsePopupModule?.initialize.bind(globalThis.BLBParsePopupModule), {"],
+          ['const blbVerseLinkNavigation = globalThis.BLBVerseLinkNavigationModule?.initialize({',
+            "const blbVerseLinkNavigation = globalThis.__BLB_PROFILE_MODULE_INIT__('verse-link-navigation', globalThis.BLBVerseLinkNavigationModule?.initialize.bind(globalThis.BLBVerseLinkNavigationModule), {"],
+          ['globalThis.BLBMultiVerseToolViewModule?.initialize({',
+            "globalThis.__BLB_PROFILE_MODULE_INIT__('multiverse-tool-view', globalThis.BLBMultiVerseToolViewModule?.initialize.bind(globalThis.BLBMultiVerseToolViewModule), {"],
+          ['globalThis.BLBCriteriaSearchNavigationModule?.initialize({',
+            "globalThis.__BLB_PROFILE_MODULE_INIT__('criteria-search-navigation', globalThis.BLBCriteriaSearchNavigationModule?.initialize.bind(globalThis.BLBCriteriaSearchNavigationModule), {"],
+          ['const blbPassiveNewTabTargets = globalThis.BLBPassiveNewTabTargetsModule?.initialize({',
+            "const blbPassiveNewTabTargets = globalThis.__BLB_PROFILE_MODULE_INIT__('passive-new-tab-targets', globalThis.BLBPassiveNewTabTargetsModule?.initialize.bind(globalThis.BLBPassiveNewTabTargetsModule), {"],
+          ['globalThis.BLBKingsBibleCollector.initialize({',
+            "globalThis.__BLB_PROFILE_MODULE_INIT__('kings-bible-collector', globalThis.BLBKingsBibleCollector.initialize.bind(globalThis.BLBKingsBibleCollector), {"],
+          ['globalThis.BLBWebsterCollectorModule?.initialize({',
+            "globalThis.__BLB_PROFILE_MODULE_INIT__('webster-collector', globalThis.BLBWebsterCollectorModule?.initialize.bind(globalThis.BLBWebsterCollectorModule), {"],
+          ['globalThis.BLBSourcePageCollectorModule?.initialize({',
+            "globalThis.__BLB_PROFILE_MODULE_INIT__('source-page-collector', globalThis.BLBSourcePageCollectorModule?.initialize.bind(globalThis.BLBSourcePageCollectorModule), {"],
+          ['const blbMultiVerseHandoff = globalThis.BLBMultiVerseHandoffModule?.initialize({',
+            "const blbMultiVerseHandoff = globalThis.__BLB_PROFILE_MODULE_INIT__('multiverse-handoff', globalThis.BLBMultiVerseHandoffModule?.initialize.bind(globalThis.BLBMultiVerseHandoffModule), {"],
+          ['const blbStudyReferenceCapture = globalThis.BLBStudyReferenceCaptureModule?.initialize({',
+            "const blbStudyReferenceCapture = globalThis.__BLB_PROFILE_MODULE_INIT__('study-reference-capture', globalThis.BLBStudyReferenceCaptureModule?.initialize.bind(globalThis.BLBStudyReferenceCaptureModule), {"],
+          ['const blbPageSelectionButton = globalThis.BLBPageSelectionButtonModule.initialize({',
+            "const blbPageSelectionButton = globalThis.__BLB_PROFILE_MODULE_INIT__('page-selection-button', globalThis.BLBPageSelectionButtonModule.initialize.bind(globalThis.BLBPageSelectionButtonModule), {"]
+        ];
+        for (const [before, after] of callSites) {
+          if (source.split(before).length !== 2) {
+            throw new Error('Expected exactly one content module initializer: ' + before);
+          }
+          source = source.replace(before, after);
+        }
+        fs.writeFileSync(contentPath, source);
+      }
       // Generate the compressed search sidecars from the authoritative source
       // datasets before launching the unpacked test extension.
       execFileSync(process.execPath, [
