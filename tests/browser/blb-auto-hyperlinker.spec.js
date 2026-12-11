@@ -224,3 +224,99 @@ test('BLB clipboard hyperlinker cancels delayed registration and restores its wr
     restoredAfterSecondCleanup: true
   });
 });
+
+test('ordinary pages skip inactive BLB clipboard setup', async ({ page, extensionStorage, extensionWorker }) => {
+  await extensionStorage.set({ masterEnabled: true, pageSelectionButtonSites: { 'example.com': true } });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><html><head><title>Ordinary page</title></head><body><main>Ordinary page</main></body></html>'
+  }));
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/' });
+    if (!Number.isInteger(tab?.id)) return false;
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => window.__blbSuiteContentScriptLoadedV2 === true
+    });
+    return injected?.result === true;
+  }), { timeout: 15000 }).toBe(true);
+
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({ url: 'https://example.com/' }))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const result = await extensionWorker.evaluate(async id => {
+    await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: () => {
+        const originalAbortControllerDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'AbortController');
+        const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+        const OriginalAbortController = globalThis.AbortController;
+        let abortControllerCreations = 0;
+        let clipboardReads = 0;
+        Object.defineProperty(globalThis, 'AbortController', {
+          configurable: true,
+          writable: true,
+          value: class extends OriginalAbortController {
+            constructor(...args) {
+              super(...args);
+              abortControllerCreations++;
+            }
+          }
+        });
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          get() {
+            clipboardReads++;
+            return undefined;
+          }
+        });
+        try {
+          const instance = globalThis.BLBAutoHyperlinkerModule.initialize({
+            BLBShared: {
+              hostnames: { blb: 'blueletterbible.org' },
+              urls: { blbHome: 'https://www.blueletterbible.org/' }
+            },
+            isSuiteEnabledNow: () => true,
+            isSuiteEnabled: async () => true,
+            suiteSettingsReadyPromise: Promise.resolve(true)
+          });
+          globalThis.__blbInactiveHyperlinkerAudit = {
+            abortControllerCreations,
+            clipboardReads,
+            registeredCleanup: typeof globalThis.__blbAutoHyperlinkerCleanup === 'function',
+            cleanupAvailable: typeof instance?.cleanup === 'function'
+          };
+          instance?.cleanup?.();
+        } finally {
+          if (originalAbortControllerDescriptor) Object.defineProperty(globalThis, 'AbortController', originalAbortControllerDescriptor);
+          else delete globalThis.AbortController;
+          if (originalClipboardDescriptor) Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
+          else delete navigator.clipboard;
+        }
+      }
+    });
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: () => {
+        const result = globalThis.__blbInactiveHyperlinkerAudit;
+        delete globalThis.__blbInactiveHyperlinkerAudit;
+        return result;
+      }
+    });
+    return injected?.result;
+  }, tabId);
+
+  expect(result).toEqual({
+    abortControllerCreations: 0,
+    clipboardReads: 0,
+    registeredCleanup: false,
+    cleanupAvailable: true
+  });
+});
