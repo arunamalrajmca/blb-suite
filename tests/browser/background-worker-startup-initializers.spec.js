@@ -37,7 +37,7 @@ test('profile background startup listener registrations and synchronous initiali
     const importMatch = source.match(importLoop);
     if (!importMatch) throw new Error('Unable to locate background startup import loop');
 
-    source = "self.addEventListener('error', event => { globalThis.__BLB_STARTUP_SCRIPT_ERROR__ = {message:String(event.message || ''), filename:String(event.filename || ''), line:event.lineno || 0}; });\\n" + 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\\n' + source;
+    source = "self.addEventListener('error', event => { globalThis.__BLB_STARTUP_SCRIPT_ERROR__ = {message:String(event.message || ''), filename:String(event.filename || ''), line:event.lineno || 0}; });\n" + 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\n' + source;
     const helpers = [
       'const __BLB_STARTUP_INITIALIZER_TIMINGS = [];',
       'const __BLB_STARTUP_LISTENER_TIMINGS = [];',
