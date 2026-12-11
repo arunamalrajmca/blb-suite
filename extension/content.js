@@ -112,18 +112,23 @@ let doubleClickBlbEnabled = false;
 let siteHostAccessRevoked = false;
 let suiteSettingsReady = false;
 let suiteSettingsGeneration = 0;
+let redirectSettingsGeneration = 0;
+let initialRedirectEnabledSnapshot = false;
+let initialRedirectEnabledLoaded = false;
+let initialRedirectEnabledInvalidated = false;
 
 // Cache the master setting in each content-script instance. This avoids a
 // storage read on every copy/click/selection event while still reacting
 // immediately to later setting changes through chrome.storage.onChanged.
 const initialSuiteSettingsGeneration = suiteSettingsGeneration;
+const initialRedirectSettingsGeneration = redirectSettingsGeneration;
 let initialDoubleClickSitesSnapshot;
 let initialDoubleClickSitesInvalidated = false;
 let initialPageSelectionButtonSitesSnapshot;
 let initialPageSelectionButtonSitesInvalidated = false;
 let initialSiteHostAccessRevokedSitesSnapshot;
 let initialSiteHostAccessRevokedSitesLoaded = false;
-const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, doubleClickBlbSites:{}, pageSelectionButtonSites:{}, siteHostAccessRevokedSites:{}}).then(data => {
+const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, doubleClickBlbSites:{}, pageSelectionButtonSites:{}, siteHostAccessRevokedSites:{}, redirectEnabled:false}).then(data => {
   if (!initialDoubleClickSitesInvalidated) {
     initialDoubleClickSitesSnapshot = data.doubleClickBlbSites && typeof data.doubleClickBlbSites === 'object'
       ? data.doubleClickBlbSites : {};
@@ -134,6 +139,11 @@ const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, 
   }
   initialSiteHostAccessRevokedSitesSnapshot = data.siteHostAccessRevokedSites;
   initialSiteHostAccessRevokedSitesLoaded = true;
+  initialRedirectEnabledSnapshot = data.redirectEnabled === true;
+  initialRedirectEnabledLoaded = true;
+  if (initialRedirectSettingsGeneration === redirectSettingsGeneration) {
+    theKingsBibleRedirectEnabled = initialRedirectEnabledSnapshot;
+  }
   if (initialSuiteSettingsGeneration === suiteSettingsGeneration) {
     suiteEnabled = data.masterEnabled !== false;
   }
@@ -427,15 +437,16 @@ const redirectBibleSite = globalThis.BLBSourceBibleRedirectModule.initialize({
 
 // On The King's Bible Dictionary/Concordance pages, keep the source page open.
 // Only clicked Bible-passage and Strong's links are sent to BLB in a new tab.
-let redirectSettingsGeneration = 0;
 let theKingsBibleRedirectEnabled = false;
-if (typeof chrome !== "undefined" && chrome.storage?.local) {
-  const initialRedirectSettingsGeneration = redirectSettingsGeneration;
-  chrome.storage.local.get({redirectEnabled:false}).then(data => {
+void suiteSettingsReadyPromise.then(async () => {
+  if (initialRedirectSettingsGeneration !== redirectSettingsGeneration ||
+      initialRedirectEnabledLoaded || initialRedirectEnabledInvalidated) return;
+  try {
+    const data = await chrome.storage.local.get({redirectEnabled:false});
     if (initialRedirectSettingsGeneration !== redirectSettingsGeneration) return;
     theKingsBibleRedirectEnabled = data.redirectEnabled === true;
-  }).catch(() => {});
-}
+  } catch (_) {}
+});
 
 function theKingsBibleLinkTarget(href) {
   let url;
@@ -621,12 +632,15 @@ async function refreshSourceBibleRedirect() {
   const generation = ++sourceBibleRedirectRefreshGeneration;
   document.documentElement?.removeAttribute('data-blb-source-redirect-settings-ready');
   try {
-    const [enabled, settings] = await Promise.all([
-      isSuiteEnabled(),
-      chrome.storage.local.get({redirectEnabled:false})
-    ]);
+    const enabled = await isSuiteEnabled();
     if (generation !== sourceBibleRedirectRefreshGeneration || !enabled) return;
-    sourceBibleRedirectEnabled = settings.redirectEnabled === true;
+    if (!initialRedirectEnabledLoaded && !initialRedirectEnabledInvalidated) {
+      const settings = await chrome.storage.local.get({redirectEnabled:false});
+      if (generation !== sourceBibleRedirectRefreshGeneration || !enabled) return;
+      sourceBibleRedirectEnabled = settings.redirectEnabled === true;
+    } else if (!initialRedirectEnabledInvalidated) {
+      sourceBibleRedirectEnabled = initialRedirectEnabledSnapshot;
+    }
     document.documentElement?.setAttribute('data-blb-source-redirect-settings-ready', 'true');
     if (!sourceBibleRedirectEnabled || sourceBibleRedirectAttempted) return;
     const redirected = redirectBlbNet() || redirectBibleSite();
@@ -4238,6 +4252,7 @@ function handleContentSettingsChanged(changes, area) {
 
   if (changes.redirectEnabled) {
     redirectSettingsGeneration += 1;
+    initialRedirectEnabledInvalidated = true;
     sourceBibleRedirectEnabled = changes.redirectEnabled.newValue === true;
     theKingsBibleRedirectEnabled = changes.redirectEnabled.newValue === true;
     sourceBibleRedirectRefreshGeneration += 1;
