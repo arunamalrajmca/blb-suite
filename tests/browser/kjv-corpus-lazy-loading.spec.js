@@ -258,8 +258,35 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+  test('background defers KJV vocabulary module until first vocabulary classification', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const loadedAtStartup = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
+      const reference = await classifySelectionForBlb('John 3:16');
+      const loadedAfterReference = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
+      const word = await classifySelectionForBlb('grace');
+      return {
+        loadedAtStartup,
+        loadedAfterReference,
+        loadedAfterWord: typeof KJV_CORPUS_WORD_INDEX !== 'undefined',
+        referenceType: reference.type,
+        wordType: word.type,
+        hasGrace: KJV_CORPUS_WORD_INDEX.has('grace')
+      };
+    });
+
+    expect(result).toEqual({
+      loadedAtStartup:false,
+      loadedAfterReference:false,
+      loadedAfterWord:true,
+      referenceType:'REFERENCE',
+      wordType:'KJV_WORD',
+      hasGrace:true
+    });
+  });
+
   test('KJV word membership index defers Set allocation until its first lookup', async ({ extensionWorker }) => {
-    const result = await extensionWorker.evaluate(() => {
+    const result = await extensionWorker.evaluate(async () => {
+      await ensureKjvCorpusWordIndexLoaded();
       const isSet = KJV_CORPUS_WORD_INDEX instanceof Set;
       const before = KJV_CORPUS_WORD_INDEX.initialized;
       const knownWord = KJV_CORPUS_WORD_INDEX.has('grace');
@@ -932,14 +959,17 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
         const importScriptsMs = importPhases.reduce((sum, phase) => sum + phase.durationMs, 0);
         const corpusLoadedAtStartup = typeof KJV_CORPUS_VERSES !== 'undefined'
           && typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined';
+        const wordVocabularyLoadedAtStartup = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
 
         const referenceStartedAt = performance.now();
         const reference = await classifySelectionForBlb('John 3:16');
         const referenceOnlyMs = performance.now() - referenceStartedAt;
+        const wordVocabularyLoadedAfterReference = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
 
         const wordStartedAt = performance.now();
         const word = await classifySelectionForBlb('grace');
         const singleWordMs = performance.now() - wordStartedAt;
+        const wordVocabularyLoadedAfterSingleWord = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
         const corpusStillLoadedAfterFastPaths = typeof KJV_CORPUS_VERSES !== 'undefined'
           && typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined';
 
@@ -983,6 +1013,9 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
             durationMs: phase.durationMs
           })),
           corpusLoadedAtStartup,
+          wordVocabularyLoadedAtStartup,
+          wordVocabularyLoadedAfterReference,
+          wordVocabularyLoadedAfterSingleWord,
           corpusStillLoadedAfterFastPaths,
           afterFirstPhrase,
           afterDeferredUse,
@@ -1062,6 +1095,8 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
       importScriptsMs: median(rows.map(row => row.importScriptsMs)),
       referenceOnlyMs: median(rows.map(row => row.referenceOnlyMs)),
       singleWordMs: median(rows.map(row => row.singleWordMs)),
+      startupPlusReferenceMs: median(rows.map(row => row.startupToFirstEvaluationMs + row.referenceOnlyMs)),
+      startupPlusSingleWordMs: median(rows.map(row => row.startupToFirstEvaluationMs + row.singleWordMs)),
       firstCorpusUseMs: median(rows.map(row => row.firstCorpusUseMs)),
       firstPhraseUseMs: median(rows.map(row => row.firstPhraseUseMs)),
       deferredWordIndexUseMs: median(rows.map(row => row.deferredWordIndexUseMs)),
@@ -1072,6 +1107,8 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     };
   };
   const metricValue = (sample, key) => {
+    if (key === 'startupPlusReferenceMs') return sample.startupToFirstEvaluationMs + sample.referenceOnlyMs;
+    if (key === 'startupPlusSingleWordMs') return sample.startupToFirstEvaluationMs + sample.singleWordMs;
     if (key === 'startupPlusFirstPhraseMs') return sample.startupToFirstEvaluationMs + sample.firstPhraseUseMs;
     if (key === 'firstPhrasePlusDeferredMs') return sample.firstPhraseUseMs + sample.deferredWordIndexUseMs;
     if (key === 'startupPlusFirstPhrasePlusDeferredMs') return sample.startupToFirstEvaluationMs + sample.firstPhraseUseMs + sample.deferredWordIndexUseMs;
@@ -1085,6 +1122,8 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     'warmCorpusUseMs',
     'referenceOnlyMs',
     'singleWordMs',
+    'startupPlusReferenceMs',
+    'startupPlusSingleWordMs',
     'startupPlusFirstPhraseMs',
     'firstPhrasePlusDeferredMs',
     'startupPlusFirstPhrasePlusDeferredMs'
@@ -1141,6 +1180,9 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     // The later indexed passage request still loads both datasets.
     expect(sample.corpusLoadedAtStartup).toBe(false);
     expect(sample.corpusStillLoadedAfterFastPaths).toBe(false);
+    expect(sample.wordVocabularyLoadedAtStartup).toBe(sample.variant === 'baseline');
+    expect(sample.wordVocabularyLoadedAfterReference).toBe(sample.variant === 'baseline');
+    expect(sample.wordVocabularyLoadedAfterSingleWord).toBe(true);
     expect(sample.afterFirstPhrase.versesLoaded).toBe(false);
     expect(sample.afterDeferredUse.versesLoaded).toBe(true);
     expect(sample.afterDeferredUse.wordIndexLoaded).toBe(true);
