@@ -738,6 +738,12 @@ globalThis.BLBWebsterCollectorModule?.initialize({
   blbUrl,
   isSuiteEnabled,
   isSuiteEnabledNow: () => suiteEnabled,
+  suiteSettingsReadyPromise,
+  getInitialRedirectEnabledSnapshot: () => (
+    initialRedirectEnabledLoaded && !initialRedirectEnabledInvalidated
+      ? initialRedirectEnabledSnapshot
+      : undefined
+  ),
   isModifiedLinkActivation,
   makeBlbMultiVerseButtonDraggable
 });

@@ -76,6 +76,16 @@ function makeCapture({ hostname = 'webstersdictionary1828.com', pathname = '/dic
 }
 
 test.describe('Webster collector behavior', () => {
+  test('Webster redirect startup reuses the shared settings snapshot and preserves fallback', () => {
+    const content = fs.readFileSync(path.join(root, 'extension/content.js'), 'utf8');
+    expect(content).toContain('suiteSettingsReadyPromise,');
+    expect(content).toContain('getInitialRedirectEnabledSnapshot: () => (');
+    expect(source).toContain('suiteSettingsReadyPromise.then(async () => {');
+    expect(source).toContain('const snapshot = getInitialRedirectEnabledSnapshot();');
+    expect(source).toContain("if (typeof snapshot === 'boolean')");
+    expect(source).toContain("chrome.storage.local.get({redirectEnabled:false})");
+    expect(source).toContain('if (initialRedirectSettingsGeneration !== redirectSettingsGeneration) return;');
+  });
   test('extracts valid Bible links and deduplicates equivalent BLB destinations', () => {
     const collect = makeCollector([
       anchor('John 3:16'),

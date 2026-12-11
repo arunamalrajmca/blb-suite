@@ -3,7 +3,7 @@
  * Shared content-script helpers are injected explicitly by content.js.
  */
 globalThis.BLBWebsterCollectorModule = Object.freeze({
-  initialize({ normalizeSelectionText, parseRef, blbUrl, isSuiteEnabled, isSuiteEnabledNow, isModifiedLinkActivation, makeBlbMultiVerseButtonDraggable }) {
+  initialize({ normalizeSelectionText, parseRef, blbUrl, isSuiteEnabled, isSuiteEnabledNow, suiteSettingsReadyPromise, getInitialRedirectEnabledSnapshot, isModifiedLinkActivation, makeBlbMultiVerseButtonDraggable }) {
     globalThis.__blbWebsterCollectorCleanup?.();
     const cleanupCallbacks = [];
     let collectorActive = true;
@@ -154,14 +154,25 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
         });
       }
     
-      // Global external redirects default OFF. Keep this handler fail-closed when storage is empty or unavailable.
+      // Global external redirects default OFF. Reuse the content script's
+      // combined startup settings read instead of issuing another storage read.
+      // If that read failed, retain the independent fail-closed fallback.
       let websterRedirectEnabled = false;
       let redirectSettingsGeneration = 0;
       const initialRedirectSettingsGeneration = redirectSettingsGeneration;
-      chrome.storage.local.get({redirectEnabled:false}).then(data=>{
+      void suiteSettingsReadyPromise.then(async () => {
         if (initialRedirectSettingsGeneration !== redirectSettingsGeneration) return;
-        websterRedirectEnabled = data.redirectEnabled === true;
-      }).catch(()=>{});
+        const snapshot = getInitialRedirectEnabledSnapshot();
+        if (typeof snapshot === 'boolean') {
+          websterRedirectEnabled = snapshot;
+          return;
+        }
+        try {
+          const data = await chrome.storage.local.get({redirectEnabled:false});
+          if (initialRedirectSettingsGeneration !== redirectSettingsGeneration) return;
+          websterRedirectEnabled = data.redirectEnabled === true;
+        } catch (_) {}
+      });
 
       const websterStorageChangeListener = (changes, area) => {
         if (area === "local" && changes.redirectEnabled) {
