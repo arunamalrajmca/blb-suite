@@ -350,7 +350,7 @@ jobs:
           BLB_CONTENT_SCRIPT_EVALUATION_SAMPLES: 31
           BLB_CONTENT_SCRIPT_EVALUATION_OUTPUT: ${{ runner.temp }}/content-script-evaluation-profile.jsonl
         run: |
-          npx playwright test tests/browser/content-script-evaluation-profile.spec.js --workers=1
+          npx playwright test tests/browser/content-script-startup-profile.spec.js --grep "profile per-file synchronous content-script evaluation" --workers=1
           test -s "$BLB_CONTENT_SCRIPT_EVALUATION_OUTPUT"
       - name: Upload matched baseline and candidate CPU profiles
         if: always()
