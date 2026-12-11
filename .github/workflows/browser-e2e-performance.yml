@@ -352,6 +352,15 @@ jobs:
         run: |
           npx playwright test tests/browser/content-script-startup-profile.spec.js --grep "profile per-file synchronous content-script evaluation" --workers=1
           test -s "$BLB_CONTENT_SCRIPT_EVALUATION_OUTPUT"
+      - name: Profile 31 content module initialization activations
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_PROFILE_CONTENT_MODULE_INITIALIZERS: 1
+          BLB_CONTENT_MODULE_INITIALIZER_SAMPLES: 31
+          BLB_CONTENT_MODULE_INITIALIZER_OUTPUT: ${{ runner.temp }}/content-module-initializer-profile.jsonl
+        run: |
+          npx playwright test tests/browser/content-script-startup-profile.spec.js --grep "profile synchronous content module initializers" --workers=1
+          test -s "$BLB_CONTENT_MODULE_INITIALIZER_OUTPUT"
       - name: Upload matched baseline and candidate CPU profiles
         if: always()
         uses: actions/upload-artifact@v6
@@ -363,6 +372,7 @@ jobs:
             ${{ runner.temp }}/content-script-startup-feature-profile.jsonl
             ${{ runner.temp }}/content-script-startup-doubleclick-profile.jsonl
             ${{ runner.temp }}/content-script-evaluation-profile.jsonl
+            ${{ runner.temp }}/content-module-initializer-profile.jsonl
           if-no-files-found: ignore
           retention-days: 30
 
