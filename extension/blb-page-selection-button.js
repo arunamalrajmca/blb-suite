@@ -678,7 +678,9 @@
 
     if (!isBlbPageButtonExcludedSite() && !isSensitiveSiteUrl(location.href)) {
       suiteSettingsReadyPromise.then(() => {
-        if (pageButtonModuleActive) {
+        // A settings event or another refresh may have superseded startup while
+        // the combined settings read was pending. Do not launch a second read.
+        if (pageButtonModuleActive && pageButtonSettingsRefreshGeneration === 0) {
           const initialSitesSnapshot = typeof getInitialPageSelectionButtonSitesSnapshot === 'function'
             ? getInitialPageSelectionButtonSitesSnapshot() : undefined;
           refreshBlbPageSelectionButton(initialSitesSnapshot).catch(()=>{});
