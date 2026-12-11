@@ -67,7 +67,7 @@ test('KJV phrase candidate index loads only when Criteria phrase matching needs 
   expect(mixedSelection.valid).toBe(true);
   expect(mixedSelection.type).toBe('REFERENCE_AND_KJV_PASSAGE');
   expect(mixedSelection.refs).toHaveLength(1);
-  expect(mixedSelection.kjvPassageQuery).toContain('"grace and peace"');
+  expect(mixedSelection.kjvPassageQuery).toContain('"called to be saints"');
 
   // Mixed explicit-reference selections use the residual-prose corpus scanner
   // and deliberately do not load the generated phrase candidate index.
