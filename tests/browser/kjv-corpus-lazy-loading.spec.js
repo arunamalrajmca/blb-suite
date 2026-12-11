@@ -258,23 +258,52 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
-  test('KJV word membership index defers Set allocation until its first lookup', async ({ extensionWorker }) => {
-    const result = await extensionWorker.evaluate(() => {
-      const isSet = KJV_CORPUS_WORD_INDEX instanceof Set;
-      const before = KJV_CORPUS_WORD_INDEX.initialized;
+  test('background defers KJV vocabulary module until first vocabulary classification', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const loadedAtStartup = KJV_CORPUS_WORD_INDEX instanceof Set;
+      const reference = await classifySelectionForBlb('John 3:16');
+      const loadedAfterReference = KJV_CORPUS_WORD_INDEX instanceof Set;
+      const word = await classifySelectionForBlb('grace');
+      return {
+        loadedAtStartup,
+        loadedAfterReference,
+        loadedAfterWord: KJV_CORPUS_WORD_INDEX instanceof Set,
+        referenceType: reference.type,
+        wordType: word.type,
+        hasGrace: KJV_CORPUS_WORD_INDEX.has('grace')
+      };
+    });
+
+    expect(result).toEqual({
+      loadedAtStartup:false,
+      loadedAfterReference:false,
+      loadedAfterWord:true,
+      referenceType:'REFERENCE',
+      wordType:'KJV_WORD',
+      hasGrace:true
+    });
+  });
+
+  test('background KJV vocabulary data is loaded once and preserves exact word membership', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const before = KJV_CORPUS_WORD_INDEX instanceof Set;
+      await ensureKjvCorpusWordIndexLoaded();
+      const afterFirstLoad = KJV_CORPUS_WORD_INDEX instanceof Set;
+      const size = KJV_CORPUS_WORD_INDEX.size;
       const knownWord = KJV_CORPUS_WORD_INDEX.has('grace');
       const knownApostropheWord = KJV_CORPUS_WORD_INDEX.has("aaron's");
       const unknownWord = KJV_CORPUS_WORD_INDEX.has('notawordblbsuite');
-      const after = KJV_CORPUS_WORD_INDEX.initialized;
-      return { isSet, before, knownWord, knownApostropheWord, unknownWord, after };
+      await ensureKjvCorpusWordIndexLoaded();
+      return { before, afterFirstLoad, size, knownWord, knownApostropheWord, unknownWord, afterSecondLoad: KJV_CORPUS_WORD_INDEX instanceof Set };
     });
     expect(result).toEqual({
-      isSet: true,
       before: false,
+      afterFirstLoad: true,
+      size: 12780,
       knownWord: true,
       knownApostropheWord: true,
       unknownWord: false,
-      after: true
+      afterSecondLoad: true
     });
   });
 
@@ -806,32 +835,39 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
         + 'globalThis.__BLB_PROFILE_LOAD__ = { events: [] };');
     }
 
+    const assignmentStart = source.indexOf('async function fetchPackagedJsonAssignment(');
+    const assignmentEnd = source.indexOf('\nasync function fetchPackagedGzipJson(', assignmentStart);
+    if (assignmentStart < 0 || assignmentEnd <= assignmentStart) {
+      throw new Error('Unable to isolate packaged JSON fetch/read/parse helper');
+    }
+    let assignmentLoader = source.slice(assignmentStart, assignmentEnd);
     const fetchStart = "  const response = await fetch(chrome.runtime.getURL(filename));";
     const fetchEnd = "  const source = await response.text();";
     const extractStart = "  const start = source.indexOf(assignment);";
     const extractEnd = "  const json = source.slice(start + assignment.length, end);";
-    const parseLine = source.split('\n').find(line =>
+    const parseLine = assignmentLoader.split('\n').find(line =>
       line.trim().startsWith('return JSON.parse(allowTrailingObjectComma ? json.replace(')
     );
-    if (!source.includes(fetchStart) || !source.includes(fetchEnd) || !parseLine) {
+    if (!assignmentLoader.includes(fetchStart) || !assignmentLoader.includes(fetchEnd) || !parseLine) {
       throw new Error('Unable to instrument packaged JSON fetch/read/parse phases');
     }
-    source = source.replace(fetchStart,
+    assignmentLoader = assignmentLoader.replace(fetchStart,
       "  const __blbFetchStarted = performance.now();\n" + fetchStart);
-    source = source.replace("  if (!response.ok) {",
+    assignmentLoader = assignmentLoader.replace("  if (!response.ok) {",
       "  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-fetch', file: filename, durationMs: performance.now() - __blbFetchStarted });\n  if (!response.ok) {");
-    source = source.replace(fetchEnd,
+    assignmentLoader = assignmentLoader.replace(fetchEnd,
       "  const __blbReadStarted = performance.now();\n" + fetchEnd +
       "\n  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-read', file: filename, durationMs: performance.now() - __blbReadStarted });");
-    source = source.replace(extractStart,
+    assignmentLoader = assignmentLoader.replace(extractStart,
       "  const __blbExtractStarted = performance.now();\n" + extractStart);
-    source = source.replace(extractEnd,
+    assignmentLoader = assignmentLoader.replace(extractEnd,
       extractEnd + "\n  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-extract', file: filename, durationMs: performance.now() - __blbExtractStarted });");
-    source = source.replace(parseLine,
+    assignmentLoader = assignmentLoader.replace(parseLine,
       "  const __blbParseStarted = performance.now();\n" +
       "  const __blbParsed = JSON.parse(allowTrailingObjectComma ? json.replace(/,(\\s*})$/, '$1') : json);\n" +
       "  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-parse', file: filename, durationMs: performance.now() - __blbParseStarted });\n" +
       "  return __blbParsed;");
+    source = source.slice(0, assignmentStart) + assignmentLoader + source.slice(assignmentEnd);
     const gzipStart = source.indexOf('async function fetchPackagedGzipJson(filename) {');
     const gzipEnd = source.indexOf('\nasync function ensureKjvVerseCorpusLoaded()', gzipStart);
     if (gzipStart >= 0 && gzipEnd > gzipStart) {
@@ -932,14 +968,17 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
         const importScriptsMs = importPhases.reduce((sum, phase) => sum + phase.durationMs, 0);
         const corpusLoadedAtStartup = typeof KJV_CORPUS_VERSES !== 'undefined'
           && typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined';
+        const wordVocabularyLoadedAtStartup = KJV_CORPUS_WORD_INDEX instanceof Set;
 
         const referenceStartedAt = performance.now();
         const reference = await classifySelectionForBlb('John 3:16');
         const referenceOnlyMs = performance.now() - referenceStartedAt;
+        const wordVocabularyLoadedAfterReference = KJV_CORPUS_WORD_INDEX instanceof Set;
 
         const wordStartedAt = performance.now();
         const word = await classifySelectionForBlb('grace');
         const singleWordMs = performance.now() - wordStartedAt;
+        const wordVocabularyLoadedAfterSingleWord = KJV_CORPUS_WORD_INDEX instanceof Set;
         const corpusStillLoadedAfterFastPaths = typeof KJV_CORPUS_VERSES !== 'undefined'
           && typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined';
 
@@ -983,6 +1022,9 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
             durationMs: phase.durationMs
           })),
           corpusLoadedAtStartup,
+          wordVocabularyLoadedAtStartup,
+          wordVocabularyLoadedAfterReference,
+          wordVocabularyLoadedAfterSingleWord,
           corpusStillLoadedAfterFastPaths,
           afterFirstPhrase,
           afterDeferredUse,
@@ -1062,6 +1104,8 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
       importScriptsMs: median(rows.map(row => row.importScriptsMs)),
       referenceOnlyMs: median(rows.map(row => row.referenceOnlyMs)),
       singleWordMs: median(rows.map(row => row.singleWordMs)),
+      startupPlusReferenceMs: median(rows.map(row => row.startupToFirstEvaluationMs + row.referenceOnlyMs)),
+      startupPlusSingleWordMs: median(rows.map(row => row.startupToFirstEvaluationMs + row.singleWordMs)),
       firstCorpusUseMs: median(rows.map(row => row.firstCorpusUseMs)),
       firstPhraseUseMs: median(rows.map(row => row.firstPhraseUseMs)),
       deferredWordIndexUseMs: median(rows.map(row => row.deferredWordIndexUseMs)),
@@ -1072,6 +1116,8 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     };
   };
   const metricValue = (sample, key) => {
+    if (key === 'startupPlusReferenceMs') return sample.startupToFirstEvaluationMs + sample.referenceOnlyMs;
+    if (key === 'startupPlusSingleWordMs') return sample.startupToFirstEvaluationMs + sample.singleWordMs;
     if (key === 'startupPlusFirstPhraseMs') return sample.startupToFirstEvaluationMs + sample.firstPhraseUseMs;
     if (key === 'firstPhrasePlusDeferredMs') return sample.firstPhraseUseMs + sample.deferredWordIndexUseMs;
     if (key === 'startupPlusFirstPhrasePlusDeferredMs') return sample.startupToFirstEvaluationMs + sample.firstPhraseUseMs + sample.deferredWordIndexUseMs;
@@ -1085,6 +1131,8 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     'warmCorpusUseMs',
     'referenceOnlyMs',
     'singleWordMs',
+    'startupPlusReferenceMs',
+    'startupPlusSingleWordMs',
     'startupPlusFirstPhraseMs',
     'firstPhrasePlusDeferredMs',
     'startupPlusFirstPhrasePlusDeferredMs'
@@ -1141,6 +1189,9 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     // The later indexed passage request still loads both datasets.
     expect(sample.corpusLoadedAtStartup).toBe(false);
     expect(sample.corpusStillLoadedAfterFastPaths).toBe(false);
+    expect(sample.wordVocabularyLoadedAtStartup).toBe(sample.variant === 'baseline');
+    expect(sample.wordVocabularyLoadedAfterReference).toBe(sample.variant === 'baseline');
+    expect(sample.wordVocabularyLoadedAfterSingleWord).toBe(true);
     expect(sample.afterFirstPhrase.versesLoaded).toBe(false);
     expect(sample.afterDeferredUse.versesLoaded).toBe(true);
     expect(sample.afterDeferredUse.wordIndexLoaded).toBe(true);
