@@ -240,20 +240,25 @@ test('ordinary pages skip inactive BLB clipboard setup', async ({ page, extensio
   expect(Number.isInteger(tabId)).toBe(true);
 
   const result = await extensionWorker.evaluate(async id => {
-    const [injected] = await chrome.scripting.executeScript({
+    await chrome.scripting.executeScript({
       target: { tabId: id },
       world: 'ISOLATED',
       func: () => {
-        const originalAbortController = globalThis.AbortController;
+        const originalAbortControllerDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'AbortController');
         const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+        const OriginalAbortController = globalThis.AbortController;
         let abortControllerCreations = 0;
         let clipboardReads = 0;
-        globalThis.AbortController = class extends originalAbortController {
-          constructor(...args) {
-            super(...args);
-            abortControllerCreations++;
+        Object.defineProperty(globalThis, 'AbortController', {
+          configurable: true,
+          writable: true,
+          value: class extends OriginalAbortController {
+            constructor(...args) {
+              super(...args);
+              abortControllerCreations++;
+            }
           }
-        };
+        });
         Object.defineProperty(navigator, 'clipboard', {
           configurable: true,
           get() {
@@ -271,19 +276,28 @@ test('ordinary pages skip inactive BLB clipboard setup', async ({ page, extensio
             isSuiteEnabled: async () => true,
             suiteSettingsReadyPromise: Promise.resolve(true)
           });
-          const result = {
+          globalThis.__blbInactiveHyperlinkerAudit = {
             abortControllerCreations,
             clipboardReads,
             registeredCleanup: typeof globalThis.__blbAutoHyperlinkerCleanup === 'function',
             cleanupAvailable: typeof instance?.cleanup === 'function'
           };
           instance?.cleanup?.();
-          return result;
         } finally {
-          globalThis.AbortController = originalAbortController;
+          if (originalAbortControllerDescriptor) Object.defineProperty(globalThis, 'AbortController', originalAbortControllerDescriptor);
+          else delete globalThis.AbortController;
           if (originalClipboardDescriptor) Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
           else delete navigator.clipboard;
         }
+      }
+    });
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: () => {
+        const result = globalThis.__blbInactiveHyperlinkerAudit;
+        delete globalThis.__blbInactiveHyperlinkerAudit;
+        return result;
       }
     });
     return injected?.result;
