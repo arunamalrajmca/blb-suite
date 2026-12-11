@@ -189,6 +189,8 @@ test('profile ordinary-site content-script startup CPU after lazy KJV word-index
 test('profile per-file synchronous content-script evaluation on an ordinary site', async ({
   context, extensionStorage, extensionWorker
 }) => {
+  test.skip(process.env.BLB_PROFILE_CONTENT_SCRIPT_EVALUATION !== '1',
+    'per-file evaluation instrumentation is enabled only in its dedicated profiling step');
   const fs = require('node:fs');
   const path = require('node:path');
   const sampleCount = Number(process.env.BLB_CONTENT_SCRIPT_EVALUATION_SAMPLES || 31);
