@@ -62,12 +62,29 @@ test('KJV phrase candidate index loads only when Criteria phrase matching needs 
   // Criteria phrase-index path without being consumed by contiguous-range
   // classification or the short-phrase whitelist.
   const mixedSelection = await extensionWorker.evaluate(async () =>
-    classifySelectionForBlb('John 3:16 — In the beginning was the Word')
+    classifySelectionForBlb('John 3:16 — called to be saints')
   );
   expect(mixedSelection.valid).toBe(true);
   expect(mixedSelection.type).toBe('REFERENCE_AND_KJV_PASSAGE');
   expect(mixedSelection.refs).toHaveLength(1);
-  expect(mixedSelection.kjvPassageQuery).toContain('"in the beginning was the word"');
+  expect(mixedSelection.kjvPassageQuery).toContain('"called to be saints"');
+
+  // Mixed explicit-reference selections use the residual-prose corpus scanner
+  // and deliberately do not load the generated phrase candidate index.
+  const afterMixedSelection = await extensionWorker.evaluate(() => ({
+    loaded: KJV_CORPUS_PHRASE_INDEX !== null,
+    keys: Object.keys(KJV_CORPUS_PHRASE_INDEX || {}).length
+  }));
+  expect(afterMixedSelection).toEqual({ loaded: false, keys: 0 });
+
+  // An ordinary short KJV phrase outside the whitelist needs the generated
+  // candidate index, so verify that the deferred asset loads on this path.
+  const ordinaryPhrase = await extensionWorker.evaluate(async () =>
+    classifySelectionForBlb('grace and peace')
+  );
+  expect(ordinaryPhrase.valid).toBe(true);
+  expect(ordinaryPhrase.type).toBe('KJV_PASSAGE');
+  expect(ordinaryPhrase.kjvPassageQuery).toContain('"grace and peace"');
 
   const loaded = await extensionWorker.evaluate(() => ({
     loaded: KJV_CORPUS_PHRASE_INDEX !== null,
@@ -2130,7 +2147,7 @@ test('a delayed host-permission snapshot from a retired bundle cannot disable th
         globalThis.__blbPermissionReadFinished = new Promise(resolve => { signalFinished = resolve; });
         globalThis.__blbReleasePermissionRead = () => releaseRead?.();
         chrome.storage.local.get = function(keys, callback) {
-          if (!delayed && keys && Object.keys(keys).length === 1 &&
+          if (!delayed && keys &&
               Object.prototype.hasOwnProperty.call(keys, 'siteHostAccessRevokedSites')) {
             delayed = true;
             const snapshot = originalGet(keys);
