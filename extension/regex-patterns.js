@@ -48,6 +48,12 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
 // than scanning every curated domain for every ordinary page activation.
 const BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES);
 
+// A one-entry cache avoids repeating URL parsing for the same document URL
+// across independent startup feature gates. Exact-key comparison means a URL
+// change is always reclassified; memory use remains constant.
+let lastSensitiveSiteUrlInput = null;
+let lastSensitiveSiteUrlResult = false;
+
 globalThis.BLBShared = Object.freeze({
   hostnames: Object.freeze({
     blb: 'blueletterbible.org',
@@ -90,23 +96,32 @@ globalThis.BLBShared = Object.freeze({
   },
   isSensitiveSiteUrl(value) {
     const raw = String(value || '').trim();
-    // Browser-internal pages are always restricted; they are not ordinary web hosts.
-    if (/^(?:chrome|brave):\/\//i.test(raw)) return true;
-    try {
-      const url = new URL(raw);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') return this.isSensitiveSiteHostname(raw);
-      // Classify only the host, path, and decoded query parameters. URL fragments
-      // are client-side state and often contain opaque/base64 application payloads;
-      // scanning them creates false positives on ordinary Google Search pages.
-      const searchableParts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
-      const containsSensitiveKeyword = searchableParts.some(part => {
-        const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
-        return this.sensitiveSiteUrlKeywordPattern.test(normalized);
-      });
-      return containsSensitiveKeyword || this.isSensitiveSiteHostname(url.hostname);
-    } catch (_) {
-      return this.isSensitiveSiteHostname(raw);
-    }
+    // Most startup callers classify the same document URL independently. Keep
+    // only the last exact input/result so repeated checks avoid reparsing while
+    // navigations and SPA URL changes are always reclassified.
+    if (raw === lastSensitiveSiteUrlInput) return lastSensitiveSiteUrlResult;
+    const result = (() => {
+      // Browser-internal pages are always restricted; they are not ordinary web hosts.
+      if (/^(?:chrome|brave):\/\//i.test(raw)) return true;
+      try {
+        const url = new URL(raw);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return this.isSensitiveSiteHostname(raw);
+        // Classify only the host, path, and decoded query parameters. URL fragments
+        // are client-side state and often contain opaque/base64 application payloads;
+        // scanning them creates false positives on ordinary Google Search pages.
+        const searchableParts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
+        const containsSensitiveKeyword = searchableParts.some(part => {
+          const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
+          return this.sensitiveSiteUrlKeywordPattern.test(normalized);
+        });
+        return containsSensitiveKeyword || this.isSensitiveSiteHostname(url.hostname);
+      } catch (_) {
+        return this.isSensitiveSiteHostname(raw);
+      }
+    })();
+    lastSensitiveSiteUrlInput = raw;
+    lastSensitiveSiteUrlResult = result;
+    return result;
   },
   regex: Object.freeze({
     // Shared text normalization and search syntax.
