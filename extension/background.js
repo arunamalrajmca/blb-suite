@@ -5,7 +5,6 @@ const BLB_BACKGROUND_STARTUP_IMPORTS = [
   "selection-text-helpers.js",
   "omnibox-search-helpers.js",
   "regex-patterns.js",
-  "kjv-corpus-word-index.js",
   "case-sensitive-search-core.js",
   "case-sensitive-routing.js",
   "books.js",
@@ -29,6 +28,13 @@ for (const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS) {
     throw error;
   }
 }
+// Load the lexical vocabulary only when a background path actually needs word membership.
+// This keeps the 12,780-word payload out of routine service-worker startup.
+function ensureKjvCorpusWordIndexLoaded() {
+  if (typeof KJV_CORPUS_WORD_INDEX !== 'undefined') return;
+  importScripts('kjv-corpus-word-index.js');
+}
+
 let KJV_CORPUS_PHRASE_INDEX = null;
 // Shared reference core.
 const SEARCH_RANGES = [{"keyword":"ot","csr":"1"},{"keyword":"torah","csr":"2"},{"keyword":"hb","csr":"3"},{"keyword":"pb","csr":"4"},{"keyword":"wl","csr":"5"},{"keyword":"pp","csr":"6"},{"keyword":"maj","csr":"7"},{"keyword":"min","csr":"8"},{"keyword":"nt","csr":"9"},{"keyword":"mmlj","csr":"10"},{"keyword":"lkep","csr":"11"},{"keyword":"pep","csr":"12"},{"keyword":"gep","csr":"13"},{"keyword":"lj","csr":"14"}];
@@ -1176,7 +1182,9 @@ async function recordStudySearchTermUnlocked(text) {
   // important for Double-Click BLB: the BLB search URL normally preserves
   // the selected word in lowercase, so without this normalization History
   // would show e.g. "grace" instead of "Grace".
-  const term = (/^[A-Za-z]+$/.test(rawTerm) && KJV_CORPUS_WORD_INDEX.has(rawTerm.toLowerCase()))
+  const isSingleWord = /^[A-Za-z]+$/.test(rawTerm);
+  if (isSingleWord) ensureKjvCorpusWordIndexLoaded();
+  const term = (isSingleWord && KJV_CORPUS_WORD_INDEX.has(rawTerm.toLowerCase()))
     ? titleCaseStudyNote(rawTerm)
     : rawTerm;
   const data = await getStudySessions();
@@ -5486,6 +5494,7 @@ function isKjvVocabularySelection(selectionText) {
   const source = stripLeadingSelectionMarkers(selectionText);
   const words = source.match(/\S+/g) || [];
   if (!source || !words.length) return false;
+  ensureKjvCorpusWordIndexLoaded();
   return words.every(word => {
     const normalized = String(word).trim()
       .replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')
@@ -7354,6 +7363,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // Kept for compatibility with older cached decisions. Current bare-book
     // decisions are emitted as KJV_WORD or BOOK_HOME above.
     const bookName = String(decision.bookOnly.book?.name || '').trim();
+    ensureKjvCorpusWordIndexLoaded();
     const isSingleKjvWord = /^[A-Za-z]+$/.test(bookName) && KJV_CORPUS_WORD_INDEX.has(bookName.toLowerCase());
     if (isSingleKjvWord) {
       await openBlbDestination(`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(bookName).replace(/%20/g,'+')}`, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
