@@ -266,7 +266,7 @@ jobs:
 
   content-script-startup-cpu-profile:
     name: Content-script startup CPU attribution
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile content-script startup CPU')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -379,7 +379,7 @@ jobs:
 
   corpus-lazy-load-ab:
     name: KJV corpus lazy-load A/B qualification
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -450,7 +450,7 @@ jobs:
 
   paragraph-classification-profile:
     name: Paragraph classification subphase profile
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile paragraph classification')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -508,7 +508,7 @@ jobs:
 
   observer-ab:
     name: Interleaved selection handoff with observer on/off
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 234 }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -653,7 +653,7 @@ jobs:
 
   kjv-corpus-memory:
     name: Runtime and content-script retained-memory A/B measurement
-    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') || startsWith(github.event.pull_request.title, '[Performance] Measure content-script memory') || startsWith(github.event.pull_request.title, '[Performance] Attribute content-script memory') }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) || contains(github.event.pull_request.labels.*.name, 'ci-run-performance') || startsWith(github.event.pull_request.title, '[Performance] Measure content-script memory') || startsWith(github.event.pull_request.title, '[Performance] Attribute content-script memory') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -772,7 +772,7 @@ jobs:
 
   background-import-batching-profile:
     name: Background service-worker import batching profile
-    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile background service-worker startup') }}
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -830,7 +830,7 @@ jobs:
 
   background-worker-top-level-profile:
     name: Background worker top-level execution profile
-    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Profile background worker top-level execution') }}
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
