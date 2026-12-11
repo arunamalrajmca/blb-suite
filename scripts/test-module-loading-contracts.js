@@ -105,7 +105,7 @@ if (!importMatch) {
       || !lazyKjvWordVocabularyLoader[1].includes('new Set(words)')
       || !lazyKjvWordVocabularyLoader[1].includes('kjvCorpusWordIndexLoadPromise')
       || !lazyKjvWordVocabularyLoader[1].includes('kjvCorpusWordIndexLoadPromise = null')
-      || (background.match(/await ensureKjvCorpusWordIndexLoaded\\(\\)/g) || []).length !== 3) {
+      || (background.match(/await ensureKjvCorpusWordIndexLoaded\(\)/g) || []).length !== 3) {
     fail('background KJV vocabulary is excluded from startup and loaded once from packaged data at the three word-lookup call paths');
   } else {
     pass('background KJV vocabulary is loaded on demand from packaged data');
