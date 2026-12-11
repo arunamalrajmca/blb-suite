@@ -24,6 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Comprehensive profiling attributes costs; optimization thresholds stay out of this investigation PR.
   performance:
     name: Measured performance qualification
     # The full audit delegates both performance specs to this measured benchmark.
