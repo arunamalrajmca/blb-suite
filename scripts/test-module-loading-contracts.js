@@ -81,7 +81,6 @@ if (!importMatch) {
     'selection-text-helpers.js',
     'omnibox-search-helpers.js',
     'regex-patterns.js',
-    'kjv-corpus-word-index.js',
     'case-sensitive-search-core.js',
     'case-sensitive-routing.js',
     'books.js',
@@ -94,6 +93,22 @@ if (!importMatch) {
     fail('service-worker imports retain dependency order: ' + required.join(' -> '));
   } else {
     pass('service-worker import dependency order remains stable');
+  }
+  const lazyKjvWordVocabularyLoader = background.match(/async function ensureKjvCorpusWordIndexLoaded\(\) \{([\s\S]*?)\n\}/);
+  if (imports.includes('kjv-corpus-word-index.js')
+      || !background.includes('let KJV_CORPUS_WORD_INDEX = null;')
+      || !lazyKjvWordVocabularyLoader
+      || !lazyKjvWordVocabularyLoader[1].includes("fetch(chrome.runtime.getURL('kjv-corpus-word-index.js'))")
+      || !lazyKjvWordVocabularyLoader[1].includes('await response.text()')
+      || !lazyKjvWordVocabularyLoader[1].includes('JSON.parse(match[1])')
+      || !lazyKjvWordVocabularyLoader[1].includes('words.length !== 12780')
+      || !lazyKjvWordVocabularyLoader[1].includes('new Set(words)')
+      || !lazyKjvWordVocabularyLoader[1].includes('kjvCorpusWordIndexLoadPromise')
+      || !lazyKjvWordVocabularyLoader[1].includes('kjvCorpusWordIndexLoadPromise = null')
+      || (background.match(/await ensureKjvCorpusWordIndexLoaded\\(\\)/g) || []).length !== 3) {
+    fail('background KJV vocabulary is excluded from startup and loaded once from packaged data at the three word-lookup call paths');
+  } else {
+    pass('background KJV vocabulary is loaded on demand from packaged data');
   }
   const lazyVerseEntriesLoader = background.match(/async function ensureKjvVerseEntriesLoaded\(\) \{([\s\S]*?)\n\}/);
   const lazyWordVerseIndexLoader = background.match(/async function ensureKjvWordVerseIndexLoaded\(\) \{([\s\S]*?)\n\}/);
