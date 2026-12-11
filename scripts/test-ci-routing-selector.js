@@ -261,6 +261,7 @@ try {
     'tests/browser/performance-batch.spec.js',
     'tests/browser/content-script-startup-profile.spec.js',
     'tests/browser/content-script-startup-feature-profile.spec.js',
+    'tests/browser/content-script-startup-doubleclick-profile.spec.js',
     'tests/browser/kjv-corpus-memory.spec.js',
     'tests/browser/test-' + 'only.spec.js'
   ];
