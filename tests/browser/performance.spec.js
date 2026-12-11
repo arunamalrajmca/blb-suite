@@ -153,6 +153,7 @@ async function writeSample(scenario, handoffMs, extra = {}) {
 }
 
 test('Show on BLB performance benchmark', async ({ page, context, extensionStorage, extensionId, extensionWorker }) => {
+  test.skip(!process.env.BLB_PERF_OUTPUT, 'performance benchmark runs only in its dedicated workflow');
   await extensionStorage.set({ masterEnabled: true, pageSelectionButtonSites: { 'example.com': true } });
 
   const scenario = process.env.BLB_PERF_SCENARIO || 'fresh';
