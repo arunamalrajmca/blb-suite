@@ -298,3 +298,129 @@ test('profile per-file synchronous content-script evaluation on an ordinary site
   expect(measurements).toHaveLength(sampleCount);
   expect(perFile).toHaveLength(expectedScripts.length);
 });
+
+
+test('profile synchronous content module initializers on an ordinary site', async ({
+  context, extensionStorage, extensionWorker
+}) => {
+  test.skip(process.env.BLB_PROFILE_CONTENT_MODULE_INITIALIZERS !== '1',
+    'module-initializer instrumentation is enabled only in its dedicated profiling step');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const sampleCount = Number(process.env.BLB_CONTENT_MODULE_INITIALIZER_SAMPLES || 31);
+  const outputPath = path.resolve(
+    process.env.BLB_CONTENT_MODULE_INITIALIZER_OUTPUT ||
+    path.join(__dirname, '../../test-results/content-module-initializer-profile.jsonl')
+  );
+  const expectedModules = [
+    'source-bible-redirect',
+    'multiverse-copy',
+    'auto-hyperlinker',
+    'parse-popup',
+    'verse-link-navigation',
+    'multiverse-tool-view',
+    'criteria-search-navigation',
+    'passive-new-tab-targets',
+    'kings-bible-collector',
+    'webster-collector',
+    'source-page-collector',
+    'multiverse-handoff',
+    'study-reference-capture',
+    'page-selection-button'
+  ];
+  const median = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+
+  test.setTimeout(10 * 60 * 1000);
+  if (!Number.isInteger(sampleCount) || sampleCount < 11) {
+    throw new Error('BLB_CONTENT_MODULE_INITIALIZER_SAMPLES must be an integer of at least 11');
+  }
+
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true },
+    doubleClickBlbSites: {},
+    redirectEnabled: false
+  });
+
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, '');
+  const measurements = [];
+
+  for (let sample = 1; sample <= sampleCount; sample++) {
+    const page = await context.newPage();
+    try {
+      await page.route('https://example.com/**', route => route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<!doctype html><html><head><title>BLB module initialization profile</title></head><body><main>Module profile fixture</main></body></html>'
+      }));
+      const startedAt = Date.now();
+      await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+      const readTimings = () => extensionWorker.evaluate(async () => {
+        const [tab] = await chrome.tabs.query({ url: 'https://example.com/' });
+        if (!Number.isInteger(tab?.id)) return null;
+        const [result] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          world: 'ISOLATED',
+          func: () => ({
+            ready: window.__blbSuiteContentScriptLoadedV2 === true,
+            timings: window.__BLB_MODULE_INIT_TIMINGS__ || null
+          })
+        });
+        return result?.result || null;
+      });
+
+      await expect.poll(async () => {
+        const result = await readTimings();
+        return result?.ready === true && result.timings?.length === expectedModules.length;
+      }, { timeout: 15000 }).toBe(true);
+
+      const result = await readTimings();
+      const timings = result.timings;
+      expect(timings.map(item => item.module)).toEqual(expectedModules);
+      expect(new Set(timings.map(item => item.module)).size,
+        'Each content module initializer must be measured exactly once').toBe(expectedModules.length);
+      for (const item of timings) {
+        expect(Number.isFinite(item.durationMs), item.module + ' duration must be finite').toBe(true);
+        expect(item.durationMs, item.module + ' duration must be non-negative').toBeGreaterThanOrEqual(0);
+      }
+
+      const record = {
+        sample,
+        navigationElapsedMs: Date.now() - startedAt,
+        totalModuleInitializationMs: Number(timings.reduce((sum, item) => sum + item.durationMs, 0).toFixed(3)),
+        modules: timings.map(item => ({ module: item.module, durationMs: Number(item.durationMs.toFixed(3)) }))
+      };
+      measurements.push(record);
+      fs.appendFileSync(outputPath, JSON.stringify(record) + '\n');
+      console.log('BLB_CONTENT_MODULE_INITIALIZER ' + JSON.stringify(record));
+    } finally {
+      await page.close();
+    }
+  }
+
+  const perModule = expectedModules.map(module => {
+    const values = measurements.map(record => record.modules.find(item => item.module === module).durationMs);
+    return {
+      module,
+      medianInitializationMs: Number(median(values).toFixed(3)),
+      aggregateInitializationMs: Number(values.reduce((sum, value) => sum + value, 0).toFixed(3))
+    };
+  }).sort((a, b) => b.medianInitializationMs - a.medianInitializationMs || a.module.localeCompare(b.module));
+
+  const report = {
+    scenario: 'ordinary example.com page; master enabled; Show on BLB enabled; Double-click and redirects disabled',
+    samples: measurements.length,
+    modulesPerActivation: expectedModules.length,
+    medianTotalModuleInitializationMs: Number(median(measurements.map(item => item.totalModuleInitializationMs)).toFixed(3)),
+    medianNavigationElapsedMs: median(measurements.map(item => item.navigationElapsedMs)),
+    perModule
+  };
+  console.log('BLB_CONTENT_MODULE_INITIALIZER_SUMMARY ' + JSON.stringify(report));
+  expect(measurements).toHaveLength(sampleCount);
+  expect(perModule).toHaveLength(expectedModules.length);
+});
