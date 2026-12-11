@@ -260,14 +260,14 @@ test.describe('On-demand normalized KJV corpus loading', () => {
   });
   test('background defers KJV vocabulary module until first vocabulary classification', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
-      const loadedAtStartup = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
+      const loadedAtStartup = KJV_CORPUS_WORD_INDEX instanceof Set;
       const reference = await classifySelectionForBlb('John 3:16');
-      const loadedAfterReference = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
+      const loadedAfterReference = KJV_CORPUS_WORD_INDEX instanceof Set;
       const word = await classifySelectionForBlb('grace');
       return {
         loadedAtStartup,
         loadedAfterReference,
-        loadedAfterWord: typeof KJV_CORPUS_WORD_INDEX !== 'undefined',
+        loadedAfterWord: KJV_CORPUS_WORD_INDEX instanceof Set,
         referenceType: reference.type,
         wordType: word.type,
         hasGrace: KJV_CORPUS_WORD_INDEX.has('grace')
@@ -284,24 +284,26 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     });
   });
 
-  test('KJV word membership index defers Set allocation until its first lookup', async ({ extensionWorker }) => {
+  test('background KJV vocabulary data is loaded once and preserves exact word membership', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
+      const before = KJV_CORPUS_WORD_INDEX instanceof Set;
       await ensureKjvCorpusWordIndexLoaded();
-      const isSet = KJV_CORPUS_WORD_INDEX instanceof Set;
-      const before = KJV_CORPUS_WORD_INDEX.initialized;
+      const afterFirstLoad = KJV_CORPUS_WORD_INDEX instanceof Set;
+      const size = KJV_CORPUS_WORD_INDEX.size;
       const knownWord = KJV_CORPUS_WORD_INDEX.has('grace');
       const knownApostropheWord = KJV_CORPUS_WORD_INDEX.has("aaron's");
       const unknownWord = KJV_CORPUS_WORD_INDEX.has('notawordblbsuite');
-      const after = KJV_CORPUS_WORD_INDEX.initialized;
-      return { isSet, before, knownWord, knownApostropheWord, unknownWord, after };
+      await ensureKjvCorpusWordIndexLoaded();
+      return { before, afterFirstLoad, size, knownWord, knownApostropheWord, unknownWord, afterSecondLoad: KJV_CORPUS_WORD_INDEX instanceof Set };
     });
     expect(result).toEqual({
-      isSet: true,
       before: false,
+      afterFirstLoad: true,
+      size: 12780,
       knownWord: true,
       knownApostropheWord: true,
       unknownWord: false,
-      after: true
+      afterSecondLoad: true
     });
   });
 
@@ -959,17 +961,17 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
         const importScriptsMs = importPhases.reduce((sum, phase) => sum + phase.durationMs, 0);
         const corpusLoadedAtStartup = typeof KJV_CORPUS_VERSES !== 'undefined'
           && typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined';
-        const wordVocabularyLoadedAtStartup = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
+        const wordVocabularyLoadedAtStartup = KJV_CORPUS_WORD_INDEX instanceof Set;
 
         const referenceStartedAt = performance.now();
         const reference = await classifySelectionForBlb('John 3:16');
         const referenceOnlyMs = performance.now() - referenceStartedAt;
-        const wordVocabularyLoadedAfterReference = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
+        const wordVocabularyLoadedAfterReference = KJV_CORPUS_WORD_INDEX instanceof Set;
 
         const wordStartedAt = performance.now();
         const word = await classifySelectionForBlb('grace');
         const singleWordMs = performance.now() - wordStartedAt;
-        const wordVocabularyLoadedAfterSingleWord = typeof KJV_CORPUS_WORD_INDEX !== 'undefined';
+        const wordVocabularyLoadedAfterSingleWord = KJV_CORPUS_WORD_INDEX instanceof Set;
         const corpusStillLoadedAfterFastPaths = typeof KJV_CORPUS_VERSES !== 'undefined'
           && typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined';
 
