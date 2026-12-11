@@ -2,8 +2,8 @@ const { test, expect } = require('./fixtures');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const sampleCount = Number(process.env.BLB_CONTENT_STARTUP_FEATURE_PROFILE_SAMPLES || 31);
-const outputPath = path.resolve(process.env.BLB_CONTENT_STARTUP_FEATURE_PROFILE_OUTPUT || path.join(__dirname, '../../test-results/content-script-startup-doubleclick-profile.jsonl'));
+const sampleCount = Number(process.env.BLB_CONTENT_STARTUP_DOUBLECLICK_PROFILE_SAMPLES || 31);
+const outputPath = path.resolve(process.env.BLB_CONTENT_STARTUP_DOUBLECLICK_PROFILE_OUTPUT || path.join(__dirname, '../../test-results/content-script-startup-doubleclick-profile.jsonl'));
 
 function summarizeProfile(profile, extensionId) {
   const nodes = new Map(profile.nodes.map(node => [node.id, node]));
@@ -33,7 +33,7 @@ const median = values => [...values].sort((a,b)=>a-b)[Math.floor(values.length/2
 
 test('profile interleaved Double-click enabled and disabled startup CPU', async ({context,extensionStorage,extensionId,extensionWorker}) => {
   test.setTimeout(15*60*1000);
-  if (!Number.isInteger(sampleCount) || sampleCount < 11) throw new Error('BLB_CONTENT_STARTUP_FEATURE_PROFILE_SAMPLES must be an integer of at least 11');
+  if (!Number.isInteger(sampleCount) || sampleCount < 11) throw new Error('BLB_CONTENT_STARTUP_DOUBLECLICK_PROFILE_SAMPLES must be an integer of at least 11');
   fs.mkdirSync(path.dirname(outputPath),{recursive:true});
   fs.writeFileSync(outputPath,'');
   const measurements=[];
@@ -52,7 +52,7 @@ test('profile interleaved Double-click enabled and disabled startup CPU', async 
       try{
         await page.route('https://example.com/**',route=>route.fulfill({
           status:200,contentType:'text/html',
-          body:'<!doctype html><html><head><title>BLB feature startup profile</title></head><body><main>Feature profile fixture</main></body></html>'
+          body:'<!doctype html><html><head><title>BLB Double-click startup profile</title></head><body><main>Feature profile fixture</main></body></html>'
         }));
         await cdp.send('Profiler.enable');
         await cdp.send('Profiler.setSamplingInterval',{interval:1000});
@@ -72,7 +72,7 @@ test('profile interleaved Double-click enabled and disabled startup CPU', async 
         const record={sample,variant,elapsedMs:Date.now()-startedAt,sampledExtensionCpuMs:profile.sampledExtensionCpuMs,extensionSampleCount:profile.extensionSampleCount,files:profile.files,functions:profile.functions};
         measurements.push(record);
         fs.appendFileSync(outputPath,JSON.stringify(record)+'\n');
-        console.log('BLB_CONTENT_STARTUP_FEATURE_CPU '+JSON.stringify(record));
+        console.log('BLB_CONTENT_STARTUP_DOUBLECLICK_CPU '+JSON.stringify(record));
         expect(profile.extensionSampleCount).toBeGreaterThan(0);
         expect(profile.functions.length).toBeGreaterThan(0);
       }finally{
@@ -100,5 +100,5 @@ test('profile interleaved Double-click enabled and disabled startup CPU', async 
   }
   const enabled=summaries.enabled.medianSampledExtensionCpuMs,disabled=summaries.disabled.medianSampledExtensionCpuMs;
   const report={scenario:'same-build ordinary-site activation; Double-click enabled versus disabled with Show on BLB page button enabled in both variants',order:'31 interleaved pairs; alternating enabled-first and disabled-first',summaries,enabledVsDisabledCpuChangePct:disabled===0?null:Number(((enabled-disabled)/disabled*100).toFixed(1))};
-  console.log('BLB_CONTENT_STARTUP_FEATURE_CPU_SUMMARY '+JSON.stringify(report));
+  console.log('BLB_CONTENT_STARTUP_DOUBLECLICK_CPU_SUMMARY '+JSON.stringify(report));
 });
