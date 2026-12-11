@@ -165,7 +165,8 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
   expect(profile.wrappedFunctions).toContain('hasSortedKjvVerseIndex');
   expect(profile.cold.corpusState.verseEntriesLoaded).toBe(true);
   expect(profile.cold.corpusState.wordVerseIndexLoaded).toBe(true);
-  expect(profile.cold.corpusState.phraseIndexLoaded).toBe(true);
+  // Explicit-reference residual classification must not load the phrase index.
+  expect(profile.cold.corpusState.phraseIndexLoaded).toBe(false);
   expect(profile.warm.result.valid).toBe(true);
 
   const outputPath = process.env.BLB_CLASSIFICATION_PROFILE_OUTPUT;
