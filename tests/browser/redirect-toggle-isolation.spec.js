@@ -57,7 +57,7 @@ test.describe('site feature fail-closed guards', () => {
 
   test('Show on BLB disables its monitoring when site settings cannot be read', () => {
     const source = fs.readFileSync(path.resolve(__dirname, '../../extension/blb-page-selection-button.js'), 'utf8');
-    const start = source.indexOf('async function refreshBlbPageSelectionButton() {');
+    const start = source.indexOf('async function refreshBlbPageSelectionButton(initialSitesSnapshot) {');
     const end = source.indexOf('\n    if (!isBlbPageButtonExcludedSite()', start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
