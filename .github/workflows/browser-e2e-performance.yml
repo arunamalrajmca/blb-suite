@@ -334,6 +334,14 @@ jobs:
         run: |
           npx playwright test tests/browser/content-script-startup-feature-profile.spec.js --workers=1
           test -s "$BLB_CONTENT_STARTUP_FEATURE_PROFILE_OUTPUT"
+      - name: Profile 31 interleaved Double-click enabled/disabled pairs
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_CONTENT_STARTUP_DOUBLECLICK_PROFILE_SAMPLES: 31
+          BLB_CONTENT_STARTUP_DOUBLECLICK_PROFILE_OUTPUT: ${{ runner.temp }}/content-script-startup-doubleclick-profile.jsonl
+        run: |
+          npx playwright test tests/browser/content-script-startup-doubleclick-profile.spec.js --workers=1
+          test -s "$BLB_CONTENT_STARTUP_DOUBLECLICK_PROFILE_OUTPUT"
       - name: Upload matched baseline and candidate CPU profiles
         if: always()
         uses: actions/upload-artifact@v6
@@ -343,6 +351,7 @@ jobs:
             ${{ runner.temp }}/content-script-startup-baseline.jsonl
             ${{ runner.temp }}/content-script-startup-candidate.jsonl
             ${{ runner.temp }}/content-script-startup-feature-profile.jsonl
+            ${{ runner.temp }}/content-script-startup-doubleclick-profile.jsonl
           if-no-files-found: ignore
           retention-days: 30
 
