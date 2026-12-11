@@ -69,6 +69,23 @@ test('KJV phrase candidate index loads only when Criteria phrase matching needs 
   expect(mixedSelection.refs).toHaveLength(1);
   expect(mixedSelection.kjvPassageQuery).toContain('"in the beginning was the word"');
 
+  // Mixed explicit-reference selections use the residual-prose corpus scanner
+  // and deliberately do not load the generated phrase candidate index.
+  const afterMixedSelection = await extensionWorker.evaluate(() => ({
+    loaded: KJV_CORPUS_PHRASE_INDEX !== null,
+    keys: Object.keys(KJV_CORPUS_PHRASE_INDEX || {}).length
+  }));
+  expect(afterMixedSelection).toEqual({ loaded: false, keys: 0 });
+
+  // An ordinary multi-word KJV phrase still needs the generated candidate
+  // index, so verify that the deferred asset loads on this actual path.
+  const ordinaryPhrase = await extensionWorker.evaluate(async () =>
+    classifySelectionForBlb('In the beginning was the Word')
+  );
+  expect(ordinaryPhrase.valid).toBe(true);
+  expect(ordinaryPhrase.type).toBe('KJV_PHRASE');
+  expect(ordinaryPhrase.kjvPassageQuery).toContain('"in the beginning was the word"');
+
   const loaded = await extensionWorker.evaluate(() => ({
     loaded: KJV_CORPUS_PHRASE_INDEX !== null,
     keys: Object.keys(KJV_CORPUS_PHRASE_INDEX || {}).length
