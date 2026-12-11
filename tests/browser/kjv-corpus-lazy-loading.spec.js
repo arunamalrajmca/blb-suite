@@ -69,6 +69,8 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
       'removeQuotedTextFromSelection',
       'extractKjvPassageSearchQuery',
       'residualPhraseExistsInCorpus',
+      'decodeKjvResidualWordVerseIndexes',
+      'hasSortedKjvVerseIndex',
       'residualPhraseDefinitelyAbsent',
       'isGeneratedKjvPhraseCandidate',
       'isKjvScannerCandidate',
@@ -159,6 +161,8 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
   console.log('BLB_SELECTION_CLASSIFICATION_PROFILE ' + JSON.stringify(profile));
   expect(profile.cold.result.valid).toBe(true);
   expect(profile.cold.result.referenceCount).toBe(2);
+  expect(profile.wrappedFunctions).toContain('decodeKjvResidualWordVerseIndexes');
+  expect(profile.wrappedFunctions).toContain('hasSortedKjvVerseIndex');
   expect(profile.cold.corpusState.verseEntriesLoaded).toBe(true);
   expect(profile.cold.corpusState.wordVerseIndexLoaded).toBe(true);
   expect(profile.cold.corpusState.phraseIndexLoaded).toBe(true);
