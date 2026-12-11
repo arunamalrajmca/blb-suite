@@ -2130,7 +2130,7 @@ test('a delayed host-permission snapshot from a retired bundle cannot disable th
         globalThis.__blbPermissionReadFinished = new Promise(resolve => { signalFinished = resolve; });
         globalThis.__blbReleasePermissionRead = () => releaseRead?.();
         chrome.storage.local.get = function(keys, callback) {
-          if (!delayed && keys && Object.keys(keys).length === 1 &&
+          if (!delayed && keys &&
               Object.prototype.hasOwnProperty.call(keys, 'siteHostAccessRevokedSites')) {
             delayed = true;
             const snapshot = originalGet(keys);
