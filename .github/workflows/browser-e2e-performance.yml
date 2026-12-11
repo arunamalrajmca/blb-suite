@@ -667,7 +667,10 @@ jobs:
         run: npm install --prefer-offline --no-audit --no-fund
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        # The hosted runner already contains Chromium's system libraries. Avoid
+        # apt-based --with-deps here: an unrelated Microsoft package feed can
+        # return 403 and prevent the memory benchmark from starting.
+        run: npx playwright install chromium
 
       - name: Measure service-worker heap and Chromium process-tree memory
         env:
