@@ -39,15 +39,15 @@ test('profile background startup listener registrations and synchronous initiali
 
     const profiledImportLoop = importMatch[0].replace(
       '    importScripts(scriptFile);',
-      '    const __BLB_IMPORT_STARTED_AT__ = performance.now();\\n' +
-      '    importScripts(scriptFile);\\n' +
+      '    const __BLB_IMPORT_STARTED_AT__ = performance.now();\n' +
+      '    importScripts(scriptFile);\n' +
       '    __BLB_STARTUP_IMPORT_TIMINGS.push({script:scriptFile, durationMs:performance.now() - __BLB_IMPORT_STARTED_AT__});'
     );
     if (profiledImportLoop === importMatch[0]) {
       throw new Error('Unable to instrument individual background startup imports');
     }
 
-    source = "self.addEventListener('error', event => { globalThis.__BLB_STARTUP_SCRIPT_ERROR__ = {message:String(event.message || ''), filename:String(event.filename || ''), line:event.lineno || 0}; });\\n" + 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\\n' + 'const __BLB_STARTUP_IMPORT_TIMINGS = [];\\n' + source;
+    source = "self.addEventListener('error', event => { globalThis.__BLB_STARTUP_SCRIPT_ERROR__ = {message:String(event.message || ''), filename:String(event.filename || ''), line:event.lineno || 0}; });\n" + 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\n' + 'const __BLB_STARTUP_IMPORT_TIMINGS = [];\n' + source;
     const helpers = [
       'const __BLB_STARTUP_INITIALIZER_TIMINGS = [];',
       'const __BLB_STARTUP_LISTENER_TIMINGS = [];',
@@ -64,10 +64,10 @@ test('profile background startup listener registrations and synchronous initiali
       '  event.addListener(listener);',
       "  __BLB_STARTUP_LISTENER_TIMINGS.push({event:label.replace(/\\\\?$/, ''), durationMs:performance.now() - startedAt});",
       '}'
-    ].join('\\n');
+    ].join('\n');
     source = source.replace(importLoop, profiledImportLoop +
-      '\\nglobalThis.__BLB_STARTUP_IMPORTS_FINISHED_AT__ = performance.now();\\n' +
-      'globalThis.__BLB_STARTUP_IMPORT_SNAPSHOT__ = __BLB_STARTUP_IMPORT_TIMINGS.slice();\\n' + helpers);
+      '\nglobalThis.__BLB_STARTUP_IMPORTS_FINISHED_AT__ = performance.now();\n' +
+      'globalThis.__BLB_STARTUP_IMPORT_SNAPSHOT__ = __BLB_STARTUP_IMPORT_TIMINGS.slice();\n' + helpers);
 
     const listenerPattern = /(chrome(?:\?\.|\.)[A-Za-z_$][\w$]*(?:(?:\?\.|\.)[A-Za-z_$][\w$]*)*\??)\.addListener\s*\(/g;
     let listenerCallCount = 0;
