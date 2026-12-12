@@ -253,11 +253,19 @@ test('profile popup startup with empty and populated Study history', async ({
       dateLabel: '12/01/2026',
       refs: Array.from({length:5}, (_, refIndex) => {
         const verse = sessionIndex * 5 + refIndex + 1;
-        return {book:'Genesis', chapter:1, from:verse, to:verse, version:'kjv'};
+        return {
+          book:'Genesis',
+          bookNumber:1,
+          chapter:1,
+          from:verse,
+          to:verse,
+          text:`Genesis 1:${verse}`,
+          version:'kjv'
+        };
       }),
       strongs: Array.from({length:5}, (_, index) => `G${100 + sessionIndex * 5 + index}`),
       searchTerms: Array.from({length:5}, (_, index) => `study term ${topicIndex} ${sessionIndex} ${index}`),
-      notes: Array.from({length:3}, (_, index) => `Study note ${topicIndex} ${sessionIndex} ${index}`)
+      notes: Array.from({length:3}, (_, index) => `Study Note ${topicIndex} ${sessionIndex} ${index}`)
     }))
   );
   const datasets = {
@@ -291,7 +299,6 @@ test('profile popup startup with empty and populated Study history', async ({
     }
   };
 
-  await extensionStorage;
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const measurements = [];
   const extensionUrl = `chrome-extension://${extensionId}/popup.html`;
