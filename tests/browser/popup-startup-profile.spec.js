@@ -141,6 +141,19 @@ test('profile popup startup phases without changing shipped extension files', as
         waitUntil: 'domcontentloaded'
       });
       await expect(popup.locator('body')).not.toHaveClass(/popup-loading/, { timeout: 15000 });
+
+      // The phase profile is injected only by the dedicated performance
+      // workflow. The general References gate also selects this shared spec,
+      // but does not install the test-only instrumentation. Skip only that
+      // uninstrumented invocation; when the profile object exists, all phase
+      // fields remain hard requirements below.
+      const hasPhaseInstrumentation = await popup.evaluate(() =>
+        Boolean(globalThis.__BLB_POPUP_STARTUP_PROFILE__)
+      );
+      test.skip(
+        !hasPhaseInstrumentation,
+        'Popup phase instrumentation is injected only by the dedicated performance workflow'
+      );
       await popup.waitForFunction(() => {
         const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
         return profile &&
