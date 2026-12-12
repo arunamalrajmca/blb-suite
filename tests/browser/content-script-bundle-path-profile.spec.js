@@ -73,6 +73,7 @@ test('profile feature-specific content-script activation paths and retained rend
     }));
     await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
     await cdp.send('Profiler.enable');
+    await cdp.send('HeapProfiler.enable');
 
     for (let sample = 1; sample <= sampleCount; sample++) {
       // Rotate the first scenario to reduce systematic warm-up and ordering bias.
@@ -137,6 +138,7 @@ test('profile feature-specific content-script activation paths and retained rend
           const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
           sampledCpuByFile.set(file, (sampledCpuByFile.get(file) || 0) + microseconds);
         }
+        await cdp.send('HeapProfiler.collectGarbage');
         const heap = await cdp.send('Runtime.getHeapUsage');
         const record = {
           sample,
