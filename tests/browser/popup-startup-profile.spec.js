@@ -220,3 +220,176 @@ test('profile popup startup phases without changing shipped extension files', as
   fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
   expect(measurements).toHaveLength(sampleCount);
 });
+
+
+
+
+test('profile popup startup with empty and populated Study history', async ({
+  context, extensionId, extensionWorker, extensionStorage
+}) => {
+  test.skip(process.env.BLB_PROFILE_POPUP_STARTUP_PHASES !== '1',
+    'Study data-size profiling runs only in the dedicated performance workflow');
+  const sampleCount = Number(process.env.BLB_POPUP_STUDY_DATA_SAMPLES || 11);
+  const outputPath = path.resolve(
+    process.env.BLB_POPUP_STUDY_DATA_OUTPUT ||
+    process.env.BLB_POPUP_PHASE_OUTPUT ||
+    path.join(__dirname, '../../test-results/popup-study-data-profile.jsonl')
+  );
+  const median = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  test.setTimeout(6 * 60 * 1000);
+  if (!Number.isInteger(sampleCount) || sampleCount < 11) {
+    throw new Error('BLB_POPUP_STUDY_DATA_SAMPLES must be an integer of at least 11');
+  }
+
+  const topics = Array.from({length:20}, (_, index) => `Topic ${String(index + 1).padStart(2, '0')}`);
+  const populatedSessions = topics.flatMap((topic, topicIndex) =>
+    Array.from({length:5}, (_, sessionIndex) => ({
+      id: `study-${topicIndex}-${sessionIndex}`,
+      title: topic,
+      date: '2026-12-01',
+      dateLabel: '12/01/2026',
+      refs: Array.from({length:5}, (_, refIndex) => {
+        const verse = sessionIndex * 5 + refIndex + 1;
+        return {
+          book:'Genesis',
+          bookNumber:1,
+          chapter:1,
+          from:verse,
+          to:verse,
+          text:`Genesis 1:${verse}`,
+          version:'kjv'
+        };
+      }),
+      strongs: Array.from({length:5}, (_, index) => `G${100 + sessionIndex * 5 + index}`),
+      searchTerms: Array.from({length:5}, (_, index) => `study term ${topicIndex} ${sessionIndex} ${index}`),
+      notes: Array.from({length:3}, (_, index) => `Study Note ${topicIndex} ${sessionIndex} ${index}`)
+    }))
+  );
+  const datasets = {
+    empty: {
+      masterEnabled: true,
+      pageSelectionButtonSites: {},
+      doubleClickBlbSites: {},
+      redirectEnabled: false,
+      popupTheme: 'dark',
+      studyTopics: [],
+      studySessions: [],
+      currentStudySessionId: null,
+      studySelectedTopic: '',
+      studyAutoStopMinutes: 15,
+      studyPausedTopic: '',
+      studyPauseReason: ''
+    },
+    populated: {
+      masterEnabled: true,
+      pageSelectionButtonSites: {},
+      doubleClickBlbSites: {},
+      redirectEnabled: false,
+      popupTheme: 'dark',
+      studyTopics: topics,
+      studySessions: populatedSessions,
+      currentStudySessionId: null,
+      studySelectedTopic: topics[0],
+      studyAutoStopMinutes: 15,
+      studyPausedTopic: '',
+      studyPauseReason: ''
+    }
+  };
+
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  const measurements = [];
+  const extensionUrl = `chrome-extension://${extensionId}/popup.html`;
+
+  const runSample = async (sample, scenario) => {
+    await extensionWorker.evaluate(async dataset => {
+      await chrome.storage.local.set(dataset);
+    }, datasets[scenario]);
+    const popup = await context.newPage();
+    const startedAt = Date.now();
+    try {
+      await popup.goto(extensionUrl, { waitUntil:'domcontentloaded' });
+      await expect(popup.locator('body')).not.toHaveClass(/popup-loading/, { timeout:15000 });
+      await popup.waitForFunction(() => {
+        const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
+        return profile &&
+          Number.isFinite(profile.studyInitializationCompleteAt) &&
+          Number.isFinite(profile.refreshStudyStateMessageMs) &&
+          Number.isFinite(profile.themeStorageMs);
+      }, null, { timeout:20000 });
+      const timing = await popup.evaluate(() => {
+        const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
+        return {
+          primaryUiReadyMs: Number(profile.primaryUiReadyAt.toFixed(3)),
+          primaryUiReadyWallClockMs: Number((performance.timeOrigin + profile.primaryUiReadyAt).toFixed(3)),
+          studyInitializationCompleteMs: Number(profile.studyInitializationCompleteAt.toFixed(3)),
+          studyInitializationCompleteWallClockMs: Number((performance.timeOrigin + profile.studyInitializationCompleteAt).toFixed(3)),
+          loadSelectedTopicMs: Number(profile.loadSelectedTopicMs.toFixed(3)),
+          refreshStudyStateMessageMs: Number(profile.refreshStudyStateMessageMs.toFixed(3)),
+          refreshStudyStateMs: Number(profile.refreshStudyStateMs.toFixed(3)),
+          refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
+          themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
+          primaryControlsPresent: Boolean(
+            document.querySelector('#master') &&
+            document.querySelector('#pageButton') &&
+            document.querySelector('#doubleClick') &&
+            document.querySelector('#redirectEnabled')
+          )
+        };
+      });
+      expect(timing.primaryControlsPresent).toBe(true);
+      for (const key of [
+        'primaryUiReadyMs', 'studyInitializationCompleteMs',
+        'refreshStudyStateMessageMs', 'refreshStudyStateMs',
+        'refreshStudyAutoStopMs', 'themeStorageMs'
+      ]) {
+        expect(Number.isFinite(timing[key]), key + ' must be finite').toBe(true);
+      }
+      const record = {
+        sample,
+        scenario,
+        wallClockToPrimaryReadyMs: timing.primaryUiReadyWallClockMs - startedAt,
+        wallClockToStudyReadyMs: timing.studyInitializationCompleteWallClockMs - startedAt,
+        topicCount: datasets[scenario].studyTopics.length,
+        sessionCount: datasets[scenario].studySessions.length,
+        referenceCount: datasets[scenario].studySessions.reduce((total, session) => total + session.refs.length, 0),
+        ...timing
+      };
+      measurements.push(record);
+      fs.appendFileSync(outputPath, JSON.stringify(record) + '\n');
+      console.log('BLB_POPUP_STUDY_DATA_SAMPLE ' + JSON.stringify(record));
+    } finally {
+      await popup.close();
+    }
+  };
+
+  for (let sample = 1; sample <= sampleCount; sample++) {
+    await runSample(sample, 'empty');
+    await runSample(sample, 'populated');
+  }
+
+  const summary = {
+    scenario: 'fresh popup documents with a warm service worker; compare empty Study storage with 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes',
+    samplesPerScenario: sampleCount
+  };
+  for (const key of [
+    'primaryUiReadyMs', 'refreshStudyStateMessageMs', 'refreshStudyStateMs',
+    'refreshStudyAutoStopMs', 'studyInitializationCompleteMs', 'themeStorageMs',
+    'wallClockToPrimaryReadyMs', 'wallClockToStudyReadyMs'
+  ]) {
+    for (const scenario of ['empty', 'populated']) {
+      const values = measurements
+        .filter(row => row.scenario === scenario)
+        .map(row => row[key])
+        .filter(Number.isFinite);
+      summary[`median${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}`] =
+        Number(median(values).toFixed(3));
+    }
+  }
+  console.log('BLB_POPUP_STUDY_DATA_SUMMARY ' + JSON.stringify(summary));
+  fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
+  expect(measurements.filter(row => row.scenario === 'empty')).toHaveLength(sampleCount);
+  expect(measurements.filter(row => row.scenario === 'populated')).toHaveLength(sampleCount);
+});
