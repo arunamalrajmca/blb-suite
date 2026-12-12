@@ -473,7 +473,7 @@ test('profile popup startup with empty and populated Study history', async ({
       '',
       'Populated dataset: 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes.'
     ];
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\\n') + '\\n');
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
   }
   console.log('BLB_POPUP_STUDY_DATA_SUMMARY ' + JSON.stringify(summary));
   fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
