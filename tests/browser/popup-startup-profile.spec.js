@@ -292,6 +292,9 @@ test('compare popup startup with a cold versus warm extension service worker', a
     let workerWakeAfterPopupOpenMs = null;
     let workerEventPromise = null;
     try {
+      if (variant === 'warm') {
+        expect(context.serviceWorkers().length, 'warm sample requires an active extension service worker').toBeGreaterThan(0);
+      }
       if (variant === 'cold') {
         workerEventPromise = context.waitForEvent('serviceworker', { timeout: 20000 });
       }
