@@ -1015,7 +1015,7 @@ jobs:
 
   popup-startup-phase-profile:
     name: Popup startup phase attribution profile
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Popup startup phase attribution')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (startsWith(github.event.pull_request.title, '[Performance] Popup startup phase attribution') || startsWith(github.event.pull_request.title, '[Performance] Fix Study popup profile snapshot race'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
