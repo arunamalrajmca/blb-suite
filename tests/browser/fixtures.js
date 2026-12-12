@@ -171,9 +171,9 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
       if (process.env.BLB_PROFILE_POPUP_STARTUP_PHASES === '1') {
         const backgroundPath = path.join(extensionPath, 'background.js');
         const backgroundStopListener =
-          "chrome.runtime.onMessage.addListener(message => {\\n" +
-          "  if (message?.type === '__BLB_TEST_STOP_WORKER__') self.close();\\n" +
-          "});\\n";
+          "chrome.runtime.onMessage.addListener(message => {\n" +
+          "  if (message?.type === '__BLB_TEST_STOP_WORKER__') self.close();\n" +
+          "});\n";
         fs.writeFileSync(backgroundPath,
           backgroundStopListener + fs.readFileSync(backgroundPath, 'utf8'));
 
