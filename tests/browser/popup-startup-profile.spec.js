@@ -347,9 +347,26 @@ test('profile popup startup with empty and populated Study history', async ({
       ]) {
         expect(Number.isFinite(timing[key]), key + ' must be finite').toBe(true);
       }
+      await expect.poll(async () => {
+        const state = await extensionWorker.evaluate(() =>
+          globalThis.__BLB_STUDY_UI_PROFILE__ || null
+        );
+        return Boolean(
+          state &&
+          state.sessionCount === datasets[scenario].studySessions.length &&
+          state.topicCount === datasets[scenario].studyTopics.length
+        );
+      }).toBe(true);
+      const backgroundStudyState = await extensionWorker.evaluate(() =>
+        globalThis.__BLB_STUDY_UI_PROFILE__ || null
+      );
+      for (const key of ['storageLoadMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
+        expect(Number.isFinite(backgroundStudyState[key]), 'background Study ' + key).toBe(true);
+      }
       const record = {
         sample,
         scenario,
+        backgroundStudyState,
         wallClockToPrimaryReadyMs: timing.primaryUiReadyWallClockMs - startedAt,
         wallClockToStudyReadyMs: timing.studyInitializationCompleteWallClockMs - startedAt,
         topicCount: datasets[scenario].studyTopics.length,
@@ -385,6 +402,16 @@ test('profile popup startup with empty and populated Study history', async ({
         .map(row => row[key])
         .filter(Number.isFinite);
       summary[`median${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}`] =
+        Number(median(values).toFixed(3));
+    }
+  }
+  for (const key of ['storageLoadMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
+    for (const scenario of ['empty', 'populated']) {
+      const values = measurements
+        .filter(row => row.scenario === scenario)
+        .map(row => row.backgroundStudyState?.[key])
+        .filter(Number.isFinite);
+      summary[`medianBackground${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}`] =
         Number(median(values).toFixed(3));
     }
   }
