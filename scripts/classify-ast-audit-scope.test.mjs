@@ -45,8 +45,9 @@ test("performance profiling workflow-only changes do not launch repository-wide 
 });
 
 test("other workflow and composite-action execution-root changes retain graph-root audits", () => {
-  assert.deepEqual(selectAstAudits([".github/workflows/browser-tests.yml"]), ["owner", "cross_module", "unified"]);
+  assert.deepEqual(selectAstAudits([".github/workflows/browser-e2e-groups.yml"]), ["owner", "cross_module", "unified"]);
   assert.deepEqual(selectAstAudits([".github/actions/nested/action/action.yaml"]), ["owner", "cross_module", "unified"]);
+  assert.deepEqual(selectAstAudits([".github/workflows/browser-tests.yml"]), []);
 });
 
 test("this PR's selector, selector-test, and focused workflow paths select no repository-wide AST scans", () => {
@@ -105,7 +106,7 @@ test("standalone HTML and JSON changes select the consumers that inspect those i
 });
 
 test("workflow and composite-action execution roots select only graph-root consumers", () => {
-  assert.deepEqual(selectAstAudits([".github/workflows/browser-tests.yml"]), ["owner", "cross_module", "unified"]);
+  assert.deepEqual(selectAstAudits([".github/workflows/browser-e2e-groups.yml"]), ["owner", "cross_module", "unified"]);
   assert.deepEqual(selectAstAudits([".github/actions/nested/action/action.yaml"]), ["owner", "cross_module", "unified"]);
 });
 
@@ -132,6 +133,6 @@ test("unrelated documentation and styling changes select no AST audits", () => {
 });
 
 test("multiple changes union their selected audit dependencies", () => {
-  assert.deepEqual(selectAstAudits(["extension/background.js", ".github/workflows/browser-tests.yml"]),
+  assert.deepEqual(selectAstAudits(["extension/background.js", ".github/workflows/browser-e2e-groups.yml"]),
     ["symbol", "repository", "owner", "cross_module", "runtime", "unified", "computed", "executable_source", "metaprogramming"]);
 });
