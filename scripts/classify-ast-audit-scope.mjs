@@ -115,11 +115,17 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
 
 if (process.argv[1]?.endsWith("classify-ast-audit-scope.mjs")) {
   const base = process.argv[2];
-  if (!base || !/^[0-9a-f]{7,40}$/i.test(base)) {
-    console.error("Usage: node scripts/classify-ast-audit-scope.mjs <base-sha>");
+  const head = process.argv[3];
+  if (!base || !/^[0-9a-f]{7,40}$/i.test(base) ||
+      (head && head !== "HEAD" && !/^[0-9a-f]{7,40}$/i.test(head))) {
+    console.error("Usage: node scripts/classify-ast-audit-scope.mjs <base-sha> [head-ref]");
     process.exit(2);
   }
-  const changed = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACDMRT", base + "...HEAD"], { encoding: "utf8" })
+  // PR merge refs can be shallow and omit the merge-base ancestry even when
+  // the exact base commit is fetched. An explicit head uses a direct diff,
+  // which is correct for the synthetic PR merge commit and avoids broad fetches.
+  const diffRange = head ? [base, head] : [base + "...HEAD"];
+  const changed = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACDMRT", ...diffRange], { encoding: "utf8" })
     .split("\n").filter(Boolean);
   const selected = selectAstAudits(changed);
   const output = process.env.GITHUB_OUTPUT;
