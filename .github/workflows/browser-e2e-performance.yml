@@ -1091,6 +1091,10 @@ jobs:
             row.importTimings.filter(item => item.script === 'study-session-normalization.js').map(item => item.durationMs)));
           const normalizationFactoryMs = median(rows.flatMap(row =>
             row.initializerTimings.filter(item => item.name === 'study-session-normalization-helpers').map(item => item.durationMs)));
+          const multiVerseFactoryMs = median(rows.flatMap(row =>
+            row.initializerTimings.filter(item => item.name === 'multiverse-reference-helpers').map(item => item.durationMs)));
+          const studyExportFactoryMs = median(rows.flatMap(row =>
+            row.initializerTimings.filter(item => item.name === 'study-session-export-helpers').map(item => item.durationMs)));
           const lines = [
             '## Background startup initializer profile',
             '',
@@ -1104,6 +1108,8 @@ jobs:
             '|---|---:|',
             '| study-session-normalization.js import/evaluation | ' + normalizationImportMs.toFixed(3) + ' ms |',
             '| createStudySessionNormalizationHelpers factory | ' + normalizationFactoryMs.toFixed(3) + ' ms |',
+            '| createMultiVerseReferenceHelpers factory | ' + multiVerseFactoryMs.toFixed(3) + ' ms |',
+            '| createStudySessionExportHelpers factory | ' + studyExportFactoryMs.toFixed(3) + ' ms |',
             '',
             '### Synchronous startup calls',
             '',
