@@ -169,6 +169,14 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         fs.writeFileSync(contentPath, source);
       }
       if (process.env.BLB_PROFILE_POPUP_STARTUP_PHASES === '1') {
+        const backgroundPath = path.join(extensionPath, 'background.js');
+        const backgroundStopListener =
+          "chrome.runtime.onMessage.addListener(message => {\\n" +
+          "  if (message?.type === '__BLB_TEST_STOP_WORKER__') self.close();\\n" +
+          "});\\n";
+        fs.writeFileSync(backgroundPath,
+          backgroundStopListener + fs.readFileSync(backgroundPath, 'utf8'));
+
         const popupPath = path.join(extensionPath, 'popup.js');
         let popup = fs.readFileSync(popupPath, 'utf8');
         const replaceOnce = (before, after, label) => {
