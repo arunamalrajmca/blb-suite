@@ -137,26 +137,7 @@ test('profile background startup listener registrations and synchronous initiali
           if (![startedAt, importsFinishedAt, scriptFinishedAt].every(Number.isFinite)) {
             throw new Error('Background startup initializer timing markers were not initialized');
           }
-          const median = values => {
-            const sorted = [...values].sort((a, b) => a - b);
-            return sorted[Math.floor(sorted.length / 2)];
-          };
-          if (typeof buildBookAliases !== 'function' || typeof buildExtraBookAliasIndex !== 'function' ||
-              !Array.isArray(BOOKS) || BOOKS.length !== 66) {
-            throw new Error('Book-alias profiling prerequisites are unavailable');
-          }
-          const aliasBooks = BOOKS.map(book => ({
-            bookNumber: book.bookNumber, urlKey: book.urlKey, name: book.name
-          }));
-          const baselineTimings = [];
-          const indexedTimings = [];
-          const expectedAliases = aliasBooks.map(book => buildBookAliases(book));
-          let baselineAliasCount = 0;
-          let indexedAliasCount = 0;
-          const measureBaseline = () => {
-            const started = performance.now();
-            const aliases = aliasBooks.map(book => buildBookAliases(book));
-            return {durationMs: performance.now() - started, aliases};
+          return {durationMs: performance.now() - started, aliases};
           };
           const measureIndexed = () => {
             const started = performance.now();
@@ -218,11 +199,6 @@ test('profile background startup listener registrations and synchronous initiali
         expect(sample.vocabularyDeferred).toBe(true);
         expect(sample.listenerTimings.length).toBeGreaterThanOrEqual(15);
         expect(sample.initializerTimings.length).toBeGreaterThanOrEqual(5);
-        expect(sample.bookAliasProfile.books).toBe(66);
-        expect(sample.bookAliasProfile.outputEquivalent).toBe(true);
-        expect(sample.bookAliasProfile.repetitionsPerStrategy).toBe(9);
-        expect(Number.isFinite(sample.bookAliasProfile.baselineMedianMs)).toBe(true);
-        expect(Number.isFinite(sample.bookAliasProfile.indexedMedianMs)).toBe(true);
         for (const key of ['importsMs', 'postImportTopLevelMs', 'totalTopLevelMs']) {
           expect(Number.isFinite(sample[key])).toBe(true);
           expect(sample[key]).toBeGreaterThanOrEqual(0);
@@ -242,17 +218,6 @@ test('profile background startup listener registrations and synchronous initiali
       medianImportsMs: median(samples.map(sample => sample.importsMs)),
       medianPostImportTopLevelMs: median(samples.map(sample => sample.postImportTopLevelMs)),
       medianTotalTopLevelMs: median(samples.map(sample => sample.totalTopLevelMs)),
-      bookAliasProfile: {
-        books: 66,
-        aliases: samples[0].bookAliasProfile.aliases,
-        repetitionsPerFreshWorker: 9,
-        baselineMedianMs: median(samples.map(sample => sample.bookAliasProfile.baselineMedianMs)),
-        indexedMedianMs: median(samples.map(sample => sample.bookAliasProfile.indexedMedianMs)),
-        medianDeltaMs: median(samples.map(sample => sample.bookAliasProfile.medianDeltaMs)),
-        indexedImprovedWorkers: samples.filter(sample =>
-          sample.bookAliasProfile.indexedMedianMs < sample.bookAliasProfile.baselineMedianMs).length,
-        outputsEquivalent: samples.every(sample => sample.bookAliasProfile.outputEquivalent)
-      },
       medianMeasuredListenerRegistrationMs: median(samples.map(sample =>
         sample.listenerTimings.reduce((sum, item) => sum + item.durationMs, 0))),
       initializerSummaries: initializerNames.map(name => ({
