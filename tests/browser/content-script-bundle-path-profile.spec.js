@@ -13,13 +13,13 @@ const scenarios = [
     name: 'no content scripts',
     settings: { pageSelectionButtonSites: {}, doubleClickBlbSites: {}, redirectEnabled: false },
     expectedFiles: [],
-    expectedMarkers: { content: false, scriptTagger: false, bibleRef: false }
+    expectedMarkers: { content: false, scriptTagger: false, bibleRef: false, pageSelectionModule: false, selectionCoreDependencies: false }
   },
   {
     name: 'redirect-only bundle',
     settings: { pageSelectionButtonSites: {}, doubleClickBlbSites: {}, redirectEnabled: true },
     expectedFiles: ['redirect-scripttagger.js', 'redirect-bibleref-ranges.js'],
-    expectedMarkers: { content: false, scriptTagger: true, bibleRef: true }
+    expectedMarkers: { content: false, scriptTagger: true, bibleRef: true, pageSelectionModule: false, selectionCoreDependencies: false }
   },
   {
     name: 'full feature bundle — Show on BLB page button',
@@ -33,7 +33,18 @@ const scenarios = [
       'blb-parse-popup.js', 'blb-verse-link-navigation.js', 'blb-page-selection-button.js',
       'multiverse-handoff.js', 'multiverse-tool-view.js', 'content.js'
     ],
-    expectedMarkers: { content: true, scriptTagger: false, bibleRef: false }
+    expectedMarkers: { content: true, scriptTagger: false, bibleRef: false, pageSelectionModule: true, selectionCoreDependencies: true }
+  },
+  {
+    name: 'reduced Show on BLB selection-core bundle — test-only',
+    settings: { pageSelectionButtonSites: { 'example.com': true }, doubleClickBlbSites: {}, redirectEnabled: false },
+    registrationOverride: true,
+    expectedFiles: [
+      'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+      'reference-core.js', 'kings-bible-collector.js', 'source-bible-redirect.js',
+      'blb-draggable-button.js', 'blb-page-selection-button.js', 'content.js'
+    ],
+    expectedMarkers: { content: true, scriptTagger: false, bibleRef: false, pageSelectionModule: true, selectionCoreDependencies: true }
   }
 ];
 
@@ -69,7 +80,7 @@ test('profile feature-specific content-script activation paths and retained rend
     await page.route('https://example.com/**', route => route.fulfill({
       status: 200,
       contentType: 'text/html',
-      body: '<!doctype html><html><head><title>Content bundle path profile</title></head><body><main>Bundle path fixture</main></body></html>'
+      body: '<!doctype html><html><head><title>Content bundle path profile</title></head><body><main>John 3:16 Bundle path fixture</main></body></html>'
     }));
     await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
     await cdp.send('Profiler.enable');
@@ -88,13 +99,42 @@ test('profile feature-specific content-script activation paths and retained rend
         const expectedFiles = [...scenario.expectedFiles].sort();
         // Verify the registration transition while the existing tab is still
         // open; only then reload to measure the new document's actual activation.
+        if (scenario.registrationOverride) {
+          // The reduced set is deliberately registered only by this test. The
+          // production selector remains unchanged and is first verified to
+          // request the full bundle for the same enabled preference.
+          const productionFiles = [...scenarios.find(item => item.name === 'full feature bundle — Show on BLB page button').expectedFiles].sort();
+          await expect.poll(async () => extensionWorker.evaluate(async () => {
+            const registrations = await chrome.scripting.getRegisteredContentScripts();
+            return registrations
+              .filter(item => (item.matches || []).includes('https://example.com/*'))
+              .flatMap(item => item.js || [])
+              .sort();
+          }), { timeout: 15000, message: 'production full bundle should register before test override' })
+            .toEqual(productionFiles);
+          await extensionWorker.evaluate(async files => {
+            const registrations = await chrome.scripting.getRegisteredContentScripts();
+            const ids = registrations
+              .filter(item => (item.matches || []).includes('https://example.com/*'))
+              .map(item => item.id);
+            if (ids.length) await chrome.scripting.unregisterContentScripts({ ids });
+            await chrome.scripting.registerContentScripts([{
+              id: 'blb-feature-profile-selection-core',
+              matches: ['https://example.com/*'],
+              js: files,
+              runAt: 'document_start',
+              persistAcrossSessions: false
+            }]);
+          }, expectedFiles);
+        }
+
         await expect.poll(async () => extensionWorker.evaluate(async () => {
           const registrations = await chrome.scripting.getRegisteredContentScripts();
           return registrations
             .filter(item => (item.matches || []).includes('https://example.com/*'))
             .flatMap(item => item.js || [])
             .sort();
-        }), { timeout: 15000, message: 'dynamic registration should match ' + scenario.name })
+        }), { timeout: 15000, message: 'registered scripts should match ' + scenario.name })
           .toEqual(expectedFiles);
 
         await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
@@ -117,13 +157,33 @@ test('profile feature-specific content-script activation paths and retained rend
             func: () => ({
               content: window.__blbSuiteContentScriptLoadedV2 === true,
               scriptTagger: globalThis.__blbSuiteScriptTaggerRedirectLoaded === true,
-              bibleRef: globalThis.__blbSuiteBibleRefRangeRedirectLoaded === true
+              bibleRef: globalThis.__blbSuiteBibleRefRangeRedirectLoaded === true,
+              pageSelectionModule: typeof globalThis.BLBPageSelectionButtonModule?.initialize === 'function',
+              selectionCoreDependencies: typeof globalThis.BLBSourceBibleRedirectModule?.initialize === 'function' &&
+                typeof globalThis.BLBKingsBibleCollector?.initialize === 'function'
             })
           });
           return result?.result || null;
         });
         await expect.poll(readMarkers, { timeout: 15000, message: 'isolated-world scripts should activate for ' + scenario.name })
           .toEqual(scenario.expectedMarkers);
+        if (scenario.expectedMarkers.pageSelectionModule) {
+          await page.locator('main').evaluate(element => {
+            const textNode = element.firstChild;
+            const text = textNode?.textContent || '';
+            const start = text.indexOf('John 3:16');
+            if (!textNode || start < 0) throw new Error('selection fixture text is missing');
+            const range = document.createRange();
+            range.setStart(textNode, start);
+            range.setEnd(textNode, start + 'John 3:16'.length);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
+          });
+          await expect(page.locator('#blb-suite-page-selection-button'), scenario.name)
+            .toBeVisible({ timeout: 5000 });
+        }
         const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
         let extensionSampleCount = 0;
         let sampledExtensionCpuUs = 0;
@@ -188,14 +248,15 @@ test('profile feature-specific content-script activation paths and retained rend
   }
 
   const report = {
-    scenario: 'same-origin, same-build dynamic content-script activation path comparison',
+    scenario: 'same-origin content-script activation comparison, including a test-only reduced selection-core registration',
     origin: 'https://example.com/',
-    order: '31 repetitions per scenario; scenario order rotates each repetition',
+    order: '31 repetitions per scenario; scenario order rotates each repetition. The reduced selection-core bundle is registered only by this test after confirming production still requests the full bundle.',
     caveats: [
       'V8 CPU samples are approximate; the readiness probe runs after profiling stops and is excluded.',
       'The redirect-only scripts are very short; their sample coverage is reported but not used as a pass/fail threshold.',
       'Renderer heap is process/document-level and includes browser/isolated-world overhead; it is not a per-extension-object heap measurement.',
-      'The profile reloads one same-origin tab after each settings/registration transition to avoid stale registration races.'
+      'The profile reloads one same-origin tab after each settings/registration transition to avoid stale registration races.',
+      'The reduced selection-core list is a test-only candidate, not a production registration path. It is accepted only when required isolated-world dependencies load and the Show on BLB button responds to a real selected Bible reference.'
     ],
     summaries
   };
