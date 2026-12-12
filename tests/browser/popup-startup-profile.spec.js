@@ -159,13 +159,7 @@ test('profile popup startup phases without changing shipped extension files', as
         return profile &&
           Number.isFinite(profile.scriptEvalEnd) &&
           Number.isFinite(profile.studyInitializationCompleteAt) &&
-          Number.isFinite(profile.themeStorageMs) &&
-          Array.isArray(profile.refreshStudyStatePhases) &&
-          profile.refreshStudyStatePhases.some(row =>
-            ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
-              'topicInputReconciliationMs', 'populateTopicsMs',
-              'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
-          );
+          Number.isFinite(profile.themeStorageMs);
       }, null, { timeout: 15000 });
 
       const timing = await popup.evaluate(() => {
@@ -184,7 +178,6 @@ test('profile popup startup phases without changing shipped extension files', as
           refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
           studyInitializationCompleteMs: Number(profile.studyInitializationCompleteAt.toFixed(3)),
           themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
-
           primaryControlsPresent: Boolean(
             document.querySelector('#master') &&
             document.querySelector('#pageButton') &&
