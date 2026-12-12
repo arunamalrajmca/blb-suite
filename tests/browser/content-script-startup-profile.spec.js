@@ -13,6 +13,13 @@ function median(values) {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
+const CONTENT_JS_PHASES = [
+  { name: 'top-level helpers and redirect setup', startLine: 1, endLine: 780 },
+  { name: 'reference and contextual resolver definitions', startLine: 781, endLine: 3416 },
+  { name: 'double-click resolver and listener setup', startLine: 3417, endLine: 4174 },
+  { name: 'page-selection button and settings lifecycle', startLine: 4175, endLine: 4365 }
+];
+
 function summarizeProfile(profile, extensionId) {
   const nodes = new Map(profile.nodes.map(node => [node.id, node]));
   const cpuByFile = new Map();
@@ -58,6 +65,26 @@ function summarizeProfile(profile, extensionId) {
   const lines = [...sampledTicksByLine.entries()]
     .map(([source, sampledTicks]) => ({ source, sampledTicks, approximateSampledCpuMs: Number(sampledTicks.toFixed(3)) }))
     .sort((left, right) => right.sampledTicks - left.sampledTicks || left.source.localeCompare(right.source));
+  // Position ticks are V8's approximate source-line attribution. Group only
+  // content.js ticks into stable, documented lifecycle phases; this adds no
+  // runtime instrumentation and does not alter the extension bundle.
+  const contentJsPhaseTicks = new Map(CONTENT_JS_PHASES.map(phase => [phase.name, 0]));
+  let contentJsUnclassifiedTicks = 0;
+  for (const [source, ticks] of sampledTicksByLine) {
+    const separator = source.lastIndexOf(':');
+    const file = source.slice(0, separator);
+    if (file !== 'content.js') continue;
+    const lineNumber = Number(source.slice(separator + 1));
+    const phase = CONTENT_JS_PHASES.find(item => lineNumber >= item.startLine && lineNumber <= item.endLine);
+    if (phase) contentJsPhaseTicks.set(phase.name, contentJsPhaseTicks.get(phase.name) + ticks);
+    else contentJsUnclassifiedTicks += ticks;
+  }
+  const contentJsPhases = CONTENT_JS_PHASES.map(phase => ({
+    phase: phase.name,
+    sourceLineRange: [phase.startLine, phase.endLine],
+    sampledTicks: contentJsPhaseTicks.get(phase.name),
+    approximateSampledCpuMs: Number(contentJsPhaseTicks.get(phase.name).toFixed(3))
+  }));
   const functions = [...cpuByFunction.entries()]
     .map(([functionName, microseconds]) => ({ function: functionName, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
     .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.function.localeCompare(right.function));
@@ -67,7 +94,9 @@ function summarizeProfile(profile, extensionId) {
     extensionSampleCount,
     files,
     functions,
-    lines
+    lines,
+    contentJsPhases,
+    contentJsUnclassifiedTicks
   };
 }
 
@@ -135,7 +164,9 @@ test('profile ordinary-site content-script startup CPU after lazy KJV word-index
         extensionSampleCount: profile.extensionSampleCount,
         files: profile.files,
         functions: profile.functions,
-        lines: profile.lines
+        lines: profile.lines,
+        contentJsPhases: profile.contentJsPhases,
+        contentJsUnclassifiedTicks: profile.contentJsUnclassifiedTicks
       };
       measurements.push(measurement);
       fs.appendFileSync(outputPath, JSON.stringify(measurement) + '\n');
@@ -152,6 +183,7 @@ test('profile ordinary-site content-script startup CPU after lazy KJV word-index
   const aggregateByFile = new Map();
   const aggregateByFunction = new Map();
   const aggregateByLine = new Map();
+  const aggregateContentJsPhases = new Map(CONTENT_JS_PHASES.map(phase => [phase.name, []]));
   for (const measurement of measurements) {
     for (const file of measurement.files) {
       aggregateByFile.set(file.file, (aggregateByFile.get(file.file) || 0) + file.sampledCpuMs);
@@ -161,6 +193,9 @@ test('profile ordinary-site content-script startup CPU after lazy KJV word-index
     }
     for (const line of measurement.lines) {
       aggregateByLine.set(line.source, (aggregateByLine.get(line.source) || 0) + line.sampledTicks);
+    }
+    for (const phase of measurement.contentJsPhases) {
+      aggregateContentJsPhases.get(phase.phase).push(phase.sampledTicks);
     }
   }
   const report = {
@@ -177,6 +212,15 @@ test('profile ordinary-site content-script startup CPU after lazy KJV word-index
       .map(([source, sampledTicks]) => ({ source, sampledTicks, approximateSampledCpuMs: Number(sampledTicks.toFixed(3)) }))
       .sort((left, right) => right.sampledTicks - left.sampledTicks || left.source.localeCompare(right.source))
       .slice(0, 40),
+    medianContentJsPhaseAttribution: CONTENT_JS_PHASES.map(phase => {
+      const values = aggregateContentJsPhases.get(phase.name);
+      return {
+        phase: phase.name,
+        sourceLineRange: [phase.startLine, phase.endLine],
+        medianSampledTicks: median(values),
+        medianApproximateSampledCpuMs: Number(median(values).toFixed(3))
+      };
+    }),
     aggregateSampledCpuByFunction: [...aggregateByFunction.entries()]
       .map(([fn, sampledCpuMs]) => ({ function: fn, sampledCpuMs: Number(sampledCpuMs.toFixed(3)) }))
       .sort((left, right) => right.sampledCpuMs - left.sampledCpuMs || left.function.localeCompare(right.function))
