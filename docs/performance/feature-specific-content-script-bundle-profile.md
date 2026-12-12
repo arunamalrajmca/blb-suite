@@ -49,3 +49,12 @@ The same profile spec also runs 31 paired activations on a GotQuestions article 
 The test verifies the production 24-file registration before the comparison. It updates only the isolated-world registration in the test context; the separate GotQuestions MAIN-world click guard remains registered and identical in both variants. After each reload, the test checks the source-collector module and site registry, then clicks the collector button and requires the same deduplicated John 3:16 and Romans 8:1 references from both variants.
 
 This qualifies only the GotQuestions source-page collection path. It does not qualify other registered source hosts, Webster's specialized collector, BLB-only navigation modules, Study capture, clipboard formatting, or MultiVerse helpers. The reduced list is a test-only candidate; production registration remains unchanged unless a broader feature-equivalence audit and repeatable measured benefit justify a future change.
+
+
+## Webster's 1828 collector dependency-isolation experiment
+
+The same profile spec also runs 31 paired activations on a Webster dictionary-entry fixture. The production registration contains the 22 shared feature files plus the two redirect handlers (24 isolated-world files). The test-only 12-file candidate substitutes `webster-collector.js` for `source-page-collector.js`, while retaining the shared initialization, source-site registry, required content coordinator modules, and page-button drag helper.
+
+The test verifies the production registration before the comparison. After each reload, it checks the Webster collector module and the `collectorModule: "webster"` registry entry. It then clicks the Webster-specific button and requires the same deduplicated John 3:16 and Romans 8:1 references from both variants.
+
+This qualifies only the Webster 1828 dictionary-entry collector path. It does not qualify other source hosts or other optional features. The reduced list is registered only in the test context; production loading remains unchanged unless broader feature-equivalence checks and repeatable, meaningful measurements justify a future change.
