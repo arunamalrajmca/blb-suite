@@ -76,3 +76,12 @@ The profile spec also runs 31 paired activations on a The King's Bible dictionar
 The test verifies the production registration before the comparison. After each reload, it checks the Kings Bible collector module and the `collectorModule: "kings-bible"` registry entry. It clicks the dictionary collector button and requires the same deduplicated Genesis 1:1 and Exodus 2:3 references from both variants.
 
 This qualifies only the dictionary-entry collector path. The Concordance multi-page pagination path and other source hosts are not qualified by this experiment. The reduced list is test-only; production registration remains unchanged unless broader equivalence checks and repeatable, meaningful measurements justify a future change.
+
+
+## DailyVerses source-page collector dependency-isolation experiment
+
+The profile spec also runs 31 paired activations on a DailyVerses topic page. The production registration contains the 22 shared feature files plus the two redirect handlers (24 isolated-world files). The test-only 12-file candidate retains the shared initialization, source-site registry, generic source-page collector, required content coordinator modules, and page-button drag helper.
+
+The test verifies the production registration before the comparison. After each reload, it checks the source-page collector module and the `dailyverses` registry entry. It clicks the DailyVerses collector button and requires the same three KJV references—Mark 11:24, Ephesians 3:16–17, and Hebrews 11:6—from both variants.
+
+This qualifies only the DailyVerses topic-page path. Other source hosts remain unqualified. The reduced list is test-only; production registration remains unchanged unless broader equivalence checks and repeatable, meaningful measurements justify a future change.
