@@ -93,10 +93,11 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
       if (/(^|\/)manifest[^/]*\.json$/i.test(path)) selected.add("repository");
     } else if (/^tests\/|^regression-suite\//.test(path) && /\.(?:html|json)$/i.test(path)) {
       add(selected, ["repository", "owner", "cross_module", "unified"]);
-    } else if (path === ".github/workflows/browser-e2e-performance.yml") {
-      // Performance profiling/reporting workflow edits do not alter application
-      // execution roots. Keep the expensive repository graph scans out of
-      // performance-only CI changes; the workflow and selector contracts cover them.
+    } else if (path === ".github/workflows/browser-e2e-performance.yml" ||
+               path === ".github/workflows/ast-audit-regressions.yml") {
+      // Performance reporting and focused audit-test orchestration do not alter
+      // application execution roots. Their dedicated workflow/selector contracts
+      // cover them without launching repository-wide graph scans.
       continue;
     } else if (/^\.github\/workflows\/|^\.github\/actions\//.test(path) &&
                /(?:\.ya?ml|\.sh|\.js|\.mjs)$/.test(path)) {
