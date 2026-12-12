@@ -318,8 +318,10 @@ test('profile popup startup with empty and populated Study history', async ({
           Number.isFinite(profile.studyInitializationCompleteAt) &&
           Number.isFinite(profile.refreshStudyStateMessageMs) &&
           Number.isFinite(profile.themeStorageMs) &&
+          Number.isFinite(profile.startupRefreshStateSerial) &&
           Array.isArray(profile.refreshStudyStatePhases) &&
           profile.refreshStudyStatePhases.some(row =>
+            row.serial === profile.startupRefreshStateSerial &&
             ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
               'topicInputReconciliationMs', 'populateTopicsMs',
               'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
@@ -338,6 +340,7 @@ test('profile popup startup with empty and populated Study history', async ({
           refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
           themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
           refreshStudyStatePhases: profile.refreshStudyStatePhases.find(row =>
+            row.serial === profile.startupRefreshStateSerial &&
             ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
               'topicInputReconciliationMs', 'populateTopicsMs',
               'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
@@ -351,6 +354,10 @@ test('profile popup startup with empty and populated Study history', async ({
         };
       });
       expect(timing.primaryControlsPresent).toBe(true);
+      expect(timing.refreshStudyStatePhases.startup).toBe(true);
+      expect(Math.abs(
+        timing.refreshStudyStatePhases.totalMs - timing.refreshStudyStateMs
+      )).toBeLessThan(5);
       for (const key of [
         'primaryUiReadyMs', 'studyInitializationCompleteMs',
         'refreshStudyStateMessageMs', 'refreshStudyStateMs',
