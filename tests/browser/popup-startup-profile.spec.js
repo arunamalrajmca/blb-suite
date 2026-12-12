@@ -347,19 +347,21 @@ test('profile popup startup with empty and populated Study history', async ({
       ]) {
         expect(Number.isFinite(timing[key]), key + ' must be finite').toBe(true);
       }
+      let backgroundStudyState = null;
       await expect.poll(async () => {
         const state = await extensionWorker.evaluate(() =>
           globalThis.__BLB_STUDY_UI_PROFILE__ || null
         );
-        return Boolean(
+        const complete = Boolean(
           state &&
           state.sessionCount === datasets[scenario].studySessions.length &&
-          state.topicCount === datasets[scenario].studyTopics.length
+          state.topicCount === datasets[scenario].studyTopics.length &&
+          ['storageLoadMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']
+            .every(key => Number.isFinite(state[key]))
         );
+        if (complete) backgroundStudyState = state;
+        return complete;
       }).toBe(true);
-      const backgroundStudyState = await extensionWorker.evaluate(() =>
-        globalThis.__BLB_STUDY_UI_PROFILE__ || null
-      );
       for (const key of ['storageLoadMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
         expect(Number.isFinite(backgroundStudyState[key]), 'background Study ' + key).toBe(true);
       }
