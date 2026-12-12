@@ -1,0 +1,36 @@
+# Feature-specific content-script activation profile
+
+**Purpose:** measure the actual dynamic content-script paths used on one ordinary web origin before considering any bundle split or conditional-loading change.
+
+## Scenarios
+
+The Playwright profile runs 31 repetitions of each scenario on the same origin (`https://example.com/`) in one persistent Chromium context. Scenario order rotates each repetition.
+
+1. **No content scripts:** master enabled, no per-site feature, Redirect off.
+2. **Redirect-only bundle:** master enabled, no per-site feature, Redirect on. The test origin is not in the configured redirect-host set, so the selector should register only `redirect-scripttagger.js` and `redirect-bibleref-ranges.js`.
+3. **Full feature bundle:** Show on BLB page-selection button enabled for the test origin, Redirect off. The selector should register the current 22-file bundle.
+
+Before each navigation, the test verifies the actual persisted dynamic registration returned by `chrome.scripting.getRegisteredContentScripts()`. After navigation it checks isolated-world markers to verify that the expected scripts really activated, rather than treating registration alone as proof of execution.
+
+## Measurements
+
+Each activation records:
+
+- V8 sampled extension CPU during navigation, readiness probing, and a fixed 250 ms post-readiness window.
+- Renderer `Runtime.getHeapUsage()` used and total heap.
+- Navigation-to-measurement elapsed time.
+- Exact registered script-file inventory.
+
+Raw per-activation JSONL and a median summary are uploaded as a workflow artifact.
+
+## Interpretation limits
+
+- V8 CPU sampling is statistical and approximate. A zero-sample activation is retained; broad coverage and medians are evaluated across all repetitions.
+- Renderer heap is process/document-level and includes page and isolated-world overhead. It is **not** a direct measurement of memory owned exclusively by the extension.
+- The readiness probe itself executes a small function in the isolated world and is included in the CPU window for all scenarios.
+- The three paths are compared on the same origin and browser context, but they are not a per-feature heap attribution or proof that individual files can be removed safely.
+- This profile measures activation costs only. It does not change production loading, manifest declarations, registration behavior, or feature dependencies.
+
+## Decision rule
+
+Do not split the shared bundle or change production content-script registration from these measurements alone. Any proposed optimization must show a repeatable, meaningful reduction in end-to-end cost and pass behavior-equivalence tests for the affected features, permission lifecycle, reinjection, and tab recovery.
