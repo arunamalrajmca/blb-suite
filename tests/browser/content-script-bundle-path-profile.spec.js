@@ -178,5 +178,6 @@ test('profile feature-specific content-script activation paths and retained rend
     ],
     summaries
   };
+  fs.appendFileSync(outputPath, JSON.stringify({ summary: report }) + '\n');
   console.log('BLB_CONTENT_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
 });
