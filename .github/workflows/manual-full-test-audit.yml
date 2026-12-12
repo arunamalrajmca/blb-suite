@@ -395,6 +395,7 @@ jobs:
             list_output="$RUNNER_TEMP/blb-playwright-list.txt"
             test_list="$RUNNER_TEMP/blb-playwright-test-list.txt"
             # Delegated performance case: measures service-worker heap and Chromium process-tree RSS/PSS before and after lazy corpus use.
+            # Delegated performance case: profile feature-specific content-script activation paths and retained renderer heap.
             if ! npx playwright test --list --reporter=list > "$list_output" 2>&1; then
               cat "$list_output"
               exit 1
