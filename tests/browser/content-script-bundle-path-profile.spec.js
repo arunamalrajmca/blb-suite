@@ -435,6 +435,12 @@ test('profile full versus reduced source-page collector activation and behavior'
           { book: 'john', chapter: 3, from: 16, url: 'https://www.blueletterbible.org/kjv/jhn/3/16/' },
           { book: 'romans', chapter: 8, from: 1, url: 'https://www.blueletterbible.org/kjv/rom/8/1/' }
         ]);
+        // The production message handler may open a BLB tab. Close auxiliary
+        // pages after the capture so repeated samples do not accumulate tabs.
+        await page.waitForTimeout(100);
+        for (const extraPage of context.pages()) {
+          if (extraPage !== page) await extraPage.close().catch(() => {});
+        }
 
         const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
         let extensionSampleCount = 0;
