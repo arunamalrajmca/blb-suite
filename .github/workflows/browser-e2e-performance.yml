@@ -1350,7 +1350,7 @@ jobs:
               '',
               'The separate GotQuestions MAIN-world click guard remains unchanged. CPU values are statistical; renderer heap includes page and isolated-world overhead.'
             ];
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\\n');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
             console.log(lines.join('\n'));
           NODE
           fi
