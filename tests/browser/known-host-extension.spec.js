@@ -10,6 +10,21 @@ test('Bible.com selection control is created on the first selection after explic
   });
   await page.goto('https://www.bible.com/', { waitUntil: 'domcontentloaded', timeout: 45000 });
   await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(0);
+
+  // Wait for the isolated-world content script to finish loading the user's
+  // site preference and attach its mouseup listener. Navigation completion does
+  // not guarantee that asynchronous extension settings initialization is done.
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    if (!tabs[0]?.id) return false;
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: tabs[0].id },
+      world: 'ISOLATED',
+      func: () => typeof window.__blbSuitePageButtonHandlersV2?.mouseup === 'function'
+    });
+    return injected?.result === true;
+  }), { timeout: 10000 }).toBe(true);
+
   await page.evaluate(() => {
     const target = document.createElement('p');
     target.textContent = 'John 3:16';
