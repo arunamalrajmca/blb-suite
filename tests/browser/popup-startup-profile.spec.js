@@ -246,25 +246,31 @@ test('compare popup startup with a cold versus warm extension service worker', a
   let [worker] = context.serviceWorkers();
   if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 15000 });
   const extensionId = worker.url().split('/')[2];
-  await worker.evaluate(async () => {
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const { masterEnabled } = await chrome.storage.local.get({ masterEnabled: null });
-      if (masterEnabled !== null) break;
-      await new Promise(resolve => setTimeout(resolve, 25));
-      if (attempt === 99) throw new Error('Extension defaults were not initialized');
-    }
-    await chrome.storage.local.set({
-      masterEnabled: true,
-      pageSelectionButtonSites: {},
-      doubleClickBlbSites: {},
-      redirectEnabled: false,
-      popupTheme: 'dark',
-      studyTopics: [],
-      studySessions: [],
-      studySelectedTopic: '',
-      studyAutoStopMinutes: 15
+
+  // Configure the profile through an extension page, not Worker.evaluate().
+  // Attaching a debugger to an MV3 worker can keep it alive and invalidate
+  // the natural-idle termination measurement.
+  const setupPage = await context.newPage();
+  try {
+    await setupPage.goto(`chrome-extension://${extensionId}/popup.html`, {
+      waitUntil: 'domcontentloaded'
     });
-  });
+    await setupPage.evaluate(async () => {
+      await chrome.storage.local.set({
+        masterEnabled: true,
+        pageSelectionButtonSites: {},
+        doubleClickBlbSites: {},
+        redirectEnabled: false,
+        popupTheme: 'dark',
+        studyTopics: [],
+        studySessions: [],
+        studySelectedTopic: '',
+        studyAutoStopMinutes: 15
+      });
+    });
+  } finally {
+    await setupPage.close();
+  }
 
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, '');
@@ -350,12 +356,13 @@ test('compare popup startup with a cold versus warm extension service worker', a
     }
   };
 
+  // Start from a naturally idle-terminated worker. After each cold sample,
+  // measure a warm popup, then wait for normal idle termination again.
+  let workerIdleWaitMs = await waitForWorkerStop();
   for (let sample = 1; sample <= sampleCount; sample++) {
-    // Warm sample first, then allow the MV3 worker to reach its normal idle
-    // termination before measuring the next popup's cold worker wake-up.
-    await runPopupSample(sample, 'warm');
-    const workerIdleWaitMs = await waitForWorkerStop();
     await runPopupSample(sample, 'cold', workerIdleWaitMs);
+    await runPopupSample(sample, 'warm');
+    if (sample < sampleCount) workerIdleWaitMs = await waitForWorkerStop();
   }
 
   const summary = {
