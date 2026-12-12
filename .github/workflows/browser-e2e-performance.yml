@@ -1309,10 +1309,10 @@ jobs:
             const lines = [
               '## Feature-specific content-script activation paths',
               '',
-              '| Scenario | Median sampled extension CPU | Median renderer used heap | Median activation elapsed |',
-              '|---|---:|---:|---:|',
+              '| Scenario | Registered JS files | Median sampled extension CPU | Median renderer used heap | Median activation elapsed |',
+              '|---|---:|---:|---:|---:|',
               ...Object.entries(item.summary.summaries).map(([name, value]) =>
-                '| ' + name + ' | ' + value.medianSampledExtensionCpuMs + ' ms | ' +
+                '| ' + name + ' | ' + value.registeredScriptFiles.length + ' | ' + value.medianSampledExtensionCpuMs + ' ms | ' +
                 value.medianRendererUsedHeapMiB + ' MiB | ' + value.medianElapsedMs + ' ms |'),
               '',
               'Samples per scenario: ' + item.summary.order,
