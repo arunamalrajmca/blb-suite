@@ -91,6 +91,14 @@ test('profile feature-specific content-script activation paths and retained rend
       const offset = (sample - 1) % scenarios.length;
       const orderedScenarios = [...scenarios.slice(offset), ...scenarios.slice(0, offset)];
       for (const scenario of orderedScenarios) {
+        // A test-only candidate registration must not leak into the next path.
+        await extensionWorker.evaluate(async () => {
+          const registrations = await chrome.scripting.getRegisteredContentScripts();
+          const ids = registrations
+            .filter(item => item.id === 'blb-feature-profile-selection-core')
+            .map(item => item.id);
+          if (ids.length) await chrome.scripting.unregisterContentScripts({ ids });
+        });
         await extensionStorage.set({
           masterEnabled: true,
           ...scenario.settings
