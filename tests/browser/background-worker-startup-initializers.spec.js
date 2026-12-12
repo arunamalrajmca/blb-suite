@@ -90,6 +90,16 @@ test('profile background startup listener registrations and synchronous initiali
     source = source.replace(normalizationCall,
       "__BLB_PROFILE_TIME_STARTUP_CALL('study-session-normalization-helpers', () => " + normalizationCall + ')');
 
+    const factoryCalls = [
+      ['multiverse-reference-helpers', 'BLBMultiVerseReferenceHelpers.createMultiVerseReferenceHelpers({ canonicalStoredRef, bookData })'],
+      ['study-session-export-helpers', 'BLBStudySessionExport.createStudySessionExportHelpers({ studyBookCanonicalKey, studyBookDisplayName, sortStudyRefs })']
+    ];
+    for (const [name, call] of factoryCalls) {
+      if (!source.includes(call)) throw new Error('Helper factory initializer was not found: ' + name);
+      source = source.replace(call,
+        '__BLB_PROFILE_TIME_STARTUP_CALL(' + JSON.stringify(name) + ', () => ' + call + ')');
+    }
+
     for (const name of [
       'recoverPendingSiteFeatureTogglesAfterWorkerStart',
       'schedulePendingSiteFeatureToggleCleanup',
@@ -175,6 +185,12 @@ test('profile background startup listener registrations and synchronous initiali
         expect(sample.importTimings.every(item =>
           typeof item.script === 'string' && Number.isFinite(item.durationMs) && item.durationMs >= 0)).toBe(true);
         expect(sample.initializerTimings.length).toBeGreaterThanOrEqual(5);
+        for (const name of ['study-session-normalization-helpers', 'multiverse-reference-helpers', 'study-session-export-helpers']) {
+          const timings = sample.initializerTimings.filter(item => item.name === name);
+          expect(timings).toHaveLength(1);
+          expect(Number.isFinite(timings[0].durationMs)).toBe(true);
+          expect(timings[0].durationMs).toBeGreaterThanOrEqual(0);
+        }
         for (const key of ['importsMs', 'postImportTopLevelMs', 'totalTopLevelMs']) {
           expect(Number.isFinite(sample[key])).toBe(true);
           expect(sample[key]).toBeGreaterThanOrEqual(0);
