@@ -819,6 +819,58 @@ jobs:
           npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep "profile background service-worker startup with individual versus batched imports" --workers=1 --reporter=line
           test -s "$BLB_BACKGROUND_IMPORT_PROFILE_OUTPUT"
 
+      - name: Summarize per-import and paired startup timings
+        if: always() && hashFiles('${{ runner.temp }}/background-import-profile.jsonl') != ''
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/background-import-profile.jsonl
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse);
+          const median = values => {
+            const sorted = [...values].sort((a, b) => a - b);
+            return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
+          };
+          const individual = rows.filter(row => row.variant === 'individual');
+          const batched = rows.filter(row => row.variant === 'batched');
+          const paired = individual.map(before => {
+            const after = batched.find(row => row.repetition === before.repetition);
+            return after ? {
+              importDelta: after.importDurationMs - before.importDurationMs,
+              startupDelta: after.startupToFirstEvaluationMs - before.startupToFirstEvaluationMs
+            } : null;
+          }).filter(Boolean);
+          const scripts = [...new Set(individual.flatMap(row => (row.phases || []).map(phase => phase.script)))];
+          const lines = [
+            '## Background service-worker import batching profile',
+            '',
+            '| Metric | Individual imports | Batched imports |',
+            '|---|---:|---:|',
+            '| Import duration | ' + median(individual.map(row => row.importDurationMs)).toFixed(2) + ' ms | ' + median(batched.map(row => row.importDurationMs)).toFixed(2) + ' ms |',
+            '| Startup to first evaluation | ' + median(individual.map(row => row.startupToFirstEvaluationMs)).toFixed(2) + ' ms | ' + median(batched.map(row => row.startupToFirstEvaluationMs)).toFixed(2) + ' ms |',
+            '',
+            'Paired median import delta (batched − individual): ' + median(paired.map(row => row.importDelta)).toFixed(2) + ' ms.',
+            'Paired median startup delta (batched − individual): ' + median(paired.map(row => row.startupDelta)).toFixed(2) + ' ms.',
+            'Improved pairs: import ' + paired.filter(row => row.importDelta < 0).length + '/' + paired.length +
+              '; startup ' + paired.filter(row => row.startupDelta < 0).length + '/' + paired.length + '.',
+            '',
+            '### Individual import cost by script',
+            '',
+            '| Script | Median |',
+            '|---|---:|',
+            ...scripts.map(script => '| ' + script + ' | ' +
+              median(individual.flatMap(row => (row.phases || []).filter(phase => phase.script === script).map(phase => phase.durationMs))).toFixed(3) + ' ms |'),
+            '',
+            'Samples: ' + individual.length + ' individual and ' + batched.length + ' batched; paired repetitions: ' + paired.length + '.'
+          ];
+          const summary = lines.join('\\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\\n');
+          console.log(summary);
+          if (individual.length !== 31 || batched.length !== 31 || paired.length !== 31) {
+            throw new Error('Expected 31 complete individual/batched import profile pairs.');
+          }
+          NODE
+
       - name: Upload background import profile
         if: always()
         uses: actions/upload-artifact@v6
