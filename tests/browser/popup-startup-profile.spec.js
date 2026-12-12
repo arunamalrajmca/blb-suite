@@ -462,13 +462,13 @@ test('profile popup startup with empty and populated Study history', async ({
           state &&
           state.sessionCount === datasets[scenario].studySessions.length &&
           state.topicCount === datasets[scenario].studyTopics.length &&
-          ['storageLoadMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']
+          ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']
             .every(key => Number.isFinite(state[key]))
         );
         if (complete) backgroundStudyState = state;
         return complete;
       }).toBe(true);
-      for (const key of ['storageLoadMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
+      for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
         expect(Number.isFinite(backgroundStudyState[key]), 'background Study ' + key).toBe(true);
       }
       const record = {
@@ -515,7 +515,7 @@ test('profile popup startup with empty and populated Study history', async ({
         Number(median(values).toFixed(3));
     }
   }
-  for (const key of ['storageLoadMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
+  for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
     for (const scenario of ['empty', 'populated']) {
       const values = measurements
         .filter(row => row.scenario === scenario)

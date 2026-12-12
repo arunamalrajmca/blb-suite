@@ -211,11 +211,26 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           background = background.replace(before, after);
         };
         replaceBackgroundOnce(
+          `async function getStudySessions() {
+  const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});
+  const cleaned = sanitizeStudySessions(data.studySessions);`,
+          `async function getStudySessions() {
+  const __blbStudyReadProfile = globalThis.__BLB_STUDY_UI_PROFILE__ || null;
+  const __blbStudyStorageGetStartedAt = performance.now();
+  const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});
+  if (__blbStudyReadProfile) __blbStudyReadProfile.storageGetMs = performance.now() - __blbStudyStorageGetStartedAt;
+  const __blbStudySanitizeStartedAt = performance.now();
+  const cleaned = sanitizeStudySessions(data.studySessions);
+  if (__blbStudyReadProfile) __blbStudyReadProfile.sanitizeMs = performance.now() - __blbStudySanitizeStartedAt;`,
+          'Study storage retrieval and sanitization'
+        );
+        replaceBackgroundOnce(
           `async function getStudyUiState() {
   const data = await getStudySessions();`,
           `async function getStudyUiState() {
   const __blbStudyUiStartedAt = performance.now();
   const __blbStudyUiProfile = {};
+  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;
   const __blbStudyStorageStartedAt = performance.now();
   const data = await getStudySessions();
   __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;
