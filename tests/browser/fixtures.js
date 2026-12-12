@@ -168,6 +168,35 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         }
         fs.writeFileSync(contentPath, source);
       }
+      if (process.env.BLB_PROFILE_POPUP_STARTUP_PHASES === '1') {
+        const popupPath = path.join(extensionPath, 'popup.js');
+        let popup = fs.readFileSync(popupPath, 'utf8');
+        const replaceOnce = (before, after, label) => {
+          if (popup.split(before).length !== 2) {
+            throw new Error('Unable to instrument popup startup phase: ' + label);
+          }
+          popup = popup.replace(before, after);
+        };
+        popup = "globalThis.__BLB_POPUP_STARTUP_PROFILE__ = { scriptStart: performance.now() };\\n" + popup;
+        replaceOnce('async function getState() {',
+          "async function getState() {\\n  const __blbGetStateStartedAt = performance.now();", 'getState start');
+        replaceOnce('  return {\\n    master: data.masterEnabled !== false,',
+          "  globalThis.__BLB_POPUP_STARTUP_PROFILE__.getStateMs = performance.now() - __blbGetStateStartedAt;\\n  return {\\n    master: data.masterEnabled !== false,", 'getState end');
+        replaceOnce('      const initialState = await getState();',
+          "      const __blbInitialStateStartedAt = performance.now();\\n      const initialState = await getState();\\n      globalThis.__BLB_POPUP_STARTUP_PROFILE__.initialGetStateMs = performance.now() - __blbInitialStateStartedAt;", 'initial getState');
+        replaceOnce('    if (initialSettingsGeneration === popupSettingsRefreshGeneration) render(initialState);',
+          "    if (initialSettingsGeneration === popupSettingsRefreshGeneration) {\\n      const __blbRenderStartedAt = performance.now();\\n      render(initialState);\\n      globalThis.__BLB_POPUP_STARTUP_PROFILE__.initialRenderMs = performance.now() - __blbRenderStartedAt;\\n    }", 'initial render');
+        replaceOnce("    document.body.classList.remove('popup-loading');",
+          "    document.body.classList.remove('popup-loading');\\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.primaryUiReadyAt = performance.now();", 'primary UI ready');
+        replaceOnce('  await loadSelectedTopic();\\n  await refreshStudyState();\\n  await refreshStudyAutoStop();',
+          "  let __blbStudyPhaseStartedAt = performance.now();\\n  await loadSelectedTopic();\\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.loadSelectedTopicMs = performance.now() - __blbStudyPhaseStartedAt;\\n  __blbStudyPhaseStartedAt = performance.now();\\n  await refreshStudyState();\\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMs = performance.now() - __blbStudyPhaseStartedAt;\\n  __blbStudyPhaseStartedAt = performance.now();\\n  await refreshStudyAutoStop();\\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyAutoStopMs = performance.now() - __blbStudyPhaseStartedAt;\\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.studyInitializationCompleteAt = performance.now();", 'study initialization');
+        replaceOnce("  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {",
+          "  const __blbThemeReadStartedAt = performance.now();\\n  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {\\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themeStorageMs = performance.now() - __blbThemeReadStartedAt;", 'theme storage read');
+        replaceOnce("  }).catch(() => {\\n    if (themeInteractionGeneration === initialThemeGeneration) applyTheme('dark');\\n  });",
+          "  }).catch(() => {\\n    if (themeInteractionGeneration === initialThemeGeneration) applyTheme('dark');\\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themeStorageMs = performance.now() - __blbThemeReadStartedAt;\\n  });\\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.themePreferenceAppliedAt = performance.now();", 'theme storage fallback');
+        popup += "\\nglobalThis.__BLB_POPUP_STARTUP_PROFILE__.scriptEvalEnd = performance.now();\\n";
+        fs.writeFileSync(popupPath, popup);
+      }
       // Generate the compressed search sidecars from the authoritative source
       // datasets before launching the unpacked test extension.
       execFileSync(process.execPath, [
