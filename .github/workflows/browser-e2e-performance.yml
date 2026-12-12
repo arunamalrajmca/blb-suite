@@ -1040,7 +1040,7 @@ jobs:
           const fs = require('node:fs');
           const file = process.env.PROFILE_PATH;
           if (fs.existsSync(file) && fs.statSync(file).size > 0) {
-            const rows = fs.readFileSync(file, 'utf8').trim().split(/\\r?\\n/).map(line => JSON.parse(line));
+            const rows = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
             const median = values => {
               const sorted = [...values].sort((a, b) => a - b);
               return sorted[Math.floor(sorted.length / 2)];
@@ -1057,7 +1057,7 @@ jobs:
               'Startup improved in ' + rows.filter(row => row.startupDeltaMs < 0).length + '/' + rows.length + ' pairs; first Study use was slower in ' + rows.filter(row => row.firstUseDeltaMs > 0).length + '/' + rows.length + ' pairs.',
               'All paired Study normalization outputs were asserted equivalent.'
             ];
-            const summary = lines.join('\\n');
+            const summary = lines.join('\n');
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\\n');
             console.log(summary);
           } else {
