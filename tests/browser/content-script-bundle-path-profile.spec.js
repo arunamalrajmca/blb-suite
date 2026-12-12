@@ -101,6 +101,12 @@ test('profile feature-specific content-script activation paths and retained rend
         const startedAt = Date.now();
         await page.reload({ waitUntil: 'domcontentloaded' });
 
+        // Keep the measured CPU window free of the extension-injected readiness
+        // probe. Navigation and a fixed post-navigation interval are measured;
+        // marker verification runs only after the CPU profile has stopped.
+        await page.waitForTimeout(250);
+        const stopped = await cdp.send('Profiler.stop');
+        const elapsedMs = Date.now() - startedAt;
         const readMarkers = () => extensionWorker.evaluate(async () => {
           const [tab] = await chrome.tabs.query({ url: 'https://example.com/' });
           if (!Number.isInteger(tab?.id)) return null;
@@ -117,9 +123,6 @@ test('profile feature-specific content-script activation paths and retained rend
         });
         await expect.poll(readMarkers, { timeout: 15000, message: 'isolated-world scripts should activate for ' + scenario.name })
           .toEqual(scenario.expectedMarkers);
-
-        await page.waitForTimeout(250);
-        const stopped = await cdp.send('Profiler.stop');
         const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
         let extensionSampleCount = 0;
         let sampledExtensionCpuUs = 0;
@@ -138,7 +141,7 @@ test('profile feature-specific content-script activation paths and retained rend
         const record = {
           sample,
           scenario: scenario.name,
-          elapsedMs: Date.now() - startedAt,
+          elapsedMs,
           extensionSampleCount,
           sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
           rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
