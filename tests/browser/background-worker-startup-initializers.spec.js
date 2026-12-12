@@ -47,9 +47,8 @@ test('profile background startup listener registrations and synchronous initiali
       throw new Error('Unable to instrument individual background startup imports');
     }
 
-    source = "self.addEventListener('error', event => { globalThis.__BLB_STARTUP_SCRIPT_ERROR__ = {message:String(event.message || ''), filename:String(event.filename || ''), line:event.lineno || 0}; });\\n" + 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\\n' + source;
+    source = "self.addEventListener('error', event => { globalThis.__BLB_STARTUP_SCRIPT_ERROR__ = {message:String(event.message || ''), filename:String(event.filename || ''), line:event.lineno || 0}; });\\n" + 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\\n' + 'const __BLB_STARTUP_IMPORT_TIMINGS = [];\\n' + source;
     const helpers = [
-      'const __BLB_STARTUP_IMPORT_TIMINGS = [];',
       'const __BLB_STARTUP_INITIALIZER_TIMINGS = [];',
       'const __BLB_STARTUP_LISTENER_TIMINGS = [];',
       'function __BLB_PROFILE_TIME_STARTUP_CALL(name, invoke) {',
