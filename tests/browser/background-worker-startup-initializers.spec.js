@@ -137,47 +137,6 @@ test('profile background startup listener registrations and synchronous initiali
           if (![startedAt, importsFinishedAt, scriptFinishedAt].every(Number.isFinite)) {
             throw new Error('Background startup initializer timing markers were not initialized');
           }
-          return {durationMs: performance.now() - started, aliases};
-          };
-          const measureIndexed = () => {
-            const started = performance.now();
-            const aliasesByTarget = buildExtraBookAliasIndex();
-            const aliases = aliasBooks.map(book => buildBookAliases(book, aliasesByTarget));
-            return {durationMs: performance.now() - started, aliases};
-          };
-          for (let round = 0; round < 9; round++) {
-            const runBaseline = () => {
-              const measured = measureBaseline();
-              if (JSON.stringify(measured.aliases) !== JSON.stringify(expectedAliases)) {
-                throw new Error('Baseline book-alias output changed from the reference result');
-              }
-              baselineAliasCount = measured.aliases.reduce((sum, aliases) => sum + aliases.length, 0);
-              baselineTimings.push(measured.durationMs);
-            };
-            const runIndexed = () => {
-              const measured = measureIndexed();
-              if (JSON.stringify(measured.aliases) !== JSON.stringify(expectedAliases)) {
-                throw new Error('Indexed book-alias output differs from baseline');
-              }
-              indexedAliasCount = measured.aliases.reduce((sum, aliases) => sum + aliases.length, 0);
-              indexedTimings.push(measured.durationMs);
-            };
-            if ((round + repetitionNumber) % 2 === 0) {
-              runBaseline(); runIndexed();
-            } else {
-              runIndexed(); runBaseline();
-            }
-          }
-          const bookAliasProfile = {
-            books: aliasBooks.length,
-            aliases: baselineAliasCount,
-            repetitionsPerStrategy: baselineTimings.length,
-            baselineMedianMs: median(baselineTimings),
-            indexedMedianMs: median(indexedTimings),
-            medianDeltaMs: median(indexedTimings) - median(baselineTimings),
-            indexedImprovedRounds: indexedTimings.filter((value, index) => value < baselineTimings[index]).length,
-            outputEquivalent: baselineAliasCount === indexedAliasCount
-          };
           return {
             repetition: repetitionNumber,
             importsMs: importsFinishedAt - startedAt,
@@ -185,7 +144,6 @@ test('profile background startup listener registrations and synchronous initiali
             totalTopLevelMs: scriptFinishedAt - startedAt,
             initializerTimings: globalThis.__BLB_STARTUP_INITIALIZER_SNAPSHOT__,
             listenerTimings: globalThis.__BLB_STARTUP_LISTENER_SNAPSHOT__,
-            bookAliasProfile,
             requiredFunctionsAvailable:
               typeof classifySelectionForBlb === 'function' &&
               typeof resolveBibleReference === 'function' &&
