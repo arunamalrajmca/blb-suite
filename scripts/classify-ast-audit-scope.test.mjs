@@ -32,6 +32,7 @@ test("module-format changes select only scanners that parse CJS/MJS files", () =
 test("CI routing registries and their test harnesses do not trigger repository-wide AST scans", () => {
   assert.deepEqual(selectAstAudits([
     "scripts/ci-routing-registry.mjs",
+    "scripts/test-suite-inventory.json",
     "scripts/test-ci-routing-selector.js"
   ]), []);
 });
