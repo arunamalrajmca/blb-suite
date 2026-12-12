@@ -1050,11 +1050,9 @@ jobs:
           BLB_PROFILE_POPUP_STARTUP_PHASES: 1
           BLB_POPUP_PHASE_SAMPLES: 31
           BLB_POPUP_PHASE_OUTPUT: ${{ runner.temp }}/popup-startup-phases.jsonl
-          BLB_POPUP_STUDY_DATA_OUTPUT: ${{ runner.temp }}/popup-study-data-profile.jsonl
         run: |
           npx playwright test tests/browser/popup-startup-profile.spec.js --workers=1 --reporter=line
           test -s "$BLB_POPUP_PHASE_OUTPUT"
-          test -s "$BLB_POPUP_STUDY_DATA_OUTPUT"
       - name: Publish popup phase summary
         if: always()
         env:
@@ -1063,42 +1061,12 @@ jobs:
           if [[ -f "$PROFILE_PATH" ]]; then
             node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const lines=['## Popup startup phase attribution','','| Phase | Median |','|---|---:|',...Object.entries(item.summary).filter(([key,value])=>key.startsWith('median')).map(([key,value])=>'| '+key.replace(/^median/,'')+' | '+value+' ms |'),'','Samples: '+item.summary.samples,'','Measurements use fresh popup documents; browser context and service worker remain running.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
           fi
-      - name: Summarize popup Study refresh phases
-        if: always()
-        env:
-          PROFILE_PATH: ${{ runner.temp }}/popup-study-data-profile.jsonl
-        run: |
-          if [[ -f "$PROFILE_PATH" ]]; then
-            node <<'NODE'
-            const fs = require('node:fs');
-            const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse);
-            const median = values => { const sorted = [...values].sort((a,b)=>a-b); return sorted[Math.floor(sorted.length/2)]; };
-            const keys = ['messageMs','selectedTopicStorageMs','stateAssignmentMs','topicInputReconciliationMs','populateTopicsMs','updateStudyButtonsMs','totalMs'];
-            const lines = ['## Popup refreshStudyState phase profile','','| Phase | Empty median | Populated median |','|---|---:|---:|'];
-            for (const key of keys) {
-              const values = scenario => rows.filter(row=>row.scenario===scenario).map(row=>row.refreshStudyStatePhases?.[key]).filter(Number.isFinite);
-              lines.push('| '+key+' | '+median(values('empty')).toFixed(3)+' ms | '+median(values('populated')).toFixed(3)+' ms |');
-            }
-            lines.push('', 'Samples per scenario: '+rows.filter(row=>row.scenario==='empty').length, '', 'Populated dataset: 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes.');
-            const summary = lines.join('\\n');
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary+'\\n');
-            console.log(summary);
-            NODE
-          fi
       - name: Upload popup phase measurements
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: blb-popup-startup-phase-profile
           path: ${{ runner.temp }}/popup-startup-phases.jsonl
-          if-no-files-found: ignore
-          retention-days: 30
-      - name: Upload popup Study refresh phase measurements
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: blb-popup-study-refresh-phase-profile
-          path: ${{ runner.temp }}/popup-study-data-profile.jsonl
           if-no-files-found: ignore
           retention-days: 30
 
