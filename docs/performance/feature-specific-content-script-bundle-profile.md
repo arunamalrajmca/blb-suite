@@ -58,3 +58,12 @@ The same profile spec also runs 31 paired activations on a Webster dictionary-en
 The test verifies the production registration before the comparison. After each reload, it checks the Webster collector module and the `collectorModule: "webster"` registry entry. It then clicks the Webster-specific button and requires the same deduplicated John 3:16 and Romans 8:1 references from both variants.
 
 This qualifies only the Webster 1828 dictionary-entry collector path. It does not qualify other source hosts or other optional features. The reduced list is registered only in the test context; production loading remains unchanged unless broader feature-equivalence checks and repeatable, meaningful measurements justify a future change.
+
+
+## The King's Bible dictionary collector dependency-isolation experiment
+
+The profile spec also runs 31 paired activations on a The King's Bible dictionary-entry fixture. The production registration contains the 22 shared feature files plus the two redirect handlers (24 isolated-world files). The test-only 11-file candidate retains the shared initialization, source-site registry, Kings Bible collector, source redirect initializer, draggable helper, page-selection module, and content coordinator; it omits unrelated optional collector and navigation modules.
+
+The test verifies the production registration before the comparison. After each reload, it checks the Kings Bible collector module and the `collectorModule: "kings-bible"` registry entry. It clicks the dictionary collector button and requires the same deduplicated Genesis 1:1 and Exodus 2:3 references from both variants.
+
+This qualifies only the dictionary-entry collector path. The Concordance multi-page pagination path and other source hosts are not qualified by this experiment. The reduced list is test-only; production registration remains unchanged unless broader equivalence checks and repeatable, meaningful measurements justify a future change.
