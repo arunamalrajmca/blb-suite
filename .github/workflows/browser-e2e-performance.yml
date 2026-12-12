@@ -1298,14 +1298,11 @@ jobs:
           BLB_WEBSTER_COLLECTOR_BUNDLE_OUTPUT: ${{ runner.temp }}/webster-collector-bundle-profile.jsonl
           BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_SAMPLES: 31
           BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_OUTPUT: ${{ runner.temp }}/kings-bible-collector-bundle-profile.jsonl
-          BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_SAMPLES: 31
-          BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_OUTPUT: ${{ runner.temp }}/kings-bible-collector-bundle-profile.jsonl
         run: |
           npx playwright test tests/browser/content-script-bundle-path-profile.spec.js --workers=1 --reporter=line
           test -s "$BLB_CONTENT_BUNDLE_PATH_OUTPUT"
           test -s "$BLB_SOURCE_COLLECTOR_BUNDLE_OUTPUT"
           test -s "$BLB_WEBSTER_COLLECTOR_BUNDLE_OUTPUT"
-          test -s "$BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_OUTPUT"
           test -s "$BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_OUTPUT"
       - name: Publish feature-specific bundle profile summary
         if: always()
@@ -1419,34 +1416,6 @@ jobs:
             console.log(lines.join('\n'));
           NODE
           fi
-      - name: Publish Kings Bible collector bundle profile summary
-        if: always()
-        env:
-          PROFILE_PATH: ${{ runner.temp }}/kings-bible-collector-bundle-profile.jsonl
-        run: |
-          if [[ -f "$PROFILE_PATH" ]]; then
-            node <<'NODE'
-            const fs = require('node:fs');
-            const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
-            const item = rows.find(row => row.summary);
-            if (!item) process.exit(0);
-            const lines = [
-              '## The Kings Bible dictionary collector activation paths',
-              '',
-              '| Scenario | Registered JS files | Median sampled extension CPU | Median renderer used heap | Median activation elapsed |',
-              '|---|---:|---:|---:|---:|',
-              ...Object.entries(item.summary.summaries).map(([name, value]) =>
-                '| ' + name + ' | ' + value.registeredScriptFiles.length + ' | ' + value.medianSampledExtensionCpuMs + ' ms | ' +
-                value.medianRendererUsedHeapMiB + ' MiB | ' + value.medianElapsedMs + ' ms |'),
-              '',
-              'Samples per variant: ' + item.summary.order,
-              '',
-              'CPU values are statistical; renderer heap includes page and isolated-world overhead. Concordance pagination is not qualified.'
-            ];
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
-            console.log(lines.join('\n'));
-          NODE
-          fi
       - name: Upload feature-specific bundle measurements
         if: always()
         uses: actions/upload-artifact@v6
@@ -1456,7 +1425,6 @@ jobs:
             ${{ runner.temp }}/content-script-bundle-path-profile.jsonl
             ${{ runner.temp }}/source-page-collector-bundle-profile.jsonl
             ${{ runner.temp }}/webster-collector-bundle-profile.jsonl
-            ${{ runner.temp }}/kings-bible-collector-bundle-profile.jsonl
             ${{ runner.temp }}/kings-bible-collector-bundle-profile.jsonl
           if-no-files-found: ignore
           retention-days: 30
