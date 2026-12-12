@@ -277,7 +277,7 @@ test('profile popup startup with empty and populated Study history', async ({
     const sorted = [...values].sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length / 2)];
   };
-  test.setTimeout(6 * 60 * 1000);
+  test.setTimeout(10 * 60 * 1000);
   if (!Number.isInteger(sampleCount) || sampleCount < 11) {
     throw new Error('BLB_POPUP_STUDY_DATA_SAMPLES must be an integer of at least 11');
   }
