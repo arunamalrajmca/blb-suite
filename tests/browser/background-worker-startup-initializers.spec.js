@@ -150,7 +150,7 @@ test('profile background startup listener registrations and synchronous initiali
           }));
           const baselineTimings = [];
           const indexedTimings = [];
-          let expectedAliases = null;
+          const expectedAliases = aliasBooks.map(book => buildBookAliases(book));
           let baselineAliasCount = 0;
           let indexedAliasCount = 0;
           const measureBaseline = () => {
@@ -167,9 +167,8 @@ test('profile background startup listener registrations and synchronous initiali
           for (let round = 0; round < 9; round++) {
             const runBaseline = () => {
               const measured = measureBaseline();
-              if (expectedAliases === null) expectedAliases = measured.aliases;
-              else if (JSON.stringify(measured.aliases) !== JSON.stringify(expectedAliases)) {
-                throw new Error('Baseline book-alias output changed between repetitions');
+              if (JSON.stringify(measured.aliases) !== JSON.stringify(expectedAliases)) {
+                throw new Error('Baseline book-alias output changed from the reference result');
               }
               baselineAliasCount = measured.aliases.reduce((sum, aliases) => sum + aliases.length, 0);
               baselineTimings.push(measured.durationMs);
