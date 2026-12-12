@@ -17,7 +17,7 @@ Before each measured reload, the test verifies the actual dynamic registration r
 Each activation records:
 
 - V8 sampled extension CPU during navigation and a fixed 250 ms post-navigation window. The isolated-world readiness probe runs after profiling stops.
-- Renderer `Runtime.getHeapUsage()` used and total heap.
+- Renderer `Runtime.getHeapUsage()` used and total heap, measured after an explicit V8 garbage collection.
 - Navigation-to-measurement elapsed time.
 - Exact registered script-file inventory.
 
@@ -26,7 +26,7 @@ Raw per-activation JSONL and a median summary are uploaded as a workflow artifac
 ## Interpretation limits
 
 - V8 CPU sampling is statistical and approximate. A zero-sample activation is retained. The two small redirect handlers can fall below the sampler's detection window, so their sample coverage is reported rather than used as a pass/fail threshold; the full feature bundle has a broad-coverage threshold.
-- Renderer heap is process/document-level and includes page and isolated-world overhead. It is **not** a direct measurement of memory owned exclusively by the extension.
+- Renderer heap is process/document-level and includes page and isolated-world overhead. It is measured after forced garbage collection to reduce transient garbage, but it is **not** a direct measurement of memory owned exclusively by the extension.
 - The isolated-world readiness probe runs after the CPU profile stops, so its measurement overhead is excluded from sampled CPU.
 - The three paths are compared on the same origin and browser context, but they are not a per-feature heap attribution or proof that individual files can be removed safely.
 - This profile measures activation costs only. It does not change production loading, manifest declarations, registration behavior, or feature dependencies.
