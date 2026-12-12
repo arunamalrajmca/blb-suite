@@ -1,6 +1,95 @@
-const { test, expect } = require('./fixtures');
+const { test: base, expect } = require('./fixtures');
 const fs = require('node:fs');
 const path = require('node:path');
+
+const test = base.extend({
+  extensionPath: [async ({ extensionPath }, use) => {
+      if (process.env.BLB_PROFILE_POPUP_STARTUP_PHASES === '1') {
+        const popupPath = path.join(extensionPath, 'popup.js');
+        let popup = fs.readFileSync(popupPath, 'utf8');
+        const replaceOnce = (before, after, label) => {
+          if (popup.split(before).length !== 2) {
+            throw new Error('Unable to instrument popup startup phase: ' + label);
+          }
+          popup = popup.replace(before, after);
+        };
+        popup = "globalThis.__BLB_POPUP_STARTUP_PROFILE__ = { scriptStart: performance.now() };\n" + popup;
+        replaceOnce('async function getState() {',
+          "async function getState() {\n  const __blbGetStateStartedAt = performance.now();", 'getState start');
+        replaceOnce('  return {\n    master: data.masterEnabled !== false,',
+          "  globalThis.__BLB_POPUP_STARTUP_PROFILE__.getStateMs = performance.now() - __blbGetStateStartedAt;\n  return {\n    master: data.masterEnabled !== false,", 'getState end');
+        replaceOnce('    const initialState = await getState();',
+          "      const __blbInitialStateStartedAt = performance.now();\n      const initialState = await getState();\n      globalThis.__BLB_POPUP_STARTUP_PROFILE__.initialGetStateMs = performance.now() - __blbInitialStateStartedAt;", 'initial getState');
+        replaceOnce('    if (initialSettingsGeneration === popupSettingsRefreshGeneration) render(initialState);',
+          "    if (initialSettingsGeneration === popupSettingsRefreshGeneration) {\n      const __blbRenderStartedAt = performance.now();\n      render(initialState);\n      globalThis.__BLB_POPUP_STARTUP_PROFILE__.initialRenderMs = performance.now() - __blbRenderStartedAt;\n    }", 'initial render');
+        replaceOnce("    document.body.classList.remove('popup-loading');",
+          "    document.body.classList.remove('popup-loading');\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.primaryUiReadyAt = performance.now();", 'primary UI ready');
+        replaceOnce('  await loadSelectedTopic();\n  await refreshStudyState();\n  await refreshStudyAutoStop();',
+          "  let __blbStudyPhaseStartedAt = performance.now();\n  await loadSelectedTopic();\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.loadSelectedTopicMs = performance.now() - __blbStudyPhaseStartedAt;\n  __blbStudyPhaseStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.startupRefreshPending = true;\n  await refreshStudyState();\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMs = performance.now() - __blbStudyPhaseStartedAt;\n  __blbStudyPhaseStartedAt = performance.now();\n  await refreshStudyAutoStop();\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyAutoStopMs = performance.now() - __blbStudyPhaseStartedAt;\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.studyInitializationCompleteAt = performance.now();", 'study initialization');
+        replaceOnce("  const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});",
+          "  const __blbStudyStateMessageStartedAt = performance.now();\n  const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMessageMs = performance.now() - __blbStudyStateMessageStartedAt;\n  __blbPopupRefreshProfile.messageMs = performance.now() - __blbStudyStateMessageStartedAt;", 'Study state message round trip');
+        replaceOnce('async function refreshStudyState() {\n  const serial = ++studyRefreshSerial;',
+          "async function refreshStudyState() {\n  const serial = ++studyRefreshSerial;\n  const __blbPopupStartupProfile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;\n  const __blbPopupRefreshProfile = { serial, startedAt: performance.now(), startup: Boolean(__blbPopupStartupProfile.startupRefreshPending) };\n  if (__blbPopupRefreshProfile.startup) {\n    __blbPopupStartupProfile.startupRefreshPending = false;\n    __blbPopupStartupProfile.startupRefreshStateSerial = serial;\n  }\n  (__blbPopupStartupProfile.refreshStudyStatePhases ||= []).push(__blbPopupRefreshProfile);",
+          'popup Study refresh profile start');
+        replaceOnce("  if (serial !== studyRefreshSerial) return;\n  const selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});",
+          "  if (serial !== studyRefreshSerial) { __blbPopupRefreshProfile.staleAfterMessage = true; return; }\n  const __blbSelectedTopicReadStartedAt = performance.now();\n  const selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n  __blbPopupRefreshProfile.selectedTopicStorageMs = performance.now() - __blbSelectedTopicReadStartedAt;",
+          'selected-topic storage read');
+        replaceOnce("  if (serial !== studyRefreshSerial) return;\n  if (!response?.ok) return;\n  studyState = response;\n  const globallySelectedTopic = titleCase(selectedData[SELECTED_TOPIC_STORAGE_KEY] || '');",
+          "  if (serial !== studyRefreshSerial) { __blbPopupRefreshProfile.staleAfterSelectedTopicRead = true; return; }\n  if (!response?.ok) { __blbPopupRefreshProfile.responseOk = false; return; }\n  const __blbStateAssignmentStartedAt = performance.now();\n  studyState = response;\n  __blbPopupRefreshProfile.stateAssignmentMs = performance.now() - __blbStateAssignmentStartedAt;\n  const __blbTopicInputStartedAt = performance.now();\n  const globallySelectedTopic = titleCase(selectedData[SELECTED_TOPIC_STORAGE_KEY] || '');",
+          'Study state assignment and topic reconciliation start');
+        replaceOnce("  // Recording state and selected-topic state are independent. Never clear a\n  // user's selection merely because recording ended in another popup/tab.\n  populateTopics();",
+          "  __blbPopupRefreshProfile.topicInputReconciliationMs = performance.now() - __blbTopicInputStartedAt;\n  // Recording state and selected-topic state are independent. Never clear a\n  // user's selection merely because recording ended in another popup/tab.\n  const __blbPopulateTopicsStartedAt = performance.now();\n  populateTopics();\n  __blbPopupRefreshProfile.populateTopicsMs = performance.now() - __blbPopulateTopicsStartedAt;",
+          'topic list population');
+        replaceOnce("  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n}",
+          "  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  const __blbUpdateStudyButtonsStartedAt = performance.now();\n  updateStudyButtons();\n  __blbPopupRefreshProfile.updateStudyButtonsMs = performance.now() - __blbUpdateStudyButtonsStartedAt;\n  __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt;\n}",
+          'Study button updates');
+        replaceOnce("  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {",
+          "  const __blbThemeReadStartedAt = performance.now();\n  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themeStorageMs = performance.now() - __blbThemeReadStartedAt;", 'theme storage read');
+        replaceOnce("  }).catch(() => {\n    if (themeInteractionGeneration === initialThemeGeneration) applyTheme('dark');\n  });",
+          "  }).catch(() => {\n    if (themeInteractionGeneration === initialThemeGeneration) applyTheme('dark');\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themeStorageMs = performance.now() - __blbThemeReadStartedAt;\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themePreferenceAppliedAt = performance.now();\n  });", 'theme storage fallback');
+        popup += "\nglobalThis.__BLB_POPUP_STARTUP_PROFILE__.scriptEvalEnd = performance.now();\n";
+        fs.writeFileSync(popupPath, popup);
+
+        // Instrument Study-state work only in the temporary Playwright extension.
+        // This separates storage loading from per-topic aggregation without
+        // adding timing code or retained state to the shipped extension.
+        const backgroundPath = path.join(extensionPath, 'background.js');
+        let background = fs.readFileSync(backgroundPath, 'utf8');
+        const replaceBackgroundOnce = (before, after, label) => {
+          if (background.split(before).length !== 2) {
+            throw new Error('Unable to instrument Study-state phase: ' + label);
+          }
+          background = background.replace(before, after);
+        };
+        replaceBackgroundOnce(
+          `async function getStudyUiState() {
+  const data = await getStudySessions();`,
+          `async function getStudyUiState() {
+  const __blbStudyUiStartedAt = performance.now();
+  const __blbStudyUiProfile = {};
+  const __blbStudyStorageStartedAt = performance.now();
+  const data = await getStudySessions();
+  __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;
+  __blbStudyUiProfile.sessionCount = data.sessions.length;
+  __blbStudyUiProfile.savedTopicCount = data.savedTopics.length;`,
+          'Study state and storage load'
+        );
+        replaceBackgroundOnce(
+          "  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});",
+          `  __blbStudyUiProfile.aggregationMs = performance.now() - __blbStudyStorageStartedAt - __blbStudyUiProfile.storageLoadMs;
+  const __blbStudyPauseReadStartedAt = performance.now();
+  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
+  __blbStudyUiProfile.pauseStorageReadMs = performance.now() - __blbStudyPauseReadStartedAt;
+  __blbStudyUiProfile.totalMs = performance.now() - __blbStudyUiStartedAt;
+  __blbStudyUiProfile.topicCount = topics.length;
+  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;`,
+          'Study aggregation and pause-state read'
+        );
+        fs.writeFileSync(backgroundPath, background);
+      }
+    await use(extensionPath);
+  }, { scope: 'worker' }]
+});
 
 test('profile popup cold-document startup and primary UI readiness', async ({
   context, extensionId, extensionStorage
