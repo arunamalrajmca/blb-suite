@@ -830,7 +830,7 @@ jobs:
             console.log('Background import profile output is unavailable; preserving the original job failure.');
             process.exit(0);
           }
-          const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse);
+          const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
           const median = values => {
             const sorted = [...values].sort((a, b) => a - b);
             return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
@@ -871,8 +871,8 @@ jobs:
             '',
             'Samples: ' + individual.length + ' individual and ' + batched.length + ' batched; paired repetitions: ' + paired.length + '.'
           ];
-          const summary = lines.join('\\n');
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\\n');
+          const summary = lines.join('\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
           console.log(summary);
           NODE
 
@@ -1116,7 +1116,7 @@ jobs:
           PROFILE_PATH: ${{ runner.temp }}/popup-startup-phases.jsonl
         run: |
           if [[ -f "$PROFILE_PATH" ]]; then
-            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const lines=['## Popup startup phase attribution','','| Phase | Median |','|---|---:|',...Object.entries(item.summary).filter(([key,value])=>key.startsWith('median')).map(([key,value])=>'| '+key.replace(/^median/,'')+' | '+value+' ms |'),'','Samples: '+item.summary.samples,'','Measurements use fresh popup documents; browser context and service worker remain running.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
+            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const lines=['## Popup startup phase attribution','','| Phase | Median |','|---|---:|',...Object.entries(item.summary).filter(([key,value])=>key.startsWith('median')).map(([key,value])=>'| '+key.replace(/^median/,'')+' | '+value+' ms |'),'','Samples: '+item.summary.samples,'','Measurements use fresh popup documents; browser context and service worker remain running.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n'); console.log(lines.join('\n')); }"
           fi
       - name: Upload popup phase measurements
         if: always()
@@ -1175,7 +1175,7 @@ jobs:
           PROFILE_PATH: ${{ runner.temp }}/popup-startup-profile.jsonl
         run: |
           if [[ -f "$PROFILE_PATH" ]]; then
-            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const lines=['## Popup cold-document startup profile','','| Measurement | Median |','|---|---:|','| DOMContentLoaded | '+r.medianDomContentLoadedMs+' ms |','| Load event | '+r.medianLoadEventMs+' ms |','| Primary UI ready | '+r.medianPrimaryUiReadyMs+' ms |','| Wall-clock to primary UI ready | '+r.medianWallClockToPrimaryReadyMs+' ms |','','Samples: '+r.samples,'','The browser profile and extension worker remain running between samples; each sample opens a fresh popup document.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
+            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const lines=['## Popup cold-document startup profile','','| Measurement | Median |','|---|---:|','| DOMContentLoaded | '+r.medianDomContentLoadedMs+' ms |','| Load event | '+r.medianLoadEventMs+' ms |','| Primary UI ready | '+r.medianPrimaryUiReadyMs+' ms |','| Wall-clock to primary UI ready | '+r.medianWallClockToPrimaryReadyMs+' ms |','','Samples: '+r.samples,'','The browser profile and extension worker remain running between samples; each sample opens a fresh popup document.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n'); console.log(lines.join('\n')); }"
           fi
       - name: Upload popup startup measurements
         if: always()
