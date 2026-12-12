@@ -159,7 +159,13 @@ test('profile popup startup phases without changing shipped extension files', as
         return profile &&
           Number.isFinite(profile.scriptEvalEnd) &&
           Number.isFinite(profile.studyInitializationCompleteAt) &&
-          Number.isFinite(profile.themeStorageMs);
+          Number.isFinite(profile.themeStorageMs) &&
+          Array.isArray(profile.refreshStudyStatePhases) &&
+          profile.refreshStudyStatePhases.some(row =>
+            ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
+              'topicInputReconciliationMs', 'populateTopicsMs',
+              'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
+          );
       }, null, { timeout: 15000 });
 
       const timing = await popup.evaluate(() => {
@@ -178,6 +184,11 @@ test('profile popup startup phases without changing shipped extension files', as
           refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
           studyInitializationCompleteMs: Number(profile.studyInitializationCompleteAt.toFixed(3)),
           themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
+          refreshStudyStatePhases: profile.refreshStudyStatePhases.find(row =>
+            ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
+              'topicInputReconciliationMs', 'populateTopicsMs',
+              'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
+          ),
           primaryControlsPresent: Boolean(
             document.querySelector('#master') &&
             document.querySelector('#pageButton') &&
@@ -369,6 +380,7 @@ test('profile popup startup with empty and populated Study history', async ({
         sample,
         scenario,
         backgroundStudyState,
+        refreshStudyStatePhases: timing.refreshStudyStatePhases,
         wallClockToPrimaryReadyMs: timing.primaryUiReadyWallClockMs - startedAt,
         wallClockToStudyReadyMs: timing.studyInitializationCompleteWallClockMs - startedAt,
         topicCount: datasets[scenario].studyTopics.length,
@@ -414,6 +426,21 @@ test('profile popup startup with empty and populated Study history', async ({
         .map(row => row.backgroundStudyState?.[key])
         .filter(Number.isFinite);
       summary[`medianBackground${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}`] =
+        Number(median(values).toFixed(3));
+    }
+  }
+
+  for (const key of [
+    'messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
+    'topicInputReconciliationMs', 'populateTopicsMs',
+    'updateStudyButtonsMs', 'totalMs'
+  ]) {
+    for (const scenario of ['empty', 'populated']) {
+      const values = measurements
+        .filter(row => row.scenario === scenario)
+        .map(row => row.refreshStudyStatePhases?.[key])
+        .filter(Number.isFinite);
+      summary[`medianPopupRefresh${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}`] =
         Number(median(values).toFixed(3));
     }
   }
