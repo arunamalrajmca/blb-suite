@@ -212,17 +212,25 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         };
         replaceBackgroundOnce(
           'async function getStudyUiState() {',
-          "async function getStudyUiState() {\\n  const __blbStudyUiStartedAt = performance.now();\\n  const __blbStudyUiProfile = {};\\n  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;",
-          'Study-state start'
-        );
-        replaceBackgroundOnce(
-          '  const data = await getStudySessions();',
-          "  const __blbStudyStorageStartedAt = performance.now();\\n  const data = await getStudySessions();\\n  __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;\\n  __blbStudyUiProfile.sessionCount = data.sessions.length;\\n  __blbStudyUiProfile.savedTopicCount = data.savedTopics.length;",
-          'Study storage load'
+          `async function getStudyUiState() {
+  const __blbStudyUiStartedAt = performance.now();
+  const __blbStudyUiProfile = {};
+  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;
+  const __blbStudyStorageStartedAt = performance.now();
+  const data = await getStudySessions();
+  __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;
+  __blbStudyUiProfile.sessionCount = data.sessions.length;
+  __blbStudyUiProfile.savedTopicCount = data.savedTopics.length;`,
+          'Study state and storage load'
         );
         replaceBackgroundOnce(
           "  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});",
-          "  __blbStudyUiProfile.aggregationMs = performance.now() - __blbStudyStorageStartedAt - __blbStudyUiProfile.storageLoadMs;\\n  const __blbStudyPauseReadStartedAt = performance.now();\\n  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});\\n  __blbStudyUiProfile.pauseStorageReadMs = performance.now() - __blbStudyPauseReadStartedAt;\\n  __blbStudyUiProfile.totalMs = performance.now() - __blbStudyUiStartedAt;\\n  __blbStudyUiProfile.topicCount = topics.length;",
+          `  __blbStudyUiProfile.aggregationMs = performance.now() - __blbStudyStorageStartedAt - __blbStudyUiProfile.storageLoadMs;
+  const __blbStudyPauseReadStartedAt = performance.now();
+  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
+  __blbStudyUiProfile.pauseStorageReadMs = performance.now() - __blbStudyPauseReadStartedAt;
+  __blbStudyUiProfile.totalMs = performance.now() - __blbStudyUiStartedAt;
+  __blbStudyUiProfile.topicCount = topics.length;`,
           'Study aggregation and pause-state read'
         );
         fs.writeFileSync(backgroundPath, background);
