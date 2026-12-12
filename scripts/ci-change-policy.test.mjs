@@ -34,7 +34,8 @@ test('workflow and checkpoint-only edits skip package and runtime regression wor
     'scripts/ci-checkpoint-fingerprints.mjs',
     'scripts/ci-checkpoint-fingerprints.test.mjs',
     'scripts/run-checkpointed-playwright-audit.mjs',
-    'scripts/ci-workflow-efficiency-contracts.sh'
+    'scripts/ci-workflow-efficiency-contracts.sh',
+    'tests/browser/fixtures.js'
   ]) {
     assert.equal(isNonRuntimePath(path), true, path);
     assert.equal(requiresPackageValidation(path), false, path);
