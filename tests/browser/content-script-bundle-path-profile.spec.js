@@ -75,6 +75,8 @@ test('profile feature-specific content-script activation paths and retained rend
     redirectEnabled: false
   });
   const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(String(error?.stack || error)));
   const cdp = await context.newCDPSession(page);
   try {
     await page.route('https://example.com/**', route => route.fulfill({
@@ -189,7 +191,7 @@ test('profile feature-specific content-script activation paths and retained rend
             selection.addRange(range);
             document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
           });
-          await expect(page.locator('#blb-suite-page-selection-button'), scenario.name)
+          await expect(page.locator('#blb-suite-page-selection-button'), scenario.name + '; page errors: ' + pageErrors.join(' | '))
             .toBeVisible({ timeout: 5000 });
         }
         const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
