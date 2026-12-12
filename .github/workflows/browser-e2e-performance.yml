@@ -1021,6 +1021,59 @@ jobs:
           npx playwright test tests/browser/background-worker-startup-initializers.spec.js --grep "profile background startup listener registrations and synchronous initializers" --workers=1 --reporter=line
           test -s "$BLB_BACKGROUND_STARTUP_INITIALIZER_OUTPUT"
 
+      - name: Run 31 paired fresh-worker book-alias startup A/B profiles
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_PROFILE_BACKGROUND_BOOK_ALIAS_AB: 1
+          BLB_BACKGROUND_BOOK_ALIAS_AB_SAMPLES: 31
+          BLB_BACKGROUND_BOOK_ALIAS_AB_OUTPUT: ${{ runner.temp }}/background-book-alias-startup-ab.jsonl
+        run: |
+          npx playwright test tests/browser/background-book-alias-startup-ab.spec.js --grep "compares current and pre-indexed book-alias initialization" --workers=1 --reporter=line
+          test -s "$BLB_BACKGROUND_BOOK_ALIAS_AB_OUTPUT"
+
+      - name: Summarize fresh-worker book-alias startup A/B
+        if: always()
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/background-book-alias-startup-ab.jsonl
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const profilePath = process.env.PROFILE_PATH;
+          if (fs.existsSync(profilePath) && fs.statSync(profilePath).size > 0) {
+            const rows = fs.readFileSync(profilePath, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
+            const median = values => {
+              const sorted = [...values].sort((a, b) => a - b);
+              return sorted[Math.floor(sorted.length / 2)];
+            };
+            const lines = [
+              '## Fresh-worker book-alias startup A/B',
+              '',
+              '| Measurement | Current | Pre-indexed | Paired delta |',
+              '|---|---:|---:|---:|',
+              '| Alias initialization | ' + median(rows.map(row => row.baselineAliasInitializationMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.indexedAliasInitializationMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.aliasInitializationDeltaMs)).toFixed(2) + ' ms |',
+              '| Startup to script end | ' + median(rows.map(row => row.baselineStartupToScriptEndMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.indexedStartupToScriptEndMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.startupDeltaMs)).toFixed(2) + ' ms |',
+              '',
+              'Books: ' + rows[0].bookCount + '; aliases: ' + rows[0].aliasCount + '; paired fresh-worker samples: ' + rows.length + '.',
+              'Alias initialization improved in ' + rows.filter(row => row.aliasInitializationDeltaMs < 0).length + ' pairs; full startup improved in ' + rows.filter(row => row.startupDeltaMs < 0).length + ' pairs.',
+              'Exact alias output equivalence: ' + rows.every(row => row.outputsEquivalent) + '.'
+            ];
+            const summary = lines.join('\n');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
+            console.log(summary);
+          } else {
+            console.log('Fresh-worker book-alias A/B profile was not produced; see the profile test result above.');
+          }
+          NODE
+
+      - name: Upload fresh-worker book-alias startup A/B
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: blb-background-book-alias-startup-ab
+          path: ${{ runner.temp }}/background-book-alias-startup-ab.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Summarize background startup initializer timings
         env:
           PROFILE_PATH: ${{ runner.temp }}/background-startup-initializers.jsonl
@@ -1041,7 +1094,6 @@ jobs:
             '|---|---:|',
             '| Post-import top-level execution | ' + median(rows.map(row => row.postImportTopLevelMs)).toFixed(2) + ' ms |',
             '| Listener registration total | ' + median(rows.map(row => row.listenerTimings.reduce((sum, item) => sum + item.durationMs, 0))).toFixed(2) + ' ms |',
-            '',
             '### Synchronous startup calls',
             '',
             '| Initializer | Median |',
