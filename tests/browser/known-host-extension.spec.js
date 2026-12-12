@@ -2,7 +2,7 @@ const { test, expect } = require('./fixtures');
 
 // The fixture grants Bible.com test-host access; this checks that explicit
 // per-site opt-in initializes the selection control without native browser UI.
-test('Bible.com selection control is created on the first selection after explicit site opt-in', async ({ page, extensionStorage }) => {
+test('Bible.com selection control is created on the first selection after explicit site opt-in', async ({ page, extensionStorage, extensionWorker }) => {
   await extensionStorage.set({
     masterEnabled: true,
     pageSelectionButtonSites: { 'bible.com': true },
