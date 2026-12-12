@@ -1367,6 +1367,10 @@ test('profile background service-worker startup with individual versus batched i
             startupToFirstEvaluationMs: performance.now() - profile.bootstrapAt,
             importDurationMs: profile.importDurationMs,
             importCount: profile.importCount,
+            phases: Array.isArray(profile.phases) ? profile.phases.map(phase => ({
+              script: phase.script,
+              durationMs: phase.durationMs
+            })) : [],
             requiredFunctionsAvailable:
               typeof classifySelectionForBlb === 'function' &&
               typeof resolveBibleReference === 'function' &&
@@ -1376,6 +1380,12 @@ test('profile background service-worker startup with individual versus batched i
         });
         expect(result.mode).toBe(variant);
         expect(result.importCount).toBe(12);
+        expect(result.phases).toHaveLength(variant === 'individual' ? 12 : 0);
+        if (variant === 'individual') {
+          expect(result.phases.every(phase =>
+            typeof phase.script === 'string' && Number.isFinite(phase.durationMs) &&
+            phase.durationMs >= 0)).toBe(true);
+        }
         expect(result.requiredFunctionsAvailable).toBe(true);
         expect(result.vocabularyDeferred).toBe(true);
         expect(Number.isFinite(result.startupToFirstEvaluationMs)).toBe(true);
