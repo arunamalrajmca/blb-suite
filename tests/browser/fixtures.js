@@ -215,7 +215,11 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
   const __blbStudyUiStartedAt = performance.now();
   const __blbStudyUiProfile = {};
   globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;
-  const data = await getStudySessions();`,
+  const __blbStudyStorageStartedAt = performance.now();
+  const data = await getStudySessions();
+  __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;
+  __blbStudyUiProfile.sessionCount = data.sessions.length;
+  __blbStudyUiProfile.savedTopicCount = data.savedTopics.length;`,
           `async function getStudyUiState() {
   const __blbStudyUiStartedAt = performance.now();
   const __blbStudyUiProfile = {};
