@@ -36,14 +36,36 @@ test("CI routing registries and their test harnesses do not trigger repository-w
   ]), []);
 });
 
-test("popup profiling PR changes select only workflow-root audits, not scans triggered by CI test tooling", () => {
+test("performance profiling workflow-only changes do not launch repository-wide AST scans", () => {
+  assert.deepEqual(selectAstAudits([
+    ".github/workflows/browser-e2e-performance.yml",
+    ".github/workflows/ast-audit-scope-regressions.yml",
+    ".github/workflows/browser-tests.yml"
+  ]), []);
+});
+
+test("other workflow and composite-action execution-root changes retain graph-root audits", () => {
+  assert.deepEqual(selectAstAudits([".github/workflows/browser-e2e-groups.yml"]), ["owner", "cross_module", "unified"]);
+  assert.deepEqual(selectAstAudits([".github/actions/nested/action/action.yaml"]), ["owner", "cross_module", "unified"]);
+  assert.deepEqual(selectAstAudits([".github/workflows/browser-tests.yml"]), []);
+});
+
+test("this PR's selector, selector-test, and focused workflow paths select no repository-wide AST scans", () => {
+  assert.deepEqual(selectAstAudits([
+    "scripts/classify-ast-audit-scope.mjs",
+    "scripts/classify-ast-audit-scope.test.mjs",
+    ".github/workflows/ast-audit-scope-regressions.yml"
+  ]), []);
+});
+
+test("performance profiling workflow plus test-tooling changes do not launch repository-wide AST scans", () => {
   assert.deepEqual(selectAstAudits([
     ".github/workflows/browser-e2e-performance.yml",
     "scripts/ci-routing-registry.mjs",
     "scripts/test-ci-routing-selector.js",
     "tests/browser/popup-startup-profile.spec.js",
     "tests/selector/browser-selector-decisions.test.mjs"
-  ]), ["owner", "cross_module", "unified"]);
+  ]), []);
 });
 
 test("extension JavaScript changes select every whole-repository JS consumer but not the Node-only graph", () => {
@@ -84,7 +106,7 @@ test("standalone HTML and JSON changes select the consumers that inspect those i
 });
 
 test("workflow and composite-action execution roots select only graph-root consumers", () => {
-  assert.deepEqual(selectAstAudits([".github/workflows/browser-tests.yml"]), ["owner", "cross_module", "unified"]);
+  assert.deepEqual(selectAstAudits([".github/workflows/browser-e2e-groups.yml"]), ["owner", "cross_module", "unified"]);
   assert.deepEqual(selectAstAudits([".github/actions/nested/action/action.yaml"]), ["owner", "cross_module", "unified"]);
 });
 
@@ -111,6 +133,6 @@ test("unrelated documentation and styling changes select no AST audits", () => {
 });
 
 test("multiple changes union their selected audit dependencies", () => {
-  assert.deepEqual(selectAstAudits(["extension/background.js", ".github/workflows/browser-tests.yml"]),
+  assert.deepEqual(selectAstAudits(["extension/background.js", ".github/workflows/browser-e2e-groups.yml"]),
     ["symbol", "repository", "owner", "cross_module", "runtime", "unified", "computed", "executable_source", "metaprogramming"]);
 });

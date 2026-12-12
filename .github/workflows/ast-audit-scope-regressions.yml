@@ -1,0 +1,43 @@
+name: AST Audit Scope Regression
+run-name: AST scope selector contract — PR #${{ github.event.pull_request.number }} — Run ${{ github.run_number }}
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'scripts/classify-ast-audit-scope.mjs'
+      - 'scripts/classify-ast-audit-scope.test.mjs'
+      - '.github/workflows/ast-audit-scope-regressions.yml'
+      - '.github/workflows/browser-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ast-audit-scope-regressions-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selector-contract:
+    name: AST audit selector scope contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout PR candidate
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run focused AST audit selector contract
+        run: node --test scripts/classify-ast-audit-scope.test.mjs
+      - name: Verify actual changed-file routing selects no repository scans
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch origin "$BASE_SHA" --depth=1 --no-tags
+          node scripts/classify-ast-audit-scope.mjs "$BASE_SHA" HEAD | tee "$RUNNER_TEMP/ast-scope-selection.txt"
+          grep -Fx 'selected_ast_audits=none' "$RUNNER_TEMP/ast-scope-selection.txt"
