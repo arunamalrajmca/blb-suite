@@ -341,10 +341,11 @@ test('profile popup startup with empty and populated Study history', async ({
   const measurements = [];
   const extensionUrl = `chrome-extension://${extensionId}/popup.html`;
 
-  const runSample = async (sample, scenario) => {
-    await extensionWorker.evaluate(async dataset => {
+  const runSample = async (sample, scenario, mode) => {
+    await extensionWorker.evaluate(async ({dataset, mode}) => {
+      globalThis.__BLB_STUDY_PAUSE_PROFILE_MODE__ = mode;
       await chrome.storage.local.set(dataset);
-    }, datasets[scenario]);
+    }, {dataset:datasets[scenario], mode});
     const preflightPage = await context.newPage();
     let preflightNormalization;
     try {
@@ -462,18 +463,19 @@ test('profile popup startup with empty and populated Study history', async ({
           state &&
           state.sessionCount === datasets[scenario].studySessions.length &&
           state.topicCount === datasets[scenario].studyTopics.length &&
-          ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']
+          ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'pauseStorageRequestMs', 'totalMs']
             .every(key => Number.isFinite(state[key]))
         );
         if (complete) backgroundStudyState = state;
         return complete;
       }).toBe(true);
-      for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
+      for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'pauseStorageRequestMs', 'totalMs']) {
         expect(Number.isFinite(backgroundStudyState[key]), 'background Study ' + key).toBe(true);
       }
       const record = {
         sample,
         scenario,
+        pauseReadMode: mode,
         backgroundStudyState,
         preflightNormalization,
         refreshStudyStatePhases: timing.refreshStudyStatePhases,
@@ -493,8 +495,11 @@ test('profile popup startup with empty and populated Study history', async ({
   };
 
   for (let sample = 1; sample <= sampleCount; sample++) {
-    await runSample(sample, 'empty');
-    await runSample(sample, 'populated');
+    for (const scenario of ['empty', 'populated']) {
+      for (const mode of ['sequential', 'parallel']) {
+        await runSample(sample, scenario, mode);
+      }
+    }
   }
 
   const summary = {
@@ -515,14 +520,29 @@ test('profile popup startup with empty and populated Study history', async ({
         Number(median(values).toFixed(3));
     }
   }
-  for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
+  for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'pauseStorageRequestMs', 'totalMs']) {
     for (const scenario of ['empty', 'populated']) {
-      const values = measurements
-        .filter(row => row.scenario === scenario)
-        .map(row => row.backgroundStudyState?.[key])
-        .filter(Number.isFinite);
-      summary[`medianBackground${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}`] =
-        Number(median(values).toFixed(3));
+      for (const mode of ['sequential', 'parallel']) {
+        const values = measurements
+          .filter(row => row.scenario === scenario && row.pauseReadMode === mode)
+          .map(row => row.backgroundStudyState?.[key])
+          .filter(Number.isFinite);
+        summary[`medianBackground${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}${mode[0].toUpperCase()}${mode.slice(1)}`] =
+          Number(median(values).toFixed(3));
+      }
+    }
+  }
+  for (const scenario of ['empty', 'populated']) {
+    for (const mode of ['sequential', 'parallel']) {
+      const rows = measurements.filter(row => row.scenario === scenario && row.pauseReadMode === mode);
+      for (const [key, value] of [
+        ['wallClockToStudyReadyMs', row => row.wallClockToStudyReadyMs],
+        ['popupRefreshStartupTotalMs', row => row.refreshStudyStatePhases?.startup?.totalMs]
+      ]) {
+        const values = rows.map(value).filter(Number.isFinite);
+        summary[`median${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}${mode[0].toUpperCase()}${mode.slice(1)}`] =
+          values.length ? Number(median(values).toFixed(3)) : null;
+      }
     }
   }
 
