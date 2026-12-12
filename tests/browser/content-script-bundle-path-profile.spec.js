@@ -106,7 +106,8 @@ test('profile feature-specific content-script activation paths and retained rend
           ...scenario.settings
         });
 
-        const expectedFiles = [...scenario.expectedFiles].sort();
+        const registeredFiles = [...scenario.expectedFiles];
+        const expectedFiles = [...registeredFiles].sort();
         // Verify the registration transition while the existing tab is still
         // open; only then reload to measure the new document's actual activation.
         if (scenario.registrationOverride) {
@@ -135,7 +136,7 @@ test('profile feature-specific content-script activation paths and retained rend
               runAt: 'document_start',
               persistAcrossSessions: false
             }]);
-          }, expectedFiles);
+          }, registeredFiles);
         }
 
         await expect.poll(async () => extensionWorker.evaluate(async () => {
