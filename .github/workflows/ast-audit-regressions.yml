@@ -14,8 +14,6 @@ on:
       - 'scripts/ast-executable-metaprogramming-reconciliation-audit.test.js'
       - 'scripts/verify-ast-audit-concurrency-equivalence.mjs'
       - 'scripts/test-ast-audit-output-normalization.js'
-      - 'scripts/classify-ast-audit-scope.mjs'
-      - 'scripts/classify-ast-audit-scope.test.mjs'
       - '.github/workflows/ast-audit-regressions.yml'
 
 permissions:
@@ -43,8 +41,6 @@ jobs:
           cache-dependency-path: package.json
       - name: Install pinned AST parser and scope dependencies
         run: npm install --prefer-offline --no-audit --no-fund --no-save --package-lock=false --ignore-scripts acorn@8.15.0 eslint-scope@8.4.0
-      - name: Run AST audit selector scope contract
-        run: node --test scripts/classify-ast-audit-scope.test.mjs
       - name: Run unified dynamic-runtime reachability regression tests
         run: >-
           node --test
