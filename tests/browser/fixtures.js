@@ -182,7 +182,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           "async function getState() {\n  const __blbGetStateStartedAt = performance.now();", 'getState start');
         replaceOnce('  return {\n    master: data.masterEnabled !== false,',
           "  globalThis.__BLB_POPUP_STARTUP_PROFILE__.getStateMs = performance.now() - __blbGetStateStartedAt;\n  return {\n    master: data.masterEnabled !== false,", 'getState end');
-        replaceOnce('      const initialState = await getState();',
+        replaceOnce('    const initialState = await getState();',
           "      const __blbInitialStateStartedAt = performance.now();\n      const initialState = await getState();\n      globalThis.__BLB_POPUP_STARTUP_PROFILE__.initialGetStateMs = performance.now() - __blbInitialStateStartedAt;", 'initial getState');
         replaceOnce('    if (initialSettingsGeneration === popupSettingsRefreshGeneration) render(initialState);',
           "    if (initialSettingsGeneration === popupSettingsRefreshGeneration) {\n      const __blbRenderStartedAt = performance.now();\n      render(initialState);\n      globalThis.__BLB_POPUP_STARTUP_PROFILE__.initialRenderMs = performance.now() - __blbRenderStartedAt;\n    }", 'initial render');
