@@ -216,7 +216,6 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           `async function getStudyUiState() {
   const __blbStudyUiStartedAt = performance.now();
   const __blbStudyUiProfile = {};
-  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;
   const __blbStudyStorageStartedAt = performance.now();
   const data = await getStudySessions();
   __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;
@@ -231,7 +230,8 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
   const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
   __blbStudyUiProfile.pauseStorageReadMs = performance.now() - __blbStudyPauseReadStartedAt;
   __blbStudyUiProfile.totalMs = performance.now() - __blbStudyUiStartedAt;
-  __blbStudyUiProfile.topicCount = topics.length;`,
+  __blbStudyUiProfile.topicCount = topics.length;
+  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;`,
           'Study aggregation and pause-state read'
         );
         fs.writeFileSync(backgroundPath, background);
