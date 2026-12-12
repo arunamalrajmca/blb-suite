@@ -308,6 +308,8 @@ test('compare popup startup with a cold versus warm extension service worker', a
         const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
         return {
           primaryUiReadyMs: Number(profile.primaryUiReadyAt.toFixed(3)),
+          primaryUiReadyWallClockMs: Number((performance.timeOrigin + profile.primaryUiReadyAt).toFixed(3)),
+          studyInitializationCompleteWallClockMs: Number((performance.timeOrigin + profile.studyInitializationCompleteAt).toFixed(3)),
           loadSelectedTopicMs: Number(profile.loadSelectedTopicMs.toFixed(3)),
           refreshStudyStateMessageMs: Number(profile.refreshStudyStateMessageMs.toFixed(3)),
           refreshStudyStateMs: Number(profile.refreshStudyStateMs.toFixed(3)),
@@ -338,7 +340,7 @@ test('compare popup startup with a cold versus warm extension service worker', a
         ...timing
       };
       measurements.push(record);
-      fs.appendFileSync(outputPath, JSON.stringify(record) + '\\n');
+      fs.appendFileSync(outputPath, JSON.stringify(record) + '\n');
       console.log('BLB_POPUP_COLD_WORKER_SAMPLE ' + JSON.stringify(record));
     } finally {
       await popup.close();
@@ -372,7 +374,7 @@ test('compare popup startup with a cold versus warm extension service worker', a
     }
   }
   console.log('BLB_POPUP_COLD_WORKER_SUMMARY ' + JSON.stringify(summary));
-  fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\\n');
+  fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
   expect(measurements.filter(row => row.variant === 'warm')).toHaveLength(sampleCount);
   expect(measurements.filter(row => row.variant === 'cold')).toHaveLength(sampleCount);
   expect(measurements.filter(row => row.variant === 'cold').every(row =>
