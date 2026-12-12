@@ -313,10 +313,7 @@ test('compare popup startup with a cold versus warm extension service worker', a
           await chrome.runtime.sendMessage({ type: '__BLB_TEST_STOP_WORKER__' });
         } catch (_) {}
       });
-      await expect.poll(async () =>
-        (await readWorkerTargets(await browser.newBrowserCDPSession())).length > 0,
-        { timeout: 5000 }
-      ).toBe(false);
+      await expect.poll(hasWorkerTarget, { timeout: 5000 }).toBe(false);
       return Date.now() - startedAt;
     } finally {
       await stopPage.close();
