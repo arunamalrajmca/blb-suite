@@ -26,6 +26,7 @@ The CPU test writes raw per-activation JSONL to `test-results/content-script-sta
 
 - The profiler uses a 1 ms sampling interval. Reported per-file/function values are sampled CPU-time estimates, not exact instruction-level timings.
 - V8 `positionTicks` provide source-line tick counts for each function node. Each node is counted once; the resulting line attribution is approximate and may not sum exactly to the per-file sample deltas. V8 may omit position data for some functions, so missing line entries are not evidence of zero cost.
+- The CPU profile also groups `content.js` source-line ticks into four stable regions: top-level helpers/redirect setup (lines 1–780), reference/context resolver definitions (781–3416), Double-click resolver/listener setup (3417–4174), and page-selection-button/settings lifecycle (4175–4365). These are source-range attribution buckets, not independently timed phases; compare them as approximate diagnostic evidence and re-check the ranges if `content.js` is reorganized.
 - Only renderer execution with a `chrome-extension://<extension-id>/` script URL is included. Service-worker CPU is outside this measurement.
 - The 250 ms post-marker window captures asynchronous initialization immediately following the content script's top-level load marker; it is not a measurement of all future page activity.
 - The page-selection button preference is the sole enabled ordinary-site feature. This measures the current full-bundle activation path, not a hypothetical isolated feature bundle.
