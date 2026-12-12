@@ -820,12 +820,16 @@ jobs:
           test -s "$BLB_BACKGROUND_IMPORT_PROFILE_OUTPUT"
 
       - name: Summarize per-import and paired startup timings
-        if: always() && hashFiles('${{ runner.temp }}/background-import-profile.jsonl') != ''
+        if: always()
         env:
           PROFILE_PATH: ${{ runner.temp }}/background-import-profile.jsonl
         run: |
           node <<'NODE'
           const fs = require('node:fs');
+          if (!fs.existsSync(process.env.PROFILE_PATH)) {
+            console.log('Background import profile output is unavailable; preserving the original job failure.');
+            process.exit(0);
+          }
           const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse);
           const median = values => {
             const sorted = [...values].sort((a, b) => a - b);
