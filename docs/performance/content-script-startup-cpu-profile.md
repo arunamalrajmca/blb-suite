@@ -34,3 +34,6 @@ The CPU test writes raw per-activation JSONL to `test-results/content-script-sta
 - Per-file evaluation and initializer durations are direct elapsed-time measurements, whereas DevTools CPU samples are sampled execution estimates. Treat them as complementary views, not interchangeable or additive values.
 
 This profile is diagnostic evidence only. Any future conditional-loading or initialization optimization needs a separate dependency design and behavior/heap qualification.
+## Merge-safe collection
+
+Keep the profiling pull request open until the comprehensive profiling workflow has completed and its JSONL artifacts have been reviewed. Merging the pull request cancels an in-progress `pull_request` workflow, which can leave the higher-sample CPU comparison uncollected. The job profiles the exact PR base and candidate revisions, so rerun it from a new profiling PR when a prior run was cancelled by merge; do not substitute the release tag or current main for the recorded PR base.
