@@ -37,6 +37,6 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git fetch origin "$BASE_SHA" --depth=1
+          git fetch origin "$BASE_SHA" --no-tags
           node scripts/classify-ast-audit-scope.mjs "$BASE_SHA" | tee "$RUNNER_TEMP/ast-scope-selection.txt"
           grep -Fx 'selected_ast_audits=none' "$RUNNER_TEMP/ast-scope-selection.txt"
