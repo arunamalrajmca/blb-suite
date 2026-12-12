@@ -18,7 +18,7 @@ For a quick local diagnostic:
 BLB_CONTENT_STARTUP_PROFILE_SAMPLES=11 npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
 ```
 
-The comprehensive GitHub Actions profiling job uses 101 samples for the baseline and candidate CPU profiles and 101 interleaved enabled/disabled pairs for the Show on BLB page-button comparison, then runs the dedicated per-file evaluation and module-initializer profiles. It uploads raw JSONL artifacts for review.
+The comprehensive GitHub Actions profiling job uses 101 samples for the baseline and candidate CPU profiles and 101 interleaved enabled/disabled pairs for the Show on BLB page-button comparison, then runs the dedicated per-file evaluation and module-initializer profiles. It uploads raw JSONL artifacts for review. The larger sample count narrows uncertainty in low-volume CPU comparisons; it does not make individual source-line estimates exact.
 
 The CPU test writes raw per-activation JSONL to `test-results/content-script-startup-profile.jsonl` and prints a median summary plus per-file, per-function, and per-source-line sampled CPU attribution.
 
