@@ -48,6 +48,14 @@ test("other workflow and composite-action execution-root changes retain graph-ro
   assert.deepEqual(selectAstAudits([".github/actions/nested/action/action.yaml"]), ["owner", "cross_module", "unified"]);
 });
 
+test("this PR's selector, selector-test, and focused workflow paths select no repository-wide AST scans", () => {
+  assert.deepEqual(selectAstAudits([
+    "scripts/classify-ast-audit-scope.mjs",
+    "scripts/classify-ast-audit-scope.test.mjs",
+    ".github/workflows/ast-audit-scope-regressions.yml"
+  ]), []);
+});
+
 test("performance profiling workflow plus test-tooling changes do not launch repository-wide AST scans", () => {
   assert.deepEqual(selectAstAudits([
     ".github/workflows/browser-e2e-performance.yml",
