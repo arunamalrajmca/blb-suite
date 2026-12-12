@@ -451,6 +451,30 @@ test('profile popup startup with empty and populated Study history', async ({
         Number(median(values).toFixed(3));
     }
   }
+
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const phaseKeys = [
+      'messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
+      'topicInputReconciliationMs', 'populateTopicsMs',
+      'updateStudyButtonsMs', 'totalMs'
+    ];
+    const lines = [
+      '## Popup refreshStudyState phase profile',
+      '',
+      '| Phase | Empty median | Populated median |',
+      '|---|---:|---:|',
+      ...phaseKeys.map(key => {
+        const cap = key[0].toUpperCase() + key.slice(1);
+        return '| ' + key + ' | ' + summary['medianPopupRefresh' + cap + 'Empty'] +
+          ' ms | ' + summary['medianPopupRefresh' + cap + 'Populated'] + ' ms |';
+      }),
+      '',
+      'Samples per scenario: ' + summary.samplesPerScenario,
+      '',
+      'Populated dataset: 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes.'
+    ];
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\\n') + '\\n');
+  }
   console.log('BLB_POPUP_STUDY_DATA_SUMMARY ' + JSON.stringify(summary));
   fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
   expect(measurements.filter(row => row.scenario === 'empty')).toHaveLength(sampleCount);
