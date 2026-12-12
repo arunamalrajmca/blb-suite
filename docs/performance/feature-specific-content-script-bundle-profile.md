@@ -10,7 +10,7 @@ The Playwright profile runs 31 repetitions of each scenario on the same origin (
 2. **Redirect-only bundle:** master enabled, no per-site feature, Redirect on. The test origin is not in the configured redirect-host set, so the selector should register only `redirect-scripttagger.js` and `redirect-bibleref-ranges.js`.
 3. **Full feature bundle:** Show on BLB page-selection button enabled for the test origin, Redirect off. The selector should register the current 22-file bundle.
 
-Before each navigation, the test verifies the actual persisted dynamic registration returned by `chrome.scripting.getRegisteredContentScripts()`. After navigation it checks isolated-world markers to verify that the expected scripts really activated, rather than treating registration alone as proof of execution.
+Before each measured reload, the test verifies the actual dynamic registration returned by `chrome.scripting.getRegisteredContentScripts()`. After reload, it checks isolated-world markers to verify that the expected scripts really activated. Keeping one tab open exercises the production redirect-enable path and lets opt-out unregister complete before the next document starts.
 
 ## Measurements
 
