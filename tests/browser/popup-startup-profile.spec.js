@@ -275,23 +275,32 @@ test('compare popup startup with a cold versus warm extension service worker', a
   const measurements = [];
 
   const stopWorkerForColdSample = async () => {
-    const browser = context.browser();
-    if (!browser) throw new Error('Chromium browser handle is unavailable for worker termination');
-    const cdp = await browser.newBrowserCDPSession();
+    const stopPage = await context.newPage();
     const startedAt = Date.now();
     try {
-      // This browser context is isolated to the extension under test. The
-      // ServiceWorker domain can stop its worker even while Playwright is
-      // observing the service-worker target.
-      await cdp.send('ServiceWorker.enable');
-      await cdp.send('ServiceWorker.stopAllWorkers');
+      await stopPage.goto(`chrome-extension://${extensionId}/popup.html`, {
+        waitUntil: 'domcontentloaded'
+      });
+      await expect(stopPage.locator('body')).not.toHaveClass(/popup-loading/, { timeout: 15000 });
+      await stopPage.waitForFunction(() =>
+        Number.isFinite(globalThis.__BLB_POPUP_STARTUP_PROFILE__?.studyInitializationCompleteAt),
+        null,
+        { timeout: 15000 }
+      );
+      // This listener exists only in the temporary profiling extension copy.
+      // It stops the worker after the popup's ordinary startup messages finish.
+      await stopPage.evaluate(async () => {
+        try {
+          await chrome.runtime.sendMessage({ type: '__BLB_TEST_STOP_WORKER__' });
+        } catch (_) {}
+      });
       await expect.poll(
         () => context.serviceWorkers().some(active => active.url().startsWith(`chrome-extension://${extensionId}/`)),
         { timeout: 5000 }
       ).toBe(false);
       return Date.now() - startedAt;
     } finally {
-      await cdp.detach();
+      await stopPage.close();
     }
   };
 
