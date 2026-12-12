@@ -42,6 +42,17 @@ test('workflow and checkpoint-only edits skip package and runtime regression wor
   }
 });
 
+test('browser profiling specs and their shared fixture are test-only inputs', () => {
+  for (const path of [
+    'tests/browser/fixtures.js',
+    'tests/browser/popup-startup-profile.spec.js'
+  ]) {
+    assert.equal(isNonRuntimePath(path), true, path);
+    assert.equal(requiresPackageValidation(path), false, path);
+    assert.equal(requiresPackageRegression(path), false, path);
+  }
+});
+
 test('runtime and regression-suite inputs still require package validation and package regressions', () => {
   for (const path of [
     'extension/background.js',
