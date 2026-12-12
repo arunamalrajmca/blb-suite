@@ -4,7 +4,7 @@
 
 ## Scenario
 
-The comprehensive profiling workflow runs 31 fresh-tab activations of the ordinary-site Show on BLB page-selection button path on the exact PR base and candidate revisions. Only this ordinary-site feature preference is enabled; Double-click and redirects remain disabled. Each page is served deterministic local HTML while retaining the real `https://example.com/` origin, exercising the production dynamic content-script registration path without depending on external page availability.
+The comprehensive profiling workflow runs 101 fresh-tab activations of the ordinary-site Show on BLB page-selection button path on the exact PR base and candidate revisions. Only this ordinary-site feature preference is enabled; Double-click and redirects remain disabled. Each page is served deterministic local HTML while retaining the real `https://example.com/` origin, exercising the production dynamic content-script registration path without depending on external page availability.
 
 A Chromium DevTools Protocol CPU profile starts before navigation and stops after the content-script initialization marker is observed and a short 250 ms initialization window elapses. Profile sample deltas are attributed to extension script URLs and aggregated by file and function. V8 `positionTicks` are also captured once per profile node to identify hot source lines inside large functions such as the content-script async initializer.
 
@@ -18,7 +18,7 @@ For a quick local diagnostic:
 BLB_CONTENT_STARTUP_PROFILE_SAMPLES=11 npx playwright test tests/browser/content-script-startup-profile.spec.js --workers=1
 ```
 
-The comprehensive GitHub Actions profiling job uses 31 samples for the baseline and candidate CPU profiles, then runs the dedicated per-file evaluation and module-initializer profiles. It uploads raw JSONL artifacts for review.
+The comprehensive GitHub Actions profiling job uses 101 samples for the baseline and candidate CPU profiles and 101 interleaved enabled/disabled pairs for the Show on BLB page-button comparison, then runs the dedicated per-file evaluation and module-initializer profiles. It uploads raw JSONL artifacts for review. The larger sample count narrows uncertainty in low-volume CPU comparisons; it does not make individual source-line estimates exact.
 
 The CPU test writes raw per-activation JSONL to `test-results/content-script-startup-profile.jsonl` and prints a median summary plus per-file, per-function, and per-source-line sampled CPU attribution.
 
