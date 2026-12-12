@@ -467,7 +467,7 @@ test('profile popup startup with empty and populated Study history', async ({
             .every(key => Number.isFinite(state[key]))
         );
         if (complete) backgroundStudyState = state;
-        return complete;
+        return complete && state.pauseProfileMode === mode;
       }).toBe(true);
       for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'pauseStorageRequestMs', 'totalMs']) {
         expect(Number.isFinite(backgroundStudyState[key]), 'background Study ' + key).toBe(true);
@@ -495,8 +495,10 @@ test('profile popup startup with empty and populated Study history', async ({
   };
 
   for (let sample = 1; sample <= sampleCount; sample++) {
-    for (const scenario of ['empty', 'populated']) {
-      for (const mode of ['sequential', 'parallel']) {
+    const scenarios = sample % 2 ? ['empty', 'populated'] : ['populated', 'empty'];
+    const modes = sample % 2 ? ['sequential', 'parallel'] : ['parallel', 'sequential'];
+    for (const scenario of scenarios) {
+      for (const mode of modes) {
         await runSample(sample, scenario, mode);
       }
     }
