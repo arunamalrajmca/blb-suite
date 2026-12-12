@@ -98,6 +98,7 @@ jobs:
           node --test scripts/ast-executable-metaprogramming-reconciliation-audit.test.js
           node scripts/ast-executable-metaprogramming-reconciliation-audit.js
       - name: Test AST audit input fingerprinting
+        if: ${{ steps.audit-scope.outputs.run_any == 'true' || steps.audit-scope-manual.outputs.run_any == 'true' }}
         run: node --test scripts/ast-audit-input-fingerprint.test.mjs
       - name: Run selected repository-wide AST audits with per-audit checkpoints
         env:
