@@ -220,3 +220,160 @@ test('profile popup startup phases without changing shipped extension files', as
   fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
   expect(measurements).toHaveLength(sampleCount);
 });
+
+
+test('compare popup startup with a cold versus warm extension service worker', async ({
+  context, extensionPath
+}) => {
+  test.skip(process.env.BLB_PROFILE_POPUP_STARTUP_PHASES !== '1',
+    'cold/warm worker popup profiling runs only in the dedicated performance workflow');
+  const sampleCount = Number(process.env.BLB_POPUP_COLD_WORKER_SAMPLES || 11);
+  const outputPath = path.resolve(
+    process.env.BLB_POPUP_COLD_WORKER_OUTPUT ||
+    path.join(__dirname, '../../test-results/popup-cold-worker-profile.jsonl')
+  );
+  const median = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  test.setTimeout(18 * 60 * 1000);
+  if (!Number.isInteger(sampleCount) || sampleCount < 11) {
+    throw new Error('BLB_POPUP_COLD_WORKER_SAMPLES must be an integer of at least 11');
+  }
+
+  let [worker] = context.serviceWorkers();
+  if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 15000 });
+  const extensionId = worker.url().split('/')[2];
+  await worker.evaluate(async () => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const { masterEnabled } = await chrome.storage.local.get({ masterEnabled: null });
+      if (masterEnabled !== null) break;
+      await new Promise(resolve => setTimeout(resolve, 25));
+      if (attempt === 99) throw new Error('Extension defaults were not initialized');
+    }
+    await chrome.storage.local.set({
+      masterEnabled: true,
+      pageSelectionButtonSites: {},
+      doubleClickBlbSites: {},
+      redirectEnabled: false,
+      popupTheme: 'dark',
+      studyTopics: [],
+      studySessions: [],
+      studySelectedTopic: '',
+      studyAutoStopMinutes: 15
+    });
+  });
+
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, '');
+  const measurements = [];
+
+  const waitForWorkerStop = async () => {
+    const deadline = Date.now() + 65000;
+    while (context.serviceWorkers().length > 0 && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    if (context.serviceWorkers().length > 0) {
+      throw new Error('Extension service worker did not become idle within 65 seconds');
+    }
+  };
+
+  const runPopupSample = async (sample, variant) => {
+    const popup = await context.newPage();
+    const startedAt = Date.now();
+    let workerWakeAfterPopupOpenMs = null;
+    let workerEventPromise = null;
+    try {
+      if (variant === 'cold') {
+        workerEventPromise = context.waitForEvent('serviceworker', { timeout: 20000 });
+      }
+      await popup.goto(`chrome-extension://${extensionId}/popup.html`, {
+        waitUntil: 'domcontentloaded'
+      });
+      await expect(popup.locator('body')).not.toHaveClass(/popup-loading/, { timeout: 15000 });
+      if (workerEventPromise) {
+        await workerEventPromise;
+        workerWakeAfterPopupOpenMs = Date.now() - startedAt;
+      }
+      await popup.waitForFunction(() => {
+        const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
+        return profile &&
+          Number.isFinite(profile.studyInitializationCompleteAt) &&
+          Number.isFinite(profile.refreshStudyStateMessageMs) &&
+          Number.isFinite(profile.themeStorageMs);
+      }, null, { timeout: 20000 });
+      const timing = await popup.evaluate(() => {
+        const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
+        return {
+          primaryUiReadyMs: Number(profile.primaryUiReadyAt.toFixed(3)),
+          loadSelectedTopicMs: Number(profile.loadSelectedTopicMs.toFixed(3)),
+          refreshStudyStateMessageMs: Number(profile.refreshStudyStateMessageMs.toFixed(3)),
+          refreshStudyStateMs: Number(profile.refreshStudyStateMs.toFixed(3)),
+          refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
+          studyInitializationCompleteMs: Number(profile.studyInitializationCompleteAt.toFixed(3)),
+          themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
+          primaryControlsPresent: Boolean(
+            document.querySelector('#master') &&
+            document.querySelector('#pageButton') &&
+            document.querySelector('#doubleClick') &&
+            document.querySelector('#redirectEnabled')
+          )
+        };
+      });
+      expect(timing.primaryControlsPresent).toBe(true);
+      for (const key of [
+        'primaryUiReadyMs', 'refreshStudyStateMessageMs', 'refreshStudyStateMs',
+        'refreshStudyAutoStopMs', 'studyInitializationCompleteMs', 'themeStorageMs'
+      ]) {
+        expect(Number.isFinite(timing[key]), key + ' must be finite').toBe(true);
+      }
+      const record = {
+        sample,
+        variant,
+        wallClockToPrimaryReadyMs: timing.primaryUiReadyMs,
+        wallClockToStudyReadyMs: timing.studyInitializationCompleteMs,
+        workerWakeAfterPopupOpenMs,
+        ...timing
+      };
+      measurements.push(record);
+      fs.appendFileSync(outputPath, JSON.stringify(record) + '\\n');
+      console.log('BLB_POPUP_COLD_WORKER_SAMPLE ' + JSON.stringify(record));
+    } finally {
+      await popup.close();
+    }
+  };
+
+  for (let sample = 1; sample <= sampleCount; sample++) {
+    // Warm sample first, then allow the MV3 worker to reach its normal idle
+    // termination before measuring the next popup's cold worker wake-up.
+    await runPopupSample(sample, 'warm');
+    await waitForWorkerStop();
+    await runPopupSample(sample, 'cold');
+  }
+
+  const summary = {
+    scenario: 'fresh popup documents in one persistent Chromium context; warm and naturally idle-terminated MV3 service worker; empty Study data; dark theme',
+    samplesPerVariant: sampleCount
+  };
+  for (const key of [
+    'primaryUiReadyMs', 'refreshStudyStateMessageMs', 'refreshStudyStateMs',
+    'refreshStudyAutoStopMs', 'studyInitializationCompleteMs', 'themeStorageMs',
+    'workerWakeAfterPopupOpenMs'
+  ]) {
+    for (const variant of ['warm', 'cold']) {
+      const values = measurements
+        .filter(row => row.variant === variant)
+        .map(row => row[key])
+        .filter(Number.isFinite);
+      summary['median' + key[0].toUpperCase() + key.slice(1) + variant[0].toUpperCase() + variant.slice(1)] =
+        Number(median(values).toFixed(3));
+    }
+  }
+  console.log('BLB_POPUP_COLD_WORKER_SUMMARY ' + JSON.stringify(summary));
+  fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\\n');
+  expect(measurements.filter(row => row.variant === 'warm')).toHaveLength(sampleCount);
+  expect(measurements.filter(row => row.variant === 'cold')).toHaveLength(sampleCount);
+  expect(measurements.filter(row => row.variant === 'cold').every(row =>
+    Number.isFinite(row.workerWakeAfterPopupOpenMs)
+  )).toBe(true);
+});
