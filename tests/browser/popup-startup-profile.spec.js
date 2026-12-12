@@ -173,8 +173,6 @@ test('profile popup startup phases without changing shipped extension files', as
           getStateTotalMs: Number(profile.getStateMs.toFixed(3)),
           initialRenderMs: Number(profile.initialRenderMs.toFixed(3)),
           primaryUiReadyMs: Number(profile.primaryUiReadyAt.toFixed(3)),
-          primaryUiReadyWallClockMs: Number((performance.timeOrigin + profile.primaryUiReadyAt).toFixed(3)),
-          studyInitializationCompleteWallClockMs: Number((performance.timeOrigin + profile.studyInitializationCompleteAt).toFixed(3)),
           loadSelectedTopicMs: Number(profile.loadSelectedTopicMs.toFixed(3)),
           refreshStudyStateMs: Number(profile.refreshStudyStateMs.toFixed(3)),
           refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
