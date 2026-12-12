@@ -1106,6 +1106,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Profile 31 fresh popup documents
         env:
+          BLB_PROFILE_POPUP_STARTUP_PHASES: 1
           BLB_POPUP_STARTUP_SAMPLES: 31
           BLB_POPUP_STARTUP_OUTPUT: ${{ runner.temp }}/popup-startup-profile.jsonl
         run: |
