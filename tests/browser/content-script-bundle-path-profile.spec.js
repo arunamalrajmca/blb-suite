@@ -192,7 +192,7 @@ test('profile feature-specific content-script activation paths and retained rend
     origin: 'https://example.com/',
     order: '31 repetitions per scenario; scenario order rotates each repetition',
     caveats: [
-      'V8 CPU samples are approximate and include the short readiness probe.',
+      'V8 CPU samples are approximate; the readiness probe runs after profiling stops and is excluded.',
       'The redirect-only scripts are very short; their sample coverage is reported but not used as a pass/fail threshold.',
       'Renderer heap is process/document-level and includes browser/isolated-world overhead; it is not a per-extension-object heap measurement.',
       'The profile reloads one same-origin tab after each settings/registration transition to avoid stale registration races.'
