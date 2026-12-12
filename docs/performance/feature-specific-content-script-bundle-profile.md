@@ -4,7 +4,7 @@
 
 ## Scenarios
 
-The Playwright profile runs 31 repetitions of each scenario on the same origin (`https://example.com/`) in one persistent Chromium context. Scenario order rotates each repetition.
+The Playwright profile runs 31 repetitions of each scenario on the same origin (`https://example.com/`) in one persistent Chromium context and one tab. Scenario order rotates each repetition. The test keeps the tab open while settings and registrations change, verifies the registration transition, then reloads the document so the measured activation uses the new script set.
 
 1. **No content scripts:** master enabled, no per-site feature, Redirect off.
 2. **Redirect-only bundle:** master enabled, no per-site feature, Redirect on. The test origin is not in the configured redirect-host set, so the selector should register only `redirect-scripttagger.js` and `redirect-bibleref-ranges.js`.
@@ -25,7 +25,7 @@ Raw per-activation JSONL and a median summary are uploaded as a workflow artifac
 
 ## Interpretation limits
 
-- V8 CPU sampling is statistical and approximate. A zero-sample activation is retained; broad coverage and medians are evaluated across all repetitions.
+- V8 CPU sampling is statistical and approximate. A zero-sample activation is retained. The two small redirect handlers can fall below the sampler's detection window, so their sample coverage is reported rather than used as a pass/fail threshold; the full feature bundle has a broad-coverage threshold.
 - Renderer heap is process/document-level and includes page and isolated-world overhead. It is **not** a direct measurement of memory owned exclusively by the extension.
 - The readiness probe itself executes a small function in the isolated world and is included in the CPU window for all scenarios.
 - The three paths are compared on the same origin and browser context, but they are not a per-feature heap attribution or proof that individual files can be removed safely.
