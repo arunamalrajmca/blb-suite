@@ -295,20 +295,31 @@ test('compare popup startup with a cold versus warm extension service worker', a
   };
 
   const stopWorkerForColdSample = async () => {
-    const cdp = await browser.newBrowserCDPSession();
+    const stopPage = await context.newPage();
     const startedAt = Date.now();
     try {
-      const [workerTarget] = await readWorkerTargets(cdp);
-      if (!workerTarget) throw new Error('Unable to find the extension service-worker target to stop');
-      const result = await cdp.send('Target.closeTarget', { targetId: workerTarget.targetId });
-      if (result?.success !== true) throw new Error('Chromium did not confirm service-worker target closure');
+      await stopPage.goto(`chrome-extension://${extensionId}/popup.html`, {
+        waitUntil: 'domcontentloaded'
+      });
+      await expect(stopPage.locator('body')).not.toHaveClass(/popup-loading/, { timeout: 15000 });
+      await stopPage.waitForFunction(() =>
+        Number.isFinite(globalThis.__BLB_POPUP_STARTUP_PROFILE__?.studyInitializationCompleteAt),
+        null,
+        { timeout: 15000 }
+      );
+      // This stop hook is injected only into the temporary profiling copy.
+      await stopPage.evaluate(async () => {
+        try {
+          await chrome.runtime.sendMessage({ type: '__BLB_TEST_STOP_WORKER__' });
+        } catch (_) {}
+      });
       await expect.poll(async () =>
-        (await readWorkerTargets(cdp)).some(target => target.targetId === workerTarget.targetId),
+        (await readWorkerTargets(await browser.newBrowserCDPSession())).length > 0,
         { timeout: 5000 }
       ).toBe(false);
       return Date.now() - startedAt;
     } finally {
-      await cdp.detach();
+      await stopPage.close();
     }
   };
 
