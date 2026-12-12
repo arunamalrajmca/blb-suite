@@ -345,6 +345,36 @@ test('profile popup startup with empty and populated Study history', async ({
     await extensionWorker.evaluate(async dataset => {
       await chrome.storage.local.set(dataset);
     }, datasets[scenario]);
+    const storageNormalization = await extensionWorker.evaluate(async () => {
+      let writes = 0;
+      let calls = 0;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        calls++;
+        const changed = new Promise(resolve => {
+          const listener = (changes, areaName) => {
+            if (areaName !== 'local' || (!changes.studySessions && !changes.currentStudySessionId)) return;
+            chrome.storage.onChanged.removeListener(listener);
+            clearTimeout(timer);
+            resolve(true);
+          };
+          const timer = setTimeout(() => {
+            chrome.storage.onChanged.removeListener(listener);
+            resolve(false);
+          }, 250);
+          chrome.storage.onChanged.addListener(listener);
+        });
+        const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});
+        if (!response?.ok) throw new Error('Study-state normalization preflight failed');
+        if (!await changed) {
+          delete globalThis.__BLB_STUDY_UI_PROFILE__;
+          return { writes, calls, stable: true };
+        }
+        writes++;
+      }
+      delete globalThis.__BLB_STUDY_UI_PROFILE__;
+      return { writes, calls, stable: false };
+    });
+    expect(storageNormalization.stable).toBe(true);
     const popup = await context.newPage();
     const startedAt = Date.now();
     try {
@@ -363,10 +393,7 @@ test('profile popup startup with empty and populated Study history', async ({
           row.serial === startupSerial &&
           Number.isFinite(row.messageMs) && Number.isFinite(row.totalMs)
         );
-        const followupReady = profile.refreshStudyStatePhases.some(row =>
-          row.serial > startupSerial && row.completionStatus === 'completed'
-        );
-        return startupReady && (scenario !== 'populated' || followupReady);
+        return startupReady;
       }, scenario, { timeout:20000 });
       const timing = await popup.evaluate(() => {
         const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
@@ -436,6 +463,7 @@ test('profile popup startup with empty and populated Study history', async ({
         sample,
         scenario,
         backgroundStudyState,
+        storageNormalization,
         refreshStudyStatePhases: timing.refreshStudyStatePhases,
         wallClockToPrimaryReadyMs: timing.primaryUiReadyWallClockMs - startedAt,
         wallClockToStudyReadyMs: timing.studyInitializationCompleteWallClockMs - startedAt,
@@ -509,6 +537,12 @@ test('profile popup startup with empty and populated Study history', async ({
 
   for (const scenario of ['empty', 'populated']) {
     const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
+    const normalizationWrites = measurements
+      .filter(row => row.scenario === scenario)
+      .map(row => row.storageNormalization?.writes)
+      .filter(Number.isFinite);
+    summary[`medianPreflightNormalizationWrites${scenarioCap}`] =
+      normalizationWrites.length ? median(normalizationWrites) : null;
     summary[`startupRefreshCompletedSamples${scenarioCap}`] =
       measurements.filter(row => row.scenario === scenario &&
         row.refreshStudyStatePhases?.startup?.completionStatus === 'completed').length;
@@ -546,6 +580,7 @@ test('profile popup startup with empty and populated Study history', async ({
       }),
       '',
       'Samples per scenario: ' + summary.samplesPerScenario,
+      'Preflight normalization writes (median): empty ' + summary.medianPreflightNormalizationWritesEmpty + ', populated ' + summary.medianPreflightNormalizationWritesPopulated + '.',
       'Startup refresh status — empty: ' + summary.startupRefreshCompletedSamplesEmpty + ' completed, ' + summary.startupRefreshStaleSamplesEmpty + ' superseded; populated: ' + summary.startupRefreshCompletedSamplesPopulated + ' completed, ' + summary.startupRefreshStaleSamplesPopulated + ' superseded. Populated follow-up refreshes completed: ' + summary.followupRefreshCompletedSamplesPopulated + '/' + summary.samplesPerScenario + '.',
       '',
       'Populated dataset: 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes.'
