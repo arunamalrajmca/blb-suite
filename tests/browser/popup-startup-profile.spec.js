@@ -184,11 +184,7 @@ test('profile popup startup phases without changing shipped extension files', as
           refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
           studyInitializationCompleteMs: Number(profile.studyInitializationCompleteAt.toFixed(3)),
           themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
-          refreshStudyStatePhases: profile.refreshStudyStatePhases.find(row =>
-            ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
-              'topicInputReconciliationMs', 'populateTopicsMs',
-              'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
-          ),
+
           primaryControlsPresent: Boolean(
             document.querySelector('#master') &&
             document.querySelector('#pageButton') &&
@@ -328,7 +324,13 @@ test('profile popup startup with empty and populated Study history', async ({
         return profile &&
           Number.isFinite(profile.studyInitializationCompleteAt) &&
           Number.isFinite(profile.refreshStudyStateMessageMs) &&
-          Number.isFinite(profile.themeStorageMs);
+          Number.isFinite(profile.themeStorageMs) &&
+          Array.isArray(profile.refreshStudyStatePhases) &&
+          profile.refreshStudyStatePhases.some(row =>
+            ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
+              'topicInputReconciliationMs', 'populateTopicsMs',
+              'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
+          );
       }, null, { timeout:20000 });
       const timing = await popup.evaluate(() => {
         const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
@@ -342,6 +344,11 @@ test('profile popup startup with empty and populated Study history', async ({
           refreshStudyStateMs: Number(profile.refreshStudyStateMs.toFixed(3)),
           refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
           themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
+          refreshStudyStatePhases: profile.refreshStudyStatePhases.find(row =>
+            ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
+              'topicInputReconciliationMs', 'populateTopicsMs',
+              'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
+          ),
           primaryControlsPresent: Boolean(
             document.querySelector('#master') &&
             document.querySelector('#pageButton') &&
