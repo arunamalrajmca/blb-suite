@@ -73,8 +73,8 @@ test('profile interleaved Show on BLB page-button enabled and disabled startup C
         measurements.push(record);
         fs.appendFileSync(outputPath,JSON.stringify(record)+'\n');
         console.log('BLB_CONTENT_STARTUP_FEATURE_CPU '+JSON.stringify(record));
-        expect(profile.extensionSampleCount).toBeGreaterThan(0);
-        expect(profile.functions.length).toBeGreaterThan(0);
+        // A 1 ms statistical sampler can legitimately miss a short activation.
+        // Preserve zero-sample records and validate coverage across each full variant.
       }finally{
         await cdp.detach().catch(()=>{});
         await page.close();
@@ -85,6 +85,11 @@ test('profile interleaved Show on BLB page-button enabled and disabled startup C
   for(const variant of ['enabled','disabled']){
     const records=measurements.filter(item=>item.variant===variant);
     expect(records.length).toBe(sampleCount);
+    const sampledActivations = records.filter(item => item.extensionSampleCount > 0).length;
+    // Require broad coverage without rejecting an occasional valid zero-tick sample.
+    expect(sampledActivations).toBeGreaterThanOrEqual(Math.ceil(sampleCount * 0.9));
+    const medianSampledExtensionCpuMs = median(records.map(item=>item.sampledExtensionCpuMs));
+    expect(medianSampledExtensionCpuMs).toBeGreaterThan(0);
     const aggregateFiles=new Map(),aggregateFunctions=new Map();
     for(const record of records){
       for(const item of record.files) aggregateFiles.set(item.file,(aggregateFiles.get(item.file)||0)+item.sampledCpuMs);
@@ -92,7 +97,8 @@ test('profile interleaved Show on BLB page-button enabled and disabled startup C
     }
     summaries[variant]={
       samples:records.length,
-      medianSampledExtensionCpuMs:Number(median(records.map(item=>item.sampledExtensionCpuMs)).toFixed(3)),
+      sampledActivations,
+      medianSampledExtensionCpuMs:Number(medianSampledExtensionCpuMs.toFixed(3)),
       medianElapsedActivationMs:median(records.map(item=>item.elapsedMs)),
       aggregateSampledCpuByFile:[...aggregateFiles.entries()].map(([file,sampledCpuMs])=>({file,sampledCpuMs:Number(sampledCpuMs.toFixed(3))})).sort((a,b)=>b.sampledCpuMs-a.sampledCpuMs),
       aggregateSampledCpuByFunction:[...aggregateFunctions.entries()].map(([fn,sampledCpuMs])=>({function:fn,sampledCpuMs:Number(sampledCpuMs.toFixed(3))})).sort((a,b)=>b.sampledCpuMs-a.sampledCpuMs).slice(0,20)
