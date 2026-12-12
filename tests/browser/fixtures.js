@@ -204,8 +204,8 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         replaceOnce("  // Recording state and selected-topic state are independent. Never clear a\n  // user's selection merely because recording ended in another popup/tab.\n  populateTopics();",
           "  __blbPopupRefreshProfile.topicInputReconciliationMs = performance.now() - __blbTopicInputStartedAt;\n  // Recording state and selected-topic state are independent. Never clear a\n  // user's selection merely because recording ended in another popup/tab.\n  const __blbPopulateTopicsStartedAt = performance.now();\n  populateTopics();\n  __blbPopupRefreshProfile.populateTopicsMs = performance.now() - __blbPopulateTopicsStartedAt;",
           'topic list population');
-        replaceOnce("  updateStudyButtons();\n}",
-          "  const __blbUpdateStudyButtonsStartedAt = performance.now();\n  updateStudyButtons();\n  __blbPopupRefreshProfile.updateStudyButtonsMs = performance.now() - __blbUpdateStudyButtonsStartedAt;\n  __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt;\n}",
+        replaceOnce("  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n}",
+          "  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  const __blbUpdateStudyButtonsStartedAt = performance.now();\n  updateStudyButtons();\n  __blbPopupRefreshProfile.updateStudyButtonsMs = performance.now() - __blbUpdateStudyButtonsStartedAt;\n  __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt;\n}",
           'Study button updates');
         replaceOnce("  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {",
           "  const __blbThemeReadStartedAt = performance.now();\n  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themeStorageMs = performance.now() - __blbThemeReadStartedAt;", 'theme storage read');
