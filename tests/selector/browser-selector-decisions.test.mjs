@@ -138,6 +138,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/kjv-corpus-memory.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/background-worker-startup-initializers.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/background-book-alias-startup-ab.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/background-study-normalization-lazy-load-ab.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/scripttagger-global-injection.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/site-feature-defaults.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/study-session-popup-ui-regression.spec.js", "import { test } from '@playwright/test';\n");
