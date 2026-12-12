@@ -372,8 +372,10 @@ test('compare popup startup with a cold versus warm extension service worker', a
         .filter(row => row.variant === variant)
         .map(row => row[key])
         .filter(Number.isFinite);
-      summary['median' + key[0].toUpperCase() + key.slice(1) + variant[0].toUpperCase() + variant.slice(1)] =
-        Number(median(values).toFixed(3));
+      if (values.length) {
+        summary['median' + key[0].toUpperCase() + key.slice(1) + variant[0].toUpperCase() + variant.slice(1)] =
+          Number(median(values).toFixed(3));
+      }
     }
   }
   console.log('BLB_POPUP_COLD_WORKER_SUMMARY ' + JSON.stringify(summary));
