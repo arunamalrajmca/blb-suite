@@ -280,15 +280,11 @@ test('compare popup startup with a cold versus warm extension service worker', a
     const cdp = await browser.newBrowserCDPSession();
     const startedAt = Date.now();
     try {
-      const { targetInfos } = await cdp.send('Target.getTargets');
-      const workerTarget = targetInfos.find(target =>
-        target.type === 'service_worker' &&
-        target.url.startsWith(`chrome-extension://${extensionId}/`)
-      );
-      if (!workerTarget) {
-        throw new Error('Unable to find the extension service-worker target to stop');
-      }
-      await cdp.send('Target.closeTarget', { targetId: workerTarget.targetId });
+      // This browser context is isolated to the extension under test. The
+      // ServiceWorker domain can stop its worker even while Playwright is
+      // observing the service-worker target.
+      await cdp.send('ServiceWorker.enable');
+      await cdp.send('ServiceWorker.stopAllWorkers');
       await expect.poll(
         () => context.serviceWorkers().some(active => active.url().startsWith(`chrome-extension://${extensionId}/`)),
         { timeout: 5000 }
