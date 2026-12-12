@@ -358,7 +358,7 @@ test('profile popup startup with empty and populated Study history', async ({
         ...timing
       };
       measurements.push(record);
-      fs.appendFileSync(outputPath, JSON.stringify(record) + '\\n');
+      fs.appendFileSync(outputPath, JSON.stringify(record) + '\n');
       console.log('BLB_POPUP_STUDY_DATA_SAMPLE ' + JSON.stringify(record));
     } finally {
       await popup.close();
@@ -389,7 +389,7 @@ test('profile popup startup with empty and populated Study history', async ({
     }
   }
   console.log('BLB_POPUP_STUDY_DATA_SUMMARY ' + JSON.stringify(summary));
-  fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\\n');
+  fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
   expect(measurements.filter(row => row.scenario === 'empty')).toHaveLength(sampleCount);
   expect(measurements.filter(row => row.scenario === 'populated')).toHaveLength(sampleCount);
 });
