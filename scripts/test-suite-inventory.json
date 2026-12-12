@@ -65,6 +65,13 @@
           "requiredText": "tests/browser/native-pdf-context-menu-x11.spec.js",
           "testFile": "tests/browser/native-pdf-context-menu-x11.spec.js",
           "environment": "x11-headed-chromium"
+        },
+        {
+          "testTitle": "profile feature-specific content-script activation paths and retained renderer heap",
+          "workflow": ".github/workflows/browser-e2e-performance.yml",
+          "requiredText": "tests/browser/content-script-bundle-path-profile.spec.js",
+          "testFile": "tests/browser/content-script-bundle-path-profile.spec.js",
+          "environment": "dedicated-performance-runner"
         }
       ],
       "executionEnvironment": "headless Chromium by default; only native browser UI/activation cases use headed Chromium under Xvfb/X11",

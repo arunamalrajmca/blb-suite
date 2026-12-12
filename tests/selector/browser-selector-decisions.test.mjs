@@ -135,6 +135,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/content-script-startup-profile.spec.js", "import { test } from '@playwright/test';\\n");
   put(root, "tests/browser/content-script-startup-feature-profile.spec.js", "import { test } from '@playwright/test';\\n");
   put(root, "tests/browser/content-script-startup-doubleclick-profile.spec.js", "import { test } from '@playwright/test';\\n");
+  put(root, "tests/browser/content-script-bundle-path-profile.spec.js", "const { test, expect } = require('./fixtures');\\n");
   put(root, "tests/browser/kjv-corpus-memory.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/background-worker-startup-initializers.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/background-book-alias-startup-ab.spec.js", "import { test } from '@playwright/test';\n");

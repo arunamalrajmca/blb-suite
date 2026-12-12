@@ -61,6 +61,7 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
     // they are not application/runtime inputs for repository AST analysis.
     // Their behavior is covered by focused routing and selector contracts.
     if (path === "scripts/ci-routing-registry.mjs" ||
+        path === "scripts/test-suite-inventory.json" ||
         /^scripts\/test-[^/]+\.(?:js|cjs|mjs)$/i.test(path) ||
         /^scripts\/[^/]+\.test\.(?:js|cjs|mjs)$/i.test(path)) continue;
 
@@ -94,6 +95,7 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
     } else if (/^tests\/|^regression-suite\//.test(path) && /\.(?:html|json)$/i.test(path)) {
       add(selected, ["repository", "owner", "cross_module", "unified"]);
     } else if (path === ".github/workflows/browser-e2e-performance.yml" ||
+               path === ".github/workflows/manual-full-test-audit.yml" ||
                path === ".github/workflows/ast-audit-scope-regressions.yml" ||
                path === ".github/workflows/browser-tests.yml") {
       // Performance reporting and CI audit orchestration do not alter application

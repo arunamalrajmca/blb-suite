@@ -263,6 +263,7 @@ try {
     'tests/browser/content-script-startup-profile.spec.js',
     'tests/browser/content-script-startup-feature-profile.spec.js',
     'tests/browser/content-script-startup-doubleclick-profile.spec.js',
+    'tests/browser/content-script-bundle-path-profile.spec.js',
     'tests/browser/kjv-corpus-memory.spec.js',
     'tests/browser/background-worker-startup-initializers.spec.js',
     'tests/browser/background-book-alias-startup-ab.spec.js',
