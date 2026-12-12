@@ -1,0 +1,182 @@
+const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const sampleCount = Number(process.env.BLB_CONTENT_BUNDLE_PATH_SAMPLES || 31);
+const outputPath = path.resolve(
+  process.env.BLB_CONTENT_BUNDLE_PATH_OUTPUT ||
+  path.join(__dirname, '../../test-results/content-script-bundle-path-profile.jsonl')
+);
+
+const scenarios = [
+  {
+    name: 'no content scripts',
+    settings: { pageSelectionButtonSites: {}, doubleClickBlbSites: {}, redirectEnabled: false },
+    expectedFiles: [],
+    expectedMarkers: { content: false, scriptTagger: false, bibleRef: false }
+  },
+  {
+    name: 'redirect-only bundle',
+    settings: { pageSelectionButtonSites: {}, doubleClickBlbSites: {}, redirectEnabled: true },
+    expectedFiles: ['redirect-scripttagger.js', 'redirect-bibleref-ranges.js'],
+    expectedMarkers: { content: false, scriptTagger: true, bibleRef: true }
+  },
+  {
+    name: 'full feature bundle — Show on BLB page button',
+    settings: { pageSelectionButtonSites: { 'example.com': true }, doubleClickBlbSites: {}, redirectEnabled: false },
+    expectedFiles: [
+      'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+      'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+      'webster-collector.js', 'source-page-collector.js', 'source-bible-redirect.js',
+      'multiverse-copy.js', 'study-reference-capture.js', 'criteria-search-navigation.js',
+      'blb-auto-hyperlinker.js', 'blb-passive-new-tab-targets.js', 'blb-draggable-button.js',
+      'blb-parse-popup.js', 'blb-verse-link-navigation.js', 'blb-page-selection-button.js',
+      'multiverse-handoff.js', 'multiverse-tool-view.js', 'content.js'
+    ],
+    expectedMarkers: { content: true, scriptTagger: false, bibleRef: false }
+  }
+];
+
+const median = values => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+};
+
+test('profile feature-specific content-script activation paths and retained renderer heap', async ({
+  context, extensionStorage, extensionWorker, extensionId
+}) => {
+  test.setTimeout(20 * 60 * 1000);
+  if (!Number.isInteger(sampleCount) || sampleCount < 11) {
+    throw new Error('BLB_CONTENT_BUNDLE_PATH_SAMPLES must be an integer of at least 11');
+  }
+
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, '');
+  const measurements = [];
+
+  for (let sample = 1; sample <= sampleCount; sample++) {
+    // Rotate the first scenario to reduce systematic warm-up and ordering bias.
+    const offset = (sample - 1) % scenarios.length;
+    const orderedScenarios = [...scenarios.slice(offset), ...scenarios.slice(0, offset)];
+    for (const scenario of orderedScenarios) {
+      await extensionStorage.set({
+        masterEnabled: true,
+        ...scenario.settings
+      });
+
+      const expectedFiles = [...scenario.expectedFiles].sort();
+      await expect.poll(async () => extensionWorker.evaluate(async () => {
+        const registrations = await chrome.scripting.getRegisteredContentScripts();
+        return registrations
+          .filter(item => (item.matches || []).includes('https://example.com/*'))
+          .flatMap(item => item.js || [])
+          .sort();
+      }), { timeout: 15000, message: 'dynamic registration should match ' + scenario.name })
+        .toEqual(expectedFiles);
+
+      const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
+      try {
+        await page.route('https://example.com/**', route => route.fulfill({
+          status: 200,
+          contentType: 'text/html',
+          body: '<!doctype html><html><head><title>Content bundle path profile</title></head><body><main>Bundle path fixture</main></body></html>'
+        }));
+
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+        await cdp.send('Profiler.start');
+        const startedAt = Date.now();
+        await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+        const markers = await extensionWorker.evaluate(async () => {
+          const [tab] = await chrome.tabs.query({ url: 'https://example.com/' });
+          if (!Number.isInteger(tab?.id)) return null;
+          const [result] = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            world: 'ISOLATED',
+            func: () => ({
+              content: window.__blbSuiteContentScriptLoadedV2 === true,
+              scriptTagger: globalThis.__blbSuiteScriptTaggerRedirectLoaded === true,
+              bibleRef: globalThis.__blbSuiteBibleRefRangeRedirectLoaded === true
+            })
+          });
+          return result?.result || null;
+        });
+
+        expect(markers, 'isolated-world activation markers should be readable').not.toBeNull();
+        expect(markers).toEqual(scenario.expectedMarkers);
+        await page.waitForTimeout(250);
+
+        const stopped = await cdp.send('Profiler.stop');
+        const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
+        let extensionSampleCount = 0;
+        let sampledExtensionCpuUs = 0;
+        const sampledCpuByFile = new Map();
+        for (let index = 0; index < (stopped.profile.samples || []).length; index++) {
+          const node = nodes.get(stopped.profile.samples[index]);
+          const url = node?.callFrame?.url || '';
+          if (!url.startsWith('chrome-extension://' + extensionId + '/')) continue;
+          extensionSampleCount++;
+          const microseconds = Number((stopped.profile.timeDeltas || [])[index] || 0);
+          sampledExtensionCpuUs += microseconds;
+          const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
+          sampledCpuByFile.set(file, (sampledCpuByFile.get(file) || 0) + microseconds);
+        }
+        const heap = await cdp.send('Runtime.getHeapUsage');
+        const record = {
+          sample,
+          scenario: scenario.name,
+          elapsedMs: Date.now() - startedAt,
+          extensionSampleCount,
+          sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
+          rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
+          rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3)),
+          registeredScriptFiles: expectedFiles,
+          sampledCpuByFile: [...sampledCpuByFile.entries()]
+            .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
+            .sort((a, b) => b.sampledCpuMs - a.sampledCpuMs)
+        };
+        measurements.push(record);
+        fs.appendFileSync(outputPath, JSON.stringify(record) + '\n');
+        console.log('BLB_CONTENT_BUNDLE_PATH_SAMPLE ' + JSON.stringify(record));
+      } finally {
+        await cdp.detach().catch(() => {});
+        await page.close();
+      }
+    }
+  }
+
+  const summaries = {};
+  for (const scenario of scenarios) {
+    const records = measurements.filter(item => item.scenario === scenario.name);
+    expect(records.length).toBe(sampleCount);
+    const sampledActivations = records.filter(item => item.extensionSampleCount > 0).length;
+    if (scenario.expectedFiles.length) {
+      expect(sampledActivations, scenario.name + ' should have broad CPU sample coverage')
+        .toBeGreaterThanOrEqual(Math.ceil(sampleCount * 0.9));
+    }
+    summaries[scenario.name] = {
+      samples: records.length,
+      sampledActivations,
+      medianElapsedMs: Number(median(records.map(item => item.elapsedMs)).toFixed(1)),
+      medianSampledExtensionCpuMs: Number(median(records.map(item => item.sampledExtensionCpuMs)).toFixed(3)),
+      medianRendererUsedHeapMiB: Number(median(records.map(item => item.rendererUsedHeapMiB)).toFixed(3)),
+      medianRendererTotalHeapMiB: Number(median(records.map(item => item.rendererTotalHeapMiB)).toFixed(3)),
+      registeredScriptFiles: scenario.expectedFiles
+    };
+  }
+
+  const report = {
+    scenario: 'same-origin, same-build dynamic content-script activation path comparison',
+    origin: 'https://example.com/',
+    order: '31 repetitions per scenario; scenario order rotates each repetition',
+    caveats: [
+      'V8 CPU samples are approximate and include the short readiness probe.',
+      'Renderer heap is process/document-level and includes browser/isolated-world overhead; it is not a per-extension-object heap measurement.',
+      'A zero CPU sample in an individual activation is a valid sampling gap; report medians and coverage across all repetitions.'
+    ],
+    summaries
+  };
+  console.log('BLB_CONTENT_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
+});
