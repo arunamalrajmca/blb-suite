@@ -225,7 +225,7 @@ test('profile popup startup phases without changing shipped extension files', as
 
 
 test('compare popup startup with a cold versus warm extension service worker', async ({
-  context, extensionPath
+  context
 }) => {
   test.skip(process.env.BLB_PROFILE_POPUP_STARTUP_PHASES !== '1',
     'cold/warm worker popup profiling runs only in the dedicated performance workflow');
@@ -271,16 +271,18 @@ test('compare popup startup with a cold versus warm extension service worker', a
   const measurements = [];
 
   const waitForWorkerStop = async () => {
-    const deadline = Date.now() + 65000;
+    const startedAt = Date.now();
+    const deadline = startedAt + 65000;
     while (context.serviceWorkers().length > 0 && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 250));
     }
     if (context.serviceWorkers().length > 0) {
       throw new Error('Extension service worker did not become idle within 65 seconds');
     }
+    return Date.now() - startedAt;
   };
 
-  const runPopupSample = async (sample, variant) => {
+  const runPopupSample = async (sample, variant, workerIdleWaitMs = null) => {
     const popup = await context.newPage();
     const startedAt = Date.now();
     let workerWakeAfterPopupOpenMs = null;
@@ -337,6 +339,7 @@ test('compare popup startup with a cold versus warm extension service worker', a
         wallClockToPrimaryReadyMs: timing.primaryUiReadyWallClockMs - startedAt,
         wallClockToStudyReadyMs: timing.studyInitializationCompleteWallClockMs - startedAt,
         workerWakeAfterPopupOpenMs,
+        workerIdleWaitMs,
         ...timing
       };
       measurements.push(record);
@@ -351,8 +354,8 @@ test('compare popup startup with a cold versus warm extension service worker', a
     // Warm sample first, then allow the MV3 worker to reach its normal idle
     // termination before measuring the next popup's cold worker wake-up.
     await runPopupSample(sample, 'warm');
-    await waitForWorkerStop();
-    await runPopupSample(sample, 'cold');
+    const workerIdleWaitMs = await waitForWorkerStop();
+    await runPopupSample(sample, 'cold', workerIdleWaitMs);
   }
 
   const summary = {
@@ -362,7 +365,7 @@ test('compare popup startup with a cold versus warm extension service worker', a
   for (const key of [
     'primaryUiReadyMs', 'refreshStudyStateMessageMs', 'refreshStudyStateMs',
     'refreshStudyAutoStopMs', 'studyInitializationCompleteMs', 'themeStorageMs',
-    'workerWakeAfterPopupOpenMs'
+    'workerWakeAfterPopupOpenMs', 'workerIdleWaitMs'
   ]) {
     for (const variant of ['warm', 'cold']) {
       const values = measurements
