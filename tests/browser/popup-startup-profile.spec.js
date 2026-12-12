@@ -50,7 +50,12 @@ test('profile popup cold-document startup and primary UI readiness', async ({
           loadEventMs: navigation
             ? Number(navigation.loadEventEnd.toFixed(3))
             : null,
-          primaryUiReadyMs: Number(performance.now().toFixed(3)),
+          primaryUiReadyMs: Number((
+            globalThis.__BLB_POPUP_STARTUP_PROFILE__?.primaryUiReadyAt ?? performance.now()
+          ).toFixed(3)),
+          primaryUiReadyWallClockMs: globalThis.__BLB_POPUP_STARTUP_PROFILE__?.primaryUiReadyAt == null
+            ? null
+            : Number((performance.timeOrigin + globalThis.__BLB_POPUP_STARTUP_PROFILE__.primaryUiReadyAt).toFixed(3)),
           primaryControlsPresent: Boolean(
             document.querySelector('#master') &&
             document.querySelector('#pageButton') &&
@@ -67,7 +72,9 @@ test('profile popup cold-document startup and primary UI readiness', async ({
 
       const record = {
         sample,
-        wallClockToPrimaryReadyMs: Date.now() - startedAt,
+        wallClockToPrimaryReadyMs: timing.primaryUiReadyWallClockMs == null
+          ? Date.now() - startedAt
+          : timing.primaryUiReadyWallClockMs - startedAt,
         ...timing
       };
       measurements.push(record);
