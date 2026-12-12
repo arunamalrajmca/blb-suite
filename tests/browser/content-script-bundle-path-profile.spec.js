@@ -72,6 +72,7 @@ test('profile feature-specific content-script activation paths and retained rend
       body: '<!doctype html><html><head><title>Content bundle path profile</title></head><body><main>Bundle path fixture</main></body></html>'
     }));
     await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+    await cdp.send('Profiler.enable');
 
     for (let sample = 1; sample <= sampleCount; sample++) {
       // Rotate the first scenario to reduce systematic warm-up and ordering bias.
@@ -95,7 +96,6 @@ test('profile feature-specific content-script activation paths and retained rend
         }), { timeout: 15000, message: 'dynamic registration should match ' + scenario.name })
           .toEqual(expectedFiles);
 
-        await cdp.send('Profiler.enable');
         await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
         await cdp.send('Profiler.start');
         const startedAt = Date.now();
