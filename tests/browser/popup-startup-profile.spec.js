@@ -274,19 +274,32 @@ test('compare popup startup with a cold versus warm extension service worker', a
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const measurements = [];
 
-  const waitForWorkerStop = async () => {
+  const stopWorkerForColdSample = async () => {
+    const browser = context.browser();
+    if (!browser) throw new Error('Chromium browser handle is unavailable for worker termination');
+    const cdp = await browser.newBrowserCDPSession();
     const startedAt = Date.now();
-    const deadline = startedAt + 65000;
-    while (context.serviceWorkers().length > 0 && Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 250));
+    try {
+      const { targetInfos } = await cdp.send('Target.getTargets');
+      const workerTarget = targetInfos.find(target =>
+        target.type === 'service_worker' &&
+        target.url.startsWith(`chrome-extension://${extensionId}/`)
+      );
+      if (!workerTarget) {
+        throw new Error('Unable to find the extension service-worker target to stop');
+      }
+      await cdp.send('Target.closeTarget', { targetId: workerTarget.targetId });
+      await expect.poll(
+        () => context.serviceWorkers().some(active => active.url().startsWith(`chrome-extension://${extensionId}/`)),
+        { timeout: 5000 }
+      ).toBe(false);
+      return Date.now() - startedAt;
+    } finally {
+      await cdp.detach();
     }
-    if (context.serviceWorkers().length > 0) {
-      throw new Error('Extension service worker did not become idle within 65 seconds');
-    }
-    return Date.now() - startedAt;
   };
 
-  const runPopupSample = async (sample, variant, workerIdleWaitMs = null) => {
+  const runPopupSample = async (sample, variant, workerStopCommandMs = null) => {
     const popup = await context.newPage();
     const startedAt = Date.now();
     let workerWakeAfterPopupOpenMs = null;
@@ -346,7 +359,7 @@ test('compare popup startup with a cold versus warm extension service worker', a
         wallClockToPrimaryReadyMs: timing.primaryUiReadyWallClockMs - startedAt,
         wallClockToStudyReadyMs: timing.studyInitializationCompleteWallClockMs - startedAt,
         workerWakeAfterPopupOpenMs,
-        workerIdleWaitMs,
+        workerStopCommandMs,
         ...timing
       };
       measurements.push(record);
@@ -357,23 +370,24 @@ test('compare popup startup with a cold versus warm extension service worker', a
     }
   };
 
-  // Start from a naturally idle-terminated worker. After each cold sample,
-  // measure a warm popup, then wait for normal idle termination again.
-  let workerIdleWaitMs = await waitForWorkerStop();
+  // Use CDP to stop the worker deterministically. Playwright's extension
+  // harness can keep worker targets alive, so natural idle termination is not
+  // a reliable cold-start control in this persistent test context.
+  let workerStopCommandMs = await stopWorkerForColdSample();
   for (let sample = 1; sample <= sampleCount; sample++) {
-    await runPopupSample(sample, 'cold', workerIdleWaitMs);
+    await runPopupSample(sample, 'cold', workerStopCommandMs);
     await runPopupSample(sample, 'warm');
-    if (sample < sampleCount) workerIdleWaitMs = await waitForWorkerStop();
+    if (sample < sampleCount) workerStopCommandMs = await stopWorkerForColdSample();
   }
 
   const summary = {
-    scenario: 'fresh popup documents in one persistent Chromium context; warm and naturally idle-terminated MV3 service worker; empty Study data; dark theme',
+    scenario: 'fresh popup documents in one persistent Chromium context; warm and CDP-stopped MV3 service worker; empty Study data; dark theme',
     samplesPerVariant: sampleCount
   };
   for (const key of [
     'primaryUiReadyMs', 'refreshStudyStateMessageMs', 'refreshStudyStateMs',
     'refreshStudyAutoStopMs', 'studyInitializationCompleteMs', 'themeStorageMs',
-    'workerWakeAfterPopupOpenMs', 'workerIdleWaitMs'
+    'workerWakeAfterPopupOpenMs', 'workerStopCommandMs'
   ]) {
     for (const variant of ['warm', 'cold']) {
       const values = measurements
