@@ -1036,10 +1036,11 @@ jobs:
         env:
           PROFILE_PATH: ${{ runner.temp }}/background-book-alias-startup-ab.jsonl
         run: |
-          if [[ -s "$PROFILE_PATH" ]]; then
-            node <<'NODE'
-            const fs = require('node:fs');
-            const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
+          node <<'NODE'
+          const fs = require('node:fs');
+          const profilePath = process.env.PROFILE_PATH;
+          if (fs.existsSync(profilePath) && fs.statSync(profilePath).size > 0) {
+            const rows = fs.readFileSync(profilePath, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
             const median = values => {
               const sorted = [...values].sort((a, b) => a - b);
               return sorted[Math.floor(sorted.length / 2)];
@@ -1059,8 +1060,10 @@ jobs:
             const summary = lines.join('\n');
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
             console.log(summary);
-            NODE
-          fi
+          } else {
+            console.log('Fresh-worker book-alias A/B profile was not produced; see the profile test result above.');
+          }
+          NODE
 
       - name: Upload fresh-worker book-alias startup A/B
         if: always()
