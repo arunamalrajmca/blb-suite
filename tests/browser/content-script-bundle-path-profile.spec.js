@@ -65,15 +65,6 @@ test('profile feature-specific content-script activation paths and retained rend
       });
 
       const expectedFiles = [...scenario.expectedFiles].sort();
-      await expect.poll(async () => extensionWorker.evaluate(async () => {
-        const registrations = await chrome.scripting.getRegisteredContentScripts();
-        return registrations
-          .filter(item => (item.matches || []).includes('https://example.com/*'))
-          .flatMap(item => item.js || [])
-          .sort();
-      }), { timeout: 15000, message: 'dynamic registration should match ' + scenario.name })
-        .toEqual(expectedFiles);
-
       const page = await context.newPage();
       const cdp = await context.newCDPSession(page);
       try {
@@ -89,7 +80,7 @@ test('profile feature-specific content-script activation paths and retained rend
         const startedAt = Date.now();
         await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
 
-        const markers = await extensionWorker.evaluate(async () => {
+        const readMarkers = () => extensionWorker.evaluate(async () => {
           const [tab] = await chrome.tabs.query({ url: 'https://example.com/' });
           if (!Number.isInteger(tab?.id)) return null;
           const [result] = await chrome.scripting.executeScript({
@@ -103,9 +94,18 @@ test('profile feature-specific content-script activation paths and retained rend
           });
           return result?.result || null;
         });
+        await expect.poll(readMarkers, { timeout: 15000, message: 'isolated-world scripts should activate for ' + scenario.name })
+          .toEqual(scenario.expectedMarkers);
 
-        expect(markers, 'isolated-world activation markers should be readable').not.toBeNull();
-        expect(markers).toEqual(scenario.expectedMarkers);
+        await expect.poll(async () => extensionWorker.evaluate(async () => {
+          const registrations = await chrome.scripting.getRegisteredContentScripts();
+          return registrations
+            .filter(item => (item.matches || []).includes('https://example.com/*'))
+            .flatMap(item => item.js || [])
+            .sort();
+        }), { timeout: 15000, message: 'dynamic registration should match ' + scenario.name })
+          .toEqual(expectedFiles);
+
         await page.waitForTimeout(250);
 
         const stopped = await cdp.send('Profiler.stop');
