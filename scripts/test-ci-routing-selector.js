@@ -265,6 +265,7 @@ try {
     'tests/browser/content-script-startup-doubleclick-profile.spec.js',
     'tests/browser/kjv-corpus-memory.spec.js',
     'tests/browser/background-worker-startup-initializers.spec.js',
+    'tests/browser/background-book-alias-startup-ab.spec.js',
     'tests/browser/test-' + 'only.spec.js'
   ];
   for (const file of fixtures) write(file);
