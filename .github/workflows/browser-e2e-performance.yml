@@ -819,6 +819,63 @@ jobs:
           npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep "profile background service-worker startup with individual versus batched imports" --workers=1 --reporter=line
           test -s "$BLB_BACKGROUND_IMPORT_PROFILE_OUTPUT"
 
+      - name: Summarize per-import and paired startup timings
+        if: always()
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/background-import-profile.jsonl
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          if (!fs.existsSync(process.env.PROFILE_PATH)) {
+            console.log('Background import profile output is unavailable; preserving the original job failure.');
+            process.exit(0);
+          }
+          const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
+          const median = values => {
+            const sorted = [...values].sort((a, b) => a - b);
+            return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
+          };
+          const individual = rows.filter(row => row.variant === 'individual');
+          const batched = rows.filter(row => row.variant === 'batched');
+          const paired = individual.map(before => {
+            const after = batched.find(row => row.repetition === before.repetition);
+            return after ? {
+              importDelta: after.importDurationMs - before.importDurationMs,
+              startupDelta: after.startupToFirstEvaluationMs - before.startupToFirstEvaluationMs
+            } : null;
+          }).filter(Boolean);
+          if (individual.length !== 31 || batched.length !== 31 || paired.length !== 31) {
+            console.log('Incomplete profile: individual=' + individual.length + ', batched=' + batched.length + ', paired=' + paired.length + '.');
+            process.exit(0);
+          }
+          const scripts = [...new Set(individual.flatMap(row => (row.phases || []).map(phase => phase.script)))];
+          const lines = [
+            '## Background service-worker import batching profile',
+            '',
+            '| Metric | Individual imports | Batched imports |',
+            '|---|---:|---:|',
+            '| Import duration | ' + median(individual.map(row => row.importDurationMs)).toFixed(2) + ' ms | ' + median(batched.map(row => row.importDurationMs)).toFixed(2) + ' ms |',
+            '| Startup to first evaluation | ' + median(individual.map(row => row.startupToFirstEvaluationMs)).toFixed(2) + ' ms | ' + median(batched.map(row => row.startupToFirstEvaluationMs)).toFixed(2) + ' ms |',
+            '',
+            'Paired median import delta (batched − individual): ' + median(paired.map(row => row.importDelta)).toFixed(2) + ' ms.',
+            'Paired median startup delta (batched − individual): ' + median(paired.map(row => row.startupDelta)).toFixed(2) + ' ms.',
+            'Improved pairs: import ' + paired.filter(row => row.importDelta < 0).length + '/' + paired.length +
+              '; startup ' + paired.filter(row => row.startupDelta < 0).length + '/' + paired.length + '.',
+            '',
+            '### Individual import cost by script',
+            '',
+            '| Script | Median |',
+            '|---|---:|',
+            ...scripts.map(script => '| ' + script + ' | ' +
+              median(individual.flatMap(row => (row.phases || []).filter(phase => phase.script === script).map(phase => phase.durationMs))).toFixed(3) + ' ms |'),
+            '',
+            'Samples: ' + individual.length + ' individual and ' + batched.length + ' batched; paired repetitions: ' + paired.length + '.'
+          ];
+          const summary = lines.join('\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
+          console.log(summary);
+          NODE
+
       - name: Upload background import profile
         if: always()
         uses: actions/upload-artifact@v6
@@ -1059,7 +1116,7 @@ jobs:
           PROFILE_PATH: ${{ runner.temp }}/popup-startup-phases.jsonl
         run: |
           if [[ -f "$PROFILE_PATH" ]]; then
-            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const lines=['## Popup startup phase attribution','','| Phase | Median |','|---|---:|',...Object.entries(item.summary).filter(([key,value])=>key.startsWith('median')).map(([key,value])=>'| '+key.replace(/^median/,'')+' | '+value+' ms |'),'','Samples: '+item.summary.samples,'','Measurements use fresh popup documents; browser context and service worker remain running.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
+            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const lines=['## Popup startup phase attribution','','| Phase | Median |','|---|---:|',...Object.entries(item.summary).filter(([key,value])=>key.startsWith('median')).map(([key,value])=>'| '+key.replace(/^median/,'')+' | '+value+' ms |'),'','Samples: '+item.summary.samples,'','Measurements use fresh popup documents; browser context and service worker remain running.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n'); console.log(lines.join('\n')); }"
           fi
       - name: Upload popup phase measurements
         if: always()
@@ -1118,7 +1175,7 @@ jobs:
           PROFILE_PATH: ${{ runner.temp }}/popup-startup-profile.jsonl
         run: |
           if [[ -f "$PROFILE_PATH" ]]; then
-            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const lines=['## Popup cold-document startup profile','','| Measurement | Median |','|---|---:|','| DOMContentLoaded | '+r.medianDomContentLoadedMs+' ms |','| Load event | '+r.medianLoadEventMs+' ms |','| Primary UI ready | '+r.medianPrimaryUiReadyMs+' ms |','| Wall-clock to primary UI ready | '+r.medianWallClockToPrimaryReadyMs+' ms |','','Samples: '+r.samples,'','The browser profile and extension worker remain running between samples; each sample opens a fresh popup document.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
+            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const lines=['## Popup cold-document startup profile','','| Measurement | Median |','|---|---:|','| DOMContentLoaded | '+r.medianDomContentLoadedMs+' ms |','| Load event | '+r.medianLoadEventMs+' ms |','| Primary UI ready | '+r.medianPrimaryUiReadyMs+' ms |','| Wall-clock to primary UI ready | '+r.medianWallClockToPrimaryReadyMs+' ms |','','Samples: '+r.samples,'','The browser profile and extension worker remain running between samples; each sample opens a fresh popup document.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n'); console.log(lines.join('\n')); }"
           fi
       - name: Upload popup startup measurements
         if: always()
