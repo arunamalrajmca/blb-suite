@@ -1,6 +1,44 @@
-const { test, expect } = require('./fixtures');
+const { test: base, expect } = require('./fixtures');
 const fs = require('node:fs');
 const path = require('node:path');
+
+const test = base.extend({
+  extensionPath: [async ({ extensionPath }, use) => {
+    if (process.env.BLB_PROFILE_POPUP_STARTUP_PHASES === '1') {
+      const popupPath = path.join(extensionPath, 'popup.js');
+      let popup = fs.readFileSync(popupPath, 'utf8');
+      const replaceOnce = (before, after, label) => {
+        if (popup.split(before).length !== 2) {
+          throw new Error('Unable to instrument popup Study refresh phase: ' + label);
+        }
+        popup = popup.replace(before, after);
+      };
+      replaceOnce("  __blbStudyPhaseStartedAt = performance.now();\n  await refreshStudyState();",
+        "  __blbStudyPhaseStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.startupRefreshPending = true;\n  await refreshStudyState();",
+        'startup refresh marker');
+      replaceOnce("  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMessageMs = performance.now() - __blbStudyStateMessageStartedAt;",
+        "  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMessageMs = performance.now() - __blbStudyStateMessageStartedAt;\n  __blbPopupRefreshProfile.messageMs = performance.now() - __blbStudyStateMessageStartedAt;",
+        'message timing');
+      replaceOnce('async function refreshStudyState() {\n  const serial = ++studyRefreshSerial;',
+        "async function refreshStudyState() {\n  const serial = ++studyRefreshSerial;\n  const __blbPopupStartupProfile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;\n  const __blbPopupRefreshProfile = { serial, startedAt: performance.now(), startup: Boolean(__blbPopupStartupProfile.startupRefreshPending) };\n  if (__blbPopupRefreshProfile.startup) {\n    __blbPopupStartupProfile.startupRefreshPending = false;\n    __blbPopupStartupProfile.startupRefreshStateSerial = serial;\n  }\n  (__blbPopupStartupProfile.refreshStudyStatePhases ||= []).push(__blbPopupRefreshProfile);",
+        'profile start');
+      replaceOnce("  if (serial !== studyRefreshSerial) return;\n  const selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});",
+        "  if (serial !== studyRefreshSerial) { __blbPopupRefreshProfile.staleAfterMessage = true; __blbPopupRefreshProfile.completionStatus = 'stale-after-message'; __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt; return; }\n  const __blbSelectedTopicReadStartedAt = performance.now();\n  const selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n  __blbPopupRefreshProfile.selectedTopicStorageMs = performance.now() - __blbSelectedTopicReadStartedAt;",
+        'selected-topic storage read');
+      replaceOnce("  if (serial !== studyRefreshSerial) return;\n  if (!response?.ok) return;\n  studyState = response;\n  const globallySelectedTopic = titleCase(selectedData[SELECTED_TOPIC_STORAGE_KEY] || '');",
+        "  if (serial !== studyRefreshSerial) { __blbPopupRefreshProfile.staleAfterSelectedTopicRead = true; __blbPopupRefreshProfile.completionStatus = 'stale-after-selected-topic-read'; __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt; return; }\n  if (!response?.ok) { __blbPopupRefreshProfile.responseOk = false; __blbPopupRefreshProfile.completionStatus = 'response-not-ok'; __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt; return; }\n  const __blbStateAssignmentStartedAt = performance.now();\n  studyState = response;\n  __blbPopupRefreshProfile.stateAssignmentMs = performance.now() - __blbStateAssignmentStartedAt;\n  const __blbTopicInputStartedAt = performance.now();\n  const globallySelectedTopic = titleCase(selectedData[SELECTED_TOPIC_STORAGE_KEY] || '');",
+        'state assignment and topic reconciliation');
+      replaceOnce("  // Recording state and selected-topic state are independent. Never clear a\n  // user's selection merely because recording ended in another popup/tab.\n  populateTopics();",
+        "  __blbPopupRefreshProfile.topicInputReconciliationMs = performance.now() - __blbTopicInputStartedAt;\n  // Recording state and selected-topic state are independent. Never clear a\n  // user's selection merely because recording ended in another popup/tab.\n  const __blbPopulateTopicsStartedAt = performance.now();\n  populateTopics();\n  __blbPopupRefreshProfile.populateTopicsMs = performance.now() - __blbPopulateTopicsStartedAt;",
+        'topic list population');
+      replaceOnce("  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n}",
+        "  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  const __blbUpdateStudyButtonsStartedAt = performance.now();\n  updateStudyButtons();\n  __blbPopupRefreshProfile.updateStudyButtonsMs = performance.now() - __blbUpdateStudyButtonsStartedAt;\n  __blbPopupRefreshProfile.completionStatus = 'completed';\n  __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt;\n}",
+        'Study button updates');
+      fs.writeFileSync(popupPath, popup);
+    }
+    await use(extensionPath);
+  }, { scope: 'worker' }]
+});
 
 test('profile popup cold-document startup and primary UI readiness', async ({
   context, extensionId, extensionStorage
@@ -307,18 +345,71 @@ test('profile popup startup with empty and populated Study history', async ({
     await extensionWorker.evaluate(async dataset => {
       await chrome.storage.local.set(dataset);
     }, datasets[scenario]);
+    const preflightPage = await context.newPage();
+    let preflightNormalization;
+    try {
+      await preflightPage.goto(extensionUrl, { waitUntil:'domcontentloaded' });
+      await expect(preflightPage.locator('body')).not.toHaveClass(/popup-loading/, { timeout:15000 });
+      await preflightPage.waitForFunction(() => {
+        const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
+        if (!profile || !Number.isFinite(profile.studyInitializationCompleteAt) ||
+            !Number.isFinite(profile.startupRefreshStateSerial) ||
+            !Array.isArray(profile.refreshStudyStatePhases)) return false;
+        const serial = profile.startupRefreshStateSerial;
+        const startup = profile.refreshStudyStatePhases.find(row => row.serial === serial);
+        if (!startup || !Number.isFinite(startup.totalMs)) return false;
+        return !String(startup.completionStatus || '').startsWith('stale-') ||
+          profile.refreshStudyStatePhases.some(row =>
+            row.serial > serial && row.completionStatus === 'completed'
+          );
+      }, null, { timeout:20000 });
+      preflightNormalization = await preflightPage.evaluate(async () => {
+        const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
+        const serial = profile.startupRefreshStateSerial;
+        const startup = profile.refreshStudyStatePhases.find(row => row.serial === serial);
+        const followup = profile.refreshStudyStatePhases.find(row =>
+          row.serial > serial && row.completionStatus === 'completed'
+        ) || null;
+        const stored = await chrome.storage.local.get({
+          studySessions:[],
+          currentStudySessionId:null
+        });
+        return {
+          startupStatus: startup.completionStatus,
+          followupCompleted: Boolean(followup),
+          refreshCount: profile.refreshStudyStatePhases.length,
+          storedSessions: stored.studySessions,
+          currentStudySessionId: stored.currentStudySessionId
+        };
+      });
+      preflightNormalization.storageChanged =
+        JSON.stringify(preflightNormalization.storedSessions) !==
+          JSON.stringify(datasets[scenario].studySessions) ||
+        preflightNormalization.currentStudySessionId !== datasets[scenario].currentStudySessionId;
+      delete preflightNormalization.storedSessions;
+    } finally {
+      await preflightPage.close();
+    }
     const popup = await context.newPage();
     const startedAt = Date.now();
     try {
       await popup.goto(extensionUrl, { waitUntil:'domcontentloaded' });
       await expect(popup.locator('body')).not.toHaveClass(/popup-loading/, { timeout:15000 });
-      await popup.waitForFunction(() => {
+      await popup.waitForFunction(scenario => {
         const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
-        return profile &&
-          Number.isFinite(profile.studyInitializationCompleteAt) &&
-          Number.isFinite(profile.refreshStudyStateMessageMs) &&
-          Number.isFinite(profile.themeStorageMs);
-      }, null, { timeout:20000 });
+        if (!profile ||
+            !Number.isFinite(profile.studyInitializationCompleteAt) ||
+            !Number.isFinite(profile.refreshStudyStateMessageMs) ||
+            !Number.isFinite(profile.themeStorageMs) ||
+            !Number.isFinite(profile.startupRefreshStateSerial) ||
+            !Array.isArray(profile.refreshStudyStatePhases)) return false;
+        const startupSerial = profile.startupRefreshStateSerial;
+        const startupReady = profile.refreshStudyStatePhases.some(row =>
+          row.serial === startupSerial &&
+          Number.isFinite(row.messageMs) && Number.isFinite(row.totalMs)
+        );
+        return startupReady;
+      }, scenario, { timeout:20000 });
       const timing = await popup.evaluate(() => {
         const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
         return {
@@ -331,6 +422,16 @@ test('profile popup startup with empty and populated Study history', async ({
           refreshStudyStateMs: Number(profile.refreshStudyStateMs.toFixed(3)),
           refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
           themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
+          refreshStudyStatePhases: {
+            startup: profile.refreshStudyStatePhases.find(row =>
+              row.serial === profile.startupRefreshStateSerial &&
+              Number.isFinite(row.messageMs) && Number.isFinite(row.totalMs)
+            ),
+            followup: profile.refreshStudyStatePhases.find(row =>
+              row.serial > profile.startupRefreshStateSerial &&
+              row.completionStatus === 'completed'
+            ) || null
+          },
           primaryControlsPresent: Boolean(
             document.querySelector('#master') &&
             document.querySelector('#pageButton') &&
@@ -340,6 +441,11 @@ test('profile popup startup with empty and populated Study history', async ({
         };
       });
       expect(timing.primaryControlsPresent).toBe(true);
+      expect(timing.refreshStudyStatePhases.startup.startup).toBe(true);
+      expect(Math.abs(
+        timing.refreshStudyStatePhases.startup.totalMs - timing.refreshStudyStateMs
+      )).toBeLessThan(5);
+      expect(timing.refreshStudyStatePhases.startup.completionStatus).toBe('completed');
       for (const key of [
         'primaryUiReadyMs', 'studyInitializationCompleteMs',
         'refreshStudyStateMessageMs', 'refreshStudyStateMs',
@@ -369,6 +475,8 @@ test('profile popup startup with empty and populated Study history', async ({
         sample,
         scenario,
         backgroundStudyState,
+        preflightNormalization,
+        refreshStudyStatePhases: timing.refreshStudyStatePhases,
         wallClockToPrimaryReadyMs: timing.primaryUiReadyWallClockMs - startedAt,
         wallClockToStudyReadyMs: timing.studyInitializationCompleteWallClockMs - startedAt,
         topicCount: datasets[scenario].studyTopics.length,
@@ -416,6 +524,83 @@ test('profile popup startup with empty and populated Study history', async ({
       summary[`medianBackground${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}`] =
         Number(median(values).toFixed(3));
     }
+  }
+
+  for (const key of [
+    'messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
+    'topicInputReconciliationMs', 'populateTopicsMs',
+    'updateStudyButtonsMs', 'totalMs'
+  ]) {
+    for (const scenario of ['empty', 'populated']) {
+      const cap = key[0].toUpperCase() + key.slice(1);
+      const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
+      for (const callType of ['startup', 'followup']) {
+        const values = measurements
+          .filter(row => row.scenario === scenario)
+          .map(row => row.refreshStudyStatePhases?.[callType]?.[key])
+          .filter(Number.isFinite);
+        const callCap = callType[0].toUpperCase() + callType.slice(1);
+        summary[`medianPopupRefresh${callCap}${cap}${scenarioCap}`] =
+          values.length ? Number(median(values).toFixed(3)) : null;
+        summary[`popupRefresh${callCap}${cap}Samples${scenarioCap}`] = values.length;
+      }
+    }
+  }
+
+  for (const scenario of ['empty', 'populated']) {
+    const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
+    summary[`preflightStorageChangedSamples${scenarioCap}`] =
+      measurements.filter(row => row.scenario === scenario &&
+        row.preflightNormalization?.storageChanged).length;
+    summary[`preflightRefreshSupersededSamples${scenarioCap}`] =
+      measurements.filter(row => row.scenario === scenario &&
+        String(row.preflightNormalization?.startupStatus || '').startsWith('stale-')).length;
+    summary[`startupRefreshCompletedSamples${scenarioCap}`] =
+      measurements.filter(row => row.scenario === scenario &&
+        row.refreshStudyStatePhases?.startup?.completionStatus === 'completed').length;
+    summary[`startupRefreshStaleSamples${scenarioCap}`] =
+      measurements.filter(row => row.scenario === scenario &&
+        String(row.refreshStudyStatePhases?.startup?.completionStatus || '').startsWith('stale-')).length;
+    summary[`followupRefreshCompletedSamples${scenarioCap}`] =
+      measurements.filter(row => row.scenario === scenario &&
+        row.refreshStudyStatePhases?.followup?.completionStatus === 'completed').length;
+  }
+
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const phaseKeys = [
+      'messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
+      'topicInputReconciliationMs', 'populateTopicsMs',
+      'updateStudyButtonsMs', 'totalMs'
+    ];
+    const lines = [
+      '## Popup refreshStudyState phase profile',
+      '',
+      '| Phase | Empty startup | Empty follow-up | Populated startup | Populated follow-up |',
+      '|---|---:|---:|---:|---:|',
+      ...phaseKeys.map(key => {
+        const cap = key[0].toUpperCase() + key.slice(1);
+        const values = ['empty', 'populated'].flatMap(scenario => {
+          const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
+          return ['startup', 'followup'].map(callType => {
+            const callCap = callType[0].toUpperCase() + callType.slice(1);
+            const value = summary['medianPopupRefresh' + callCap + cap + scenarioCap];
+            const count = summary['popupRefresh' + callCap + cap + 'Samples' + scenarioCap];
+            return (Number.isFinite(value) ? value.toFixed(3) + ' ms' : 'n/a') + ' (n=' + count + ')';
+          });
+        });
+        return '| ' + key + ' | ' + values.join(' | ') + ' |';
+      }),
+      '',
+      'Samples per scenario: ' + summary.samplesPerScenario,
+      'Preflight storage changed: empty ' + summary.preflightStorageChangedSamplesEmpty + '/' + summary.samplesPerScenario +
+        ', populated ' + summary.preflightStorageChangedSamplesPopulated + '/' + summary.samplesPerScenario + '.',
+      'Preflight startup refreshes superseded: empty ' + summary.preflightRefreshSupersededSamplesEmpty +
+        ', populated ' + summary.preflightRefreshSupersededSamplesPopulated + '.',
+      'Startup refresh status — empty: ' + summary.startupRefreshCompletedSamplesEmpty + ' completed, ' + summary.startupRefreshStaleSamplesEmpty + ' superseded; populated: ' + summary.startupRefreshCompletedSamplesPopulated + ' completed, ' + summary.startupRefreshStaleSamplesPopulated + ' superseded. Populated follow-up refreshes completed: ' + summary.followupRefreshCompletedSamplesPopulated + '/' + summary.samplesPerScenario + '.',
+      '',
+      'Populated dataset: 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes.'
+    ];
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
   }
   console.log('BLB_POPUP_STUDY_DATA_SUMMARY ' + JSON.stringify(summary));
   fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
