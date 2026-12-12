@@ -522,6 +522,7 @@ test('profile popup startup with empty and populated Study history', async ({
       }),
       '',
       'Samples per scenario: ' + summary.samplesPerScenario,
+      'Startup refresh status — empty: ' + summary.startupRefreshCompletedSamplesEmpty + ' completed, ' + summary.startupRefreshStaleSamplesEmpty + ' superseded; populated: ' + summary.startupRefreshCompletedSamplesPopulated + ' completed, ' + summary.startupRefreshStaleSamplesPopulated + ' superseded.',
       '',
       'Populated dataset: 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes.'
     ];
