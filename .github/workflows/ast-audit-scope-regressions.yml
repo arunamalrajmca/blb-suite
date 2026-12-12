@@ -33,3 +33,10 @@ jobs:
           node-version: 22
       - name: Run focused AST audit selector contract
         run: node --test scripts/classify-ast-audit-scope.test.mjs
+      - name: Verify actual changed-file routing selects no repository scans
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch origin "$BASE_SHA" --depth=1
+          node scripts/classify-ast-audit-scope.mjs "$BASE_SHA" | tee "$RUNNER_TEMP/ast-scope-selection.txt"
+          grep -Fx 'selected_ast_audits=none' "$RUNNER_TEMP/ast-scope-selection.txt"
