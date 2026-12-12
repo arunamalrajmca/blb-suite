@@ -1021,6 +1021,59 @@ jobs:
           npx playwright test tests/browser/background-worker-startup-initializers.spec.js --grep "profile background startup listener registrations and synchronous initializers" --workers=1 --reporter=line
           test -s "$BLB_BACKGROUND_STARTUP_INITIALIZER_OUTPUT"
 
+      - name: Run 31 paired eager versus lazy Study normalization profiles
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_PROFILE_STUDY_NORMALIZATION_LAZY_AB: 1
+          BLB_STUDY_NORMALIZATION_LAZY_AB_SAMPLES: 31
+          BLB_STUDY_NORMALIZATION_LAZY_AB_OUTPUT: ${{ runner.temp }}/background-study-normalization-lazy-ab.jsonl
+        run: |
+          npx playwright test tests/browser/background-study-normalization-lazy-load-ab.spec.js --grep "compares eager and first-use lazy Study normalization loading in fresh workers" --workers=1 --reporter=line
+          test -s "$BLB_STUDY_NORMALIZATION_LAZY_AB_OUTPUT"
+
+      - name: Summarize eager versus lazy Study normalization profile
+        if: always()
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/background-study-normalization-lazy-ab.jsonl
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const file = process.env.PROFILE_PATH;
+          if (fs.existsSync(file) && fs.statSync(file).size > 0) {
+            const rows = fs.readFileSync(file, 'utf8').trim().split(/\\r?\\n/).map(line => JSON.parse(line));
+            const median = values => {
+              const sorted = [...values].sort((a, b) => a - b);
+              return sorted[Math.floor(sorted.length / 2)];
+            };
+            const lines = [
+              '## Fresh-worker Study normalization eager/lazy A/B',
+              '',
+              '| Measurement | Eager | Lazy | Paired delta |',
+              '|---|---:|---:|---:|',
+              '| Worker startup | ' + median(rows.map(row => row.eager.startupMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.lazy.startupMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.startupDeltaMs)).toFixed(2) + ' ms |',
+              '| First Study read/sanitize | ' + median(rows.map(row => row.eager.firstUseMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.lazy.firstUseMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.firstUseDeltaMs)).toFixed(2) + ' ms |',
+              '| Lazy module import/evaluation | — | ' + median(rows.map(row => row.lazy.moduleLoadMs)).toFixed(2) + ' ms | — |',
+              '',
+              'Startup improved in ' + rows.filter(row => row.startupDeltaMs < 0).length + '/' + rows.length + ' pairs; first Study use was slower in ' + rows.filter(row => row.firstUseDeltaMs > 0).length + '/' + rows.length + ' pairs.',
+              'All paired Study normalization outputs were asserted equivalent.'
+            ];
+            const summary = lines.join('\\n');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\\n');
+            console.log(summary);
+          } else {
+            console.log('No Study normalization lazy-load profile output was produced.');
+          }
+          NODE
+
+      - name: Upload Study normalization eager/lazy A/B profile
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: blb-study-normalization-eager-lazy-ab
+          path: ${{ runner.temp }}/background-study-normalization-lazy-ab.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Run 31 paired fresh-worker book-alias startup A/B profiles
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
