@@ -230,6 +230,7 @@ test('compare popup startup with a cold versus warm extension service worker', a
   const sampleCount = Number(process.env.BLB_POPUP_COLD_WORKER_SAMPLES || 11);
   const outputPath = path.resolve(
     process.env.BLB_POPUP_COLD_WORKER_OUTPUT ||
+    process.env.BLB_POPUP_PHASE_OUTPUT ||
     path.join(__dirname, '../../test-results/popup-cold-worker-profile.jsonl')
   );
   const median = values => {
@@ -271,7 +272,6 @@ test('compare popup startup with a cold versus warm extension service worker', a
   }
 
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  fs.writeFileSync(outputPath, '');
   const measurements = [];
 
   const waitForWorkerStop = async () => {
