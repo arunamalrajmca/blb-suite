@@ -38,7 +38,8 @@ test("CI routing registries and their test harnesses do not trigger repository-w
 
 test("performance profiling workflow-only changes do not launch repository-wide AST scans", () => {
   assert.deepEqual(selectAstAudits([
-    ".github/workflows/browser-e2e-performance.yml"
+    ".github/workflows/browser-e2e-performance.yml",
+    ".github/workflows/ast-audit-regressions.yml"
   ]), []);
 });
 
