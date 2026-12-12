@@ -212,14 +212,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         };
         replaceBackgroundOnce(
           `async function getStudyUiState() {
-  const __blbStudyUiStartedAt = performance.now();
-  const __blbStudyUiProfile = {};
-  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;
-  const __blbStudyStorageStartedAt = performance.now();
-  const data = await getStudySessions();
-  __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;
-  __blbStudyUiProfile.sessionCount = data.sessions.length;
-  __blbStudyUiProfile.savedTopicCount = data.savedTopics.length;`,
+  const data = await getStudySessions();`,
           `async function getStudyUiState() {
   const __blbStudyUiStartedAt = performance.now();
   const __blbStudyUiProfile = {};
