@@ -94,7 +94,8 @@ export function selectAstAudits(changedPaths, { full = false } = {}) {
     } else if (/^tests\/|^regression-suite\//.test(path) && /\.(?:html|json)$/i.test(path)) {
       add(selected, ["repository", "owner", "cross_module", "unified"]);
     } else if (path === ".github/workflows/browser-e2e-performance.yml" ||
-               path === ".github/workflows/ast-audit-scope-regressions.yml") {
+               path === ".github/workflows/ast-audit-scope-regressions.yml" ||
+               path === ".github/workflows/browser-tests.yml") {
       // Performance reporting and focused audit-test orchestration do not alter
       // application execution roots. Their dedicated workflow/selector contracts
       // cover them without launching repository-wide graph scans.
