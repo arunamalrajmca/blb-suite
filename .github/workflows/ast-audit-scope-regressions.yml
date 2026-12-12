@@ -9,6 +9,7 @@ on:
       - 'scripts/classify-ast-audit-scope.mjs'
       - 'scripts/classify-ast-audit-scope.test.mjs'
       - '.github/workflows/ast-audit-scope-regressions.yml'
+      - '.github/workflows/browser-tests.yml'
 
 permissions:
   contents: read
