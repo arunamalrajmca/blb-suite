@@ -198,6 +198,34 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           "  }).catch(() => {\n    if (themeInteractionGeneration === initialThemeGeneration) applyTheme('dark');\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themeStorageMs = performance.now() - __blbThemeReadStartedAt;\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themePreferenceAppliedAt = performance.now();\n  });", 'theme storage fallback');
         popup += "\nglobalThis.__BLB_POPUP_STARTUP_PROFILE__.scriptEvalEnd = performance.now();\n";
         fs.writeFileSync(popupPath, popup);
+
+        // Instrument Study-state work only in the temporary Playwright extension.
+        // This separates storage loading from per-topic aggregation without
+        // adding timing code or retained state to the shipped extension.
+        const backgroundPath = path.join(extensionPath, 'background.js');
+        let background = fs.readFileSync(backgroundPath, 'utf8');
+        const replaceBackgroundOnce = (before, after, label) => {
+          if (background.split(before).length !== 2) {
+            throw new Error('Unable to instrument Study-state phase: ' + label);
+          }
+          background = background.replace(before, after);
+        };
+        replaceBackgroundOnce(
+          'async function getStudyUiState() {',
+          "async function getStudyUiState() {\\n  const __blbStudyUiStartedAt = performance.now();\\n  const __blbStudyUiProfile = {};\\n  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;",
+          'Study-state start'
+        );
+        replaceBackgroundOnce(
+          '  const data = await getStudySessions();',
+          "  const __blbStudyStorageStartedAt = performance.now();\\n  const data = await getStudySessions();\\n  __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;\\n  __blbStudyUiProfile.sessionCount = data.sessions.length;\\n  __blbStudyUiProfile.savedTopicCount = data.savedTopics.length;",
+          'Study storage load'
+        );
+        replaceBackgroundOnce(
+          "  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});",
+          "  __blbStudyUiProfile.aggregationMs = performance.now() - __blbStudyStorageStartedAt - __blbStudyUiProfile.storageLoadMs;\\n  const __blbStudyPauseReadStartedAt = performance.now();\\n  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});\\n  __blbStudyUiProfile.pauseStorageReadMs = performance.now() - __blbStudyPauseReadStartedAt;\\n  __blbStudyUiProfile.totalMs = performance.now() - __blbStudyUiStartedAt;\\n  __blbStudyUiProfile.topicCount = topics.length;",
+          'Study aggregation and pause-state read'
+        );
+        fs.writeFileSync(backgroundPath, background);
       }
       // Generate the compressed search sidecars from the authoritative source
       // datasets before launching the unpacked test extension.
