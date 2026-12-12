@@ -1334,7 +1334,7 @@ jobs:
           if [[ -f "$PROFILE_PATH" ]]; then
             node <<'NODE'
             const fs = require('node:fs');
-            const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse);
+            const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
             const item = rows.find(row => row.summary);
             if (!item) process.exit(0);
             const lines = [
@@ -1350,8 +1350,8 @@ jobs:
               '',
               'The separate GotQuestions MAIN-world click guard remains unchanged. CPU values are statistical; renderer heap includes page and isolated-world overhead.'
             ];
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\\n') + '\\n');
-            console.log(lines.join('\\n'));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\\n');
+            console.log(lines.join('\n'));
           NODE
           fi
       - name: Upload feature-specific bundle measurements
