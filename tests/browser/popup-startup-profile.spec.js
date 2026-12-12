@@ -23,16 +23,16 @@ const test = base.extend({
         "async function refreshStudyState() {\n  const serial = ++studyRefreshSerial;\n  const __blbPopupStartupProfile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;\n  const __blbPopupRefreshProfile = { serial, startedAt: performance.now(), startup: Boolean(__blbPopupStartupProfile.startupRefreshPending) };\n  if (__blbPopupRefreshProfile.startup) {\n    __blbPopupStartupProfile.startupRefreshPending = false;\n    __blbPopupStartupProfile.startupRefreshStateSerial = serial;\n  }\n  (__blbPopupStartupProfile.refreshStudyStatePhases ||= []).push(__blbPopupRefreshProfile);",
         'profile start');
       replaceOnce("  if (serial !== studyRefreshSerial) return;\n  const selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});",
-        "  if (serial !== studyRefreshSerial) { __blbPopupRefreshProfile.staleAfterMessage = true; return; }\n  const __blbSelectedTopicReadStartedAt = performance.now();\n  const selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n  __blbPopupRefreshProfile.selectedTopicStorageMs = performance.now() - __blbSelectedTopicReadStartedAt;",
+        "  if (serial !== studyRefreshSerial) { __blbPopupRefreshProfile.staleAfterMessage = true; __blbPopupRefreshProfile.completionStatus = 'stale-after-message'; __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt; return; }\n  const __blbSelectedTopicReadStartedAt = performance.now();\n  const selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n  __blbPopupRefreshProfile.selectedTopicStorageMs = performance.now() - __blbSelectedTopicReadStartedAt;",
         'selected-topic storage read');
       replaceOnce("  if (serial !== studyRefreshSerial) return;\n  if (!response?.ok) return;\n  studyState = response;\n  const globallySelectedTopic = titleCase(selectedData[SELECTED_TOPIC_STORAGE_KEY] || '');",
-        "  if (serial !== studyRefreshSerial) { __blbPopupRefreshProfile.staleAfterSelectedTopicRead = true; return; }\n  if (!response?.ok) { __blbPopupRefreshProfile.responseOk = false; return; }\n  const __blbStateAssignmentStartedAt = performance.now();\n  studyState = response;\n  __blbPopupRefreshProfile.stateAssignmentMs = performance.now() - __blbStateAssignmentStartedAt;\n  const __blbTopicInputStartedAt = performance.now();\n  const globallySelectedTopic = titleCase(selectedData[SELECTED_TOPIC_STORAGE_KEY] || '');",
+        "  if (serial !== studyRefreshSerial) { __blbPopupRefreshProfile.staleAfterSelectedTopicRead = true; __blbPopupRefreshProfile.completionStatus = 'stale-after-selected-topic-read'; __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt; return; }\n  if (!response?.ok) { __blbPopupRefreshProfile.responseOk = false; __blbPopupRefreshProfile.completionStatus = 'response-not-ok'; __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt; return; }\n  const __blbStateAssignmentStartedAt = performance.now();\n  studyState = response;\n  __blbPopupRefreshProfile.stateAssignmentMs = performance.now() - __blbStateAssignmentStartedAt;\n  const __blbTopicInputStartedAt = performance.now();\n  const globallySelectedTopic = titleCase(selectedData[SELECTED_TOPIC_STORAGE_KEY] || '');",
         'state assignment and topic reconciliation');
       replaceOnce("  // Recording state and selected-topic state are independent. Never clear a\n  // user's selection merely because recording ended in another popup/tab.\n  populateTopics();",
         "  __blbPopupRefreshProfile.topicInputReconciliationMs = performance.now() - __blbTopicInputStartedAt;\n  // Recording state and selected-topic state are independent. Never clear a\n  // user's selection merely because recording ended in another popup/tab.\n  const __blbPopulateTopicsStartedAt = performance.now();\n  populateTopics();\n  __blbPopupRefreshProfile.populateTopicsMs = performance.now() - __blbPopulateTopicsStartedAt;",
         'topic list population');
       replaceOnce("  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n}",
-        "  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  const __blbUpdateStudyButtonsStartedAt = performance.now();\n  updateStudyButtons();\n  __blbPopupRefreshProfile.updateStudyButtonsMs = performance.now() - __blbUpdateStudyButtonsStartedAt;\n  __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt;\n}",
+        "  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  const __blbUpdateStudyButtonsStartedAt = performance.now();\n  updateStudyButtons();\n  __blbPopupRefreshProfile.updateStudyButtonsMs = performance.now() - __blbUpdateStudyButtonsStartedAt;\n  __blbPopupRefreshProfile.completionStatus = 'completed';\n  __blbPopupRefreshProfile.totalMs = performance.now() - __blbPopupRefreshProfile.startedAt;\n}",
         'Study button updates');
       fs.writeFileSync(popupPath, popup);
     }
@@ -360,9 +360,7 @@ test('profile popup startup with empty and populated Study history', async ({
           Array.isArray(profile.refreshStudyStatePhases) &&
           profile.refreshStudyStatePhases.some(row =>
             row.serial === profile.startupRefreshStateSerial &&
-            ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
-              'topicInputReconciliationMs', 'populateTopicsMs',
-              'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
+            Number.isFinite(row.messageMs) && Number.isFinite(row.totalMs)
           );
       }, null, { timeout:20000 });
       const timing = await popup.evaluate(() => {
@@ -379,9 +377,7 @@ test('profile popup startup with empty and populated Study history', async ({
           themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
           refreshStudyStatePhases: profile.refreshStudyStatePhases.find(row =>
             row.serial === profile.startupRefreshStateSerial &&
-            ['messageMs', 'selectedTopicStorageMs', 'stateAssignmentMs',
-              'topicInputReconciliationMs', 'populateTopicsMs',
-              'updateStudyButtonsMs', 'totalMs'].every(key => Number.isFinite(row[key]))
+            Number.isFinite(row.messageMs) && Number.isFinite(row.totalMs)
           ),
           primaryControlsPresent: Boolean(
             document.querySelector('#master') &&
@@ -485,9 +481,22 @@ test('profile popup startup with empty and populated Study history', async ({
         .filter(row => row.scenario === scenario)
         .map(row => row.refreshStudyStatePhases?.[key])
         .filter(Number.isFinite);
-      summary[`medianPopupRefresh${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}`] =
-        Number(median(values).toFixed(3));
+      const cap = key[0].toUpperCase() + key.slice(1);
+      const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
+      summary[`medianPopupRefresh${cap}${scenarioCap}`] =
+        values.length ? Number(median(values).toFixed(3)) : null;
+      summary[`popupRefresh${cap}Samples${scenarioCap}`] = values.length;
     }
+  }
+
+  for (const scenario of ['empty', 'populated']) {
+    const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
+    summary[`startupRefreshCompletedSamples${scenarioCap}`] =
+      measurements.filter(row => row.scenario === scenario &&
+        row.refreshStudyStatePhases?.completionStatus === 'completed').length;
+    summary[`startupRefreshStaleSamples${scenarioCap}`] =
+      measurements.filter(row => row.scenario === scenario &&
+        String(row.refreshStudyStatePhases?.completionStatus || '').startsWith('stale-')).length;
   }
 
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -503,8 +512,13 @@ test('profile popup startup with empty and populated Study history', async ({
       '|---|---:|---:|',
       ...phaseKeys.map(key => {
         const cap = key[0].toUpperCase() + key.slice(1);
-        return '| ' + key + ' | ' + summary['medianPopupRefresh' + cap + 'Empty'] +
-          ' ms | ' + summary['medianPopupRefresh' + cap + 'Populated'] + ' ms |';
+        const empty = summary['medianPopupRefresh' + cap + 'Empty'];
+        const populated = summary['medianPopupRefresh' + cap + 'Populated'];
+        const emptyCount = summary['popupRefresh' + cap + 'SamplesEmpty'];
+        const populatedCount = summary['popupRefresh' + cap + 'SamplesPopulated'];
+        return '| ' + key + ' | ' + (Number.isFinite(empty) ? empty.toFixed(3) + ' ms' : 'n/a') +
+          ' (n=' + emptyCount + ') | ' + (Number.isFinite(populated) ? populated.toFixed(3) + ' ms' : 'n/a') +
+          ' (n=' + populatedCount + ') |';
       }),
       '',
       'Samples per scenario: ' + summary.samplesPerScenario,
