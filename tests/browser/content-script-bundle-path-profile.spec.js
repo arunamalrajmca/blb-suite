@@ -17,6 +17,11 @@ const websterCollectorOutputPath = path.resolve(
   process.env.BLB_WEBSTER_COLLECTOR_BUNDLE_OUTPUT ||
   path.join(__dirname, '../../test-results/webster-collector-bundle-profile.jsonl')
 );
+const kingsBibleCollectorSampleCount = Number(process.env.BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_SAMPLES || 31);
+const kingsBibleCollectorOutputPath = path.resolve(
+  process.env.BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_OUTPUT ||
+  path.join(__dirname, '../../test-results/kings-bible-collector-bundle-profile.jsonl')
+);
 
 const scenarios = [
   {
@@ -747,4 +752,233 @@ test('profile full versus reduced Webster collector activation and behavior', as
   };
   fs.appendFileSync(websterCollectorOutputPath, JSON.stringify({ summary: report }) + '\n');
   console.log('BLB_WEBSTER_COLLECTOR_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
+});
+
+
+test('profile full versus reduced Kings Bible collector activation and behavior', async ({
+  context, extensionStorage, extensionWorker, extensionId
+}) => {
+  test.setTimeout(20 * 60 * 1000);
+  if (!Number.isInteger(kingsBibleCollectorSampleCount) || kingsBibleCollectorSampleCount < 11) {
+    throw new Error('BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_SAMPLES must be an integer of at least 11');
+  }
+
+  const pattern = 'https://thekingsbible.com/*';
+  const fullFiles = [
+    'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+    'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+    'webster-collector.js', 'source-page-collector.js', 'source-bible-redirect.js',
+    'multiverse-copy.js', 'study-reference-capture.js', 'criteria-search-navigation.js',
+    'blb-auto-hyperlinker.js', 'blb-passive-new-tab-targets.js', 'blb-draggable-button.js',
+    'blb-parse-popup.js', 'blb-verse-link-navigation.js', 'blb-page-selection-button.js',
+    'multiverse-handoff.js', 'multiverse-tool-view.js', 'content.js',
+    'redirect-scripttagger.js', 'redirect-bibleref-ranges.js'
+  ];
+  const reducedFiles = [
+    'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+    'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+    'source-bible-redirect.js', 'blb-draggable-button.js',
+    'blb-page-selection-button.js', 'content.js'
+  ];
+  const variants = [
+    { name: 'production Kings Bible collector bundle', files: fullFiles },
+    { name: 'reduced Kings Bible collector core — test-only', files: reducedFiles }
+  ];
+  fs.mkdirSync(path.dirname(kingsBibleCollectorOutputPath), { recursive: true });
+  fs.writeFileSync(kingsBibleCollectorOutputPath, '');
+  const measurements = [];
+
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'thekingsbible.com': true },
+    doubleClickBlbSites: {},
+    redirectEnabled: false,
+    __blbTestKingsBibleRefs: []
+  });
+  await extensionWorker.evaluate(() => {
+    if (!globalThis.__blbKingsBibleCollectorCapture) {
+      globalThis.__blbKingsBibleCollectorCapture = message => {
+        if (message?.type === 'blbSuiteOpenWebsterMultiVerse') {
+          void chrome.storage.local.set({ __blbTestKingsBibleRefs: message.refs || [] });
+        }
+      };
+      chrome.runtime.onMessage.addListener(globalThis.__blbKingsBibleCollectorCapture);
+    }
+  });
+
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(String(error?.stack || error)));
+  const cdp = await context.newCDPSession(page);
+  const extensionRegistrationId = await extensionWorker.evaluate(value => runtimeContentScriptIdForPattern(value), pattern);
+  try {
+    await context.route('https://thekingsbible.com/**', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><head><title>Kings Bible bundle profile</title></head><body><main><h1>Faith</h1><a class="bible">Genesis 1:1</a><a class="bible">Genesis 1:1</a><a class="bible">Exodus 2:3</a></main></body></html>'
+    }));
+    await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><head><title>BLB fixture</title></head><body>BLB fixture</body></html>'
+    }));
+    await page.goto('https://thekingsbible.com/Dictionary/faith', { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => extensionWorker.evaluate(async id => {
+      const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+      return registration?.js || [];
+    }, extensionRegistrationId), { timeout: 20000, message: 'production Kings Bible collector bundle should register' })
+      .toEqual(fullFiles);
+
+    await cdp.send('Profiler.enable');
+    await cdp.send('HeapProfiler.enable');
+
+    for (let sample = 1; sample <= kingsBibleCollectorSampleCount; sample++) {
+      const orderedVariants = sample % 2 === 1 ? variants : [...variants].reverse();
+      for (const variant of orderedVariants) {
+        await extensionWorker.evaluate(async ({ id, files }) => {
+          await chrome.scripting.updateContentScripts([{
+            id,
+            js: files,
+            runAt: 'document_start'
+          }]);
+        }, { id: extensionRegistrationId, files: variant.files });
+        await expect.poll(async () => extensionWorker.evaluate(async id => {
+          const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+          return registration?.js || [];
+        }, extensionRegistrationId), { timeout: 15000, message: 'registered Kings Bible scripts should match ' + variant.name })
+          .toEqual(variant.files);
+
+        await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+        await cdp.send('Profiler.start');
+        const startedAt = Date.now();
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(250);
+        const stopped = await cdp.send('Profiler.stop');
+        const elapsedMs = Date.now() - startedAt;
+
+        const readMarkers = () => extensionWorker.evaluate(async () => {
+          const [tab] = await chrome.tabs.query({ url: 'https://thekingsbible.com/Dictionary/faith' });
+          if (!Number.isInteger(tab?.id)) return null;
+          const [result] = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            world: 'ISOLATED',
+            func: () => ({
+              content: window.__blbSuiteContentScriptLoadedV2 === true,
+              kingsBibleModule: typeof globalThis.BLBKingsBibleCollector?.initialize === 'function',
+              kingsBibleRegistry: globalThis.BLBSourcePageCollectorSites?.['thekingsbible.com']?.collectorModule === 'kings-bible',
+              sourceBibleRedirect: typeof globalThis.BLBSourceBibleRedirectModule?.initialize === 'function',
+              pageSelectionModule: typeof globalThis.BLBPageSelectionButtonModule?.initialize === 'function'
+            })
+          });
+          return result?.result || null;
+        });
+        await expect.poll(readMarkers, { timeout: 15000, message: 'Kings Bible collector dependencies should activate for ' + variant.name })
+          .toEqual({
+            content: true,
+            kingsBibleModule: true,
+            kingsBibleRegistry: true,
+            sourceBibleRedirect: true,
+            pageSelectionModule: true
+          });
+
+        const button = page.locator('#blb-suite-kingsbible-multiverse');
+        await expect(button, variant.name + '; page errors: ' + pageErrors.join(' | '))
+          .toHaveText('Open Bible References in BLB', { timeout: 10000 });
+        await extensionStorage.set({ __blbTestKingsBibleRefs: [] });
+        await button.click();
+        await expect.poll(async () => extensionWorker.evaluate(async () => {
+          const saved = await chrome.storage.local.get({ __blbTestKingsBibleRefs: [] });
+          return saved.__blbTestKingsBibleRefs.length;
+        }), { timeout: 10000, message: 'Kings Bible collector should capture the same Bible references' })
+          .toBe(2);
+        const refs = await extensionWorker.evaluate(async () => {
+          const saved = await chrome.storage.local.get({ __blbTestKingsBibleRefs: [] });
+          return saved.__blbTestKingsBibleRefs.map(ref => ({
+            book: String(ref.book || '').toLowerCase(),
+            chapter: ref.chapter,
+            from: ref.from,
+            url: ref.url
+          }));
+        });
+        expect(refs).toEqual([
+          { book: 'genesis', chapter: 1, from: 1, url: 'https://www.blueletterbible.org/kjv/gen/1/1/' },
+          { book: 'exodus', chapter: 2, from: 3, url: 'https://www.blueletterbible.org/kjv/exo/2/3/' }
+        ]);
+        await expect(page.locator('#blb-suite-kingsbible-status'))
+          .toContainText('Opening 2 Bible references in BLB MultiVerse');
+        await page.waitForTimeout(100);
+        for (const extraPage of context.pages()) {
+          if (extraPage !== page) await extraPage.close().catch(() => {});
+        }
+
+        const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
+        let extensionSampleCount = 0;
+        let sampledExtensionCpuUs = 0;
+        const sampledCpuByFile = new Map();
+        for (let index = 0; index < (stopped.profile.samples || []).length; index++) {
+          const node = nodes.get(stopped.profile.samples[index]);
+          const url = node?.callFrame?.url || '';
+          if (!url.startsWith('chrome-extension://' + extensionId + '/')) continue;
+          extensionSampleCount++;
+          const microseconds = Number((stopped.profile.timeDeltas || [])[index] || 0);
+          sampledExtensionCpuUs += microseconds;
+          const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
+          sampledCpuByFile.set(file, (sampledCpuByFile.get(file) || 0) + microseconds);
+        }
+        await cdp.send('HeapProfiler.collectGarbage');
+        const heap = await cdp.send('Runtime.getHeapUsage');
+        const record = {
+          sample,
+          scenario: variant.name,
+          elapsedMs,
+          extensionSampleCount,
+          sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
+          rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
+          rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3)),
+          registeredScriptFiles: variant.files,
+          sampledCpuByFile: [...sampledCpuByFile.entries()]
+            .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
+            .sort((a, b) => b.sampledCpuMs - a.sampledCpuMs)
+        };
+        measurements.push(record);
+        fs.appendFileSync(kingsBibleCollectorOutputPath, JSON.stringify(record) + '\n');
+        console.log('BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_PATH_SAMPLE ' + JSON.stringify(record));
+      }
+    }
+  } finally {
+    await cdp.detach().catch(() => {});
+    await page.close();
+  }
+
+  const summaries = {};
+  for (const variant of variants) {
+    const records = measurements.filter(item => item.scenario === variant.name);
+    expect(records.length).toBe(kingsBibleCollectorSampleCount);
+    const sampledActivations = records.filter(item => item.extensionSampleCount > 0).length;
+    expect(sampledActivations).toBeGreaterThanOrEqual(Math.ceil(kingsBibleCollectorSampleCount * 0.9));
+    summaries[variant.name] = {
+      samples: records.length,
+      sampledActivations,
+      medianElapsedMs: Number(median(records.map(item => item.elapsedMs)).toFixed(1)),
+      medianSampledExtensionCpuMs: Number(median(records.map(item => item.sampledExtensionCpuMs)).toFixed(3)),
+      medianRendererUsedHeapMiB: Number(median(records.map(item => item.rendererUsedHeapMiB)).toFixed(3)),
+      medianRendererTotalHeapMiB: Number(median(records.map(item => item.rendererTotalHeapMiB)).toFixed(3)),
+      registeredScriptFiles: variant.files
+    };
+  }
+  const report = {
+    scenario: 'same-origin The Kings Bible dictionary collector activation comparison',
+    origin: 'https://thekingsbible.com/Dictionary/faith',
+    order: '31 paired repetitions; full and reduced variants alternate first each repetition.',
+    caveats: [
+      'V8 CPU samples are approximate; readiness and behavior probes run after profiling stops and are excluded.',
+      'Renderer heap is process/document-level and includes page and isolated-world overhead; it is not extension-object-only memory.',
+      'The reduced candidate is test-only and qualifies the dictionary collector path only; Concordance pagination is not qualified here.',
+      'The test updates only the isolated-world registration; production registration is unchanged.'
+    ],
+    summaries
+  };
+  fs.appendFileSync(kingsBibleCollectorOutputPath, JSON.stringify({ summary: report }) + '\n');
+  console.log('BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
 });
