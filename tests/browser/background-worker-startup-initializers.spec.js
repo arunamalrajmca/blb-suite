@@ -37,7 +37,17 @@ test('profile background startup listener registrations and synchronous initiali
     const importMatch = source.match(importLoop);
     if (!importMatch) throw new Error('Unable to locate background startup import loop');
 
-    source = "self.addEventListener('error', event => { globalThis.__BLB_STARTUP_SCRIPT_ERROR__ = {message:String(event.message || ''), filename:String(event.filename || ''), line:event.lineno || 0}; });\n" + 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\n' + source;
+    const profiledImportLoop = importMatch[0].replace(
+      '    importScripts(scriptFile);',
+      '    const __BLB_IMPORT_STARTED_AT__ = performance.now();\n' +
+      '    importScripts(scriptFile);\n' +
+      '    __BLB_STARTUP_IMPORT_TIMINGS.push({script:scriptFile, durationMs:performance.now() - __BLB_IMPORT_STARTED_AT__});'
+    );
+    if (profiledImportLoop === importMatch[0]) {
+      throw new Error('Unable to instrument individual background startup imports');
+    }
+
+    source = "self.addEventListener('error', event => { globalThis.__BLB_STARTUP_SCRIPT_ERROR__ = {message:String(event.message || ''), filename:String(event.filename || ''), line:event.lineno || 0}; });\n" + 'globalThis.__BLB_STARTUP_INITIALIZERS_STARTED_AT__ = performance.now();\n' + 'const __BLB_STARTUP_IMPORT_TIMINGS = [];\n' + source;
     const helpers = [
       'const __BLB_STARTUP_INITIALIZER_TIMINGS = [];',
       'const __BLB_STARTUP_LISTENER_TIMINGS = [];',
@@ -52,11 +62,12 @@ test('profile background startup listener registrations and synchronous initiali
       "  if (optional && (!event || typeof event.addListener !== 'function')) return;",
       '  const startedAt = performance.now();',
       '  event.addListener(listener);',
-      "  __BLB_STARTUP_LISTENER_TIMINGS.push({event:label.replace(/\\?$/, ''), durationMs:performance.now() - startedAt});",
+      "  __BLB_STARTUP_LISTENER_TIMINGS.push({event:label.replace(/\\\\?$/, ''), durationMs:performance.now() - startedAt});",
       '}'
     ].join('\n');
-    source = source.replace(importLoop, importMatch[0] +
-      '\nglobalThis.__BLB_STARTUP_IMPORTS_FINISHED_AT__ = performance.now();\n' + helpers);
+    source = source.replace(importLoop, profiledImportLoop +
+      '\nglobalThis.__BLB_STARTUP_IMPORTS_FINISHED_AT__ = performance.now();\n' +
+      'globalThis.__BLB_STARTUP_IMPORT_SNAPSHOT__ = __BLB_STARTUP_IMPORT_TIMINGS.slice();\n' + helpers);
 
     const listenerPattern = /(chrome(?:\?\.|\.)[A-Za-z_$][\w$]*(?:(?:\?\.|\.)[A-Za-z_$][\w$]*)*\??)\.addListener\s*\(/g;
     let listenerCallCount = 0;
@@ -94,6 +105,7 @@ test('profile background startup listener registrations and synchronous initiali
     }
 
     source += [
+      'globalThis.__BLB_STARTUP_IMPORT_SNAPSHOT__ = __BLB_STARTUP_IMPORT_TIMINGS.slice();',
       'globalThis.__BLB_STARTUP_INITIALIZER_SNAPSHOT__ = __BLB_STARTUP_INITIALIZER_TIMINGS.slice();',
       'globalThis.__BLB_STARTUP_LISTENER_SNAPSHOT__ = __BLB_STARTUP_LISTENER_TIMINGS.slice();',
       'globalThis.__BLB_STARTUP_SCRIPT_FINISHED_AT__ = performance.now();',
@@ -125,6 +137,7 @@ test('profile background startup listener registrations and synchronous initiali
           const deadline = performance.now() + 10000;
           while (
             (!Number.isFinite(globalThis.__BLB_STARTUP_SCRIPT_FINISHED_AT__) ||
+             !Array.isArray(globalThis.__BLB_STARTUP_IMPORT_SNAPSHOT__) ||
              !Array.isArray(globalThis.__BLB_STARTUP_INITIALIZER_SNAPSHOT__) ||
              !Array.isArray(globalThis.__BLB_STARTUP_LISTENER_SNAPSHOT__)) &&
             performance.now() < deadline
@@ -142,6 +155,7 @@ test('profile background startup listener registrations and synchronous initiali
             importsMs: importsFinishedAt - startedAt,
             postImportTopLevelMs: scriptFinishedAt - importsFinishedAt,
             totalTopLevelMs: scriptFinishedAt - startedAt,
+            importTimings: globalThis.__BLB_STARTUP_IMPORT_SNAPSHOT__,
             initializerTimings: globalThis.__BLB_STARTUP_INITIALIZER_SNAPSHOT__,
             listenerTimings: globalThis.__BLB_STARTUP_LISTENER_SNAPSHOT__,
             requiredFunctionsAvailable:
@@ -156,6 +170,10 @@ test('profile background startup listener registrations and synchronous initiali
         expect(sample.requiredFunctionsAvailable).toBe(true);
         expect(sample.vocabularyDeferred).toBe(true);
         expect(sample.listenerTimings.length).toBeGreaterThanOrEqual(15);
+        expect(sample.importTimings).toHaveLength(12);
+        expect(sample.importTimings.some(item => item.script === 'study-session-normalization.js')).toBe(true);
+        expect(sample.importTimings.every(item =>
+          typeof item.script === 'string' && Number.isFinite(item.durationMs) && item.durationMs >= 0)).toBe(true);
         expect(sample.initializerTimings.length).toBeGreaterThanOrEqual(5);
         for (const key of ['importsMs', 'postImportTopLevelMs', 'totalTopLevelMs']) {
           expect(Number.isFinite(sample[key])).toBe(true);
@@ -170,10 +188,16 @@ test('profile background startup listener registrations and synchronous initiali
     }
 
     const initializerNames = [...new Set(samples.flatMap(sample => sample.initializerTimings.map(item => item.name)))];
+    const importNames = [...new Set(samples.flatMap(sample => sample.importTimings.map(item => item.script)))];
     const listenerNames = [...new Set(samples.flatMap(sample => sample.listenerTimings.map(item => item.event)))];
     const report = {
       samples: samples.length,
       medianImportsMs: median(samples.map(sample => sample.importsMs)),
+      importSummaries: importNames.map(script => ({
+        script,
+        medianMs: median(samples.flatMap(sample =>
+          sample.importTimings.filter(item => item.script === script).map(item => item.durationMs)))
+      })),
       medianPostImportTopLevelMs: median(samples.map(sample => sample.postImportTopLevelMs)),
       medianTotalTopLevelMs: median(samples.map(sample => sample.totalTopLevelMs)),
       medianMeasuredListenerRegistrationMs: median(samples.map(sample =>

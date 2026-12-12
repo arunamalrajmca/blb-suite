@@ -1087,6 +1087,10 @@ jobs:
           };
           const initializerNames = [...new Set(rows.flatMap(row => row.initializerTimings.map(item => item.name)))];
           const listenerNames = [...new Set(rows.flatMap(row => row.listenerTimings.map(item => item.event)))];
+          const normalizationImportMs = median(rows.flatMap(row =>
+            row.importTimings.filter(item => item.script === 'study-session-normalization.js').map(item => item.durationMs)));
+          const normalizationFactoryMs = median(rows.flatMap(row =>
+            row.initializerTimings.filter(item => item.name === 'study-session-normalization-helpers').map(item => item.durationMs)));
           const lines = [
             '## Background startup initializer profile',
             '',
@@ -1094,6 +1098,13 @@ jobs:
             '|---|---:|',
             '| Post-import top-level execution | ' + median(rows.map(row => row.postImportTopLevelMs)).toFixed(2) + ' ms |',
             '| Listener registration total | ' + median(rows.map(row => row.listenerTimings.reduce((sum, item) => sum + item.durationMs, 0))).toFixed(2) + ' ms |',
+            '### Study-session normalization attribution',
+            '',
+            '| Phase | Median |',
+            '|---|---:|',
+            '| study-session-normalization.js import/evaluation | ' + normalizationImportMs.toFixed(3) + ' ms |',
+            '| createStudySessionNormalizationHelpers factory | ' + normalizationFactoryMs.toFixed(3) + ' ms |',
+            '',
             '### Synchronous startup calls',
             '',
             '| Initializer | Median |',
