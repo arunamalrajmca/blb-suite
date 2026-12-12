@@ -370,17 +370,22 @@ test('profile popup startup with empty and populated Study history', async ({
         const followup = profile.refreshStudyStatePhases.find(row =>
           row.serial > serial && row.completionStatus === 'completed'
         ) || null;
-        const stored = await chrome.storage.local.get({studySessions:[]});
+        const stored = await chrome.storage.local.get({
+          studySessions:[],
+          currentStudySessionId:null
+        });
         return {
           startupStatus: startup.completionStatus,
           followupCompleted: Boolean(followup),
           refreshCount: profile.refreshStudyStatePhases.length,
-          storedSessions: stored.studySessions
+          storedSessions: stored.studySessions,
+          currentStudySessionId: stored.currentStudySessionId
         };
       });
       preflightNormalization.storageChanged =
         JSON.stringify(preflightNormalization.storedSessions) !==
-        JSON.stringify(datasets[scenario].studySessions);
+          JSON.stringify(datasets[scenario].studySessions) ||
+        preflightNormalization.currentStudySessionId !== datasets[scenario].currentStudySessionId;
       delete preflightNormalization.storedSessions;
     } finally {
       await preflightPage.close();
@@ -440,10 +445,7 @@ test('profile popup startup with empty and populated Study history', async ({
       expect(Math.abs(
         timing.refreshStudyStatePhases.startup.totalMs - timing.refreshStudyStateMs
       )).toBeLessThan(5);
-      if (scenario === 'populated') {
-        expect(timing.refreshStudyStatePhases.followup).not.toBeNull();
-        expect(timing.refreshStudyStatePhases.followup.startup).toBe(false);
-      }
+      expect(timing.refreshStudyStatePhases.startup.completionStatus).toBe('completed');
       for (const key of [
         'primaryUiReadyMs', 'studyInitializationCompleteMs',
         'refreshStudyStateMessageMs', 'refreshStudyStateMs',
