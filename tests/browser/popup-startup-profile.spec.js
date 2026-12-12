@@ -506,7 +506,9 @@ test('profile popup startup with empty and populated Study history', async ({
 
   const summary = {
     scenario: 'fresh popup documents with a warm service worker; compare empty Study storage with 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes',
-    samplesPerScenario: sampleCount
+    samplesPerScenario: sampleCount * 2,
+    samplesPerModePerScenario: sampleCount,
+    pauseReadModes: ['sequential', 'parallel']
   };
   for (const key of [
     'primaryUiReadyMs', 'refreshStudyStateMessageMs', 'refreshStudyStateMs',
@@ -558,7 +560,7 @@ test('profile popup startup with empty and populated Study history', async ({
       const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
       for (const callType of ['startup', 'followup']) {
         const values = measurements
-          .filter(row => row.scenario === scenario)
+          .filter(row => row.scenario === scenario && row.pauseReadMode === 'sequential')
           .map(row => row.refreshStudyStatePhases?.[callType]?.[key])
           .filter(Number.isFinite);
         const callCap = callType[0].toUpperCase() + callType.slice(1);
@@ -620,12 +622,42 @@ test('profile popup startup with empty and populated Study history', async ({
         ', populated ' + summary.preflightRefreshSupersededSamplesPopulated + '.',
       'Startup refresh status — empty: ' + summary.startupRefreshCompletedSamplesEmpty + ' completed, ' + summary.startupRefreshStaleSamplesEmpty + ' superseded; populated: ' + summary.startupRefreshCompletedSamplesPopulated + ' completed, ' + summary.startupRefreshStaleSamplesPopulated + ' superseded. Populated follow-up refreshes completed: ' + summary.followupRefreshCompletedSamplesPopulated + '/' + summary.samplesPerScenario + '.',
       '',
+      '## Study pause-read sequential vs parallel A/B',
+      '',
+      '| Metric | Empty sequential | Empty parallel | Populated sequential | Populated parallel |',
+      '|---|---:|---:|---:|---:|',
+      ...[
+        ['Background storage load', 'BackgroundStorageLoadMs'],
+        ['Pause read request', 'BackgroundPauseStorageRequestMs'],
+        ['Background total', 'BackgroundTotalMs'],
+        ['Popup refresh total', 'PopupRefreshStartupTotalMs'],
+        ['Wall-clock to Study ready', 'WallClockToStudyReadyMs']
+      ].map(([label, key]) => {
+        const values = ['empty', 'populated'].flatMap(scenario =>
+          ['sequential', 'parallel'].map(mode => {
+            const capScenario = scenario[0].toUpperCase() + scenario.slice(1);
+            const capMode = mode[0].toUpperCase() + mode.slice(1);
+            const value = summary['median' + key + capScenario + capMode];
+            return Number.isFinite(value) ? value.toFixed(3) + ' ms' : 'n/a';
+          })
+        );
+        return '| ' + label + ' | ' + values.join(' | ') + ' |';
+      }),
+      '',
+      'Samples per scenario: ' + summary.samplesPerScenario + ' (' + summary.samplesPerModePerScenario + ' per mode).',
+      '',
       'Populated dataset: 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes.'
     ];
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
   }
   console.log('BLB_POPUP_STUDY_DATA_SUMMARY ' + JSON.stringify(summary));
   fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
-  expect(measurements.filter(row => row.scenario === 'empty')).toHaveLength(sampleCount);
-  expect(measurements.filter(row => row.scenario === 'populated')).toHaveLength(sampleCount);
+  expect(measurements.filter(row => row.scenario === 'empty')).toHaveLength(sampleCount * 2);
+  expect(measurements.filter(row => row.scenario === 'populated')).toHaveLength(sampleCount * 2);
+  for (const scenario of ['empty', 'populated']) {
+    for (const mode of ['sequential', 'parallel']) {
+      expect(measurements.filter(row => row.scenario === scenario && row.pauseReadMode === mode))
+        .toHaveLength(sampleCount);
+    }
+  }
 });
