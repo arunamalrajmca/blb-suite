@@ -8,9 +8,10 @@ The Playwright profile runs 31 repetitions of each scenario on the same origin (
 
 1. **No content scripts:** master enabled, no per-site feature, Redirect off.
 2. **Redirect-only bundle:** master enabled, no per-site feature, Redirect on. The test origin is not in the configured redirect-host set, so the selector should register only `redirect-scripttagger.js` and `redirect-bibleref-ranges.js`.
-3. **Full feature bundle:** Show on BLB page-selection button enabled for the test origin, Redirect off. The selector should register the current 22-file bundle.
+3. **Full feature bundle:** Show on BLB page-selection button enabled for the test origin, Redirect off. The production selector should register the current 22-file bundle.
+4. **Reduced selection-core candidate (test-only):** use the same enabled preference, first verify that production registers the full bundle, then replace that registration for the profile reload with a 10-file candidate: `regex-patterns.js`, `kjv-corpus-word-index.js`, `books.js`, `book-aliases.js`, `reference-core.js`, `kings-bible-collector.js`, `source-bible-redirect.js`, `blb-draggable-button.js`, `blb-page-selection-button.js`, and `content.js`. This is a controlled experiment only; it does not change the production selector or manifest.
 
-Before each measured reload, the test verifies the actual dynamic registration returned by `chrome.scripting.getRegisteredContentScripts()`. After reload, it checks isolated-world markers to verify that the expected scripts really activated. Keeping one tab open exercises the production redirect-enable path and lets opt-out unregister complete before the next document starts.
+Before each measured reload, the test verifies the actual dynamic registration returned by `chrome.scripting.getRegisteredContentScripts()`. After reload, it checks isolated-world markers for the content script, selection module, and its directly required dependencies. For both full and reduced bundles, it selects a real `John 3:16` fixture reference and requires the Show on BLB button to become visible. Keeping one tab open exercises the production registration transition and avoids stale-registration races.
 
 ## Measurements
 
@@ -28,9 +29,10 @@ Raw per-activation JSONL and a median summary are uploaded as a workflow artifac
 - V8 CPU sampling is statistical and approximate. A zero-sample activation is retained. The two small redirect handlers can fall below the sampler's detection window, so their sample coverage is reported rather than used as a pass/fail threshold; the full feature bundle has a broad-coverage threshold.
 - Renderer heap is process/document-level and includes page and isolated-world overhead. It is measured after forced garbage collection to reduce transient garbage, but it is **not** a direct measurement of memory owned exclusively by the extension.
 - The isolated-world readiness probe runs after the CPU profile stops, so its measurement overhead is excluded from sampled CPU.
-- The three paths are compared on the same origin and browser context, but they are not a per-feature heap attribution or proof that individual files can be removed safely.
-- This profile measures activation costs only. It does not change production loading, manifest declarations, registration behavior, or feature dependencies.
+- The four paths are compared on the same origin and browser context, but they are not a per-feature heap attribution or proof that individual files can be removed safely.
+- The reduced candidate verifies only the Show on BLB selection path and its directly required initialization dependencies. It does not qualify Webster, source-page collectors, Study capture, BLB navigation helpers, MultiVerse helpers, or the optional clipboard and new-tab features.
+- The reduced candidate is registered only inside the test after production registration is verified. It does not change production loading, manifest declarations, registration behavior, or feature dependencies.
 
 ## Decision rule
 
-Do not split the shared bundle or change production content-script registration from these measurements alone. Any proposed optimization must show a repeatable, meaningful reduction in end-to-end cost and pass behavior-equivalence tests for the affected features, permission lifecycle, reinjection, and tab recovery.
+Do not split the shared bundle or change production content-script registration from these measurements alone. Any proposed optimization must show a repeatable, meaningful reduction in end-to-end cost and pass behavior-equivalence tests for every affected feature, permission lifecycle, reinjection, and tab recovery. A passing selection-core candidate is not permission to remove the other modules from production.
