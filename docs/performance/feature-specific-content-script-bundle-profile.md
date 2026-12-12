@@ -36,3 +36,16 @@ Raw per-activation JSONL and a median summary are uploaded as a workflow artifac
 ## Decision rule
 
 Do not split the shared bundle or change production content-script registration from these measurements alone. Any proposed optimization must show a repeatable, meaningful reduction in end-to-end cost and pass behavior-equivalence tests for every affected feature, permission lifecycle, reinjection, and tab recovery. A passing selection-core candidate is not permission to remove the other modules from production.
+
+
+## Source-page collector dependency-isolation experiment
+
+The same profile spec also runs 31 paired activations on a GotQuestions article fixture. The production registration for this registry host contains the 22 shared feature files plus the two redirect handlers (24 isolated-world files). A test-only candidate contains 12 files:
+
+- Shared initialization: `regex-patterns.js`, `kjv-corpus-word-index.js`, `books.js`, `book-aliases.js`, and `reference-core.js`.
+- Collector dependencies: `source-page-collector-sites.js`, `kings-bible-collector.js`, and `source-page-collector.js`.
+- Direct content coordinator dependencies: `source-bible-redirect.js`, `blb-draggable-button.js`, `blb-page-selection-button.js`, and `content.js`.
+
+The test verifies the production 24-file registration before the comparison. It updates only the isolated-world registration in the test context; the separate GotQuestions MAIN-world click guard remains registered and identical in both variants. After each reload, the test checks the source-collector module and site registry, then clicks the collector button and requires the same deduplicated John 3:16 and Romans 8:1 references from both variants.
+
+This qualifies only the GotQuestions source-page collection path. It does not qualify other registered source hosts, Webster's specialized collector, BLB-only navigation modules, Study capture, clipboard formatting, or MultiVerse helpers. The reduced list is a test-only candidate; production registration remains unchanged unless a broader feature-equivalence audit and repeatable measured benefit justify a future change.
