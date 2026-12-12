@@ -39,6 +39,7 @@ export function isNonRuntimePath(path) {
     || /^regression-suite\/tests\//.test(path)
     || path === "scripts/test-popup-cross-browser-rendering.js"
     || path === "tests/browser/extension-test-helpers.js"
+    || path === "tests/browser/fixtures.js"
     || /^tests\/browser\/[^/]+\.spec\.js$/i.test(path)
     || /^(?:scripts\/(?:verify-store-assets|verify-store-branding|verify-store-package|verify-store-submission-assets)\.py|tests\/test_verify_store_(?:package|submission_assets)\.py)$/i.test(path)
     || /^(store-assets\/|assets\/store\/|extension\/(icons|store-assets)\/)/i.test(path);
