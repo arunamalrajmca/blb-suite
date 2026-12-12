@@ -7,6 +7,11 @@ const outputPath = path.resolve(
   process.env.BLB_CONTENT_BUNDLE_PATH_OUTPUT ||
   path.join(__dirname, '../../test-results/content-script-bundle-path-profile.jsonl')
 );
+const sourceCollectorSampleCount = Number(process.env.BLB_SOURCE_COLLECTOR_BUNDLE_SAMPLES || 31);
+const sourceCollectorOutputPath = path.resolve(
+  process.env.BLB_SOURCE_COLLECTOR_BUNDLE_OUTPUT ||
+  path.join(__dirname, '../../test-results/source-page-collector-bundle-profile.jsonl')
+);
 
 const scenarios = [
   {
@@ -273,4 +278,231 @@ test('profile feature-specific content-script activation paths and retained rend
   };
   fs.appendFileSync(outputPath, JSON.stringify({ summary: report }) + '\n');
   console.log('BLB_CONTENT_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
+});
+
+
+test('profile full versus reduced source-page collector activation and behavior', async ({
+  context, extensionStorage, extensionWorker, extensionId
+}) => {
+  test.setTimeout(20 * 60 * 1000);
+  if (!Number.isInteger(sourceCollectorSampleCount) || sourceCollectorSampleCount < 11) {
+    throw new Error('BLB_SOURCE_COLLECTOR_BUNDLE_SAMPLES must be an integer of at least 11');
+  }
+
+  const pattern = 'https://www.gotquestions.org/*';
+  const fullFiles = [
+    'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+    'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+    'webster-collector.js', 'source-page-collector.js', 'source-bible-redirect.js',
+    'multiverse-copy.js', 'study-reference-capture.js', 'criteria-search-navigation.js',
+    'blb-auto-hyperlinker.js', 'blb-passive-new-tab-targets.js', 'blb-draggable-button.js',
+    'blb-parse-popup.js', 'blb-verse-link-navigation.js', 'blb-page-selection-button.js',
+    'multiverse-handoff.js', 'multiverse-tool-view.js', 'content.js',
+    'redirect-scripttagger.js', 'redirect-bibleref-ranges.js'
+  ];
+  const reducedFiles = [
+    'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+    'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+    'source-page-collector.js', 'source-bible-redirect.js', 'blb-draggable-button.js',
+    'blb-page-selection-button.js', 'content.js'
+  ];
+  const variants = [
+    { name: 'production source-page collector bundle', files: fullFiles },
+    { name: 'reduced source-page collector core — test-only', files: reducedFiles }
+  ];
+  fs.mkdirSync(path.dirname(sourceCollectorOutputPath), { recursive: true });
+  fs.writeFileSync(sourceCollectorOutputPath, '');
+  const measurements = [];
+
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'gotquestions.org': true },
+    doubleClickBlbSites: {},
+    redirectEnabled: false,
+    __blbTestSourceCollectorRefs: []
+  });
+  await extensionWorker.evaluate(() => {
+    if (!globalThis.__blbSourceCollectorCapture) {
+      globalThis.__blbSourceCollectorCapture = message => {
+        if (message?.type === 'blbSuiteOpenWebsterMultiVerse') {
+          void chrome.storage.local.set({ __blbTestSourceCollectorRefs: message.refs || [] });
+        }
+      };
+      chrome.runtime.onMessage.addListener(globalThis.__blbSourceCollectorCapture);
+    }
+  });
+
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(String(error?.stack || error)));
+  const cdp = await context.newCDPSession(page);
+  const extensionRegistrationId = await extensionWorker.evaluate(value => runtimeContentScriptIdForPattern(value), pattern);
+  try {
+    await context.route('https://www.gotquestions.org/**', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><head><title>Got Questions bundle profile</title></head><body><main><h1>Fixture article</h1><a href="https://www.blueletterbible.org/kjv/jhn/3/16/">John 3:16</a><a href="https://www.blueletterbible.org/kjv/jhn/3/16/">Duplicate John 3:16</a><a href="#" data-bible-ref-link="Romans_8:1|KJV">8:1</a><a href="https://www.blueletterbible.org/search/search.cfm?Criteria=grace">Search grace</a></main></body></html>'
+    }));
+    await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><head><title>BLB fixture</title></head><body>BLB fixture</body></html>'
+    }));
+    await page.goto('https://www.gotquestions.org/fixture-article.html', { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => extensionWorker.evaluate(async id => {
+      const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+      return registration?.js || [];
+    }, extensionRegistrationId), { timeout: 20000, message: 'production source-page collector bundle should register' })
+      .toEqual(fullFiles);
+
+    await cdp.send('Profiler.enable');
+    await cdp.send('HeapProfiler.enable');
+
+    for (let sample = 1; sample <= sourceCollectorSampleCount; sample++) {
+      const orderedVariants = sample % 2 === 1 ? variants : [...variants].reverse();
+      for (const variant of orderedVariants) {
+        // Update only the isolated-world registration. GotQuestions' independent
+        // MAIN-world click guard remains identical in both comparison variants.
+        await extensionWorker.evaluate(async ({ id, files }) => {
+          await chrome.scripting.updateContentScripts([{
+            id,
+            js: files,
+            runAt: 'document_start'
+          }]);
+        }, { id: extensionRegistrationId, files: variant.files });
+        await expect.poll(async () => extensionWorker.evaluate(async id => {
+          const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+          return registration?.js || [];
+        }, extensionRegistrationId), { timeout: 15000, message: 'registered source-page scripts should match ' + variant.name })
+          .toEqual(variant.files);
+
+        await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+        await cdp.send('Profiler.start');
+        const startedAt = Date.now();
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(250);
+        const stopped = await cdp.send('Profiler.stop');
+        const elapsedMs = Date.now() - startedAt;
+
+        const readMarkers = () => extensionWorker.evaluate(async () => {
+          const [tab] = await chrome.tabs.query({ url: 'https://www.gotquestions.org/fixture-article.html' });
+          if (!Number.isInteger(tab?.id)) return null;
+          const [result] = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            world: 'ISOLATED',
+            func: () => ({
+              content: window.__blbSuiteContentScriptLoadedV2 === true,
+              collectorModule: typeof globalThis.BLBSourcePageCollectorModule?.initialize === 'function',
+              collectorRegistry: globalThis.BLBSourcePageCollectorSites?.['gotquestions.org']?.id === 'gotquestions',
+              sourceBibleRedirect: typeof globalThis.BLBSourceBibleRedirectModule?.initialize === 'function',
+              kingsBibleCollector: typeof globalThis.BLBKingsBibleCollector?.initialize === 'function',
+              pageSelectionModule: typeof globalThis.BLBPageSelectionButtonModule?.initialize === 'function'
+            })
+          });
+          return result?.result || null;
+        });
+        await expect.poll(readMarkers, { timeout: 15000, message: 'source-page collector dependencies should activate for ' + variant.name })
+          .toEqual({
+            content: true,
+            collectorModule: true,
+            collectorRegistry: true,
+            sourceBibleRedirect: true,
+            kingsBibleCollector: true,
+            pageSelectionModule: true
+          });
+
+        const button = page.locator('#blb-suite-gotquestions-multiverse');
+        await expect(button, variant.name + '; page errors: ' + pageErrors.join(' | '))
+          .toHaveText('Open Bible References in BLB', { timeout: 10000 });
+        await extensionStorage.set({ __blbTestSourceCollectorRefs: [] });
+        await button.click();
+        await expect.poll(async () => extensionWorker.evaluate(async () => {
+          const saved = await chrome.storage.local.get({ __blbTestSourceCollectorRefs: [] });
+          return saved.__blbTestSourceCollectorRefs.length;
+        }), { timeout: 10000, message: 'source-page collector should capture the same Bible references' })
+          .toBe(2);
+        const refs = await extensionWorker.evaluate(async () => {
+          const saved = await chrome.storage.local.get({ __blbTestSourceCollectorRefs: [] });
+          return saved.__blbTestSourceCollectorRefs.map(ref => ({
+            book: ref.book,
+            chapter: ref.chapter,
+            from: ref.from,
+            url: ref.url
+          }));
+        });
+        expect(refs).toEqual([
+          { book: 'john', chapter: 3, from: 16, url: 'https://www.blueletterbible.org/kjv/jhn/3/16/' },
+          { book: 'romans', chapter: 8, from: 1, url: 'https://www.blueletterbible.org/kjv/rom/8/1/' }
+        ]);
+
+        const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
+        let extensionSampleCount = 0;
+        let sampledExtensionCpuUs = 0;
+        const sampledCpuByFile = new Map();
+        for (let index = 0; index < (stopped.profile.samples || []).length; index++) {
+          const node = nodes.get(stopped.profile.samples[index]);
+          const url = node?.callFrame?.url || '';
+          if (!url.startsWith('chrome-extension://' + extensionId + '/')) continue;
+          extensionSampleCount++;
+          const microseconds = Number((stopped.profile.timeDeltas || [])[index] || 0);
+          sampledExtensionCpuUs += microseconds;
+          const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
+          sampledCpuByFile.set(file, (sampledCpuByFile.get(file) || 0) + microseconds);
+        }
+        await cdp.send('HeapProfiler.collectGarbage');
+        const heap = await cdp.send('Runtime.getHeapUsage');
+        const record = {
+          sample,
+          scenario: variant.name,
+          elapsedMs,
+          extensionSampleCount,
+          sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
+          rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
+          rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3)),
+          registeredScriptFiles: variant.files,
+          sampledCpuByFile: [...sampledCpuByFile.entries()]
+            .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
+            .sort((a, b) => b.sampledCpuMs - a.sampledCpuMs)
+        };
+        measurements.push(record);
+        fs.appendFileSync(sourceCollectorOutputPath, JSON.stringify(record) + '\n');
+        console.log('BLB_SOURCE_COLLECTOR_BUNDLE_PATH_SAMPLE ' + JSON.stringify(record));
+      }
+    }
+  } finally {
+    await cdp.detach().catch(() => {});
+    await page.close();
+  }
+
+  const summaries = {};
+  for (const variant of variants) {
+    const records = measurements.filter(item => item.scenario === variant.name);
+    expect(records.length).toBe(sourceCollectorSampleCount);
+    const sampledActivations = records.filter(item => item.extensionSampleCount > 0).length;
+    expect(sampledActivations).toBeGreaterThanOrEqual(Math.ceil(sourceCollectorSampleCount * 0.9));
+    summaries[variant.name] = {
+      samples: records.length,
+      sampledActivations,
+      medianElapsedMs: Number(median(records.map(item => item.elapsedMs)).toFixed(1)),
+      medianSampledExtensionCpuMs: Number(median(records.map(item => item.sampledExtensionCpuMs)).toFixed(3)),
+      medianRendererUsedHeapMiB: Number(median(records.map(item => item.rendererUsedHeapMiB)).toFixed(3)),
+      medianRendererTotalHeapMiB: Number(median(records.map(item => item.rendererTotalHeapMiB)).toFixed(3)),
+      registeredScriptFiles: variant.files
+    };
+  }
+  const report = {
+    scenario: 'same-origin GotQuestions source-page collector activation comparison',
+    origin: 'https://www.gotquestions.org/fixture-article.html',
+    order: '31 paired repetitions; full and reduced variants alternate first each repetition. The independent MAIN-world click guard is unchanged.',
+    caveats: [
+      'V8 CPU samples are approximate; readiness and behavior probes run after profiling stops and are excluded.',
+      'Renderer heap is process/document-level and includes page and isolated-world overhead; it is not extension-object-only memory.',
+      'The reduced candidate is test-only and qualifies the GotQuestions source-page collector path only.',
+      'The test updates the isolated-world registration for this profile; production registration and the separate MAIN-world guard are not changed.'
+    ],
+    summaries
+  };
+  fs.appendFileSync(sourceCollectorOutputPath, JSON.stringify({ summary: report }) + '\n');
+  console.log('BLB_SOURCE_COLLECTOR_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
 });
