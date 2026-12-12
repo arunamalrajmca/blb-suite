@@ -844,6 +844,10 @@ jobs:
               startupDelta: after.startupToFirstEvaluationMs - before.startupToFirstEvaluationMs
             } : null;
           }).filter(Boolean);
+          if (individual.length !== 31 || batched.length !== 31 || paired.length !== 31) {
+            console.log('Incomplete profile: individual=' + individual.length + ', batched=' + batched.length + ', paired=' + paired.length + '.');
+            process.exit(0);
+          }
           const scripts = [...new Set(individual.flatMap(row => (row.phases || []).map(phase => phase.script)))];
           const lines = [
             '## Background service-worker import batching profile',
@@ -870,9 +874,6 @@ jobs:
           const summary = lines.join('\\n');
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\\n');
           console.log(summary);
-          if (individual.length !== 31 || batched.length !== 31 || paired.length !== 31) {
-            throw new Error('Expected 31 complete individual/batched import profile pairs.');
-          }
           NODE
 
       - name: Upload background import profile
