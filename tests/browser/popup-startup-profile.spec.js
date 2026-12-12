@@ -350,19 +350,24 @@ test('profile popup startup with empty and populated Study history', async ({
     try {
       await popup.goto(extensionUrl, { waitUntil:'domcontentloaded' });
       await expect(popup.locator('body')).not.toHaveClass(/popup-loading/, { timeout:15000 });
-      await popup.waitForFunction(() => {
+      await popup.waitForFunction(scenario => {
         const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
-        return profile &&
-          Number.isFinite(profile.studyInitializationCompleteAt) &&
-          Number.isFinite(profile.refreshStudyStateMessageMs) &&
-          Number.isFinite(profile.themeStorageMs) &&
-          Number.isFinite(profile.startupRefreshStateSerial) &&
-          Array.isArray(profile.refreshStudyStatePhases) &&
-          profile.refreshStudyStatePhases.some(row =>
-            row.serial === profile.startupRefreshStateSerial &&
-            Number.isFinite(row.messageMs) && Number.isFinite(row.totalMs)
-          );
-      }, null, { timeout:20000 });
+        if (!profile ||
+            !Number.isFinite(profile.studyInitializationCompleteAt) ||
+            !Number.isFinite(profile.refreshStudyStateMessageMs) ||
+            !Number.isFinite(profile.themeStorageMs) ||
+            !Number.isFinite(profile.startupRefreshStateSerial) ||
+            !Array.isArray(profile.refreshStudyStatePhases)) return false;
+        const startupSerial = profile.startupRefreshStateSerial;
+        const startupReady = profile.refreshStudyStatePhases.some(row =>
+          row.serial === startupSerial &&
+          Number.isFinite(row.messageMs) && Number.isFinite(row.totalMs)
+        );
+        const followupReady = profile.refreshStudyStatePhases.some(row =>
+          row.serial > startupSerial && row.completionStatus === 'completed'
+        );
+        return startupReady && (scenario !== 'populated' || followupReady);
+      }, scenario, { timeout:20000 });
       const timing = await popup.evaluate(() => {
         const profile = globalThis.__BLB_POPUP_STARTUP_PROFILE__;
         return {
@@ -375,10 +380,16 @@ test('profile popup startup with empty and populated Study history', async ({
           refreshStudyStateMs: Number(profile.refreshStudyStateMs.toFixed(3)),
           refreshStudyAutoStopMs: Number(profile.refreshStudyAutoStopMs.toFixed(3)),
           themeStorageMs: Number(profile.themeStorageMs.toFixed(3)),
-          refreshStudyStatePhases: profile.refreshStudyStatePhases.find(row =>
-            row.serial === profile.startupRefreshStateSerial &&
-            Number.isFinite(row.messageMs) && Number.isFinite(row.totalMs)
-          ),
+          refreshStudyStatePhases: {
+            startup: profile.refreshStudyStatePhases.find(row =>
+              row.serial === profile.startupRefreshStateSerial &&
+              Number.isFinite(row.messageMs) && Number.isFinite(row.totalMs)
+            ),
+            followup: profile.refreshStudyStatePhases.find(row =>
+              row.serial > profile.startupRefreshStateSerial &&
+              row.completionStatus === 'completed'
+            ) || null
+          },
           primaryControlsPresent: Boolean(
             document.querySelector('#master') &&
             document.querySelector('#pageButton') &&
@@ -388,10 +399,14 @@ test('profile popup startup with empty and populated Study history', async ({
         };
       });
       expect(timing.primaryControlsPresent).toBe(true);
-      expect(timing.refreshStudyStatePhases.startup).toBe(true);
+      expect(timing.refreshStudyStatePhases.startup.startup).toBe(true);
       expect(Math.abs(
-        timing.refreshStudyStatePhases.totalMs - timing.refreshStudyStateMs
+        timing.refreshStudyStatePhases.startup.totalMs - timing.refreshStudyStateMs
       )).toBeLessThan(5);
+      if (scenario === 'populated') {
+        expect(timing.refreshStudyStatePhases.followup).not.toBeNull();
+        expect(timing.refreshStudyStatePhases.followup.startup).toBe(false);
+      }
       for (const key of [
         'primaryUiReadyMs', 'studyInitializationCompleteMs',
         'refreshStudyStateMessageMs', 'refreshStudyStateMs',
@@ -477,15 +492,18 @@ test('profile popup startup with empty and populated Study history', async ({
     'updateStudyButtonsMs', 'totalMs'
   ]) {
     for (const scenario of ['empty', 'populated']) {
-      const values = measurements
-        .filter(row => row.scenario === scenario)
-        .map(row => row.refreshStudyStatePhases?.[key])
-        .filter(Number.isFinite);
       const cap = key[0].toUpperCase() + key.slice(1);
       const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
-      summary[`medianPopupRefresh${cap}${scenarioCap}`] =
-        values.length ? Number(median(values).toFixed(3)) : null;
-      summary[`popupRefresh${cap}Samples${scenarioCap}`] = values.length;
+      for (const callType of ['startup', 'followup']) {
+        const values = measurements
+          .filter(row => row.scenario === scenario)
+          .map(row => row.refreshStudyStatePhases?.[callType]?.[key])
+          .filter(Number.isFinite);
+        const callCap = callType[0].toUpperCase() + callType.slice(1);
+        summary[`medianPopupRefresh${callCap}${cap}${scenarioCap}`] =
+          values.length ? Number(median(values).toFixed(3)) : null;
+        summary[`popupRefresh${callCap}${cap}Samples${scenarioCap}`] = values.length;
+      }
     }
   }
 
@@ -493,10 +511,13 @@ test('profile popup startup with empty and populated Study history', async ({
     const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
     summary[`startupRefreshCompletedSamples${scenarioCap}`] =
       measurements.filter(row => row.scenario === scenario &&
-        row.refreshStudyStatePhases?.completionStatus === 'completed').length;
+        row.refreshStudyStatePhases?.startup?.completionStatus === 'completed').length;
     summary[`startupRefreshStaleSamples${scenarioCap}`] =
       measurements.filter(row => row.scenario === scenario &&
-        String(row.refreshStudyStatePhases?.completionStatus || '').startsWith('stale-')).length;
+        String(row.refreshStudyStatePhases?.startup?.completionStatus || '').startsWith('stale-')).length;
+    summary[`followupRefreshCompletedSamples${scenarioCap}`] =
+      measurements.filter(row => row.scenario === scenario &&
+        row.refreshStudyStatePhases?.followup?.completionStatus === 'completed').length;
   }
 
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -508,21 +529,24 @@ test('profile popup startup with empty and populated Study history', async ({
     const lines = [
       '## Popup refreshStudyState phase profile',
       '',
-      '| Phase | Empty median | Populated median |',
-      '|---|---:|---:|',
+      '| Phase | Empty startup | Empty follow-up | Populated startup | Populated follow-up |',
+      '|---|---:|---:|---:|---:|',
       ...phaseKeys.map(key => {
         const cap = key[0].toUpperCase() + key.slice(1);
-        const empty = summary['medianPopupRefresh' + cap + 'Empty'];
-        const populated = summary['medianPopupRefresh' + cap + 'Populated'];
-        const emptyCount = summary['popupRefresh' + cap + 'SamplesEmpty'];
-        const populatedCount = summary['popupRefresh' + cap + 'SamplesPopulated'];
-        return '| ' + key + ' | ' + (Number.isFinite(empty) ? empty.toFixed(3) + ' ms' : 'n/a') +
-          ' (n=' + emptyCount + ') | ' + (Number.isFinite(populated) ? populated.toFixed(3) + ' ms' : 'n/a') +
-          ' (n=' + populatedCount + ') |';
+        const values = ['empty', 'populated'].flatMap(scenario => {
+          const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
+          return ['startup', 'followup'].map(callType => {
+            const callCap = callType[0].toUpperCase() + callType.slice(1);
+            const value = summary['medianPopupRefresh' + callCap + cap + scenarioCap];
+            const count = summary['popupRefresh' + callCap + cap + 'Samples' + scenarioCap];
+            return (Number.isFinite(value) ? value.toFixed(3) + ' ms' : 'n/a') + ' (n=' + count + ')';
+          });
+        });
+        return '| ' + key + ' | ' + values.join(' | ') + ' |';
       }),
       '',
       'Samples per scenario: ' + summary.samplesPerScenario,
-      'Startup refresh status — empty: ' + summary.startupRefreshCompletedSamplesEmpty + ' completed, ' + summary.startupRefreshStaleSamplesEmpty + ' superseded; populated: ' + summary.startupRefreshCompletedSamplesPopulated + ' completed, ' + summary.startupRefreshStaleSamplesPopulated + ' superseded.',
+      'Startup refresh status — empty: ' + summary.startupRefreshCompletedSamplesEmpty + ' completed, ' + summary.startupRefreshStaleSamplesEmpty + ' superseded; populated: ' + summary.startupRefreshCompletedSamplesPopulated + ' completed, ' + summary.startupRefreshStaleSamplesPopulated + ' superseded. Populated follow-up refreshes completed: ' + summary.followupRefreshCompletedSamplesPopulated + '/' + summary.samplesPerScenario + '.',
       '',
       'Populated dataset: 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes.'
     ];
