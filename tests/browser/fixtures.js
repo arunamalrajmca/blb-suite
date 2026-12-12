@@ -232,6 +232,14 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
   const __blbStudyUiProfile = {};
   globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;
   const __blbStudyStorageStartedAt = performance.now();
+  const __blbStudyPauseProfileMode = globalThis.__BLB_STUDY_PAUSE_PROFILE_MODE__ || 'sequential';
+  const __blbStudyPauseRequestStartedAt = performance.now();
+  const __blbStudyPausePromise = __blbStudyPauseProfileMode === 'parallel'
+    ? chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''}).then(value => {
+        __blbStudyUiProfile.pauseStorageRequestMs = performance.now() - __blbStudyPauseRequestStartedAt;
+        return value;
+      })
+    : null;
   const data = await getStudySessions();
   __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;
   __blbStudyUiProfile.sessionCount = data.sessions.length;
@@ -242,8 +250,14 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           "  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});",
           `  __blbStudyUiProfile.aggregationMs = performance.now() - __blbStudyStorageStartedAt - __blbStudyUiProfile.storageLoadMs;
   const __blbStudyPauseReadStartedAt = performance.now();
-  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
+  const pauseData = __blbStudyPausePromise
+    ? await __blbStudyPausePromise
+    : await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
   __blbStudyUiProfile.pauseStorageReadMs = performance.now() - __blbStudyPauseReadStartedAt;
+  if (!__blbStudyPausePromise) {
+    __blbStudyUiProfile.pauseStorageRequestMs = __blbStudyUiProfile.pauseStorageReadMs;
+  }
+  __blbStudyUiProfile.pauseProfileMode = __blbStudyPauseProfileMode;
   __blbStudyUiProfile.totalMs = performance.now() - __blbStudyUiStartedAt;
   __blbStudyUiProfile.topicCount = topics.length;
   globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;`,

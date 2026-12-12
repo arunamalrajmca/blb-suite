@@ -277,7 +277,7 @@ test('profile popup startup with empty and populated Study history', async ({
     const sorted = [...values].sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length / 2)];
   };
-  test.setTimeout(6 * 60 * 1000);
+  test.setTimeout(10 * 60 * 1000);
   if (!Number.isInteger(sampleCount) || sampleCount < 11) {
     throw new Error('BLB_POPUP_STUDY_DATA_SAMPLES must be an integer of at least 11');
   }
@@ -341,10 +341,11 @@ test('profile popup startup with empty and populated Study history', async ({
   const measurements = [];
   const extensionUrl = `chrome-extension://${extensionId}/popup.html`;
 
-  const runSample = async (sample, scenario) => {
-    await extensionWorker.evaluate(async dataset => {
+  const runSample = async (sample, scenario, mode) => {
+    await extensionWorker.evaluate(async ({dataset, mode}) => {
+      globalThis.__BLB_STUDY_PAUSE_PROFILE_MODE__ = mode;
       await chrome.storage.local.set(dataset);
-    }, datasets[scenario]);
+    }, {dataset:datasets[scenario], mode});
     const preflightPage = await context.newPage();
     let preflightNormalization;
     try {
@@ -462,18 +463,19 @@ test('profile popup startup with empty and populated Study history', async ({
           state &&
           state.sessionCount === datasets[scenario].studySessions.length &&
           state.topicCount === datasets[scenario].studyTopics.length &&
-          ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']
+          ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'pauseStorageRequestMs', 'totalMs']
             .every(key => Number.isFinite(state[key]))
         );
         if (complete) backgroundStudyState = state;
-        return complete;
+        return complete && state.pauseProfileMode === mode;
       }).toBe(true);
-      for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
+      for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'pauseStorageRequestMs', 'totalMs']) {
         expect(Number.isFinite(backgroundStudyState[key]), 'background Study ' + key).toBe(true);
       }
       const record = {
         sample,
         scenario,
+        pauseReadMode: mode,
         backgroundStudyState,
         preflightNormalization,
         refreshStudyStatePhases: timing.refreshStudyStatePhases,
@@ -493,13 +495,20 @@ test('profile popup startup with empty and populated Study history', async ({
   };
 
   for (let sample = 1; sample <= sampleCount; sample++) {
-    await runSample(sample, 'empty');
-    await runSample(sample, 'populated');
+    const scenarios = sample % 2 ? ['empty', 'populated'] : ['populated', 'empty'];
+    const modes = sample % 2 ? ['sequential', 'parallel'] : ['parallel', 'sequential'];
+    for (const scenario of scenarios) {
+      for (const mode of modes) {
+        await runSample(sample, scenario, mode);
+      }
+    }
   }
 
   const summary = {
     scenario: 'fresh popup documents with a warm service worker; compare empty Study storage with 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes',
-    samplesPerScenario: sampleCount
+    samplesPerScenario: sampleCount * 2,
+    samplesPerModePerScenario: sampleCount,
+    pauseReadModes: ['sequential', 'parallel']
   };
   for (const key of [
     'primaryUiReadyMs', 'refreshStudyStateMessageMs', 'refreshStudyStateMs',
@@ -515,14 +524,29 @@ test('profile popup startup with empty and populated Study history', async ({
         Number(median(values).toFixed(3));
     }
   }
-  for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'totalMs']) {
+  for (const key of ['storageLoadMs', 'storageGetMs', 'sanitizeMs', 'aggregationMs', 'pauseStorageReadMs', 'pauseStorageRequestMs', 'totalMs']) {
     for (const scenario of ['empty', 'populated']) {
-      const values = measurements
-        .filter(row => row.scenario === scenario)
-        .map(row => row.backgroundStudyState?.[key])
-        .filter(Number.isFinite);
-      summary[`medianBackground${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}`] =
-        Number(median(values).toFixed(3));
+      for (const mode of ['sequential', 'parallel']) {
+        const values = measurements
+          .filter(row => row.scenario === scenario && row.pauseReadMode === mode)
+          .map(row => row.backgroundStudyState?.[key])
+          .filter(Number.isFinite);
+        summary[`medianBackground${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}${mode[0].toUpperCase()}${mode.slice(1)}`] =
+          Number(median(values).toFixed(3));
+      }
+    }
+  }
+  for (const scenario of ['empty', 'populated']) {
+    for (const mode of ['sequential', 'parallel']) {
+      const rows = measurements.filter(row => row.scenario === scenario && row.pauseReadMode === mode);
+      for (const [key, value] of [
+        ['wallClockToStudyReadyMs', row => row.wallClockToStudyReadyMs],
+        ['popupRefreshStartupTotalMs', row => row.refreshStudyStatePhases?.startup?.totalMs]
+      ]) {
+        const values = rows.map(value).filter(Number.isFinite);
+        summary[`median${key[0].toUpperCase()}${key.slice(1)}${scenario[0].toUpperCase()}${scenario.slice(1)}${mode[0].toUpperCase()}${mode.slice(1)}`] =
+          values.length ? Number(median(values).toFixed(3)) : null;
+      }
     }
   }
 
@@ -536,7 +560,7 @@ test('profile popup startup with empty and populated Study history', async ({
       const scenarioCap = scenario[0].toUpperCase() + scenario.slice(1);
       for (const callType of ['startup', 'followup']) {
         const values = measurements
-          .filter(row => row.scenario === scenario)
+          .filter(row => row.scenario === scenario && row.pauseReadMode === 'sequential')
           .map(row => row.refreshStudyStatePhases?.[callType]?.[key])
           .filter(Number.isFinite);
         const callCap = callType[0].toUpperCase() + callType.slice(1);
@@ -598,12 +622,42 @@ test('profile popup startup with empty and populated Study history', async ({
         ', populated ' + summary.preflightRefreshSupersededSamplesPopulated + '.',
       'Startup refresh status — empty: ' + summary.startupRefreshCompletedSamplesEmpty + ' completed, ' + summary.startupRefreshStaleSamplesEmpty + ' superseded; populated: ' + summary.startupRefreshCompletedSamplesPopulated + ' completed, ' + summary.startupRefreshStaleSamplesPopulated + ' superseded. Populated follow-up refreshes completed: ' + summary.followupRefreshCompletedSamplesPopulated + '/' + summary.samplesPerScenario + '.',
       '',
+      '## Study pause-read sequential vs parallel A/B',
+      '',
+      '| Metric | Empty sequential | Empty parallel | Populated sequential | Populated parallel |',
+      '|---|---:|---:|---:|---:|',
+      ...[
+        ['Background storage load', 'BackgroundStorageLoadMs'],
+        ['Pause read request', 'BackgroundPauseStorageRequestMs'],
+        ['Background total', 'BackgroundTotalMs'],
+        ['Popup refresh total', 'PopupRefreshStartupTotalMs'],
+        ['Wall-clock to Study ready', 'WallClockToStudyReadyMs']
+      ].map(([label, key]) => {
+        const values = ['empty', 'populated'].flatMap(scenario =>
+          ['sequential', 'parallel'].map(mode => {
+            const capScenario = scenario[0].toUpperCase() + scenario.slice(1);
+            const capMode = mode[0].toUpperCase() + mode.slice(1);
+            const value = summary['median' + key + capScenario + capMode];
+            return Number.isFinite(value) ? value.toFixed(3) + ' ms' : 'n/a';
+          })
+        );
+        return '| ' + label + ' | ' + values.join(' | ') + ' |';
+      }),
+      '',
+      'Samples per scenario: ' + summary.samplesPerScenario + ' (' + summary.samplesPerModePerScenario + ' per mode).',
+      '',
       'Populated dataset: 20 topics, 100 sessions, 500 references, 500 Strong entries, 500 search terms, and 300 notes.'
     ];
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
   }
   console.log('BLB_POPUP_STUDY_DATA_SUMMARY ' + JSON.stringify(summary));
   fs.appendFileSync(outputPath, JSON.stringify({ summary }) + '\n');
-  expect(measurements.filter(row => row.scenario === 'empty')).toHaveLength(sampleCount);
-  expect(measurements.filter(row => row.scenario === 'populated')).toHaveLength(sampleCount);
+  expect(measurements.filter(row => row.scenario === 'empty')).toHaveLength(sampleCount * 2);
+  expect(measurements.filter(row => row.scenario === 'populated')).toHaveLength(sampleCount * 2);
+  for (const scenario of ['empty', 'populated']) {
+    for (const mode of ['sequential', 'parallel']) {
+      expect(measurements.filter(row => row.scenario === scenario && row.pauseReadMode === mode))
+        .toHaveLength(sampleCount);
+    }
+  }
 });
