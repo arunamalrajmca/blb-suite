@@ -1013,6 +1013,64 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  popup-startup-phase-profile:
+    name: Popup startup phase attribution profile
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Popup startup phase attribution')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Cache npm download data
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node22-npm-
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Profile 31 fresh popup startup phases
+        env:
+          BLB_PROFILE_POPUP_STARTUP_PHASES: 1
+          BLB_POPUP_PHASE_SAMPLES: 31
+          BLB_POPUP_PHASE_OUTPUT: ${{ runner.temp }}/popup-startup-phases.jsonl
+        run: |
+          npx playwright test tests/browser/popup-startup-profile.spec.js --workers=1 --reporter=line
+          test -s "$BLB_POPUP_PHASE_OUTPUT"
+      - name: Publish popup phase summary
+        if: always()
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/popup-startup-phases.jsonl
+        run: |
+          if [[ -f "$PROFILE_PATH" ]]; then
+            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const lines=['## Popup startup phase attribution','','| Phase | Median |','|---|---:|',...Object.entries(item.summary).filter(([key,value])=>key.startsWith('median')).map(([key,value])=>'| '+key.replace(/^median/,'')+' | '+value+' ms |'),'','Samples: '+item.summary.samples,'','Measurements use fresh popup documents; browser context and service worker remain running.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
+          fi
+      - name: Upload popup phase measurements
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: blb-popup-startup-phase-profile
+          path: ${{ runner.temp }}/popup-startup-phases.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
+
+
 
   popup-startup-profile:
     name: Popup cold-document startup profile
@@ -1048,6 +1106,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Profile 31 fresh popup documents
         env:
+          BLB_PROFILE_POPUP_STARTUP_PHASES: 1
           BLB_POPUP_STARTUP_SAMPLES: 31
           BLB_POPUP_STARTUP_OUTPUT: ${{ runner.temp }}/popup-startup-profile.jsonl
         run: |
