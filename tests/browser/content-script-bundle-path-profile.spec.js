@@ -33,6 +33,12 @@ const kingsBibleConcordanceOutputPath = path.resolve(
   path.join(__dirname, '../../test-results/kings-bible-concordance-bundle-profile.jsonl')
 );
 
+const specialSourceCollectorSampleCount = Number(process.env.BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_SAMPLES || 31);
+const specialSourceCollectorOutputPath = path.resolve(
+  process.env.BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_OUTPUT ||
+  path.join(__dirname, '../../test-results/special-source-collector-bundle-profile.jsonl')
+);
+
 const scenarios = [
   {
     name: 'no content scripts',
@@ -1482,4 +1488,387 @@ test('profile full versus reduced DailyVerses collector activation and behavior'
   };
   fs.appendFileSync(dailyVersesCollectorOutputPath, JSON.stringify({ summary: report }) + '\n');
   console.log('BLB_DAILYVERSES_COLLECTOR_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
+});
+
+
+test('profile full versus reduced specialized source-page parser activation and behavior', async ({
+  context, extensionStorage, extensionWorker, extensionId
+}) => {
+  test.setTimeout(20 * 60 * 1000);
+  if (!Number.isInteger(specialSourceCollectorSampleCount) || specialSourceCollectorSampleCount < 11) {
+    throw new Error('BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_SAMPLES must be an integer of at least 11');
+  }
+
+  const fullFiles = [
+    'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+    'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+    'webster-collector.js', 'source-page-collector.js', 'source-bible-redirect.js',
+    'multiverse-copy.js', 'study-reference-capture.js', 'criteria-search-navigation.js',
+    'blb-auto-hyperlinker.js', 'blb-passive-new-tab-targets.js', 'blb-draggable-button.js',
+    'blb-parse-popup.js', 'blb-verse-link-navigation.js', 'blb-page-selection-button.js',
+    'multiverse-handoff.js', 'multiverse-tool-view.js', 'content.js',
+    'redirect-scripttagger.js', 'redirect-bibleref-ranges.js'
+  ];
+  const reducedFiles = [
+    'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+    'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+    'source-page-collector.js', 'source-bible-redirect.js', 'blb-draggable-button.js',
+    'blb-page-selection-button.js', 'content.js'
+  ];
+  const variants = [
+    { name: 'production specialized source-page collector bundle', files: fullFiles },
+    { name: 'reduced specialized source-page collector core — test-only', files: reducedFiles }
+  ];
+  const hostFixtures = [
+    {
+      key: 'enduringword',
+      registryKey: 'enduringword.com',
+      siteId: 'enduringword',
+      pattern: 'https://www.enduringword.com/*',
+      route: 'https://www.enduringword.com/**',
+      url: 'https://www.enduringword.com/bible-commentary/psalm-23',
+      mainWorldClickGuard: true,
+      html: '<!doctype html><html><body><aside class="ew-xref">' +
+        '<div class="ew-xref-sec"><div class="ew-xref-title">Related Commentary</div><div class="ew-xref-chips">' +
+        '<a href="/bible-commentary/john-3">John 3</a><a href="/bible-commentary/john-3">Duplicate John 3</a></div></div>' +
+        '<div class="ew-xref-sec"><div class="ew-xref-title">Referenced By</div><div class="ew-xref-chips">' +
+        '<a href="/bible-commentary/psalm-23">Psalm 23</a></div></div>' +
+        '<div class="ew-xref-sec"><div class="ew-xref-title">Other References</div><div class="ew-xref-chips">' +
+        '<a href="/bible-commentary/mark-5">Mark 5 must be ignored</a></div></div></aside>' +
+        '<a href="/bible-commentary/matthew-5">Body Matthew 5 must be ignored</a></body></html>',
+      expected: [
+        { book: 'john', chapter: 3, from: 1, to: 1, url: 'https://www.blueletterbible.org/kjv/jhn/3/1/' },
+        { book: 'psalms', chapter: 23, from: 1, to: 1, url: 'https://www.blueletterbible.org/kjv/psa/23/1/' }
+      ]
+    },
+    {
+      key: 'churchofjesuschrist',
+      registryKey: 'churchofjesuschrist.org',
+      siteId: 'churchofjesuschrist',
+      pattern: 'https://www.churchofjesuschrist.org/*',
+      route: 'https://www.churchofjesuschrist.org/**',
+      url: 'https://www.churchofjesuschrist.org/study/scriptures/nt/john/3?id=p16-p17',
+      mainWorldClickGuard: true,
+      html: '<!doctype html><html><body><main>' +
+        '<a href="/study/scriptures/nt/john/3?id=p16-p17">John 3:16-17</a>' +
+        '<a href="/study/scriptures/nt/john/3?id=p16-p17">Duplicate John 3:16-17</a>' +
+        '<a href="/study/scriptures/nt/romans/8?id=p1">Romans 8:1</a>' +
+        '</main></body></html>',
+      expected: [
+        { book: 'john', chapter: 3, from: 16, to: 17, url: 'https://www.blueletterbible.org/kjv/jhn/3/16-17/' },
+        { book: 'romans', chapter: 8, from: 1, to: 1, url: 'https://www.blueletterbible.org/kjv/rom/8/1/' }
+      ]
+    },
+    {
+      key: 'sarata',
+      registryKey: 'sarata.com',
+      siteId: 'sarata',
+      pattern: 'https://sarata.com/*',
+      route: 'https://sarata.com/**',
+      url: 'https://sarata.com/bible/chapter/john.3.html#3:16-17',
+      mainWorldClickGuard: false,
+      html: '<!doctype html><html><body><main>' +
+        '<a href="/bible/chapter/john.3.html#3:16-17">John 3:16-17</a>' +
+        '<a href="/bible/chapter/john.3.html#3:16-17">Duplicate John 3:16-17</a>' +
+        '<a href="/bible/chapter/romans.8.html#8:1">Romans 8:1</a>' +
+        '</main></body></html>',
+      expected: [
+        { book: 'john', chapter: 3, from: 16, to: 17, url: 'https://www.blueletterbible.org/kjv/jhn/3/16-17/' },
+        { book: 'romans', chapter: 8, from: 1, to: 1, url: 'https://www.blueletterbible.org/kjv/rom/8/1/' }
+      ]
+    },
+    {
+      key: 'mercyhouse',
+      registryKey: 'mercyhouseministry.com',
+      siteId: 'mercyhouse',
+      pattern: 'https://mercyhouseministry.com/*',
+      route: 'https://mercyhouseministry.com/**',
+      url: 'https://mercyhouseministry.com/bible?b=John&c=3&v=16-17',
+      mainWorldClickGuard: false,
+      html: '<!doctype html><html><body><main>' +
+        '<a href="/bible?b=John&amp;c=3&amp;v=16-17">John 3:16-17</a>' +
+        '<a href="/bible?b=John&amp;c=3&amp;v=16-17">Duplicate John 3:16-17</a>' +
+        '<a href="/bible?b=Romans&amp;c=8&amp;v=1">Romans 8:1</a>' +
+        '</main></body></html>',
+      expected: [
+        { book: 'john', chapter: 3, from: 16, to: 17, url: 'https://www.blueletterbible.org/kjv/jhn/3/16-17/' },
+        { book: 'romans', chapter: 8, from: 1, to: 1, url: 'https://www.blueletterbible.org/kjv/rom/8/1/' }
+      ]
+    },
+    {
+      key: 'sagacity',
+      registryKey: 'sagacityweb.com',
+      siteId: 'sagacity',
+      pattern: 'https://sagacityweb.com/*',
+      route: 'https://sagacityweb.com/**',
+      url: 'https://sagacityweb.com/faith',
+      mainWorldClickGuard: false,
+      html: '<!doctype html><html><body><main>' +
+        '<a href="https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Matthew+12.37">Matthew 12:37</a>' +
+        '<a href="https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Matthew+12.37">Duplicate Matthew 12:37</a>' +
+        '<a href="https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Romans+8.1"></a>' +
+        '</main></body></html>',
+      expected: [
+        { book: 'matthew', chapter: 12, from: 37, to: 37, url: 'https://www.blueletterbible.org/kjv/mat/12/37/' },
+        { book: 'romans', chapter: 8, from: 1, to: 1, url: 'https://www.blueletterbible.org/kjv/rom/8/1/' }
+      ]
+    }
+  ];
+
+  const variantsHostSettings = Object.fromEntries(hostFixtures.map(host => [host.registryKey, true]));
+  fs.mkdirSync(path.dirname(specialSourceCollectorOutputPath), { recursive: true });
+  fs.writeFileSync(specialSourceCollectorOutputPath, '');
+  const measurements = [];
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: variantsHostSettings,
+    doubleClickBlbSites: {},
+    redirectEnabled: false,
+    __blbTestSpecialSourceCollectorRefs: []
+  });
+  await extensionWorker.evaluate(() => {
+    if (!globalThis.__blbSpecialSourceCollectorCapture) {
+      globalThis.__blbSpecialSourceCollectorCapture = message => {
+        if (message?.type === 'blbSuiteOpenWebsterMultiVerse') {
+          void chrome.storage.local.set({ __blbTestSpecialSourceCollectorRefs: message.refs || [] });
+        }
+      };
+      chrome.runtime.onMessage.addListener(globalThis.__blbSpecialSourceCollectorCapture);
+    }
+  });
+
+  const hostStates = [];
+  try {
+    for (const host of hostFixtures) {
+      await context.route(host.route, route => route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: host.html
+      }));
+    }
+    await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><head><title>BLB fixture</title></head><body>BLB fixture</body></html>'
+    }));
+
+    for (const host of hostFixtures) {
+      const page = await context.newPage();
+      const pageErrors = [];
+      page.on('pageerror', error => pageErrors.push(String(error?.stack || error)));
+      await page.goto(host.url, { waitUntil: 'domcontentloaded' });
+      const registrationId = await extensionWorker.evaluate(pattern => runtimeContentScriptIdForPattern(pattern), host.pattern);
+      await expect.poll(async () => extensionWorker.evaluate(async id => {
+        const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+        return registration?.js || [];
+      }, registrationId), { timeout: 20000, message: 'production source-page bundle should register for ' + host.key })
+        .toEqual(fullFiles);
+
+      await expect.poll(async () => extensionWorker.evaluate(async id => {
+        const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id + '-main-world'] });
+        return Boolean(registration);
+      }, registrationId), { timeout: 20000, message: 'MAIN-world click guard state for ' + host.key })
+        .toBe(host.mainWorldClickGuard);
+      const mainWorldRegistration = await extensionWorker.evaluate(async id => {
+        const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id + '-main-world'] });
+        return registration ? {
+          js: registration.js,
+          matches: registration.matches,
+          world: registration.world || 'ISOLATED'
+        } : null;
+      }, registrationId);
+
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Profiler.enable');
+      await cdp.send('HeapProfiler.enable');
+      hostStates.push({ host, page, pageErrors, cdp, registrationId, mainWorldRegistration });
+    }
+
+    for (let sample = 1; sample <= specialSourceCollectorSampleCount; sample++) {
+      const orderedVariants = sample % 2 === 1 ? variants : [...variants].reverse();
+      const hostOffset = (sample - 1) % hostStates.length;
+      const orderedHosts = [...hostStates.slice(hostOffset), ...hostStates.slice(0, hostOffset)];
+      for (const variant of orderedVariants) {
+        for (const state of orderedHosts) {
+          const { host, page, pageErrors, cdp, registrationId, mainWorldRegistration } = state;
+          await extensionWorker.evaluate(async ({ id, files }) => {
+            await chrome.scripting.updateContentScripts([{
+              id,
+              js: files,
+              runAt: 'document_start'
+            }]);
+          }, { id: registrationId, files: variant.files });
+          await expect.poll(async () => extensionWorker.evaluate(async id => {
+            const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+            return registration?.js || [];
+          }, registrationId), { timeout: 15000, message: 'registered scripts should match ' + variant.name + ' for ' + host.key })
+            .toEqual(variant.files);
+
+          const mainWorldAfterUpdate = await extensionWorker.evaluate(async id => {
+            const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id + '-main-world'] });
+            return registration ? {
+              js: registration.js,
+              matches: registration.matches,
+              world: registration.world || 'ISOLATED'
+            } : null;
+          }, registrationId);
+          expect(mainWorldAfterUpdate, 'MAIN-world registration must remain unchanged for ' + host.key)
+            .toEqual(mainWorldRegistration);
+
+          await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+          await cdp.send('Profiler.start');
+          const startedAt = Date.now();
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await page.waitForTimeout(250);
+          const stopped = await cdp.send('Profiler.stop');
+          const elapsedMs = Date.now() - startedAt;
+
+          const readMarkers = () => extensionWorker.evaluate(async ({ pattern, url, registryKey, siteId }) => {
+            const tabs = await chrome.tabs.query({ url: pattern });
+            const tab = tabs.find(item => item.url === url) || tabs[0];
+            if (!Number.isInteger(tab?.id)) return null;
+            const [result] = await chrome.scripting.executeScript({
+              target: { tabId: tab.id },
+              world: 'ISOLATED',
+              func: (key, id) => ({
+                content: window.__blbSuiteContentScriptLoadedV2 === true,
+                collectorModule: typeof globalThis.BLBSourcePageCollectorModule?.initialize === 'function',
+                collectorRegistry: globalThis.BLBSourcePageCollectorSites?.[key]?.id === id,
+                sourceBibleRedirect: typeof globalThis.BLBSourceBibleRedirectModule?.initialize === 'function',
+                kingsBibleCollector: typeof globalThis.BLBKingsBibleCollector?.initialize === 'function',
+                pageSelectionModule: typeof globalThis.BLBPageSelectionButtonModule?.initialize === 'function'
+              }),
+              args: [registryKey, siteId]
+            });
+            return result?.result || null;
+          }, { pattern: host.pattern, url: host.url, registryKey: host.registryKey, siteId: host.siteId });
+          await expect.poll(readMarkers, { timeout: 15000, message: 'specialized source-page dependencies should activate for ' + host.key })
+            .toEqual({
+              content: true,
+              collectorModule: true,
+              collectorRegistry: true,
+              sourceBibleRedirect: true,
+              kingsBibleCollector: true,
+              pageSelectionModule: true
+            });
+
+          const buttonId = 'blb-suite-' + host.siteId + '-multiverse';
+          const button = page.locator('#' + buttonId);
+          await expect(button, host.key + '; page errors: ' + pageErrors.join(' | '))
+            .toHaveText('Open Bible References in BLB', { timeout: 10000 });
+          await extensionStorage.set({ __blbTestSpecialSourceCollectorRefs: [] });
+          await button.click();
+          await expect.poll(async () => extensionWorker.evaluate(async () => {
+            const saved = await chrome.storage.local.get({ __blbTestSpecialSourceCollectorRefs: [] });
+            return saved.__blbTestSpecialSourceCollectorRefs.length;
+          }), { timeout: 15000, message: host.key + ' should collect and deduplicate its two structured references' })
+            .toBe(2);
+
+          const refs = await extensionWorker.evaluate(async () => {
+            const saved = await chrome.storage.local.get({ __blbTestSpecialSourceCollectorRefs: [] });
+            return saved.__blbTestSpecialSourceCollectorRefs.map(ref => ({
+              book: String(ref.book || '').toLowerCase(),
+              chapter: ref.chapter,
+              from: ref.from,
+              to: ref.to,
+              url: ref.url
+            }));
+          });
+          expect(refs, host.key + ' structured reference collection')
+            .toEqual(host.expected);
+          await expect(page.locator('#blb-suite-' + host.siteId + '-multiverse-status'))
+            .toContainText('Opening 2 Bible references in BLB MultiVerse');
+          await page.waitForTimeout(100);
+
+          for (const extraPage of context.pages()) {
+            if (!hostStates.some(item => item.page === extraPage)) {
+              await extraPage.close().catch(() => {});
+            }
+          }
+
+          const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
+          let extensionSampleCount = 0;
+          let sampledExtensionCpuUs = 0;
+          const sampledCpuByFile = new Map();
+          for (let index = 0; index < (stopped.profile.samples || []).length; index++) {
+            const node = nodes.get(stopped.profile.samples[index]);
+            const url = node?.callFrame?.url || '';
+            if (!url.startsWith('chrome-extension://' + extensionId + '/')) continue;
+            extensionSampleCount++;
+            const microseconds = Number((stopped.profile.timeDeltas || [])[index] || 0);
+            sampledExtensionCpuUs += microseconds;
+            const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
+            sampledCpuByFile.set(file, (sampledCpuByFile.get(file) || 0) + microseconds);
+          }
+          await cdp.send('HeapProfiler.collectGarbage');
+          const heap = await cdp.send('Runtime.getHeapUsage');
+          const record = {
+            sample,
+            host: host.key,
+            scenario: variant.name,
+            elapsedMs,
+            extensionSampleCount,
+            sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
+            rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
+            rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3)),
+            registeredScriptFiles: variant.files,
+            mainWorldClickGuardUnchanged: mainWorldRegistration !== null,
+            sampledCpuByFile: [...sampledCpuByFile.entries()]
+              .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
+              .sort((a, b) => b.sampledCpuMs - a.sampledCpuMs)
+          };
+          measurements.push(record);
+          fs.appendFileSync(specialSourceCollectorOutputPath, JSON.stringify(record) + '\n');
+          console.log('BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_PATH_SAMPLE ' + JSON.stringify(record));
+        }
+      }
+    }
+  } finally {
+    for (const state of hostStates) {
+      await state.cdp.detach().catch(() => {});
+      await state.page.close().catch(() => {});
+    }
+  }
+
+  const summaries = {};
+  for (const host of hostFixtures) {
+    const hostSummary = {};
+    for (const variant of variants) {
+      const records = measurements.filter(item => item.host === host.key && item.scenario === variant.name);
+      expect(records.length, host.key + ' sample count for ' + variant.name)
+        .toBe(specialSourceCollectorSampleCount);
+      const sampledActivations = records.filter(item => item.extensionSampleCount > 0).length;
+      expect(sampledActivations, host.key + ' sampled CPU coverage for ' + variant.name)
+        .toBeGreaterThanOrEqual(Math.ceil(specialSourceCollectorSampleCount * 0.9));
+      hostSummary[variant.name] = {
+        samples: records.length,
+        sampledActivations,
+        medianElapsedMs: Number(median(records.map(item => item.elapsedMs)).toFixed(1)),
+        medianSampledExtensionCpuMs: Number(median(records.map(item => item.sampledExtensionCpuMs)).toFixed(3)),
+        medianRendererUsedHeapMiB: Number(median(records.map(item => item.rendererUsedHeapMiB)).toFixed(3)),
+        medianRendererTotalHeapMiB: Number(median(records.map(item => item.rendererTotalHeapMiB)).toFixed(3)),
+        registeredScriptFiles: variant.files
+      };
+    }
+    summaries[host.key] = hostSummary;
+  }
+  const report = {
+    scenario: 'same-origin specialized source-page parser activation comparison',
+    order: '31 paired repetitions per host; full and reduced variants alternate first, and host order rotates each sample.',
+    hosts: hostFixtures.map(host => ({
+      host: host.registryKey,
+      siteId: host.siteId,
+      mainWorldClickGuard: host.mainWorldClickGuard
+    })),
+    caveats: [
+      'V8 CPU samples are approximate; readiness and behavior probes run after profiling stops and are excluded.',
+      'Renderer heap is process/document-level and includes page and isolated-world overhead; it is not extension-object-only memory.',
+      'The reduced candidate is test-only and qualifies only the listed source-page parser branches.',
+      'Only the isolated-world registration is changed; any separate MAIN-world click guard is verified unchanged.'
+    ],
+    summaries
+  };
+  fs.appendFileSync(specialSourceCollectorOutputPath, JSON.stringify({ summary: report }) + '\n');
+  console.log('BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
 });
