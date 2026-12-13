@@ -1566,7 +1566,7 @@ test('profile full versus reduced specialized source-page parser activation and 
       pattern: 'https://sarata.com/*',
       route: 'https://sarata.com/**',
       url: 'https://sarata.com/bible/chapter/john.3.html#3:16-17',
-      mainWorldClickGuard: false,
+      mainWorldClickGuard: true,
       html: '<!doctype html><html><body><main>' +
         '<a href="/bible/chapter/john.3.html#3:16-17">John 3:16-17</a>' +
         '<a href="/bible/chapter/john.3.html#3:16-17">Duplicate John 3:16-17</a>' +
@@ -1584,7 +1584,7 @@ test('profile full versus reduced specialized source-page parser activation and 
       pattern: 'https://mercyhouseministry.com/*',
       route: 'https://mercyhouseministry.com/**',
       url: 'https://mercyhouseministry.com/bible?b=John&c=3&v=16-17',
-      mainWorldClickGuard: false,
+      mainWorldClickGuard: true,
       html: '<!doctype html><html><body><main>' +
         '<a href="/bible?b=John&amp;c=3&amp;v=16-17">John 3:16-17</a>' +
         '<a href="/bible?b=John&amp;c=3&amp;v=16-17">Duplicate John 3:16-17</a>' +
@@ -1602,7 +1602,7 @@ test('profile full versus reduced specialized source-page parser activation and 
       pattern: 'https://sagacityweb.com/*',
       route: 'https://sagacityweb.com/**',
       url: 'https://sagacityweb.com/faith',
-      mainWorldClickGuard: false,
+      mainWorldClickGuard: true,
       html: '<!doctype html><html><body><main>' +
         '<a href="https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Matthew+12.37">Matthew 12:37</a>' +
         '<a href="https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Matthew+12.37">Duplicate Matthew 12:37</a>' +
