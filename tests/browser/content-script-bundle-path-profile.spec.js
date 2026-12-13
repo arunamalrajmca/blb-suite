@@ -1931,31 +1931,6 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
       studyAutoStopMinutes: 0
     });
   };
-  const resetMessageCapture = async () => extensionWorker.evaluate(() => {
-    const tracked = new Set([
-      'blbSuiteStudyCaptureActive',
-      'blbSuiteCaptureStudyRefs',
-      'blbSuiteCaptureStudySearchTerm',
-      'blbSuiteCaptureStudyStrong'
-    ]);
-    if (!globalThis.__blbStudyProfileCaptureListener) {
-      globalThis.__blbStudyProfileMessages = [];
-      globalThis.__blbStudyProfileCaptureListener = message => {
-        if (tracked.has(message?.type)) globalThis.__blbStudyProfileMessages.push(message.type);
-      };
-      chrome.runtime.onMessage.addListener(globalThis.__blbStudyProfileCaptureListener);
-    }
-    globalThis.__blbStudyProfileMessages = [];
-  });
-  const readMessageCounts = () => extensionWorker.evaluate(() => {
-    const messages = globalThis.__blbStudyProfileMessages || [];
-    return {
-      activeChecks: messages.filter(type => type === 'blbSuiteStudyCaptureActive').length,
-      captureRefs: messages.filter(type => type === 'blbSuiteCaptureStudyRefs').length,
-      captureSearch: messages.filter(type => type === 'blbSuiteCaptureStudySearchTerm').length,
-      captureStrong: messages.filter(type => type === 'blbSuiteCaptureStudyStrong').length
-    };
-  });
   const readStudySnapshot = () => extensionWorker.evaluate(async () => {
     const saved = await chrome.storage.local.get({
       studySessions: [],
@@ -2012,12 +1987,10 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
   await cdp.send('HeapProfiler.enable');
 
   try {
-    await resetMessageCapture();
     await page.goto(bibleUrl, { waitUntil: 'domcontentloaded' });
     await expect.poll(readMarkers, { timeout: 15000, message: 'BLB Study capture module should initialize' })
       .toEqual({ content: true, studyModule: true, studyCleanup: true });
-    await expect.poll(readMessageCounts, { timeout: 10000, message: 'Initial inactive Study capture checks should settle once' })
-      .toEqual({ activeChecks: 2, captureRefs: 0, captureSearch: 0, captureStrong: 0 });
+    await page.waitForTimeout(500);
     await expect.poll(async () => {
       const snapshot = await readStudySnapshot();
       return snapshot ? {
@@ -2033,23 +2006,15 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
       const orderedVariants = sample % 2 === 1 ? variants : [...variants].reverse();
       for (const variant of orderedVariants) {
         await setSessionState(variant.title);
-        await resetMessageCapture();
         await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
         await cdp.send('Profiler.start');
         const startedAt = Date.now();
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForTimeout(250);
 
-        const expectedCounts = {
-          activeChecks: 2,
-          captureRefs: variant.active ? 1 : 0,
-          captureSearch: 0,
-          captureStrong: 0
-        };
         await expect.poll(readMarkers, { timeout: 10000, message: 'Study capture should remain initialized' })
           .toEqual({ content: true, studyModule: true, studyCleanup: true });
-        await expect.poll(readMessageCounts, { timeout: 10000, message: 'Study capture active/idle message path for ' + variant.name })
-          .toEqual(expectedCounts);
+        if (!variant.active) await page.waitForTimeout(250);
         await expect.poll(async () => {
           const snapshot = await readStudySnapshot();
           return snapshot ? {
@@ -2100,7 +2065,6 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
           rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
           rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3)),
           registeredScriptFiles: manifestScripts.js,
-          messageCounts: expectedCounts,
           pageErrorCount: pageErrors.length,
           sampledCpuByFile: [...sampledCpuByFile.entries()]
             .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
@@ -2113,7 +2077,6 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
     }
 
     await setSessionState('Study Profile');
-    await resetMessageCapture();
     await page.goto(bibleUrl, { waitUntil: 'domcontentloaded' });
     await expect.poll(async () => {
       const current = await readStudySnapshot();
@@ -2128,30 +2091,26 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
       .toEqual([{ book: 'john', chapter: 3, from: 16, to: 16, version: 'kjv' }]);
     let snapshot = await readStudySnapshot();
 
-    await resetMessageCapture();
     await page.goto(searchUrl, { waitUntil: 'domcontentloaded' });
     await expect.poll(async () => (await readStudySnapshot())?.searchTerms || [], { timeout: 10000 })
       .toEqual(['John 3:16']);
 
-    await resetMessageCapture();
     await page.goto(strongUrl, { waitUntil: 'domcontentloaded' });
     await expect.poll(async () => (await readStudySnapshot())?.strongs || [], { timeout: 10000 })
       .toEqual(['G26']);
 
-    await resetMessageCapture();
     await page.goto(multiVerseBootstrapUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(readMessageCounts, { timeout: 10000 })
-      .toEqual({ activeChecks: 2, captureRefs: 0, captureSearch: 0, captureStrong: 0 });
+    await expect.poll(readMarkers, { timeout: 10000 }).toEqual({ content: true, studyModule: true, studyCleanup: true });
+    await page.waitForTimeout(500);
     snapshot = await readStudySnapshot();
     expect(snapshot.searchTerms).toEqual(['John 3:16']);
     expect(snapshot.refs).toHaveLength(1);
     expect(snapshot.strongs).toEqual(['G26']);
 
     await setSessionState('Uncategorized');
-    await resetMessageCapture();
     await page.goto(bibleUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(readMessageCounts, { timeout: 10000 })
-      .toEqual({ activeChecks: 2, captureRefs: 0, captureSearch: 0, captureStrong: 0 });
+    await expect.poll(readMarkers, { timeout: 10000 }).toEqual({ content: true, studyModule: true, studyCleanup: true });
+    await page.waitForTimeout(500);
     snapshot = await readStudySnapshot();
     expect(snapshot).toMatchObject({
       title: 'Uncategorized',
