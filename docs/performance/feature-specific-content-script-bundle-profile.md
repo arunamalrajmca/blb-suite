@@ -85,3 +85,12 @@ The profile spec also runs 31 paired activations on a DailyVerses topic page. Th
 The test verifies the production registration before the comparison. After each reload, it checks the source-page collector module and the `dailyverses` registry entry. It clicks the DailyVerses collector button and requires the same three KJV references—Mark 11:24, Ephesians 3:16–17, and Hebrews 11:6—from both variants.
 
 This qualifies only the DailyVerses topic-page path. Other source hosts remain unqualified. The reduced list is test-only; production registration remains unchanged unless broader equivalence checks and repeatable, meaningful measurements justify a future change.
+
+
+## The King's Bible Concordance pagination dependency-isolation experiment
+
+The profile spec runs 31 paired activations on a synthetic three-page Concordance entry. Each page contains structured `/Bible/<book>/<chapter>?verse=<n>` links; one reference is duplicated across pages so the collector must deduplicate while traversing the pagination routes. The fixture deliberately omits the numbered pagination block, exercising the production fallback that probes up to ten numbered Concordance routes; pages beyond the three available fixture pages return 404 and must be skipped cleanly.
+
+The test verifies the production 24-file registration before changing only the test context's isolated-world registration to the 11-file candidate. It checks the Kings Bible collector module and registry entry, clicks the collector button, and requires the same four unique KJV references from all three pages for both variants.
+
+This qualifies the Concordance multi-page pagination path only. The reduced list is test-only; production registration remains unchanged unless repeatable, meaningful measurements and broader behavior-equivalence coverage justify a future change.

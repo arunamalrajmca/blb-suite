@@ -199,6 +199,9 @@ jobs:
           if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
             while IFS= read -r path; do
               case "$path" in
+                tests/browser/content-script-bundle-path-profile.spec.js)
+                  echo "Performance-only profile is owned by the Performance workflow: $path"
+                  ;;
                 tests/browser/*.spec.js)
                   if [[ -f "$path" ]]; then FOCUSED+=("$path"); fi
                   ;;
