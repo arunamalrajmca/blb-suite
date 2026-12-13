@@ -2454,10 +2454,9 @@ test('a pending source-Bible redirect from a retired content bundle is discarded
   );
   expect(Number.isInteger(tabId)).toBe(true);
 
-  // Install the isolated-world read gate before injecting the content bundle.
-  // The first redirectEnabled read belongs to The King's Bible setting; hold
-  // the second, which is the source-Bible redirect refresh, with a stale
-  // enabled snapshot. Later bundle reads use the actual disabled setting.
+  // Hold the first combined suite-settings read with a stale enabled redirect
+  // snapshot. The source-redirect refresh now reuses this initial snapshot
+  // rather than issuing a separate redirectEnabled-only read.
   await extensionWorker.evaluate(async id => {
     await chrome.scripting.executeScript({
       target:{tabId:id},
@@ -2469,22 +2468,24 @@ test('a pending source-Bible redirect from a retired content bundle is discarded
         let signalStarted;
         const started = new Promise(resolve => { signalStarted = resolve; });
         chrome.storage.local.get = function(keys, callback) {
-          const redirectOnly = keys && typeof keys === 'object' && !Array.isArray(keys) &&
-            Object.keys(keys).length === 1 &&
-            Object.prototype.hasOwnProperty.call(keys, 'redirectEnabled');
-          if (!redirectOnly) return originalGet(keys, callback);
+          const initialSettingsRead = keys && typeof keys === 'object' && !Array.isArray(keys) &&
+            Object.prototype.hasOwnProperty.call(keys, 'masterEnabled') &&
+            Object.prototype.hasOwnProperty.call(keys, 'redirectEnabled') &&
+            Object.prototype.hasOwnProperty.call(keys, 'pageSelectionButtonSites');
+          if (!initialSettingsRead) return originalGet(keys, callback);
           redirectReadCount += 1;
-          if (redirectReadCount !== 2) return originalGet(keys, callback);
+          if (redirectReadCount !== 1) return originalGet(keys, callback);
           let snapshotReady = false;
           let releaseRequested = false;
+          let heldSnapshot = null;
           let resolveHeld;
           const held = new Promise((resolve, reject) => {
             resolveHeld = resolve;
             (async () => {
               try {
-                await originalGet(keys);
+                heldSnapshot = await originalGet(keys);
                 snapshotReady = true;
-                if (releaseRequested) resolveHeld({redirectEnabled:true});
+                if (releaseRequested) resolveHeld({...heldSnapshot,redirectEnabled:true});
               } catch (error) {
                 reject(error);
               }
@@ -2492,7 +2493,7 @@ test('a pending source-Bible redirect from a retired content bundle is discarded
           });
           releasePending = () => {
             releaseRequested = true;
-            if (snapshotReady) resolveHeld({redirectEnabled:true});
+            if (snapshotReady) resolveHeld({...heldSnapshot,redirectEnabled:true});
           };
           signalStarted();
           return held;
@@ -2508,7 +2509,7 @@ test('a pending source-Bible redirect from a retired content bundle is discarded
   }, tabId);
 
   try {
-    // Injecting the bundle starts its source-redirect refresh, which pauses on
+    // Injecting the bundle starts its initial settings read, which pauses on
     // the deliberately stale enabled snapshot.
     await extensionWorker.evaluate(async id => {
       await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
@@ -2523,8 +2524,8 @@ test('a pending source-Bible redirect from a retired content bundle is discarded
       return result.result;
     }, tabId);
 
-    // Reinjecting the same bundle runs the prior bundle's cleanup before the
-    // replacement's source-redirect refresh reads the real disabled setting.
+    // Reinjecting the same bundle retires the old refresh. The replacement's
+    // initial settings read then receives the real disabled setting.
     await extensionWorker.evaluate(async id => {
       await chrome.scripting.executeScript({target:{tabId:id},files:BLB_CONTENT_SCRIPT_FILES});
     }, tabId);
