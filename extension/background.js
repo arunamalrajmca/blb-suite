@@ -225,17 +225,21 @@ async function getStudyAutoStopMinutes() {
 let studyAutoStopAlarmRefreshGeneration = 0;
 let studyAutoStopAlarmRefreshPromise = Promise.resolve();
 function scheduleStudyAutoStopAlarmRefresh() {
-  studyAutoStopAlarmRefreshGeneration++;
-  studyAutoStopAlarmRefreshPromise = refreshStudyAutoStopAlarm().catch(() => {});
+  const generation = ++studyAutoStopAlarmRefreshGeneration;
+  studyAutoStopAlarmRefreshPromise = refreshStudyAutoStopAlarm(chrome.alarms, generation).catch(() => {});
   return studyAutoStopAlarmRefreshPromise;
 }
-async function refreshStudyAutoStopAlarm(alarms = chrome.alarms) {
+async function refreshStudyAutoStopAlarm(alarms = chrome.alarms, expectedGeneration = null) {
+  const isCurrentRefresh = () =>
+    expectedGeneration === null || expectedGeneration === studyAutoStopAlarmRefreshGeneration;
   const master = await isSuiteEnabled();
+  if (!isCurrentRefresh()) return;
   await alarms.clear(STUDY_AUTOSTOP_ALARM);
-  if (!master) return;
+  if (!isCurrentRefresh() || !master) return;
   const minutes = await getStudyAutoStopMinutes();
+  if (!isCurrentRefresh()) return;
   const data = await chrome.storage.local.get({currentStudySessionId:null});
-  if (!data.currentStudySessionId || minutes <= 0) return;
+  if (!isCurrentRefresh() || !data.currentStudySessionId || minutes <= 0) return;
   // Alarm creation is asynchronous in supported Chrome versions. Await it so
   // callers can detect a failed schedule and roll back/report the preference.
   await alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
