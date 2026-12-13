@@ -223,15 +223,52 @@ async function parallel(round) {
   if (failure) throw failure;
   return results;
 }
+function describeDifference(expected, actual) {
+  if (expected === actual) return null;
+  if (expected === undefined || actual === undefined) {
+    return { expectedPresent: expected !== undefined, actualPresent: actual !== undefined };
+  }
+  const expectedLines = expected.split('\\n');
+  const actualLines = actual.split('\\n');
+  const limit = Math.min(expectedLines.length, actualLines.length);
+  let firstDifferentLine = 0;
+  while (firstDifferentLine < limit && expectedLines[firstDifferentLine] === actualLines[firstDifferentLine]) {
+    firstDifferentLine++;
+  }
+  const start = Math.max(0, firstDifferentLine - 2);
+  const endExpected = Math.min(expectedLines.length, firstDifferentLine + 3);
+  const endActual = Math.min(actualLines.length, firstDifferentLine + 3);
+  return {
+    expectedLength: expected.length,
+    actualLength: actual.length,
+    expectedLineCount: expectedLines.length,
+    actualLineCount: actualLines.length,
+    firstDifferentLine: firstDifferentLine + 1,
+    expectedContext: expectedLines.slice(start, endExpected),
+    actualContext: actualLines.slice(start, endActual)
+  };
+}
 function compare(reference, candidate, label) {
   const mismatches = [];
   for (const task of tasks) {
     const a = reference.get(task.key);
     const b = candidate.get(task.key);
-    if (!a || !b || a.test !== b.test) mismatches.push({ suite: task.key, area: 'test outcomes' });
-    if (!a || !b || a.audit !== b.audit) mismatches.push({ suite: task.key, area: 'analysis output' });
+    if (!a || !b || a.test !== b.test) {
+      mismatches.push({ suite: task.key, area: 'test outcomes',
+        difference: describeDifference(a?.test, b?.test) });
+    }
+    if (!a || !b || a.audit !== b.audit) {
+      mismatches.push({ suite: task.key, area: 'analysis output',
+        difference: describeDifference(a?.audit, b?.audit) });
+    }
   }
-  if (mismatches.length) throw new Error(label + ' mismatches: ' + JSON.stringify(mismatches, null, 2));
+  if (mismatches.length) {
+    const report = { label, mismatchCount: mismatches.length, mismatches };
+    const reportFile = path.join(temp, 'equivalence-mismatch-' + Date.now() + '.json');
+    fs.writeFileSync(reportFile, JSON.stringify(report, null, 2) + '\\n');
+    throw new Error(label + ' mismatches; detailed first-difference report=' + reportFile +
+      '\\n' + JSON.stringify(report, null, 2));
+  }
 }
 async function main() {
   temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ast-audit-concurrency-'));
