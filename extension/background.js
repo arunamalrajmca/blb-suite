@@ -234,12 +234,25 @@ async function refreshStudyAutoStopAlarm(alarms = chrome.alarms, expectedGenerat
     expectedGeneration === null || expectedGeneration === studyAutoStopAlarmRefreshGeneration;
   const master = await isSuiteEnabled();
   if (!isCurrentRefresh()) return;
-  await alarms.clear(STUDY_AUTOSTOP_ALARM);
-  if (!isCurrentRefresh() || !master) return;
+  if (!master) {
+    await alarms.clear(STUDY_AUTOSTOP_ALARM);
+    return;
+  }
   const minutes = await getStudyAutoStopMinutes();
   if (!isCurrentRefresh()) return;
   const data = await chrome.storage.local.get({currentStudySessionId:null});
-  if (!isCurrentRefresh() || !data.currentStudySessionId || minutes <= 0) return;
+  if (!isCurrentRefresh()) return;
+  if (!data.currentStudySessionId || minutes <= 0) {
+    await alarms.clear(STUDY_AUTOSTOP_ALARM);
+    return;
+  }
+  // The top-level service-worker startup check runs on every worker activation,
+  // not only browser startup. Recreating a same-name alarm replaces its deadline,
+  // which can postpone Study auto-stop after unrelated worker wakeups. Preserve
+  // a healthy one-minute alarm and create it only when missing or outdated.
+  const existing = await alarms.get(STUDY_AUTOSTOP_ALARM);
+  if (!isCurrentRefresh()) return;
+  if (existing && Number(existing.periodInMinutes) === 1) return;
   // Alarm creation is asynchronous in supported Chrome versions. Await it so
   // callers can detect a failed schedule and roll back/report the preference.
   await alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
@@ -8679,7 +8692,6 @@ chrome.runtime.onStartup.addListener(() => {
     })
     .catch(() => {})).catch(() => {});
 });
-chrome.runtime.onStartup.addListener(() => refreshStudyAutoStopAlarm().catch(()=>{}));
 async function recoverConfiguredTabsOnStartup() {
   // Persistent registrations cover future navigations, but Chrome may restore
   // tabs whose documents completed loading before reconciliation finished.
