@@ -116,6 +116,10 @@ test('ordinary vocabulary skips DOM scans while ambiguous book-name selections a
   expect(measurement.kjvWord.styleCalls).toBe(0);
   expect(measurement.nonKjvWord.styleCalls).toBe(0);
   expect(measurement.plainBookWord.url).toBeNull();
+  // This is the candidate-token audit target: ordinary prose still enters
+  // contextual layout inspection. Keep the count explicit so a later fix can
+  // change this to a zero-work regression assertion.
+  expect(measurement.plainBookWord.styleCalls).toBeGreaterThan(0);
   expect(measurement.referenceWord.url).toContain('/kjv/jhn/3/16/');
   expect(measurement.referenceWord.styleCalls).toBeGreaterThan(0);
 
