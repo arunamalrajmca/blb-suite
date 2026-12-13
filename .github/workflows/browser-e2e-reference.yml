@@ -493,6 +493,7 @@ jobs:
       - browser-e2e
       - browser-e2e-features
       - grouped-browser-e2e
+      - focused-test-only-behavior
     if: ${{ always() && !(github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci-full-test-audit')) }}
     runs-on: ubuntu-latest
     # This job is scheduled only after all required browser suites complete.
@@ -518,6 +519,11 @@ jobs:
           REFERENCE_MATRIX_RESULT: ${{ needs.browser-e2e.result }}
           FEATURES_RESULT: ${{ needs.browser-e2e-features.result }}
           GROUPS_RESULT: ${{ needs.grouped-browser-e2e.result }}
+          RUNTIME_CHANGED: ${{ needs.change-detection.outputs.runtime_changed }}
+          FULL_BROWSER_SUITE: ${{ needs.change-detection.outputs.full_browser_suite }}
+          CHANGED_SPECS: ${{ needs.change-detection.outputs.changed_specs }}
+          FOCUSED_SPECS: ${{ needs.change-detection.outputs.focused_specs }}
+          FOCUSED_RESULT: ${{ needs.focused-test-only-behavior.result }}
         shell: bash
         run: |
           set -euo pipefail
@@ -533,6 +539,21 @@ jobs:
           if [[ "$GROUPS_RESULT" != "success" && "$GROUPS_RESULT" != "not_required" ]]; then
             failed=1
             reasons+=("Group A/B browser E2E was required but was $GROUPS_RESULT")
+          fi
+
+          focused_expected=false
+          if [[ "$EVENT_NAME" == "pull_request" && "$RUNTIME_CHANGED" == "false" &&
+                "$FULL_BROWSER_SUITE" == "false" && -z "$CHANGED_SPECS" && -n "$FOCUSED_SPECS" ]]; then
+            focused_expected=true
+          fi
+          if [[ "$focused_expected" == true ]]; then
+            if [[ "$FOCUSED_RESULT" != "success" ]]; then
+              failed=1
+              reasons+=("focused test-only browser regressions were required but were $FOCUSED_RESULT")
+            fi
+          elif [[ "$FOCUSED_RESULT" == "failure" || "$FOCUSED_RESULT" == "cancelled" ]]; then
+            failed=1
+            reasons+=("focused test-only browser regressions: $FOCUSED_RESULT")
           fi
 
           reference_expected=false
