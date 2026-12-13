@@ -94,3 +94,18 @@ The profile spec runs 31 paired activations on a synthetic three-page Concordanc
 The test verifies the production 24-file registration before changing only the test context's isolated-world registration to the 11-file candidate. It checks the Kings Bible collector module and registry entry, clicks the collector button, and requires the same four unique KJV references from all three pages for both variants.
 
 This qualifies the Concordance multi-page pagination path only. The reduced list is test-only; production registration remains unchanged unless repeatable, meaningful measurements and broader behavior-equivalence coverage justify a future change.
+
+
+## Specialized source-page parser dependency-isolation experiment
+
+The profile spec adds 31 paired activation and behavior-equivalence repetitions for each source host with a dedicated URL/DOM parser branch:
+
+- **Enduring Word:** only the “Related Commentary” and “Referenced By” chip sections qualify; unrelated sections and body links are rejected.
+- **Church of Jesus Christ:** structured `id=p16-p17` chapter URLs are parsed.
+- **Sarata:** chapter/verse ranges are decoded from the URL path and fragment.
+- **Mercy House:** book, chapter, and verse ranges are decoded from the `b`, `c`, and `v` query parameters.
+- **Sagacity:** BLB `Criteria` dotted citations provide a fallback when the visible caption is empty.
+
+Each host compares the production 24-file bundle with a 12-file test-only generic collector candidate. The test checks two unique KJV references per host, duplicate removal, the MultiVerse handoff, and the exact isolated-world registration. Any separate MAIN-world click guard is verified unchanged.
+
+This qualifies only these five source-page parser branches. It does not justify a production bundle split by itself; production loading remains unchanged unless repeatable, meaningful end-to-end savings and broader behavior coverage support a future optimization.
