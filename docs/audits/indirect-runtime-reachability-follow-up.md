@@ -431,7 +431,9 @@ No dead-code or unused-code conclusion is implied. No production extension sourc
 
 ## 2026-12-13 — Webster frozen global initializer Promise provenance
 
-- [ ] Add a bounded positive resolver case for the actual Webster publication shape: a top-level `globalThis.BLBWebsterCollectorModule = Object.freeze({ initialize(...) { ... } })` in a manifest-ordered classic content script, followed by the later content script passing an immutable `chrome.storage.local.get(...).then(...)` Promise through the optional `.initialize()` call.
-- [ ] Keep negative fixtures for an unfrozen/mutable global publication and a prior mutation of `Object.freeze`.
-- [ ] Run the focused unified AST regression suite and confirm the production Webster observation resolves without weakening unknown-caller, manifest-order, or Promise-provenance checks.
-- No extension production behavior change is intended. This is analyzer/test-only work; the full repository-wide audit remains deferred.
+- [x] Added a bounded positive resolver case for the actual Webster publication shape: a top-level `globalThis.BLBWebsterCollectorModule = Object.freeze({ initialize(...) { ... } })` in a manifest-ordered classic content script, followed by the later content script passing an immutable `chrome.storage.local.get(...).then(...)` Promise through the optional `.initialize()` call.
+- [x] Added negative fixtures for an unfrozen/mutable global publication, later reassignment of the global module binding, and a prior mutation of `Object.freeze`.
+- [x] The focused unified AST regression suite passed **576/576**. The selected repository unified AST audit also passed against the actual production source.
+- Actual-source result: the previous Webster production `unresolved-opaque-thenable-callback-owner` observation is gone. The report now has **zero production callback-owner uncertainty groups**; the remaining 21 unique source locations (22 observations, one duplicate) are all test files.
+- The report still records other kinds of uncertainty in some production files, including Webster; this change resolves only the Promise callback-owner observation and does not claim that all dynamic uncertainty is gone.
+- No extension production behavior change. The exhaustive repository-wide test audit remains deferred.
