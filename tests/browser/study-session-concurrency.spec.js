@@ -162,3 +162,67 @@ test('Study read-side normalization waits for queued mutations and rechecks the 
   })]);
   expect(result.finalState.currentStudySessionId).toBe('newer-study-session');
 });
+
+test('a stale Study auto-stop refresh cannot recreate an alarm after recording stops', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const storage = chrome.storage.local;
+    const originalGet = storage.get.bind(storage);
+    const originalSet = storage.set.bind(storage);
+    await originalSet({
+      masterEnabled:true,
+      studyAutoStopMinutes:15,
+      currentStudySessionId:'stale-alarm-refresh-session',
+      studyLastActivityAt:Date.now(),
+      studySessions:[{
+        id:'stale-alarm-refresh-session',
+        title:'Stale Alarm Refresh',
+        refs:[],strongs:[],searchTerms:[],notes:[]
+      }]
+    });
+    await studyAutoStopAlarmRefreshPromise;
+    await chrome.alarms.clear('blb-study-auto-stop');
+
+    let releaseStaleRead;
+    let signalStaleRead;
+    let intercepted = false;
+    const staleReadStarted = new Promise(resolve => { signalStaleRead = resolve; });
+    const staleRead = new Promise(resolve => { releaseStaleRead = resolve; });
+    storage.get = function(keys, ...rest) {
+      if (!intercepted && keys && typeof keys === 'object' &&
+          Object.prototype.hasOwnProperty.call(keys, 'currentStudySessionId')) {
+        intercepted = true;
+        signalStaleRead();
+        return staleRead;
+      }
+      return originalGet(keys, ...rest);
+    };
+
+    try {
+      const staleRefresh = scheduleStudyAutoStopAlarmRefresh();
+      await staleReadStarted;
+
+      // The newer state has no active recording. Its refresh must win over
+      // the older refresh whose storage read is deliberately held open.
+      await originalSet({currentStudySessionId:null, studyLastActivityAt:0});
+      const currentRefresh = scheduleStudyAutoStopAlarmRefresh();
+      await currentRefresh;
+
+      releaseStaleRead({currentStudySessionId:'stale-alarm-refresh-session'});
+      await staleRefresh;
+      await studyAutoStopAlarmRefreshPromise;
+      return {
+        generation:studyAutoStopAlarmRefreshGeneration,
+        alarm:await chrome.alarms.get('blb-study-auto-stop')
+      };
+    } finally {
+      storage.get = originalGet;
+      await chrome.alarms.clear('blb-study-auto-stop');
+    }
+  });
+
+  expect(result.generation).toBeGreaterThan(0);
+  expect(result.alarm).toBeUndefined();
+});
