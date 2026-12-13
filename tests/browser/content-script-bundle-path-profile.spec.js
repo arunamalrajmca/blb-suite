@@ -38,6 +38,11 @@ const specialSourceCollectorOutputPath = path.resolve(
   process.env.BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_OUTPUT ||
   path.join(__dirname, '../../test-results/special-source-collector-bundle-profile.jsonl')
 );
+const studyCaptureProfileSampleCount = Number(process.env.BLB_STUDY_CAPTURE_PROFILE_SAMPLES || 31);
+const studyCaptureProfileOutputPath = path.resolve(
+  process.env.BLB_STUDY_CAPTURE_PROFILE_OUTPUT ||
+  path.join(__dirname, '../../test-results/study-capture-active-idle-profile.jsonl')
+);
 
 const scenarios = [
   {
@@ -1871,4 +1876,323 @@ test('profile full versus reduced specialized source-page parser activation and 
   };
   fs.appendFileSync(specialSourceCollectorOutputPath, JSON.stringify({ summary: report }) + '\n');
   console.log('BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
+});
+
+
+test('profile BLB Study capture active versus inactive page-load behavior', async ({
+  context, extensionStorage, extensionWorker, extensionId
+}) => {
+  test.setTimeout(20 * 60 * 1000);
+  if (!Number.isInteger(studyCaptureProfileSampleCount) || studyCaptureProfileSampleCount < 11) {
+    throw new Error('BLB_STUDY_CAPTURE_PROFILE_SAMPLES must be an integer of at least 11');
+  }
+
+  const fullFiles = [
+    'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+    'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+    'webster-collector.js', 'source-page-collector.js', 'source-bible-redirect.js',
+    'multiverse-copy.js', 'study-reference-capture.js', 'criteria-search-navigation.js',
+    'blb-auto-hyperlinker.js', 'blb-passive-new-tab-targets.js', 'blb-draggable-button.js',
+    'blb-parse-popup.js', 'blb-verse-link-navigation.js', 'blb-page-selection-button.js',
+    'multiverse-handoff.js', 'multiverse-tool-view.js', 'content.js'
+  ];
+  const bibleUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
+  const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=John+3%3A16';
+  const strongUrl = 'https://www.blueletterbible.org/lexicon/g26/';
+  const multiVerseBootstrapUrl = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Jesus&blbSuiteMultiVerse=1';
+  const variants = [
+    { name: 'active Study topic', title: 'Study Profile', active: true },
+    { name: 'inactive Uncategorized topic', title: 'Uncategorized', active: false }
+  ];
+
+  fs.mkdirSync(path.dirname(studyCaptureProfileOutputPath), { recursive: true });
+  fs.writeFileSync(studyCaptureProfileOutputPath, '');
+  const measurements = [];
+  const sessionId = 'study-capture-profile-session';
+  const makeSession = title => ({
+    id: sessionId,
+    title,
+    date: '2026-12-13',
+    dateLabel: '13 December 2026',
+    refs: [],
+    strongs: [],
+    searchTerms: [],
+    notes: []
+  });
+  const setSessionState = async title => {
+    await extensionStorage.set({
+      masterEnabled: true,
+      redirectEnabled: false,
+      pageSelectionButtonSites: {},
+      doubleClickBlbSites: {},
+      studySessions: [makeSession(title)],
+      currentStudySessionId: sessionId,
+      studyLastActivityAt: 0,
+      studyAutoStopMinutes: 0
+    });
+  };
+  const resetMessageCapture = async () => extensionWorker.evaluate(() => {
+    const tracked = new Set([
+      'blbSuiteStudyCaptureActive',
+      'blbSuiteCaptureStudyRefs',
+      'blbSuiteCaptureStudySearchTerm',
+      'blbSuiteCaptureStudyStrong'
+    ]);
+    if (!globalThis.__blbStudyProfileCaptureListener) {
+      globalThis.__blbStudyProfileMessages = [];
+      globalThis.__blbStudyProfileCaptureListener = message => {
+        if (tracked.has(message?.type)) globalThis.__blbStudyProfileMessages.push(message.type);
+      };
+      chrome.runtime.onMessage.addListener(globalThis.__blbStudyProfileCaptureListener);
+    }
+    globalThis.__blbStudyProfileMessages = [];
+  });
+  const readMessageCounts = () => extensionWorker.evaluate(() => {
+    const messages = globalThis.__blbStudyProfileMessages || [];
+    return {
+      activeChecks: messages.filter(type => type === 'blbSuiteStudyCaptureActive').length,
+      captureRefs: messages.filter(type => type === 'blbSuiteCaptureStudyRefs').length,
+      captureSearch: messages.filter(type => type === 'blbSuiteCaptureStudySearchTerm').length,
+      captureStrong: messages.filter(type => type === 'blbSuiteCaptureStudyStrong').length
+    };
+  });
+  const readStudySnapshot = () => extensionWorker.evaluate(async () => {
+    const saved = await chrome.storage.local.get({
+      studySessions: [],
+      currentStudySessionId: null
+    });
+    const current = saved.studySessions.find(session => session.id === saved.currentStudySessionId);
+    return current ? {
+      title: current.title,
+      refs: current.refs || [],
+      strongs: current.strongs || [],
+      searchTerms: current.searchTerms || []
+    } : null;
+  });
+  const readMarkers = () => extensionWorker.evaluate(async pattern => {
+    const tabs = await chrome.tabs.query({ url: pattern });
+    const tab = tabs[0];
+    if (!Number.isInteger(tab?.id)) return null;
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => ({
+        content: window.__blbSuiteContentScriptLoadedV2 === true,
+        studyModule: typeof globalThis.BLBStudyReferenceCaptureModule?.initialize === 'function',
+        studyCleanup: typeof globalThis.__blbStudyReferenceCaptureCleanup === 'function'
+      })
+    });
+    return result?.result || null;
+  }, 'https://www.blueletterbible.org/*');
+
+  await extensionStorage.clear();
+  await setSessionState('Uncategorized');
+  await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><html><head><title>BLB Study capture fixture</title></head><body><main>Study capture fixture</main></body></html>'
+  }));
+
+  const manifestScripts = await extensionWorker.evaluate(() => {
+    const manifest = chrome.runtime.getManifest();
+    const entry = (manifest.content_scripts || []).find(script =>
+      (script.matches || []).includes('https://www.blueletterbible.org/*')
+    );
+    return entry ? { matches: entry.matches, js: entry.js } : null;
+  });
+  expect(manifestScripts, 'BLB pages should use the manifest content-script registration').not.toBeNull();
+  expect(manifestScripts.js).toEqual(fullFiles);
+  expect(manifestScripts.js).toContain('study-reference-capture.js');
+
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(String(error?.stack || error)));
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Profiler.enable');
+  await cdp.send('HeapProfiler.enable');
+
+  try {
+    await page.goto(bibleUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(readMarkers, { timeout: 15000, message: 'BLB Study capture module should initialize' })
+      .toEqual({ content: true, studyModule: true, studyCleanup: true });
+
+    for (let sample = 1; sample <= studyCaptureProfileSampleCount; sample++) {
+      const orderedVariants = sample % 2 === 1 ? variants : [...variants].reverse();
+      for (const variant of orderedVariants) {
+        await setSessionState(variant.title);
+        await resetMessageCapture();
+        await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+        await cdp.send('Profiler.start');
+        const startedAt = Date.now();
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(250);
+
+        const expectedCounts = {
+          activeChecks: 2,
+          captureRefs: variant.active ? 1 : 0,
+          captureSearch: 0,
+          captureStrong: 0
+        };
+        await expect.poll(readMarkers, { timeout: 10000, message: 'Study capture should remain initialized' })
+          .toEqual({ content: true, studyModule: true, studyCleanup: true });
+        await expect.poll(readMessageCounts, { timeout: 10000, message: 'Study capture active/idle message path for ' + variant.name })
+          .toEqual(expectedCounts);
+        await expect.poll(async () => {
+          const snapshot = await readStudySnapshot();
+          return snapshot ? {
+            title: snapshot.title,
+            refs: snapshot.refs.map(ref => ({
+              book: String(ref.book || '').toLowerCase(),
+              chapter: ref.chapter,
+              from: ref.from,
+              to: ref.to,
+              version: ref.version
+            })),
+            strongs: snapshot.strongs,
+            searchTerms: snapshot.searchTerms
+          } : null;
+        }, { timeout: 10000, message: 'Study session state should reflect ' + variant.name })
+          .toEqual({
+            title: variant.title,
+            refs: variant.active ? [{ book: 'john', chapter: 3, from: 16, to: 16, version: 'kjv' }] : [],
+            strongs: [],
+            searchTerms: []
+          });
+
+        const stopped = await cdp.send('Profiler.stop');
+        const elapsedMs = Date.now() - startedAt;
+        const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
+        let extensionSampleCount = 0;
+        let sampledExtensionCpuUs = 0;
+        const sampledCpuByFile = new Map();
+        for (let index = 0; index < (stopped.profile.samples || []).length; index++) {
+          const node = nodes.get(stopped.profile.samples[index]);
+          const url = node?.callFrame?.url || '';
+          if (!url.startsWith('chrome-extension://' + extensionId + '/')) continue;
+          extensionSampleCount++;
+          const microseconds = Number((stopped.profile.timeDeltas || [])[index] || 0);
+          sampledExtensionCpuUs += microseconds;
+          const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
+          sampledCpuByFile.set(file, (sampledCpuByFile.get(file) || 0) + microseconds);
+        }
+        await cdp.send('HeapProfiler.collectGarbage');
+        const heap = await cdp.send('Runtime.getHeapUsage');
+        const record = {
+          sample,
+          scenario: variant.name,
+          active: variant.active,
+          elapsedMs,
+          extensionSampleCount,
+          sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
+          rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
+          rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3)),
+          registeredScriptFiles: manifestScripts.js,
+          messageCounts: expectedCounts,
+          pageErrorCount: pageErrors.length,
+          sampledCpuByFile: [...sampledCpuByFile.entries()]
+            .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
+            .sort((a, b) => b.sampledCpuMs - a.sampledCpuMs)
+        };
+        measurements.push(record);
+        fs.appendFileSync(studyCaptureProfileOutputPath, JSON.stringify(record) + '\n');
+        console.log('BLB_STUDY_CAPTURE_ACTIVE_IDLE_SAMPLE ' + JSON.stringify(record));
+      }
+    }
+
+    await setSessionState('Study Profile');
+    await resetMessageCapture();
+    await page.goto(bibleUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => {
+      const current = await readStudySnapshot();
+      return current ? current.refs.map(ref => ({
+        book: String(ref.book || '').toLowerCase(),
+        chapter: ref.chapter,
+        from: ref.from,
+        to: ref.to,
+        version: ref.version
+      })) : null;
+    }, { timeout: 10000, message: 'Bible verse should be captured into the active Study topic' })
+      .toEqual([{ book: 'john', chapter: 3, from: 16, to: 16, version: 'kjv' }]);
+    let snapshot = await readStudySnapshot();
+
+    await resetMessageCapture();
+    await page.goto(searchUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => (await readStudySnapshot())?.searchTerms || [], { timeout: 10000 })
+      .toEqual(['John 3:16']);
+
+    await resetMessageCapture();
+    await page.goto(strongUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => (await readStudySnapshot())?.strongs || [], { timeout: 10000 })
+      .toEqual(['G26']);
+
+    await resetMessageCapture();
+    await page.goto(multiVerseBootstrapUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(readMessageCounts, { timeout: 10000 })
+      .toEqual({ activeChecks: 2, captureRefs: 0, captureSearch: 0, captureStrong: 0 });
+    snapshot = await readStudySnapshot();
+    expect(snapshot.searchTerms).toEqual(['John 3:16']);
+    expect(snapshot.refs).toHaveLength(1);
+    expect(snapshot.strongs).toEqual(['G26']);
+
+    await setSessionState('Uncategorized');
+    await resetMessageCapture();
+    await page.goto(bibleUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(readMessageCounts, { timeout: 10000 })
+      .toEqual({ activeChecks: 2, captureRefs: 0, captureSearch: 0, captureStrong: 0 });
+    snapshot = await readStudySnapshot();
+    expect(snapshot).toMatchObject({
+      title: 'Uncategorized',
+      refs: [],
+      strongs: [],
+      searchTerms: []
+    });
+  } finally {
+    await cdp.detach().catch(() => {});
+    await page.close().catch(() => {});
+  }
+
+  const summaries = {};
+  for (const variant of variants) {
+    const records = measurements.filter(item => item.scenario === variant.name);
+    expect(records.length, 'sample count for ' + variant.name).toBe(studyCaptureProfileSampleCount);
+    const sampledActivations = records.filter(item => item.extensionSampleCount > 0).length;
+    expect(sampledActivations, 'sampled CPU coverage for ' + variant.name)
+      .toBeGreaterThanOrEqual(Math.ceil(studyCaptureProfileSampleCount * 0.9));
+    summaries[variant.name] = {
+      samples: records.length,
+      sampledActivations,
+      medianElapsedMs: Number(median(records.map(item => item.elapsedMs)).toFixed(1)),
+      medianSampledExtensionCpuMs: Number(median(records.map(item => item.sampledExtensionCpuMs)).toFixed(3)),
+      medianRendererUsedHeapMiB: Number(median(records.map(item => item.rendererUsedHeapMiB)).toFixed(3)),
+      medianRendererTotalHeapMiB: Number(median(records.map(item => item.rendererTotalHeapMiB)).toFixed(3)),
+      registeredScriptFiles: fullFiles.length
+    };
+  }
+  const active = summaries['active Study topic'];
+  const inactive = summaries['inactive Uncategorized topic'];
+  const report = {
+    scenario: 'same-origin BLB Study capture active versus inactive comparison',
+    order: '31 paired repetitions; active and inactive states alternate first.',
+    manifestContentScriptFiles: fullFiles,
+    behaviorChecks: [
+      'Active Study topic captures John 3:16 from a KJV verse page.',
+      'Active Study topic captures the John 3:16 search term.',
+      'Active Study topic captures Strong G26.',
+      'MultiVerse bootstrap search terms are not captured.',
+      'Uncategorized/inactive Study state captures no references, search terms, or Strong entries.'
+    ],
+    caveats: [
+      'Both variants use the same production 22-file manifest content-script bundle; only Study topic state differs.',
+      'V8 CPU samples measure renderer-side extension content-script work, not background service-worker CPU.',
+      'Renderer heap includes page and isolated-world overhead; it is not extension-object-only memory.'
+    ],
+    summaries,
+    activeMinusInactiveMedianDelta: {
+      sampledExtensionCpuMs: Number((active.medianSampledExtensionCpuMs - inactive.medianSampledExtensionCpuMs).toFixed(3)),
+      rendererUsedHeapMiB: Number((active.medianRendererUsedHeapMiB - inactive.medianRendererUsedHeapMiB).toFixed(3)),
+      elapsedMs: Number((active.medianElapsedMs - inactive.medianElapsedMs).toFixed(1))
+    }
+  };
+  fs.appendFileSync(studyCaptureProfileOutputPath, JSON.stringify({ summary: report }) + '\n');
+  console.log('BLB_STUDY_CAPTURE_ACTIVE_IDLE_SUMMARY ' + JSON.stringify(report));
 });

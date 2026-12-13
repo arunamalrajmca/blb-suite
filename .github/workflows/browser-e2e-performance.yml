@@ -1304,6 +1304,8 @@ jobs:
           BLB_KINGS_BIBLE_CONCORDANCE_BUNDLE_OUTPUT: ${{ runner.temp }}/kings-bible-concordance-bundle-profile.jsonl
           BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_SAMPLES: 31
           BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_OUTPUT: ${{ runner.temp }}/special-source-collector-bundle-profile.jsonl
+          BLB_STUDY_CAPTURE_PROFILE_SAMPLES: 31
+          BLB_STUDY_CAPTURE_PROFILE_OUTPUT: ${{ runner.temp }}/study-capture-active-idle-profile.jsonl
         run: |
           npx playwright test tests/browser/content-script-bundle-path-profile.spec.js --workers=1 --reporter=line
           test -s "$BLB_CONTENT_BUNDLE_PATH_OUTPUT"
@@ -1313,6 +1315,7 @@ jobs:
           test -s "$BLB_DAILYVERSES_COLLECTOR_BUNDLE_OUTPUT"
           test -s "$BLB_KINGS_BIBLE_CONCORDANCE_BUNDLE_OUTPUT"
           test -s "$BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_OUTPUT"
+          test -s "$BLB_STUDY_CAPTURE_PROFILE_OUTPUT"
       - name: Publish feature-specific bundle profile summary
         if: always()
         env:
@@ -1511,6 +1514,37 @@ jobs:
             console.log(lines.join('\n'));
           NODE
           fi
+      - name: Publish BLB Study capture active/idle profile summary
+        if: always()
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/study-capture-active-idle-profile.jsonl
+        run: |
+          if [[ -f "$PROFILE_PATH" ]]; then
+            node <<'NODE'
+            const fs = require('node:fs');
+            const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
+            const item = rows.find(row => row.summary);
+            if (!item) process.exit(0);
+            const lines = [
+              '## BLB Study capture active versus inactive',
+              '',
+              '| Study state | Registered JS files | Median sampled extension CPU | Median renderer used heap | Median activation-to-capture elapsed | Samples |',
+              '|---|---:|---:|---:|---:|---:|',
+              ...Object.entries(item.summary.summaries).map(([name, value]) =>
+                '| ' + name + ' | ' + value.registeredScriptFiles + ' | ' +
+                value.medianSampledExtensionCpuMs + ' ms | ' + value.medianRendererUsedHeapMiB + ' MiB | ' +
+                value.medianElapsedMs + ' ms | ' + value.sampledActivations + '/' + value.samples + ' |'),
+              '',
+              'Active minus inactive median delta: CPU ' + item.summary.activeMinusInactiveMedianDelta.sampledExtensionCpuMs +
+                ' ms; renderer used heap ' + item.summary.activeMinusInactiveMedianDelta.rendererUsedHeapMiB +
+                ' MiB; elapsed ' + item.summary.activeMinusInactiveMedianDelta.elapsedMs + ' ms.',
+              '',
+              'Both states use the same production manifest bundle. Renderer heap includes page and isolated-world overhead; background service-worker CPU is not included.'
+            ];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+            console.log(lines.join('\n'));
+          NODE
+          fi
       - name: Upload feature-specific bundle measurements
         if: always()
         uses: actions/upload-artifact@v6
@@ -1524,5 +1558,6 @@ jobs:
             ${{ runner.temp }}/dailyverses-collector-bundle-profile.jsonl
             ${{ runner.temp }}/kings-bible-concordance-bundle-profile.jsonl
             ${{ runner.temp }}/special-source-collector-bundle-profile.jsonl
+            ${{ runner.temp }}/study-capture-active-idle-profile.jsonl
           if-no-files-found: ignore
           retention-days: 30
