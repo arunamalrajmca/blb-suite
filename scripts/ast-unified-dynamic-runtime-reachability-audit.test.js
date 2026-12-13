@@ -8872,11 +8872,11 @@ test('does not resolve a frozen direct initializer after its global binding is r
       '});',
       'globalThis.BLBWebsterCollectorModule = {};',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const suiteSettingsReadyPromise = Promise.resolve();',
       'globalThis.BLBWebsterCollectorModule?.initialize({ suiteSettingsReadyPromise });'
-    ].join('\\n')
+    ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
     item.file === 'extension/webster-collector.js' && item.callback === 'onReady');
