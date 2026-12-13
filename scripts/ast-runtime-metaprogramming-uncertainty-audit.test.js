@@ -1428,3 +1428,41 @@ test('retains unresolved code-generation boundaries for external call-result obj
   assert.equal(uncertain.length, 3, JSON.stringify(result.observations));
   assert.ok(uncertain.every(item => item.certainty === 'unresolved-alias-identity'));
 });
+
+
+test('follows code-generation aliases through statically resolved local function parameters', () => {
+  const result = run([
+    'const compile = eval;',
+    'function invoke(builder) { const next = builder; next("return 1"); }',
+    'invoke(compile);',
+    'function first(callback) { second(callback); }',
+    'function second(generator) { new generator("return 2"); }',
+    'first(compile);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations.filter(item =>
+      item.kind.includes('parameter-forward'))));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation' &&
+    /next|generator/.test(item.detail)),
+    JSON.stringify(result.observations.filter(item =>
+      item.kind === 'dynamic-code-generation-alias-invocation')));
+});
+
+test('does not infer parameter forwarding through external or reassigned callees', () => {
+  const result = run([
+    'const compile = eval;',
+    'register(compile);',
+    'function invoke(builder) { builder("return 1"); }',
+    'let target = invoke;',
+    'target(compile);',
+    'target = replacement;'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0);
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-escape'));
+});
