@@ -37,7 +37,7 @@ export function createShardManifest({ sourceSha, fingerprint, environmentFingerp
   if (new Set(tests).size !== tests.length) throw new Error('Browser test inventory contains duplicate entries.');
   const shards = partitionTests(tests, shardCount);
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     sourceSha,
     fingerprint,
     environmentFingerprint,
@@ -49,6 +49,7 @@ export function createShardManifest({ sourceSha, fingerprint, environmentFingerp
       digest: digest(entries),
       tests: entries,
       passedTests: [],
+      skippedTests: [],
       status: 'pending',
       exitCode: null
     }))
@@ -69,7 +70,7 @@ export function isCompatibleShardManifest(candidate, expected) {
       ).filter(Boolean)));
       if (changedFiles.some(file => !referencedSpecs.has(file))) return false;
     }
-    return candidate?.schemaVersion === 3 &&
+    return candidate?.schemaVersion === 4 &&
       candidate.inventoryDigest === base.inventoryDigest &&
       candidate.scheduledTests === base.scheduledTests &&
       candidate.shardCount === base.shardCount &&
@@ -84,10 +85,14 @@ export function isCompatibleShardManifest(candidate, expected) {
         Array.isArray(shard.passedTests) &&
         new Set(shard.passedTests).size === shard.passedTests.length &&
         shard.passedTests.every(entry => shard.tests.includes(entry)) &&
+        Array.isArray(shard.skippedTests) &&
+        new Set(shard.skippedTests).size === shard.skippedTests.length &&
+        shard.skippedTests.every(entry => shard.tests.includes(entry)) &&
+        !shard.skippedTests.some(entry => shard.passedTests.includes(entry)) &&
         ['pending', 'failed', 'passed'].includes(shard.status) &&
         (shard.status !== 'passed' || (
           shard.exitCode === 0 && shard.reportValid === true &&
-          shard.passedTests.length === shard.tests.length
+          shard.passedTests.length + shard.skippedTests.length === shard.tests.length
         ))
       );
   } catch {
@@ -104,6 +109,7 @@ export function invalidateChangedSpecShards(manifest, changedFiles) {
     if (Array.from(changed).some(file => shardSpecs.has(file))) {
       shard.status = 'pending';
       shard.passedTests = [];
+      shard.skippedTests = [];
       shard.exitCode = null;
       shard.reportValid = false;
       delete shard.error;
@@ -169,6 +175,12 @@ export function isSuccessfulBrowserTestRecord(record) {
     record?.expectedStatus === 'passed';
 }
 
+export function isExpectedSkippedBrowserTestRecord(record) {
+  return record?.status === 'skipped' &&
+    record?.overallStatus === 'skipped' &&
+    record?.expectedStatus === 'skipped';
+}
+
 function collectTestRecords(report) {
   const found = [];
   function visit(suites) {
@@ -214,6 +226,7 @@ function runShard(entries, index, directory, workers) {
   fs.writeFileSync(path.join(diagnosticsDirectory, 'browser-shard-' + String(index).padStart(2, '0') + '.log'), log);
   let validReport = false;
   let passedEntries = [];
+  let skippedEntries = [];
   try {
     const report = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'test-results/results.json'), 'utf8'));
     const records = collectTestRecords(report);
@@ -222,13 +235,17 @@ function runShard(entries, index, directory, workers) {
       passedEntries = entries.filter((_entry, index) =>
         isSuccessfulBrowserTestRecord(records[index])
       );
+      skippedEntries = entries.filter((_entry, index) =>
+        isExpectedSkippedBrowserTestRecord(records[index])
+      );
     }
   } catch {}
   fs.rmSync(temp, { recursive: true, force: true });
   return {
     exitCode: Number.isInteger(result.status) ? result.status : 1,
-    passed: result.status === 0 && validReport && passedEntries.length === entries.length,
+    passed: result.status === 0 && validReport && passedEntries.length + skippedEntries.length === entries.length,
     passedEntries,
+    skippedEntries,
     error: result.error ? String(result.error) : null,
     validReport
   };
@@ -261,36 +278,46 @@ export function runCheckpointedBrowserAudit({
   const selectedShards = shardIndex === null ? manifest.shards : manifest.shards.filter(shard => shard.index === shardIndex);
   for (const shard of selectedShards) {
     shard.passedTests ||= shard.status === 'passed' ? [...shard.tests] : [];
-    let remaining = shard.tests.filter(entry => !shard.passedTests.includes(entry));
-    if (!remaining.length && shard.exitCode === 0 && shard.reportValid === true) {
+    shard.skippedTests ||= [];
+    let remaining = shard.tests.filter(entry =>
+      !shard.passedTests.includes(entry) && !shard.skippedTests.includes(entry)
+    );
+    if (!remaining.length && shard.exitCode === 0 && shard.reportValid === true &&
+        shard.passedTests.length + shard.skippedTests.length === shard.tests.length) {
       shard.status = 'passed';
-      console.log('Reusing passed browser shard [' + shard.index + '/' + shardCount + '] (' + shard.tests.length + ' tests).');
+      console.log('Reusing passed browser shard [' + shard.index + '/' + shardCount + '] (' +
+        shard.passedTests.length + ' passed, ' + shard.skippedTests.length + ' expected skips).');
       continue;
     }
     if (!remaining.length) {
       shard.passedTests = [];
+      shard.skippedTests = [];
       remaining = [...shard.tests];
     }
-    console.log('Running browser shard [' + shard.index + '/' + shardCount + '] (' + remaining.length + ' remaining tests; ' + shard.passedTests.length + ' already passed).');
+    console.log('Running browser shard [' + shard.index + '/' + shardCount + '] (' + remaining.length +
+      ' remaining tests; ' + shard.passedTests.length + ' already passed, ' + shard.skippedTests.length + ' expected skips).');
     const result = executeShard(remaining, shard.index, directory, workers);
     const newlyPassed = result.validReport === true
       ? (result.passedEntries || (result.passed ? remaining : []))
       : [];
+    const newlySkipped = result.validReport === true ? (result.skippedEntries || []) : [];
     shard.passedTests = [...new Set([...shard.passedTests, ...newlyPassed])];
-    shard.status = result.passed && shard.passedTests.length === shard.tests.length ? 'passed' : 'failed';
+    shard.skippedTests = [...new Set([...shard.skippedTests, ...newlySkipped])];
+    shard.status = result.passed &&
+      shard.passedTests.length + shard.skippedTests.length === shard.tests.length ? 'passed' : 'failed';
     shard.exitCode = result.exitCode;
     shard.error = result.error || null;
     shard.reportValid = result.validReport === true;
     writeManifest(directory, manifest);
     if (shard.status !== 'passed') {
       failures++;
-      console.error('Browser shard [' + shard.index + '/' + shardCount + '] failed (exit=' + result.exitCode + ', validReport=' + result.validReport + '; ' + shard.passedTests.length + '/' + shard.tests.length + ' tests retained).');
+      console.error('Browser shard [' + shard.index + '/' + shardCount + '] failed (exit=' + result.exitCode + ', validReport=' + result.validReport + '; ' + (shard.passedTests.length + shard.skippedTests.length) + '/' + shard.tests.length + ' tests completed).');
     }
   }
-  const passed = manifest.shards.filter(shard => shard.status === 'passed' && shard.exitCode === 0 && shard.reportValid === true && shard.passedTests.length === shard.tests.length).length;
+  const passed = manifest.shards.filter(shard => shard.status === 'passed' && shard.exitCode === 0 && shard.reportValid === true && shard.passedTests.length + shard.skippedTests.length === shard.tests.length).length;
   if (shardIndex !== null) {
     const selected = selectedShards[0];
-    console.log('Browser shard checkpoint: [' + shardIndex + '/' + shardCount + '] ' + selected.status + ' (' + selected.passedTests.length + '/' + selected.tests.length + ' tests passed).');
+    console.log('Browser shard checkpoint: [' + shardIndex + '/' + shardCount + '] ' + selected.status + ' (' + selected.passedTests.length + ' passed, ' + selected.skippedTests.length + ' expected skips, ' + (selected.passedTests.length + selected.skippedTests.length) + '/' + selected.tests.length + ' completed).');
     if (failures || selected.status !== 'passed') throw new Error('Browser shard [' + shardIndex + '/' + shardCount + '] failed; its validated passing tests were checkpointed.');
   } else {
     console.log('Checkpointed browser audit: ' + passed + '/' + shardCount + ' shards passed; ' + tests.length + ' tests scheduled.');
