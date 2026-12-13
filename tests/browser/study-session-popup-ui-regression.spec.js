@@ -66,6 +66,43 @@ test('Study Sessions auto-stop setting persists when changed in the popup', asyn
   await page.close();
 });
 
+test('Study auto-stop alarm reconciliation preserves an existing periodic deadline', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({
+      masterEnabled:true,
+      studyAutoStopMinutes:15,
+      currentStudySessionId:'startup-alarm-deadline-preservation',
+      studySessions:[]
+    });
+    await chrome.alarms.clear('blb-study-auto-stop');
+    await chrome.alarms.create('blb-study-auto-stop', {
+      when:Date.now() + 120000,
+      periodInMinutes:1
+    });
+    const before = await chrome.alarms.get('blb-study-auto-stop');
+    await refreshStudyAutoStopAlarm();
+    const after = await chrome.alarms.get('blb-study-auto-stop');
+    await chrome.alarms.clear('blb-study-auto-stop');
+    await refreshStudyAutoStopAlarm();
+    const recreated = await chrome.alarms.get('blb-study-auto-stop');
+    return {
+      beforeScheduledTime:before?.scheduledTime,
+      afterScheduledTime:after?.scheduledTime,
+      recreated
+    };
+  });
+
+  expect(result.beforeScheduledTime).toBeGreaterThan(Date.now());
+  expect(result.afterScheduledTime).toBe(result.beforeScheduledTime);
+  expect(result.recreated).toMatchObject({
+    name:'blb-study-auto-stop',
+    periodInMinutes:1
+  });
+});
+
 test('Study Sessions popup starts recording, saves a note, and stops without losing history', async ({
   context,
   extensionId,
@@ -1237,8 +1274,10 @@ test('Study Sessions restores the saved auto-stop value when alarm refresh fails
   const rollback = await extensionWorker.evaluate(async () => {
     let failNextCreate = true;
     const realAlarms = chrome.alarms;
+    await realAlarms.clear('blb-study-auto-stop');
     const alarms = {
       clear:realAlarms.clear.bind(realAlarms),
+      get:realAlarms.get.bind(realAlarms),
       create:(...args) => {
         if (failNextCreate) {
           failNextCreate = false;
