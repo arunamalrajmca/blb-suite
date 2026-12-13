@@ -2560,3 +2560,62 @@ test('a pending source-Bible redirect from a retired content bundle is discarded
     }, tabId);
   }
 });
+
+
+test('Show on BLB cleanup releases its global page-selection handler references', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    redirectEnabled:false,
+    pageSelectionButtonSites:{'example.com':true},
+    doubleClickBlbSites:{}
+  });
+  await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
+  await createLiveSelectionForPageButton(page, 'blb-e2e-page-button-handler-cleanup');
+  await expect(page.locator('#blb-suite-page-selection-button')).toBeAttached({timeout:10000});
+
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const before = await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => ({
+        cleanupAvailable:typeof globalThis.__blbPageSelectionButtonCleanup === 'function',
+        guardPresent:!!window.__blbSuitePageButtonHandlersV2,
+        mouseupHandler:typeof window.__blbSuitePageButtonHandlersV2?.mouseup === 'function'
+      })
+    });
+    return result.result;
+  }, tabId);
+  expect(before).toEqual({
+    cleanupAvailable:true,
+    guardPresent:true,
+    mouseupHandler:true
+  });
+
+  const after = await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => {
+        globalThis.__blbPageSelectionButtonCleanup();
+        return {
+          cleanupAvailable:typeof globalThis.__blbPageSelectionButtonCleanup === 'function',
+          guardPresent:Object.prototype.hasOwnProperty.call(window,'__blbSuitePageButtonHandlersV2'),
+          buttonPresent:!!document.getElementById('blb-suite-page-selection-button')
+        };
+      }
+    });
+    return result.result;
+  }, tabId);
+  expect(after).toEqual({
+    cleanupAvailable:false,
+    guardPresent:false,
+    buttonPresent:false
+  });
+});
