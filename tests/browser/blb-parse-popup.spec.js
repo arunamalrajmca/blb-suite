@@ -173,3 +173,97 @@ test('parse-popup click routing opens canonical BLB and lexicon criteria destina
   });
 });
 
+
+test('parse-popup audit measures detached anchors retained by the cleanup registry during dynamic churn', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({ masterEnabled: true });
+  await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><html><body></body></html>'
+  }));
+  await page.goto(HOME_URL, { waitUntil: 'domcontentloaded' });
+
+  const tabId = await extensionWorker.evaluate(async url =>
+    (await chrome.tabs.query({ url }))[0]?.id
+  , HOME_URL);
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const measurement = await extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: async () => {
+        const popup = document.createElement('div');
+        popup.className = 'parse-popup';
+        const initial = document.createElement('a');
+        initial.href = 'https://www.blueletterbible.org/dictionary/greek/1/';
+        popup.appendChild(initial);
+        document.body.appendChild(popup);
+
+        const NativeSet = globalThis.Set;
+        let trackedSet = null;
+        globalThis.Set = class AuditTrackedSet extends NativeSet {
+          constructor(...args) {
+            super(...args);
+            trackedSet = this;
+          }
+        };
+        let instance;
+        try {
+          instance = globalThis.BLBParsePopupModule.initialize({
+            BLB_HOSTNAME: 'blueletterbible.org',
+            BLBShared: { urls: { blbSearch: 'https://www.blueletterbible.org/search/' } },
+            isSuiteEnabledNow: () => true,
+            isModifiedLinkActivation: () => false,
+            openBlbDestinationFromContent: () => {}
+          });
+        } finally {
+          globalThis.Set = NativeSet;
+        }
+        if (!trackedSet || !instance) throw new Error('Could not capture parse-popup cleanup registry');
+
+        const churned = [];
+        for (let index = 0; index < 40; index++) {
+          const link = document.createElement('a');
+          link.href = 'https://www.blueletterbible.org/dictionary/greek/' + (index + 2) + '/';
+          popup.appendChild(link);
+          churned.push(link);
+        }
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const registrySizeAfterInsert = trackedSet.size;
+        const markedAfterInsert = churned.filter(link => link.dataset.blbSuitePopup === '1').length;
+
+        for (const link of churned) link.remove();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const registrySizeAfterRemoval = trackedSet.size;
+        const detachedReferencesRetained = churned.filter(link => trackedSet.has(link)).length;
+
+        instance.cleanup();
+        const registrySizeAfterCleanup = trackedSet.size;
+        popup.remove();
+        return {
+          churnedLinkCount: churned.length,
+          markedAfterInsert,
+          registrySizeAfterInsert,
+          registrySizeAfterRemoval,
+          detachedReferencesRetained,
+          registrySizeAfterCleanup
+        };
+      }
+    });
+    return injected.result;
+  }, tabId);
+
+  expect(measurement).toEqual({
+    churnedLinkCount: 40,
+    markedAfterInsert: 40,
+    registrySizeAfterInsert: 41,
+    registrySizeAfterRemoval: 41,
+    detachedReferencesRetained: 40,
+    registrySizeAfterCleanup: 0
+  });
+  console.log('BLB_PARSE_POPUP_DETACHED_NODE_RETENTION ' + JSON.stringify(measurement));
+});
