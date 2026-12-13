@@ -201,7 +201,7 @@ test('expected skipped tests are checkpointed as completed without being counted
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-expected-skips-'));
   const list = path.join(directory, 'test-list.txt');
   const checkpoint = path.join(directory, 'checkpoints');
-  fs.writeFileSync(list, entries.join('\\n') + '\\n');
+  fs.writeFileSync(list, entries.join('\n') + '\n');
   const calls = [];
   const executeShard = (tests, index) => {
     calls.push(index);
