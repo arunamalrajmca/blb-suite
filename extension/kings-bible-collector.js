@@ -325,11 +325,19 @@ if (kingsBibleCollectorConfig?.collectorModule === "kings-bible" && kingsBibleEn
   // A direct-child observer on <html> catches body replacement without waking
   // on ordinary content mutations inside the dictionary/concordance page.
   let kingsButtonCheckScheduled = false;
+  let kingsButtonCheckFrame = 0;
+  cleanupCallbacks.push(() => {
+    if (kingsButtonCheckFrame) cancelAnimationFrame(kingsButtonCheckFrame);
+    kingsButtonCheckFrame = 0;
+    kingsButtonCheckScheduled = false;
+  });
   const scheduleKingsButtonCheck = () => {
-    if (kingsButtonCheckScheduled) return;
+    if (!cleanupActive || kingsButtonCheckScheduled) return;
     kingsButtonCheckScheduled = true;
-    requestAnimationFrame(() => {
+    kingsButtonCheckFrame = requestAnimationFrame(() => {
+      kingsButtonCheckFrame = 0;
       kingsButtonCheckScheduled = false;
+      if (!cleanupActive) return;
       if (!document.getElementById("blb-suite-kingsbible-multiverse")) {
         ensureKingsBibleButtonWhenReady();
       }
