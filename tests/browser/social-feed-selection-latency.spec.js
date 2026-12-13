@@ -1,6 +1,6 @@
 const { test, expect } = require('./fixtures');
 
-test('ordinary one-word selections skip expensive DOM context scans on social-feed layouts', async ({
+test('ordinary vocabulary skips DOM scans while ambiguous book-name selections are measured on social-feed layouts', async ({
   page, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.set({
@@ -104,8 +104,9 @@ test('ordinary one-word selections skip expensive DOM context scans on social-fe
 
     const kjvWord = await run('love', ' is a KJV vocabulary word.');
     const nonKjvWord = await run('quux', ' is an unrelated word.');
+    const plainBookWord = await run('John', ' is a common name with no nearby verse reference.');
     const referenceWord = await run('John', ' 3:16');
-    return { kjvWord, nonKjvWord, referenceWord };
+    return { kjvWord, nonKjvWord, plainBookWord, referenceWord };
   });
 
   expect(measurement.kjvWord.loveIsKjv).toBe(true);
@@ -114,8 +115,12 @@ test('ordinary one-word selections skip expensive DOM context scans on social-fe
   expect(measurement.nonKjvWord.url).toBeNull();
   expect(measurement.kjvWord.styleCalls).toBe(0);
   expect(measurement.nonKjvWord.styleCalls).toBe(0);
+  expect(measurement.plainBookWord.url).toBeNull();
   expect(measurement.referenceWord.url).toContain('/kjv/jhn/3/16/');
   expect(measurement.referenceWord.styleCalls).toBeGreaterThan(0);
 
   console.log('BLB_SOCIAL_FEED_SELECTION_LATENCY ' + JSON.stringify(measurement));
+  // The plain "John" measurement deliberately records the current cost of
+  // resolving a book-name token without a nearby reference. It is not yet a
+  // performance threshold: this audit test establishes a reproducible baseline.
 });
