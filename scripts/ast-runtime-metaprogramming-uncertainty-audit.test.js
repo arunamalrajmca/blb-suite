@@ -979,10 +979,10 @@ test('carries computed-member uncertainty through copied aliases and reassignmen
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const computedIdentities = result.observations.filter(item =>
     item.kind === 'computed-member-alias-identity');
-  assert.equal(computedIdentities.length, 3, JSON.stringify(result.observations));
+  assert.equal(computedIdentities.length, 4, JSON.stringify(result.observations));
   assert.ok(computedIdentities.every(item => item.certainty === 'unresolved-alias-identity'));
   assert.equal(result.observations.filter(item =>
-    item.kind === 'computed-member-alias-copy').length, 2, JSON.stringify(result.observations));
+    item.kind === 'computed-member-alias-copy').length, 3, JSON.stringify(result.observations));
   assert.ok(result.observations.some(item =>
     item.kind === 'computed-member-alias-invocation' && item.line === 4), JSON.stringify(result.observations));
   assert.ok(result.observations.some(item =>
