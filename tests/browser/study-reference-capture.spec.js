@@ -282,7 +282,76 @@ test('Study capture reinjection cancels obsolete DOM-ready callbacks', async ({
   // content modules may also send their own runtime messages in this fixture.
   // Assert only the messages owned by Study Reference Capture.
   expect(result.calls.filter(type => type === 'blbSuiteStudyCaptureActive')).toEqual([
-    'blbSuiteStudyCaptureActive',
     'blbSuiteStudyCaptureActive'
+  ]);
+});
+
+
+test('Study capture performs only the route-specific status check', async ({
+  page, context, extensionWorker
+}) => {
+  await routeBlbFixture(context);
+  await page.goto(blbOrigin + '/kjv/jhn/3/16/', { waitUntil: 'domcontentloaded' });
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const result = await extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: async () => {
+        const originalSendMessage = chrome.runtime.sendMessage.bind(chrome.runtime);
+        const originalDescriptor = Object.getOwnPropertyDescriptor(chrome.runtime, 'sendMessage');
+        const results = [];
+        Object.defineProperty(chrome.runtime, 'sendMessage', {
+          configurable: true,
+          value: async message => {
+            if (message?.type === 'blbSuiteStudyCaptureActive') {
+              results[results.length - 1].statusMessages++;
+              return { ok: true, active: false };
+            }
+            return originalSendMessage(message);
+          }
+        });
+
+        for (const path of [
+          '/kjv/jhn/3/16/',
+          '/search/search.cfm?Criteria=grace',
+          '/lexicon/g26/kjv/tr/0-1/',
+          '/account/'
+        ]) {
+          history.pushState({}, '', path);
+          results.push({ path, enabledChecks: 0, statusMessages: 0 });
+          globalThis.BLBStudyReferenceCaptureModule.initialize({
+            BLB_HOSTNAME: 'blueletterbible.org',
+            normalizeSelectionText: value => String(value || '').trim(),
+            isSuiteEnabled: async () => {
+              results[results.length - 1].enabledChecks++;
+              return true;
+            },
+            isSuiteEnabledNow: () => true
+          });
+          await new Promise(resolve => setTimeout(resolve, 25));
+          globalThis.__blbStudyReferenceCaptureCleanup?.();
+        }
+
+        if (originalDescriptor) {
+          Object.defineProperty(chrome.runtime, 'sendMessage', originalDescriptor);
+        } else {
+          delete chrome.runtime.sendMessage;
+        }
+        return results;
+      }
+    });
+    return injected.result;
+  }, tabId);
+
+  expect(result).toEqual([
+    { path: '/kjv/jhn/3/16/', enabledChecks: 1, statusMessages: 1 },
+    { path: '/search/search.cfm?Criteria=grace', enabledChecks: 1, statusMessages: 1 },
+    { path: '/lexicon/g26/kjv/tr/0-1/', enabledChecks: 1, statusMessages: 1 },
+    { path: '/account/', enabledChecks: 0, statusMessages: 0 }
   ]);
 });
