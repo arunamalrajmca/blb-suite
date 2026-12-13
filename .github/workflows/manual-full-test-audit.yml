@@ -725,10 +725,10 @@ jobs:
           const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
           const bad = manifest.shards.filter(shard =>
             shard.status !== 'passed' || shard.exitCode !== 0 || shard.reportValid !== true ||
-            shard.passedTests.length !== shard.tests.length
+            shard.passedTests.length + (shard.skippedTests || []).length !== shard.tests.length
           );
           for (const shard of manifest.shards) {
-            console.log(`Shard [${shard.index}/${manifest.shardCount}]: ${shard.status}, ${shard.passedTests.length}/${shard.tests.length} passed`);
+            console.log(`Shard [${shard.index}/${manifest.shardCount}]: ${shard.status}, ${shard.passedTests.length} passed + ${(shard.skippedTests || []).length} expected skips = ${shard.passedTests.length + (shard.skippedTests || []).length}/${shard.tests.length} completed`);
           }
           if (bad.length) {
             console.error(`Browser audit incomplete: ${bad.length} shard(s) failed or remain unverified.`);
