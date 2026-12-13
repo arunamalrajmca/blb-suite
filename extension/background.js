@@ -2559,7 +2559,10 @@ async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) 
   if (!forceNew) {
     const rememberedId = blbLogicalTabRegistry.get(key);
     const remembered = await getLiveTabById(rememberedId);
-    if (remembered?.id != null) return {tab: remembered, reused: true};
+    const rememberedUrl = String(remembered?.pendingUrl || remembered?.url || '');
+    if (remembered?.id != null && canonicalBlbTabKey(rememberedUrl) === key) {
+      return {tab: remembered, reused: true};
+    }
     if (rememberedId != null) blbLogicalTabRegistry.delete(key);
 
     // Service workers can be suspended between two user invocations, so the
@@ -2573,7 +2576,7 @@ async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) 
       // latency-sensitive Show on BLB/right-click/Alt+B path independent of
       // unrelated tabs the user has open.
       const liveTabs = await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
-      const existing = liveTabs.find(t => canonicalBlbTabKey(t?.url || t?.pendingUrl || '') === key);
+      const existing = liveTabs.find(t => canonicalBlbTabKey(t?.pendingUrl || t?.url || '') === key);
       if (existing?.id != null) {
         rememberBlbTab(key, existing.id);
         return {tab: existing, reused: true};
@@ -2843,7 +2846,7 @@ async function openScriptTaggerDestination(url) {
     try {
       const tabs = await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
       const existing = tabs.find(tab =>
-        canonicalScriptTaggerDestinationKey(tab?.url || tab?.pendingUrl || '') === key
+        canonicalScriptTaggerDestinationKey(tab?.pendingUrl || tab?.url || '') === key
       );
       if (existing?.id != null) {
         scriptTaggerDestinationTabs.set(key, existing.id);
