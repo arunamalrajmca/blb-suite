@@ -66,7 +66,7 @@ test('Study Sessions auto-stop setting persists when changed in the popup', asyn
   await page.close();
 });
 
-test('Study auto-stop alarm reconciliation preserves an existing periodic deadline', async ({
+test('Study auto-stop startup ensure preserves an existing deadline while explicit refresh re-arms it', async ({
   extensionStorage, extensionWorker
 }) => {
   await extensionStorage.clear();
@@ -77,26 +77,33 @@ test('Study auto-stop alarm reconciliation preserves an existing periodic deadli
       currentStudySessionId:'startup-alarm-deadline-preservation',
       studySessions:[]
     });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await studyAutoStopAlarmRefreshPromise;
     await chrome.alarms.clear('blb-study-auto-stop');
     await chrome.alarms.create('blb-study-auto-stop', {
       when:Date.now() + 120000,
       periodInMinutes:1
     });
     const before = await chrome.alarms.get('blb-study-auto-stop');
+    await scheduleStudyAutoStopAlarmEnsure();
+    const afterEnsure = await chrome.alarms.get('blb-study-auto-stop');
     await refreshStudyAutoStopAlarm();
-    const after = await chrome.alarms.get('blb-study-auto-stop');
+    const afterRefresh = await chrome.alarms.get('blb-study-auto-stop');
     await chrome.alarms.clear('blb-study-auto-stop');
-    await refreshStudyAutoStopAlarm();
+    await scheduleStudyAutoStopAlarmEnsure();
     const recreated = await chrome.alarms.get('blb-study-auto-stop');
     return {
       beforeScheduledTime:before?.scheduledTime,
-      afterScheduledTime:after?.scheduledTime,
+      afterEnsureScheduledTime:afterEnsure?.scheduledTime,
+      afterRefreshScheduledTime:afterRefresh?.scheduledTime,
       recreated
     };
   });
 
   expect(result.beforeScheduledTime).toBeGreaterThan(Date.now());
-  expect(result.afterScheduledTime).toBe(result.beforeScheduledTime);
+  expect(result.afterEnsureScheduledTime).toBe(result.beforeScheduledTime);
+  expect(result.afterRefreshScheduledTime).toBeLessThan(result.afterEnsureScheduledTime);
+  expect(result.afterRefreshScheduledTime).toBeGreaterThan(Date.now());
   expect(result.recreated).toMatchObject({
     name:'blb-study-auto-stop',
     periodInMinutes:1
@@ -1274,10 +1281,8 @@ test('Study Sessions restores the saved auto-stop value when alarm refresh fails
   const rollback = await extensionWorker.evaluate(async () => {
     let failNextCreate = true;
     const realAlarms = chrome.alarms;
-    await realAlarms.clear('blb-study-auto-stop');
     const alarms = {
       clear:realAlarms.clear.bind(realAlarms),
-      get:realAlarms.get.bind(realAlarms),
       create:(...args) => {
         if (failNextCreate) {
           failNextCreate = false;
