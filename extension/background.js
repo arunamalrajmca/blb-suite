@@ -2907,17 +2907,16 @@ async function openBlbDestination(url, activeIfNew = false, activateExisting = a
 
 async function openBlbHomeNoDuplicate(activeIfNew = true, activateExisting = activeIfNew) {
   const key = canonicalBlbTabKey(DEFAULT_HOMEPAGE_URL);
-  if (pendingBlbDestinations.has(key)) return pendingBlbDestinations.get(key);
+  if (pendingBlbDestinations.has(key)) {
+    const pendingTab = await pendingBlbDestinations.get(key);
+    if (activateExisting) await activateBlbDestinationTab(pendingTab);
+    return pendingTab;
+  }
 
   const operation = (async () => {
     const result = await createBlbTabGeneric(DEFAULT_HOMEPAGE_URL, !!activeIfNew);
     const tab = result.tab;
-    if (result.reused && activateExisting && tab?.id != null) {
-      await activateTabWithTransientRetry(tab.id);
-      if (tab.windowId != null) {
-        try { await chrome.windows.update(tab.windowId, {focused:true}); } catch (_) {}
-      }
-    }
+    if (result.reused && activateExisting) await activateBlbDestinationTab(tab);
     return tab;
   })();
 
