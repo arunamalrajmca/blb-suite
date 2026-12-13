@@ -20,17 +20,28 @@
 
     // Restore only target values this module changed. Preserve a site's
     // original target and leave later site-owned changes untouched.
+    const restoreManagedTarget = link => {
+      if (!managedTargets.has(link)) return;
+      const originalTarget = managedTargets.get(link);
+      if (link.getAttribute("target") === "_blank") {
+        if (originalTarget === null) link.removeAttribute("target");
+        else link.setAttribute("target", originalTarget);
+      }
+      managedTargets.delete(link);
+    };
     const restoreManagedTargets = () => {
-      for (const [link, originalTarget] of managedTargets) {
-        if (!link.isConnected) {
-          managedTargets.delete(link);
-          continue;
-        }
-        if (link.getAttribute("target") === "_blank") {
-          if (originalTarget === null) link.removeAttribute("target");
-          else link.setAttribute("target", originalTarget);
-        }
-        managedTargets.delete(link);
+      for (const link of [...managedTargets.keys()]) restoreManagedTarget(link);
+    };
+    const releaseRemovedVerseLinks = root => {
+      const links = [];
+      if (root.matches?.("a[href]")) links.push(root);
+      root.querySelectorAll?.("a[href]").forEach(link => links.push(link));
+      for (const link of links) {
+        if (
+          !link.isConnected ||
+          !link.closest('div[id^="bVerse_"]') ||
+          link.closest(".parse-popup")
+        ) restoreManagedTarget(link);
       }
     };
 
@@ -116,6 +127,9 @@
       for (const mutation of mutations) {
         for (const node of mutation.addedNodes) {
           if (node.nodeType === 1) scheduleProcess(node);
+        }
+        for (const node of mutation.removedNodes) {
+          if (node.nodeType === 1) releaseRemovedVerseLinks(node);
         }
       }
     });
