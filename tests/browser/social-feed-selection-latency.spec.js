@@ -1,7 +1,7 @@
 const { test, expect } = require('./fixtures');
 
 test('ordinary vocabulary skips DOM scans while ambiguous book-name selections are measured on social-feed layouts', async ({
-  page, extensionStorage, extensionWorker, testInfo
+  page, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.set({
     masterEnabled: true,
@@ -123,10 +123,6 @@ test('ordinary vocabulary skips DOM scans while ambiguous book-name selections a
   expect(measurement.referenceWord.url).toContain('/kjv/jhn/3/16/');
   expect(measurement.referenceWord.styleCalls).toBeGreaterThan(0);
 
-  await testInfo.attach('selection-context-cost.json', {
-    body: JSON.stringify(measurement, null, 2),
-    contentType: 'application/json'
-  });
   console.log('BLB_SOCIAL_FEED_SELECTION_LATENCY ' + JSON.stringify(measurement));
   // The plain "John" measurement deliberately records the current cost of
   // resolving a book-name token without a nearby reference. It is not yet a
