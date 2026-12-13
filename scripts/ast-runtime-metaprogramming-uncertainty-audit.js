@@ -343,43 +343,52 @@ function reflectiveInvocationArgumentPositions(ast, unresolved) {
   });
   return positions;
 }
+const localFunctionParameterTargetIndexCache = new WeakMap();
 function localFunctionParameterTargets(ast, argumentIdentifier) {
-  const argumentVariable = bindingVariable(ast, argumentIdentifier);
-  if (!argumentVariable) return [];
-  const argumentPosition = argumentIdentifier.start + ':' + argumentIdentifier.end;
-  const targets = [];
-  visit(ast, node => {
-    if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
-    const argumentIndex = node.arguments.findIndex(argument =>
-      argument?.type === 'Identifier' &&
-      argument.start + ':' + argument.end === argumentPosition);
-    if (argumentIndex < 0) return;
-    const calleeVariable = bindingVariable(ast, node.callee);
-    if (!calleeVariable) return;
-    const declarationIdentifier = bindingDeclarationIdentifier(ast, node.callee);
-    if (!declarationIdentifier) return;
-    const writes = (calleeVariable.references || []).filter(reference =>
-      reference.isWrite() && reference.identifier.start !== declarationIdentifier.start);
-    if (writes.length || calleeVariable.defs?.length !== 1) return;
-    const definitions = [];
-    visit(ast, candidate => {
-      if (candidate.type === 'FunctionDeclaration' &&
-          candidate.id?.start === declarationIdentifier.start) definitions.push(candidate);
-      else if (candidate.type === 'VariableDeclarator' &&
-          candidate.id?.type === 'Identifier' &&
-          candidate.id.start === declarationIdentifier.start &&
-          ['FunctionExpression', 'ArrowFunctionExpression'].includes(candidate.init?.type)) {
-        definitions.push(candidate.init);
+  let index = localFunctionParameterTargetIndexCache.get(ast);
+  if (!index) {
+    const functions = new Map();
+    visit(ast, node => {
+      let declaration = null, fn = null;
+      if (node.type === 'FunctionDeclaration' && node.id?.type === 'Identifier') {
+        declaration = node.id;
+        fn = node;
+      } else if (node.type === 'VariableDeclarator' &&
+          node.id?.type === 'Identifier' &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.init?.type)) {
+        declaration = node.id;
+        fn = node.init;
       }
+      if (!declaration) return;
+      const key = declaration.start;
+      if (!functions.has(key)) functions.set(key, []);
+      functions.get(key).push(fn);
     });
-    if (definitions.length !== 1) return;
-    const fn = definitions[0], parameter = fn.params[argumentIndex];
-    if (parameter?.type !== 'Identifier') return;
-    const parameterDeclaration = bindingDeclarationIdentifier(ast, parameter);
-    if (!parameterDeclaration) return;
-    targets.push({ parameterDeclaration, parameterName: parameter.name });
-  });
-  return targets;
+    index = new Map();
+    visit(ast, node => {
+      if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
+      const calleeVariable = bindingVariable(ast, node.callee);
+      if (!calleeVariable || calleeVariable.defs?.length !== 1) return;
+      const declarationIdentifier = bindingDeclarationIdentifier(ast, node.callee);
+      if (!declarationIdentifier) return;
+      const writes = (calleeVariable.references || []).filter(reference =>
+        reference.isWrite() && reference.identifier.start !== declarationIdentifier.start);
+      const definitions = functions.get(declarationIdentifier.start) || [];
+      if (writes.length || definitions.length !== 1) return;
+      const fn = definitions[0];
+      node.arguments.forEach((argument, argumentIndex) => {
+        const parameter = fn.params[argumentIndex];
+        if (argument?.type !== 'Identifier' || parameter?.type !== 'Identifier') return;
+        const parameterDeclaration = bindingDeclarationIdentifier(ast, parameter);
+        if (!parameterDeclaration) return;
+        const key = argument.start + ':' + argument.end;
+        if (!index.has(key)) index.set(key, []);
+        index.get(key).push({ parameterDeclaration, parameterName: parameter.name });
+      });
+    });
+    localFunctionParameterTargetIndexCache.set(ast, index);
+  }
+  return index.get(argumentIdentifier.start + ':' + argumentIdentifier.end) || [];
 }
 function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initializerWriteStart = null, unresolved = new Set(), seenBindings = new Set()) {
   const bindingMarker = identifier.start + ':' + identifier.end;
