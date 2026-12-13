@@ -2012,9 +2012,22 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
   await cdp.send('HeapProfiler.enable');
 
   try {
+    await resetMessageCapture();
     await page.goto(bibleUrl, { waitUntil: 'domcontentloaded' });
     await expect.poll(readMarkers, { timeout: 15000, message: 'BLB Study capture module should initialize' })
       .toEqual({ content: true, studyModule: true, studyCleanup: true });
+    await expect.poll(readMessageCounts, { timeout: 10000, message: 'Initial inactive Study capture checks should settle once' })
+      .toEqual({ activeChecks: 2, captureRefs: 0, captureSearch: 0, captureStrong: 0 });
+    await expect.poll(async () => {
+      const snapshot = await readStudySnapshot();
+      return snapshot ? {
+        title: snapshot.title,
+        refs: snapshot.refs,
+        strongs: snapshot.strongs,
+        searchTerms: snapshot.searchTerms
+      } : null;
+    }, { timeout: 10000, message: 'Initial inactive Study topic should remain empty' })
+      .toEqual({ title: 'Uncategorized', refs: [], strongs: [], searchTerms: [] });
 
     for (let sample = 1; sample <= studyCaptureProfileSampleCount; sample++) {
       const orderedVariants = sample % 2 === 1 ? variants : [...variants].reverse();
