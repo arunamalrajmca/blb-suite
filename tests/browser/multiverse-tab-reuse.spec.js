@@ -46,6 +46,46 @@ async function getTrackedMultiVerseTabs(extensionWorker, tabIds = []) {
   }, tabIds);
 }
 
+test('destination reuse prefers a tab pending URL over its previous committed URL', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalQuery = chrome.tabs.query;
+    const originalCreate = chrome.tabs.create;
+    const originalUpdate = chrome.tabs.update;
+    let created = 0;
+    const navigatingTab = {
+      id: 940021,
+      windowId: 1,
+      url: 'https://www.blueletterbible.org/kjv/genesis/1/',
+      pendingUrl: 'https://www.blueletterbible.org/kjv/genesis/2/'
+    };
+    chrome.tabs.query = async () => [navigatingTab];
+    chrome.tabs.create = async () => { created++; return {id:940022}; };
+    chrome.tabs.update = async () => navigatingTab;
+    try {
+      const general = await openBlbDestination(
+        'https://www.blueletterbible.org/kjv/genesis/2/', false, false
+      );
+      const scriptTagger = await openScriptTaggerDestination(
+        'https://www.blueletterbible.org/kjv/genesis/2/'
+      );
+      return {
+        generalTabId: general?.id ?? null,
+        scriptTaggerTabId: scriptTagger?.id ?? null,
+        created
+      };
+    } finally {
+      chrome.tabs.query = originalQuery;
+      chrome.tabs.create = originalCreate;
+      chrome.tabs.update = originalUpdate;
+      pendingBlbDestinations.clear();
+      pendingScriptTaggerDestinations.clear();
+    }
+  });
+  expect(result.generalTabId).toBe(940021);
+  expect(result.scriptTaggerTabId).toBe(940021);
+  expect(result.created, 'an already-navigating destination must not create a duplicate tab').toBe(0);
+});
+
 test('independent MultiVerse commands start opening tabs without waiting for earlier command completion', async ({ context, extensionWorker }) => {
   await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
     status: 200,
