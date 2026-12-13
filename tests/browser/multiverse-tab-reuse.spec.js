@@ -81,6 +81,36 @@ test('stale remembered BLB tab IDs are not reused after the tab navigates elsewh
   expect(result.created).toBe(1);
 });
 
+test('coalesced foreground destination request activates a tab created by a background request', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const target = 'https://www.blueletterbible.org/kjv/genesis/4/';
+    const key = canonicalBlbTabKey(target);
+    const tab = {id:940031, windowId:940032, url:target};
+    const originalActivate = activateTabWithTransientRetry;
+    const originalWindowUpdate = chrome.windows.update;
+    const activations = [];
+    const focusedWindows = [];
+    activateTabWithTransientRetry = async id => { activations.push(id); };
+    chrome.windows.update = async (id, options) => { focusedWindows.push({id, options}); };
+    pendingBlbDestinations.set(key, Promise.resolve(tab));
+    try {
+      const returned = await openBlbDestination(target, true, true);
+      return {
+        tabId:returned?.id ?? null,
+        activations,
+        focusedWindows
+      };
+    } finally {
+      pendingBlbDestinations.delete(key);
+      activateTabWithTransientRetry = originalActivate;
+      chrome.windows.update = originalWindowUpdate;
+    }
+  });
+  expect(result.tabId).toBe(940031);
+  expect(result.activations).toEqual([940031]);
+  expect(result.focusedWindows).toEqual([{id:940032, options:{focused:true}}]);
+});
+
 test('destination reuse prefers a tab pending URL over its previous committed URL', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalQuery = chrome.tabs.query;
