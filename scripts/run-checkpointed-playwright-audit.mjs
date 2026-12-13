@@ -152,7 +152,7 @@ function readManifest(directory, expected) {
   if (candidate.environmentFingerprint !== expected.environmentFingerprint) {
     return reject('runner or toolchain environment fingerprint changed');
   }
-  if (candidate.schemaVersion !== 3) return reject('manifest schema is not version 3');
+  if (candidate.schemaVersion !== 4) return reject('manifest schema is not version 4');
   if (!isCompatibleShardManifest(candidate, compatibleExpected)) {
     return reject('test inventory, shard layout, or changed-file compatibility validation failed');
   }
