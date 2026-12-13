@@ -46,9 +46,29 @@
         });
       };
     })();
+    const releaseRemovedPassiveTargets = root => {
+      const links = [];
+      if (root.matches?.("a[href]")) links.push(root);
+      root.querySelectorAll?.("a[href]").forEach(link => links.push(link));
+      for (const link of links) {
+        if (link.isConnected || !managedLinks.has(link)) continue;
+        const originalTarget = managedLinks.get(link);
+        if (link.getAttribute("target") === "_blank") {
+          if (originalTarget === null) link.removeAttribute("target");
+          else link.setAttribute("target", originalTarget);
+        }
+        managedLinks.delete(link);
+      }
+    };
     const passiveNewTabObserver = new MutationObserver(mutations => {
-      for (const mutation of mutations) for (const node of mutation.addedNodes)
-        if (node.nodeType === 1) schedulePassiveNewTabTargets(node);
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (node.nodeType === 1) schedulePassiveNewTabTargets(node);
+        }
+        for (const node of mutation.removedNodes) {
+          if (node.nodeType === 1) releaseRemovedPassiveTargets(node);
+        }
+      }
     });
     passiveNewTabObserver.observe(document.documentElement, { childList:true, subtree:true });
     const cleanup = () => {

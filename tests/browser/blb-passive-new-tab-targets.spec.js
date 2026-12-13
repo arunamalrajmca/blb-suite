@@ -209,3 +209,79 @@ test('www BLB verse-link tabs are feature-ready on first load without a manual r
   });
   await expect(destination.locator('#blb-suite-page-selection-button')).toBeVisible();
 });
+
+test('passive new-tab target registry releases detached verse links and restores original targets', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({ masterEnabled: true });
+  await serveLinks(context);
+  await page.goto(HOME_URL, { waitUntil: 'domcontentloaded' });
+
+  const tabId = await extensionWorker.evaluate(async url =>
+    (await chrome.tabs.query({ url }))[0]?.id
+  , HOME_URL);
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const measurement = await extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: async () => {
+        const NativeMap = globalThis.Map;
+        let trackedMap = null;
+        globalThis.Map = class AuditTrackedMap extends NativeMap {
+          constructor(...args) { super(...args); trackedMap = this; }
+        };
+        let instance;
+        try {
+          instance = globalThis.BLBPassiveNewTabTargetsModule.initialize({
+            BLB_HOSTNAME: 'blueletterbible.org',
+            isSuiteEnabledNow: () => true,
+            suiteSettingsReadyPromise: Promise.resolve()
+          });
+        } finally {
+          globalThis.Map = NativeMap;
+        }
+        if (!trackedMap || !instance) throw new Error('Could not capture passive target registry');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const baselineSize = trackedMap.size;
+        const container = document.createElement('section');
+        const links = [];
+        for (let index = 0; index < 24; index++) {
+          const link = document.createElement('a');
+          link.href = 'https://www.blueletterbible.org/kjv/rom/8/' + (index + 1) + '/';
+          if (index === 0) link.setAttribute('target', '_self');
+          link.textContent = 'Verse ' + (index + 1);
+          container.appendChild(link);
+          links.push(link);
+        }
+        document.body.appendChild(container);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const registrySizeAfterInsert = trackedMap.size;
+        const markedAfterInsert = links.filter(link => link.getAttribute('target') === '_blank').length;
+        container.remove();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const registrySizeAfterRemoval = trackedMap.size;
+        const detachedReferencesRetained = links.filter(link => trackedMap.has(link)).length;
+        const originalTargetsRestored = links.every((link, index) =>
+          link.getAttribute('target') === (index === 0 ? '_self' : null)
+        );
+        instance.cleanup();
+        return {
+          linkCount: links.length, baselineSize, registrySizeAfterInsert,
+          markedAfterInsert, registrySizeAfterRemoval, detachedReferencesRetained,
+          originalTargetsRestored
+        };
+      }
+    });
+    return injected.result;
+  }, tabId);
+
+  expect(measurement.linkCount).toBe(24);
+  expect(measurement.registrySizeAfterInsert).toBe(measurement.baselineSize + 24);
+  expect(measurement.markedAfterInsert).toBe(24);
+  expect(measurement.registrySizeAfterRemoval).toBe(measurement.baselineSize);
+  expect(measurement.detachedReferencesRetained).toBe(0);
+  expect(measurement.originalTargetsRestored).toBe(true);
+});
