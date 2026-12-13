@@ -105,19 +105,27 @@
         try { window.location.assign(originalUrl); } catch (_) {}
       }
     };
-    chrome.runtime.sendMessage({
-      type: 'blbSuiteOpenBibleRefRange',
-      url: rangeUrl,
-      activeIfNew: true,
-      activateExisting: true
-    }).then(response => {
-      if (!response?.ok) {
-        console.warn('[BLB Suite] BibleRef range redirect was rejected; opening the original link.', response);
+    try {
+      const pending = chrome.runtime.sendMessage({
+        type: 'blbSuiteOpenBibleRefRange',
+        url: rangeUrl,
+        activeIfNew: true,
+        activateExisting: true
+      });
+      Promise.resolve(pending).then(response => {
+        if (!response?.ok) {
+          console.warn('[BLB Suite] BibleRef range redirect was rejected; opening the original link.', response);
+          fallbackToOriginalLink();
+        }
+      }).catch(error => {
+        console.warn('[BLB Suite] Could not open BibleRef range; opening the original link.', error);
         fallbackToOriginalLink();
-      }
-    }).catch(error => {
-      console.warn('[BLB Suite] Could not open BibleRef range; opening the original link.', error);
+      });
+    } catch (error) {
+      // A stale content-script context can throw before sendMessage returns
+      // its promise. The click was already intercepted, so preserve navigation.
+      console.warn('[BLB Suite] Could not send BibleRef range request; opening the original link.', error);
       fallbackToOriginalLink();
-    });
+    }
   }, true);
 })();
