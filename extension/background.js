@@ -2871,20 +2871,29 @@ async function openScriptTaggerDestination(url) {
   }
 }
 
+async function activateBlbDestinationTab(tab) {
+  if (tab?.id == null) return;
+  await activateTabWithTransientRetry(tab.id);
+  if (tab.windowId != null) {
+    try { await chrome.windows.update(tab.windowId, {focused:true}); } catch (_) {}
+  }
+}
+
 async function openBlbDestination(url, activeIfNew = false, activateExisting = activeIfNew) {
   const target = String(url || '');
   const key = canonicalBlbTabKey(target);
-  if (pendingBlbDestinations.has(key)) return pendingBlbDestinations.get(key);
+  if (pendingBlbDestinations.has(key)) {
+    const pendingTab = await pendingBlbDestinations.get(key);
+    // A coalesced foreground request must still honor its activation intent,
+    // even when the first request created the shared tab in the background.
+    if (activateExisting) await activateBlbDestinationTab(pendingTab);
+    return pendingTab;
+  }
 
   const operation = (async () => {
     const result = await createBlbTabGeneric(target, !!activeIfNew);
     const tab = result.tab;
-    if (result.reused && activateExisting && tab?.id != null) {
-      await activateTabWithTransientRetry(tab.id);
-      if (tab.windowId != null) {
-        try { await chrome.windows.update(tab.windowId, {focused:true}); } catch (_) {}
-      }
-    }
+    if (result.reused && activateExisting) await activateBlbDestinationTab(tab);
     return tab;
   })();
 
