@@ -52,7 +52,7 @@ function anchor(text) {
   return { innerText: text, textContent: text };
 }
 
-function makeCapture({ hostname = 'webstersdictionary1828.com', pathname = '/dictionary/Faith', enabled = true, active = true, isSuiteEnabledNow = () => enabled, sendMessage } = {}) {
+function makeCapture({ hostname = 'webstersdictionary1828.com', pathname = '/dictionary/Faith', enabled = true, active = true, isSuiteEnabledNow = () => enabled, isSuiteEnabled = async () => enabled, sendMessage } = {}) {
   const messages = [];
   const start = source.indexOf('async function captureWebsterWord()');
   const end = source.indexOf('captureWebsterWord();', start);
@@ -60,6 +60,7 @@ function makeCapture({ hostname = 'webstersdictionary1828.com', pathname = '/dic
   expect(end, 'Webster capture invocation boundary must exist').toBeGreaterThan(start);
   const context = {
     location: { hostname, pathname },
+    collectorActive: true,
     normalizeSelectionText,
     setTimeout,
     chrome: { runtime: { sendMessage: async message => {
@@ -68,11 +69,11 @@ function makeCapture({ hostname = 'webstersdictionary1828.com', pathname = '/dic
       if (message.type === 'blbSuiteStudyCaptureActive') return typeof active === 'function' ? active() : { active };
       return { ok: true };
     } } },
-    isSuiteEnabled: async () => enabled,
+    isSuiteEnabled,
     isSuiteEnabledNow
   };
   vm.runInNewContext(source.slice(start, end) + '\nthis.__capture = captureWebsterWord;', context);
-  return { capture: context.__capture, messages };
+  return { capture: context.__capture, messages, deactivate: () => { context.collectorActive = false; } };
 }
 
 test.describe('Webster collector behavior', () => {
@@ -105,6 +106,25 @@ test.describe('Webster collector behavior', () => {
 
   test('returns an empty list when a page has no valid Bible-reference links', () => {
     expect(makeCollector([anchor('dictionary entry'), anchor('John 0:0')])()).toEqual([]);
+  });
+
+  test('does not continue Webster Study capture after collector cleanup during startup settings', async () => {
+    let resolveSettings;
+    const harness = makeCapture({
+      pathname: '/dictionary/faith-and-hope',
+      isSuiteEnabled: () => new Promise(resolve => { resolveSettings = resolve; })
+    });
+
+    const capture = harness.capture();
+    for (let attempt = 0; attempt < 10 && !resolveSettings; attempt += 1) {
+      await Promise.resolve();
+    }
+    expect(resolveSettings).toBeTruthy();
+
+    harness.deactivate();
+    resolveSettings(true);
+    await capture;
+    expect(harness.messages).toEqual([]);
   });
 
   test('captures the normalized dictionary word only when study capture is active', async () => {

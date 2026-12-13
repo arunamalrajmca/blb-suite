@@ -485,7 +485,7 @@ test('source collectors recheck the current master gate after asynchronous initi
   expect(content).toContain('isSuiteEnabledNow: () => suiteEnabled');
   expect(kings).toContain('isSuiteEnabledNow = isSuiteEnabled');
   expect(kings).toContain('!isSuiteEnabledNow()');
-  expect(webster).toContain('if (!(await isSuiteEnabled()) || !isSuiteEnabledNow()) return;');
+  expect(webster).toContain('if (!collectorActive || !(await isSuiteEnabled()) || !collectorActive || !isSuiteEnabledNow()) return;');
 });
 
 test('pending Study capture stops before recording after global OFF', async () => {
