@@ -1620,7 +1620,6 @@ function getContextualBibleReferenceCore(selectionText) {
   // All single-token selection actions share the positional resolver used by
   // Double-Click. Probe the exact Range endpoints as well as its common
   // ancestor: rich-text feeds can split the token across nested inline nodes.
-  const normalizedSelectedToken = selected.normalize('NFKC');
   const exactContext = getDoubleClickEquivalentSelectionContext(normalizedSelectedToken);
   if (exactContext?.url) return exactContext;
 
