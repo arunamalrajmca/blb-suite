@@ -109,3 +109,17 @@ The profile spec adds 31 paired activation and behavior-equivalence repetitions 
 Each host compares the production 24-file bundle with a 12-file test-only generic collector candidate. The test checks two unique KJV references per host, duplicate removal, the MultiVerse handoff, and the exact isolated-world registration. Any separate MAIN-world click guard is verified unchanged.
 
 This qualifies only these five source-page parser branches. It does not justify a production bundle split by itself; production loading remains unchanged unless repeatable, meaningful end-to-end savings and broader behavior coverage support a future optimization.
+
+
+## BLB Study capture active/idle profiling
+
+The BLB manifest content-script declaration injects the same production 22-file bundle on both active and inactive BLB pages. Runtime registration cannot isolate the Study capture file on this host without changing the manifest, so this experiment does not pretend to compare a reduced bundle.
+
+Instead, it performs 31 paired same-origin activations on a KJV verse page, alternating between:
+
+- An active Study topic, which captures the page's KJV reference.
+- An inactive `Uncategorized` topic, which performs the active-state checks but must not capture anything.
+
+The behavior checks additionally verify search-term capture, Strong's G26 capture, rejection of the MultiVerse bootstrap search term, and no capture while the topic is inactive. V8 CPU is renderer-side content-script work; background service-worker CPU is not included. Renderer heap remains page/document-level.
+
+This measures the incremental work of the active Study capture path. It does not propose a production bundle change or justify conditional script registration by itself.
