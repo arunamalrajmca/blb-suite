@@ -18,7 +18,7 @@ export const auditDefinitions = {
   metaprogramming: ["scripts/ast-runtime-metaprogramming-uncertainty-audit.js", "scripts/ast-runtime-metaprogramming-uncertainty-audit.test.js"]
 };
 const all = Object.keys(auditDefinitions);
-const repoWideJs = ["symbol", "repository", "owner", "runtime", "unified", "computed", "metaprogramming"];
+const repoWideJs = ["owner", "runtime", "unified"];
 const nonExtensionJs = ["symbol", "repository", "owner", "cross_module", "runtime", "unified", "computed", "metaprogramming"];
 const repoWideModules = ["owner", "runtime", "unified", "computed", "metaprogramming"];
 const nonExtensionModules = ["owner", "cross_module", "runtime", "unified", "computed", "metaprogramming"];
