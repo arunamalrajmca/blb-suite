@@ -105,7 +105,7 @@ test('profile background startup listener registrations and synchronous initiali
       'schedulePendingSiteFeatureToggleCleanup',
       'installWebSelectionContextMenu',
       'installPdfSelectionContextMenu',
-      'scheduleStudyAutoStopAlarmRefresh'
+      'scheduleStudyAutoStopAlarmEnsure'
     ]) {
       const call = name + '()';
       const index = source.lastIndexOf(call);
