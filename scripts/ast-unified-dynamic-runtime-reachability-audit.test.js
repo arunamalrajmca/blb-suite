@@ -11859,7 +11859,32 @@ test('traces immutable dynamic-source arguments across verified Playwright page.
     item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
     item.executionBoundary === 'function-constructor');
   assert.deepEqual(overriddenBoundary?.sourceOriginScopes, [], JSON.stringify(overriddenBoundary));
-  assert.equal(positive.parseErrors.length, 0, JSON.stringify(positive.parseErrors));
-  assert.equal(reassigned.parseErrors.length, 0, JSON.stringify(reassigned.parseErrors));
-  assert.equal(overridden.parseErrors.length, 0, JSON.stringify(overridden.parseErrors));
+
+  const spreadArgument = run(makeFiles([
+    '  await page.evaluate(helperSource => new Function(helperSource)(), ...[helpers]);'
+  ]));
+  const spreadBoundary = spreadArgument.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
+    item.executionBoundary === 'function-constructor');
+  assert.deepEqual(spreadBoundary?.sourceOriginScopes, [], JSON.stringify(spreadBoundary));
+
+  const mismatchedArity = run(makeFiles([
+    '  await page.evaluate(helperSource => new Function(helperSource)());'
+  ]));
+  const arityBoundary = mismatchedArity.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
+    item.executionBoundary === 'function-constructor');
+  assert.deepEqual(arityBoundary?.sourceOriginScopes, [], JSON.stringify(arityBoundary));
+
+  const restParameter = run(makeFiles([
+    '  await page.evaluate((...helperSources) => new Function(helperSources[0])(), helpers);'
+  ]));
+  const restBoundary = restParameter.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
+    item.executionBoundary === 'function-constructor');
+  assert.deepEqual(restBoundary?.sourceOriginScopes, [], JSON.stringify(restBoundary));
+
+  for (const result of [positive, reassigned, overridden, spreadArgument, mismatchedArity, restParameter]) {
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  }
 });

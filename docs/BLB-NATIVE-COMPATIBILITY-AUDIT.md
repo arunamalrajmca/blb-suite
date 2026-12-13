@@ -49,6 +49,18 @@ These handlers are intentionally narrow, but any change to their selectors, capt
 - No Firefox/WebKit extension support is claimed by this configuration.
 - If Chrome Stable or Brave compatibility becomes a required release contract, add a separately provisioned, targeted smoke run for that browser rather than treating the current Chromium run as equivalent evidence.
 
+## User-reported native browser verification — status reviewed 2026-12-13
+
+The project owner has separately reported successful manual verification in **Google Chrome Stable** and **Brave** for the following native-browser workflows:
+
+- PDF text selection and the native BLB Suite context-menu action.
+- Opening the correct Bible passage from the native context menu.
+- Optional-host permission prompt acceptance, revocation disabling the feature, and re-grant restoring it.
+- Prerendered navigation through both `_self` and `_blank` targets.
+- `Alt+B` after service-worker termination.
+
+These are user-reported manual browser results, not Playwright Chromium results. Keep the two evidence sources separate in audit summaries. The reports cover the listed workflows only; they do not establish every feature, every browser version, Firefox/WebKit support, or a complete cross-browser matrix.
+
 ## Compatibility contract
 
 1. Intercept native page events only for the exact Suite feature/control that requires it.
