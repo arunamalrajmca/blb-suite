@@ -3542,7 +3542,7 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
     const rows = await Promise.all([...candidates.values()].map(async candidate => {
       const book = resolveBibleBook(candidate.token);
       const decision = await classifySelectionForBlb(candidate.token);
-      const isKjvWord = isKjvVocabularySelection(candidate.token);
+      const isKjvWord = await isKjvVocabularySelection(candidate.token);
       const singleMatch = isKjvWord ? findSingleKjvPhraseMatch(candidate.token) : null;
       const expectedBook = candidate.expectedBooks[0] || null;
       return {
@@ -3576,7 +3576,7 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
           book: decision.bookOnly?.book?.name || direct?.book || null,
           chapter: direct?.chapter ?? null,
           verse: direct?.from ?? null,
-          word: isKjvVocabularySelection(input),
+          word: await isKjvVocabularySelection(input),
           singleMatch: findSingleKjvPhraseMatch(input)
             ? findSingleKjvPhraseMatch(input).slice(0, 3).map(Number)
             : null
