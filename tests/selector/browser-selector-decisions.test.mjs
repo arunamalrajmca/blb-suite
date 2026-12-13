@@ -97,6 +97,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/site-registration-opt-out-race.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/optional-host-permission-lifecycle.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/selection-phase-performance.spec.js", "import { test } from '@playwright/test';\\n");
+  put(root, "tests/browser/social-feed-selection-latency.spec.js", "import { test } from './fixtures';\\n");
   put(root, "tests/browser/service-worker-lifecycle.spec.js", "import { test } from '@playwright/test';\\n");
   put(root, "tests/browser/service-worker-shortcut-headed.spec.js", "const { test } = require('@playwright/test');\\n");
   put(root, "tests/browser/replaced-tab-lifecycle-races.spec.js", "import { test } from '@playwright/test';\\n");

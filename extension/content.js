@@ -1593,14 +1593,30 @@ function getDoubleClickEquivalentSelectionContext(selectionText, preferredTarget
   return null;
 }
 
+function isContextualBibleReferenceCandidateToken(value) {
+  const token = normalizeSelectionText(value).normalize('NFKC').trim();
+  if (!token || /\s/.test(token)) return false;
+  if (/^\d+\.?$/.test(token) || /^[\u2010-\u2015\u2212-]+$/.test(token)) return true;
+  if (isBibleVersionCodeToken(token) || isVerseCueToken(token)) return true;
+  if (/^(?:I|II|III)$/i.test(token)) return true;
+  if (resolveBibleBook(token) || resolveCompactBookChapterToken(token)) return true;
+  return isNumberedBookSuffixCandidateToken(token) || isCanonicalBookSuffixCandidateToken(token);
+}
+
 function getContextualBibleReferenceCore(selectionText) {
   const selected = normalizeSelectionText(selectionText);
   if (!selected) return null;
 
+  // Ordinary one-word selections cannot resolve Bible context. Avoid entering
+  // the positional DOM serializer for both KJV and non-KJV vocabulary on large
+  // social-feed pages; keep all explicit multi-word selections on the parser.
+  const normalizedSelectedToken = selected.normalize('NFKC');
+  if (!/\s/.test(normalizedSelectedToken) &&
+      !isContextualBibleReferenceCandidateToken(normalizedSelectedToken)) return null;
+
   // All single-token selection actions share the positional resolver used by
   // Double-Click. Probe the exact Range endpoints as well as its common
   // ancestor: rich-text feeds can split the token across nested inline nodes.
-  const normalizedSelectedToken = selected.normalize('NFKC');
   const exactContext = getDoubleClickEquivalentSelectionContext(normalizedSelectedToken);
   if (exactContext?.url) return exactContext;
 
