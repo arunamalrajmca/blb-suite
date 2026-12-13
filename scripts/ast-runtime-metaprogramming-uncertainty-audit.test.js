@@ -964,6 +964,39 @@ test('retains uncertainty for computed reflective and constructor member aliases
     JSON.stringify(result.observations));
 });
 
+test('carries computed-member uncertainty through copied aliases and reassignment', () => {
+  const result = run([
+    'const Dynamic = sourceObject[property];',
+    'const FirstCopy = Dynamic;',
+    'const SecondCopy = FirstCopy;',
+    'new SecondCopy("return 1");',
+    'let MutableCopy = SecondCopy;',
+    'MutableCopy = replacement;',
+    'MutableCopy("return 2");',
+    'const { constructor: KnownConstructor } = sourceObject;',
+    'KnownConstructor("return 3");',
+    'function shadowed(Dynamic) {',
+    '  const ShadowCopy = Dynamic;',
+    '  ShadowCopy("return 4");',
+    '}'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const computedIdentities = result.observations.filter(item =>
+    item.kind === 'computed-member-alias-identity');
+  assert.equal(computedIdentities.length, 4, JSON.stringify(result.observations));
+  assert.ok(computedIdentities.every(item => item.certainty === 'unresolved-alias-identity'));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'computed-member-alias-copy').length, 3, JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'computed-member-alias-invocation' && item.line === 4), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'computed-member-alias-reassignment' && item.line === 6), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'computed-member-alias-invocation' && item.line === 7), JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias').length, 1, JSON.stringify(result.observations));
+});
+
 test('does not treat shadowed eval or global-object aliases as host code-generation APIs', () => {
   const result = run([
     'function local(eval, globalThis, Reflect, Object) {',

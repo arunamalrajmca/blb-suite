@@ -387,3 +387,43 @@ Starting baseline: merged main at `9c9f60fe2b465a87d20603d66cb1d85112fffc27`.
 - Added source-shaped unit fixtures for exact-file observation attribution, parse failures, two-sided inventory gaps, empty uncertainty output, unaccounted source retention, and symlink exclusions.
 - This first increment is an inventory reconciliation layer only. It does not alter either underlying scanner's classifications or claim that unaccounted source is unused.
 - Validation is pending on the draft PR; no pass is claimed until CI executes the new tests and both underlying scans.
+
+
+## Current-main revalidation after PR #1273 — 2026-12-13
+
+Validated merge commit: `38320f6fc1a4049369a87ec0e156b7b9612c4826`. Post-merge HARD-GATE run: [49081288772](https://github.com/arunamalrajmca/blb-suite/actions/runs/49081288772).
+
+### Selected audit results
+
+- [x] Changed-file scope selected only `cross_module` and `unified` (`changed_files=2`); the manual all-audits selector was skipped.
+- [x] Cross-module audit completed and checkpointed successfully.
+- [x] Unified dynamic-runtime regression suite: **391/391 passed**, 0 failed.
+- [x] Unified analysis: **208 files**, **0 parse errors**, **158 execution roots**, **61,106 graph edges**, and **5,509 dynamic/runtime sites**.
+- [x] The executable-source/metaprogramming reconciliation unit-test step passed.
+- [ ] The reconciliation command itself was not run in this selected post-merge job; the unit tests do not substitute for a fresh real-repository reconciliation report.
+- [ ] The other AST audit families were not selected. The manual all-audits selector, package validation, and general regression matrix were skipped; they are not passes.
+
+### Fresh callback-owner census
+
+The unified report records **23 unresolved external callback-owner observations**, **22 exact source locations**, and **8 unique source expressions**. One additional observation shares an already-counted location (two callback arguments at the same `snapshot.then` call); all 23 are conservatively classified as `unresolved-opaque-thenable-callback-owner`.
+
+- **Production extension:** one location, `extension/webster-collector.js:163`, `suiteSettingsReadyPromise.then`.
+- **Tests:** the other 22 observations are in browser test files, primarily cleanup calls such as `.catch()` on CDP detach/page-close results and one test `snapshot.then` site.
+- The Webster receiver is created in `extension/content.js:131` from `chrome.storage.local.get(...).then(...)`, then passed into `BLBWebsterCollectorModule.initialize()` at lines 735–749. The receiver's native-Promise provenance is visible at the producer, but the analyzer has not yet proved the destructured cross-script initializer-property flow into the Webster parameter. Keep this one production callback-owner observation unresolved until a narrow positive/negative regression proves that exact flow. No production defect is established.
+
+This census supersedes older callback-owner totals in the historical sections above. Do not interpret unresolved thenable observations as evidence of a defect or unused code.
+
+### Computed-member alias follow-up
+
+A source review found a bounded analyzer gap: `reportComputedMemberAliasIdentity()` marked a binding initialized from a dynamic computed member, but did not carry that uncertainty through identifier-copy edges. The constructor and Reflect alias analyzers already recurse through such copies. The follow-up adds cycle-protected propagation using the existing binding-aware `aliasCopyTargets()` index, while retaining unresolved identity rather than guessing the selected member.
+
+Paired regression coverage exercises a multi-hop copy, a later reassignment, invocation after the copy, and a shadowed parameter that must not inherit the outer binding's identity. This is analyzer/test-only; no extension production behavior changes.
+
+### Remaining final validation
+
+- [ ] Run the full eight-family AST audit and all AST audit test files once on the consolidated final head.
+- [ ] Execute the real executable-source/metaprogramming reconciliation report and review every inventory mismatch, parse failure, symlink difference, and unaccounted executable entry.
+- [ ] Review the one production Webster thenable observation; resolve only if the exact cross-script Promise flow can be proved without weakening uncertainty rules.
+- [ ] Complete the full deterministic regression/package validation and record skipped/manual-only browser coverage separately.
+
+No dead-code or unused-code conclusion is implied. No production extension source, manifest, permissions, storage schema, version metadata, or release artifact is changed.

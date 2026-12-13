@@ -526,8 +526,10 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, ini
     }
   }
 }
-function reportComputedMemberAliasIdentity(file, ast, identifier, name, member, add, initializerWriteStart = null) {
+function reportComputedMemberAliasIdentity(file, ast, identifier, name, member, add, initializerWriteStart = null, seenBindings = new Set()) {
   const marker = identifier.start + ':' + identifier.end;
+  if (seenBindings.has(marker)) return;
+  seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
   const key = keyShape(member.property);
   add(file, identifier, 'computed-member-alias-identity',
@@ -535,6 +537,18 @@ function reportComputedMemberAliasIdentity(file, ast, identifier, name, member, 
       ' may select a constructor or reflective operation, so member identity remains unresolved',
     'unresolved-alias-identity');
   reportAliasEscapes(file, ast, references, name, 'computed-member-alias-escape', add);
+  // An immutable-looking identifier copy does not make an unknown computed
+  // member value safe. Carry the uncertainty through each local alias edge,
+  // with binding-position cycle protection, just as constructor/Reflect
+  // aliases are followed elsewhere in this census.
+  for (const copy of aliasCopyTargets(ast, references)) {
+    add(file, copy.targetNode, 'computed-member-alias-copy',
+      'binding ' + copy.target.name + ' copies computed member alias ' + name +
+        '; selected member identity remains unresolved',
+      'unresolved-alias-identity');
+    reportComputedMemberAliasIdentity(file, ast, copy.declaration, copy.target.name,
+      member, add, copy.initializerWriteStart, seenBindings);
+  }
   for (const reference of references) {
     if (reference.isWrite() && reference.identifier.start !== identifier.start &&
         reference.identifier.start !== initializerWriteStart) {
