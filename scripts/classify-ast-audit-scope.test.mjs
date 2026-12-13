@@ -70,14 +70,14 @@ test("performance profiling workflow plus test-tooling changes do not launch rep
   ]), []);
 });
 
-test("extension JavaScript changes select every whole-repository JS consumer but not the Node-only graph", () => {
+test("extension JavaScript changes select lifecycle/runtime and executable-source audits, not unrelated whole-repository scanners", () => {
   assert.deepEqual(selectAstAudits(["extension/background.js"]),
-    ["symbol", "repository", "owner", "runtime", "unified", "computed", "executable_source", "metaprogramming"]);
+    ["owner", "runtime", "unified", "executable_source"]);
 });
 
-test("extension module-format changes select consumers of extension CJS/MJS plus executable-source", () => {
+test("extension module-format changes select lifecycle/runtime and executable-source audits", () => {
   assert.deepEqual(selectAstAudits(["extension/background.mjs"]),
-    ["owner", "runtime", "unified", "computed", "executable_source", "metaprogramming"]);
+    ["owner", "runtime", "unified", "executable_source"]);
 });
 
 test("extension manifest and HTML changes select only metadata/execution-root consumers", () => {
@@ -136,5 +136,5 @@ test("unrelated documentation and styling changes select no AST audits", () => {
 
 test("multiple changes union their selected audit dependencies", () => {
   assert.deepEqual(selectAstAudits(["extension/background.js", ".github/workflows/browser-e2e-groups.yml"]),
-    ["symbol", "repository", "owner", "cross_module", "runtime", "unified", "computed", "executable_source", "metaprogramming"]);
+    ["owner", "cross_module", "runtime", "unified", "executable_source"]);
 });
