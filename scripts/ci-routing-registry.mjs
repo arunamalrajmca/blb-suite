@@ -379,7 +379,6 @@ export const referenceDelegatedSpecs = new Set([
   "tests/browser/research-dom-smoke.spec.js",
   "tests/browser/right-panel-default-expanded.spec.js",
   "tests/browser/selection-phase-performance.spec.js",
-  "tests/browser/social-feed-selection-latency.spec.js",
   "tests/browser/service-worker-lifecycle.spec.js",
   "tests/browser/context-menu-visibility-event-lifecycle.spec.js",
   "tests/browser/replaced-tab-lifecycle-races.spec.js",
