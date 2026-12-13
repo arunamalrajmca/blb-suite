@@ -235,6 +235,7 @@ try {
     'tests/browser/extension-lifecycle.spec.js',
     'tests/browser/content-feature-refresh-races.spec.js',
     'tests/browser/selection-phase-performance.spec.js',
+    'tests/browser/social-feed-selection-latency.spec.js',
     'tests/browser/service-worker-lifecycle.spec.js',
     'tests/browser/service-worker-shortcut-headed.spec.js',
     'tests/browser/replaced-tab-lifecycle-races.spec.js',
