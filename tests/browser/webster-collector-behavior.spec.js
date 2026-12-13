@@ -69,11 +69,11 @@ function makeCapture({ hostname = 'webstersdictionary1828.com', pathname = '/dic
       if (message.type === 'blbSuiteStudyCaptureActive') return typeof active === 'function' ? active() : { active };
       return { ok: true };
     } } },
-    isSuiteEnabled: async () => enabled,
+    isSuiteEnabled,
     isSuiteEnabledNow
   };
   vm.runInNewContext(source.slice(start, end) + '\nthis.__capture = captureWebsterWord;', context);
-  return { capture: context.__capture, messages };
+  return { capture: context.__capture, messages, deactivate: () => { context.collectorActive = false; } };
 }
 
 test.describe('Webster collector behavior', () => {
