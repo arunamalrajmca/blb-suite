@@ -857,9 +857,9 @@ function getSelectionContextPosition() {
               continue;
             }
             const blockLike = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIELDSET|FIGCAPTION|FIGURE|FOOTER|FORM|H[1-6]|HEADER|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TR|UL)$/.test(tag);
-            if (blockLike && pieces.length && !/\\s$/.test(pieces[pieces.length - 1])) pieces.push(' ');
+            if (blockLike && pieces.length && !/\s$/.test(pieces[pieces.length - 1])) pieces.push(' ');
             walk(child);
-            if (blockLike && pieces.length && !/^\\s/.test(pieces[pieces.length - 1])) pieces.push(' ');
+            if (blockLike && pieces.length && !/^\s/.test(pieces[pieces.length - 1])) pieces.push(' ');
           }
         }
       };
@@ -971,14 +971,14 @@ function resolvePositionalBookCitation(text, selectionStart, selectionEnd) {
   entries.sort((a, b) => b.name.length - a.name.length);
 
   for (const entry of entries) {
-    const escaped = entry.name.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    const escaped = entry.name.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\s+');
     const patterns = [
-      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(?:\\s+|\\.\\s*)(\\d{1,3})\\s*[:.]\\s*(\\d{1,3})(?:\\s*[-–—]\\s*(\\d{1,3}))?(?!-(?!\\s*\\d))(?=$|[^A-Za-z0-9])', 'gi'),
-      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(\\d{1,3})\\s*[:.]\\s*(\\d{1,3})(?:\\s*[-–—]\\s*(\\d{1,3}))?(?!-(?!\\s*\\d))(?=$|[^A-Za-z0-9])', 'gi'),
-      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')\\s+(\\d{1,3})\\s+(\\d{1,3})(?=$|[^A-Za-z0-9])', 'gi'),
-      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(?:\\s+|\\.\\s*)(\\d{1,3})\\s*-\\s*(\\d{1,3})(?!\\s*[:.]\\s*\\d)(?=$|[^A-Za-z0-9])', 'gi'),
-      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(?:\\s+|\\.\\s*)(\\d{1,3})(?!\\s*[:.]\\s*\\d)(?=$|[^A-Za-z0-9])', 'gi'),
-      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(\\d{1,3})(?!\\s*[:.]\\s*\\d)(?=$|[^A-Za-z0-9])', 'gi')
+      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(?:\s+|\.\s*)(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?(?!-(?!\s*\d))(?=$|[^A-Za-z0-9])', 'gi'),
+      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?(?!-(?!\s*\d))(?=$|[^A-Za-z0-9])', 'gi'),
+      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')\s+(\d{1,3})\s+(\d{1,3})(?=$|[^A-Za-z0-9])', 'gi'),
+      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(?:\s+|\.\s*)(\d{1,3})\s*-\s*(\d{1,3})(?!\s*[:.]\s*\d)(?=$|[^A-Za-z0-9])', 'gi'),
+      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(?:\s+|\.\s*)(\d{1,3})(?!\s*[:.]\s*\d)(?=$|[^A-Za-z0-9])', 'gi'),
+      new RegExp('(?:^|[^A-Za-z0-9])(' + escaped + ')(\d{1,3})(?!\s*[:.]\s*\d)(?=$|[^A-Za-z0-9])', 'gi')
     ];
     for (let patternIndex = 0; patternIndex < patterns.length; patternIndex++) {
       const pattern = patterns[patternIndex];
@@ -1181,16 +1181,16 @@ function resolveBibleReferenceFromContextWindowCore(text, selectionStart, select
   }
   contextualBookForms.sort((a, b) => b.name.length - a.name.length);
   const explicitBookPattern = contextualBookForms
-    .map(entry => entry.name.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'))
+    .map(entry => entry.name.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\s+'))
     .join('|');
   const nextExplicitBookCitationRe = new RegExp(
-    '(?<![A-Za-z0-9])(?:' + explicitBookPattern + ')(?:\\s+|\\.\\s*)\\d{1,3}\\s*[:.]\\s*\\d{1,3}',
+    '(?<![A-Za-z0-9])(?:' + explicitBookPattern + ')(?:\s+|\.\s*)\d{1,3}\s*[:.]\s*\d{1,3}',
     'gi'
   );
   for (const entry of contextualBookForms) {
-    const escaped = entry.name.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    const escaped = entry.name.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\s+');
     const explicitRefRe = new RegExp(
-      '(?<![A-Za-z0-9])' + escaped + '(?:\\s+|\\.\\s*)(\\d{1,3})\\s*[:.]\\s*(\\d{1,3})(?:\\s*[-–—]\\s*(\\d{1,3}))?(?!-(?!\\s*\\d))',
+      '(?<![A-Za-z0-9])' + escaped + '(?:\s+|\.\s*)(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?(?!-(?!\s*\d))',
       'gi'
     );
     let explicitMatch;
@@ -1280,9 +1280,9 @@ function resolveBibleReferenceFromContextWindowCore(text, selectionStart, select
   }
   compactBookEntries.sort((a,b) => b.name.length-a.name.length);
   for (const entry of compactBookEntries) {
-    const escaped = entry.name.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    const escaped = entry.name.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&').replace(/\s+/g, '\s+');
     const compactPattern = new RegExp(
-      `(?:^|[^A-Za-z0-9])${escaped}(\\d{1,3})(?:[:.](\\d{1,3})(?:\\s*[-–]\\s*(\\d{1,3}))?)?(?!-(?!\\s*\\d))(?=$|[^A-Za-z0-9])`,
+      `(?:^|[^A-Za-z0-9])${escaped}(\d{1,3})(?:[:.](\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?)?(?!-(?!\s*\d))(?=$|[^A-Za-z0-9])`,
       'gi'
     );
     let compactMatch;
@@ -1595,8 +1595,8 @@ function getDoubleClickEquivalentSelectionContext(selectionText, preferredTarget
 
 function isContextualBibleReferenceCandidateToken(value) {
   const token = normalizeSelectionText(value).normalize('NFKC').trim();
-  if (!token || /\\s/.test(token)) return false;
-  if (/^\\d+\\.?$/.test(token) || /^[\\u2010-\\u2015\\u2212-]+$/.test(token)) return true;
+  if (!token || /\s/.test(token)) return false;
+  if (/^\d+\.?$/.test(token) || /^[\u2010-\u2015\u2212-]+$/.test(token)) return true;
   if (isBibleVersionCodeToken(token) || isVerseCueToken(token)) return true;
   if (/^(?:I|II|III)$/i.test(token)) return true;
   if (resolveBibleBook(token) || resolveCompactBookChapterToken(token)) return true;
@@ -1614,7 +1614,7 @@ function getContextualBibleReferenceCore(selectionText) {
   // that no Bible-reference context exists. Multi-word selections retain the
   // full parser path because they may contain explicit citations.
   const normalizedSelectedToken = selected.normalize('NFKC');
-  if (!/\\s/.test(normalizedSelectedToken) &&
+  if (!/\s/.test(normalizedSelectedToken) &&
       !isContextualBibleReferenceCandidateToken(normalizedSelectedToken)) return null;
 
   // All single-token selection actions share the positional resolver used by
@@ -2006,8 +2006,8 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
         ...Object.keys(BOOK_ALIASES || {})
       ].filter(Boolean);
       return labels.some(label => {
-        const escaped = String(label).replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-        return new RegExp('(?:^|[^A-Za-z0-9])' + escaped + '(?=$|[^A-Za-z0-9]|\\d)', 'i').test(value);
+        const escaped = String(label).replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\s+');
+        return new RegExp('(?:^|[^A-Za-z0-9])' + escaped + '(?=$|[^A-Za-z0-9]|\d)', 'i').test(value);
       });
     };
     const numericSelectionWithoutBookLabel = /^\d+$/.test(selected)
@@ -2332,8 +2332,8 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       ].filter(Boolean).map(label => String(label).replace(/\.+$/g, '').trim())
         .filter(Boolean).sort((a, b) => b.length - a.length);
       for (const label of labels) {
-        const escaped = label.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-        const match = token.match(new RegExp('^(' + escaped + ')\\.\\s*(?=\\d{1,3}[.:])', 'i'));
+        const escaped = label.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\s+/g, '\s+');
+        const match = token.match(new RegExp('^(' + escaped + ')\.\s*(?=\d{1,3}[.:])', 'i'));
         if (!match) continue;
         const book = resolveBibleBook(label);
         if (book) return { bookLabel: match[1], book, citationText: token.slice(match[0].length) };
@@ -2840,9 +2840,9 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
           entries.sort((a, b) => b.name.length - a.name.length);
           const candidates = [];
           for (const entry of entries) {
-            const escaped = entry.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+            const escaped = entry.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\s+');
             const pattern = new RegExp(
-              `(?:^|[^A-Za-z0-9])${escaped}\\.?\\s+(\\d{1,3})(?:(?::|\\.)\\s*(\\d{1,3}))?(?=$|[^A-Za-z0-9])`,
+              `(?:^|[^A-Za-z0-9])${escaped}\.?\s+(\d{1,3})(?:(?::|\.)\s*(\d{1,3}))?(?=$|[^A-Za-z0-9])`,
               'gi'
             );
             let match;
@@ -3101,9 +3101,9 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       const value = normalizeSelectionText(needle || '').normalize('NFKC');
       if (!value) return [];
       const escapeRegex = part => part.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
-      const parts = value.split(/\s+/).map(part => escapeRegex(part).replace(/[\u2010-\u2015\u2212]/g, '-').replace(/-/g, '[-\\u2010-\\u2015\\u2212]'));
+      const parts = value.split(/\s+/).map(part => escapeRegex(part).replace(/[\u2010-\u2015\u2212]/g, '-').replace(/-/g, '[-\u2010-\u2015\u2212]'));
       if (!parts.length) return [];
-      const pattern = new RegExp(parts.join('\\s+'), 'gi');
+      const pattern = new RegExp(parts.join('\s+'), 'gi');
       const occurrences = [];
       let match;
       while ((match = pattern.exec(normalizedMatchSource))) {
@@ -3784,8 +3784,8 @@ function handleDoubleClickBlb(event) {
           ...Object.keys(BOOK_ALIASES || {})
         ].filter(Boolean).sort((a,b) => String(b).length - String(a).length);
         const isCompactBookChapterToken = compactBookChapterEntries.some(name => {
-          const escaped = String(name).replace(/\./g, '\\.').replace(/\s+/g, '');
-          return new RegExp('^' + escaped + '\\d{1,3}$', 'i').test(selection);
+          const escaped = String(name).replace(/\./g, '\.').replace(/\s+/g, '');
+          return new RegExp('^' + escaped + '\d{1,3}$', 'i').test(selection);
         });
 
         // Reject unrelated English single words before building DOM context.
@@ -3845,7 +3845,7 @@ function handleDoubleClickBlb(event) {
               : (event.target?.parentElement||event.target);
             const contextText=normalizeSelectionText(contextNode?.textContent||'').normalize('NFKC');
             const numberedBookSuffixPattern=numberedBookSuffixAliases.slice().sort((a,b)=>b.length-a.length).join('|');
-            const numberedBookSuffixRegex=new RegExp('(?:^|[^A-Za-z0-9])([1-3]|I{1,3})\\s+('+numberedBookSuffixPattern+')\\b','gi');
+            const numberedBookSuffixRegex=new RegExp('(?:^|[^A-Za-z0-9])([1-3]|I{1,3})\s+('+numberedBookSuffixPattern+')\\b','gi');
             const suffixMatches=[...contextText.matchAll(numberedBookSuffixRegex)];
             // Repeated numbered-book references can share one Facebook post.
             // Select the prefix occurrence containing this physical gesture;
