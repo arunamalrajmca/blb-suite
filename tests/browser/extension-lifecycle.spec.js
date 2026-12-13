@@ -2477,14 +2477,15 @@ test('a pending source-Bible redirect from a retired content bundle is discarded
           if (redirectReadCount !== 1) return originalGet(keys, callback);
           let snapshotReady = false;
           let releaseRequested = false;
+          let heldSnapshot = null;
           let resolveHeld;
           const held = new Promise((resolve, reject) => {
             resolveHeld = resolve;
             (async () => {
               try {
-                const snapshot = await originalGet(keys);
+                heldSnapshot = await originalGet(keys);
                 snapshotReady = true;
-                if (releaseRequested) resolveHeld({...snapshot,redirectEnabled:true});
+                if (releaseRequested) resolveHeld({...heldSnapshot,redirectEnabled:true});
               } catch (error) {
                 reject(error);
               }
@@ -2492,7 +2493,7 @@ test('a pending source-Bible redirect from a retired content bundle is discarded
           });
           releasePending = () => {
             releaseRequested = true;
-            if (snapshotReady) originalGet(keys).then(snapshot => resolveHeld({...snapshot,redirectEnabled:true}));
+            if (snapshotReady) resolveHeld({...heldSnapshot,redirectEnabled:true});
           };
           signalStarted();
           return held;
