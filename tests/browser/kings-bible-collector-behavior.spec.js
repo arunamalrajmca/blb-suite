@@ -416,7 +416,7 @@ test("The King's Bible collector releases its button and click callback on reinj
   const firstClick = firstButton.listeners.get('click') || [];
   expect(firstClick).toHaveLength(1);
 
-  expect(bodyObserverCallback).toBeInstanceOf(Function);
+  expect(typeof bodyObserverCallback).toBe('function');
   bodyObserverCallback();
   expect(scheduledFrames.size).toBe(1);
   const queuedFrameId = [...scheduledFrames.keys()][0];
