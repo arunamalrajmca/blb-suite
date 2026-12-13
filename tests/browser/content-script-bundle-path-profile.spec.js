@@ -27,6 +27,11 @@ const dailyVersesCollectorOutputPath = path.resolve(
   process.env.BLB_DAILYVERSES_COLLECTOR_BUNDLE_OUTPUT ||
   path.join(__dirname, '../../test-results/dailyverses-collector-bundle-profile.jsonl')
 );
+const kingsBibleConcordanceSampleCount = Number(process.env.BLB_KINGS_BIBLE_CONCORDANCE_BUNDLE_SAMPLES || 31);
+const kingsBibleConcordanceOutputPath = path.resolve(
+  process.env.BLB_KINGS_BIBLE_CONCORDANCE_BUNDLE_OUTPUT ||
+  path.join(__dirname, '../../test-results/kings-bible-concordance-bundle-profile.jsonl')
+);
 
 const scenarios = [
   {
@@ -986,6 +991,264 @@ test('profile full versus reduced Kings Bible collector activation and behavior'
   };
   fs.appendFileSync(kingsBibleCollectorOutputPath, JSON.stringify({ summary: report }) + '\n');
   console.log('BLB_KINGS_BIBLE_COLLECTOR_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
+});
+
+
+
+test('profile full versus reduced Kings Bible Concordance pagination activation and behavior', async ({
+  context, extensionStorage, extensionWorker, extensionId
+}) => {
+  test.setTimeout(20 * 60 * 1000);
+  if (!Number.isInteger(kingsBibleConcordanceSampleCount) || kingsBibleConcordanceSampleCount < 11) {
+    throw new Error('BLB_KINGS_BIBLE_CONCORDANCE_BUNDLE_SAMPLES must be an integer of at least 11');
+  }
+
+  const pattern = 'https://thekingsbible.com/*';
+  const fullFiles = [
+    'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+    'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+    'webster-collector.js', 'source-page-collector.js', 'source-bible-redirect.js',
+    'multiverse-copy.js', 'study-reference-capture.js', 'criteria-search-navigation.js',
+    'blb-auto-hyperlinker.js', 'blb-passive-new-tab-targets.js', 'blb-draggable-button.js',
+    'blb-parse-popup.js', 'blb-verse-link-navigation.js', 'blb-page-selection-button.js',
+    'multiverse-handoff.js', 'multiverse-tool-view.js', 'content.js',
+    'redirect-scripttagger.js', 'redirect-bibleref-ranges.js'
+  ];
+  const reducedFiles = [
+    'regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js',
+    'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js',
+    'source-bible-redirect.js', 'blb-draggable-button.js',
+    'blb-page-selection-button.js', 'content.js'
+  ];
+  const variants = [
+    { name: 'production Kings Bible Concordance bundle', files: fullFiles },
+    { name: 'reduced Kings Bible Concordance core — test-only', files: reducedFiles }
+  ];
+  fs.mkdirSync(path.dirname(kingsBibleConcordanceOutputPath), { recursive: true });
+  fs.writeFileSync(kingsBibleConcordanceOutputPath, '');
+  const measurements = [];
+
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'thekingsbible.com': true },
+    doubleClickBlbSites: {},
+    redirectEnabled: false,
+    __blbTestKingsBibleConcordanceRefs: []
+  });
+  await extensionWorker.evaluate(() => {
+    if (!globalThis.__blbKingsBibleConcordanceCollectorCapture) {
+      globalThis.__blbKingsBibleConcordanceCollectorCapture = message => {
+        if (message?.type === 'blbSuiteOpenWebsterMultiVerse') {
+          void chrome.storage.local.set({ __blbTestKingsBibleConcordanceRefs: message.refs || [] });
+        }
+      };
+      chrome.runtime.onMessage.addListener(globalThis.__blbKingsBibleConcordanceCollectorCapture);
+    }
+  });
+
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(String(error?.stack || error)));
+  const cdp = await context.newCDPSession(page);
+  const extensionRegistrationId = await extensionWorker.evaluate(value => runtimeContentScriptIdForPattern(value), pattern);
+  try {
+    await context.route('https://thekingsbible.com/Concordance/live/**', route => {
+      const pageNumber = Number(new URL(route.request().url()).pathname.split('/').pop());
+      if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 3) {
+        return route.fulfill({ status: 404, contentType: 'text/plain', body: 'No further fixture page' });
+      }
+      const entries = {
+        1: [
+          '<a class="concordanceitem" href="/Bible/1/1?verse=1">Gen 1:1</a>',
+          '<a class="concordanceitem" href="/Bible/2/2?verse=3">Ex 2:3</a>'
+        ],
+        2: [
+          '<a class="concordanceitem" href="/Bible/2/2?verse=3">Ex 2:3</a>',
+          '<a class="concordanceitem" href="/Bible/41/11?verse=24">Mark 11:24</a>'
+        ],
+        3: [
+          '<a class="concordanceitem" href="/Bible/43/3?verse=16">John 3:16</a>'
+        ]
+      };
+      const links = [1, 2, 3].map(number =>
+        '<a href="/Concordance/live/' + number + '">' + number + '</a>'
+      ).join(' ');
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html><head><title>Kings Bible Concordance pagination profile</title></head><body><main><h1>Concordance: live</h1><div id="ConcordanceTable">' +
+          entries[pageNumber].join('') +
+          '</div><nav><a href="/Concordance/live/' + Math.max(1, pageNumber - 1) + '">Previous</a>' +
+          links +
+          '<a href="/Concordance/live/' + Math.min(3, pageNumber + 1) + '">Next</a></nav></main></body></html>'
+      });
+    });
+    await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><head><title>BLB fixture</title></head><body>BLB fixture</body></html>'
+    }));
+    await page.goto('https://thekingsbible.com/Concordance/live/1', { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => extensionWorker.evaluate(async id => {
+      const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+      return registration?.js || [];
+    }, extensionRegistrationId), { timeout: 20000, message: 'production Kings Bible Concordance bundle should register' })
+      .toEqual(fullFiles);
+
+    await cdp.send('Profiler.enable');
+    await cdp.send('HeapProfiler.enable');
+
+    for (let sample = 1; sample <= kingsBibleConcordanceSampleCount; sample++) {
+      const orderedVariants = sample % 2 === 1 ? variants : [...variants].reverse();
+      for (const variant of orderedVariants) {
+        await extensionWorker.evaluate(async ({ id, files }) => {
+          await chrome.scripting.updateContentScripts([{
+            id,
+            js: files,
+            runAt: 'document_start'
+          }]);
+        }, { id: extensionRegistrationId, files: variant.files });
+        await expect.poll(async () => extensionWorker.evaluate(async id => {
+          const [registration] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+          return registration?.js || [];
+        }, extensionRegistrationId), { timeout: 15000, message: 'registered Concordance scripts should match ' + variant.name })
+          .toEqual(variant.files);
+
+        await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+        await cdp.send('Profiler.start');
+        const startedAt = Date.now();
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(250);
+        const stopped = await cdp.send('Profiler.stop');
+        const elapsedMs = Date.now() - startedAt;
+
+        const readMarkers = () => extensionWorker.evaluate(async () => {
+          const [tab] = await chrome.tabs.query({ url: 'https://thekingsbible.com/Concordance/live/1' });
+          if (!Number.isInteger(tab?.id)) return null;
+          const [result] = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            world: 'ISOLATED',
+            func: () => ({
+              content: window.__blbSuiteContentScriptLoadedV2 === true,
+              kingsBibleModule: typeof globalThis.BLBKingsBibleCollector?.initialize === 'function',
+              kingsBibleRegistry: globalThis.BLBSourcePageCollectorSites?.['thekingsbible.com']?.collectorModule === 'kings-bible',
+              sourceBibleRedirect: typeof globalThis.BLBSourceBibleRedirectModule?.initialize === 'function',
+              pageSelectionModule: typeof globalThis.BLBPageSelectionButtonModule?.initialize === 'function'
+            })
+          });
+          return result?.result || null;
+        });
+        await expect.poll(readMarkers, { timeout: 15000, message: 'Concordance collector dependencies should activate for ' + variant.name })
+          .toEqual({
+            content: true,
+            kingsBibleModule: true,
+            kingsBibleRegistry: true,
+            sourceBibleRedirect: true,
+            pageSelectionModule: true
+          });
+
+        const button = page.locator('#blb-suite-kingsbible-multiverse');
+        await expect(button, variant.name + '; page errors: ' + pageErrors.join(' | '))
+          .toHaveText('Open Bible References in BLB', { timeout: 10000 });
+        await extensionStorage.set({ __blbTestKingsBibleConcordanceRefs: [] });
+        await button.click();
+        await expect.poll(async () => extensionWorker.evaluate(async () => {
+          const saved = await chrome.storage.local.get({ __blbTestKingsBibleConcordanceRefs: [] });
+          return saved.__blbTestKingsBibleConcordanceRefs.length;
+        }), { timeout: 15000, message: 'Concordance collector should gather references from all three pages' })
+          .toBe(4);
+        const refs = await extensionWorker.evaluate(async () => {
+          const saved = await chrome.storage.local.get({ __blbTestKingsBibleConcordanceRefs: [] });
+          return saved.__blbTestKingsBibleConcordanceRefs.map(ref => ({
+            book: String(ref.book || '').toLowerCase(),
+            chapter: ref.chapter,
+            from: ref.from,
+            url: ref.url
+          }));
+        });
+        expect(refs).toEqual([
+          { book: 'genesis', chapter: 1, from: 1, url: 'https://www.blueletterbible.org/kjv/gen/1/1/' },
+          { book: 'exodus', chapter: 2, from: 3, url: 'https://www.blueletterbible.org/kjv/exo/2/3/' },
+          { book: 'mark', chapter: 11, from: 24, url: 'https://www.blueletterbible.org/kjv/mar/11/24/' },
+          { book: 'john', chapter: 3, from: 16, url: 'https://www.blueletterbible.org/kjv/jhn/3/16/' }
+        ]);
+        await expect(page.locator('#blb-suite-kingsbible-status'))
+          .toContainText('Opening 4 Bible references in BLB MultiVerse');
+        await page.waitForTimeout(100);
+        for (const extraPage of context.pages()) {
+          if (extraPage !== page) await extraPage.close().catch(() => {});
+        }
+
+        const nodes = new Map(stopped.profile.nodes.map(node => [node.id, node]));
+        let extensionSampleCount = 0;
+        let sampledExtensionCpuUs = 0;
+        const sampledCpuByFile = new Map();
+        for (let index = 0; index < (stopped.profile.samples || []).length; index++) {
+          const node = nodes.get(stopped.profile.samples[index]);
+          const url = node?.callFrame?.url || '';
+          if (!url.startsWith('chrome-extension://' + extensionId + '/')) continue;
+          extensionSampleCount++;
+          const microseconds = Number((stopped.profile.timeDeltas || [])[index] || 0);
+          sampledExtensionCpuUs += microseconds;
+          const file = url.slice(('chrome-extension://' + extensionId + '/').length).split(/[?#]/)[0];
+          sampledCpuByFile.set(file, (sampledCpuByFile.get(file) || 0) + microseconds);
+        }
+        await cdp.send('HeapProfiler.collectGarbage');
+        const heap = await cdp.send('Runtime.getHeapUsage');
+        const record = {
+          sample,
+          scenario: variant.name,
+          elapsedMs,
+          extensionSampleCount,
+          sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
+          rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
+          rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3)),
+          registeredScriptFiles: variant.files,
+          sampledCpuByFile: [...sampledCpuByFile.entries()]
+            .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
+            .sort((a, b) => b.sampledCpuMs - a.sampledCpuMs)
+        };
+        measurements.push(record);
+        fs.appendFileSync(kingsBibleConcordanceOutputPath, JSON.stringify(record) + '\n');
+        console.log('BLB_KINGS_BIBLE_CONCORDANCE_BUNDLE_PATH_SAMPLE ' + JSON.stringify(record));
+      }
+    }
+  } finally {
+    await cdp.detach().catch(() => {});
+    await page.close();
+  }
+
+  const summaries = {};
+  for (const variant of variants) {
+    const records = measurements.filter(item => item.scenario === variant.name);
+    expect(records.length).toBe(kingsBibleConcordanceSampleCount);
+    const sampledActivations = records.filter(item => item.extensionSampleCount > 0).length;
+    expect(sampledActivations).toBeGreaterThanOrEqual(Math.ceil(kingsBibleConcordanceSampleCount * 0.9));
+    summaries[variant.name] = {
+      samples: records.length,
+      sampledActivations,
+      medianElapsedMs: Number(median(records.map(item => item.elapsedMs)).toFixed(1)),
+      medianSampledExtensionCpuMs: Number(median(records.map(item => item.sampledExtensionCpuMs)).toFixed(3)),
+      medianRendererUsedHeapMiB: Number(median(records.map(item => item.rendererUsedHeapMiB)).toFixed(3)),
+      medianRendererTotalHeapMiB: Number(median(records.map(item => item.rendererTotalHeapMiB)).toFixed(3)),
+      registeredScriptFiles: variant.files
+    };
+  }
+  const report = {
+    scenario: 'same-origin The Kings Bible Concordance multi-page collector activation comparison',
+    origin: 'https://thekingsbible.com/Concordance/live/1',
+    order: '31 paired repetitions; full and reduced variants alternate first each repetition.',
+    caveats: [
+      'V8 CPU samples are approximate; readiness and behavior probes run after profiling stops and are excluded.',
+      'Renderer heap is process/document-level and includes page and isolated-world overhead; it is not extension-object-only memory.',
+      'The reduced candidate is test-only and qualifies the Concordance pagination path only.',
+      'The test updates only the isolated-world registration; production registration is unchanged.'
+    ],
+    summaries
+  };
+  fs.appendFileSync(kingsBibleConcordanceOutputPath, JSON.stringify({ summary: report }) + '\n');
+  console.log('BLB_KINGS_BIBLE_CONCORDANCE_BUNDLE_PATH_SUMMARY ' + JSON.stringify(report));
 });
 
 
