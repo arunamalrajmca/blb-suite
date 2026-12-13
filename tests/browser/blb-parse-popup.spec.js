@@ -203,14 +203,15 @@ test('parse-popup audit measures detached anchors retained by the cleanup regist
         popup.appendChild(initial);
         document.body.appendChild(popup);
 
-        const NativeSet = globalThis.Set;
-        let trackedSet = null;
-        globalThis.Set = class AuditTrackedSet extends NativeSet {
+        const NativeMap = globalThis.Map;
+        let trackedMap = null;
+        globalThis.Map = class AuditTrackedMap extends NativeMap {
           constructor(...args) {
             super(...args);
-            trackedSet = this;
+            trackedMap = this;
           }
         };
+        const opened = [];
         let instance;
         try {
           instance = globalThis.BLBParsePopupModule.initialize({
@@ -218,12 +219,12 @@ test('parse-popup audit measures detached anchors retained by the cleanup regist
             BLBShared: { urls: { blbSearch: 'https://www.blueletterbible.org/search/' } },
             isSuiteEnabledNow: () => true,
             isModifiedLinkActivation: () => false,
-            openBlbDestinationFromContent: () => {}
+            openBlbDestinationFromContent: url => opened.push(url)
           });
         } finally {
-          globalThis.Set = NativeSet;
+          globalThis.Map = NativeMap;
         }
-        if (!trackedSet || !instance) throw new Error('Could not capture parse-popup cleanup registry');
+        if (!trackedMap || !instance) throw new Error('Could not capture parse-popup cleanup registry');
 
         const churned = [];
         for (let index = 0; index < 40; index++) {
@@ -233,16 +234,28 @@ test('parse-popup audit measures detached anchors retained by the cleanup regist
           churned.push(link);
         }
         await new Promise(resolve => setTimeout(resolve, 0));
-        const registrySizeAfterInsert = trackedSet.size;
+        const registrySizeAfterInsert = trackedMap.size;
         const markedAfterInsert = churned.filter(link => link.dataset.blbSuitePopup === '1').length;
 
         for (const link of churned) link.remove();
         await new Promise(resolve => setTimeout(resolve, 0));
-        const registrySizeAfterRemoval = trackedSet.size;
-        const detachedReferencesRetained = churned.filter(link => trackedSet.has(link)).length;
+        const registrySizeAfterRemoval = trackedMap.size;
+        const detachedReferencesRetained = churned.filter(link => trackedMap.has(link)).length;
+        const detachedMarkersReleased = churned.every(link => !link.dataset.blbSuitePopup);
+
+        // Reinsert a released anchor and verify that its previous listener was
+        // aborted before a fresh listener is attached.
+        popup.appendChild(churned[0]);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const registrySizeAfterReinsert = trackedMap.size;
+        const reinsertedMarkerRestored = churned[0].dataset.blbSuitePopup === '1';
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+        click.preventDefault();
+        churned[0].dispatchEvent(click);
+        const reinsertedOpenCount = opened.length;
 
         instance.cleanup();
-        const registrySizeAfterCleanup = trackedSet.size;
+        const registrySizeAfterCleanup = trackedMap.size;
         popup.remove();
         return {
           churnedLinkCount: churned.length,
@@ -250,6 +263,10 @@ test('parse-popup audit measures detached anchors retained by the cleanup regist
           registrySizeAfterInsert,
           registrySizeAfterRemoval,
           detachedReferencesRetained,
+          detachedMarkersReleased,
+          registrySizeAfterReinsert,
+          reinsertedMarkerRestored,
+          reinsertedOpenCount,
           registrySizeAfterCleanup
         };
       }
@@ -261,8 +278,12 @@ test('parse-popup audit measures detached anchors retained by the cleanup regist
     churnedLinkCount: 40,
     markedAfterInsert: 40,
     registrySizeAfterInsert: 41,
-    registrySizeAfterRemoval: 41,
-    detachedReferencesRetained: 40,
+    registrySizeAfterRemoval: 1,
+    detachedReferencesRetained: 0,
+    detachedMarkersReleased: true,
+    registrySizeAfterReinsert: 2,
+    reinsertedMarkerRestored: true,
+    reinsertedOpenCount: 1,
     registrySizeAfterCleanup: 0
   });
   console.log('BLB_PARSE_POPUP_DETACHED_NODE_RETENTION ' + JSON.stringify(measurement));
