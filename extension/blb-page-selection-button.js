@@ -526,6 +526,18 @@
         document.removeEventListener('keyup', handleBlbPageSelectionKeyUp, true);
         pageButtonMonitoring = false;
       }
+      // The shared guard is only needed while these handlers are installed.
+      // Retire our own references on OFF/cleanup, but never erase a replacement
+      // module's guard if reinjection has already installed newer handlers.
+      const registeredHandlers = window[PAGE_BUTTON_HANDLERS_GUARD];
+      if (registeredHandlers &&
+          registeredHandlers.mousedown === handleBlbPageSelectionMouseDown &&
+          registeredHandlers.keydown === handleBlbPageSelectionKeyDown &&
+          registeredHandlers.mouseup === handleBlbPageSelectionMouseUp &&
+          registeredHandlers.keyup === handleBlbPageSelectionKeyUp) {
+        try { delete window[PAGE_BUTTON_HANDLERS_GUARD]; }
+        catch (_) { window[PAGE_BUTTON_HANDLERS_GUARD] = undefined; }
+      }
       removeBlbPageSelectionButton();
     }
     
