@@ -974,7 +974,11 @@ test('carries computed-member uncertainty through copied aliases and reassignmen
     'MutableCopy = replacement;',
     'MutableCopy("return 2");',
     'const { constructor: KnownConstructor } = sourceObject;',
-    'KnownConstructor("return 3");'
+    'KnownConstructor("return 3");',
+    'function shadowed(Dynamic) {',
+    '  const ShadowCopy = Dynamic;',
+    '  ShadowCopy("return 4");',
+    '}'
   ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const computedIdentities = result.observations.filter(item =>
