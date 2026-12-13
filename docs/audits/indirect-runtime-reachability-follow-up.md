@@ -427,3 +427,11 @@ Paired regression coverage exercises a multi-hop copy, a later reassignment, inv
 - [ ] Complete the full deterministic regression/package validation and record skipped/manual-only browser coverage separately.
 
 No dead-code or unused-code conclusion is implied. No production extension source, manifest, permissions, storage schema, version metadata, or release artifact is changed.
+
+
+## 2026-12-13 — Webster frozen global initializer Promise provenance
+
+- [ ] Add a bounded positive resolver case for the actual Webster publication shape: a top-level `globalThis.BLBWebsterCollectorModule = Object.freeze({ initialize(...) { ... } })` in a manifest-ordered classic content script, followed by the later content script passing an immutable `chrome.storage.local.get(...).then(...)` Promise through the optional `.initialize()` call.
+- [ ] Keep negative fixtures for an unfrozen/mutable global publication and a prior mutation of `Object.freeze`.
+- [ ] Run the focused unified AST regression suite and confirm the production Webster observation resolves without weakening unknown-caller, manifest-order, or Promise-provenance checks.
+- No extension production behavior change is intended. This is analyzer/test-only work; the full repository-wide audit remains deferred.

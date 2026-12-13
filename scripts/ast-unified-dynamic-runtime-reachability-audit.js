@@ -2621,6 +2621,50 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       });
     });
+    // Some classic-script modules publish a frozen initializer directly on
+    // globalThis rather than through an immediately invoked wrapper. Accept
+    // only a top-level assignment to an unshadowed globalThis property, a
+    // native Object.freeze call, and one statically declared initialize method.
+    // The later manifest-ordered callsite and immutable Promise-source checks
+    // below still apply before any cross-script Promise identity is accepted.
+    const directParents = parentByFile.get(moduleFile);
+    visit(moduleAst, assignment => {
+      if (assignment.type !== 'AssignmentExpression' || assignment.operator !== '=' ||
+          assignment.left?.type !== 'MemberExpression' || assignment.left.computed ||
+          assignment.left.object?.type !== 'Identifier' ||
+          assignment.left.object.name !== 'globalThis' ||
+          moduleBindings.get(assignment.left.object) ||
+          assignment.left.property?.type !== 'Identifier') return;
+      const statement = directParents?.get(assignment);
+      if (statement?.type !== 'ExpressionStatement' ||
+          directParents?.get(statement)?.type !== 'Program') return;
+      const frozen = assignment.right;
+      if (frozen?.type !== 'CallExpression' ||
+          frozen.callee?.type !== 'MemberExpression' || frozen.callee.computed ||
+          frozen.callee.object?.type !== 'Identifier' || frozen.callee.object.name !== 'Object' ||
+          moduleBindings.get(frozen.callee.object) ||
+          frozen.callee.property?.name !== 'freeze' ||
+          frozen.arguments.length !== 1 || frozen.arguments[0]?.type !== 'ObjectExpression' ||
+          !nativeObjectFreezeSafeForFile(moduleFile)) return;
+      const initialize = frozen.arguments[0].properties.filter(property =>
+        property.type === 'Property' && property.kind === 'init' &&
+        !property.computed && (property.key?.name ?? property.key?.value) === 'initialize');
+      if (initialize.length !== 1 || initialize[0].method !== true ||
+          initialize[0].value?.type !== 'FunctionExpression') return;
+      const moduleName = assignment.left.property.name;
+      const owner = {
+        file:moduleFile,
+        key:'frozen-initializer-method@' + initialize[0].loc.start.line,
+        node:initialize[0].value
+      };
+      initializerPublications.push({
+        file:moduleFile,
+        moduleName,
+        owner,
+        order:contentScriptOrder.get(moduleFile),
+        assignment
+      });
+    });
   }
   const stableNativePromiseSource = (sourceFile, identifier, seen = new Set()) => {
     if (!nativePromiseIntrinsicsSafeForFile(sourceFile) || identifier?.type !== 'Identifier') return false;

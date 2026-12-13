@@ -8805,6 +8805,111 @@ test('traces cross-script initializer Promise identity through nested initialize
 });
 
 
+test('resolves the Webster-style frozen globalThis method initializer Promise across manifest scripts', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'webster-collector.js', 'content.js'
+    ] }] }),
+    'extension/webster-collector.js': [
+      'globalThis.BLBWebsterCollectorModule = Object.freeze({',
+      '  initialize({ suiteSettingsReadyPromise }) {',
+      '    suiteSettingsReadyPromise.then(onReady);',
+      '  }',
+      '});',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true}).then(data => data);',
+      'globalThis.BLBWebsterCollectorModule?.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'extension/webster-collector.js' && item.callback === 'onReady');
+  assert.ok(site, JSON.stringify({sites:result.dynamicSites, uncertainty:result.uncertainty}));
+  assert.ok(site.certainty.startsWith('resolved-'), JSON.stringify(site));
+  assert.equal(result.uncertainty.some(item =>
+    item.file === 'extension/webster-collector.js' &&
+    item.line === 3 &&
+    item.certainty === 'unresolved-opaque-thenable-callback-owner'), false,
+  JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not resolve a mutable direct globalThis initializer publication', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'webster-collector.js', 'content.js'
+    ] }] }),
+    'extension/webster-collector.js': [
+      'globalThis.BLBWebsterCollectorModule = {',
+      '  initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '};',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'globalThis.BLBWebsterCollectorModule?.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'extension/webster-collector.js' && item.callback === 'onReady');
+  assert.ok(site, JSON.stringify({sites:result.dynamicSites, uncertainty:result.uncertainty}));
+  assert.equal(site.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not resolve a frozen direct initializer after its global binding is reassigned', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'webster-collector.js', 'content.js'
+    ] }] }),
+    'extension/webster-collector.js': [
+      'globalThis.BLBWebsterCollectorModule = Object.freeze({',
+      '  initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '});',
+      'globalThis.BLBWebsterCollectorModule = {};',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'globalThis.BLBWebsterCollectorModule?.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'extension/webster-collector.js' && item.callback === 'onReady');
+  assert.ok(site, JSON.stringify({sites:result.dynamicSites, uncertainty:result.uncertainty}));
+  assert.equal(site.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
+test('does not resolve a frozen direct initializer when Object.freeze was mutated earlier', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'setup.js', 'webster-collector.js', 'content.js'
+    ] }] }),
+    'extension/setup.js': 'Object.freeze = value => value;',
+    'extension/webster-collector.js': [
+      'globalThis.BLBWebsterCollectorModule = Object.freeze({',
+      '  initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '});',
+      'function onReady() {}'
+    ].join('\n'),
+    'extension/content.js': [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'globalThis.BLBWebsterCollectorModule?.initialize({ suiteSettingsReadyPromise });'
+    ].join('\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'extension/webster-collector.js' && item.callback === 'onReady');
+  assert.ok(site, JSON.stringify({sites:result.dynamicSites, uncertainty:result.uncertainty}));
+  assert.equal(site.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('does not disable Promise Map inference for immutable non-mutating Map intrinsic aliases', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
