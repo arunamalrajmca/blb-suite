@@ -343,6 +343,44 @@ function reflectiveInvocationArgumentPositions(ast, unresolved) {
   });
   return positions;
 }
+function localFunctionParameterTargets(ast, argumentIdentifier) {
+  const argumentVariable = bindingVariable(ast, argumentIdentifier);
+  if (!argumentVariable) return [];
+  const argumentPosition = argumentIdentifier.start + ':' + argumentIdentifier.end;
+  const targets = [];
+  visit(ast, node => {
+    if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
+    const argumentIndex = node.arguments.findIndex(argument =>
+      argument?.type === 'Identifier' &&
+      argument.start + ':' + argument.end === argumentPosition);
+    if (argumentIndex < 0) return;
+    const calleeVariable = bindingVariable(ast, node.callee);
+    if (!calleeVariable) return;
+    const declarationIdentifier = bindingDeclarationIdentifier(ast, node.callee);
+    if (!declarationIdentifier) return;
+    const writes = (calleeVariable.references || []).filter(reference =>
+      reference.isWrite() && reference.identifier.start !== declarationIdentifier.start);
+    if (writes.length || calleeVariable.defs?.length !== 1) return;
+    const definitions = [];
+    visit(ast, candidate => {
+      if (candidate.type === 'FunctionDeclaration' &&
+          candidate.id?.start === declarationIdentifier.start) definitions.push(candidate);
+      else if (candidate.type === 'VariableDeclarator' &&
+          candidate.id?.type === 'Identifier' &&
+          candidate.id.start === declarationIdentifier.start &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(candidate.init?.type)) {
+        definitions.push(candidate.init);
+      }
+    });
+    if (definitions.length !== 1) return;
+    const fn = definitions[0], parameter = fn.params[argumentIndex];
+    if (parameter?.type !== 'Identifier') return;
+    const parameterDeclaration = bindingDeclarationIdentifier(ast, parameter);
+    if (!parameterDeclaration) return;
+    targets.push({ parameterDeclaration, parameterName: parameter.name });
+  });
+  return targets;
+}
 function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initializerWriteStart = null, unresolved = new Set(), seenBindings = new Set()) {
   const bindingMarker = identifier.start + ':' + identifier.end;
   if (seenBindings.has(bindingMarker)) return;
@@ -397,6 +435,21 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
     reportCodeGenerationAliasUse(file, ast, targetDeclaration, target.name, add,
       copyWriteStart, unresolved, seenBindings);
   });
+  const forwardedPositions = new Set();
+  for (const reference of references) {
+    if (!reference.isRead()) continue;
+    const position = reference.identifier.start + ':' + reference.identifier.end;
+    for (const target of localFunctionParameterTargets(ast, reference.identifier)) {
+      forwardedPositions.add(position);
+      add(file, target.parameterDeclaration, 'dynamic-code-generation-alias-parameter-forward',
+        'local function parameter ' + target.parameterName +
+          ' receives code-generation alias binding ' + name +
+          '; downstream API identity remains unresolved',
+        'unresolved-alias-identity');
+      reportCodeGenerationAliasUse(file, ast, target.parameterDeclaration,
+        target.parameterName, add, null, unresolved, seenBindings);
+    }
+  }
   const parentByPosition = new Map();
   visit(ast, (node, parent) => {
     if (node.type === 'Identifier') parentByPosition.set(node.start + ':' + node.end, parent);
@@ -413,7 +466,7 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
       add(file, reference.identifier, 'dynamic-code-generation-alias-indirect-use',
         'binding ' + name + ' is used through call/apply/bind or Reflect.apply/construct; eventual execution and original API identity are unresolved',
         'unresolved-alias-identity');
-    } else if (!copiedPositions.has(position)) {
+    } else if (!copiedPositions.has(position) && !forwardedPositions.has(position)) {
       const parent = parentByPosition.get(position);
       const escapes = parent?.type === 'ReturnStatement' ||
         parent?.type === 'CallExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
