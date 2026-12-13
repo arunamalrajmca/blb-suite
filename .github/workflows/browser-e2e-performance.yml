@@ -217,7 +217,24 @@ jobs:
             cp "$RUNNER_TEMP/blb-ci-checkpoints/original-show-on-blb-benchmark/original-performance-smoke.jsonl" "$RUNNER_TEMP/original-performance-smoke.jsonl"
           fi
 
+      - name: Detect end-user production changes for performance qualification
+        id: production_changes
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=false
+          while IFS= read -r path; do
+            case "$path" in
+              extension/icons/*|extension/store-assets/*|extension/THIRD-PARTY-NOTICES.txt) ;;
+              extension/*|package.json|package-lock.json) changed=true ;;
+            esac
+          done < <(git diff --name-only "$PR_BASE_SHA"...HEAD)
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "End-user production changes detected: $changed"
+
       - name: Require measured performance qualification
+        if: ${{ github.event_name != 'pull_request' || steps.production_changes.outputs.changed == 'true' }}
         uses: ./.github/actions/ci-section-checkpoint
         with:
           section: performance-qualification
