@@ -14,7 +14,8 @@ export const featureSpecs = [
       "tests/browser/redirect-toggle-isolation.spec.js",
       "tests/browser/content-feature-refresh-races.spec.js",
       "tests/browser/multiverse-clipboard-reference-pattern.spec.js",
-      "tests/browser/selection-phase-performance.spec.js"
+      "tests/browser/selection-phase-performance.spec.js",
+      "tests/browser/social-feed-selection-latency.spec.js"
     ]
   },
   {
@@ -194,6 +195,7 @@ export const mappedSpecs = new Set(["tests/browser/redirect-hostnames.spec.js",
   "tests/browser/omnibox-boolean-operators.spec.js",
   "tests/browser/e2e-core-user-actions.spec.js",
   "tests/browser/selection-phase-performance.spec.js",
+  "tests/browser/social-feed-selection-latency.spec.js",
   "tests/browser/service-worker-lifecycle.spec.js",
   "tests/browser/service-worker-shortcut-headed.spec.js",
   "tests/browser/replaced-tab-lifecycle-races.spec.js",
@@ -335,6 +337,7 @@ export const groupBRequiredSpecs = new Set([
 export const referenceRequiredSpecs = new Set([
   "tests/browser/extension-reference-actions.spec.js",
   "tests/browser/selection-phase-performance.spec.js",
+  "tests/browser/social-feed-selection-latency.spec.js",
   "tests/browser/service-worker-lifecycle.spec.js",
   "tests/browser/context-menu-visibility-event-lifecycle.spec.js",
   "tests/browser/replaced-tab-lifecycle-races.spec.js",
@@ -375,6 +378,7 @@ export const referenceDelegatedSpecs = new Set([
   "tests/browser/research-dom-smoke.spec.js",
   "tests/browser/right-panel-default-expanded.spec.js",
   "tests/browser/selection-phase-performance.spec.js",
+  "tests/browser/social-feed-selection-latency.spec.js",
   "tests/browser/service-worker-lifecycle.spec.js",
   "tests/browser/context-menu-visibility-event-lifecycle.spec.js",
   "tests/browser/replaced-tab-lifecycle-races.spec.js",
