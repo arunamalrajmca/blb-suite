@@ -111,10 +111,16 @@
       } catch (_) {}
     };
   
+    // Select the single capture path from the URL before doing any asynchronous
+    // master-switch or Study-session checks. Most BLB pages are not capture routes.
     const runStudyCapture = () => {
       if (!active) return;
-      void captureStudyRefs();
-      void captureStrong();
+      const path = location.pathname;
+      if (/\/lexicon\/(g|h)\d+\//i.test(path)) {
+        void captureStrong();
+      } else if (/^\/kjv\//i.test(path) || /\/search\/(?:search|preSearch)\.cfm/i.test(path)) {
+        void captureStudyRefs();
+      }
     };
     if (document.readyState === 'loading') {
       startupListener = runStudyCapture;
