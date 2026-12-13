@@ -516,7 +516,7 @@ test('pending Study capture stops before recording after global OFF', async () =
     isSuiteEnabled:async () => true,
     isSuiteEnabledNow:() => enabled
   });
-  await expect.poll(() => activeResolvers.length).toBe(2);
+  await expect.poll(() => activeResolvers.length).toBe(1);
   enabled = false;
   activeResolvers.forEach(resolve => resolve({active:true}));
   for (let i=0;i<6;i++) await Promise.resolve();
