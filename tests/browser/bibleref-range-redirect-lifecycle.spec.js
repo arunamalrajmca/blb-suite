@@ -235,7 +235,8 @@ test('BibleRef range link falls back to its original destination when runtime me
 });
 
 
-\ntest('BibleRef range link falls back when runtime messaging throws synchronously', async ({
+
+test('BibleRef range link falls back when runtime messaging throws synchronously', async ({
   page, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.set({
