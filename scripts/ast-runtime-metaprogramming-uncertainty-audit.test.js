@@ -975,7 +975,7 @@ test('carries computed-member uncertainty through copied aliases and reassignmen
     'MutableCopy("return 2");',
     'const { constructor: KnownConstructor } = sourceObject;',
     'KnownConstructor("return 3");'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const computedIdentities = result.observations.filter(item =>
     item.kind === 'computed-member-alias-identity');
