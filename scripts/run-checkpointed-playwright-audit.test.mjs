@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   createShardManifest,
   isCompatibleShardManifest,
+  isExpectedSkippedBrowserTestRecord,
   isSuccessfulBrowserTestRecord,
   invalidateChangedSpecShards,
   partitionTests,
@@ -177,16 +178,51 @@ test('a changed inventory invalidates every old shard result', () => {
   }
 });
 
-test('browser checkpoint records accept only tests that actually passed', () => {
+test('browser checkpoint records distinguish passed tests from expected skips', () => {
   assert.equal(isSuccessfulBrowserTestRecord({
     status: 'passed', overallStatus: 'expected', expectedStatus: 'passed'
   }), true);
+  assert.equal(isExpectedSkippedBrowserTestRecord({
+    status: 'skipped', overallStatus: 'skipped', expectedStatus: 'skipped'
+  }), true);
   for (const record of [
-    { status: 'skipped', overallStatus: 'skipped', expectedStatus: 'skipped' },
     { status: 'skipped', overallStatus: 'skipped', expectedStatus: 'passed' },
     { status: 'failed', overallStatus: 'unexpected', expectedStatus: 'passed' },
     { status: 'timedOut', overallStatus: 'unexpected', expectedStatus: 'passed' },
     { status: 'passed', overallStatus: 'expected', expectedStatus: 'skipped' },
     { status: 'passed', overallStatus: 'flaky', expectedStatus: 'passed' }
-  ]) assert.equal(isSuccessfulBrowserTestRecord(record), false, JSON.stringify(record));
+  ]) {
+    assert.equal(isSuccessfulBrowserTestRecord(record), false, JSON.stringify(record));
+    assert.equal(isExpectedSkippedBrowserTestRecord(record), false, JSON.stringify(record));
+  }
+});
+
+test('expected skipped tests are checkpointed as completed without being counted as passed', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-expected-skips-'));
+  const list = path.join(directory, 'test-list.txt');
+  const checkpoint = path.join(directory, 'checkpoints');
+  fs.writeFileSync(list, entries.join('\\n') + '\\n');
+  const calls = [];
+  const executeShard = (tests, index) => {
+    calls.push(index);
+    return {
+      passed:true,
+      exitCode:0,
+      validReport:true,
+      passedEntries:tests.slice(0, -1),
+      skippedEntries:[tests[tests.length - 1]]
+    };
+  };
+  const args = { testListPath:list, directory:checkpoint, sourceSha, fingerprint, shardCount:4, executeShard };
+  try {
+    const result = runCheckpointedBrowserAudit(args);
+    assert.equal(result.shards.every(shard => shard.status === 'passed'), true);
+    assert.equal(result.shards.every(shard => shard.passedTests.length === shard.tests.length - 1), true);
+    assert.equal(result.shards.every(shard => shard.skippedTests.length === 1), true);
+    calls.length = 0;
+    runCheckpointedBrowserAudit(args);
+    assert.deepEqual(calls, []);
+  } finally {
+    fs.rmSync(directory, { recursive:true, force:true });
+  }
 });
