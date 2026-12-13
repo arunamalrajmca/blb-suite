@@ -89,7 +89,7 @@ This qualifies only the DailyVerses topic-page path. Other source hosts remain u
 
 ## The King's Bible Concordance pagination dependency-isolation experiment
 
-The profile spec runs 31 paired activations on a synthetic three-page Concordance entry. Each page contains structured `/Bible/<book>/<chapter>?verse=<n>` links; one reference is duplicated across pages so the collector must deduplicate while traversing the pagination routes. The fixture also exercises the production fallback that probes numbered Concordance routes when numbered pagination controls are absent.
+The profile spec runs 31 paired activations on a synthetic three-page Concordance entry. Each page contains structured `/Bible/<book>/<chapter>?verse=<n>` links; one reference is duplicated across pages so the collector must deduplicate while traversing the pagination routes. The fixture deliberately omits the numbered pagination block, exercising the production fallback that probes up to ten numbered Concordance routes; pages beyond the three available fixture pages return 404 and must be skipped cleanly.
 
 The test verifies the production 24-file registration before changing only the test context's isolated-world registration to the 11-file candidate. It checks the Kings Bible collector module and registry entry, clicks the collector button, and requires the same four unique KJV references from all three pages for both variants.
 
