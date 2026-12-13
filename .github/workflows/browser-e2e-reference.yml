@@ -520,8 +520,6 @@ jobs:
           FEATURES_RESULT: ${{ needs.browser-e2e-features.result }}
           GROUPS_RESULT: ${{ needs.grouped-browser-e2e.result }}
           RUNTIME_CHANGED: ${{ needs.change-detection.outputs.runtime_changed }}
-          FULL_BROWSER_SUITE: ${{ needs.change-detection.outputs.full_browser_suite }}
-          CHANGED_SPECS: ${{ needs.change-detection.outputs.changed_specs }}
           FOCUSED_SPECS: ${{ needs.change-detection.outputs.focused_specs }}
           FOCUSED_RESULT: ${{ needs.focused-test-only-behavior.result }}
         shell: bash
