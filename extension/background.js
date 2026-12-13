@@ -229,7 +229,27 @@ function scheduleStudyAutoStopAlarmRefresh() {
   studyAutoStopAlarmRefreshPromise = refreshStudyAutoStopAlarm(chrome.alarms, generation).catch(() => {});
   return studyAutoStopAlarmRefreshPromise;
 }
+function scheduleStudyAutoStopAlarmEnsure() {
+  const generation = ++studyAutoStopAlarmRefreshGeneration;
+  studyAutoStopAlarmRefreshPromise = ensureStudyAutoStopAlarm(chrome.alarms, generation).catch(() => {});
+  return studyAutoStopAlarmRefreshPromise;
+}
 async function refreshStudyAutoStopAlarm(alarms = chrome.alarms, expectedGeneration = null) {
+  const isCurrentRefresh = () =>
+    expectedGeneration === null || expectedGeneration === studyAutoStopAlarmRefreshGeneration;
+  const master = await isSuiteEnabled();
+  if (!isCurrentRefresh()) return;
+  await alarms.clear(STUDY_AUTOSTOP_ALARM);
+  if (!isCurrentRefresh() || !master) return;
+  const minutes = await getStudyAutoStopMinutes();
+  if (!isCurrentRefresh()) return;
+  const data = await chrome.storage.local.get({currentStudySessionId:null});
+  if (!isCurrentRefresh() || !data.currentStudySessionId || minutes <= 0) return;
+  // Explicit session/setting changes re-arm the next one-minute check so the
+  // cadence starts from the newly active recording or saved preference.
+  await alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
+}
+async function ensureStudyAutoStopAlarm(alarms = chrome.alarms, expectedGeneration = null) {
   const isCurrentRefresh = () =>
     expectedGeneration === null || expectedGeneration === studyAutoStopAlarmRefreshGeneration;
   const master = await isSuiteEnabled();
@@ -247,14 +267,11 @@ async function refreshStudyAutoStopAlarm(alarms = chrome.alarms, expectedGenerat
     return;
   }
   // The top-level service-worker startup check runs on every worker activation,
-  // not only browser startup. Recreating a same-name alarm replaces its deadline,
-  // which can postpone Study auto-stop after unrelated worker wakeups. Preserve
-  // a healthy one-minute alarm and create it only when missing or outdated.
+  // not only browser startup. Preserve a healthy one-minute alarm deadline so
+  // unrelated worker wakeups cannot postpone the inactivity check.
   const existing = await alarms.get(STUDY_AUTOSTOP_ALARM);
   if (!isCurrentRefresh()) return;
   if (existing && Number(existing.periodInMinutes) === 1) return;
-  // Alarm creation is asynchronous in supported Chrome versions. Await it so
-  // callers can detect a failed schedule and roll back/report the preference.
   await alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
 }
 
@@ -8722,4 +8739,4 @@ installPdfSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastF
     }
   })
   .catch(() => {})).catch(() => {});
-scheduleStudyAutoStopAlarmRefresh();
+scheduleStudyAutoStopAlarmEnsure();
