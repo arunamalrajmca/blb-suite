@@ -8818,11 +8818,11 @@ test('resolves the Webster-style frozen globalThis method initializer Promise ac
       '  }',
       '});',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true}).then(data => data);',
       'globalThis.BLBWebsterCollectorModule?.initialize({ suiteSettingsReadyPromise });'
-    ].join('\\n')
+    ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
     item.file === 'extension/webster-collector.js' && item.callback === 'onReady');
@@ -8847,11 +8847,11 @@ test('does not resolve a mutable direct globalThis initializer publication', () 
       '  initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
       '};',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const suiteSettingsReadyPromise = Promise.resolve();',
       'globalThis.BLBWebsterCollectorModule?.initialize({ suiteSettingsReadyPromise });'
-    ].join('\\n')
+    ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
     item.file === 'extension/webster-collector.js' && item.callback === 'onReady');
@@ -8872,11 +8872,11 @@ test('does not resolve a frozen direct initializer when Object.freeze was mutate
       '  initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
       '});',
       'function onReady() {}'
-    ].join('\\n'),
+    ].join('\n'),
     'extension/content.js': [
       'const suiteSettingsReadyPromise = Promise.resolve();',
       'globalThis.BLBWebsterCollectorModule?.initialize({ suiteSettingsReadyPromise });'
-    ].join('\\n')
+    ].join('\n')
   });
   const site = result.dynamicSites.find(item =>
     item.file === 'extension/webster-collector.js' && item.callback === 'onReady');
@@ -11650,7 +11650,7 @@ test('describes VM source construction without treating assembled source as exac
       'const extracted = raw.slice(0);',
       'const concatenated = raw + suffix;',
       'const templated = `${raw}`;',
-      "const joined = [raw, suffix].join('\\n');",
+      "const joined = [raw, suffix].join('\n');",
       'const extractedFromFile = sourceA.slice(0);',
       'const combinedFromFiles = sourceA + sourceB;',
       "const replacedFromFiles = sourceA.replace('sourceA', sourceB);",
@@ -11818,7 +11818,7 @@ test('keeps mutable array fragments unresolved when joined into VM source', () =
       "const fragments = [];",
       "fragments.push(fs.readFileSync(path.resolve(__dirname, '../extension/source.js'), 'utf8'));",
       "fragments.push('globalThis.fromFixture = true;');",
-      "const assembled = fragments.join('\\n');",
+      "const assembled = fragments.join('\n');",
       "vm.runInNewContext(assembled, {});"
     ].join('\n')
   });
@@ -11898,7 +11898,7 @@ test('traces immutable dynamic-source arguments across verified Playwright page.
       "const path = require('node:path');",
       "const sourceA = fs.readFileSync(path.resolve(__dirname, '../../extension/source-a.js'), 'utf8');",
       "const sourceB = fs.readFileSync(path.resolve(__dirname, '../../extension/source-b.js'), 'utf8');",
-      "const helpers = [sourceA, sourceB].join('\\n');",
+      "const helpers = [sourceA, sourceB].join('\n');",
       'test("dynamic source argument", async ({ page }) => {',
       ...body,
       '});'
