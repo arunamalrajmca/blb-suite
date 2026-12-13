@@ -137,14 +137,17 @@ function run(command, args, label) {
 function normalizeTestOutput(output) {
   return output.split(/\r?\n/)
     .filter(line => !/^# (?:duration_ms|tests|suites|pass|fail|cancelled|skipped|todo)\b/.test(line))
-    .map(line => line.replace(/duration_ms:\s*[0-9.]+/g, 'duration_ms:<timing>'))
+    .map(line => line
+      .replace(/duration_ms:\s*[0-9.]+/g, 'duration_ms:<timing>')
+      .replace(/(\b[A-Za-z0-9_-]*seconds=)[0-9]+(?:\.[0-9]+)?/g, '$1<timing>'))
     .join('\n').trim();
 }
 
 // Wall-clock diagnostics are intentionally excluded from semantic equivalence:
 // parallel scheduling changes timings and can reorder the "slowest files" list.
-// All substantive summary lines, findings/counts, uncertainty inventories and
-// graph-edge output remain byte-for-byte compared.
+// Normalize only scalar fields whose names end in "seconds"; retain their metric
+// names and every non-timing value. Findings/counts, uncertainty inventories,
+// and graph-edge output remain byte-for-byte compared.
 export function normalizeAnalysisOutput(output) {
   const traversalPrefix = 'Runtime-flow AST traversal callsite profile: ';
   const subphasePrefix = 'Runtime-flow AST traversal subphase profile: ';
@@ -178,6 +181,7 @@ export function normalizeAnalysisOutput(output) {
       }
       return line;
     })
+    .map(line => line.replace(/(\b[A-Za-z0-9_-]*seconds=)[0-9]+(?:\.[0-9]+)?/g, '$1<timing>'))
     .join('\n').trim();
 }
 async function executeTask(task, mode) {
