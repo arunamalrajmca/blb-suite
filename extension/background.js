@@ -2559,7 +2559,10 @@ async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) 
   if (!forceNew) {
     const rememberedId = blbLogicalTabRegistry.get(key);
     const remembered = await getLiveTabById(rememberedId);
-    if (remembered?.id != null) return {tab: remembered, reused: true};
+    const rememberedUrl = String(remembered?.pendingUrl || remembered?.url || '');
+    if (remembered?.id != null && canonicalBlbTabKey(rememberedUrl) === key) {
+      return {tab: remembered, reused: true};
+    }
     if (rememberedId != null) blbLogicalTabRegistry.delete(key);
 
     // Service workers can be suspended between two user invocations, so the
