@@ -344,6 +344,10 @@ test("The King's Bible collector releases its button and click callback on reinj
   };
   document.body = new MockElement('body', document);
   let dragCleanupCalls = 0;
+  let bodyObserverCallback = null;
+  let nextFrameId = 0;
+  const scheduledFrames = new Map();
+  const cancelledFrames = [];
   const storageListeners = new Set();
   const context = {
     document,
@@ -376,9 +380,17 @@ test("The King's Bible collector releases its button and click callback on reinj
     },
     setTimeout() { return 1; },
     clearTimeout() {},
-    requestAnimationFrame() { return 1; },
-    cancelAnimationFrame() {},
+    requestAnimationFrame(callback) {
+      const id = ++nextFrameId;
+      scheduledFrames.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame(id) {
+      cancelledFrames.push(id);
+      scheduledFrames.delete(id);
+    },
     MutationObserver: class {
+      constructor(callback) { bodyObserverCallback = callback; }
       observe() {}
       disconnect() {}
     },
@@ -404,7 +416,14 @@ test("The King's Bible collector releases its button and click callback on reinj
   const firstClick = firstButton.listeners.get('click') || [];
   expect(firstClick).toHaveLength(1);
 
+  expect(bodyObserverCallback).toBeInstanceOf(Function);
+  bodyObserverCallback();
+  expect(scheduledFrames.size).toBe(1);
+  const queuedFrameId = [...scheduledFrames.keys()][0];
+
   context.__blbKingsBibleCollectorCleanup();
+  expect(cancelledFrames).toContain(queuedFrameId);
+  expect(scheduledFrames.size).toBe(0);
   expect(document.getElementById('blb-suite-kingsbible-multiverse')).toBeNull();
   expect(firstButton.listeners.get('click')).toHaveLength(0);
   expect(dragCleanupCalls).toBe(1);
