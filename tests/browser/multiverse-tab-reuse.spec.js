@@ -46,6 +46,41 @@ async function getTrackedMultiVerseTabs(extensionWorker, tabIds = []) {
   }, tabIds);
 }
 
+test('stale remembered BLB tab IDs are not reused after the tab navigates elsewhere', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalGet = chrome.tabs.get;
+    const originalQuery = chrome.tabs.query;
+    const originalCreate = chrome.tabs.create;
+    const target = 'https://www.blueletterbible.org/kjv/genesis/3/';
+    const key = canonicalBlbTabKey(target);
+    let created = 0;
+    blbLogicalTabRegistry.set(key, 940023);
+    chrome.tabs.get = async () => ({id:940023, url:'https://example.com/left-blb/'});
+    chrome.tabs.query = async () => [];
+    chrome.tabs.create = async options => {
+      created++;
+      return {id:940024, url:options.url};
+    };
+    try {
+      const outcome = await createBlbTabGeneric(target, false);
+      return {
+        tabId:outcome.tab?.id ?? null,
+        reused:outcome.reused,
+        created
+      };
+    } finally {
+      chrome.tabs.get = originalGet;
+      chrome.tabs.query = originalQuery;
+      chrome.tabs.create = originalCreate;
+      blbLogicalTabRegistry.delete(key);
+      intentionalNewBlbTabs.delete(940024);
+    }
+  });
+  expect(result.tabId).toBe(940024);
+  expect(result.reused).toBe(false);
+  expect(result.created).toBe(1);
+});
+
 test('destination reuse prefers a tab pending URL over its previous committed URL', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalQuery = chrome.tabs.query;
