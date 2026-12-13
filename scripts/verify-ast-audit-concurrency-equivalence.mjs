@@ -228,8 +228,8 @@ function describeDifference(expected, actual) {
   if (expected === undefined || actual === undefined) {
     return { expectedPresent: expected !== undefined, actualPresent: actual !== undefined };
   }
-  const expectedLines = expected.split(/\\r?\\n/);
-  const actualLines = actual.split(/\\r?\\n/);
+  const expectedLines = expected.split(String.fromCharCode(10));
+  const actualLines = actual.split(String.fromCharCode(10));
   const limit = Math.min(expectedLines.length, actualLines.length);
   let firstDifferentLine = 0;
   while (firstDifferentLine < limit && expectedLines[firstDifferentLine] === actualLines[firstDifferentLine]) {
@@ -266,8 +266,7 @@ function compare(reference, candidate, label) {
     const report = { label, mismatchCount: mismatches.length, mismatches };
     const reportFile = path.join(temp, 'equivalence-mismatch-' + Date.now() + '.json');
     fs.writeFileSync(reportFile, JSON.stringify(report, null, 2) + '\n');
-    throw new Error(label + ' mismatches; detailed first-difference report=' + reportFile +
-      '\\n' + JSON.stringify(report, null, 2));
+    throw new Error(label + ' mismatches; detailed first-difference report=' + reportFile + String.fromCharCode(10) + JSON.stringify(report, null, 2));
   }
 }
 async function main() {
