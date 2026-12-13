@@ -15,6 +15,7 @@ export const featureSpecs = [
       "tests/browser/content-feature-refresh-races.spec.js",
       "tests/browser/multiverse-clipboard-reference-pattern.spec.js",
       "tests/browser/selection-phase-performance.spec.js",
+  "tests/browser/social-feed-selection-latency.spec.js",
       "tests/browser/social-feed-selection-latency.spec.js"
     ]
   },
