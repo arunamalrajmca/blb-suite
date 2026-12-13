@@ -48,27 +48,31 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
       async function captureWebsterWord() {
         async function sendCaptureMessage(message) {
           let lastError = null;
-          for (let attempt = 0; attempt < 2; attempt++) {
+          for (let attempt = 0; attempt < 2 && collectorActive; attempt++) {
             try {
               const response = await chrome.runtime.sendMessage(message);
+              if (!collectorActive) return null;
               if (response?.ok !== false) return response;
               lastError = new Error(response.error || 'Webster Study capture request was rejected');
             } catch (error) {
+              if (!collectorActive) return null;
               lastError = error;
             }
             if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 100));
           }
+          if (!collectorActive) return null;
           throw lastError || new Error('Webster Study capture message failed');
         }
 
         try {
-          if (!(await isSuiteEnabled()) || !isSuiteEnabledNow()) return;
+          if (!collectorActive || !(await isSuiteEnabled()) || !collectorActive || !isSuiteEnabledNow()) return;
           const active = await sendCaptureMessage({type:'blbSuiteStudyCaptureActive'});
-          if (!active?.active || !isSuiteEnabledNow()) return;
+          if (!collectorActive || !active?.active || !isSuiteEnabledNow()) return;
           const parts = location.pathname.split('/').filter(Boolean);
           if (parts.length !== 2 || parts[0].toLowerCase() !== 'dictionary') return;
           const word = normalizeSelectionText(decodeURIComponent(parts[1]).replace(/[-_]+/g,' '));
           if (!word || /^(search|index|browse|title-page)$/i.test(word)) return;
+          if (!collectorActive) return;
           await sendCaptureMessage({type:'blbSuiteCaptureStudySearchTerm', term:word});
         } catch (_) {}
       }
