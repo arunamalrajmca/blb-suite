@@ -8860,6 +8860,31 @@ test('does not resolve a mutable direct globalThis initializer publication', () 
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
 });
 
+test('does not resolve a frozen direct initializer after its global binding is reassigned', () => {
+  const result = run({
+    'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
+    'extension/manifest.json': JSON.stringify({ content_scripts: [{ js: [
+      'webster-collector.js', 'content.js'
+    ] }] }),
+    'extension/webster-collector.js': [
+      'globalThis.BLBWebsterCollectorModule = Object.freeze({',
+      '  initialize({ suiteSettingsReadyPromise }) { suiteSettingsReadyPromise.then(onReady); }',
+      '});',
+      'globalThis.BLBWebsterCollectorModule = {};',
+      'function onReady() {}'
+    ].join('\\n'),
+    'extension/content.js': [
+      'const suiteSettingsReadyPromise = Promise.resolve();',
+      'globalThis.BLBWebsterCollectorModule?.initialize({ suiteSettingsReadyPromise });'
+    ].join('\\n')
+  });
+  const site = result.dynamicSites.find(item =>
+    item.file === 'extension/webster-collector.js' && item.callback === 'onReady');
+  assert.ok(site, JSON.stringify({sites:result.dynamicSites, uncertainty:result.uncertainty}));
+  assert.equal(site.certainty, 'unresolved-opaque-thenable-callback-owner', JSON.stringify(site));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
+
 test('does not resolve a frozen direct initializer when Object.freeze was mutated earlier', () => {
   const result = run({
     'package.json': JSON.stringify({ scripts: { audit: 'node scripts/main.js' } }),
