@@ -190,3 +190,87 @@ test('BLB links are not intercepted until the master setting is ready', async ({
     'https://www.blueletterbible.org/kjv/gen/1/1-31/'
   ]);
 });
+
+test('verse-link navigation registry releases removed links and restores them before reinsertion', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({ masterEnabled: true });
+  await serveBlbFixture(context);
+  await page.goto(HOME_URL, { waitUntil: 'domcontentloaded' });
+
+  const tabId = await extensionWorker.evaluate(async url =>
+    (await chrome.tabs.query({ url }))[0]?.id
+  , HOME_URL);
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const measurement = await extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: async () => {
+        const NativeMap = globalThis.Map;
+        let trackedMap = null;
+        globalThis.Map = class AuditTrackedMap extends NativeMap {
+          constructor(...args) { super(...args); trackedMap = this; }
+        };
+        let instance;
+        try {
+          instance = globalThis.BLBVerseLinkNavigationModule.initialize({
+            BLB_HOSTNAME: 'blueletterbible.org',
+            isSuiteEnabledNow: () => true,
+            isModifiedLinkActivation: () => false,
+            openBlbDestinationFromContent: () => {},
+            suiteSettingsReadyPromise: Promise.resolve()
+          });
+        } finally {
+          globalThis.Map = NativeMap;
+        }
+        if (!trackedMap || !instance) throw new Error('Could not capture verse-link registry');
+        const baselineSize = trackedMap.size;
+        const container = document.createElement('div');
+        container.id = 'bVerse_retention_audit';
+        const links = [];
+        for (let index = 0; index < 24; index++) {
+          const link = document.createElement('a');
+          link.href = 'https://www.blueletterbible.org/lexicon/g' + (index + 1) + '/';
+          if (index === 0) link.setAttribute('target', '_self');
+          link.textContent = 'Strong ' + (index + 1);
+          container.appendChild(link);
+          links.push(link);
+        }
+        document.body.appendChild(container);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const registrySizeAfterInsert = trackedMap.size;
+        const markedAfterInsert = links.filter(link => link.getAttribute('target') === '_blank').length;
+        container.remove();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const registrySizeAfterRemoval = trackedMap.size;
+        const detachedReferencesRetained = links.filter(link => trackedMap.has(link)).length;
+        const originalTargetsRestored = links.every((link, index) =>
+          link.getAttribute('target') === (index === 0 ? '_self' : null)
+        );
+        document.body.appendChild(container);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const registrySizeAfterReinsert = trackedMap.size;
+        const targetsRestoredAfterReinsert = links.every(link => link.getAttribute('target') === '_blank');
+        instance.cleanup();
+        return {
+          linkCount: links.length, baselineSize, registrySizeAfterInsert,
+          markedAfterInsert, registrySizeAfterRemoval, detachedReferencesRetained,
+          originalTargetsRestored, registrySizeAfterReinsert, targetsRestoredAfterReinsert
+        };
+      }
+    });
+    return injected.result;
+  }, tabId);
+
+  expect(measurement.linkCount).toBe(24);
+  expect(measurement.registrySizeAfterInsert).toBe(measurement.baselineSize + 24);
+  expect(measurement.markedAfterInsert).toBe(24);
+  expect(measurement.registrySizeAfterRemoval).toBe(measurement.baselineSize);
+  expect(measurement.detachedReferencesRetained).toBe(0);
+  expect(measurement.originalTargetsRestored).toBe(true);
+  expect(measurement.registrySizeAfterReinsert).toBe(measurement.baselineSize + 24);
+  expect(measurement.targetsRestoredAfterReinsert).toBe(true);
+});
