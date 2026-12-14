@@ -213,7 +213,8 @@ async function runMinimalScriptTaggerClick(settings, eventOverrides = {}) {
       },
       runtime: { sendMessage: async message => { messages.push(message); return {ok:true}; } }
     },
-    document: { addEventListener: (type, listener) => { listeners[type] = listener; } }
+    document: { addEventListener: (type, listener) => { listeners[type] = listener; } },
+    window: { addEventListener() {}, location: { href:'https://example.com/source', assign() {} } }
   };
   context.globalThis = context;
   vm.runInNewContext(scriptTaggerScript, context);
