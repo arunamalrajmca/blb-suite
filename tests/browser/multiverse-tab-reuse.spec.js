@@ -111,6 +111,40 @@ test('coalesced foreground destination request activates a tab created by a back
   expect(result.focusedWindows).toEqual([{id:940032, options:{focused:true}}]);
 });
 
+test('remembered BLB tab remains reusable after a same-site redirect changes its URL', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalGet = chrome.tabs.get;
+    const originalQuery = chrome.tabs.query;
+    const originalCreate = chrome.tabs.create;
+    const target = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
+    const key = canonicalBlbTabKey(target);
+    let created = 0;
+    blbLogicalTabRegistry.set(key, 940025);
+    chrome.tabs.get = async () => ({
+      id:940025,
+      url:'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT'
+    });
+    chrome.tabs.query = async () => [];
+    chrome.tabs.create = async options => {
+      created++;
+      return {id:940026,url:options.url};
+    };
+    try {
+      const outcome = await createBlbTabGeneric(target, false);
+      return {tabId:outcome.tab?.id ?? null,reused:outcome.reused,created};
+    } finally {
+      chrome.tabs.get = originalGet;
+      chrome.tabs.query = originalQuery;
+      chrome.tabs.create = originalCreate;
+      blbLogicalTabRegistry.delete(key);
+      intentionalNewBlbTabs.delete(940026);
+    }
+  });
+  expect(result.tabId).toBe(940025);
+  expect(result.reused).toBe(true);
+  expect(result.created).toBe(0);
+});
+
 test('destination reuse prefers a tab pending URL over its previous committed URL', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalQuery = chrome.tabs.query;
