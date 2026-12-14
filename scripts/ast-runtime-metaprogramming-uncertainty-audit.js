@@ -1142,10 +1142,10 @@ function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
       if (!reference.isRead()) continue;
       const position = reference.identifier.start + ':' + reference.identifier.end;
       const parent = parents.get(position);
-      if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
+      if ((['CallExpression', 'OptionalCallExpression'].includes(parent?.type) || parent?.type === 'NewExpression') &&
           parent.callee?.start === reference.identifier.start &&
           parent.callee?.end === reference.identifier.end) return true;
-      if (parent?.type === 'CallExpression' &&
+      if (['CallExpression', 'OptionalCallExpression'].includes(parent?.type) &&
           parent.arguments.some(argument => argument.start === reference.identifier.start &&
             argument.end === reference.identifier.end) &&
           parent.callee?.type === 'MemberExpression' &&
@@ -1156,7 +1156,7 @@ function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
           parent.callee.object.callee.object.name === 'Promise' &&
           !hasLexicalBindingNamed(ast, 'Promise') &&
           staticMemberProperty(parent.callee.object.callee) === 'resolve') return true;
-      if (parent?.type === 'CallExpression' &&
+      if (['CallExpression', 'OptionalCallExpression'].includes(parent?.type) &&
           parent.arguments.some(argument => argument.start === reference.identifier.start &&
             argument.end === reference.identifier.end) &&
           isClosedNativePromiseQueueCallback(ast, identifier, parent)) return true;
