@@ -51,12 +51,14 @@ test('remembered BLB search tab is reused while preSearch redirects to final sea
     const originalGet = chrome.tabs.get;
     const originalQuery = chrome.tabs.query;
     const originalCreate = chrome.tabs.create;
-    const target = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17.4&t=NLT';
+    const target = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
     const key = canonicalBlbTabKey(target);
+    // BLB rewrites dotted chapter.verse notation to chapter:verse on redirect.
     const navigatingTab = {
       id:940025,
-      url:'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT',
-      pendingUrl:'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT'
+      url:'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT',
+      pendingUrl:'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT'
+    };
     };
     let created = 0;
     blbLogicalTabRegistry.set(key, navigatingTab.id);
@@ -105,8 +107,8 @@ test('Sagacity source-click and ScriptTagger search routes share one in-flight B
       matchingTabIds:tabs.filter(tab => {
         try {
           const url = new URL(tab.pendingUrl || tab.url || '');
-          return /^\\/search\\/(?:preSearch|search)\\.cfm$/i.test(url.pathname) &&
-            (url.searchParams.get('Criteria') || '').trim().replace(/\\s+/g, ' ').toLowerCase() === 'revelation 17.4';
+          return /^\/search\/(?:preSearch|search)\.cfm$/i.test(url.pathname) &&
+            (url.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').replace(/(\d+)\s*\.\s*(\d+(?:-\d+)?)/g, '$1:$2').toLowerCase() === 'revelation 17:4';
         } catch (_) { return false; }
       }).map(tab => tab.id)
     };
