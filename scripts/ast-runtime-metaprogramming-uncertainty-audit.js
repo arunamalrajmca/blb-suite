@@ -730,7 +730,8 @@ function reportReflectiveAliasUse(file, ast, identifier, name, add, initializerW
   }
   const memberCalls = new Map();
   visit(ast, node => {
-    if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
+    if (!['CallExpression', 'OptionalCallExpression'].includes(node.type) ||
+        node.callee?.type !== 'MemberExpression' ||
         node.callee.object?.type !== 'Identifier') return;
     memberCalls.set(node.callee.object.start + ':' + node.callee.object.end, node.callee);
   });
@@ -1159,19 +1160,19 @@ function needsScopeAnalysis(ast) {
   ]);
   visit(ast, node => {
     if (needed) return;
-    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' &&
-        KNOWN_GLOBAL_CALLBACK_APIS.has(node.callee.name)) {
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee.type === 'Identifier' && KNOWN_GLOBAL_CALLBACK_APIS.has(node.callee.name)) {
       needed = true;
       return;
     }
-    if ((node.type === 'NewExpression' || node.type === 'CallExpression') &&
+    if ((node.type === 'NewExpression' || node.type === 'CallExpression' || node.type === 'OptionalCallExpression') &&
         node.callee.type === 'Identifier' &&
         ['Proxy', 'eval', 'Function', 'MutationObserver'].includes(node.callee.name)) {
       needed = true;
       return;
     }
-    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
-        staticMemberProperty(node.callee) === 'then' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'MemberExpression' && staticMemberProperty(node.callee) === 'then' &&
         node.callee.object?.type === 'CallExpression' &&
         node.callee.object.callee?.type === 'MemberExpression' &&
         rootIdentifier(node.callee.object.callee)?.name === 'Promise' &&
@@ -1179,7 +1180,8 @@ function needsScopeAnalysis(ast) {
       needed = true;
       return;
     }
-    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression') {
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee.type === 'MemberExpression') {
       const root = rootIdentifier(node.callee);
       const property = node.callee.computed
         ? (node.callee.property.type === 'Literal' ? String(node.callee.property.value) : null)
@@ -1188,8 +1190,8 @@ function needsScopeAnalysis(ast) {
         needed = true;
       }
     }
-    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
-        node.callee.object.type === 'Identifier' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee.type === 'MemberExpression' && node.callee.object.type === 'Identifier' &&
         ['globalThis', 'window', 'self'].includes(node.callee.object.name) &&
         ['eval', 'Function'].includes(staticMemberProperty(node.callee))) {
       needed = true;
@@ -2115,7 +2117,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         });
       }
-      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+      if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+          node.callee?.type === 'MemberExpression' &&
           node.callee.computed && staticMemberProperty(node.callee) === null &&
           node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Reflect' &&
           unresolved.has(node.callee.object.start + ':' + node.callee.object.end)) {
@@ -2141,7 +2144,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'WithStatement') {
         add(file, node, 'dynamic-scope', 'with statement makes identifier/property resolution dependent on runtime object shape');
       }
-      if (node.type === 'CallExpression') {
+      if (['CallExpression', 'OptionalCallExpression'].includes(node.type)) {
         const calleeName = node.callee.type === 'Identifier' ? node.callee.name : null;
         if (calleeName === 'eval' && unresolved.has(node.callee.start + ':' + node.callee.end)) {
           add(file, node, 'dynamic-code-generation', 'eval may execute source that is invisible to static reachability analysis');
@@ -2311,7 +2314,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           add(file, node, 'prototype-mutation', 'assignment to ' + key + ' can change property lookup/inheritance');
         }
       }
-      if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
+      if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+          node.callee.type === 'MemberExpression' &&
           node.callee.object.type === 'Identifier' && node.callee.object.name === 'Object' && unresolved.has(node.callee.object.start + ':' + node.callee.object.end) &&
           ['setPrototypeOf', 'defineProperty', 'defineProperties', 'assign', 'create'].includes(node.callee.property.name) &&
           !(node.callee.property.name === 'create' && node.arguments[0]?.type === 'Literal' && node.arguments[0].value === null)) {
