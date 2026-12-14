@@ -99,8 +99,16 @@
     // second redirect-created tab.
     event.preventDefault();
     event.stopImmediatePropagation();
+    const sourceDocumentUrl = window.location.href;
+    const originalUrl = link.href || link.getAttribute?.('href');
+    let sourceDocumentActive = true;
+    const markSourceDocumentInactive = () => { sourceDocumentActive = false; };
+    window.addEventListener('pagehide', markSourceDocumentInactive, {once:true});
+    window.addEventListener('beforeunload', markSourceDocumentInactive, {once:true});
     const fallbackToOriginalLink = () => {
-      const originalUrl = link.href || link.getAttribute?.('href');
+      // A delayed extension response must not undo a newer navigation or
+      // route change made after the user clicked this link.
+      if (!sourceDocumentActive || window.location.href !== sourceDocumentUrl || !link.isConnected) return;
       if (originalUrl) {
         try { window.location.assign(originalUrl); } catch (_) {}
       }
