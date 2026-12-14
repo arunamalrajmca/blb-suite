@@ -1087,3 +1087,95 @@ test('MultiVerse does not report success when a reused live tab cannot be activa
   expect(failed.result?.ok).toBe(false);
   expect(failed.result?.reason).toBe('tab-open-failed');
 });
+
+test('BLB preSearch and redirected search URLs retain one remembered destination identity', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalGet = chrome.tabs.get;
+    const originalQuery = chrome.tabs.query;
+    const originalCreate = chrome.tabs.create;
+    const target = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
+    const redirected = {
+      id:940031,
+      url:'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT',
+      pendingUrl:''
+    };
+    const key = canonicalBlbTabKey(target);
+    let created = 0;
+    blbLogicalTabRegistry.set(key, redirected.id);
+    chrome.tabs.get = async id => id === redirected.id ? redirected : null;
+    chrome.tabs.query = async () => [];
+    chrome.tabs.create = async options => {
+      created++;
+      return {id:940032,url:options.url};
+    };
+    try {
+      const outcome = await createBlbTabGeneric(target, false);
+      return {
+        tabId:outcome.tab?.id ?? null,
+        reused:outcome.reused,
+        created,
+        sameCanonicalKey:key === canonicalBlbTabKey(redirected.url)
+      };
+    } finally {
+      chrome.tabs.get = originalGet;
+      chrome.tabs.query = originalQuery;
+      chrome.tabs.create = originalCreate;
+      blbLogicalTabRegistry.delete(key);
+      intentionalNewBlbTabs.delete(940032);
+    }
+  });
+
+  expect(result).toEqual({
+    tabId:940031,
+    reused:true,
+    created:0,
+    sameCanonicalKey:true
+  });
+});
+
+test('BLB search tab on apex hostname is rediscovered after the worker registry is empty', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalQuery = chrome.tabs.query;
+    const originalCreate = chrome.tabs.create;
+    const originalEntries = [...blbLogicalTabRegistry.entries()];
+    const target = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
+    const redirected = {
+      id:940033,
+      url:'https://blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT',
+      pendingUrl:''
+    };
+    let created = 0;
+    let queryPatterns = [];
+    blbLogicalTabRegistry.clear();
+    chrome.tabs.query = async query => {
+      queryPatterns = Array.isArray(query?.url) ? query.url : [query?.url];
+      return queryPatterns.includes('https://blueletterbible.org/*') ? [redirected] : [];
+    };
+    chrome.tabs.create = async options => {
+      created++;
+      return {id:940034,url:options.url};
+    };
+    try {
+      const outcome = await createBlbTabGeneric(target, false);
+      return {
+        tabId:outcome.tab?.id ?? null,
+        reused:outcome.reused,
+        created,
+        queriedApexHost:queryPatterns.includes('https://blueletterbible.org/*')
+      };
+    } finally {
+      chrome.tabs.query = originalQuery;
+      chrome.tabs.create = originalCreate;
+      blbLogicalTabRegistry.clear();
+      for (const [key,id] of originalEntries) blbLogicalTabRegistry.set(key,id);
+      intentionalNewBlbTabs.delete(940034);
+    }
+  });
+
+  expect(result).toEqual({
+    tabId:940033,
+    reused:true,
+    created:0,
+    queriedApexHost:true
+  });
+});
