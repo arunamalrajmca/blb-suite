@@ -530,7 +530,8 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
     } else if (!copiedPositions.has(position) && !forwardedPositions.has(position)) {
       const parent = parentByPosition.get(position);
       const escapes = parent?.type === 'ReturnStatement' ||
-        parent?.type === 'CallExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
+        ['CallExpression', 'OptionalCallExpression'].includes(parent?.type) &&
+        parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
         parent?.type === 'NewExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
         parent?.type === 'Property' && parent.value?.start === reference.identifier.start ||
         parent?.type === 'ArrayExpression' && parent.elements?.some(element => element?.start === reference.identifier.start) ||
