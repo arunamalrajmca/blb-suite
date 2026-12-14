@@ -1699,3 +1699,35 @@ test('analyzes optional calls to global and copied reflective APIs', () => {
   assert.ok(result.observations.some(item =>
     item.kind === 'reflective-invocation'), JSON.stringify(result.observations));
 });
+
+
+test('follows aliases through assignment-initialized stable local helper functions', () => {
+  const result = run([
+    'const compile = eval;',
+    'let invoke;',
+    'invoke = function(builder = fallback) { new builder("return 1"); };',
+    'invoke(compile);',
+    'let forward;',
+    'forward = callback => invoke(callback);',
+    'forward(compile);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(result.observations));
+
+  const reassigned = run([
+    'const compile = eval;',
+    'let invoke;',
+    'invoke = function(builder) { new builder("return 2"); };',
+    'invoke = replacement;',
+    'invoke(compile);'
+  ].join('\\n'));
+  assert.equal(reassigned.parseErrors.length, 0, JSON.stringify(reassigned.parseErrors));
+  assert.equal(reassigned.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
+    JSON.stringify(reassigned.observations));
+});
