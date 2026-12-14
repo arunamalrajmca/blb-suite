@@ -488,8 +488,20 @@ test.describe('real-browser source URL redirect regressions', () => {
 
   test('Christianity.com click guard resolves chapter, single-verse, and verse-range links to KJV', async ({ page }) => {
     await loadProductionRedirect(page, 'https://www.christianity.com/faith/bible-study/article.html');
-    await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
     await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+    await page.evaluate(() => {
+      window.__openedBlbUrl = null;
+      // Mirror the isolated-world content script response so the MAIN-world
+      // guard can cancel native navigation only after a successful open.
+      window.addEventListener('blb-suite-source-passage-click', event => {
+        const request = JSON.parse(event.detail);
+        event.preventDefault();
+        window.__openedBlbUrl = request.url || request.href || null;
+        window.dispatchEvent(new CustomEvent('blb-suite-source-passage-result', {
+          detail: JSON.stringify({ requestId: request.requestId, ok: true })
+        }));
+      });
+    });
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     const cases = [
       {
@@ -516,10 +528,8 @@ test.describe('real-browser source URL redirect regressions', () => {
         anchor.href = href;
         anchor.textContent = 'Bible passage';
         document.body.appendChild(anchor);
-      }, { href:item.href, index });
-      await page.locator('#passage-' + index).evaluate(anchor => {
         anchor.dispatchEvent(new MouseEvent('click', { bubbles:true, cancelable:true, button:0 }));
-      });
+      }, { href:item.href, index });
       await expect.poll(() => page.evaluate(() => window.__openedBlbUrl || null)).toBe(item.expected);
       await expect(page).toHaveURL('https://www.christianity.com/faith/bible-study/article.html');
     }
