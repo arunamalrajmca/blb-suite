@@ -1472,7 +1472,7 @@ test('invalidates Reflect namespace aliases on non-identifier var redeclarations
       'reflection.get(service, key);',
       'const read = reflection.get.bind(reflection);',
       'read(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
@@ -1486,7 +1486,7 @@ test('does not invalidate Reflect namespace aliases when var redeclaration copie
       'var reflection = Reflect;',
       'var copy = reflection;',
       'copy.get(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
