@@ -483,9 +483,21 @@ function theKingsBibleLinkTarget(href) {
 let theKingsBibleClickCleanup = () => {};
 if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.com" &&
     /^\/(?:dictionary|concordance)\//i.test(location.pathname.replace(/\/{2,}/g, "/"))) {
+  let theKingsBibleClickGeneration = 0;
   const handleTheKingsBibleClick = event => {
+    const clickGeneration = ++theKingsBibleClickGeneration;
+    const sourceDocumentUrl = location.href;
     if (event.defaultPrevented || isModifiedLinkActivation(event)) return;
     if (!theKingsBibleRedirectEnabled || !suiteEnabled) return;
+    const originalAnchor = event.target?.closest?.("a[href]") || null;
+    const openTargetWithFallback = target => {
+      const fallbackUrl = originalAnchor?.href || target;
+      Promise.resolve(openBlbDestinationFromContent(target)).then(ok => {
+        if (ok || clickGeneration !== theKingsBibleClickGeneration ||
+            location.href !== sourceDocumentUrl || originalAnchor?.isConnected === false) return;
+        try { location.assign(fallbackUrl); } catch (_) {}
+      });
+    };
 
     // Only Dictionary pages are known to use the .bible[data-bible]
     // markup. Keep this source-specific decoder off Concordance pages.
@@ -580,7 +592,7 @@ if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.co
       if (resolved) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        openBlbDestinationFromContent(resolved);
+        openTargetWithFallback(resolved);
         return;
       }
     }
@@ -592,7 +604,7 @@ if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.co
     if (!target) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    openBlbDestinationFromContent(target);
+    openTargetWithFallback(target);
   };
   document.addEventListener("click", handleTheKingsBibleClick, true);
   theKingsBibleClickCleanup = () => document.removeEventListener("click", handleTheKingsBibleClick, true);
