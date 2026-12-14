@@ -1075,6 +1075,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           invalidatedReflectiveAliases.delete(key);
         } else if (node.init.type === 'Identifier') {
           const source = bindings.get(node.init);
+          if (debugReflect) console.error('[reflect-debug-id]', node.start, node.id.name, String(key), node.init.name, String(source), [...reflectiveAliases].map(String), [...invalidatedReflectiveAliases].map(String));
           if (source && reflectiveAliases.has(source) && !invalidatedReflectiveAliases.has(source)) {
             // Capture the alias at this declaration point. A later var
             // redeclaration of the source must not retroactively change the
