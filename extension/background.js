@@ -478,7 +478,9 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
     restored.studySessions = sanitizeStudySessions(study.studySessions).sessions;
   }
   if (Object.prototype.hasOwnProperty.call(study, 'studyTopics')) {
-    if (!Array.isArray(study.studyTopics)) return {ok:false, reason:'invalid-backup'};
+    if (!Array.isArray(study.studyTopics) || study.studyTopics.some(topic => typeof topic !== 'string')) {
+      return {ok:false, reason:'invalid-backup'};
+    }
     restored.studyTopics = study.studyTopics;
   }
   if (Object.prototype.hasOwnProperty.call(study, 'studySelectedTopic')) {
