@@ -311,7 +311,7 @@ test('repeated Strong parse-popup clicks reuse the existing lexicon and Strong s
     await expect.poll(async () => {
       const tabs = await getBlbTabs(extensionWorker);
       return {
-        lexicon: tabs.filter(tab => /\\/lexicon\\/g25(?:\\/|$)/i.test(new URL(tab.url || tab.pendingUrl || 'https://invalid/').pathname)).length,
+        lexicon: tabs.filter(tab => /\/lexicon\/g25(?:\/|$)/i.test(new URL(tab.url || tab.pendingUrl || 'https://invalid/').pathname)).length,
         search: tabs.filter(tab => {
           const url = new URL(tab.url || tab.pendingUrl || 'https://invalid/');
           return url.pathname.toLowerCase() === '/search/search.cfm' &&
