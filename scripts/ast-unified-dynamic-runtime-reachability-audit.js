@@ -5766,7 +5766,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (owner?.node && enclosingFunctions.includes(owner.node)) namedMatches.push({ owner:owner.node, call:candidate });
       });
       if (namedMatches.length !== 1) return new Map();
-      return substitutionsForEvaluateCallback(namedMatches[0].owner, namedMatches[0].call);
+      const { owner, call } = namedMatches[0];
+      const callbackKey = bindings.get(call.arguments[0]);
+      let hasEscapedReference = !callbackKey;
+      visit(ast, identifier => {
+        if (hasEscapedReference || identifier.type !== 'Identifier' ||
+            bindings.get(identifier) !== callbackKey || identifier === call.arguments[0]) return;
+        const parent = parents?.get(identifier);
+        if ((parent?.type === 'FunctionDeclaration' && parent.id === identifier) ||
+            (parent?.type === 'VariableDeclarator' && parent.id === identifier)) return;
+        hasEscapedReference = true;
+      });
+      if (hasEscapedReference) return new Map();
+      return substitutionsForEvaluateCallback(owner, call);
     };
     const substitutionsForEvaluateCallback = (callback, call) => {
       const args = call.arguments.slice(1);
