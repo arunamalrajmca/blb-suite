@@ -1293,3 +1293,26 @@ test('does not assume a destructuring default when source keys are dynamic or sp
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
 });
+
+
+test('tracks bound Reflect methods through statically computed destructuring keys', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      "const propertyName = 'get';",
+      'const { [propertyName]: read = Reflect.get.bind(Reflect) } = {};',
+      'read(service, key);',
+      'let assignedRead;',
+      '({ [propertyName]: assignedRead = Reflect.get.bind(Reflect) } = {});',
+      'assignedRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  for (const observation of result.observations) {
+    assert.equal(observation.role, 'reflective-read');
+    assert.equal(observation.status, 'receiver-properties-known-key-unknown');
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  }
+});
