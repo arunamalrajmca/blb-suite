@@ -272,8 +272,8 @@ test('Sagacity direct BLB links reuse the existing Criteria tab when global redi
     return tabs.filter(tab => {
       try {
         const url = new URL(tab.pendingUrl || tab.url || '');
-        return /^\\/search\\/(?:preSearch|search)\\.cfm$/i.test(url.pathname) &&
-          (url.searchParams.get('Criteria') || '').trim().replace(/\\s+/g, ' ').toLowerCase() ===
+        return /^\/search\/(?:preSearch|search)\.cfm$/i.test(url.pathname) &&
+          (url.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').toLowerCase() ===
             'revelation 17.4';
       } catch (_) {
         return false;
