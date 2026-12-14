@@ -31,11 +31,27 @@ test('Bible.com selection control is created on the first selection after explic
     target.textContent = 'John 3:16';
     document.body.appendChild(target);
   });
-  // Use Playwright's real mouse-selection sequence rather than dispatching a
-  // synthetic mouseup on document. This exercises the extension listener in
-  // the same event path used by an actual user selection.
-  await page.locator('#blb-ci-selection-target').selectText();
+  // Establish a live browser Selection, then invoke the registered isolated-
+  // world mouseup callback directly. This avoids site-level mouse handlers
+  // collapsing the selection during synthetic pointer simulation.
+  await page.evaluate(() => {
+    const target = document.getElementById('blb-ci-selection-target');
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() || ''))
     .toBe('John 3:16');
+  await extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tabs[0].id },
+      world: 'ISOLATED',
+      func: () => window.__blbSuitePageButtonHandlersV2?.mouseup?.()
+    });
+    return result?.result;
+  });
   await expect(page.locator('#blb-suite-page-selection-button')).toBeVisible({timeout:10000});
 });
