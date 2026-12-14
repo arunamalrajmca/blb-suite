@@ -209,7 +209,7 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
       const parent = parents.get(reference.identifier.start + ':' + reference.identifier.end);
       return reference.identifier.start >= fn.body.start &&
         reference.identifier.end <= fn.body.end ||
-        parent?.type !== 'CallExpression' ||
+        !['CallExpression', 'OptionalCallExpression'].includes(parent?.type) ||
         parent.callee?.start !== reference.identifier.start ||
         parent.callee?.end !== reference.identifier.end ||
         parent.arguments.length !== 0;
