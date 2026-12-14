@@ -2903,9 +2903,9 @@ async function openScriptTaggerDestination(url) {
   // identity for ordinary ScriptTagger passage links.
   try {
     const parsed = new URL(target);
-    const host = parsed.hostname.toLowerCase().replace(/^www\\./, '');
-    const path = parsed.pathname.replace(/\\/+$/, '').toLowerCase() || '/';
-    if (host === BLB_HOSTNAME && /^\\/search\\/(?:search|presearch)\\.cfm$/i.test(path)) {
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    const path = parsed.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+    if (host === BLB_HOSTNAME && /^\/search\/(?:search|presearch)\.cfm$/i.test(path)) {
       return openBlbDestination(target, true, true);
     }
   } catch (_) {}
