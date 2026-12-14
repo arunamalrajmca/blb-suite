@@ -1297,6 +1297,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const boundReflectMethodInvocation = callee => {
       callee = unwrap(callee);
       if (callee?.type === 'Identifier') return boundReflectMethodAliases.get(bindings.get(callee)) || null;
+      if (callee?.type === 'MemberExpression' && callee.object?.type === 'Identifier' &&
+          ['call', 'apply'].includes(staticMemberProperty(callee))) {
+        return boundReflectMethodAliases.get(bindings.get(callee.object)) || null;
+      }
       const boundCallee = unwrap(callee?.callee);
       if (callee?.type !== 'CallExpression' || boundCallee?.type !== 'MemberExpression' ||
           staticMemberProperty(boundCallee) !== 'bind') return null;
@@ -1340,8 +1344,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           node.callee.object?.type === 'Identifier' &&
           reflectiveMethodAliases.has(bindings.get(node.callee.object)) &&
           ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee));
-        const boundReflectiveCall = (node.callee.type === 'CallExpression' || node.callee.type === 'Identifier') &&
-          boundReflectMethodInvocation(node.callee) !== null;
+        const boundReflectiveCall = (node.callee.type === 'CallExpression' || node.callee.type === 'Identifier' ||
+          node.callee.type === 'MemberExpression') && boundReflectMethodInvocation(node.callee) !== null;
         const computedReflectiveCall = node.callee.type === 'MemberExpression' && node.callee.computed &&
           staticMemberProperty(node.callee) === null &&
           (rootIdentifier(node.callee.object)?.name === 'Reflect' && !bindings.get(rootIdentifier(node.callee.object)) ||
@@ -1371,7 +1375,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           ? reflectiveMethodAliases.get(bindings.get(node.callee)) || boundReflectMethodInvocation(node.callee)
           : node.callee.type === 'CallExpression' ? boundReflectMethodInvocation(node.callee)
             : node.callee.object?.type === 'Identifier'
-              ? reflectiveMethodAliases.get(bindings.get(node.callee.object)) : null;
+              ? reflectiveMethodAliases.get(bindings.get(node.callee.object)) || boundReflectMethodInvocation(node.callee) : null;
         const method = node.callee.type === 'MemberExpression' ? staticMemberProperty(node.callee) : aliasMethod;
         const aliasInvocation = node.callee.type === 'MemberExpression' &&
           node.callee.object?.type === 'Identifier' && aliasMethod && ['call', 'apply'].includes(method);
