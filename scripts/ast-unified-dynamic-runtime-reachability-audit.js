@@ -5740,30 +5740,47 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const sourceParameterSubstitutionsForBoundary = useNode => {
       const parents = parentByFile.get(file);
       let current = useNode;
+      const enclosingFunctions = [];
       while (current) {
-        if (['ArrowFunctionExpression', 'FunctionExpression'].includes(current.type)) {
-          const call = parents?.get(current);
-          if (call?.type === 'CallExpression' && call.arguments[0] === current &&
-              call.callee?.type === 'MemberExpression' && !call.callee.computed &&
-              call.callee.object?.type === 'Identifier' && call.callee.object.name === 'page' &&
-              call.callee.property?.name === 'evaluate' && isNativePlaywrightEvaluate(call)) {
-            const args = call.arguments.slice(1);
-            if (current.params.length !== args.length ||
-                current.params.some(parameter => parameter?.type !== 'Identifier') ||
-                args.some(argument => !argument || argument.type === 'SpreadElement')) return new Map();
-            const substitutions = new Map();
-            for (let index = 0; index < current.params.length; index++) {
-              const parameter = current.params[index];
-              const key = bindings.get(parameter);
-              if (!key || parameterIsReassigned(file, current, key)) return new Map();
-              substitutions.set(key, args[index]);
-            }
-            return substitutions;
+        if (['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'].includes(current.type)) {
+          enclosingFunctions.push(current);
+          const inlineCall = parents?.get(current);
+          if (inlineCall?.type === 'CallExpression' && inlineCall.arguments[0] === current &&
+              inlineCall.callee?.type === 'MemberExpression' && !inlineCall.callee.computed &&
+              inlineCall.callee.object?.type === 'Identifier' && inlineCall.callee.object.name === 'page' &&
+              inlineCall.callee.property?.name === 'evaluate' && isNativePlaywrightEvaluate(inlineCall)) {
+            return substitutionsForEvaluateCallback(current, inlineCall);
           }
         }
         current = parents?.get(current);
       }
-      return new Map();
+
+      // Named callbacks are not ancestors of the dynamic source expression.
+      // Resolve their exact function owner and accept provenance only when that
+      // owner is passed to one unique, verified Page.evaluate call in this file.
+      const namedMatches = [];
+      visit(ast, candidate => {
+        if (candidate.type !== 'CallExpression' || !isNativePlaywrightEvaluate(candidate) ||
+            candidate.arguments[0]?.type !== 'Identifier') return;
+        const owner = resolveFunctionOwner(file, candidate.arguments[0]);
+        if (owner?.node && enclosingFunctions.includes(owner.node)) namedMatches.push({ owner:owner.node, call:candidate });
+      });
+      if (namedMatches.length !== 1) return new Map();
+      return substitutionsForEvaluateCallback(namedMatches[0].owner, namedMatches[0].call);
+    };
+    const substitutionsForEvaluateCallback = (callback, call) => {
+      const args = call.arguments.slice(1);
+      if (callback.params.length !== args.length ||
+          callback.params.some(parameter => parameter?.type !== 'Identifier') ||
+          args.some(argument => !argument || argument.type === 'SpreadElement')) return new Map();
+      const substitutions = new Map();
+      for (let index = 0; index < callback.params.length; index++) {
+        const parameter = callback.params[index];
+        const key = bindings.get(parameter);
+        if (!key || parameterIsReassigned(file, callback, key)) return new Map();
+        substitutions.set(key, args[index]);
+      }
+      return substitutions;
     };
     const serializedWorkerEvaluateCallbacks = new Set();
     visit(ast, node => {
