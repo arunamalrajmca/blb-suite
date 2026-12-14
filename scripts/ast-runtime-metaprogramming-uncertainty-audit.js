@@ -227,7 +227,7 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
       if (statements.slice(0, -1).some(statement => statement.type !== 'VariableDeclaration' ||
           statement.kind !== 'const' ||
           statement.declarations.some(declarator => declarator.init?.type !== 'Identifier' &&
-            declarator.init?.type !== 'CallExpression'))) straightLine = false;
+            !['CallExpression', 'OptionalCallExpression'].includes(declarator.init?.type)))) straightLine = false;
       returned = statements.at(-1).argument;
     } else {
       returned = fn.body;
