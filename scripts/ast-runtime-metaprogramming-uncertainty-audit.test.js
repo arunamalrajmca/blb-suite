@@ -1623,3 +1623,31 @@ test('follows reflective method aliases through local and optional helper calls'
     item.kind === 'reflective-method-alias-escape').length, 0,
     'proven local parameter forwarding is not an external escape');
 });
+
+
+test('follows reflective method aliases through supplied defaulted local parameters only', () => {
+  const supplied = run([
+    'const get = Reflect.get;',
+    'function invoke(method = fallback) { method(target, key); }',
+    'invoke(get);',
+    'function forward(callback = fallback) { invoke(callback); }',
+    'forward(get);'
+  ].join('\\n'));
+  assert.equal(supplied.parseErrors.length, 0, JSON.stringify(supplied.parseErrors));
+  assert.ok(supplied.observations.filter(item =>
+    item.kind === 'reflective-method-alias-parameter-forward').length >= 3,
+    JSON.stringify(supplied.observations));
+  assert.ok(supplied.observations.some(item =>
+    item.kind === 'reflective-method-alias-invocation' &&
+    /method/.test(item.detail)), JSON.stringify(supplied.observations));
+
+  const omitted = run([
+    'const get = Reflect.get;',
+    'function invoke(method = get) { method(target, key); }',
+    'invoke();'
+  ].join('\\n'));
+  assert.equal(omitted.parseErrors.length, 0, JSON.stringify(omitted.parseErrors));
+  assert.equal(omitted.observations.filter(item =>
+    item.kind === 'reflective-method-alias-parameter-forward').length, 0,
+    JSON.stringify(omitted.observations));
+});
