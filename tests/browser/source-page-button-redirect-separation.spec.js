@@ -498,7 +498,6 @@ test('Crosswalk source-page collector button survives full refreshes around real
     });
     return popup;
   };
-
   // Turn redirects OFF using the popup control, then refresh the nested page.
   const popupOff = await openPopupForSourceTab();
   await expect(popupOff.locator('#redirectEnabled')).toBeChecked();
@@ -997,8 +996,7 @@ test('source Bible redirect activates on the same page when the Suite master swi
   const sourceUrl = 'https://www.christianity.com/bible/esv/john/3-16';
   const destinationUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
 
-  await extensionStorage.set({
-    masterEnabled:false,
+  await extensionStorage.set({    masterEnabled:false,
     redirectEnabled:true,
     pageSelectionButtonSites:{},
     doubleClickBlbSites:{}
@@ -1399,7 +1397,7 @@ test('SagacityWeb preSearch redirect reuses the same BLB tab on repeated clicks'
     status:200,
     contentType:'text/html; charset=utf-8',
     body:'<!doctype html><html><head><title>Sagacity preSearch fixture</title></head><body>' +
-      '<main><a id="bible-reference" href="' + preSearch + '">Revelation 17:4 (NLT)</a></main>' +
+      '<main><a id="bible-reference" target="_blank" href="' + preSearch + '">Revelation 17:4 (NLT)</a></main>' +
       '</body></html>'
   }));
   await context.route('https://www.blueletterbible.org/**', route => {
