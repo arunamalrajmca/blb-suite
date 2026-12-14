@@ -1466,3 +1466,42 @@ test('does not infer parameter forwarding through external or reassigned callees
   assert.ok(result.observations.some(item =>
     item.kind === 'dynamic-code-generation-alias-escape'));
 });
+
+
+test('follows indirect constructor aliases through statically resolved local function parameters', () => {
+  const result = run([
+    'const Dynamic = sourceObject.constructor;',
+    'function construct(builder) { new builder("return 1"); }',
+    'construct(Dynamic);',
+    'function first(callback) { second(callback); }',
+    'function second(factory) { new factory("return 2"); }',
+    'first(Dynamic);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations.filter(item =>
+      item.kind.includes('parameter-forward'))));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-invocation' &&
+    /builder|factory/.test(item.detail)), JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-escape').length, 0,
+    'proven local parameter forwarding is not an external escape');
+});
+
+test('does not infer indirect constructor forwarding through external or reassigned callees', () => {
+  const result = run([
+    'const Dynamic = sourceObject.constructor;',
+    'register(Dynamic);',
+    'function construct(builder) { new builder("return 1"); }',
+    'let target = construct;',
+    'target(Dynamic);',
+    'target = replacement;'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward').length, 0);
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-escape'));
+});

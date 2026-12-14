@@ -265,7 +265,7 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
     declaration: declarator.id
   };
 }
-function reportAliasEscapes(file, ast, references, aliasName, kind, add) {
+function reportAliasEscapes(file, ast, references, aliasName, kind, add, ignoredPositions = new Set()) {
   const readPositions = new Set(references.filter(reference => reference.isRead())
     .map(reference => reference.identifier.start + ':' + reference.identifier.end));
   const copiedPositions = new Set();
@@ -280,7 +280,7 @@ function reportAliasEscapes(file, ast, references, aliasName, kind, add) {
   for (const reference of references) {
     if (!reference.isRead()) continue;
     const position = reference.identifier.start + ':' + reference.identifier.end;
-    if (!readPositions.has(position) || copiedPositions.has(position)) continue;
+    if (!readPositions.has(position) || copiedPositions.has(position) || ignoredPositions.has(position)) continue;
     const parent = parents.get(position);
     const escapes = parent?.type === 'ReturnStatement' ||
       parent?.type === 'CallExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
@@ -575,7 +575,22 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, ini
   if (seenBindings.has(marker)) return;
   seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
-  reportAliasEscapes(file, ast, references, name, 'indirect-constructor-alias-escape', add);
+  const forwardedPositions = new Set();
+  for (const reference of references) {
+    if (!reference.isRead()) continue;
+    const position = reference.identifier.start + ':' + reference.identifier.end;
+    for (const target of localFunctionParameterTargets(ast, reference.identifier)) {
+      forwardedPositions.add(position);
+      add(file, target.parameterDeclaration, 'indirect-constructor-alias-parameter-forward',
+        'local function parameter ' + target.parameterName +
+          ' receives member-constructor alias binding ' + name +
+          '; downstream constructor identity remains unresolved',
+        'unresolved-alias-identity');
+      reportIndirectConstructorAliasUse(file, ast, target.parameterDeclaration,
+        target.parameterName, add, null, unresolved, seenBindings);
+    }
+  }
+  reportAliasEscapes(file, ast, references, name, 'indirect-constructor-alias-escape', add, forwardedPositions);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
       reference.identifier.start !== initializerWriteStart
