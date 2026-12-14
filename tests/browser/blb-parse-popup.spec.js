@@ -2,6 +2,10 @@ const { test, expect } = require('./fixtures');
 
 const HOME_URL = 'https://www.blueletterbible.org/';
 
+async function getBlbTabs(extensionWorker) {
+  return extensionWorker.evaluate(async () => chrome.tabs.query({ url: 'https://www.blueletterbible.org/*' }));
+}
+
 test('parse-popup reinjection owns one click handler and cleanup releases its markers', async ({
   page, context, extensionStorage, extensionWorker
 }) => {
