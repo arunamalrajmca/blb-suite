@@ -1050,7 +1050,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
   }
   for (const [file, record] of records) {
     const sourceText = fs.readFileSync(file, 'utf8');
-    const { ast, bindings, env, aliases, owners, definitions, functions, arrays, storageMaps } = record;
+    const { ast, bindings, env, invalidatedBindings, aliases, owners, definitions, functions, arrays, storageMaps } = record;
     const reflectiveAliases = new Set();
     const invalidatedReflectiveAliases = new Set();
     const reflectiveAliasEvents = [];
