@@ -1084,6 +1084,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const reflectiveMethodAliases = new Map();
     const invalidatedReflectiveMethodAliases = new Set();
     const directReflectiveMethod = expression => {
+      expression = unwrap(expression);
       if (expression?.type !== 'MemberExpression' || expression.object?.type !== 'Identifier' ||
           expression.object.name !== 'Reflect' || bindings.get(expression.object)) return null;
       const method = staticMemberProperty(expression);
