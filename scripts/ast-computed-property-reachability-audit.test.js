@@ -1316,3 +1316,25 @@ test('tracks bound Reflect methods through statically computed destructuring key
     assert.deepEqual(observation.candidateProperties, ['close', 'open']);
   }
 });
+
+
+test('tracks Reflect destructuring defaults when the supplied property is definitely undefined', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const { get: read = Reflect.get.bind(Reflect) } = { get: undefined };',
+      'read(service, key);',
+      'let assignedRead;',
+      '({ get: assignedRead = Reflect.get.bind(Reflect) } = { get: void 0 });',
+      'assignedRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  for (const observation of result.observations) {
+    assert.equal(observation.role, 'reflective-read');
+    assert.equal(observation.status, 'receiver-properties-known-key-unknown');
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  }
+});
