@@ -145,7 +145,7 @@ test.describe('Study Sessions backup and restore', () => {
       studyPausedTopic: '',
       studyPauseReason: ''
     });
-    expect(await extensionWorker.evaluate(() => chrome.alarms.get('blb-study-auto-stop'))).toBeNull();
+    expect(await extensionWorker.evaluate(() => chrome.alarms.get('blb-study-auto-stop'))).toBeUndefined();
     const state = await send(page, { type: 'blbSuiteGetStudyUiState' });
     expect(state.topics).toContain(originalTopic.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' '));
     expect(state.topics.some(value => value.startsWith('Temporary Replacement'))).toBe(false);
