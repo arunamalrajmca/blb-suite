@@ -1403,3 +1403,24 @@ test('resolves statically computed source properties for Reflect destructuring d
     assert.deepEqual(observation.candidateProperties, ['close', 'open']);
   }
 });
+
+
+test('respects later object properties and spreads when resolving Reflect aliases', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const { get: lastReflect } = { get: unrelated, get: Reflect.get.bind(Reflect) };',
+      'lastReflect(service, key);',
+      'const { get: overwritten } = { get: Reflect.get.bind(Reflect), get: unrelated };',
+      'overwritten(service, key);',
+      'const { get: spreadOverwritten } = { get: Reflect.get.bind(Reflect), ...unknownSource };',
+      'spreadOverwritten(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
