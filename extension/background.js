@@ -2612,7 +2612,17 @@ async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) 
     const rememberedId = blbLogicalTabRegistry.get(key);
     const remembered = await getLiveTabById(rememberedId);
     const rememberedUrl = String(remembered?.pendingUrl || remembered?.url || '');
-    if (remembered?.id != null && canonicalBlbTabKey(rememberedUrl) === key) {
+    let rememberedIsBlbTab = false;
+    try {
+      const rememberedOrigin = new URL(rememberedUrl);
+      rememberedIsBlbTab = /^https?:$/i.test(rememberedOrigin.protocol) &&
+        rememberedOrigin.hostname.toLowerCase().replace(/^www\\./, '') === BLB_HOSTNAME;
+    } catch (_) {}
+    // BLB may redirect an extension-opened URL to a different BLB path (for
+    // example preSearch.cfm to search.cfm). Keep reusing the remembered tab
+    // across that same-site redirect, but reject a tab the user has navigated
+    // away from BLB entirely.
+    if (remembered?.id != null && rememberedIsBlbTab) {
       return {tab: remembered, reused: true};
     }
     if (rememberedId != null) blbLogicalTabRegistry.delete(key);
