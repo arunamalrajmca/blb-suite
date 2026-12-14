@@ -1645,7 +1645,7 @@ function isValidStudyBackup(backup) {
   if (Object.prototype.hasOwnProperty.call(study, 'studySessions') &&
       !Array.isArray(study.studySessions)) return false;
   if (Object.prototype.hasOwnProperty.call(study, 'studyTopics') &&
-      !Array.isArray(study.studyTopics)) return false;
+      (!Array.isArray(study.studyTopics) || study.studyTopics.some(topic => typeof topic !== 'string'))) return false;
   if (Object.prototype.hasOwnProperty.call(study, 'studySelectedTopic') &&
       typeof study.studySelectedTopic !== 'string') return false;
   if (Object.prototype.hasOwnProperty.call(study, 'studyAutoStopMinutes') &&
