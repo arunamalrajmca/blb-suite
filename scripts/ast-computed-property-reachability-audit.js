@@ -1102,10 +1102,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
             node.init?.type !== 'Identifier') return;
         const target = bindings.get(node.id), source = bindings.get(node.init);
-        if (!target || !source || invalidatedReflectiveAliases.has(target) ||
-            invalidatedReflectiveAliases.has(source)) return;
-        if (reflectiveAliases.has(source) && !reflectiveAliases.has(target)) {
+        if (!target || !source || invalidatedReflectiveAliases.has(source)) return;
+        if (reflectiveAliases.has(source) &&
+            (!reflectiveAliases.has(target) || invalidatedReflectiveAliases.has(target))) {
           reflectiveAliases.add(target);
+          invalidatedReflectiveAliases.delete(target);
           changed = true;
         }
       });
