@@ -1079,6 +1079,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           invalidatedReflectiveAliases.delete(key);
         } else if (node.init.type === 'Identifier') {
           const source = bindings.get(node.init);
+          if (sourceText.includes('var reflection = Reflect;') && sourceText.includes('var copy = reflection;')) {
+            console.error('[reflect-trace-copy]', { name: node.id.name, key, init: node.init.name, source, mapped: bindings.has(node.init), aliases: [...reflectiveAliases], invalidated: [...invalidatedReflectiveAliases] });
+          }
           if (source && reflectiveAliases.has(source) && !invalidatedReflectiveAliases.has(source)) {
             // Capture the alias at this declaration point. A later var
             // redeclaration of the source must not retroactively change the
