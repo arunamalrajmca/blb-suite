@@ -1271,7 +1271,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const target = patternProperty.value?.type === 'AssignmentPattern'
             ? patternProperty.value.left : patternProperty.value;
           if (key === null || target?.type !== 'Identifier') continue;
-          const method = boundReflectMethodFromProperty(node.init, key);
+          const method = boundReflectMethodFromProperty(node.init, key) ||
+            (patternProperty.value?.type === 'AssignmentPattern'
+              ? boundReflectMethodFromExpression(patternProperty.value.right) : null);
           if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
             boundReflectMethodAliases.set(bindings.get(target), method);
           }
@@ -1286,7 +1288,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const target = patternProperty.value?.type === 'AssignmentPattern'
             ? patternProperty.value.left : patternProperty.value;
           if (key === null || target?.type !== 'Identifier') continue;
-          const method = boundReflectMethodFromProperty(node.right, key);
+          const method = boundReflectMethodFromProperty(node.right, key) ||
+            (patternProperty.value?.type === 'AssignmentPattern'
+              ? boundReflectMethodFromExpression(patternProperty.value.right) : null);
           if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
             boundReflectMethodAliases.set(bindings.get(target), method);
           }
