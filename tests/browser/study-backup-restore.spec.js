@@ -71,6 +71,15 @@ test.describe('Study Sessions backup and restore', () => {
     });
     expect(directRestore).toEqual({ ok: false, reason: 'invalid-backup' });
     expect(await readStudyBackupData(extensionWorker)).toEqual(before);
+
+    await page.locator('#studyBackupFile').setInputFiles(backupFile({ studyAutoStopMinutes: 12 }));
+    await expect(page.locator('#studyStatus')).toContainText('not a valid');
+    const unsupportedAutoStop = await send(page, {
+      type: 'blbSuiteRestoreStudyBackup',
+      study: { studyAutoStopMinutes: 12 }
+    });
+    expect(unsupportedAutoStop).toEqual({ ok: false, reason: 'invalid-backup' });
+    expect(await readStudyBackupData(extensionWorker)).toEqual(before);
     await page.close();
   });
 
