@@ -911,8 +911,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!branches.length || unknownBranch) return null;
       return new Set(branches.flatMap(properties => [...properties]));
     };
+    const callParents = new Map();
+    visit(callerRecord.ast, (node, parent) => callParents.set(node, parent));
     visit(callerRecord.ast, (call, parent) => {
       if (call.type !== 'CallExpression') return;
+      let callParent = parent;
+      while (callParent?.type === 'ChainExpression') callParent = callParents.get(callParent);
       let resolved = call.callee.type === 'Identifier'
         ? importedFunctions.get(callerRecord.bindings.get(call.callee)) : null;
       if (!resolved && call.callee.type === 'MemberExpression' &&
@@ -927,8 +931,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!targetRecord || !targetFunction) return;
       // Carry ownership through imported factory returns only when every
       // statically observed return branch has a known local owner.
-      if (parent?.type === 'VariableDeclarator' && parent.init === call &&
-          parent.id.type === 'Identifier') {
+      if (callParent?.type === 'VariableDeclarator' &&
+          unwrap(callParent.init) === call && callParent.id.type === 'Identifier') {
         const returnedBindings = new Set();
         const inlineProperties = [];
         let unknownReturn = false;
@@ -949,7 +953,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             }
           } else unknownReturn = true;
         });
-        const targetKey = callerRecord.bindings.get(parent.id);
+        const targetKey = callerRecord.bindings.get(callParent.id);
         if (targetKey && !unknownReturn && (returnedBindings.size || inlineProperties.length)) {
           const propertySets = [...returnedBindings].map(key => targetRecord.owners.get(key));
           const allPropertiesKnown = propertySets.every(properties => properties?.size);
