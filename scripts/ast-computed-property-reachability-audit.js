@@ -1111,6 +1111,19 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Reflect namespace aliases are captured during the source-order traversal
     // above. Do not replay declarations to a fixed point: that would resurrect
     // an alias after a later assignment or var redeclaration invalidated it.
+    // Resolve copied namespace aliases through the analyzer's binding-alias map as
+    // well as the source-order snapshot. This covers copies whose declaration
+    // binding was collected before the namespace alias event was observed.
+    const isReflectiveNamespaceAlias = binding => {
+      const seen = new Set();
+      while (binding && !seen.has(binding)) {
+        if (invalidatedReflectiveAliases.has(binding) || invalidatedBindings.has(binding)) return false;
+        if (reflectiveAliases.has(binding)) return true;
+        seen.add(binding);
+        binding = aliases.get(binding);
+      }
+      return false;
+    };
     const reflectiveMethodNames = new Set(['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'hasOwn', 'apply', 'construct']);
     const reflectiveMethodAliases = new Map();
     const invalidatedReflectiveMethodAliases = new Set();
@@ -1118,7 +1131,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       expression = unwrap(expression);
       if (expression?.type !== 'MemberExpression' || expression.object?.type !== 'Identifier' ||
           !((expression.object.name === 'Reflect' && !bindings.get(expression.object)) ||
-            reflectiveAliases.has(bindings.get(expression.object)))) return null;
+            isReflectiveNamespaceAlias(bindings.get(expression.object)))) return null;
       const method = staticMemberProperty(expression);
       return reflectiveMethodNames.has(method) ? method : null;
     };
@@ -1137,7 +1150,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const sourceRoot = source?.type === 'Identifier' ? source : null;
         const isReflectNamespace = sourceRoot &&
           (sourceRoot.name === 'Reflect' && !bindings.get(sourceRoot) ||
-            reflectiveAliases.has(bindings.get(sourceRoot)));
+            isReflectiveNamespaceAlias(bindings.get(sourceRoot)));
         for (const property of destructuringPattern.properties || []) {
           if (property.type !== 'Property') continue;
           const targetPattern = property.value?.type === 'AssignmentPattern'
@@ -1280,7 +1293,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (target?.type !== 'MemberExpression') return null;
       const root = rootIdentifier(target);
-      if ((root?.name === 'Reflect' && !bindings.get(root)) || reflectiveAliases.has(bindings.get(root))) {
+      if ((root?.name === 'Reflect' && !bindings.get(root)) || isReflectiveNamespaceAlias(bindings.get(root))) {
         return staticMemberProperty(target);
       }
       return null;
@@ -1440,7 +1453,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const localFunction = node.callee.type === 'Identifier' && functions.has(bindings.get(node.callee));
         const calleeRoot = rootIdentifier(node.callee);
         const reflectiveMethod = ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys'];
-        const copiedReflectCall = calleeRoot && reflectiveAliases.has(bindings.get(calleeRoot)) &&
+        const copiedReflectCall = calleeRoot && isReflectiveNamespaceAlias(bindings.get(calleeRoot)) &&
           reflectiveMethod.includes(staticMemberProperty(node.callee));
         const aliasedReflectiveMethodCall = node.callee.type === 'Identifier' &&
           reflectiveMethodAliases.has(bindings.get(node.callee));
@@ -1453,7 +1466,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const computedReflectiveCall = node.callee.type === 'MemberExpression' && node.callee.computed &&
           staticMemberProperty(node.callee) === null &&
           (rootIdentifier(node.callee.object)?.name === 'Reflect' && !bindings.get(rootIdentifier(node.callee.object)) ||
-            reflectiveAliases.has(bindings.get(rootIdentifier(node.callee.object))));
+            isReflectiveNamespaceAlias(bindings.get(rootIdentifier(node.callee.object))));
         if (!localFunction && !nonEscapingReceiverApis.has(callee) && !copiedReflectCall &&
             !aliasedReflectiveMethodCall && !aliasedReflectiveMethodCallApply && !computedReflectiveCall &&
             !boundReflectiveCall) {
