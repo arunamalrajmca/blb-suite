@@ -1054,12 +1054,18 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const reflectiveAliases = new Set();
     const invalidatedReflectiveAliases = new Set();
     visit(ast, node => {
-      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
-          node.init?.type === 'Identifier' && node.init.name === 'Reflect' && !bindings.get(node.init)) {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         const key = bindings.get(node.id);
-        if (key) {
+        if (!key || !node.init) return;
+        if (node.init.type === 'Identifier' && node.init.name === 'Reflect' && !bindings.get(node.init)) {
           reflectiveAliases.add(key);
           invalidatedReflectiveAliases.delete(key);
+        } else if (node.init.type !== 'Identifier') {
+          // A repeated var declaration may reinitialize the same binding.
+          // Do not retain a Reflect classification after a concrete non-alias
+          // initializer; identifier copies are resolved conservatively below.
+          reflectiveAliases.delete(key);
+          invalidatedReflectiveAliases.add(key);
         }
       }
       if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
