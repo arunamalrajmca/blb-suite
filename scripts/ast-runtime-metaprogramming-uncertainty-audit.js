@@ -646,7 +646,7 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, ini
   }
   const callCallees = new Set(), indirectUses = reflectiveInvocationArgumentPositions(ast, unresolved);
   visit(ast, node => {
-    if ((node.type === 'CallExpression' || node.type === 'NewExpression') &&
+    if ((node.type === 'CallExpression' || node.type === 'OptionalCallExpression' || node.type === 'NewExpression') &&
         node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
@@ -961,7 +961,7 @@ function nativePromiseIntrinsicsAreUnmodified(ast) {
       mutated = true;
       break;
     }
-    if (node.type !== 'CallExpression') continue;
+    if (!['CallExpression', 'OptionalCallExpression'].includes(node.type)) continue;
     const method = staticMemberProperty(node.callee);
     const root = rootIdentifier(node.callee);
     if (!root || !['Object', 'Reflect'].includes(root.name)) continue;
@@ -1289,7 +1289,7 @@ function memberName(node) {
 function keyShape(node) {
   if (!node) return 'unknown';
   if (node.type === 'Identifier') return 'identifier-derived';
-  if (node.type === 'CallExpression') return 'call-generated';
+  if (node.type === 'CallExpression' || node.type === 'OptionalCallExpression') return 'call-generated';
   if (node.type === 'BinaryExpression' && node.operator === '+') return 'concatenated';
   if (node.type === 'TemplateLiteral' && node.expressions.length) return 'template-interpolated';
   if (node.type === 'ConditionalExpression' || node.type === 'LogicalExpression') return 'branched';
@@ -1313,7 +1313,7 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
 
   const invocations = [];
   visit(ast, node => {
-    if (node.type === 'CallExpression' && node.callee === factory) invocations.push(node);
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) && node.callee === factory) invocations.push(node);
   });
   if (invocations.length !== 1 || invocations[0].arguments.length !== 0) return false;
   const invocation = invocations[0];
