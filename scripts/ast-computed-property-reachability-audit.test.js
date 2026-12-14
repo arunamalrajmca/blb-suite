@@ -1177,3 +1177,252 @@ test('tracks bound Reflect aliases copied through comma expressions', () => {
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+
+test('tracks bound Reflect methods through destructuring defaults in declarations', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const fallback = unrelated;',
+      'const { get: read = fallback } = { get: Reflect.get.bind(Reflect) };',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+test('tracks bound Reflect methods through destructuring defaults in assignments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const fallback = unrelated;',
+      'let read;',
+      '({ get: read = fallback } = { get: Reflect.get.bind(Reflect) });',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('tracks bound Reflect methods provided only by destructuring defaults in declarations', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const { get: read = Reflect.get.bind(Reflect) } = {};',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+test('tracks bound Reflect methods provided only by destructuring defaults in assignments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'let read;',
+      '({ get: read = Reflect.get.bind(Reflect) } = {});',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('does not treat an unused destructuring default as a bound Reflect method', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const { get: read = Reflect.get.bind(Reflect) } = { get: unrelated };',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
+
+test('does not treat an unused assignment destructuring default as a bound Reflect method', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'let read;',
+      '({ get: read = Reflect.get.bind(Reflect) } = { get: unrelated });',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
+
+
+test('does not assume a destructuring default when source keys are dynamic or spread', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const source = { [key]: unrelated };',
+      'const { get: read = Reflect.get.bind(Reflect) } = source;',
+      'read(service, key);',
+      'const spreadSource = { ...unknownSource };',
+      'const { get: readAgain = Reflect.get.bind(Reflect) } = spreadSource;',
+      'readAgain(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
+
+
+test('tracks bound Reflect methods through statically computed destructuring keys', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      "const propertyName = 'get';",
+      'const { [propertyName]: read = Reflect.get.bind(Reflect) } = {};',
+      'read(service, key);',
+      'let assignedRead;',
+      '({ [propertyName]: assignedRead = Reflect.get.bind(Reflect) } = {});',
+      'assignedRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  for (const observation of result.observations) {
+    assert.equal(observation.role, 'reflective-read');
+    assert.equal(observation.status, 'receiver-properties-known-key-unknown');
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  }
+});
+
+
+test('tracks Reflect destructuring defaults when the supplied property is definitely undefined', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const { get: read = Reflect.get.bind(Reflect) } = { get: undefined };',
+      'read(service, key);',
+      'let assignedRead;',
+      '({ get: assignedRead = Reflect.get.bind(Reflect) } = { get: void 0 });',
+      'assignedRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  for (const observation of result.observations) {
+    assert.equal(observation.role, 'reflective-read');
+    assert.equal(observation.status, 'receiver-properties-known-key-unknown');
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  }
+});
+
+
+test('tracks Reflect namespace methods through defaulted destructuring declarations and assignments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const fallback = unrelated;',
+      'const { get: read = fallback } = Reflect;',
+      'read(service, key);',
+      'let assignedRead;',
+      '({ get: assignedRead = fallback } = Reflect);',
+      'assignedRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  for (const observation of result.observations) {
+    assert.equal(observation.role, 'reflective-read');
+    assert.equal(observation.status, 'receiver-properties-known-key-unknown');
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  }
+});
+
+
+test('invalidates Reflect aliases overwritten by ordinary destructuring assignments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'let boundRead = Reflect.get.bind(Reflect);',
+      '({ get: boundRead } = { get: unrelated });',
+      'boundRead(service, key);',
+      'let directRead = Reflect.get;',
+      '({ get: directRead } = { get: unrelated });',
+      'directRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
+
+
+test('resolves statically computed source properties for Reflect destructuring defaults', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      "const propertyName = 'get';",
+      'const source = { [propertyName]: Reflect.get.bind(Reflect) };',
+      'const { get: read = fallback } = source;',
+      'read(service, key);',
+      'const undefinedSource = { [propertyName]: undefined };',
+      'const { get: fallbackRead = Reflect.get.bind(Reflect) } = undefinedSource;',
+      'fallbackRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  for (const observation of result.observations) {
+    assert.equal(observation.role, 'reflective-read');
+    assert.equal(observation.status, 'receiver-properties-known-key-unknown');
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  }
+});
+
+
+test('respects later object properties and spreads when resolving Reflect aliases', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const overwrittenService = { open() {}, close() {} };',
+      'const spreadService = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const { get: lastReflect } = { get: unrelated, get: Reflect.get.bind(Reflect) };',
+      'lastReflect(service, key);',
+      'const { get: overwritten } = { get: Reflect.get.bind(Reflect), get: unrelated };',
+      'overwritten(overwrittenService, key);',
+      'const { get: spreadOverwritten } = { get: Reflect.get.bind(Reflect), ...unknownSource };',
+      'spreadOverwritten(spreadService, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
