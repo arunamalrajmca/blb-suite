@@ -1533,3 +1533,21 @@ test('follows aliases through simple local parameters with default initializers 
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
     JSON.stringify(omitted.observations));
 });
+
+
+test('follows code-generation aliases through optional calls to statically resolved local helpers', () => {
+  const result = run([
+    'const compile = eval;',
+    'function invoke(builder) { new builder("return 1"); }',
+    'invoke?.(compile);',
+    'const forward = callback => invoke?.(callback);',
+    'forward?.(compile);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(result.observations));
+});
