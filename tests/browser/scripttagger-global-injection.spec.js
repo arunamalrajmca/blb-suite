@@ -438,7 +438,7 @@ test('Sagacity source-page click reuses the normalized BLB Criteria tab with glo
   const sourceUrl = 'https://sagacityweb.com/the-digital-harlot-resisting-the-seduction-of-modern-babylon/';
   const preSearchUrl = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
   const finalSearchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
-  const existingSearchUrl = 'https://blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
+  const existingSearchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
 
   await extensionStorage.set({
     masterEnabled:true,
