@@ -449,7 +449,7 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
   }
   const callCallees = new Set(), indirectUses = reflectiveInvocationArgumentPositions(ast, unresolved);
   visit(ast, node => {
-    if ((node.type === 'CallExpression' || node.type === 'NewExpression') &&
+    if ((node.type === 'CallExpression' || node.type === 'OptionalCallExpression' || node.type === 'NewExpression') &&
         node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
@@ -576,7 +576,8 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
         node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
-    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'MemberExpression' &&
         node.callee.object?.type === 'Identifier' &&
         ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee))) {
       indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
@@ -642,7 +643,8 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, ini
         node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
-    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'MemberExpression' &&
         node.callee.object?.type === 'Identifier' &&
         ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee))) {
       indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
