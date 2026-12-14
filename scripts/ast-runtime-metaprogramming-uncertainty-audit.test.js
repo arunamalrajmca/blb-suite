@@ -1770,7 +1770,7 @@ test('retains escape warnings when aliases cross optional external call boundari
     }
   ];
   for (const entry of cases) {
-    const result = run(entry.source.join('\\n'));
+    const result = run(entry.source.join('\n'));
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
     assert.ok(result.observations.some(item => item.kind === entry.kind),
       JSON.stringify(result.observations));
