@@ -144,7 +144,27 @@ function bindingVariable(ast, identifier) {
   return null;
 }
 function bindingReferences(ast, identifier) {
-  return bindingVariable(ast, identifier)?.references || [];
+  const variable = bindingVariable(ast, identifier);
+  if (!variable) return [];
+  const manager = bindingManagerCache.get(ast);
+  const references = new Map();
+  for (const reference of variable.references || []) {
+    references.set(reference.identifier.start + ':' + reference.identifier.end, reference);
+  }
+  for (const scope of manager?.scopes || []) {
+    for (const reference of scope.references || []) {
+      let resolved = reference.resolved || null;
+      if (!resolved) {
+        for (let current = reference.from; current; current = current.upper) {
+          resolved = current.set?.get(reference.identifier.name) || null;
+          if (resolved) break;
+        }
+      }
+      if (resolved !== variable) continue;
+      references.set(reference.identifier.start + ':' + reference.identifier.end, reference);
+    }
+  }
+  return [...references.values()];
 }
 function bindingDeclarationIdentifier(ast, identifier) {
   const variable = bindingVariable(ast, identifier);
@@ -386,7 +406,7 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
       const definitions = functions.get(calleeVariable) || [];
       if (definitions.length !== 1) return;
       const { declaration, fn } = definitions[0];
-      const writes = (calleeVariable.references || []).filter(reference =>
+      const writes = bindingReferences(ast, declaration).filter(reference =>
         reference.isWrite() && reference.identifier.start !== declaration.start);
       if (writes.length) return;
       node.arguments.forEach((argument, argumentIndex) => {
