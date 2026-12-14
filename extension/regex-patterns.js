@@ -43,6 +43,7 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
   'allstate.com', 'licindia.in', 'policybazaar.com', 'healthcare.gov', 'accounts.google.com', 'chrome.google.com', 'chromewebstore.google.com', 'github.com',
   'cameo.com', 'imdb.com', 'sensibull.com', 'zerodha.com', 'tradingview.com',
   'services.google.com', 'myaccount.google.com',
+  'translate.google.com', 'maps.google.com', 'earth.google.com', 'photos.google.com', 'console.cloud.google.com', 'cloud.google.com', 'developers.google.com', 'ads.google.com', 'admin.google.com', 'workspace.google.com', 'support.google.com', 'tagmanager.google.com', 'payments.google.com', 'pay.google.com', 'wallet.google.com', 'passwords.google.com', 'families.google.com',
   'amazon.com', 'amazon.in', 'paypal.com', 'flipkart.com'
 ]);
 // Hostname suffix checks use a Set plus the hostname's dot boundaries rather
