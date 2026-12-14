@@ -1379,3 +1379,27 @@ test('invalidates Reflect aliases overwritten by ordinary destructuring assignme
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
 });
+
+
+test('resolves statically computed source properties for Reflect destructuring defaults', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      "const propertyName = 'get';",
+      'const source = { [propertyName]: Reflect.get.bind(Reflect) };',
+      'const { get: read = fallback } = source;',
+      'read(service, key);',
+      'const undefinedSource = { [propertyName]: undefined };',
+      'const { get: fallbackRead = Reflect.get.bind(Reflect) } = undefinedSource;',
+      'fallbackRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  for (const observation of result.observations) {
+    assert.equal(observation.role, 'reflective-read');
+    assert.equal(observation.status, 'receiver-properties-known-key-unknown');
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  }
+});
