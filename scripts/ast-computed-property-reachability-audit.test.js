@@ -844,7 +844,7 @@ test('tracks bound Reflect.defineProperty aliases through computed property keys
       'const key = readPropertyKey();',
       'const define = Reflect.defineProperty.bind(Reflect);',
       'define(service, key, { value() {} });'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
