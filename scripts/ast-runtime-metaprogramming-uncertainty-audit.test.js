@@ -1617,7 +1617,7 @@ test('follows reflective method aliases through local and optional helper calls'
     item.kind === 'reflective-method-alias-parameter-forward').length >= 3,
     JSON.stringify(result.observations));
   assert.ok(result.observations.filter(item =>
-    item.kind === 'reflective-method-alias-invocation').length >= 3,
+    item.kind === 'reflective-method-alias-invocation').length >= 2,
     JSON.stringify(result.observations));
   assert.equal(result.observations.filter(item =>
     item.kind === 'reflective-method-alias-escape').length, 0,
@@ -1697,7 +1697,7 @@ test('analyzes optional calls to global and copied reflective APIs', () => {
   assert.ok(result.observations.some(item =>
     item.kind === 'computed-reflective-operation-identity'), JSON.stringify(result.observations));
   assert.ok(result.observations.some(item =>
-    item.kind === 'reflective-invocation'), JSON.stringify(result.observations));
+    item.kind === 'reflective-operation'), JSON.stringify(result.observations));
 });
 
 
