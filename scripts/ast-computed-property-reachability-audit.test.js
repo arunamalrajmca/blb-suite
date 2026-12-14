@@ -823,7 +823,7 @@ test('propagates local factory receiver ownership through optional-call initiali
       'const service = createService?.();',
       'const key = readRuntimeKey();',
       'service[key]();'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
@@ -839,13 +839,13 @@ test('propagates imported factory ownership through optional-call initializers',
       '  const service = { open() {}, close() {} };',
       '  return service;',
       '}'
-    ].join('\\n'),
+    ].join('\n'),
     'main.js': [
       "import { makeService } from './lib/factory.js';",
       'const service = makeService?.();',
       'const key = readRuntimeKey();',
       'service[key]();'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
