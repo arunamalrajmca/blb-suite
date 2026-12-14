@@ -1551,3 +1551,31 @@ test('follows code-generation aliases through optional calls to statically resol
     item.kind === 'dynamic-code-generation-alias-invocation' &&
     /builder/.test(item.detail)), JSON.stringify(result.observations));
 });
+
+
+test('follows indirect constructor aliases through supplied defaulted local parameters', () => {
+  const supplied = run([
+    'const Dynamic = sourceObject.constructor;',
+    'function construct(builder = fallback) { new builder("return 1"); }',
+    'construct(Dynamic);',
+    'function forward(callback = fallback) { construct(callback); }',
+    'forward(Dynamic);'
+  ].join('\\n'));
+  assert.equal(supplied.parseErrors.length, 0, JSON.stringify(supplied.parseErrors));
+  assert.ok(supplied.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward').length >= 3,
+    JSON.stringify(supplied.observations));
+  assert.ok(supplied.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(supplied.observations));
+
+  const omitted = run([
+    'const Dynamic = sourceObject.constructor;',
+    'function construct(builder = Dynamic) { new builder("return 2"); }',
+    'construct();'
+  ].join('\\n'));
+  assert.equal(omitted.parseErrors.length, 0, JSON.stringify(omitted.parseErrors));
+  assert.equal(omitted.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward').length, 0,
+    JSON.stringify(omitted.observations));
+});
