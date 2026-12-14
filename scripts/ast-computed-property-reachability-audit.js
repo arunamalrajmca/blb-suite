@@ -1290,7 +1290,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
         const target = bindings.get(node.left);
-        const method = boundReflectMethodFromExpression(node.right);
+        const copiedMethod = node.right?.type === 'Identifier'
+          ? boundReflectMethodAliases.get(bindings.get(node.right)) || null : null;
+        const method = boundReflectMethodFromExpression(node.right) || copiedMethod;
         if (target && method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
           boundReflectMethodAliases.set(target, method);
         } else {
