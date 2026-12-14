@@ -174,6 +174,7 @@ test('Criteria Search Strong popup falls back to its lexicon link when backgroun
   await extensionStorage.set({masterEnabled:true});
   await serveCriteriaSearch(context);
   await page.goto(SEARCH_URL,{waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(1000);
   const tabId=await extensionWorker.evaluate(async url =>
     (await chrome.tabs.query({url}))[0]?.id, SEARCH_URL);
   expect(Number.isInteger(tabId)).toBe(true);
@@ -197,6 +198,7 @@ test('Criteria Search verse result falls back to native destination when backgro
     body:'<!doctype html><html><head><title>Criteria result fallback</title></head><body><a id="verse-result" href="'+targetUrl+'">John 3:16</a></body></html>'
   }));
   await page.goto(SEARCH_URL,{waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(1000);
   const tabId=await extensionWorker.evaluate(async url =>
     (await chrome.tabs.query({url}))[0]?.id, SEARCH_URL);
   expect(Number.isInteger(tabId)).toBe(true);
