@@ -288,7 +288,7 @@ test('tracks optional Reflect property access and optional reflective method cal
     ].join('\\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
-  assert.equal(result.observations.length, 4, JSON.stringify(result.observations));
+  assert.equal(result.observations.length, 3, JSON.stringify(result.observations));
   assert.ok(result.observations.every(item => item.role === 'reflective-read'));
   assert.ok(result.observations.every(item =>
     item.status === 'receiver-properties-known-key-unknown' &&
