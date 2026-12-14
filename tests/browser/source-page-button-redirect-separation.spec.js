@@ -1330,15 +1330,14 @@ test("The King's Bible passage link falls back when opening the BLB destination 
   });
   const sourceUrl='https://www.thekingsbible.com/Dictionary/Faith';
   const originalUrl='https://www.thekingsbible.com/Bible/1/1';
-  await page.route('https://www.thekingsbible.com/**', route => {
-    const destination=route.request().url().includes('/Bible/1/1');
-    return route.fulfill({
-      status:200,contentType:'text/html',
-      body:destination
-        ? '<!doctype html><html><head><title>Original Kings Bible passage</title></head><body>Genesis 1:1</body></html>'
-        : '<!doctype html><html><head><title>Kings Bible dictionary</title></head><body><a id="kings-bible-passage" href="'+originalUrl+'">Genesis 1:1</a></body></html>'
-    });
-  });
+  await page.route('https://www.thekingsbible.com/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><head><title>Kings Bible dictionary</title></head><body><a id="kings-bible-passage" href="'+originalUrl+'">Genesis 1:1</a></body></html>'
+  }));
+  await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><head><title>KJV fallback destination</title></head><body>Genesis 1:1</body></html>'
+  }));
   await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
   await expect(page.locator('#blb-suite-kingsbible-multiverse')).toBeVisible({timeout:15000});
   const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
@@ -1348,8 +1347,8 @@ test("The King's Bible passage link falls back when opening the BLB destination 
     })
   }),tabId);
   await page.locator('#kings-bible-passage').click();
-  await expect(page).toHaveURL(originalUrl);
-  await expect(page).toHaveTitle('Original Kings Bible passage');
+  await expect(page).toHaveURL(/blueletterbible\.org\/kjv\/gen\/1\/1/);
+  await expect(page).toHaveTitle('KJV fallback destination');
 });
 
 test("The King's Bible multi-reference link falls back when its background request fails", async ({
@@ -1360,15 +1359,14 @@ test("The King's Bible multi-reference link falls back when its background reque
   });
   const sourceUrl='https://www.thekingsbible.com/Dictionary/Patience';
   const originalUrl='https://www.thekingsbible.com/Bible/10/15';
-  await page.route('https://www.thekingsbible.com/**', route => {
-    const destination=route.request().url().includes('/Bible/10/15');
-    return route.fulfill({
-      status:200,contentType:'text/html',
-      body:destination
-        ? '<!doctype html><html><head><title>Original multi-reference destination</title></head><body>Passage list</body></html>'
-        : '<!doctype html><html><head><title>Kings Bible dictionary</title></head><body><a id="kings-bible-multi" href="'+originalUrl+'"><span class="bible" data-bible="10">2 Samuel 15;24,29,35,36</span></a></body></html>'
-    });
-  });
+  await page.route('https://www.thekingsbible.com/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><head><title>Kings Bible dictionary</title></head><body><a id="kings-bible-multi" href="'+originalUrl+'"><span class="bible" data-bible="10">2 Samuel 15;24,29,35,36</span></a></body></html>'
+  }));
+  await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><head><title>KJV multi-reference fallback</title></head><body>2 Samuel 15</body></html>'
+  }));
   await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
   await expect(page.locator('#blb-suite-kingsbible-multiverse')).toBeVisible({timeout:15000});
   const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
@@ -1378,6 +1376,6 @@ test("The King's Bible multi-reference link falls back when its background reque
     })
   }),tabId);
   await page.locator('#kings-bible-multi').click();
-  await expect(page).toHaveURL(originalUrl);
-  await expect(page).toHaveTitle('Original multi-reference destination');
+  await expect(page).toHaveURL(/blueletterbible\.org\/kjv\/2sa\/15\/1/);
+  await expect(page).toHaveTitle('KJV multi-reference fallback');
 });
