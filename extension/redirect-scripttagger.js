@@ -63,11 +63,11 @@
     const originalUrl = link.href || link.getAttribute?.('href');
     let sourceDocumentActive = true;
     const markSourceDocumentInactive = () => { sourceDocumentActive = false; };
-    window.addEventListener('pagehide', markSourceDocumentInactive, {once:true});
-    window.addEventListener('beforeunload', markSourceDocumentInactive, {once:true});
+    window.addEventListener?.('pagehide', markSourceDocumentInactive, {once:true});
+    window.addEventListener?.('beforeunload', markSourceDocumentInactive, {once:true});
     const fallbackToOriginalLink = () => {
       // Do not let a delayed response replace a newer user navigation.
-      if (!sourceDocumentActive || window.location.href !== sourceDocumentUrl || !link.isConnected) return;
+      if (!sourceDocumentActive || window.location.href !== sourceDocumentUrl || link.isConnected === false) return;
       if (originalUrl) {
         try { window.location.assign(originalUrl); } catch (_) {}
       }
