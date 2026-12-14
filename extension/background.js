@@ -489,10 +489,9 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
   }
   if (Object.prototype.hasOwnProperty.call(study, 'studyAutoStopMinutes')) {
     const value = study.studyAutoStopMinutes;
-    if (![0, 5, 10, 15, 20, 30, 45, 60, 90, 120].includes(value)) {
-      return {ok:false, reason:'invalid-backup'};
-    }
-    restored.studyAutoStopMinutes = value;
+    restored.studyAutoStopMinutes = [0, ...STUDY_AUTOSTOP_OPTIONS].includes(value)
+      ? value
+      : STUDY_AUTOSTOP_DEFAULT_MINUTES;
   }
   if (!Object.keys(restored).length) return {ok:false, reason:'empty-backup'};
   if (Object.prototype.hasOwnProperty.call(restored, 'studySelectedTopic')) {
