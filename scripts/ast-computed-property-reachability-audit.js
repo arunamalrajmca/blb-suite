@@ -1065,6 +1065,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // copied var alias is evaluated after its source declaration and before
     // any later overwrite.
     reflectiveAliasEvents.sort((a, b) => a.start - b.start);
+    const debugReflect = sourceText.includes('var reflection = Reflect;') && sourceText.includes('var copy = reflection;');
     for (const node of reflectiveAliasEvents) {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         const key = bindings.get(node.id);
@@ -1085,6 +1086,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
             invalidatedReflectiveAliases.add(key);
           }
         } else {
+          // debug
+          if (debugReflect) console.error('[reflect-debug-decl]', node.start, node.id.name, String(key), node.init.type, node.init.name, String(bindings.get(node.init)), [...reflectiveAliases].map(String), [...invalidatedReflectiveAliases].map(String));
           // A repeated var declaration with a concrete non-alias initializer
           // reinitializes the existing binding.
           reflectiveAliases.delete(key);
@@ -1114,6 +1117,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     // Resolve copied namespace aliases through the analyzer's binding-alias map as
     // well as the source-order snapshot. This covers copies whose declaration
     // binding was collected before the namespace alias event was observed.
+    if (debugReflect) console.error('[reflect-debug-final]', [...reflectiveAliases].map(String), [...invalidatedReflectiveAliases].map(String), [...aliases].map(([a,b]) => [String(a),String(b)]));
     const isReflectiveNamespaceAlias = binding => {
       const seen = new Set();
       while (binding && !seen.has(binding)) {
@@ -1496,6 +1500,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const method = node.callee.type === 'MemberExpression' ? staticMemberProperty(node.callee) : aliasMethod;
         const aliasInvocation = node.callee.type === 'MemberExpression' &&
           node.callee.object?.type === 'Identifier' && aliasMethod && ['call', 'apply'].includes(method);
+        if (debugReflect && node.callee.object?.name === 'copy') console.error('[reflect-debug-call]', String(bindings.get(calleeRoot)), isReflectiveNamespaceAlias(bindings.get(calleeRoot)), reflectiveAliases.has(bindings.get(calleeRoot)), invalidatedReflectiveAliases.has(bindings.get(calleeRoot)));
         const reflectNamespace = rootName === 'Reflect' && !bindings.get(calleeRoot) ||
           isReflectiveNamespaceAlias(bindings.get(calleeRoot)) ||
           node.callee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(node.callee)) ||
