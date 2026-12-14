@@ -400,7 +400,8 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
     });
     index = new Map();
     visit(ast, node => {
-      if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
+      if (!['CallExpression', 'OptionalCallExpression'].includes(node.type) ||
+          node.callee?.type !== 'Identifier') return;
       const calleeVariable = bindingVariable(ast, node.callee);
       if (!calleeVariable) return;
       const definitions = functions.get(calleeVariable) || [];
