@@ -371,12 +371,12 @@ function parseMercyHouseBibleLink(href) {
 // resolver confirms that the link maps to a valid KJV passage.
 function installChristianityLinkRedirect(isEnabled) {
   const handleSourcePassageClick = event => {
+    if (!isEnabled()) return;
     // A string detail crosses Chrome's MAIN/ISOLATED world boundary
     // without exposing a page-owned object to the extension world.
     let detail = null;
     try { detail = JSON.parse(typeof event.detail === "string" ? event.detail : ""); } catch (_) {}
     const href = typeof detail?.href === "string" ? detail.href : "";
-    if (!isEnabled(href)) return;
     const requestId = typeof detail?.requestId === "string" ? detail.requestId : "";
     const label = String(typeof detail?.label === "string" ? detail.label : "").replace(/\s+/g, " ").trim();
     const host = String(location.hostname || "").toLowerCase().replace(/^www\./, "");
@@ -656,25 +656,7 @@ let sourceBibleRedirectRefreshGeneration = 0;
 let sourceBibleRedirectAttempted = false;
 let sourcePassageClickCleanup = () => {};
 if (["christianity.com", "gotquestions.org", "crosswalk.com", "enduringword.com", "churchofjesuschrist.org", "mercyhouseministry.com", "openbible.info", "crossway.org", "sarata.com", "rediscover.bible", "sagacityweb.com"].includes(location.hostname.toLowerCase().replace(/^www\./, ""))) {
-  sourcePassageClickCleanup = installChristianityLinkRedirect(href => {
-    if (!suiteEnabled) return false;
-    if (sourceBibleRedirectEnabled) return true;
-
-    // Sagacity's direct BLB links are already addressed to the user's chosen
-    // Bible destination. Route those through the tab manager even when the
-    // separate external-Bible-redirect preference is OFF; this is tab reuse,
-    // not a source-site redirect. Keep the master switch as the hard boundary.
-    if (location.hostname.toLowerCase().replace(/^www\./, "") !== "sagacityweb.com") return false;
-    try {
-      const target = new URL(String(href || ""), location.href);
-      const targetHost = target.hostname.toLowerCase().replace(/^www\./, "");
-      return ["blueletterbible.org", "blueletterbible.com"].includes(targetHost) &&
-        (/^\/search\/preSearch\.cfm$/i.test(target.pathname) ||
-         /^\/kjv\/[^/]+\/\d+(?:\/\d+(?:-\d+)?)?\/?$/i.test(target.pathname));
-    } catch (_) {
-      return false;
-    }
-  });
+  sourcePassageClickCleanup = installChristianityLinkRedirect(() => suiteEnabled && sourceBibleRedirectEnabled);
 }
 
 // Keep initial source-URL redirects eligible when a page was opened while the
