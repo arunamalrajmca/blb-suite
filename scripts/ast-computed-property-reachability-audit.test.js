@@ -1438,7 +1438,7 @@ test('invalidates Reflect namespace aliases overwritten by ordinary assignments'
       'reflection.get(service, key);',
       'const read = reflection.get.bind(reflection);',
       'read(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
@@ -1455,7 +1455,7 @@ test('invalidates copied Reflect namespace aliases when the copy is overwritten'
       'alias.get(service, key);',
       'const read = alias.get.bind(alias);',
       'read(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
