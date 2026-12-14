@@ -1136,3 +1136,44 @@ test('invalidates an assigned bound Reflect alias when that alias is overwritten
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
 });
+
+
+test('tracks bound Reflect aliases through nested assignment expressions', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'let read;',
+      'let alias;',
+      'alias = (read = Reflect.get.bind(Reflect));',
+      'alias(service, key);',
+      'read.call(null, service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  for (const observation of result.observations) {
+    assert.equal(observation.role, 'reflective-read');
+    assert.equal(observation.status, 'receiver-properties-known-key-unknown');
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  }
+});
+
+
+test('tracks bound Reflect aliases copied through comma expressions', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const read = Reflect.get.bind(Reflect);',
+      'let alias;',
+      'alias = (0, read);',
+      'alias(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});

@@ -1223,6 +1223,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const boundReflectMethodAliases = new Map();
     const boundReflectMethodFromExpression = expression => {
       expression = unwrap(expression);
+      if (expression?.type === 'AssignmentExpression') return boundReflectMethodFromExpression(expression.right);
+      if (expression?.type === 'SequenceExpression') return boundReflectMethodFromExpression(expression.expressions.at(-1));
       if (expression?.type === 'Identifier') return boundReflectMethodAliases.get(bindings.get(expression)) || null;
       const callee = unwrap(expression?.callee);
       if (expression?.type !== 'CallExpression' || callee?.type !== 'MemberExpression' ||
