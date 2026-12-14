@@ -6,7 +6,23 @@
   if (window.__blbSourcePassageClickGuardInstalled) return;
   window.__blbSourcePassageClickGuardInstalled = true;
 
+  let clickGeneration = 0;
+  let pendingSourcePassageFallback = null;
+
+  window.addEventListener("blb-suite-source-passage-result", event => {
+    let result = null;
+    try { result = JSON.parse(typeof event.detail === "string" ? event.detail : ""); } catch (_) {}
+    const pending = pendingSourcePassageFallback;
+    if (!pending || result?.requestId !== pending.requestId) return;
+    pendingSourcePassageFallback = null;
+    if (result.ok === true || clickGeneration !== pending.clickGeneration ||
+        location.href !== pending.sourceUrl || !pending.anchor.isConnected) return;
+    try { location.assign(pending.href); } catch (_) {}
+  }, true);
+
   window.addEventListener("click", event => {
+    const currentClickGeneration = ++clickGeneration;
+    pendingSourcePassageFallback = null;
     if (event.button !== 0 || event.metaKey || event.ctrlKey ||
         event.shiftKey || event.altKey) return;
 
@@ -47,13 +63,21 @@
     if (!isChristianityPassage && !isChurchOfJesusChristVerse &&
         !isMercyHouseVerse && !isSarataVerse && !isReferenceLabel && !isBlbReferenceDestination) return;
 
+    const requestId = String(currentClickGeneration);
     const request = new CustomEvent("blb-suite-source-passage-click", {
-      detail: JSON.stringify({ href:url.href, label }),
+      detail: JSON.stringify({ href:url.href, label, requestId }),
       cancelable: true
     });
     const handled = !window.dispatchEvent(request);
     if (!handled) return;
 
+    pendingSourcePassageFallback = {
+      requestId,
+      clickGeneration:currentClickGeneration,
+      sourceUrl:location.href,
+      href:anchor.href,
+      anchor
+    };
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();
