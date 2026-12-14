@@ -5763,12 +5763,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (candidate.type !== 'CallExpression' || !isNativePlaywrightEvaluate(candidate) ||
             candidate.arguments[0]?.type !== 'Identifier') return;
         const owner = resolveFunctionOwner(file, candidate.arguments[0]);
-        if (owner?.node && enclosingFunctions.includes(owner.node)) namedMatches.push({ owner:owner.node, call:candidate });
+        if (owner?.node && enclosingFunctions.includes(owner.node)) namedMatches.push({ owner:owner.node, key:owner.key, call:candidate });
       });
       if (namedMatches.length !== 1) return new Map();
-      const { owner, call } = namedMatches[0];
+      const { owner, key, call } = namedMatches[0];
       const callbackKey = bindings.get(call.arguments[0]);
-      let hasEscapedReference = !callbackKey;
+      // Do not carry provenance through function aliases: the alias and its
+      // original binding can have independent call sites outside this boundary.
+      if (!callbackKey || callbackKey !== key) return new Map();
+      let hasEscapedReference = false;
       visit(ast, identifier => {
         if (hasEscapedReference || identifier.type !== 'Identifier' ||
             bindings.get(identifier) !== callbackKey || identifier === call.arguments[0]) return;
