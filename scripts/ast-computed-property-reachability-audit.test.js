@@ -814,3 +814,41 @@ test('invalidates nested object-rest ownership after destructuring assignment an
   assert.ok(result.observations.every(item => item.status === 'receiver-properties-escaped-key-unknown'));
   assert.ok(result.observations.every(item => item.candidateCount === 0));
 });
+
+
+test('propagates local factory receiver ownership through optional-call initializers', () => {
+  const result = run({
+    'main.js': [
+      'function createService() { const service = { open() {}, close() {} }; return service; }',
+      'const service = createService?.();',
+      'const key = readRuntimeKey();',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('propagates imported factory ownership through optional-call initializers', () => {
+  const result = run({
+    'lib/factory.js': [
+      'export function makeService() {',
+      '  const service = { open() {}, close() {} };',
+      '  return service;',
+      '}'
+    ].join('\n'),
+    'main.js': [
+      "import { makeService } from './lib/factory.js';",
+      'const service = makeService?.();',
+      'const key = readRuntimeKey();',
+      'service[key]();'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});

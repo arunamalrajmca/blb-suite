@@ -468,7 +468,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const seen = new Set();
           while (key && !seen.has(key)) {
             seen.add(key);
-            const initializer = definitions.get(key);
+            const initializer = unwrap(definitions.get(key));
             if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'Identifier') {
               const calleeKey = bindings.get(initializer.callee);
               const forwarded = returnedOwnerByFunction.get(calleeKey);
@@ -496,9 +496,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
     for (const pass of [0, 1, 2, 3]) {
       let changed = false;
       visit(ast, node => {
-        if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
-            node.init?.type !== 'CallExpression' || node.init.callee.type !== 'Identifier') return;
-        const targetKey = bindings.get(node.id), functionKey = bindings.get(node.init.callee);
+        if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier') return;
+        const initializer = unwrap(node.init);
+        if (initializer?.type !== 'CallExpression' || initializer.callee.type !== 'Identifier') return;
+        const targetKey = bindings.get(node.id), functionKey = bindings.get(initializer.callee);
         const returnedKey = returnedOwnerByFunction.get(functionKey);
         if (targetKey && returnedKey && !aliases.has(targetKey)) {
           aliases.set(targetKey, returnedKey);
@@ -860,6 +861,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const nextSeen = new Set(seen);
       nextSeen.add(marker);
       const propertiesForExpression = expression => {
+        expression = unwrap(expression);
         if (!expression) return null;
         if (expression.type === 'Identifier') {
           let key = record.bindings.get(expression);
@@ -909,10 +911,20 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!branches.length || unknownBranch) return null;
       return new Set(branches.flatMap(properties => [...properties]));
     };
+    const callParents = new Map();
+    visit(callerRecord.ast, (node, parent) => callParents.set(node, parent));
     visit(callerRecord.ast, (call, parent) => {
       if (call.type !== 'CallExpression') return;
+      let callParent = parent;
+      while (callParent?.type === 'ChainExpression') callParent = callParents.get(callParent);
       let resolved = call.callee.type === 'Identifier'
         ? importedFunctions.get(callerRecord.bindings.get(call.callee)) : null;
+      if (!resolved && call.callee.type === 'Identifier') {
+        const localKey = callerRecord.bindings.get(call.callee);
+        if (localKey && callerRecord.functions.has(localKey)) {
+          resolved = { file: callerFile, key: localKey };
+        }
+      }
       if (!resolved && call.callee.type === 'MemberExpression' &&
           call.callee.object.type === 'Identifier') {
         const namespaceFile = namespaceImports.get(callerRecord.bindings.get(call.callee.object));
@@ -925,8 +937,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (!targetRecord || !targetFunction) return;
       // Carry ownership through imported factory returns only when every
       // statically observed return branch has a known local owner.
-      if (parent?.type === 'VariableDeclarator' && parent.init === call &&
-          parent.id.type === 'Identifier') {
+      if (callParent?.type === 'VariableDeclarator' &&
+          unwrap(callParent.init) === call && callParent.id.type === 'Identifier') {
         const returnedBindings = new Set();
         const inlineProperties = [];
         let unknownReturn = false;
@@ -947,7 +959,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
             }
           } else unknownReturn = true;
         });
-        const targetKey = callerRecord.bindings.get(parent.id);
+        const targetKey = callerRecord.bindings.get(callParent.id);
         if (targetKey && !unknownReturn && (returnedBindings.size || inlineProperties.length)) {
           const propertySets = [...returnedBindings].map(key => targetRecord.owners.get(key));
           const allPropertiesKnown = propertySets.every(properties => properties?.size);
@@ -1135,6 +1147,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const known = owners.get(binding);
       if (known?.size) return known;
       const propertiesForExpression = (expression, branchSeen) => {
+        expression = unwrap(expression);
         if (!expression) return null;
         if (expression.type === 'Identifier') {
           return resolveOwnerProperties(bindings.get(expression), new Set(branchSeen));
