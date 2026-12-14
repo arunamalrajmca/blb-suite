@@ -2490,7 +2490,7 @@ function canonicalBlbTabKey(url) {
     // entry points as one logical search destination so repeated clicks from
     // external source pages reactivate the already-open results tab.
     if (host === BLB_HOSTNAME &&
-        (path === '/search/search.cfm' || path === '/search/presearch.cfm' || path === '/search')) {
+        (path === '/search/search.cfm' || path === '/search/presearch.cfm')) {
       const criteria = (u.searchParams.get('Criteria') || '').trim().replace(/\\s+/g, ' ').toLowerCase();
       return `blb-search|${criteria}`;
     }
