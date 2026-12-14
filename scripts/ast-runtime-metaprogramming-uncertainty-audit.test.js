@@ -1803,7 +1803,7 @@ test('recognizes optional invocation of a computed-member alias', () => {
   const result = run([
     'const method = target[dynamicKey];',
     'method?.();'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.some(item =>
     item.kind === 'computed-member-alias-identity'), JSON.stringify(result.observations));
