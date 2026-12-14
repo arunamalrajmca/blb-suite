@@ -1664,7 +1664,7 @@ test('tracks optional direct and indirect invocation of metaprogramming aliases'
     'const Dynamic = sourceObject.constructor;',
     'Dynamic?.("return 1");',
     'Dynamic.apply?.(null, ["return 2"]);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.some(item =>
     item.kind === 'dynamic-code-generation-alias-invocation'), JSON.stringify(result.observations));
