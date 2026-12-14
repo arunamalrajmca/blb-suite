@@ -1498,7 +1498,7 @@ test('does not infer indirect constructor forwarding through external or reassig
     'let target = construct;',
     'target(Dynamic);',
     'target = replacement;'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item =>
     item.kind === 'indirect-constructor-alias-parameter-forward').length, 0);
