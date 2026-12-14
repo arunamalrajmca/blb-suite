@@ -27,26 +27,40 @@ test('Bible.com selection control is created on the first selection after explic
 
   await page.evaluate(() => {
     const target = document.createElement('p');
+    target.id = 'blb-ci-selection-target';
     target.textContent = 'John 3:16';
     document.body.appendChild(target);
-    const range = document.createRange();
-    range.selectNodeContents(target);
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    if (selection.toString() !== 'John 3:16') {
-      throw new Error('Synthetic Bible reference selection was not established');
-    }
-
-    // The extension's document-capture mouseup listener was registered before
-    // the page's scripts. Let it receive the event, then stop later page
-    // handlers from clearing or rewriting this synthetic selection before the
-    // extension's deferred selection read runs.
-    document.addEventListener('mouseup', event => event.stopImmediatePropagation(), true);
-    document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
-    if (selection.toString() !== 'John 3:16') {
-      throw new Error('Page handlers changed the synthetic selection during mouseup');
-    }
   });
+  // Establish and dispatch the selection in the extension's isolated world.
+  // This ensures the content-script handler reads the exact live Selection
+  // that the test created, without page-level handlers collapsing it.
+  const selectionSetup = await extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tabs[0].id },
+      world: 'ISOLATED',
+      func: () => {
+        const target = document.getElementById('blb-ci-selection-target');
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, view: window }));
+        return selection.toString();
+      }
+    });
+    return result?.result || '';
+  });
+  expect(selectionSetup).toBe('John 3:16');
+  await expect.poll(() => extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tabs[0].id },
+      world: 'ISOLATED',
+      func: () => window.getSelection()?.toString() || ''
+    });
+    return result?.result || '';
+  })).toBe('John 3:16');
   await expect(page.locator('#blb-suite-page-selection-button')).toBeVisible({timeout:10000});
 });

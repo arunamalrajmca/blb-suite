@@ -497,11 +497,25 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
   if (Object.prototype.hasOwnProperty.call(restored, 'studySelectedTopic')) {
     restored.studySelectedTopicRequestId = `study-backup-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
-  await chrome.storage.local.set(restored);
-  if (Object.prototype.hasOwnProperty.call(restored, 'studyAutoStopMinutes')) {
-    try { await refreshStudyAutoStopAlarm(); }
+  const replacesSessions = Object.prototype.hasOwnProperty.call(restored, 'studySessions');
+  // A session-list restore must not leave a live recording pointer attached to
+  // an old (or coincidentally matching) session from the imported backup.
+  // Recording and inactivity-pause state are runtime state, not backup data.
+  await chrome.storage.local.set({
+    ...restored,
+    ...(replacesSessions ? {
+      currentStudySessionId:null,
+      studyLastActivityAt:0,
+      studyPausedTopic:'',
+      studyPauseReason:''
+    } : {})
+  });
+  if (replacesSessions || Object.prototype.hasOwnProperty.call(restored, 'studyAutoStopMinutes')) {
+    // Invalidate any alarm refresh that began before the restore committed.
+    const alarmGeneration = ++studyAutoStopAlarmRefreshGeneration;
+    try { await refreshStudyAutoStopAlarm(chrome.alarms, alarmGeneration); }
     catch (error) {
-      console.warn('KJV Scripture Tools restored Study auto-stop preference but could not refresh its alarm:', String(error));
+      console.warn('KJV Scripture Tools restored Study data but could not refresh its auto-stop alarm:', String(error));
     }
   }
   void notifyStudyUiChanged();
