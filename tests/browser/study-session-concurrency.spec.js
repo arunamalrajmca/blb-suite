@@ -226,3 +226,70 @@ test('a stale Study auto-stop refresh cannot recreate an alarm after recording s
   expect(result.generation).toBeGreaterThan(0);
   expect(result.alarm).toBeUndefined();
 });
+
+test('Study test-data import waits for queued mutations before replacing its storage snapshot', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const topic = 'Study import serialization ' + Date.now();
+  const result = await extensionWorker.evaluate(async value => {
+    const started = await startStudyTopicFromPopup(value);
+    if (!started.ok) throw new Error('Could not start Study topic: ' + JSON.stringify(started));
+
+    let releaseMutation;
+    let signalMutationStarted;
+    const mutationGate = new Promise(resolve => { releaseMutation = resolve; });
+    const mutationStarted = new Promise(resolve => { signalMutationStarted = resolve; });
+    const blocker = runStudyMutation(async () => {
+      signalMutationStarted();
+      await mutationGate;
+    });
+    await mutationStarted;
+
+    const importPromise = seedStudyTestData();
+    // Give an unqueued implementation time to complete its read/modify/write.
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const stateWhileBlocked = await chrome.storage.local.get([
+      'studySessions','currentStudySessionId'
+    ]);
+    releaseMutation();
+    await Promise.all([blocker, importPromise]);
+    await pendingStudyMutation;
+    const finalState = await chrome.storage.local.get([
+      'studySessions','currentStudySessionId'
+    ]);
+    return {stateWhileBlocked, finalState};
+  }, topic);
+
+  expect(result.stateWhileBlocked.studySessions.some(session => session.isTest === true)).toBe(false);
+  expect(result.stateWhileBlocked.currentStudySessionId).toBeTruthy();
+  expect(result.finalState.studySessions.some(session => session.isTest === true)).toBe(true);
+  expect(result.finalState.currentStudySessionId).toBeNull();
+  expect(result.finalState.studySessions.some(session =>
+    String(session.title || '').toLowerCase() === topic.toLowerCase() && session.isTest !== true
+  )).toBe(true);
+});
+
+test('master disable serializes with Study start', async ({extensionStorage, extensionWorker}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({masterEnabled:true});
+    const initial = await startStudyTopicFromPopup('Master toggle baseline');
+    if (!initial.ok) throw new Error('Could not start baseline Study topic');
+
+    const disabledPromise = runMasterToggle(async () => {
+      const stopped = await stopStudyRecordingUnlocked();
+      if (!stopped?.ok) return {ok:false};
+      await chrome.storage.local.set({masterEnabled:false});
+      return {ok:true};
+    });
+    const lateStartPromise = startStudyTopicFromPopup('Study start after disable');
+    const [disabled, lateStart] = await Promise.all([disabledPromise, lateStartPromise]);
+    const state = await chrome.storage.local.get(['masterEnabled','currentStudySessionId']);
+    return {disabled, lateStart, state};
+  });
+  expect(result.disabled.ok).toBe(true);
+  expect(result.lateStart).toMatchObject({ok:false,reason:'master-disabled'});
+  expect(result.state.masterEnabled).toBe(false);
+  expect(result.state.currentStudySessionId).toBeNull();
+});

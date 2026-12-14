@@ -457,18 +457,17 @@ function restoreStudyBackupFromPopup(study) {
 // operation must read the latest committed snapshot; otherwise concurrent
 // captures (for example a verse and a Strong's entry arriving together) can
 // each save a stale copy and silently erase the other's update.
-let pendingMasterToggle = Promise.resolve();
-function runMasterToggle(operation) {
-  const result = pendingMasterToggle.then(operation, operation);
-  pendingMasterToggle = result.then(() => undefined, () => undefined);
-  return result;
-}
-
 let pendingStudyMutation = Promise.resolve();
 function runStudyMutation(operation) {
   const result = pendingStudyMutation.then(operation, operation);
   pendingStudyMutation = result.then(() => undefined, () => undefined);
   return result;
+}
+
+// Master-toggle changes share the Study mutation queue so a concurrent Start
+// cannot slip between stopping a recording and persisting masterEnabled=false.
+function runMasterToggle(operation) {
+  return runStudyMutation(operation);
 }
 
 async function restoreStudyBackupFromPopupUnlocked(study) {
@@ -536,6 +535,8 @@ async function saveStudyTopicFromPopupUnlocked(title) {
 async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm = refreshStudyAutoStopAlarm) {
   const topic = normalizeStudyTopic(title);
   if (!topic) return {ok:false, reason:"empty"};
+  const settings = await chrome.storage.local.get({masterEnabled:true});
+  if (settings.masterEnabled === false) return {ok:false, reason:"master-disabled"};
 
   const data = await getStudySessions();
   const previousRecordingState = await chrome.storage.local.get({
@@ -1601,7 +1602,11 @@ async function isSuiteEnabled() {
   return data.masterEnabled !== false;
 }
 
-async function seedStudyTestData() {
+function seedStudyTestData() {
+  return runStudyMutation(() => seedStudyTestDataUnlocked());
+}
+
+async function seedStudyTestDataUnlocked() {
   const data = await getStudySessions();
   // Replace only prior generated test sessions; never touch real study sessions.
   data.sessions = data.sessions.filter(s => s && s.isTest !== true);
@@ -4635,7 +4640,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const enabled = message.enabled === true;
     runMasterToggle(async () => {
       if (!enabled) {
-        const stopped = await stopStudyRecording();
+        const stopped = await stopStudyRecordingUnlocked();
         if (!stopped?.ok) return {ok:false, reason:stopped?.reason || 'study-stop-failed'};
       }
       await chrome.storage.local.set({
