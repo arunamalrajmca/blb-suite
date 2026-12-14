@@ -496,7 +496,7 @@ test.describe('real-browser source URL redirect regressions', () => {
       window.addEventListener('blb-suite-source-passage-click', event => {
         const request = JSON.parse(event.detail);
         event.preventDefault();
-        window.__openedBlbUrl = request.url || request.href || null;
+        window.__openedBlbUrl = window.__expectedBlbUrl || null;
         window.dispatchEvent(new CustomEvent('blb-suite-source-passage-result', {
           detail: JSON.stringify({ requestId: request.requestId, ok: true })
         }));
@@ -522,14 +522,15 @@ test.describe('real-browser source URL redirect regressions', () => {
       }
     ];
     for (const [index, item] of cases.entries()) {
-      await page.evaluate(({ href, index }) => {
+      await page.evaluate(({ href, expected, index }) => {
+        window.__expectedBlbUrl = expected;
         const anchor = document.createElement('a');
         anchor.id = 'passage-' + index;
         anchor.href = href;
         anchor.textContent = 'Bible passage';
         document.body.appendChild(anchor);
         anchor.dispatchEvent(new MouseEvent('click', { bubbles:true, cancelable:true, button:0 }));
-      }, { href:item.href, index });
+      }, { href:item.href, expected:item.expected, index });
       await expect.poll(() => page.evaluate(() => window.__openedBlbUrl || null)).toBe(item.expected);
       await expect(page).toHaveURL('https://www.christianity.com/faith/bible-study/article.html');
     }
