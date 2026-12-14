@@ -128,6 +128,7 @@ test('Sagacity direct BLB links reuse the redirected Criteria tab when global re
   const sourceUrl = 'https://sagacityweb.com/the-digital-harlot-resisting-the-seduction-of-modern-babylon/';
   const preSearchUrl = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
   const finalSearchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17.4&t=NLT';
+  const existingSearchUrl = 'https://blueletterbible.org/search/search.cfm?Criteria=Revelation+17.4&t=NLT';
 
   await extensionStorage.set({
     masterEnabled:true,
@@ -151,6 +152,13 @@ test('Sagacity direct BLB links reuse the redirected Criteria tab when global re
       headers:{location:finalSearchUrl}
     })
   );
+  await context.route('https://blueletterbible.org/search/search.cfm**', route =>
+    route.fulfill({
+      status:200,
+      contentType:'text/html; charset=utf-8',
+      body:'<!doctype html><html><head><title>BLB Search</title></head><body>Revelation 17:4</body></html>'
+    })
+  );
   await context.route('https://www.blueletterbible.org/search/search.cfm**', route =>
     route.fulfill({
       status:200,
@@ -159,13 +167,19 @@ test('Sagacity direct BLB links reuse the redirected Criteria tab when global re
     })
   );
 
+  const existingSearchTab = await extensionWorker.evaluate(async url =>
+    chrome.tabs.create({url, active:false}), existingSearchUrl
+  );
   await page.goto(sourceUrl, {waitUntil:'domcontentloaded'});
   await expect.poll(() => page.evaluate(() =>
     window.__blbSourcePassageClickGuardInstalled === true
   )).toBe(true);
 
   const matchingSearchTabs = () => extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
+    const tabs = await chrome.tabs.query({url:[
+      'https://www.blueletterbible.org/*',
+      'https://blueletterbible.org/*'
+    ]});
     return tabs.filter(tab => {
       try {
         const url = new URL(tab.pendingUrl || tab.url || '');
@@ -188,6 +202,7 @@ test('Sagacity direct BLB links reuse the redirected Criteria tab when global re
   }, {timeout:10000}).toBe(true);
   const firstTabs = await matchingSearchTabs();
   expect(firstTabs).toHaveLength(1);
+  expect(firstTabs[0].id).toBe(existingSearchTab.id);
 
   await page.locator('#blb-search').click();
   await expect.poll(async () => (await matchingSearchTabs()).length, {timeout:10000}).toBe(1);
