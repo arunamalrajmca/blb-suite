@@ -1252,10 +1252,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (source?.type !== 'ObjectExpression') return null;
       let found = false;
       for (const property of source.properties) {
-        if (property.type === 'SpreadElement') return found ? true : null;
+        if (property.type === 'SpreadElement') return null;
         const key = property.computed
           ? property.key.type === 'Literal' ? String(property.key.value) : null
-          : String(property.key.name ?? property.key.value);
+          : property.key.type === 'Identifier' ? property.key.name
+            : property.key.type === 'Literal' ? String(property.key.value) : null;
+        if (key === null) return null;
         if (key === propertyName) found = true;
       }
       return found;
