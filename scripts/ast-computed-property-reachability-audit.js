@@ -1086,7 +1086,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const directReflectiveMethod = expression => {
       expression = unwrap(expression);
       if (expression?.type !== 'MemberExpression' || expression.object?.type !== 'Identifier' ||
-          expression.object.name !== 'Reflect' || bindings.get(expression.object)) return null;
+          !((expression.object.name === 'Reflect' && !bindings.get(expression.object)) ||
+            reflectiveAliases.has(bindings.get(expression.object)))) return null;
       const method = staticMemberProperty(expression);
       return reflectiveMethodNames.has(method) ? method : null;
     };
@@ -1227,6 +1228,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (expression?.type !== 'CallExpression' || callee?.type !== 'MemberExpression' ||
           staticMemberProperty(callee) !== 'bind') return null;
       const target = unwrap(callee.object);
+      if (target?.type === 'Identifier') {
+        return reflectiveMethodAliases.get(bindings.get(target)) || null;
+      }
       if (target?.type !== 'MemberExpression') return null;
       const root = rootIdentifier(target);
       if ((root?.name === 'Reflect' && !bindings.get(root)) || reflectiveAliases.has(bindings.get(root))) {

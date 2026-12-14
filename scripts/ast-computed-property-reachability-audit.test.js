@@ -1042,3 +1042,58 @@ test('tracks bound Reflect methods invoked through call and apply', () => {
     assert.deepEqual(observation.candidateProperties, ['close', 'open']);
   }
 });
+
+
+test('tracks bound Reflect methods created from an aliased Reflect method', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const get = Reflect.get;',
+      'const read = get.bind(Reflect);',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+test('tracks aliased Reflect methods bound after assignment', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const get = Reflect.get;',
+      'let read;',
+      'read = get.bind(Reflect);',
+      'read.call(null, service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('tracks bound methods read from an aliased Reflect namespace', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const reflection = Reflect;',
+      'const get = reflection.get;',
+      'const read = get.bind(reflection);',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
