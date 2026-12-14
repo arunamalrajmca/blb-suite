@@ -1811,3 +1811,22 @@ test('recognizes optional invocation of a computed-member alias', () => {
     item.kind === 'computed-member-alias-invocation' && item.line === 2),
     JSON.stringify(result.observations));
 });
+
+
+test('tracks aliases passed to optional Reflect.apply calls', () => {
+  const result = run([
+    'const compile = eval;',
+    'Reflect.apply?.(compile, null, ["return 1"]);',
+    'const get = Reflect.get;',
+    'Reflect.apply?.(get, Reflect, [target, key]);',
+    'const Dynamic = sourceObject.constructor;',
+    'Reflect.apply?.(Dynamic, null, ["return 2"]);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-indirect-use'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-indirect-use'), JSON.stringify(result.observations));
+});
