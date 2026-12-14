@@ -2637,7 +2637,10 @@ async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) 
       // Query only BLB tabs instead of every browser tab; this keeps the
       // latency-sensitive Show on BLB/right-click/Alt+B path independent of
       // unrelated tabs the user has open.
-      const liveTabs = await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
+      const liveTabs = await chrome.tabs.query({url:[
+        'https://www.blueletterbible.org/*',
+        'https://blueletterbible.org/*'
+      ]});
       const existing = liveTabs.find(t => canonicalBlbTabKey(t?.pendingUrl || t?.url || '') === key);
       if (existing?.id != null) {
         rememberBlbTab(key, existing.id);
