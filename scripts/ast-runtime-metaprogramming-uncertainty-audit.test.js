@@ -1560,7 +1560,7 @@ test('follows indirect constructor aliases through supplied defaulted local para
     'construct(Dynamic);',
     'function forward(callback = fallback) { construct(callback); }',
     'forward(Dynamic);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(supplied.parseErrors.length, 0, JSON.stringify(supplied.parseErrors));
   assert.ok(supplied.observations.filter(item =>
     item.kind === 'indirect-constructor-alias-parameter-forward').length >= 3,
@@ -1573,7 +1573,7 @@ test('follows indirect constructor aliases through supplied defaulted local para
     'const Dynamic = sourceObject.constructor;',
     'function construct(builder = Dynamic) { new builder("return 2"); }',
     'construct();'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(omitted.parseErrors.length, 0, JSON.stringify(omitted.parseErrors));
   assert.equal(omitted.observations.filter(item =>
     item.kind === 'indirect-constructor-alias-parameter-forward').length, 0,
