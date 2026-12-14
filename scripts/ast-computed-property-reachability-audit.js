@@ -1425,7 +1425,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (target?.type === 'MemberExpression') {
         const root = rootIdentifier(target);
         if ((root?.name === 'Reflect' && !bindings.get(root)) ||
-            reflectiveAliases.has(bindings.get(root))) return staticMemberProperty(target);
+            isReflectiveNamespaceAlias(bindings.get(root))) return staticMemberProperty(target);
       }
       if (target?.type === 'Identifier') return reflectiveMethodAliases.get(bindings.get(target)) || null;
       return null;
@@ -1497,7 +1497,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const aliasInvocation = node.callee.type === 'MemberExpression' &&
           node.callee.object?.type === 'Identifier' && aliasMethod && ['call', 'apply'].includes(method);
         const reflectNamespace = rootName === 'Reflect' && !bindings.get(calleeRoot) ||
-          reflectiveAliases.has(bindings.get(calleeRoot)) ||
+          isReflectiveNamespaceAlias(bindings.get(calleeRoot)) ||
           node.callee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(node.callee)) ||
           node.callee.type === 'Identifier' && boundReflectMethodInvocation(node.callee) !== null ||
           node.callee.type === 'CallExpression' && aliasMethod !== null || aliasInvocation;
@@ -1614,7 +1614,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           staticMemberProperty(node.callee) === null) {
         const reflectRoot = rootIdentifier(node.callee.object);
         const reflectNamespace = reflectRoot?.name === 'Reflect' && !bindings.get(reflectRoot) ||
-          reflectiveAliases.has(bindings.get(reflectRoot));
+          isReflectiveNamespaceAlias(bindings.get(reflectRoot));
         const receiverNode = node.arguments[0], keyNode = node.arguments[1];
         if (reflectNamespace && receiverNode && keyNode) {
           const receiverBinding = receiverNode.type === 'Identifier' ? bindings.get(receiverNode) : null;
@@ -1659,7 +1659,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           ? reflectiveMethodAliases.get(bindings.get(targetCallee.object)) : null;
         const targetRoot = rootIdentifier(targetCallee);
         const targetNamespace = targetRoot?.name === 'Reflect' && !bindings.get(targetRoot) ||
-          reflectiveAliases.has(bindings.get(targetRoot)) ||
+          isReflectiveNamespaceAlias(bindings.get(targetRoot)) ||
           targetCallee.type === 'Identifier' && reflectiveMethodAliases.has(bindings.get(targetCallee)) ||
           aliasMethod && ['call', 'apply'].includes(targetMethod);
         const targetArgument = aliasMethod && targetMethod === 'call' ? targetCall.arguments[1] :
@@ -1671,7 +1671,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (parent?.type === 'CallExpression' && parent.callee === node && node.object?.type === 'Identifier' &&
           (node.object.name === 'Reflect' && !bindings.get(node.object) ||
-            reflectiveAliases.has(bindings.get(node.object)))) return;
+            isReflectiveNamespaceAlias(bindings.get(node.object)))) return;
       const keys = valuesOf(node.property, env, bindings);
       if (keys && keys.size) return; // already statically bounded
       const receiverBinding = node.object.type === 'Identifier' ? bindings.get(node.object) : null;
