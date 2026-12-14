@@ -2853,6 +2853,10 @@ function canonicalScriptTaggerDestinationKey(url) {
     const u = new URL(String(url || ''));
     const host = u.hostname.toLowerCase().replace(/^www\./, '');
     let path = u.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+    if (host === BLB_HOSTNAME && /^\/search\/(?:search|presearch)\.cfm$/i.test(path)) {
+      const criteria = (u.searchParams.get('Criteria') || '').trim().toLowerCase();
+      return `script-tagger|blb-search|${criteria}`;
+    }
     const kjv = path.match(/^\/kjv\/([^/]+)\/(\d+)(?:\/(\d+(?:-\d+)?))?(?:\/.*)?$/);
     if (host === BLB_HOSTNAME && kjv) {
       const book = kjv[1];
