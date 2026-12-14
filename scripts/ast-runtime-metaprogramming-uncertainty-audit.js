@@ -171,7 +171,8 @@ function bindingDeclarationIdentifier(ast, identifier) {
   return variable?.identifiers?.[0] || variable?.defs?.find(definition => definition.name)?.name || null;
 }
 function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), resolveLocalFunction = null) {
-  if (expression?.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
+  if (['CallExpression', 'OptionalCallExpression'].includes(expression?.type) &&
+      expression.callee?.type === 'Identifier') {
     const localFunction = resolveLocalFunction?.(expression.callee) || null;
     if (localFunction?.ambiguous) return { root: null, stable: false, writes: [], ambiguous: true };
     const variable = localFunction?.variable || bindingVariable(ast, expression.callee);
@@ -232,7 +233,7 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
       returned = fn.body;
     }
     if (!returned) return null;
-    if (!straightLine || !['Identifier', 'CallExpression'].includes(returned.type)) return uncertain;
+    if (!straightLine || !['Identifier', 'CallExpression', 'OptionalCallExpression'].includes(returned.type)) return uncertain;
     seen.add(marker);
     return globalObjectAliasOrigin(ast, returned, unresolved, seen, resolveLocalFunction) || uncertain;
   }
@@ -249,7 +250,8 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
   );
   if (declaration?.length !== 1) return null;
   const declarator = declaration[0].node;
-  if (declarator.init?.type !== 'Identifier' && declarator.init?.type !== 'CallExpression') return null;
+  if (declarator.init?.type !== 'Identifier' &&
+        !['CallExpression', 'OptionalCallExpression'].includes(declarator.init?.type)) return null;
   const marker = variable.identifiers?.[0]?.start + ':' + variable.identifiers?.[0]?.end;
   if (seen.has(marker)) return null;
   seen.add(marker);
