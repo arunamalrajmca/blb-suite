@@ -1588,7 +1588,7 @@ test('follows indirect constructor aliases through optional calls to local helpe
     'construct?.(Dynamic);',
     'const forward = callback => construct?.(callback);',
     'forward?.(Dynamic);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.filter(item =>
     item.kind === 'indirect-constructor-alias-parameter-forward').length >= 3,
