@@ -1321,3 +1321,33 @@ test('Christianity.com delayed fallback does not override a newer click', async 
   }),tabId);
   await expect(page).toHaveURL(sourceUrl);
 });
+
+test("The King's Bible passage link falls back when opening the BLB destination fails", async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}
+  });
+  const sourceUrl='https://www.thekingsbible.com/Dictionary/Faith';
+  const originalUrl='https://www.thekingsbible.com/Bible/1/1';
+  await page.route('https://www.thekingsbible.com/**', route => {
+    const destination=route.request().url().includes('/Bible/1/1');
+    return route.fulfill({
+      status:200,contentType:'text/html',
+      body:destination
+        ? '<!doctype html><html><head><title>Original Kings Bible passage</title></head><body>Genesis 1:1</body></html>'
+        : '<!doctype html><html><head><title>Kings Bible dictionary</title></head><body><a id="kings-bible-passage" href="'+originalUrl+'">Genesis 1:1</a></body></html>'
+    });
+  });
+  await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#blb-suite-kingsbible-multiverse')).toBeVisible({timeout:15000});
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => Object.defineProperty(chrome.runtime,'sendMessage',{
+      configurable:true,value:() => Promise.reject(new Error('simulated runtime disconnect'))
+    })
+  }),tabId);
+  await page.locator('#kings-bible-passage').click();
+  await expect(page).toHaveURL(originalUrl);
+  await expect(page).toHaveTitle('Original Kings Bible passage');
+});
