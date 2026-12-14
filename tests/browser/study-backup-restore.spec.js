@@ -83,7 +83,7 @@ test.describe('Study Sessions backup and restore', () => {
     await page.close();
   });
 
-  test('cancelling a valid restore leaves existing Study data and extension settings untouched', async ({ context, extensionId, extensionWorker, extensionStorage }) =>
+  test('cancelling a valid restore leaves existing Study data and extension settings untouched', async ({ context, extensionId, extensionWorker, extensionStorage }) => {
     await extensionStorage.clear();
     const page = await openPopup(context, extensionId);
     const topic = 'Existing backup topic ' + Date.now();
