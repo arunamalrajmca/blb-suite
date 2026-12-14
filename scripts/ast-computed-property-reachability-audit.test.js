@@ -1089,7 +1089,7 @@ test('tracks bound methods read from an aliased Reflect namespace', () => {
       'const get = reflection.get;',
       'const read = get.bind(reflection);',
       'read(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
