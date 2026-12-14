@@ -128,10 +128,43 @@ function bindingVariable(ast, identifier) {
       if (ownsDeclaration || ownsReference) return variable;
     }
   }
+  // eslint-scope may leave references to script-level function declarations in
+  // the scope reference list without attaching them to variable.references.
+  // Resolve that exact reference through its originating lexical scope.
+  for (const scope of manager.scopes) {
+    for (const reference of scope.references || []) {
+      if (reference.identifier.start !== identifier.start) continue;
+      if (reference.resolved) return reference.resolved;
+      for (let current = reference.from; current; current = current.upper) {
+        const variable = current.set?.get(identifier.name);
+        if (variable) return variable;
+      }
+    }
+  }
   return null;
 }
 function bindingReferences(ast, identifier) {
-  return bindingVariable(ast, identifier)?.references || [];
+  const variable = bindingVariable(ast, identifier);
+  if (!variable) return [];
+  const manager = bindingManagerCache.get(ast);
+  const references = new Map();
+  for (const reference of variable.references || []) {
+    references.set(reference.identifier.start + ':' + reference.identifier.end, reference);
+  }
+  for (const scope of manager?.scopes || []) {
+    for (const reference of scope.references || []) {
+      let resolved = reference.resolved || null;
+      if (!resolved) {
+        for (let current = reference.from; current; current = current.upper) {
+          resolved = current.set?.get(reference.identifier.name) || null;
+          if (resolved) break;
+        }
+      }
+      if (resolved !== variable) continue;
+      references.set(reference.identifier.start + ':' + reference.identifier.end, reference);
+    }
+  }
+  return [...references.values()];
 }
 function bindingDeclarationIdentifier(ast, identifier) {
   const variable = bindingVariable(ast, identifier);
@@ -343,6 +376,53 @@ function reflectiveInvocationArgumentPositions(ast, unresolved) {
   });
   return positions;
 }
+const localFunctionParameterTargetIndexCache = new WeakMap();
+function localFunctionParameterTargets(ast, argumentIdentifier) {
+  let index = localFunctionParameterTargetIndexCache.get(ast);
+  if (!index) {
+    const functions = new Map();
+    visit(ast, node => {
+      let declaration = null, fn = null;
+      if (node.type === 'FunctionDeclaration' && node.id?.type === 'Identifier') {
+        declaration = node.id;
+        fn = node;
+      } else if (node.type === 'VariableDeclarator' &&
+          node.id?.type === 'Identifier' &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.init?.type)) {
+        declaration = node.id;
+        fn = node.init;
+      }
+      if (!declaration) return;
+      const variable = bindingVariable(ast, declaration);
+      if (!variable) return;
+      if (!functions.has(variable)) functions.set(variable, []);
+      functions.get(variable).push({ declaration, fn });
+    });
+    index = new Map();
+    visit(ast, node => {
+      if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
+      const calleeVariable = bindingVariable(ast, node.callee);
+      if (!calleeVariable) return;
+      const definitions = functions.get(calleeVariable) || [];
+      if (definitions.length !== 1) return;
+      const { declaration, fn } = definitions[0];
+      const writes = bindingReferences(ast, declaration).filter(reference =>
+        reference.isWrite() && reference.identifier.start !== declaration.start);
+      if (writes.length) return;
+      node.arguments.forEach((argument, argumentIndex) => {
+        const parameter = fn.params[argumentIndex];
+        if (argument?.type !== 'Identifier' || parameter?.type !== 'Identifier') return;
+        const parameterDeclaration = bindingDeclarationIdentifier(ast, parameter);
+        if (!parameterDeclaration) return;
+        const key = argument.start + ':' + argument.end;
+        if (!index.has(key)) index.set(key, []);
+        index.get(key).push({ parameterDeclaration, parameterName: parameter.name });
+      });
+    });
+    localFunctionParameterTargetIndexCache.set(ast, index);
+  }
+  return index.get(argumentIdentifier.start + ':' + argumentIdentifier.end) || [];
+}
 function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initializerWriteStart = null, unresolved = new Set(), seenBindings = new Set()) {
   const bindingMarker = identifier.start + ':' + identifier.end;
   if (seenBindings.has(bindingMarker)) return;
@@ -397,6 +477,21 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
     reportCodeGenerationAliasUse(file, ast, targetDeclaration, target.name, add,
       copyWriteStart, unresolved, seenBindings);
   });
+  const forwardedPositions = new Set();
+  for (const reference of references) {
+    if (!reference.isRead()) continue;
+    const position = reference.identifier.start + ':' + reference.identifier.end;
+    for (const target of localFunctionParameterTargets(ast, reference.identifier)) {
+      forwardedPositions.add(position);
+      add(file, target.parameterDeclaration, 'dynamic-code-generation-alias-parameter-forward',
+        'local function parameter ' + target.parameterName +
+          ' receives code-generation alias binding ' + name +
+          '; downstream API identity remains unresolved',
+        'unresolved-alias-identity');
+      reportCodeGenerationAliasUse(file, ast, target.parameterDeclaration,
+        target.parameterName, add, null, unresolved, seenBindings);
+    }
+  }
   const parentByPosition = new Map();
   visit(ast, (node, parent) => {
     if (node.type === 'Identifier') parentByPosition.set(node.start + ':' + node.end, parent);
@@ -413,7 +508,7 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
       add(file, reference.identifier, 'dynamic-code-generation-alias-indirect-use',
         'binding ' + name + ' is used through call/apply/bind or Reflect.apply/construct; eventual execution and original API identity are unresolved',
         'unresolved-alias-identity');
-    } else if (!copiedPositions.has(position)) {
+    } else if (!copiedPositions.has(position) && !forwardedPositions.has(position)) {
       const parent = parentByPosition.get(position);
       const escapes = parent?.type === 'ReturnStatement' ||
         parent?.type === 'CallExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
