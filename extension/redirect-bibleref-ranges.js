@@ -86,7 +86,9 @@
     }
   }
 
+  let redirectClickGeneration = 0;
   document.addEventListener('click', event => {
+    const clickGeneration = ++redirectClickGeneration;
     if (!settingsReady || !masterEnabled || !redirectEnabled || isModifiedLinkActivation(event)) return;
     const target = event.target instanceof Element ? event.target : event.target?.parentElement;
     const link = target?.closest?.('a[href]');
@@ -108,7 +110,8 @@
     const fallbackToOriginalLink = () => {
       // A delayed extension response must not undo a newer navigation or
       // route change made after the user clicked this link.
-      if (!sourceDocumentActive || window.location.href !== sourceDocumentUrl || link.isConnected === false) return;
+      if (!sourceDocumentActive || clickGeneration !== redirectClickGeneration ||
+          window.location.href !== sourceDocumentUrl || link.isConnected === false) return;
       if (originalUrl) {
         try { window.location.assign(originalUrl); } catch (_) {}
       }
