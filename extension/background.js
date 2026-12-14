@@ -7924,7 +7924,10 @@ async function syncActionPopupForTab(tab) {
   try {
     await chrome.action.setPopup({
       tabId:tab.id,
-      popup:isSensitiveSiteUrl(tab.url || '') ? '' : 'popup.html'
+      // Keep the popup available on restricted pages: popup.js renders the
+      // privacy notice there and disables page controls. Content-script
+      // injection remains independently blocked by the sensitive-site gate.
+      popup:'popup.html'
     });
     return true;
   } catch (_) {

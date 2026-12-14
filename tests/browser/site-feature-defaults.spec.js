@@ -371,7 +371,7 @@ test('stale saved Show on BLB preferences cannot activate context menu on sensit
 });
 
 
-test('advertising domains are sensitive and suppress the extension popup without blocking ordinary Google sites', async ({ extensionWorker }) => {
+test('advertising domains remain sensitive and retain the privacy-notice popup without blocking ordinary Google sites', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const tab = (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0];
     if (!Number.isInteger(tab?.id)) throw new Error('No active tab is available for popup override testing');
@@ -385,13 +385,13 @@ test('advertising domains are sensitive and suppress the extension popup without
     const sensitive = hosts.map(host => [host, BLBShared.isSensitiveSiteHostname(host)]);
     const ordinary = ordinaryHosts.map(host => [host, BLBShared.isSensitiveSiteHostname(host)]);
     await syncActionPopupForTab({...tab,url:'https://ad.doubleclick.net/ddm/trackclk/'});
-    const suppressedPopup = await chrome.action.getPopup({tabId:tab.id});
+    const sensitivePopup = await chrome.action.getPopup({tabId:tab.id});
     await syncActionPopupForTab({...tab,url:'https://example.com/'});
     const restoredPopup = await chrome.action.getPopup({tabId:tab.id});
-    return {sensitive,ordinary,suppressedPopup,restoredPopup};
+    return {sensitive,ordinary,sensitivePopup,restoredPopup};
   });
   for (const [host, classified] of result.sensitive) expect(classified, host).toBe(true);
   for (const [host, classified] of result.ordinary) expect(classified, host).toBe(false);
-  expect(result.suppressedPopup).toBe('');
-  expect(result.restoredPopup).toMatch(/(?:^|\/)popup\.html$/);
+  expect(new URL(result.sensitivePopup).pathname).toBe('/popup.html');
+  expect(new URL(result.restoredPopup).pathname).toBe('/popup.html');
 });
