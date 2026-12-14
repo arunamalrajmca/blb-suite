@@ -1611,7 +1611,7 @@ test('follows reflective method aliases through local and optional helper calls'
     'forward?.(get);',
     'function invokeOptional(method) { method?.(target, key); }',
     'invokeOptional(get);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.filter(item =>
     item.kind === 'reflective-method-alias-parameter-forward').length >= 3,
