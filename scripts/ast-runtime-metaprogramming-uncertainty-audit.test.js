@@ -1871,3 +1871,17 @@ test('does not treat rest or destructured helper parameters as simple alias forw
   assert.ok(result.observations.some(item =>
     item.kind === 'dynamic-code-generation-alias-escape'), JSON.stringify(result.observations));
 });
+
+
+test('tracks destructured Reflect method aliases as reflective operations', () => {
+  const result = run([
+    'const { get: read, set: write } = Reflect;',
+    'read(target, key);',
+    'write(target, key, handler);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  const aliases = result.observations.filter(item => item.kind === 'reflective-method-alias');
+  assert.deepEqual(aliases.map(item => item.detail.match(/Reflect\\.(get|set)/)?.[1]), ['get', 'set']);
+  assert.ok(result.observations.some(item => item.kind === 'reflective-method-alias-invocation' && item.line === 2));
+  assert.ok(result.observations.some(item => item.kind === 'reflective-method-alias-invocation' && item.line === 3));
+});
