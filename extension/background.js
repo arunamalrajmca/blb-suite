@@ -2616,7 +2616,7 @@ async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) 
     try {
       const rememberedOrigin = new URL(rememberedUrl);
       rememberedIsBlbTab = /^https?:$/i.test(rememberedOrigin.protocol) &&
-        rememberedOrigin.hostname.toLowerCase().replace(/^www\\./, '') === BLB_HOSTNAME;
+        rememberedOrigin.hostname.toLowerCase().replace(/^www\./, '') === BLB_HOSTNAME;
     } catch (_) {}
     // BLB may redirect an extension-opened URL to a different BLB path (for
     // example preSearch.cfm to search.cfm). Keep reusing the remembered tab
