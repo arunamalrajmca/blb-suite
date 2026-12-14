@@ -36,7 +36,9 @@ test("matrix-owned changed browser specs are delegated by the central registry",
   assert.ok(changedRunner.includes('headed_spec="tests/browser/service-worker-shortcut-headed.spec.js"'));
   assert.ok(changedRunner.includes("Delegated to the single-owner native X11 workflow: $spec"));
   assert.ok(changedRunner.includes("index % 2 == SHARD_INDEX - 1"));
-  assert.ok(changedRunner.includes('npx playwright test "${shard_specs[@]}" --max-failures=1'));
+  assert.ok(changedRunner.includes('for spec in "${shard_specs[@]}"; do'));
+  assert.ok(changedRunner.includes('npx playwright test "$spec" --max-failures=1'));
+  assert.doesNotMatch(changedRunner, /npx playwright test "${shard_specs\[@\]}" --max-failures=1/);
   assert.doesNotMatch(changedRunner, /BLB_HEADFUL_EXTENSION_TESTS=1 xvfb-run/);
   assert.equal(changedRunner.split("npx playwright test").length - 1, 1);
   const summaryStart = groupsWorkflow.indexOf("  feature-groups-summary:");
