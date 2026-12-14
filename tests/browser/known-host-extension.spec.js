@@ -27,26 +27,15 @@ test('Bible.com selection control is created on the first selection after explic
 
   await page.evaluate(() => {
     const target = document.createElement('p');
+    target.id = 'blb-ci-selection-target';
     target.textContent = 'John 3:16';
     document.body.appendChild(target);
-    const range = document.createRange();
-    range.selectNodeContents(target);
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    if (selection.toString() !== 'John 3:16') {
-      throw new Error('Synthetic Bible reference selection was not established');
-    }
-
-    // The extension's document-capture mouseup listener was registered before
-    // the page's scripts. Let it receive the event, then stop later page
-    // handlers from clearing or rewriting this synthetic selection before the
-    // extension's deferred selection read runs.
-    document.addEventListener('mouseup', event => event.stopImmediatePropagation(), true);
-    document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
-    if (selection.toString() !== 'John 3:16') {
-      throw new Error('Page handlers changed the synthetic selection during mouseup');
-    }
   });
+  // Use Playwright's real mouse-selection sequence rather than dispatching a
+  // synthetic mouseup on document. This exercises the extension listener in
+  // the same event path used by an actual user selection.
+  await page.locator('#blb-ci-selection-target').selectText();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() || ''))
+    .toBe('John 3:16');
   await expect(page.locator('#blb-suite-page-selection-button')).toBeVisible({timeout:10000});
 });
