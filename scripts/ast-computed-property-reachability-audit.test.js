@@ -1052,7 +1052,7 @@ test('tracks bound Reflect methods created from an aliased Reflect method', () =
       'const get = Reflect.get;',
       'const read = get.bind(Reflect);',
       'read(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
@@ -1070,7 +1070,7 @@ test('tracks aliased Reflect methods bound after assignment', () => {
       'let read;',
       'read = get.bind(Reflect);',
       'read.call(null, service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
