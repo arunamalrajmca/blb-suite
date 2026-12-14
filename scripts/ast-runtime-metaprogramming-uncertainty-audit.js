@@ -411,12 +411,21 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
       if (writes.length) return;
       node.arguments.forEach((argument, argumentIndex) => {
         const parameter = fn.params[argumentIndex];
-        if (argument?.type !== 'Identifier' || parameter?.type !== 'Identifier') return;
-        const parameterDeclaration = bindingDeclarationIdentifier(ast, parameter);
+        // A supplied argument overrides a simple parameter's default value, so
+        // its binding identity remains the same even when the parameter has a
+        // default initializer. Rest/destructured parameters are intentionally
+        // excluded because they change the value shape.
+        const parameterIdentifier = parameter?.type === 'AssignmentPattern'
+          ? parameter.left : parameter;
+        if (argument?.type !== 'Identifier' || parameterIdentifier?.type !== 'Identifier') return;
+        const parameterDeclaration = bindingDeclarationIdentifier(ast, parameterIdentifier);
         if (!parameterDeclaration) return;
         const key = argument.start + ':' + argument.end;
         if (!index.has(key)) index.set(key, []);
-        index.get(key).push({ parameterDeclaration, parameterName: parameter.name });
+        index.get(key).push({
+          parameterDeclaration,
+          parameterName: parameterIdentifier.name
+        });
       });
     });
     localFunctionParameterTargetIndexCache.set(ast, index);
