@@ -544,7 +544,18 @@ if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.co
           if (chapter > 0 && refs.length === verseItems.length && refs.length > 1) {
             event.preventDefault();
             event.stopImmediatePropagation();
-            chrome.runtime.sendMessage({type: "blbSuiteOpenWebsterMultiVerse", refs}).catch(() => {});
+            const fallbackToOriginalLink = () => {
+              if (!originalAnchor?.href || !originalAnchor.isConnected ||
+                  clickGeneration !== theKingsBibleClickGeneration || location.href !== sourceDocumentUrl) return;
+              try { location.assign(originalAnchor.href); } catch (_) {}
+            };
+            try {
+              chrome.runtime.sendMessage({type: "blbSuiteOpenWebsterMultiVerse", refs}).then(response => {
+                if (!response?.ok) fallbackToOriginalLink();
+              }).catch(fallbackToOriginalLink);
+            } catch (_) {
+              fallbackToOriginalLink();
+            }
             return;
           }
         } else {
