@@ -11,6 +11,18 @@ async function waitForStudyPopupReady(page) {
   await expect(page.locator('#studyTopic')).toBeEnabled();
 }
 
+test('Study test-data import control is hidden from the normal popup UI', async ({
+  context, extensionId, extensionStorage
+}) => {
+  await extensionStorage.clear();
+  const page = await context.newPage();
+  await page.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(page);
+  await expect(page.locator('#importTestData')).toBeHidden();
+  await page.close();
+});
+
+
 async function allDownloads(extensionWorker) {
   return extensionWorker.evaluate(() => new Promise(resolve => {
     chrome.downloads.search({}, items => resolve(items || []));
