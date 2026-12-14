@@ -2480,6 +2480,15 @@ function canonicalBlbTabKey(url) {
       return `blb-kjv|${bookKey}|${chapter}|${versePart}`;
     }
 
+    // Strong's lexicon entries have one semantic destination per language
+    // and Strong's number. BLB may vary the trailing lexicon route segments
+    // while resolving a popup link; those presentation variants must reuse
+    // the same already-open entry instead of creating another tab.
+    const lexicon = path.match(/^\\/lexicon\\/([gh]\\d+)(?:\\/.*)?$/i);
+    if (host === BLB_HOSTNAME && lexicon) {
+      return `blb-lexicon|${lexicon[1].toLowerCase()}`;
+    }
+
     // BLB home is one canonical destination regardless of trailing slash,
     // query string, or hash.
     if (host === BLB_HOSTNAME && (path === '/' || path === '')) {
