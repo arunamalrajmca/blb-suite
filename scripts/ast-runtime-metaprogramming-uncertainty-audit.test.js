@@ -1632,7 +1632,7 @@ test('follows reflective method aliases through supplied defaulted local paramet
     'invoke(get);',
     'function forward(callback = fallback) { invoke(callback); }',
     'forward(get);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(supplied.parseErrors.length, 0, JSON.stringify(supplied.parseErrors));
   assert.ok(supplied.observations.filter(item =>
     item.kind === 'reflective-method-alias-parameter-forward').length >= 3,
@@ -1645,7 +1645,7 @@ test('follows reflective method aliases through supplied defaulted local paramet
     'const get = Reflect.get;',
     'function invoke(method = get) { method(target, key); }',
     'invoke();'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(omitted.parseErrors.length, 0, JSON.stringify(omitted.parseErrors));
   assert.equal(omitted.observations.filter(item =>
     item.kind === 'reflective-method-alias-parameter-forward').length, 0,
