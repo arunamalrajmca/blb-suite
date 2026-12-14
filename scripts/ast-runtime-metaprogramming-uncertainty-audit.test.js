@@ -1842,7 +1842,7 @@ test('follows reflective and constructor aliases through assignment-initialized 
     'let construct;',
     'construct = builder => new builder("return 1");',
     'construct(Dynamic);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.some(item =>
     item.kind === 'reflective-method-alias-parameter-forward'), JSON.stringify(result.observations));
