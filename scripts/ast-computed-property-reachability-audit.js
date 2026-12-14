@@ -1273,12 +1273,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       let found = false;
       for (const property of source.properties) {
         if (property.type === 'SpreadElement') return null;
-        const key = property.computed
-          ? property.key.type === 'Literal' ? String(property.key.value) : null
-          : property.key.type === 'Identifier' ? property.key.name
-            : property.key.type === 'Literal' ? String(property.key.value) : null;
-        if (key === null) return null;
-        if (key === propertyName) found = isDefinitelyUndefined(property.value) ? 'undefined' : true;
+        const keyValues = property.computed
+          ? valuesOf(property.key, env, bindings)
+          : new Set([property.key.type === 'Identifier' ? property.key.name
+            : property.key.type === 'Literal' ? String(property.key.value) : null]);
+        if (!keyValues || keyValues.size !== 1 || keyValues.has(null)) return null;
+        if ([...keyValues][0] === propertyName) found = isDefinitelyUndefined(property.value) ? 'undefined' : true;
       }
       return found;
     };
@@ -1292,9 +1292,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         return boundReflectMethodFromProperty(definitions.get(binding), propertyName, nextSeen);
       }
       if (source?.type !== 'ObjectExpression') return null;
-      const property = source.properties.find(item => item.type !== 'SpreadElement' &&
-        (item.computed ? item.key.type === 'Literal' && String(item.key.value) === propertyName
-          : String(item.key.name ?? item.key.value) === propertyName));
+      const property = source.properties.find(item => {
+        if (item.type === 'SpreadElement') return false;
+        const keyValues = item.computed
+          ? valuesOf(item.key, env, bindings)
+          : new Set([String(item.key.name ?? item.key.value)]);
+        return keyValues?.size === 1 && [...keyValues][0] === propertyName;
+      });
       return property ? boundReflectMethodFromExpression(property.value) : null;
     };
     visit(ast, node => {
