@@ -1052,29 +1052,43 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const sourceText = fs.readFileSync(file, 'utf8');
     const { ast, bindings, env, aliases, owners, definitions, functions, arrays, storageMaps } = record;
     const reflectiveAliases = new Set();
+    const invalidatedReflectiveAliases = new Set();
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' &&
           node.init?.type === 'Identifier' && node.init.name === 'Reflect' && !bindings.get(node.init)) {
         const key = bindings.get(node.id);
-        if (key) reflectiveAliases.add(key);
+        if (key) {
+          reflectiveAliases.add(key);
+          invalidatedReflectiveAliases.delete(key);
+        }
       }
-      if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier' &&
-          node.right?.type === 'Identifier' && node.right.name === 'Reflect' && !bindings.get(node.right)) {
+      if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
         const key = bindings.get(node.left);
-        if (key) reflectiveAliases.add(key);
+        if (!key) return;
+        if (node.right?.type === 'Identifier' && node.right.name === 'Reflect' && !bindings.get(node.right)) {
+          reflectiveAliases.add(key);
+          invalidatedReflectiveAliases.delete(key);
+        } else if (node.right?.type === 'Identifier' &&
+            reflectiveAliases.has(bindings.get(node.right)) &&
+            !invalidatedReflectiveAliases.has(bindings.get(node.right))) {
+          reflectiveAliases.add(key);
+          invalidatedReflectiveAliases.delete(key);
+        } else {
+          reflectiveAliases.delete(key);
+          invalidatedReflectiveAliases.add(key);
+        }
       }
     });
     for (let pass = 0; pass < 6; pass++) {
       let changed = false;
       visit(ast, node => {
-        const left = node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
-          ? node.id : node.type === 'AssignmentExpression' && node.left.type === 'Identifier'
-            ? node.left : null;
-        const right = node.type === 'VariableDeclarator' ? node.init :
-          node.type === 'AssignmentExpression' ? node.right : null;
-        if (!left || right?.type !== 'Identifier') return;
-        if (reflectiveAliases.has(bindings.get(right)) && !reflectiveAliases.has(bindings.get(left))) {
-          reflectiveAliases.add(bindings.get(left));
+        if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
+            node.init?.type !== 'Identifier') return;
+        const target = bindings.get(node.id), source = bindings.get(node.init);
+        if (!target || !source || invalidatedReflectiveAliases.has(target) ||
+            invalidatedReflectiveAliases.has(source)) return;
+        if (reflectiveAliases.has(source) && !reflectiveAliases.has(target)) {
+          reflectiveAliases.add(target);
           changed = true;
         }
       });

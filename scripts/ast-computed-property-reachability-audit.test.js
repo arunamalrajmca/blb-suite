@@ -1426,3 +1426,37 @@ test('respects later object properties and spreads when resolving Reflect aliase
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+
+test('invalidates Reflect namespace aliases overwritten by ordinary assignments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'let reflection = Reflect;',
+      'reflection = unrelated;',
+      'reflection.get(service, key);',
+      'const read = reflection.get.bind(reflection);',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
+
+test('invalidates copied Reflect namespace aliases when the copy is overwritten', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const reflection = Reflect;',
+      'let alias = reflection;',
+      'alias = unrelated;',
+      'alias.get(service, key);',
+      'const read = alias.get.bind(alias);',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
