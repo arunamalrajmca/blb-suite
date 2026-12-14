@@ -1878,7 +1878,7 @@ test('tracks destructured Reflect method aliases as reflective operations', () =
     'const { get: read, set: write } = Reflect;',
     'read(target, key);',
     'write(target, key, handler);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const aliases = result.observations.filter(item => item.kind === 'reflective-method-alias');
   assert.deepEqual(aliases.map(item => item.detail.match(/Reflect\\.(get|set)/)?.[1]), ['get', 'set']);
