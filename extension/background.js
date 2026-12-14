@@ -2491,19 +2491,19 @@ function canonicalBlbTabKey(url) {
     // external source pages reactivate the already-open results tab.
     if (host === BLB_HOSTNAME &&
         (path === '/search/search.cfm' || path === '/search/presearch.cfm')) {
-      const criteria = (u.searchParams.get('Criteria') || '').trim().replace(/\\s+/g, ' ').toLowerCase();
-      return `blb-search|${criteria}`;
+      const criteria = (u.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').toLowerCase();
+      return \`blb-search|\${criteria}\`;
     }
 
     // BLB may normalize a Strong's lexicon URL by adding/removing its
     // translation and range suffix. The Strong number is the destination
     // identity; a second click should activate the existing lexicon tab.
     if (host === BLB_HOSTNAME) {
-      const strong = path.match(/^\\/lexicon\\/([gh]\\d+)(?:\\/.*)?$/i);
-      if (strong) return `blb-lexicon|${strong[1].toLowerCase()}`;
+      const strong = path.match(/^\/lexicon\/([gh]\d+)(?:\/.*)?$/i);
+      if (strong) return \`blb-lexicon|\${strong[1].toLowerCase()}\`;
     }
 
-    return `${host}${path}`;
+    return \`\${host}\${path}\`;
   } catch (_) {
     return String(url || '').trim().replace(/\/+$/, '').toLowerCase();
   }
