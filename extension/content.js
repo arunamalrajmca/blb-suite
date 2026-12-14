@@ -664,13 +664,13 @@ if (["christianity.com", "gotquestions.org", "crosswalk.com", "enduringword.com"
     // Bible destination. Route those through the tab manager even when the
     // separate external-Bible-redirect preference is OFF; this is tab reuse,
     // not a source-site redirect. Keep the master switch as the hard boundary.
-    if (location.hostname.toLowerCase().replace(/^www\\./, "") !== "sagacityweb.com") return false;
+    if (location.hostname.toLowerCase().replace(/^www\./, "") !== "sagacityweb.com") return false;
     try {
       const target = new URL(String(href || ""), location.href);
-      const targetHost = target.hostname.toLowerCase().replace(/^www\\./, "");
+      const targetHost = target.hostname.toLowerCase().replace(/^www\./, "");
       return ["blueletterbible.org", "blueletterbible.com"].includes(targetHost) &&
-        (/^\\/search\\/preSearch\\.cfm$/i.test(target.pathname) ||
-         /^\\/kjv\\/[^/]+\\/\\d+(?:\\/\\d+(?:-\\d+)?)?\\/?$/i.test(target.pathname));
+        (/^\/search\/preSearch\.cfm$/i.test(target.pathname) ||
+         /^\/kjv\/[^/]+\/\d+(?:\/\d+(?:-\d+)?)?\/?$/i.test(target.pathname));
     } catch (_) {
       return false;
     }
