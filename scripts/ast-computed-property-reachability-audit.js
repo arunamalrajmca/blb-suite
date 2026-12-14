@@ -1332,12 +1332,16 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const key = keyValues?.size === 1 ? [...keyValues][0] : null;
           const target = patternProperty.value?.type === 'AssignmentPattern'
             ? patternProperty.value.left : patternProperty.value;
-          if (key === null || target?.type !== 'Identifier') continue;
+          if (target?.type !== 'Identifier') continue;
+          const targetBinding = bindings.get(target);
+          if (key === null) {
+            if (targetBinding) boundReflectMethodAliases.delete(targetBinding);
+            continue;
+          }
           const sourceHasProperty = hasStaticObjectProperty(node.right, key);
           const method = boundReflectMethodFromProperty(node.right, key) ||
             ((sourceHasProperty === false || sourceHasProperty === 'undefined') && patternProperty.value?.type === 'AssignmentPattern'
               ? boundReflectMethodFromExpression(patternProperty.value.right) : null);
-          const targetBinding = bindings.get(target);
           if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
             boundReflectMethodAliases.set(targetBinding, method);
           } else if (node.type === 'AssignmentExpression' && targetBinding) {
