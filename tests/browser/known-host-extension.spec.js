@@ -67,5 +67,33 @@ test('Bible.com selection control is created on the first selection after explic
     });
     return result?.result || '';
   })).toBe('John 3:16');
-  await expect(page.locator('#blb-suite-page-selection-button')).toBeVisible({timeout:10000});
+  const finalState = await extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const tabId = tabs[0]?.id;
+    if (!tabId) return { error: 'Bible.com tab not found' };
+    const [diagnostic] = await chrome.scripting.executeScript({
+      target: { tabId },
+      world: 'ISOLATED',
+      func: async () => {
+        const [selection, visibility] = await Promise.all([
+          chrome.runtime.sendMessage({ type: 'blbSuiteGetActiveSelectionText' }),
+          chrome.runtime.sendMessage({ type: 'blbSuiteGetPageSelectionVisibility' })
+        ]);
+        return {
+          selection,
+          visibility,
+          selectedText: window.getSelection()?.toString() || '',
+          rangeCount: window.getSelection()?.rangeCount || 0,
+          rangeConnected: !!window.getSelection()?.rangeCount &&
+            window.getSelection().getRangeAt(0).startContainer.isConnected,
+          buttonDisplay: document.getElementById('blb-suite-page-selection-button')?.style.display ?? null,
+          host: location.hostname,
+          url: location.href
+        };
+      }
+    });
+    return diagnostic?.result || { error: 'Unable to read isolated-world diagnostics' };
+  });
+  expect(finalState.visibility?.visible, JSON.stringify(finalState)).toBe(true);
+  await expect(page.locator('#blb-suite-page-selection-button')).toBeVisible({timeout:1000});
 });
