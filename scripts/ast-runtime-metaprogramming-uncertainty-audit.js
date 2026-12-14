@@ -540,7 +540,22 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
   if (seenBindings.has(marker)) return;
   seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
-  reportAliasEscapes(file, ast, references, name, 'reflective-method-alias-escape', add);
+  const forwardedPositions = new Set();
+  for (const reference of references) {
+    if (!reference.isRead()) continue;
+    const position = reference.identifier.start + ':' + reference.identifier.end;
+    for (const target of localFunctionParameterTargets(ast, reference.identifier)) {
+      forwardedPositions.add(position);
+      add(file, target.parameterDeclaration, 'reflective-method-alias-parameter-forward',
+        'local function parameter ' + target.parameterName +
+          ' receives reflective method alias ' + name +
+          '; downstream reflective behavior remains unresolved',
+        'unresolved-alias-identity');
+      reportReflectiveMethodAliasUse(file, ast, target.parameterDeclaration,
+        target.parameterName, api, method, add, null, unresolved, seenBindings);
+    }
+  }
+  reportAliasEscapes(file, ast, references, name, 'reflective-method-alias-escape', add, forwardedPositions);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
       reference.identifier.start !== initializerWriteStart
@@ -556,7 +571,8 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
     'unresolved-alias-identity');
   const callCallees = new Set(), indirectUses = reflectiveInvocationArgumentPositions(ast, unresolved);
   visit(ast, node => {
-    if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
     if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
