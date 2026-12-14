@@ -258,7 +258,7 @@ test('Study test-data import waits for queued mutations before replacing its sto
     const finalState = await chrome.storage.local.get([
       'studySessions','currentStudySessionId'
     ]);
-    return {stateWhileBlocked, finalState, originalSessionId:started.sessionId || null};
+    return {stateWhileBlocked, finalState};
   }, topic);
 
   expect(result.stateWhileBlocked.studySessions.some(session => session.isTest === true)).toBe(false);
