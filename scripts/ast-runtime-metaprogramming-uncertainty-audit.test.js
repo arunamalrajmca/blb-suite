@@ -1542,7 +1542,7 @@ test('follows code-generation aliases through optional calls to statically resol
     'invoke?.(compile);',
     'const forward = callback => invoke?.(callback);',
     'forward?.(compile);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
