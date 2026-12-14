@@ -74,6 +74,11 @@ function bindingsFor(ast) {
       const key = variable.name + '@' + (first?.loc?.start.line || 0) + ':' + (first?.loc?.start.column || 0);
       for (const id of variable.identifiers || []) result.set(id, key);
       for (const def of variable.defs || []) if (def.name) result.set(def.name, key);
+      // Resolve references from their owning variable as well as the scope
+      // reference list. This preserves binding identity for references that
+      // eslint-scope records on the variable but does not expose as resolved
+      // entries in the containing scope's references array.
+      for (const ref of variable.references || []) result.set(ref.identifier, key);
     }
     for (const ref of scope.references || []) if (ref.resolved) {
       const first = ref.resolved.identifiers && ref.resolved.identifiers[0];
