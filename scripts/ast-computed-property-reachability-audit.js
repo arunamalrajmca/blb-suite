@@ -1117,7 +1117,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const isReflectiveNamespaceAlias = binding => {
       const seen = new Set();
       while (binding && !seen.has(binding)) {
-        if (invalidatedReflectiveAliases.has(binding) || invalidatedBindings.has(binding)) return false;
+        if (invalidatedReflectiveAliases.has(binding)) return false;
         if (reflectiveAliases.has(binding)) return true;
         seen.add(binding);
         binding = aliases.get(binding);
