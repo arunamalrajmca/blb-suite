@@ -1797,3 +1797,17 @@ test('follows optional local helper results that may expose the global code gene
       item.kind === 'dynamic-code-generation'), JSON.stringify(result.observations));
   }
 });
+
+
+test('recognizes optional invocation of a computed-member alias', () => {
+  const result = run([
+    'const method = target[dynamicKey];',
+    'method?.();'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'computed-member-alias-identity'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'computed-member-alias-invocation' && item.line === 2),
+    JSON.stringify(result.observations));
+});
