@@ -42,6 +42,7 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
   'anthem.com', 'bcbs.com', 'geico.com', 'progressive.com', 'statefarm.com',
   'allstate.com', 'licindia.in', 'policybazaar.com', 'healthcare.gov', 'accounts.google.com', 'chrome.google.com', 'chromewebstore.google.com', 'github.com',
   'cameo.com', 'imdb.com', 'sensibull.com', 'zerodha.com', 'tradingview.com',
+  'services.google.com', 'myaccount.google.com',
   'amazon.com', 'amazon.in', 'paypal.com', 'flipkart.com'
 ]);
 // Hostname suffix checks use a Set plus the hostname's dot boundaries rather
@@ -101,7 +102,9 @@ globalThis.BLBShared = Object.freeze({
     // navigations and SPA URL changes are always reclassified.
     if (raw === lastSensitiveSiteUrlInput) return lastSensitiveSiteUrlResult;
     const result = (() => {
-      // Browser-internal pages are always restricted; they are not ordinary web hosts.
+      // Browser extension-management pages are intentionally excluded from the sensitive-site list.
+      // Other browser-internal pages remain restricted.
+      if (/^(?:chrome|brave):\/\/extensions(?:[/?#]|$)/i.test(raw)) return false;
       if (/^(?:chrome|brave):\/\//i.test(raw)) return true;
       try {
         const url = new URL(raw);
