@@ -205,7 +205,7 @@ test.describe('Study Sessions backup and restore', () => {
     await send(page, { type: 'blbSuiteStartStudyTopic', title: existingTopic, note: 'Keep existing Study data' });
     const before = await readStudyBackupData(extensionWorker);
     const replacement = {
-      studyTopics: [{ title: 'Replacement topic', notes: ['Replacement note'] }],
+      studyTopics: ['Replacement topic'],
       studySelectedTopic: 'Replacement topic',
       studySessions: [],
       studyAutoStopMinutes: 30
