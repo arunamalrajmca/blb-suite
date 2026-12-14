@@ -230,13 +230,13 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
       if (statements.slice(0, -1).some(statement => statement.type !== 'VariableDeclaration' ||
           statement.kind !== 'const' ||
           statement.declarations.some(declarator => declarator.init?.type !== 'Identifier' &&
-            !['CallExpression', 'OptionalCallExpression'].includes(declarator.init?.type)))) straightLine = false;
+            !['CallExpression', 'OptionalCallExpression', 'ChainExpression'].includes(declarator.init?.type)))) straightLine = false;
       returned = statements.at(-1).argument;
     } else {
       returned = fn.body;
     }
     if (!returned) return null;
-    if (!straightLine || !['Identifier', 'CallExpression', 'OptionalCallExpression'].includes(returned.type)) return uncertain;
+    if (!straightLine || !['Identifier', 'CallExpression', 'OptionalCallExpression', 'ChainExpression'].includes(returned.type)) return uncertain;
     seen.add(marker);
     return globalObjectAliasOrigin(ast, returned, unresolved, seen, resolveLocalFunction) || uncertain;
   }
