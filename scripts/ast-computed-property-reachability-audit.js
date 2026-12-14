@@ -1240,6 +1240,26 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return null;
     };
+    const hasStaticObjectProperty = (source, propertyName, seen = new Set()) => {
+      source = unwrap(source);
+      if (source?.type === 'Identifier') {
+        const binding = bindings.get(source);
+        if (!binding || seen.has(binding)) return null;
+        const nextSeen = new Set(seen);
+        nextSeen.add(binding);
+        return hasStaticObjectProperty(definitions.get(binding), propertyName, nextSeen);
+      }
+      if (source?.type !== 'ObjectExpression') return null;
+      let found = false;
+      for (const property of source.properties) {
+        if (property.type === 'SpreadElement') return found ? true : null;
+        const key = property.computed
+          ? property.key.type === 'Literal' ? String(property.key.value) : null
+          : String(property.key.name ?? property.key.value);
+        if (key === propertyName) found = true;
+      }
+      return found;
+    };
     const boundReflectMethodFromProperty = (source, propertyName, seen = new Set()) => {
       source = unwrap(source);
       if (source?.type === 'Identifier') {
@@ -1271,8 +1291,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const target = patternProperty.value?.type === 'AssignmentPattern'
             ? patternProperty.value.left : patternProperty.value;
           if (key === null || target?.type !== 'Identifier') continue;
+          const sourceHasProperty = hasStaticObjectProperty(node.init, key);
           const method = boundReflectMethodFromProperty(node.init, key) ||
-            (patternProperty.value?.type === 'AssignmentPattern'
+            (sourceHasProperty === false && patternProperty.value?.type === 'AssignmentPattern'
               ? boundReflectMethodFromExpression(patternProperty.value.right) : null);
           if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
             boundReflectMethodAliases.set(bindings.get(target), method);
@@ -1288,8 +1309,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const target = patternProperty.value?.type === 'AssignmentPattern'
             ? patternProperty.value.left : patternProperty.value;
           if (key === null || target?.type !== 'Identifier') continue;
+          const sourceHasProperty = hasStaticObjectProperty(node.right, key);
           const method = boundReflectMethodFromProperty(node.right, key) ||
-            (patternProperty.value?.type === 'AssignmentPattern'
+            (sourceHasProperty === false && patternProperty.value?.type === 'AssignmentPattern'
               ? boundReflectMethodFromExpression(patternProperty.value.right) : null);
           if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
             boundReflectMethodAliases.set(bindings.get(target), method);
