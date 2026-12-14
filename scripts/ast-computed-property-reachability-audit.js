@@ -1107,23 +1107,28 @@ function analyze(root = path.resolve(__dirname, '..')) {
         const isReflectNamespace = sourceRoot &&
           (sourceRoot.name === 'Reflect' && !bindings.get(sourceRoot) ||
             reflectiveAliases.has(bindings.get(sourceRoot)));
-        if (isReflectNamespace) {
-          for (const property of destructuringPattern.properties || []) {
-            if (property.type !== 'Property') continue;
-            const targetPattern = property.value?.type === 'AssignmentPattern'
-              ? property.value.left : property.value;
-            if (targetPattern?.type !== 'Identifier') continue;
+        for (const property of destructuringPattern.properties || []) {
+          if (property.type !== 'Property') continue;
+          const targetPattern = property.value?.type === 'AssignmentPattern'
+            ? property.value.left : property.value;
+          if (targetPattern?.type !== 'Identifier') continue;
+          const target = bindings.get(targetPattern);
+          if (!target) continue;
+          if (isReflectNamespace) {
             const methodNames = property.computed
               ? valuesOf(property.key, env, bindings)
               : new Set([String(property.key?.name ?? property.key?.value)]);
             const method = methodNames?.size === 1 ? [...methodNames][0] : null;
             if (reflectiveMethodNames.has(method)) {
-              const target = bindings.get(targetPattern);
-              if (target) {
-                reflectiveMethodAliases.set(target, method);
-                invalidatedReflectiveMethodAliases.delete(target);
-              }
+              reflectiveMethodAliases.set(target, method);
+              invalidatedReflectiveMethodAliases.delete(target);
+            } else if (node.type === 'AssignmentExpression') {
+              reflectiveMethodAliases.delete(target);
+              invalidatedReflectiveMethodAliases.add(target);
             }
+          } else if (node.type === 'AssignmentExpression') {
+            reflectiveMethodAliases.delete(target);
+            invalidatedReflectiveMethodAliases.add(target);
           }
         }
       }
@@ -1332,8 +1337,11 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const method = boundReflectMethodFromProperty(node.right, key) ||
             ((sourceHasProperty === false || sourceHasProperty === 'undefined') && patternProperty.value?.type === 'AssignmentPattern'
               ? boundReflectMethodFromExpression(patternProperty.value.right) : null);
+          const targetBinding = bindings.get(target);
           if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
-            boundReflectMethodAliases.set(bindings.get(target), method);
+            boundReflectMethodAliases.set(targetBinding, method);
+          } else if (node.type === 'AssignmentExpression' && targetBinding) {
+            boundReflectMethodAliases.delete(targetBinding);
           }
         }
       }
