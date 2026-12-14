@@ -1595,6 +1595,8 @@ document.getElementById('redirectEnabled').addEventListener('change', e => setRe
 
 /* Portable Study backup: export only Study data, never extension/site settings. */
 const STUDY_BACKUP_KEYS = ['studySessions', 'studyTopics', 'studySelectedTopic', 'studyAutoStopMinutes'];
+const STUDY_BACKUP_AUTOSTOP_DEFAULT_MINUTES = 15;
+const STUDY_BACKUP_AUTOSTOP_OPTIONS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120];
 const exportStudyBackupButton = document.getElementById('exportStudyBackup');
 const importStudyBackupButton = document.getElementById('importStudyBackup');
 const studyBackupFileInput = document.getElementById('studyBackupFile');
@@ -1645,11 +1647,9 @@ function isValidStudyBackup(backup) {
   if (Object.prototype.hasOwnProperty.call(study, 'studySessions') &&
       !Array.isArray(study.studySessions)) return false;
   if (Object.prototype.hasOwnProperty.call(study, 'studyTopics') &&
-      !Array.isArray(study.studyTopics)) return false;
+      (!Array.isArray(study.studyTopics) || study.studyTopics.some(topic => typeof topic !== 'string'))) return false;
   if (Object.prototype.hasOwnProperty.call(study, 'studySelectedTopic') &&
       typeof study.studySelectedTopic !== 'string') return false;
-  if (Object.prototype.hasOwnProperty.call(study, 'studyAutoStopMinutes') &&
-      !(Number.isInteger(study.studyAutoStopMinutes) && study.studyAutoStopMinutes >= 0 && study.studyAutoStopMinutes <= 120)) return false;
   return STUDY_BACKUP_KEYS.some(key => Object.prototype.hasOwnProperty.call(study, key));
 }
 
@@ -1678,7 +1678,14 @@ async function importStudyBackupFile(file) {
     // or site preferences, permissions, history, and other extension settings.
     const restored = {};
     for (const key of STUDY_BACKUP_KEYS) {
-      if (Object.prototype.hasOwnProperty.call(summary, key)) restored[key] = summary[key];
+      if (!Object.prototype.hasOwnProperty.call(summary, key)) continue;
+      if (key === 'studyAutoStopMinutes') {
+        restored[key] = STUDY_BACKUP_AUTOSTOP_OPTIONS.includes(summary[key])
+          ? summary[key]
+          : STUDY_BACKUP_AUTOSTOP_DEFAULT_MINUTES;
+      } else {
+        restored[key] = summary[key];
+      }
     }
     // Preserve edits made while the service worker is applying the backup.
     // A restore replaces persisted Study data, but it must not overwrite newer

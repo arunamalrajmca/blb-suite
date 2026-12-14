@@ -53,6 +53,39 @@ test.describe('Study Sessions backup and restore', () => {
     await page.close();
   });
 
+  test('rejects non-string Study topics but defaults invalid auto-stop values during import', async ({ context, extensionId, extensionWorker, extensionStorage }) => {
+    await extensionStorage.clear();
+    const page = await openPopup(context, extensionId);
+    const topic = 'Backup topic type safety ' + Date.now();
+    await send(page, { type: 'blbSuiteStartStudyTopic', title: topic, note: 'Preserve this note' });
+    const before = await readStudyBackupData(extensionWorker);
+    const malformedTopics = [{ toString: null, valueOf: null }];
+
+    await page.locator('#studyBackupFile').setInputFiles(backupFile({ studyTopics: malformedTopics }));
+    await expect(page.locator('#studyStatus')).toContainText('not a valid');
+    expect(await readStudyBackupData(extensionWorker)).toEqual(before);
+
+    const directRestore = await send(page, {
+      type: 'blbSuiteRestoreStudyBackup',
+      study: { studyTopics: malformedTopics }
+    });
+    expect(directRestore).toEqual({ ok: false, reason: 'invalid-backup' });
+    expect(await readStudyBackupData(extensionWorker)).toEqual(before);
+
+    await page.evaluate(() => { window.confirm = () => true; });
+    await page.locator('#studyBackupFile').setInputFiles(backupFile({ studyAutoStopMinutes: 12 }));
+    await expect(page.locator('#studyStatus')).toContainText('Study backup restored');
+    expect((await readStudyBackupData(extensionWorker)).studyAutoStopMinutes).toBe(15);
+
+    const unsupportedAutoStop = await send(page, {
+      type: 'blbSuiteRestoreStudyBackup',
+      study: { studyAutoStopMinutes: 12 }
+    });
+    expect(unsupportedAutoStop).toEqual({ ok: true });
+    expect((await readStudyBackupData(extensionWorker)).studyAutoStopMinutes).toBe(15);
+    await page.close();
+  });
+
   test('cancelling a valid restore leaves existing Study data and extension settings untouched', async ({ context, extensionId, extensionWorker, extensionStorage }) => {
     await extensionStorage.clear();
     const page = await openPopup(context, extensionId);
@@ -64,7 +97,7 @@ test.describe('Study Sessions backup and restore', () => {
     const replacement = {
       ...existing,
       studySelectedTopic: 'Different topic',
-      studyAutoStopMinutes: 12
+      studyAutoStopMinutes: 15
     };
     await page.evaluate(() => { window.confirm = () => false; });
     await page.locator('#studyBackupFile').setInputFiles(backupFile(replacement));
@@ -175,7 +208,7 @@ test.describe('Study Sessions backup and restore', () => {
     await send(page, { type: 'blbSuiteStartStudyTopic', title: existingTopic, note: 'Keep existing Study data' });
     const before = await readStudyBackupData(extensionWorker);
     const replacement = {
-      studyTopics: [{ title: 'Replacement topic', notes: ['Replacement note'] }],
+      studyTopics: ['Replacement topic'],
       studySelectedTopic: 'Replacement topic',
       studySessions: [],
       studyAutoStopMinutes: 30

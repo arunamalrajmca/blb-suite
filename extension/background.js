@@ -478,7 +478,9 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
     restored.studySessions = sanitizeStudySessions(study.studySessions).sessions;
   }
   if (Object.prototype.hasOwnProperty.call(study, 'studyTopics')) {
-    if (!Array.isArray(study.studyTopics)) return {ok:false, reason:'invalid-backup'};
+    if (!Array.isArray(study.studyTopics) || study.studyTopics.some(topic => typeof topic !== 'string')) {
+      return {ok:false, reason:'invalid-backup'};
+    }
     restored.studyTopics = study.studyTopics;
   }
   if (Object.prototype.hasOwnProperty.call(study, 'studySelectedTopic')) {
@@ -487,8 +489,9 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
   }
   if (Object.prototype.hasOwnProperty.call(study, 'studyAutoStopMinutes')) {
     const value = study.studyAutoStopMinutes;
-    if (!Number.isInteger(value) || value < 0 || value > 120) return {ok:false, reason:'invalid-backup'};
-    restored.studyAutoStopMinutes = value;
+    restored.studyAutoStopMinutes = [0, ...STUDY_AUTOSTOP_OPTIONS].includes(value)
+      ? value
+      : STUDY_AUTOSTOP_DEFAULT_MINUTES;
   }
   if (!Object.keys(restored).length) return {ok:false, reason:'empty-backup'};
   if (Object.prototype.hasOwnProperty.call(restored, 'studySelectedTopic')) {
