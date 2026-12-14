@@ -171,7 +171,11 @@ function bindingDeclarationIdentifier(ast, identifier) {
   return variable?.identifiers?.[0] || variable?.defs?.find(definition => definition.name)?.name || null;
 }
 function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), resolveLocalFunction = null) {
-  if (expression?.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
+  // Acorn wraps optional chains in ChainExpression; inspect the underlying
+  // call/member expression so helper-return provenance is not lost.
+  if (expression?.type === 'ChainExpression') expression = expression.expression;
+  if (['CallExpression', 'OptionalCallExpression'].includes(expression?.type) &&
+      expression.callee?.type === 'Identifier') {
     const localFunction = resolveLocalFunction?.(expression.callee) || null;
     if (localFunction?.ambiguous) return { root: null, stable: false, writes: [], ambiguous: true };
     const variable = localFunction?.variable || bindingVariable(ast, expression.callee);
@@ -199,16 +203,18 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
     if (fn.params.length !== 0 || expression.arguments.length !== 0) return uncertain;
     const marker = 'helper:' + declarationIdentifier.start;
     if (seen.has(marker)) return uncertain;
-    const references = variable.references || [];
+    const references = bindingReferences(ast, declarationIdentifier);
     const reads = references.filter(reference => reference.isRead());
     const writes = references.filter(reference => reference.isWrite() &&
       reference.identifier.start !== declarationIdentifier.start);
     const parents = parentByPositionFor(ast);
     if (writes.length || !reads.length || reads.some(reference => {
-      const parent = parents.get(reference.identifier.start + ':' + reference.identifier.end);
+      const parentNode = parents.get(reference.identifier.start + ':' + reference.identifier.end);
+      const parent = parentNode?.type === 'ChainExpression'
+        ? parentNode.expression : parentNode;
       return reference.identifier.start >= fn.body.start &&
         reference.identifier.end <= fn.body.end ||
-        parent?.type !== 'CallExpression' ||
+        !['CallExpression', 'OptionalCallExpression'].includes(parent?.type) ||
         parent.callee?.start !== reference.identifier.start ||
         parent.callee?.end !== reference.identifier.end ||
         parent.arguments.length !== 0;
@@ -226,13 +232,13 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
       if (statements.slice(0, -1).some(statement => statement.type !== 'VariableDeclaration' ||
           statement.kind !== 'const' ||
           statement.declarations.some(declarator => declarator.init?.type !== 'Identifier' &&
-            declarator.init?.type !== 'CallExpression'))) straightLine = false;
+            !['CallExpression', 'OptionalCallExpression', 'ChainExpression'].includes(declarator.init?.type)))) straightLine = false;
       returned = statements.at(-1).argument;
     } else {
       returned = fn.body;
     }
     if (!returned) return null;
-    if (!straightLine || !['Identifier', 'CallExpression'].includes(returned.type)) return uncertain;
+    if (!straightLine || !['Identifier', 'CallExpression', 'OptionalCallExpression', 'ChainExpression'].includes(returned.type)) return uncertain;
     seen.add(marker);
     return globalObjectAliasOrigin(ast, returned, unresolved, seen, resolveLocalFunction) || uncertain;
   }
@@ -249,7 +255,8 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
   );
   if (declaration?.length !== 1) return null;
   const declarator = declaration[0].node;
-  if (declarator.init?.type !== 'Identifier' && declarator.init?.type !== 'CallExpression') return null;
+  if (declarator.init?.type !== 'Identifier' &&
+        !['CallExpression', 'OptionalCallExpression', 'ChainExpression'].includes(declarator.init?.type)) return null;
   const marker = variable.identifiers?.[0]?.start + ':' + variable.identifiers?.[0]?.end;
   if (seen.has(marker)) return null;
   seen.add(marker);
@@ -283,7 +290,8 @@ function reportAliasEscapes(file, ast, references, aliasName, kind, add, ignored
     if (!readPositions.has(position) || copiedPositions.has(position) || ignoredPositions.has(position)) continue;
     const parent = parents.get(position);
     const escapes = parent?.type === 'ReturnStatement' ||
-      parent?.type === 'CallExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
+      ['CallExpression', 'OptionalCallExpression'].includes(parent?.type) &&
+        parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
       parent?.type === 'NewExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
       parent?.type === 'Property' && parent.value?.start === reference.identifier.start ||
       parent?.type === 'ArrayExpression' && parent.elements?.some(element => element?.start === reference.identifier.start) ||
@@ -356,12 +364,12 @@ function aliasCopyTargets(ast, references) {
 function reflectiveInvocationArgumentPositions(ast, unresolved) {
   const positions = new Set();
   visit(ast, node => {
-    if (node.type !== 'CallExpression') return;
+    if (!['CallExpression', 'OptionalCallExpression'].includes(node.type)) return;
     const directReflectiveMethod = node.callee?.type === 'MemberExpression' &&
       node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Reflect' &&
       unresolved.has(node.callee.object.start + ':' + node.callee.object.end) &&
       ['apply', 'construct'].includes(staticMemberProperty(node.callee));
-    const boundMethod = node.callee?.type === 'CallExpression' &&
+    const boundMethod = ['CallExpression', 'OptionalCallExpression'].includes(node.callee?.type) &&
       node.callee.callee?.type === 'MemberExpression' &&
       staticMemberProperty(node.callee.callee) === 'bind' ? node.callee.callee.object : null;
     const boundReflectRoot = boundMethod?.type === 'MemberExpression' &&
@@ -382,7 +390,7 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
   if (!index) {
     const functions = new Map();
     visit(ast, node => {
-      let declaration = null, fn = null;
+      let declaration = null, fn = null, initializerWriteStart = null;
       if (node.type === 'FunctionDeclaration' && node.id?.type === 'Identifier') {
         declaration = node.id;
         fn = node;
@@ -391,32 +399,49 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
           ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.init?.type)) {
         declaration = node.id;
         fn = node.init;
+      } else if (node.type === 'AssignmentExpression' && node.operator === '=' &&
+          node.left?.type === 'Identifier' &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.right?.type)) {
+        declaration = bindingDeclarationIdentifier(ast, node.left);
+        fn = node.right;
+        initializerWriteStart = node.left.start;
       }
       if (!declaration) return;
       const variable = bindingVariable(ast, declaration);
       if (!variable) return;
       if (!functions.has(variable)) functions.set(variable, []);
-      functions.get(variable).push({ declaration, fn });
+      functions.get(variable).push({ declaration, fn, initializerWriteStart });
     });
     index = new Map();
     visit(ast, node => {
-      if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
+      if (!['CallExpression', 'OptionalCallExpression'].includes(node.type) ||
+          node.callee?.type !== 'Identifier') return;
       const calleeVariable = bindingVariable(ast, node.callee);
       if (!calleeVariable) return;
       const definitions = functions.get(calleeVariable) || [];
       if (definitions.length !== 1) return;
-      const { declaration, fn } = definitions[0];
+      const { declaration, fn, initializerWriteStart } = definitions[0];
       const writes = bindingReferences(ast, declaration).filter(reference =>
-        reference.isWrite() && reference.identifier.start !== declaration.start);
+        reference.isWrite() && reference.identifier.start !== declaration.start &&
+          reference.identifier.start !== initializerWriteStart);
       if (writes.length) return;
       node.arguments.forEach((argument, argumentIndex) => {
         const parameter = fn.params[argumentIndex];
-        if (argument?.type !== 'Identifier' || parameter?.type !== 'Identifier') return;
-        const parameterDeclaration = bindingDeclarationIdentifier(ast, parameter);
+        // A supplied argument overrides a simple parameter's default value, so
+        // its binding identity remains the same even when the parameter has a
+        // default initializer. Rest/destructured parameters are intentionally
+        // excluded because they change the value shape.
+        const parameterIdentifier = parameter?.type === 'AssignmentPattern'
+          ? parameter.left : parameter;
+        if (argument?.type !== 'Identifier' || parameterIdentifier?.type !== 'Identifier') return;
+        const parameterDeclaration = bindingDeclarationIdentifier(ast, parameterIdentifier);
         if (!parameterDeclaration) return;
         const key = argument.start + ':' + argument.end;
         if (!index.has(key)) index.set(key, []);
-        index.get(key).push({ parameterDeclaration, parameterName: parameter.name });
+        index.get(key).push({
+          parameterDeclaration,
+          parameterName: parameterIdentifier.name
+        });
       });
     });
     localFunctionParameterTargetIndexCache.set(ast, index);
@@ -439,11 +464,12 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
   }
   const callCallees = new Set(), indirectUses = reflectiveInvocationArgumentPositions(ast, unresolved);
   visit(ast, node => {
-    if ((node.type === 'CallExpression' || node.type === 'NewExpression') &&
+    if ((node.type === 'CallExpression' || node.type === 'OptionalCallExpression' || node.type === 'NewExpression') &&
         node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
-    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'MemberExpression' &&
         node.callee.object?.type === 'Identifier' &&
         ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee))) {
       indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
@@ -511,7 +537,8 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
     } else if (!copiedPositions.has(position) && !forwardedPositions.has(position)) {
       const parent = parentByPosition.get(position);
       const escapes = parent?.type === 'ReturnStatement' ||
-        parent?.type === 'CallExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
+        ['CallExpression', 'OptionalCallExpression'].includes(parent?.type) &&
+        parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
         parent?.type === 'NewExpression' && parent.arguments?.some(argument => argument.start === reference.identifier.start) ||
         parent?.type === 'Property' && parent.value?.start === reference.identifier.start ||
         parent?.type === 'ArrayExpression' && parent.elements?.some(element => element?.start === reference.identifier.start) ||
@@ -530,7 +557,22 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
   if (seenBindings.has(marker)) return;
   seenBindings.add(marker);
   const references = bindingReferences(ast, identifier);
-  reportAliasEscapes(file, ast, references, name, 'reflective-method-alias-escape', add);
+  const forwardedPositions = new Set();
+  for (const reference of references) {
+    if (!reference.isRead()) continue;
+    const position = reference.identifier.start + ':' + reference.identifier.end;
+    for (const target of localFunctionParameterTargets(ast, reference.identifier)) {
+      forwardedPositions.add(position);
+      add(file, target.parameterDeclaration, 'reflective-method-alias-parameter-forward',
+        'local function parameter ' + target.parameterName +
+          ' receives reflective method alias ' + name +
+          '; downstream reflective behavior remains unresolved',
+        'unresolved-alias-identity');
+      reportReflectiveMethodAliasUse(file, ast, target.parameterDeclaration,
+        target.parameterName, api, method, add, null, unresolved, seenBindings);
+    }
+  }
+  reportAliasEscapes(file, ast, references, name, 'reflective-method-alias-escape', add, forwardedPositions);
   const writes = references.filter(reference =>
     reference.isWrite() && reference.identifier.start !== identifier.start &&
       reference.identifier.start !== initializerWriteStart
@@ -546,10 +588,12 @@ function reportReflectiveMethodAliasUse(file, ast, identifier, name, api, method
     'unresolved-alias-identity');
   const callCallees = new Set(), indirectUses = reflectiveInvocationArgumentPositions(ast, unresolved);
   visit(ast, node => {
-    if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
-    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'MemberExpression' &&
         node.callee.object?.type === 'Identifier' &&
         ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee))) {
       indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
@@ -611,11 +655,12 @@ function reportIndirectConstructorAliasUse(file, ast, identifier, name, add, ini
   }
   const callCallees = new Set(), indirectUses = reflectiveInvocationArgumentPositions(ast, unresolved);
   visit(ast, node => {
-    if ((node.type === 'CallExpression' || node.type === 'NewExpression') &&
+    if ((node.type === 'CallExpression' || node.type === 'OptionalCallExpression' || node.type === 'NewExpression') &&
         node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
-    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'MemberExpression' &&
         node.callee.object?.type === 'Identifier' &&
         ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee))) {
       indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
@@ -668,7 +713,8 @@ function reportComputedMemberAliasIdentity(file, ast, identifier, name, member, 
     }
     if (!reference.isRead()) continue;
     const parent = parentByPositionFor(ast).get(reference.identifier.start + ':' + reference.identifier.end);
-    if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
+    if ((parent?.type === 'CallExpression' || parent?.type === 'OptionalCallExpression' ||
+         parent?.type === 'NewExpression') &&
         parent.callee?.start === reference.identifier.start &&
         parent.callee?.end === reference.identifier.end) {
       add(file, reference.identifier, 'computed-member-alias-invocation',
@@ -701,7 +747,8 @@ function reportReflectiveAliasUse(file, ast, identifier, name, add, initializerW
   }
   const memberCalls = new Map();
   visit(ast, node => {
-    if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression' ||
+    if (!['CallExpression', 'OptionalCallExpression'].includes(node.type) ||
+        node.callee?.type !== 'MemberExpression' ||
         node.callee.object?.type !== 'Identifier') return;
     memberCalls.set(node.callee.object.start + ':' + node.callee.object.end, node.callee);
   });
@@ -924,7 +971,7 @@ function nativePromiseIntrinsicsAreUnmodified(ast) {
       mutated = true;
       break;
     }
-    if (node.type !== 'CallExpression') continue;
+    if (!['CallExpression', 'OptionalCallExpression'].includes(node.type)) continue;
     const method = staticMemberProperty(node.callee);
     const root = rootIdentifier(node.callee);
     if (!root || !['Object', 'Reflect'].includes(root.name)) continue;
@@ -1100,10 +1147,10 @@ function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
       if (!reference.isRead()) continue;
       const position = reference.identifier.start + ':' + reference.identifier.end;
       const parent = parents.get(position);
-      if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
+      if ((['CallExpression', 'OptionalCallExpression'].includes(parent?.type) || parent?.type === 'NewExpression') &&
           parent.callee?.start === reference.identifier.start &&
           parent.callee?.end === reference.identifier.end) return true;
-      if (parent?.type === 'CallExpression' &&
+      if (['CallExpression', 'OptionalCallExpression'].includes(parent?.type) &&
           parent.arguments.some(argument => argument.start === reference.identifier.start &&
             argument.end === reference.identifier.end) &&
           parent.callee?.type === 'MemberExpression' &&
@@ -1114,7 +1161,7 @@ function callbackParameterIsInvoked(ast, parameter, unresolved = new Set()) {
           parent.callee.object.callee.object.name === 'Promise' &&
           !hasLexicalBindingNamed(ast, 'Promise') &&
           staticMemberProperty(parent.callee.object.callee) === 'resolve') return true;
-      if (parent?.type === 'CallExpression' &&
+      if (['CallExpression', 'OptionalCallExpression'].includes(parent?.type) &&
           parent.arguments.some(argument => argument.start === reference.identifier.start &&
             argument.end === reference.identifier.end) &&
           isClosedNativePromiseQueueCallback(ast, identifier, parent)) return true;
@@ -1130,19 +1177,19 @@ function needsScopeAnalysis(ast) {
   ]);
   visit(ast, node => {
     if (needed) return;
-    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' &&
-        KNOWN_GLOBAL_CALLBACK_APIS.has(node.callee.name)) {
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee.type === 'Identifier' && KNOWN_GLOBAL_CALLBACK_APIS.has(node.callee.name)) {
       needed = true;
       return;
     }
-    if ((node.type === 'NewExpression' || node.type === 'CallExpression') &&
+    if ((node.type === 'NewExpression' || node.type === 'CallExpression' || node.type === 'OptionalCallExpression') &&
         node.callee.type === 'Identifier' &&
         ['Proxy', 'eval', 'Function', 'MutationObserver'].includes(node.callee.name)) {
       needed = true;
       return;
     }
-    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
-        staticMemberProperty(node.callee) === 'then' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'MemberExpression' && staticMemberProperty(node.callee) === 'then' &&
         node.callee.object?.type === 'CallExpression' &&
         node.callee.object.callee?.type === 'MemberExpression' &&
         rootIdentifier(node.callee.object.callee)?.name === 'Promise' &&
@@ -1150,7 +1197,8 @@ function needsScopeAnalysis(ast) {
       needed = true;
       return;
     }
-    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression') {
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee.type === 'MemberExpression') {
       const root = rootIdentifier(node.callee);
       const property = node.callee.computed
         ? (node.callee.property.type === 'Literal' ? String(node.callee.property.value) : null)
@@ -1159,8 +1207,8 @@ function needsScopeAnalysis(ast) {
         needed = true;
       }
     }
-    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
-        node.callee.object.type === 'Identifier' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee.type === 'MemberExpression' && node.callee.object.type === 'Identifier' &&
         ['globalThis', 'window', 'self'].includes(node.callee.object.name) &&
         ['eval', 'Function'].includes(staticMemberProperty(node.callee))) {
       needed = true;
@@ -1251,7 +1299,7 @@ function memberName(node) {
 function keyShape(node) {
   if (!node) return 'unknown';
   if (node.type === 'Identifier') return 'identifier-derived';
-  if (node.type === 'CallExpression') return 'call-generated';
+  if (node.type === 'CallExpression' || node.type === 'OptionalCallExpression') return 'call-generated';
   if (node.type === 'BinaryExpression' && node.operator === '+') return 'concatenated';
   if (node.type === 'TemplateLiteral' && node.expressions.length) return 'template-interpolated';
   if (node.type === 'ConditionalExpression' || node.type === 'LogicalExpression') return 'branched';
@@ -1275,7 +1323,7 @@ function isClosedLocalIifeFunctionFactoryReturn(ast, returnStatement) {
 
   const invocations = [];
   visit(ast, node => {
-    if (node.type === 'CallExpression' && node.callee === factory) invocations.push(node);
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) && node.callee === factory) invocations.push(node);
   });
   if (invocations.length !== 1 || invocations[0].arguments.length !== 0) return false;
   const invocation = invocations[0];
@@ -2086,7 +2134,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         });
       }
-      if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+      if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+          node.callee?.type === 'MemberExpression' &&
           node.callee.computed && staticMemberProperty(node.callee) === null &&
           node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Reflect' &&
           unresolved.has(node.callee.object.start + ':' + node.callee.object.end)) {
@@ -2112,7 +2161,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'WithStatement') {
         add(file, node, 'dynamic-scope', 'with statement makes identifier/property resolution dependent on runtime object shape');
       }
-      if (node.type === 'CallExpression') {
+      if (['CallExpression', 'OptionalCallExpression'].includes(node.type)) {
         const calleeName = node.callee.type === 'Identifier' ? node.callee.name : null;
         if (calleeName === 'eval' && unresolved.has(node.callee.start + ':' + node.callee.end)) {
           add(file, node, 'dynamic-code-generation', 'eval may execute source that is invisible to static reachability analysis');
@@ -2282,7 +2331,8 @@ function analyze(root = path.resolve(__dirname, '..')) {
           add(file, node, 'prototype-mutation', 'assignment to ' + key + ' can change property lookup/inheritance');
         }
       }
-      if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
+      if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+          node.callee.type === 'MemberExpression' &&
           node.callee.object.type === 'Identifier' && node.callee.object.name === 'Object' && unresolved.has(node.callee.object.start + ':' + node.callee.object.end) &&
           ['setPrototypeOf', 'defineProperty', 'defineProperties', 'assign', 'create'].includes(node.callee.property.name) &&
           !(node.callee.property.name === 'create' && node.arguments[0]?.type === 'Literal' && node.arguments[0].value === null)) {

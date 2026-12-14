@@ -1505,3 +1505,369 @@ test('does not infer indirect constructor forwarding through external or reassig
   assert.ok(result.observations.some(item =>
     item.kind === 'indirect-constructor-alias-escape'));
 });
+
+ 
+test('follows aliases through simple local parameters with default initializers only when an argument is supplied', () => {
+  const supplied = run([
+    'const compile = eval;',
+    'function invoke(builder = fallback) { new builder("return 1"); }',
+    'invoke(compile);',
+    'function forward(callback = fallback) { invoke(callback); }',
+    'forward(compile);'
+  ].join('\n'));
+  assert.equal(supplied.parseErrors.length, 0, JSON.stringify(supplied.parseErrors));
+  assert.ok(supplied.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
+    JSON.stringify(supplied.observations));
+  assert.ok(supplied.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(supplied.observations));
+
+  const omitted = run([
+    'const compile = eval;',
+    'function invoke(builder = compile) { new builder("return 2"); }',
+    'invoke();'
+  ].join('\n'));
+  assert.equal(omitted.parseErrors.length, 0, JSON.stringify(omitted.parseErrors));
+  assert.equal(omitted.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
+    JSON.stringify(omitted.observations));
+});
+
+
+test('follows code-generation aliases through optional calls to statically resolved local helpers', () => {
+  const result = run([
+    'const compile = eval;',
+    'function invoke(builder) { new builder("return 1"); }',
+    'invoke?.(compile);',
+    'const forward = callback => invoke?.(callback);',
+    'forward?.(compile);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(result.observations));
+});
+
+
+test('follows indirect constructor aliases through supplied defaulted local parameters', () => {
+  const supplied = run([
+    'const Dynamic = sourceObject.constructor;',
+    'function construct(builder = fallback) { new builder("return 1"); }',
+    'construct(Dynamic);',
+    'function forward(callback = fallback) { construct(callback); }',
+    'forward(Dynamic);'
+  ].join('\n'));
+  assert.equal(supplied.parseErrors.length, 0, JSON.stringify(supplied.parseErrors));
+  assert.ok(supplied.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward').length >= 3,
+    JSON.stringify(supplied.observations));
+  assert.ok(supplied.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(supplied.observations));
+
+  const omitted = run([
+    'const Dynamic = sourceObject.constructor;',
+    'function construct(builder = Dynamic) { new builder("return 2"); }',
+    'construct();'
+  ].join('\n'));
+  assert.equal(omitted.parseErrors.length, 0, JSON.stringify(omitted.parseErrors));
+  assert.equal(omitted.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward').length, 0,
+    JSON.stringify(omitted.observations));
+});
+
+
+test('follows indirect constructor aliases through optional calls to local helpers', () => {
+  const result = run([
+    'const Dynamic = sourceObject.constructor;',
+    'function construct(builder) { new builder("return 1"); }',
+    'construct?.(Dynamic);',
+    'const forward = callback => construct?.(callback);',
+    'forward?.(Dynamic);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-escape').length, 0,
+    'proven optional local parameter forwarding is not an external escape');
+});
+
+
+test('follows reflective method aliases through local and optional helper calls', () => {
+  const result = run([
+    'const get = Reflect.get;',
+    'function invoke(method) { method(target, key); }',
+    'invoke(get);',
+    'const forward = callback => invoke?.(callback);',
+    'forward?.(get);',
+    'function invokeOptional(method) { method?.(target, key); }',
+    'invokeOptional(get);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'reflective-method-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'reflective-method-alias-invocation').length >= 2,
+    JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'reflective-method-alias-escape').length, 0,
+    'proven local parameter forwarding is not an external escape');
+});
+
+
+test('follows reflective method aliases through supplied defaulted local parameters only', () => {
+  const supplied = run([
+    'const get = Reflect.get;',
+    'function invoke(method = fallback) { method(target, key); }',
+    'invoke(get);',
+    'function forward(callback = fallback) { invoke(callback); }',
+    'forward(get);'
+  ].join('\n'));
+  assert.equal(supplied.parseErrors.length, 0, JSON.stringify(supplied.parseErrors));
+  assert.ok(supplied.observations.filter(item =>
+    item.kind === 'reflective-method-alias-parameter-forward').length >= 3,
+    JSON.stringify(supplied.observations));
+  assert.ok(supplied.observations.some(item =>
+    item.kind === 'reflective-method-alias-invocation' &&
+    /method/.test(item.detail)), JSON.stringify(supplied.observations));
+
+  const omitted = run([
+    'const get = Reflect.get;',
+    'function invoke(method = get) { method(target, key); }',
+    'invoke();'
+  ].join('\n'));
+  assert.equal(omitted.parseErrors.length, 0, JSON.stringify(omitted.parseErrors));
+  assert.equal(omitted.observations.filter(item =>
+    item.kind === 'reflective-method-alias-parameter-forward').length, 0,
+    JSON.stringify(omitted.observations));
+});
+
+
+test('tracks optional direct and indirect invocation of metaprogramming aliases', () => {
+  const result = run([
+    'const compile = eval;',
+    'compile?.("globalThis.optionalEval = true");',
+    'compile.call?.(null, "globalThis.optionalEvalCall = true");',
+    'const get = Reflect.get;',
+    'get?.(target, key);',
+    'get.call?.(Reflect, target, key);',
+    'const Dynamic = sourceObject.constructor;',
+    'Dynamic?.("return 1");',
+    'Dynamic.apply?.(null, ["return 2"]);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-invocation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-indirect-use'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-invocation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-indirect-use'), JSON.stringify(result.observations));
+});
+
+
+test('analyzes optional calls to global and copied reflective APIs', () => {
+  const result = run([
+    'eval?.("globalThis.optionalEval = true");',
+    'const R = Reflect;',
+    'R.get?.(target, key);',
+    'Reflect.apply?.(callback, receiver, args);',
+    'Reflect[method]?.(target, key);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-alias-operation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'computed-reflective-operation-identity'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-operation'), JSON.stringify(result.observations));
+});
+
+
+test('follows aliases through assignment-initialized stable local helper functions', () => {
+  const result = run([
+    'const compile = eval;',
+    'let invoke;',
+    'invoke = function(builder = fallback) { new builder("return 1"); };',
+    'invoke(compile);',
+    'let forward;',
+    'forward = callback => invoke(callback);',
+    'forward(compile);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(result.observations));
+
+  const reassigned = run([
+    'const compile = eval;',
+    'let invoke;',
+    'invoke = function(builder) { new builder("return 2"); };',
+    'invoke = replacement;',
+    'invoke(compile);'
+  ].join('\n'));
+  assert.equal(reassigned.parseErrors.length, 0, JSON.stringify(reassigned.parseErrors));
+  assert.equal(reassigned.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
+    JSON.stringify(reassigned.observations));
+});
+
+
+test('recognizes optional direct invocation of a member-constructor alias', () => {
+  const result = run([
+    'const Dynamic = sourceObject.constructor;',
+    'Dynamic?.("return 1");'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-invocation').length, 1,
+    JSON.stringify(result.observations));
+});
+
+
+test('retains escape warnings when aliases cross optional external call boundaries', () => {
+  const cases = [
+    {
+      source: [
+        'const compile = eval;',
+        'external?.(compile);'
+      ],
+      kind: 'dynamic-code-generation-alias-escape'
+    },
+    {
+      source: [
+        'const get = Reflect.get;',
+        'external?.(get);'
+      ],
+      kind: 'reflective-method-alias-escape'
+    },
+    {
+      source: [
+        'const Dynamic = sourceObject.constructor;',
+        'external?.(Dynamic);'
+      ],
+      kind: 'indirect-constructor-alias-escape'
+    }
+  ];
+  for (const entry of cases) {
+    const result = run(entry.source.join('\n'));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+    assert.ok(result.observations.some(item => item.kind === entry.kind),
+      JSON.stringify(result.observations));
+  }
+});
+
+
+test('follows optional local helper results that may expose the global code generator', () => {
+  const cases = [
+    [
+      'function getGlobal() { return globalThis; }',
+      'const host = getGlobal?.();',
+      'host.Function("return 1");'
+    ],
+    [
+      'const getGlobal = () => globalThis;',
+      'getGlobal?.().Function("return 2");'
+    ]
+  ];
+  for (const source of cases) {
+    const result = run(source.join('\n'));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+    assert.ok(result.observations.some(item =>
+      ['dynamic-code-generation', 'dynamic-code-generation-alias-identity'].includes(item.kind)),
+      JSON.stringify(result.observations));
+  }
+});
+
+
+test('recognizes optional invocation of a computed-member alias', () => {
+  const result = run([
+    'const method = target[dynamicKey];',
+    'method?.();'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'computed-member-alias-identity'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'computed-member-alias-invocation' && item.line === 2),
+    JSON.stringify(result.observations));
+});
+
+
+test('tracks aliases passed to optional Reflect.apply calls', () => {
+  const result = run([
+    'const compile = eval;',
+    'Reflect.apply?.(compile, null, ["return 1"]);',
+    'const get = Reflect.get;',
+    'Reflect.apply?.(get, Reflect, [target, key]);',
+    'const Dynamic = sourceObject.constructor;',
+    'Reflect.apply?.(Dynamic, null, ["return 2"]);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-indirect-use'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-indirect-use'), JSON.stringify(result.observations));
+});
+
+
+test('follows reflective and constructor aliases through assignment-initialized helpers', () => {
+  const result = run([
+    'const get = Reflect.get;',
+    'let invoke;',
+    'invoke = function(method = fallback) { method(target, key); };',
+    'invoke(get);',
+    'const Dynamic = sourceObject.constructor;',
+    'let construct;',
+    'construct = builder => new builder("return 1");',
+    'construct(Dynamic);'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-parameter-forward'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-invocation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-invocation'), JSON.stringify(result.observations));
+});
+
+
+test('does not treat rest or destructured helper parameters as simple alias forwarding', () => {
+  const result = run([
+    'const compile = eval;',
+    'function invokeRest(...builders) { builders[0]("return 1"); }',
+    'invokeRest(compile);',
+    'function invokeDestructured({ builder }) { builder("return 2"); }',
+    'invokeDestructured({ builder: compile });'
+  ].join('\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-escape'), JSON.stringify(result.observations));
+});
