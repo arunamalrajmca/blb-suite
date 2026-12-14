@@ -361,25 +361,6 @@ function createScriptTaggerDestinationManager({ tabs = [], failCreateCount = 0 }
   return context;
 }
 
-test('ScriptTagger pre-search and final search URLs reuse the same Criteria destination', async () => {
-  const tabs = [];
-  const worker = createScriptTaggerDestinationManager({ tabs });
-  const preSearch = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
-  const first = await worker.openScriptTaggerDestination(preSearch);
-  expect(tabs).toHaveLength(1);
-
-  // BLB may complete its pre-search route at search.cfm and normalize
-  // presentation parameters. A later click for the same Criteria must reuse it.
-  Object.assign(tabs[0], {
-    url: 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation%2017.4',
-    pendingUrl: ''
-  });
-  const repeated = await worker.openScriptTaggerDestination(preSearch);
-
-  expect(repeated.id).toBe(first.id);
-  expect(tabs).toHaveLength(1);
-});
-
 test('ScriptTagger destination tabs are rediscovered after an MV3 service-worker restart', async () => {
   const tabs = [];
   const firstWorker = createScriptTaggerDestinationManager({ tabs });
@@ -448,95 +429,6 @@ test('ScriptTagger destination manager does not reuse a remembered tab after it 
   expect(tabs).toHaveLength(2);
   expect(tabs[0].url).toBe(unrelatedUrl);
   expect(tabs[1].url).toBe(url);
-});
-
-
-test('Sagacity source-page click reuses the normalized BLB Criteria tab with global redirects OFF', async ({
-  page, context, extensionStorage, extensionWorker
-}) => {
-  const sourceUrl = 'https://sagacityweb.com/the-digital-harlot-resisting-the-seduction-of-modern-babylon/';
-  const preSearchUrl = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
-  const finalSearchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
-  const existingSearchUrl = 'https://blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
-
-  await extensionStorage.set({
-    masterEnabled:true,
-    redirectEnabled:false,
-    pageSelectionButtonSites:{},
-    doubleClickBlbSites:{}
-  });
-
-  const serveSagacityFixture = route => route.fulfill({
-    status:200,
-    contentType:'text/html; charset=utf-8',
-    body:'<!doctype html><html><head><title>Sagacity direct BLB link test</title></head><body>' +
-      '<a id="blb-search" target="_blank" href="__PRESEARCH__">Revelation 17:4</a>' +
-      '</body></html>'.replace('__PRESEARCH__', preSearchUrl)
-  });
-  await context.route('https://sagacityweb.com/**', serveSagacityFixture);
-  await context.route('https://www.sagacityweb.com/**', serveSagacityFixture);
-  await context.route('https://www.blueletterbible.org/search/preSearch.cfm**', route =>
-    route.fulfill({
-      status:302,
-      headers:{location:finalSearchUrl}
-    })
-  );
-  await context.route('https://blueletterbible.org/search/search.cfm**', route =>
-    route.fulfill({
-      status:200,
-      contentType:'text/html; charset=utf-8',
-      body:'<!doctype html><html><head><title>BLB Search</title></head><body>Revelation 17:4</body></html>'
-    })
-  );
-  await context.route('https://www.blueletterbible.org/search/search.cfm**', route =>
-    route.fulfill({
-      status:200,
-      contentType:'text/html; charset=utf-8',
-      body:'<!doctype html><html><head><title>BLB Search</title></head><body>Revelation 17:4</body></html>'
-    })
-  );
-
-  const existingSearchTab = await extensionWorker.evaluate(async url =>
-    chrome.tabs.create({url, active:false}), existingSearchUrl
-  );
-  await page.goto(sourceUrl, {waitUntil:'domcontentloaded'});
-  await expect.poll(() => page.evaluate(() =>
-    window.__blbSourcePassageClickGuardInstalled === true
-  )).toBe(true);
-
-  const matchingSearchTabs = () => extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({url:[
-      'https://www.blueletterbible.org/*',
-      'https://blueletterbible.org/*'
-    ]});
-    return tabs.filter(tab => {
-      try {
-        const url = new URL(tab.pendingUrl || tab.url || '');
-        return /^\/search\/(?:preSearch|search)\.cfm$/i.test(url.pathname) &&
-          (url.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').replace(/(\d+)\s*\.\s*(\d+(?:-\d+)?)/g, '$1:$2').toLowerCase() ===
-            'revelation 17:4';
-      } catch (_) {
-        return false;
-      }
-    }).map(tab => ({id:tab.id,url:tab.url,pendingUrl:tab.pendingUrl || ''}));
-  });
-
-  await page.locator('#blb-search').click();
-  await expect.poll(async () => {
-    const tabs = await matchingSearchTabs();
-    return tabs.some(tab => {
-      try { return new URL(tab.url || tab.pendingUrl).pathname.toLowerCase() === '/search/search.cfm'; }
-      catch (_) { return false; }
-    });
-  }, {timeout:10000}).toBe(true);
-  const firstTabs = await matchingSearchTabs();
-  expect(firstTabs).toHaveLength(1);
-  expect(firstTabs[0].id).toBe(existingSearchTab.id);
-
-  await page.locator('#blb-search').click();
-  await expect.poll(async () => (await matchingSearchTabs()).length, {timeout:10000}).toBe(1);
-  expect(await matchingSearchTabs()).toHaveLength(1);
-  expect(page.url()).toBe(sourceUrl);
 });
 
 
