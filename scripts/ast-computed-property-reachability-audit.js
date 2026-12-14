@@ -69,12 +69,12 @@ function bindingsFor(ast) {
   const manager = eslintScope.analyze(ast, { ecmaVersion: 2022, sourceType: ast.sourceType || 'script', optimistic: false, ignoreEval: false });
   const result = new Map();
   const debugFixture = ast.body?.some(node => node.type === 'VariableDeclaration' && node.declarations?.some(d => d.id?.name === 'reflection'));
-  if (debugFixture) console.error('[reflect-scope-trace]', manager.scopes.map(scope => ({
+  if (debugFixture) console.error('[reflect-scope-trace]', JSON.stringify(manager.scopes.map(scope => ({
     type: scope.type,
-    variables: (scope.variables || []).map(v => ({ name: v.name, refs: (v.references || []).map(r => r.identifier?.name) })),
-    references: (scope.references || []).map(r => ({ name: r.identifier?.name, resolved: r.resolved?.name })),
-    through: (scope.through || []).map(r => ({ name: r.identifier?.name, resolved: r.resolved?.name }))
-  })));
+    variables: (scope.variables || []).map(v => ({ name: v.name, identifiers: (v.identifiers || []).map(id => ({ name: id.name, line: id.loc?.start.line, column: id.loc?.start.column })), refs: (v.references || []).map(r => ({ name: r.identifier?.name, line: r.identifier?.loc?.start.line, column: r.identifier?.loc?.start.column, resolved: r.resolved?.name })) })),
+    references: (scope.references || []).map(r => ({ name: r.identifier?.name, line: r.identifier?.loc?.start.line, column: r.identifier?.loc?.start.column, resolved: r.resolved?.name })),
+    through: (scope.through || []).map(r => ({ name: r.identifier?.name, line: r.identifier?.loc?.start.line, column: r.identifier?.loc?.start.column, resolved: r.resolved?.name }))
+  }))));
   for (const scope of manager.scopes) {
     for (const variable of scope.variables || []) {
       const first = variable.identifiers && variable.identifiers[0];
