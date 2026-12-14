@@ -1351,3 +1351,33 @@ test("The King's Bible passage link falls back when opening the BLB destination 
   await expect(page).toHaveURL(originalUrl);
   await expect(page).toHaveTitle('Original Kings Bible passage');
 });
+
+test("The King's Bible multi-reference link falls back when its background request fails", async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}
+  });
+  const sourceUrl='https://www.thekingsbible.com/Dictionary/Patience';
+  const originalUrl='https://www.thekingsbible.com/Bible/10/15';
+  await page.route('https://www.thekingsbible.com/**', route => {
+    const destination=route.request().url().includes('/Bible/10/15');
+    return route.fulfill({
+      status:200,contentType:'text/html',
+      body:destination
+        ? '<!doctype html><html><head><title>Original multi-reference destination</title></head><body>Passage list</body></html>'
+        : '<!doctype html><html><head><title>Kings Bible dictionary</title></head><body><a id="kings-bible-multi" href="'+originalUrl+'"><span class="bible" data-bible="10">2 Samuel 15;24,29,35,36</span></a></body></html>'
+    });
+  });
+  await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#blb-suite-kingsbible-multiverse')).toBeVisible({timeout:15000});
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => Object.defineProperty(chrome.runtime,'sendMessage',{
+      configurable:true,value:() => Promise.reject(new Error('simulated runtime disconnect'))
+    })
+  }),tabId);
+  await page.locator('#kings-bible-multi').click();
+  await expect(page).toHaveURL(originalUrl);
+  await expect(page).toHaveTitle('Original multi-reference destination');
+});
