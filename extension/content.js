@@ -377,6 +377,7 @@ function installChristianityLinkRedirect(isEnabled) {
     let detail = null;
     try { detail = JSON.parse(typeof event.detail === "string" ? event.detail : ""); } catch (_) {}
     const href = typeof detail?.href === "string" ? detail.href : "";
+    const requestId = typeof detail?.requestId === "string" ? detail.requestId : "";
     const label = String(typeof detail?.label === "string" ? detail.label : "").replace(/\s+/g, " ").trim();
     const host = String(location.hostname || "").toLowerCase().replace(/^www\./, "");
     let target = christianityBibleLinkTarget(href);
@@ -417,7 +418,17 @@ function installChristianityLinkRedirect(isEnabled) {
     // Cancel the custom request synchronously so the MAIN-world click guard
     // knows it may also cancel the original click and its native site handlers.
     event.preventDefault();
-    openBlbDestinationFromContent(target);
+    Promise.resolve(openBlbDestinationFromContent(target)).then(ok => {
+      if (!requestId) return;
+      window.dispatchEvent(new CustomEvent("blb-suite-source-passage-result", {
+        detail: JSON.stringify({requestId, ok:ok === true})
+      }));
+    }).catch(() => {
+      if (!requestId) return;
+      window.dispatchEvent(new CustomEvent("blb-suite-source-passage-result", {
+        detail: JSON.stringify({requestId, ok:false})
+      }));
+    });
   };
   window.addEventListener("blb-suite-source-passage-click", handleSourcePassageClick, true);
   return () => window.removeEventListener("blb-suite-source-passage-click", handleSourcePassageClick, true);
