@@ -85,7 +85,7 @@ test.describe('Study Sessions backup and restore', () => {
     const replacement = {
       ...existing,
       studySelectedTopic: 'Different topic',
-      studyAutoStopMinutes: 12
+      studyAutoStopMinutes: 15
     };
     await page.evaluate(() => { window.confirm = () => false; });
     await page.locator('#studyBackupFile').setInputFiles(backupFile(replacement));
