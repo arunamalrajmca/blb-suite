@@ -360,22 +360,22 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
         fn = node.init;
       }
       if (!declaration) return;
-      const key = declaration.start;
-      if (!functions.has(key)) functions.set(key, []);
-      functions.get(key).push(fn);
+      const variable = bindingVariable(ast, declaration);
+      if (!variable) return;
+      if (!functions.has(variable)) functions.set(variable, []);
+      functions.get(variable).push({ declaration, fn });
     });
     index = new Map();
     visit(ast, node => {
       if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
       const calleeVariable = bindingVariable(ast, node.callee);
       if (!calleeVariable) return;
-      const declarationIdentifier = bindingDeclarationIdentifier(ast, node.callee);
-      if (!declarationIdentifier) return;
+      const definitions = functions.get(calleeVariable) || [];
+      if (definitions.length !== 1) return;
+      const { declaration, fn } = definitions[0];
       const writes = (calleeVariable.references || []).filter(reference =>
-        reference.isWrite() && reference.identifier.start !== declarationIdentifier.start);
-      const definitions = functions.get(declarationIdentifier.start) || [];
-      if (writes.length || definitions.length !== 1) return;
-      const fn = definitions[0];
+        reference.isWrite() && reference.identifier.start !== declaration.start);
+      if (writes.length) return;
       node.arguments.forEach((argument, argumentIndex) => {
         const parameter = fn.params[argumentIndex];
         if (argument?.type !== 'Identifier' || parameter?.type !== 'Identifier') return;
