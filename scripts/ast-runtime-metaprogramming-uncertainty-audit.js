@@ -209,7 +209,9 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
       reference.identifier.start !== declarationIdentifier.start);
     const parents = parentByPositionFor(ast);
     if (writes.length || !reads.length || reads.some(reference => {
-      const parent = parents.get(reference.identifier.start + ':' + reference.identifier.end);
+      const parentNode = parents.get(reference.identifier.start + ':' + reference.identifier.end);
+      const parent = parentNode?.type === 'ChainExpression'
+        ? parentNode.expression : parentNode;
       return reference.identifier.start >= fn.body.start &&
         reference.identifier.end <= fn.body.end ||
         !['CallExpression', 'OptionalCallExpression'].includes(parent?.type) ||
