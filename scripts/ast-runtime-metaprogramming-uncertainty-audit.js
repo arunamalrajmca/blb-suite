@@ -1249,7 +1249,7 @@ function needsScopeAnalysis(ast) {
           (node.init.object.name === 'Reflect' ||
            node.init.object.name === 'Object' && descriptorMethods.has(staticMemberProperty(node.init)))) ||
          (node.id?.type === 'ObjectPattern' && node.init?.type === 'Identifier' &&
-          ['globalThis', 'window', 'self'].includes(node.init.name)))) {
+          ['globalThis', 'window', 'self', 'Reflect', 'Object'].includes(node.init.name)))) {
       needed = true;
     }
     if (node.type === 'AssignmentExpression' && node.right?.type === 'Identifier' &&
@@ -1963,6 +1963,21 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       // Record aliases as provenance leads, not as proof that the alias is invoked.
       // A later reassignment or escape can change identity; keep that boundary explicit.
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
+          node.init?.type === 'Identifier' && ['Reflect', 'Object'].includes(node.init.name) &&
+          unresolved.has(node.init.start + ':' + node.init.end)) {
+        const api = node.init.name;
+        const descriptorMethods = new Set([
+          'defineProperty', 'defineProperties', 'setPrototypeOf', 'assign', 'create',
+          'freeze', 'seal', 'preventExtensions'
+        ]);
+        for (const entry of destructuredAliasEntries(node.id)) {
+          if (!entry.key || entry.propertyPath.length !== 1) continue;
+          if (api === 'Object' && !descriptorMethods.has(entry.key)) continue;
+          reportReflectiveMethodAliasUse(file, ast, entry.identifier, entry.identifier.name,
+            api, entry.key, add, null, unresolved, reportedReflectiveMethodAliases);
+        }
+      }
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         const init = node.init;
         if (init?.type === 'MemberExpression' && staticMemberProperty(init) === 'constructor') {
