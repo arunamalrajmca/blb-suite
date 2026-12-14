@@ -361,6 +361,7 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
       }
       if (!declaration) return;
       const variable = bindingVariable(ast, declaration);
+      if (['invoke', 'first', 'second'].includes(declaration.name)) console.error('[PARAM-DEBUG] declaration', declaration.name, Boolean(variable), variable?.references?.length, variable?.identifiers?.map(item => item.name));
       if (!variable) return;
       if (!functions.has(variable)) functions.set(variable, []);
       functions.get(variable).push({ declaration, fn });
@@ -371,6 +372,7 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
       const calleeVariable = bindingVariable(ast, node.callee);
       if (!calleeVariable) return;
       const definitions = functions.get(calleeVariable) || [];
+      if (['invoke', 'first', 'second'].includes(node.callee.name)) console.error('[PARAM-DEBUG] call', node.callee.name, Boolean(calleeVariable), definitions.length, calleeVariable.references?.map(reference => ({name: reference.identifier.name, write: reference.isWrite(), start: reference.identifier.start})));
       if (definitions.length !== 1) return;
       const { declaration, fn } = definitions[0];
       const writes = (calleeVariable.references || []).filter(reference =>
