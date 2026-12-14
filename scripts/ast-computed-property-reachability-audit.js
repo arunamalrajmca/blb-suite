@@ -468,7 +468,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const seen = new Set();
           while (key && !seen.has(key)) {
             seen.add(key);
-            const initializer = definitions.get(key);
+            const initializer = unwrap(definitions.get(key));
             if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'Identifier') {
               const calleeKey = bindings.get(initializer.callee);
               const forwarded = returnedOwnerByFunction.get(calleeKey);
@@ -496,9 +496,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
     for (const pass of [0, 1, 2, 3]) {
       let changed = false;
       visit(ast, node => {
-        if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
-            node.init?.type !== 'CallExpression' || node.init.callee.type !== 'Identifier') return;
-        const targetKey = bindings.get(node.id), functionKey = bindings.get(node.init.callee);
+        if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier') return;
+        const initializer = unwrap(node.init);
+        if (initializer?.type !== 'CallExpression' || initializer.callee.type !== 'Identifier') return;
+        const targetKey = bindings.get(node.id), functionKey = bindings.get(initializer.callee);
         const returnedKey = returnedOwnerByFunction.get(functionKey);
         if (targetKey && returnedKey && !aliases.has(targetKey)) {
           aliases.set(targetKey, returnedKey);
@@ -860,6 +861,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const nextSeen = new Set(seen);
       nextSeen.add(marker);
       const propertiesForExpression = expression => {
+        expression = unwrap(expression);
         if (!expression) return null;
         if (expression.type === 'Identifier') {
           let key = record.bindings.get(expression);
