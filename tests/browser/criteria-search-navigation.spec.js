@@ -49,6 +49,11 @@ test('enabled Criteria Search Strong popup opens the lexicon and its Strong sear
 
   // Repeated Strong's popup clicks must reactivate the existing lexicon and
   // Strong search tabs rather than creating another copy of either destination.
+  // BLB can render equivalent lexicon links with a shortened route on a later
+  // popup refresh; they still identify the same Strong's entry.
+  await page.locator('#strong-popup-link').evaluate(link => {
+    link.href = 'https://www.blueletterbible.org/lexicon/g25/';
+  });
   await page.locator('#strong-popup-link').click();
   await expect.poll(async () => {
     const tabs = await getBlbTabs(extensionWorker);
