@@ -1252,7 +1252,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
         const method = boundReflectMethodFromExpression(node.init);
-        if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'apply', 'construct'].includes(method)) {
+        if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
           boundReflectMethodAliases.set(bindings.get(node.id), method);
         }
       }
@@ -1265,7 +1265,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const target = patternProperty.value;
           if (key === null || target?.type !== 'Identifier') continue;
           const method = boundReflectMethodFromProperty(node.init, key);
-          if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'apply', 'construct'].includes(method)) {
+          if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
             boundReflectMethodAliases.set(bindings.get(target), method);
           }
         }
@@ -1279,7 +1279,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           const target = patternProperty.value;
           if (key === null || target?.type !== 'Identifier') continue;
           const method = boundReflectMethodFromProperty(node.right, key);
-          if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'apply', 'construct'].includes(method)) {
+          if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
             boundReflectMethodAliases.set(bindings.get(target), method);
           }
         }
