@@ -1097,3 +1097,42 @@ test('tracks bound methods read from an aliased Reflect namespace', () => {
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+
+
+test('tracks bound Reflect method aliases copied through later assignments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'let read;',
+      'read = Reflect.get.bind(Reflect);',
+      'let alias;',
+      'alias = read;',
+      'alias.call(null, service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
+test('invalidates an assigned bound Reflect alias when that alias is overwritten', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'let read;',
+      'read = Reflect.get.bind(Reflect);',
+      'let alias;',
+      'alias = read;',
+      'alias = unrelated;',
+      'alias(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
