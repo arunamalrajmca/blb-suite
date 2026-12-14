@@ -1338,3 +1338,26 @@ test('tracks Reflect destructuring defaults when the supplied property is defini
     assert.deepEqual(observation.candidateProperties, ['close', 'open']);
   }
 });
+
+
+test('tracks Reflect namespace methods through defaulted destructuring declarations and assignments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const fallback = unrelated;',
+      'const { get: read = fallback } = Reflect;',
+      'read(service, key);',
+      'let assignedRead;',
+      '({ get: assignedRead = fallback } = Reflect);',
+      'assignedRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  for (const observation of result.observations) {
+    assert.equal(observation.role, 'reflective-read');
+    assert.equal(observation.status, 'receiver-properties-known-key-unknown');
+    assert.deepEqual(observation.candidateProperties, ['close', 'open']);
+  }
+});
