@@ -368,7 +368,7 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
     visit(ast, node => {
       if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier') return;
       const calleeVariable = bindingVariable(ast, node.callee);
-      if (!calleeVariable || calleeVariable.defs?.length !== 1) return;
+      if (!calleeVariable) return;
       const declarationIdentifier = bindingDeclarationIdentifier(ast, node.callee);
       if (!declarationIdentifier) return;
       const writes = (calleeVariable.references || []).filter(reference =>
