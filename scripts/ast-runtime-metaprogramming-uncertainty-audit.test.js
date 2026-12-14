@@ -1579,3 +1579,24 @@ test('follows indirect constructor aliases through supplied defaulted local para
     item.kind === 'indirect-constructor-alias-parameter-forward').length, 0,
     JSON.stringify(omitted.observations));
 });
+
+
+test('follows indirect constructor aliases through optional calls to local helpers', () => {
+  const result = run([
+    'const Dynamic = sourceObject.constructor;',
+    'function construct(builder) { new builder("return 1"); }',
+    'construct?.(Dynamic);',
+    'const forward = callback => construct?.(callback);',
+    'forward?.(Dynamic);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-escape').length, 0,
+    'proven optional local parameter forwarding is not an external escape');
+});
