@@ -1095,6 +1095,28 @@ function analyze(root = path.resolve(__dirname, '..')) {
         ? node.id : node.type === 'AssignmentExpression' && node.left.type === 'Identifier' ? node.left : null;
       const right = node.type === 'VariableDeclarator' ? node.init :
         node.type === 'AssignmentExpression' ? node.right : null;
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern') {
+        const source = unwrap(node.init);
+        const sourceRoot = source?.type === 'Identifier' ? source : null;
+        const isReflectNamespace = sourceRoot &&
+          (sourceRoot.name === 'Reflect' && !bindings.get(sourceRoot) ||
+            reflectiveAliases.has(bindings.get(sourceRoot)));
+        if (isReflectNamespace) {
+          for (const property of node.id.properties || []) {
+            if (property.type !== 'Property' || property.value?.type !== 'Identifier') continue;
+            const method = property.computed
+              ? property.key?.type === 'Literal' ? String(property.key.value) : null
+              : property.key?.name;
+            if (reflectiveMethodNames.has(method)) {
+              const target = bindings.get(property.value);
+              if (target) {
+                reflectiveMethodAliases.set(target, method);
+                invalidatedReflectiveMethodAliases.delete(target);
+              }
+            }
+          }
+        }
+      }
       if (!left) return;
       const target = bindings.get(left);
       const directMethod = directReflectiveMethod(right);
