@@ -2486,10 +2486,15 @@ function canonicalBlbTabKey(url) {
       return 'blb-home';
     }
 
-    // BLB search destinations: normalize the Criteria value while ignoring
-    // presentation differences in the URL.
-    if (host === BLB_HOSTNAME && path === '/search/search.cfm') {
-      const criteria = (u.searchParams.get('Criteria') || '').trim().toLowerCase();
+    // BLB's legacy preSearch endpoint redirects into search.cfm. Keep both
+    // endpoints under one logical identity so PR #1288's live-URL validation
+    // does not mistake that expected redirect for navigation to another page.
+    if (host === BLB_HOSTNAME &&
+        (path === '/search/presearch.cfm' || path === '/search/search.cfm')) {
+      const criteria = (u.searchParams.get('Criteria') || '').trim()
+        .replace(/\s+/g, ' ')
+        .replace(/(\d+)\s*\.\s*(\d+(?:-\d+)?)/g, '$1:$2')
+        .toLowerCase();
       return `blb-search|${criteria}`;
     }
 
@@ -2627,7 +2632,10 @@ async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) 
       // Query only BLB tabs instead of every browser tab; this keeps the
       // latency-sensitive Show on BLB/right-click/Alt+B path independent of
       // unrelated tabs the user has open.
-      const liveTabs = await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
+      const liveTabs = await chrome.tabs.query({url:[
+        'https://www.blueletterbible.org/*',
+        'https://blueletterbible.org/*'
+      ]});
       const existing = liveTabs.find(t => canonicalBlbTabKey(t?.pendingUrl || t?.url || '') === key);
       if (existing?.id != null) {
         rememberBlbTab(key, existing.id);
