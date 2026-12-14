@@ -2487,20 +2487,15 @@ function canonicalBlbTabKey(url) {
     }
 
     // BLB's legacy preSearch endpoint redirects into search.cfm. Treat both
-    // entry points as one logical search destination so repeated clicks from
-    // external source pages reactivate the already-open results tab.
+    // entry points as one logical search destination and normalize dotted
+    // chapter.verse notation to the colon form used by the final results URL.
     if (host === BLB_HOSTNAME &&
         (path === '/search/search.cfm' || path === '/search/presearch.cfm')) {
-      const criteria = (u.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').replace(/(\d+)\s*\.\s*(\d+(?:-\d+)?)/g, '$1:$2').toLowerCase();
+      const criteria = (u.searchParams.get('Criteria') || '').trim()
+        .replace(/\s+/g, ' ')
+        .replace(/(\d+)\s*\.\s*(\d+(?:-\d+)?)/g, '$1:$2')
+        .toLowerCase();
       return `blb-search|${criteria}`;
-    }
-
-    // BLB may normalize a Strong's lexicon URL by adding/removing its
-    // translation and range suffix. The Strong number is the destination
-    // identity; a second click should activate the existing lexicon tab.
-    if (host === BLB_HOSTNAME) {
-      const strong = path.match(/^\/lexicon\/([gh]\d+)(?:\/.*)?$/i);
-      if (strong) return `blb-lexicon|${strong[1].toLowerCase()}`;
     }
 
     return `${host}${path}`;
@@ -2637,10 +2632,7 @@ async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) 
       // Query only BLB tabs instead of every browser tab; this keeps the
       // latency-sensitive Show on BLB/right-click/Alt+B path independent of
       // unrelated tabs the user has open.
-      const liveTabs = await chrome.tabs.query({url:[
-        'https://www.blueletterbible.org/*',
-        'https://blueletterbible.org/*'
-      ]});
+      const liveTabs = await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
       const existing = liveTabs.find(t => canonicalBlbTabKey(t?.pendingUrl || t?.url || '') === key);
       if (existing?.id != null) {
         rememberBlbTab(key, existing.id);
@@ -2866,10 +2858,6 @@ function canonicalScriptTaggerDestinationKey(url) {
     const u = new URL(String(url || ''));
     const host = u.hostname.toLowerCase().replace(/^www\./, '');
     let path = u.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-    if (host === BLB_HOSTNAME && /^\/search\/(?:search|presearch)\.cfm$/i.test(path)) {
-      const criteria = (u.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').toLowerCase();
-      return `script-tagger|blb-search|${criteria}`;
-    }
     const kjv = path.match(/^\/kjv\/([^/]+)\/(\d+)(?:\/(\d+(?:-\d+)?))?(?:\/.*)?$/);
     if (host === BLB_HOSTNAME && kjv) {
       const book = kjv[1];
@@ -2893,23 +2881,6 @@ function canonicalScriptTaggerDestinationKey(url) {
 async function openScriptTaggerDestination(url) {
   const target = String(url || '');
   const key = canonicalScriptTaggerDestinationKey(target);
-
-  // Sagacity/Rediscover can reach the same BLB search through both the
-  // source-page click guard and the global ScriptTagger handler. These two
-  // entry points must share one in-flight reservation for search destinations;
-  // separate managers can otherwise create two tabs before either sees the
-  // other's newly-created tab. The general manager now canonicalizes both
-  // preSearch.cfm and search.cfm by Criteria, while retaining strict verse
-  // identity for ordinary ScriptTagger passage links.
-  try {
-    const parsed = new URL(target);
-    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
-    const path = parsed.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-    if (host === BLB_HOSTNAME && /^\/search\/(?:search|presearch)\.cfm$/i.test(path)) {
-      return openBlbDestination(target, true, true);
-    }
-  } catch (_) {}
-
   if (pendingScriptTaggerDestinations.has(key)) return pendingScriptTaggerDestinations.get(key);
 
   const operation = enqueueBlbTabCreation(async () => {
