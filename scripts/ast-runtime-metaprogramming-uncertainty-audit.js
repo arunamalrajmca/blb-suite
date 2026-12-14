@@ -708,7 +708,8 @@ function reportComputedMemberAliasIdentity(file, ast, identifier, name, member, 
     }
     if (!reference.isRead()) continue;
     const parent = parentByPositionFor(ast).get(reference.identifier.start + ':' + reference.identifier.end);
-    if ((parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
+    if ((parent?.type === 'CallExpression' || parent?.type === 'OptionalCallExpression' ||
+         parent?.type === 'NewExpression') &&
         parent.callee?.start === reference.identifier.start &&
         parent.callee?.end === reference.identifier.end) {
       add(file, reference.identifier, 'computed-member-alias-invocation',
