@@ -284,7 +284,7 @@ test('tracks Reflect methods destructured from the global namespace and its alia
       'const { get: read, set: write } = reflection;',
       'read(service, key);',
       'write(service, key, handler);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
