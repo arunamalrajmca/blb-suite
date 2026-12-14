@@ -323,6 +323,12 @@ test('repeated Strong parse-popup clicks reuse the existing lexicon and Strong s
         }).length
       };
     }, { timeout: 10000 }).toEqual({ lexicon: 1, search: 1 });
+    if (click === 0) {
+      // BLB can shorten the same entry URL after its first navigation.
+      await page.locator('#strong').evaluate(link => {
+        link.href = 'https://www.blueletterbible.org/lexicon/g25/';
+      });
+    }
     await expect(page).toHaveURL(sourceUrl);
   }
 });
