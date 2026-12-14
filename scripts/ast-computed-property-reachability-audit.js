@@ -1053,10 +1053,22 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const { ast, bindings, env, aliases, owners, definitions, functions, arrays, storageMaps } = record;
     const reflectiveAliases = new Set();
     const invalidatedReflectiveAliases = new Set();
+    const reflectiveAliasEvents = [];
     visit(ast, node => {
+      if ((node.type === 'VariableDeclarator' && node.id.type === 'Identifier') ||
+          (node.type === 'AssignmentExpression' && node.left.type === 'Identifier')) {
+        reflectiveAliasEvents.push(node);
+      }
+    });
+    // AST child traversal order is structural, not a formal execution-order
+    // guarantee. Sort declarations and assignments by source position so a
+    // copied var alias is evaluated after its source declaration and before
+    // any later overwrite.
+    reflectiveAliasEvents.sort((a, b) => a.start - b.start);
+    for (const node of reflectiveAliasEvents) {
       if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
         const key = bindings.get(node.id);
-        if (!key || !node.init) return;
+        if (!key || !node.init) continue;
         if (node.init.type === 'Identifier' && node.init.name === 'Reflect' && !bindings.get(node.init)) {
           reflectiveAliases.add(key);
           invalidatedReflectiveAliases.delete(key);
@@ -1081,7 +1093,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
         const key = bindings.get(node.left);
-        if (!key) return;
+        if (!key) continue;
         if (node.right?.type === 'Identifier' && node.right.name === 'Reflect' && !bindings.get(node.right)) {
           reflectiveAliases.add(key);
           invalidatedReflectiveAliases.delete(key);
@@ -1095,7 +1107,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           invalidatedReflectiveAliases.add(key);
         }
       }
-    });
+    }
     // Reflect namespace aliases are captured during the source-order traversal
     // above. Do not replay declarations to a fixed point: that would resurrect
     // an alias after a later assignment or var redeclaration invalidated it.
