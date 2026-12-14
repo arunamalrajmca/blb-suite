@@ -2488,7 +2488,7 @@ function canonicalBlbTabKey(url) {
 
     // BLB search destinations: normalize the Criteria value while ignoring
     // presentation differences in the URL.
-    if (host === BLB_HOSTNAME && path === '/search/search.cfm') {
+    if (host === BLB_HOSTNAME && /^\/search\/(?:search|presearch)\.cfm$/i.test(path)) {
       const criteria = (u.searchParams.get('Criteria') || '').trim().toLowerCase();
       return `blb-search|${criteria}`;
     }
