@@ -11989,6 +11989,20 @@ test('traces immutable dynamic-source arguments across verified Playwright page.
     item.executionBoundary === 'function-constructor');
   assert.deepEqual(escapedNamedBoundary?.sourceOriginScopes, [], JSON.stringify(escapedNamedBoundary));
 
+  const aliasedNamedCallback = run(makeFiles([
+    'async function evaluateHelpers(helperSource) {',
+    '  new Function(helperSource)();',
+    '}',
+    'const evaluateHelpersAlias = evaluateHelpers;',
+    'test("named callback alias", async ({ page }) => {',
+    '  await page.evaluate(evaluateHelpersAlias, helpers);',
+    '});'
+  ]));
+  const aliasedNamedBoundary = aliasedNamedCallback.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
+    item.executionBoundary === 'function-constructor');
+  assert.deepEqual(aliasedNamedBoundary?.sourceOriginScopes, [], JSON.stringify(aliasedNamedBoundary));
+
   const reassigned = run(makeFiles([
     '  await page.evaluate(helperSource => {',
     '    helperSource = "globalThis.replacement = true;";',
