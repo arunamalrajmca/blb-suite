@@ -1275,3 +1275,21 @@ test('does not treat an unused assignment destructuring default as a bound Refle
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
 });
+
+
+test('does not assume a destructuring default when source keys are dynamic or spread', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const source = { [key]: unrelated };',
+      'const { get: read = Reflect.get.bind(Reflect) } = source;',
+      'read(service, key);',
+      'const spreadSource = { ...unknownSource };',
+      'const { get: readAgain = Reflect.get.bind(Reflect) } = spreadSource;',
+      'readAgain(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
