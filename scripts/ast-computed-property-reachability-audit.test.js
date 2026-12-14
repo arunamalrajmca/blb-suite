@@ -1409,13 +1409,15 @@ test('respects later object properties and spreads when resolving Reflect aliase
   const result = run({
     'main.js': [
       'const service = { open() {}, close() {} };',
+      'const overwrittenService = { open() {}, close() {} };',
+      'const spreadService = { open() {}, close() {} };',
       'const key = readPropertyKey();',
       'const { get: lastReflect } = { get: unrelated, get: Reflect.get.bind(Reflect) };',
       'lastReflect(service, key);',
       'const { get: overwritten } = { get: Reflect.get.bind(Reflect), get: unrelated };',
-      'overwritten(service, key);',
+      'overwritten(overwrittenService, key);',
       'const { get: spreadOverwritten } = { get: Reflect.get.bind(Reflect), ...unknownSource };',
-      'spreadOverwritten(service, key);'
+      'spreadOverwritten(spreadService, key);'
     ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
