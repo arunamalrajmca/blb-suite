@@ -1060,15 +1060,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
         if (node.init.type === 'Identifier' && node.init.name === 'Reflect' && !bindings.get(node.init)) {
           reflectiveAliases.add(key);
           invalidatedReflectiveAliases.delete(key);
-        } else if (node.init.type === 'Identifier' &&
-            reflectiveAliases.has(bindings.get(node.init)) &&
-            !invalidatedReflectiveAliases.has(bindings.get(node.init))) {
-          reflectiveAliases.add(key);
-          invalidatedReflectiveAliases.delete(key);
-        } else {
+        } else if (node.init.type !== 'Identifier') {
           // A repeated var declaration may reinitialize the same binding.
-          // Retain the classification only when the initializer is already
-          // known to be a Reflect namespace alias.
+          // Identifier copies are resolved by the bounded alias-propagation
+          // pass below, so do not prematurely classify them as non-Reflect.
           reflectiveAliases.delete(key);
           invalidatedReflectiveAliases.add(key);
         }
