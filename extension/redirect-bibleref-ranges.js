@@ -103,12 +103,12 @@
     const originalUrl = link.href || link.getAttribute?.('href');
     let sourceDocumentActive = true;
     const markSourceDocumentInactive = () => { sourceDocumentActive = false; };
-    window.addEventListener('pagehide', markSourceDocumentInactive, {once:true});
-    window.addEventListener('beforeunload', markSourceDocumentInactive, {once:true});
+    window.addEventListener?.('pagehide', markSourceDocumentInactive, {once:true});
+    window.addEventListener?.('beforeunload', markSourceDocumentInactive, {once:true});
     const fallbackToOriginalLink = () => {
       // A delayed extension response must not undo a newer navigation or
       // route change made after the user clicked this link.
-      if (!sourceDocumentActive || window.location.href !== sourceDocumentUrl || !link.isConnected) return;
+      if (!sourceDocumentActive || window.location.href !== sourceDocumentUrl || link.isConnected === false) return;
       if (originalUrl) {
         try { window.location.assign(originalUrl); } catch (_) {}
       }
