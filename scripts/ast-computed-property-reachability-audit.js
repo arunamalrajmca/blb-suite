@@ -1096,22 +1096,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
     });
-    for (let pass = 0; pass < 6; pass++) {
-      let changed = false;
-      visit(ast, node => {
-        if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier' ||
-            node.init?.type !== 'Identifier') return;
-        const target = bindings.get(node.id), source = bindings.get(node.init);
-        if (!target || !source || invalidatedReflectiveAliases.has(source)) return;
-        if (reflectiveAliases.has(source) &&
-            (!reflectiveAliases.has(target) || invalidatedReflectiveAliases.has(target))) {
-          reflectiveAliases.add(target);
-          invalidatedReflectiveAliases.delete(target);
-          changed = true;
-        }
-      });
-      if (!changed) break;
-    }
+    // Reflect namespace aliases are captured during the source-order traversal
+    // above. Do not replay declarations to a fixed point: that would resurrect
+    // an alias after a later assignment or var redeclaration invalidated it.
     const reflectiveMethodNames = new Set(['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'hasOwn', 'apply', 'construct']);
     const reflectiveMethodAliases = new Map();
     const invalidatedReflectiveMethodAliases = new Set();
