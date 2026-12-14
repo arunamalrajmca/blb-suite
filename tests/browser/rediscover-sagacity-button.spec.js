@@ -127,8 +127,8 @@ test('Sagacity direct BLB links reuse the redirected Criteria tab when global re
 }) => {
   const sourceUrl = 'https://sagacityweb.com/the-digital-harlot-resisting-the-seduction-of-modern-babylon/';
   const preSearchUrl = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
-  const finalSearchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17.4&t=NLT';
-  const existingSearchUrl = 'https://blueletterbible.org/search/search.cfm?Criteria=Revelation+17.4&t=NLT';
+  const finalSearchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
+  const existingSearchUrl = 'https://blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
 
   await extensionStorage.set({
     masterEnabled:true,
@@ -184,8 +184,8 @@ test('Sagacity direct BLB links reuse the redirected Criteria tab when global re
       try {
         const url = new URL(tab.pendingUrl || tab.url || '');
         return /^\/search\/(?:preSearch|search)\.cfm$/i.test(url.pathname) &&
-          (url.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').toLowerCase() ===
-            'revelation 17.4';
+          (url.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').replace(/(\d+)\s*\.\s*(\d+(?:-\d+)?)/g, '$1:$2').toLowerCase() ===
+            'revelation 17:4';
       } catch (_) {
         return false;
       }
@@ -216,8 +216,8 @@ test('Sagacity direct BLB links reuse the existing Criteria tab when global redi
 }) => {
   const sourceUrl = 'https://sagacityweb.com/the-digital-harlot-resisting-the-seduction-of-modern-babylon/';
   const preSearchUrl = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
-  const finalSearchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17.4&t=NLT';
-  const existingSearchUrl = 'https://blueletterbible.org/search/search.cfm?Criteria=Revelation+17.4&t=NLT';
+  const finalSearchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
+  const existingSearchUrl = 'https://blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
 
   await extensionStorage.set({
     masterEnabled:true,
@@ -273,8 +273,8 @@ test('Sagacity direct BLB links reuse the existing Criteria tab when global redi
       try {
         const url = new URL(tab.pendingUrl || tab.url || '');
         return /^\/search\/(?:preSearch|search)\.cfm$/i.test(url.pathname) &&
-          (url.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').toLowerCase() ===
-            'revelation 17.4';
+          (url.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').replace(/(\d+)\s*\.\s*(\d+(?:-\d+)?)/g, '$1:$2').toLowerCase() ===
+            'revelation 17:4';
       } catch (_) {
         return false;
       }
