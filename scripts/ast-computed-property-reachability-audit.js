@@ -1259,6 +1259,24 @@ function analyze(root = path.resolve(__dirname, '..')) {
           }
         }
       }
+      if (node.type === 'AssignmentExpression' && node.left?.type === 'ObjectPattern' && node.right?.type === 'ObjectExpression') {
+        for (const patternProperty of node.left.properties || []) {
+          if (patternProperty.type === 'RestElement') continue;
+          const key = patternProperty.computed
+            ? patternProperty.key.type === 'Literal' ? String(patternProperty.key.value) : null
+            : String(patternProperty.key.name ?? patternProperty.key.value);
+          if (key === null) continue;
+          const sourceProperty = node.right.properties.find(property => property.type !== 'SpreadElement' &&
+            (property.computed ? property.key.type === 'Literal' && String(property.key.value) === key
+              : String(property.key.name ?? property.key.value) === key));
+          const target = patternProperty.value;
+          if (!sourceProperty || target?.type !== 'Identifier') continue;
+          const method = boundReflectMethodFromExpression(sourceProperty.value);
+          if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'apply', 'construct'].includes(method)) {
+            boundReflectMethodAliases.set(bindings.get(target), method);
+          }
+        }
+      }
       if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
         boundReflectMethodAliases.delete(bindings.get(node.left));
       }
