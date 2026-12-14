@@ -1247,3 +1247,31 @@ test('tracks bound Reflect methods provided only by destructuring defaults in as
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+
+test('does not treat an unused destructuring default as a bound Reflect method', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const { get: read = Reflect.get.bind(Reflect) } = { get: unrelated };',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
+
+test('does not treat an unused assignment destructuring default as a bound Reflect method', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'let read;',
+      '({ get: read = Reflect.get.bind(Reflect) } = { get: unrelated });',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
