@@ -422,10 +422,13 @@ test.describe('real-browser source URL redirect regressions', () => {
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     await page.evaluate(() => {
       window.__openedBlbCount = 0;
-      const originalOpen = window.openBlbDestinationFromContent;
-      window.openBlbDestinationFromContent = url => {
+      // The isolated production helper delegates to this background-message
+      // adapter. Stub that boundary, not the opener itself, so the test also
+      // exercises URL normalization and the success-result event.
+      window.safeRuntimeSendMessage = async message => {
         window.__openedBlbCount += 1;
-        originalOpen(url);
+        window.__openedBlbUrl = message.url;
+        return { ok:true };
       };
       document.body.innerHTML = '<article><p>Continue reading the article.</p><a id="bible-passage" href="https://www.christianity.com/bible/esv/john/3-16?ref=article"><span>John 3:16</span></a></article>';
       // This source-site bubble handler would otherwise reload the article tab.
