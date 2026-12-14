@@ -1476,7 +1476,7 @@ test('follows indirect constructor aliases through statically resolved local fun
     'function first(callback) { second(callback); }',
     'function second(factory) { new factory("return 2"); }',
     'first(Dynamic);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.filter(item =>
     item.kind === 'indirect-constructor-alias-parameter-forward').length >= 3,
