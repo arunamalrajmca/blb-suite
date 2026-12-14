@@ -1862,7 +1862,7 @@ test('does not treat rest or destructured helper parameters as simple alias forw
     'invokeRest(compile);',
     'function invokeDestructured({ builder }) { builder("return 2"); }',
     'invokeDestructured({ builder: compile });'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
