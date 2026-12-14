@@ -136,6 +136,9 @@ test('shared sensitive-site classifier covers known providers without keyword fa
     googleAccounts: BLBShared.isSensitiveSiteHostname('accounts.google.com'),
     googleAccountsNested: BLBShared.isSensitiveSiteHostname('signin.accounts.google.com'),
     googleAccountsUrl: BLBShared.isSensitiveSiteUrl('https://accounts.google.com/signin/v2/identifier'),
+    googleServices: BLBShared.isSensitiveSiteHostname('services.google.com'),
+    googleServicesSubdomain: BLBShared.isSensitiveSiteUrl('https://api.services.google.com/'),
+    myAccountGoogle: BLBShared.isSensitiveSiteUrl('https://myaccount.google.com/'),
     unrelatedGoogleHost: BLBShared.isSensitiveSiteHostname('www.google.com'),
     medicalCaseInsensitive: BLBShared.isSensitiveSiteUrl('https://example.com/MEDICAL/refill'),
     urlKeywordsFrozen: Object.isFrozen(BLBShared.sensitiveSiteUrlKeywords),
@@ -163,6 +166,11 @@ test('shared sensitive-site classifier covers known providers without keyword fa
     flipkartSubdomain: BLBShared.isSensitiveSiteHostname('www.flipkart.com'),
     chromeInternal: BLBShared.isSensitiveSiteUrl('chrome://settings/'),
     braveInternal: BLBShared.isSensitiveSiteUrl('brave://settings/'),
+    chromeExtensions: BLBShared.isSensitiveSiteUrl('chrome://extensions/'),
+    chromeExtensionsNoSlash: BLBShared.isSensitiveSiteUrl('chrome://extensions'),
+    braveExtensions: BLBShared.isSensitiveSiteUrl('brave://extensions/'),
+    braveExtensionsQuery: BLBShared.isSensitiveSiteUrl('brave://extensions/?id=example'),
+    extensionsLookalike: BLBShared.isSensitiveSiteUrl('chrome://extensions.evil/'),
     unrelatedRuLookalike: BLBShared.isSensitiveSiteHostname('example.ru.com')
   }));
   expect(result).toMatchObject({
@@ -200,6 +208,9 @@ test('shared sensitive-site classifier covers known providers without keyword fa
     googleAccounts: true,
     googleAccountsNested: true,
     googleAccountsUrl: true,
+    googleServices: true,
+    googleServicesSubdomain: true,
+    myAccountGoogle: true,
     unrelatedGoogleHost: false,
     medicalCaseInsensitive: true,
     urlKeywordsFrozen: true,
@@ -227,6 +238,11 @@ test('shared sensitive-site classifier covers known providers without keyword fa
     flipkartSubdomain: true,
     chromeInternal: true,
     braveInternal: true,
+    chromeExtensions: false,
+    chromeExtensionsNoSlash: false,
+    braveExtensions: false,
+    braveExtensionsQuery: false,
+    extensionsLookalike: true,
     unrelatedRuLookalike: false
   });
 });
