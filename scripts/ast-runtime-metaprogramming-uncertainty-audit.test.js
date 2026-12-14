@@ -1600,3 +1600,26 @@ test('follows indirect constructor aliases through optional calls to local helpe
     item.kind === 'indirect-constructor-alias-escape').length, 0,
     'proven optional local parameter forwarding is not an external escape');
 });
+
+
+test('follows reflective method aliases through local and optional helper calls', () => {
+  const result = run([
+    'const get = Reflect.get;',
+    'function invoke(method) { method(target, key); }',
+    'invoke(get);',
+    'const forward = callback => invoke?.(callback);',
+    'forward?.(get);',
+    'function invokeOptional(method) { method?.(target, key); }',
+    'invokeOptional(get);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'reflective-method-alias-parameter-forward').length >= 3,
+    JSON.stringify(result.observations));
+  assert.ok(result.observations.filter(item =>
+    item.kind === 'reflective-method-alias-invocation').length >= 3,
+    JSON.stringify(result.observations));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'reflective-method-alias-escape').length, 0,
+    'proven local parameter forwarding is not an external escape');
+});
