@@ -53,7 +53,28 @@ test.describe('Study Sessions backup and restore', () => {
     await page.close();
   });
 
-  test('cancelling a valid restore leaves existing Study data and extension settings untouched', async ({ context, extensionId, extensionWorker, extensionStorage }) => {
+  test('rejects non-string Study topic values in imported backups without changing saved data', async ({ context, extensionId, extensionWorker, extensionStorage }) => {
+    await extensionStorage.clear();
+    const page = await openPopup(context, extensionId);
+    const topic = 'Backup topic type safety ' + Date.now();
+    await send(page, { type: 'blbSuiteStartStudyTopic', title: topic, note: 'Preserve this note' });
+    const before = await readStudyBackupData(extensionWorker);
+    const malformedTopics = [{ toString: null, valueOf: null }];
+
+    await page.locator('#studyBackupFile').setInputFiles(backupFile({ studyTopics: malformedTopics }));
+    await expect(page.locator('#studyStatus')).toContainText('not a valid');
+    expect(await readStudyBackupData(extensionWorker)).toEqual(before);
+
+    const directRestore = await send(page, {
+      type: 'blbSuiteRestoreStudyBackup',
+      study: { studyTopics: malformedTopics }
+    });
+    expect(directRestore).toEqual({ ok: false, reason: 'invalid-backup' });
+    expect(await readStudyBackupData(extensionWorker)).toEqual(before);
+    await page.close();
+  });
+
+  test('cancelling a valid restore leaves existing Study data and extension settings untouched', async ({ context, extensionId, extensionWorker, extensionStorage }) =>
     await extensionStorage.clear();
     const page = await openPopup(context, extensionId);
     const topic = 'Existing backup topic ' + Date.now();
