@@ -68,6 +68,13 @@ function visitFunctionBody(fn, callback) {
 function bindingsFor(ast) {
   const manager = eslintScope.analyze(ast, { ecmaVersion: 2022, sourceType: ast.sourceType || 'script', optimistic: false, ignoreEval: false });
   const result = new Map();
+  const debugFixture = ast.body?.some(node => node.type === 'VariableDeclaration' && node.declarations?.some(d => d.id?.name === 'reflection'));
+  if (debugFixture) console.error('[reflect-scope-trace]', manager.scopes.map(scope => ({
+    type: scope.type,
+    variables: (scope.variables || []).map(v => ({ name: v.name, refs: (v.references || []).map(r => r.identifier?.name) })),
+    references: (scope.references || []).map(r => ({ name: r.identifier?.name, resolved: r.resolved?.name })),
+    through: (scope.through || []).map(r => ({ name: r.identifier?.name, resolved: r.resolved?.name }))
+  })));
   for (const scope of manager.scopes) {
     for (const variable of scope.variables || []) {
       const first = variable.identifiers && variable.identifiers[0];
