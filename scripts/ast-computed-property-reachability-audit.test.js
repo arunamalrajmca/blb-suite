@@ -285,7 +285,7 @@ test('tracks optional Reflect property access and optional reflective method cal
       'const readAlias = Reflect.get;',
       'readAlias?.(service, key);',
       'Reflect.get?.(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 3, JSON.stringify(result.observations));
@@ -303,7 +303,7 @@ test('tracks bound Reflect methods captured through optional bind access', () =>
       'const key = readRuntimeKey();',
       'const read = Reflect.get?.bind(Reflect);',
       'read(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
