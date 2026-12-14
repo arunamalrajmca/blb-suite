@@ -1148,7 +1148,7 @@ test('tracks bound Reflect aliases through nested assignment expressions', () =>
       'alias = (read = Reflect.get.bind(Reflect));',
       'alias(service, key);',
       'read.call(null, service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
