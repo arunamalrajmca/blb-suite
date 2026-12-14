@@ -7919,6 +7919,19 @@ chrome.tabs.onActivated.addListener(activeInfo => {
 // Changing the focused window does not necessarily activate a different tab
 // inside that window. Keep the global menus aligned with the newly focused
 // window even when no tabs.onActivated event is emitted.
+async function syncActionPopupForTab(tab) {
+  if (!Number.isInteger(tab?.id)) return false;
+  try {
+    await chrome.action.setPopup({
+      tabId:tab.id,
+      popup:isSensitiveSiteUrl(tab.url || '') ? '' : 'popup.html'
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 async function syncSelectionMenusForFocusedWindow() {
   const focusedWindow = await chrome.windows.getLastFocused();
   if (!focusedWindow?.id) return;
@@ -7929,9 +7942,14 @@ async function syncSelectionMenusForFocusedWindow() {
   if (!tab) return;
   await Promise.all([
     syncWebSelectionContextMenuVisibility(tab, false, selectionMenuGeneration),
-    syncPdfSelectionContextMenuVisibility(tab, selectionMenuGeneration)
+    syncPdfSelectionContextMenuVisibility(tab, selectionMenuGeneration),
+    syncActionPopupForTab(tab)
   ]);
 }
+
+// Apply the tab-specific popup override when the worker starts, not only after
+// the next focus or navigation event.
+syncSelectionMenusForFocusedWindow().catch(() => {});
 
 chrome.windows.onFocusChanged.addListener(windowId => {
   // During a window close Chrome can emit WINDOW_ID_NONE without a subsequent
@@ -7995,6 +8013,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       const selectionMenuGeneration = beginSelectionMenuContextSync();
       syncWebSelectionContextMenuVisibility(activeTab, false, selectionMenuGeneration).catch(() => {});
       syncPdfSelectionContextMenuVisibility(activeTab, selectionMenuGeneration).catch(() => {});
+      syncActionPopupForTab(activeTab).catch(() => {});
     }).catch(() => {});
   }
   // On URL changes Chrome may expose the destination in pendingUrl before
