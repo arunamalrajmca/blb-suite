@@ -393,5 +393,5 @@ test('advertising domains are sensitive and suppress the extension popup without
   for (const [host, classified] of result.sensitive) expect(classified, host).toBe(true);
   for (const [host, classified] of result.ordinary) expect(classified, host).toBe(false);
   expect(result.suppressedPopup).toBe('');
-  expect(result.restoredPopup).toBe('popup.html');
+  expect(result.restoredPopup).toMatch(/(?:^|\/)popup\.html$/);
 });
