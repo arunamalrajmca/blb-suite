@@ -198,13 +198,13 @@ function isSensitiveSiteUrl(url) {
 
 function openBlbDestinationFromContent(url) {
   const target = normalizeBlbDestinationUrl(url);
-  if (!target) return;
-  void safeRuntimeSendMessage({
+  if (!target) return Promise.resolve(false);
+  return safeRuntimeSendMessage({
     type: 'blbSuiteOpenBackgroundUrl',
     url: target,
     activeIfNew: true,
     activateExisting: true
-  });
+  }).then(response => response?.ok === true, () => false);
 }
 
 // Shared vocabulary for every verse-cue click and number-association path.
