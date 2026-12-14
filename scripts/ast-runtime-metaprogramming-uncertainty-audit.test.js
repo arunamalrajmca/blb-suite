@@ -1821,7 +1821,7 @@ test('tracks aliases passed to optional Reflect.apply calls', () => {
     'Reflect.apply?.(get, Reflect, [target, key]);',
     'const Dynamic = sourceObject.constructor;',
     'Reflect.apply?.(Dynamic, null, ["return 2"]);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.some(item =>
     item.kind === 'dynamic-code-generation-alias-indirect-use'), JSON.stringify(result.observations));
