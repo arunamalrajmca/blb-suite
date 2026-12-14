@@ -511,7 +511,9 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
     } : {})
   });
   if (replacesSessions || Object.prototype.hasOwnProperty.call(restored, 'studyAutoStopMinutes')) {
-    try { await refreshStudyAutoStopAlarm(); }
+    // Invalidate any alarm refresh that began before the restore committed.
+    const alarmGeneration = ++studyAutoStopAlarmRefreshGeneration;
+    try { await refreshStudyAutoStopAlarm(chrome.alarms, alarmGeneration); }
     catch (error) {
       console.warn('KJV Scripture Tools restored Study data but could not refresh its auto-stop alarm:', String(error));
     }
