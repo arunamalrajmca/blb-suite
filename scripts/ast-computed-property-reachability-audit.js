@@ -1240,6 +1240,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
       return null;
     };
+    const isDefinitelyUndefined = expression => {
+      expression = unwrap(expression);
+      return expression?.type === 'Identifier' && expression.name === 'undefined' &&
+          !bindings.get(expression) ||
+        expression?.type === 'UnaryExpression' && expression.operator === 'void';
+    };
     const hasStaticObjectProperty = (source, propertyName, seen = new Set()) => {
       source = unwrap(source);
       if (source?.type === 'Identifier') {
@@ -1258,7 +1264,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           : property.key.type === 'Identifier' ? property.key.name
             : property.key.type === 'Literal' ? String(property.key.value) : null;
         if (key === null) return null;
-        if (key === propertyName) found = true;
+        if (key === propertyName) found = isDefinitelyUndefined(property.value) ? 'undefined' : true;
       }
       return found;
     };
@@ -1296,7 +1302,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (key === null || target?.type !== 'Identifier') continue;
           const sourceHasProperty = hasStaticObjectProperty(node.init, key);
           const method = boundReflectMethodFromProperty(node.init, key) ||
-            (sourceHasProperty === false && patternProperty.value?.type === 'AssignmentPattern'
+            ((sourceHasProperty === false || sourceHasProperty === 'undefined') && patternProperty.value?.type === 'AssignmentPattern'
               ? boundReflectMethodFromExpression(patternProperty.value.right) : null);
           if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
             boundReflectMethodAliases.set(bindings.get(target), method);
@@ -1315,7 +1321,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
           if (key === null || target?.type !== 'Identifier') continue;
           const sourceHasProperty = hasStaticObjectProperty(node.right, key);
           const method = boundReflectMethodFromProperty(node.right, key) ||
-            (sourceHasProperty === false && patternProperty.value?.type === 'AssignmentPattern'
+            ((sourceHasProperty === false || sourceHasProperty === 'undefined') && patternProperty.value?.type === 'AssignmentPattern'
               ? boundReflectMethodFromExpression(patternProperty.value.right) : null);
           if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
             boundReflectMethodAliases.set(bindings.get(target), method);
