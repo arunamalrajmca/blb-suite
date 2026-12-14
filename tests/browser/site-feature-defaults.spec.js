@@ -392,6 +392,6 @@ test('advertising domains remain sensitive and retain the privacy-notice popup w
   });
   for (const [host, classified] of result.sensitive) expect(classified, host).toBe(true);
   for (const [host, classified] of result.ordinary) expect(classified, host).toBe(false);
-  expect(result.sensitivePopup).toBe('popup.html');
-  expect(result.restoredPopup).toBe('popup.html');
+  expect(new URL(result.sensitivePopup).pathname).toBe('/popup.html');
+  expect(new URL(result.restoredPopup).pathname).toBe('/popup.html');
 });
