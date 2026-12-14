@@ -2466,6 +2466,10 @@ function canonicalBlbTabKey(url) {
 
     // BLB Bible destinations are identified by their semantic KJV path.
     // Ignore query/hash additions that BLB may append after navigation.
+    if (host === BLB_HOSTNAME && /^\/search\/(?:search|presearch)\.cfm$/i.test(path)) {
+      const criteria = (u.searchParams.get('Criteria') || '').trim().replace(/\s+/g, ' ').toLowerCase();
+      return `script-tagger|blb-search|${criteria}`;
+    }
     const kjv = path.match(/^\/kjv\/([^/]+)\/(\d+)(?:\/(\d+(?:-\d+)?))?(?:\/.*)?$/);
     if (host === BLB_HOSTNAME && kjv) {
       const rawBook = kjv[1].toLowerCase();
