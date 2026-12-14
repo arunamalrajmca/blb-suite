@@ -275,6 +275,27 @@ test('tracks unknown computed keys passed to Reflect property operations', () =>
     item.candidateProperties.includes('stop')));
 });
 
+test('tracks optional Reflect property access and optional reflective method calls', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readRuntimeKey();',
+      'const read = Reflect?.get;',
+      'read(service, key);',
+      'const readAlias = Reflect.get;',
+      'readAlias?.(service, key);',
+      'Reflect.get?.(service, key);'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 4, JSON.stringify(result.observations));
+  assert.ok(result.observations.every(item => item.role === 'reflective-read'));
+  assert.ok(result.observations.every(item =>
+    item.status === 'receiver-properties-known-key-unknown' &&
+    item.candidateProperties.includes('open') && item.candidateProperties.includes('close')));
+});
+
+
 test('propagates receiver ownership through imported factory return bindings', () => {
   const result = run({
     'lib/factory.js': [
