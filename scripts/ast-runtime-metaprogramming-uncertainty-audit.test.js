@@ -1514,7 +1514,7 @@ test('follows aliases through simple local parameters with default initializers 
     'invoke(compile);',
     'function forward(callback = fallback) { invoke(callback); }',
     'forward(compile);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(supplied.parseErrors.length, 0, JSON.stringify(supplied.parseErrors));
   assert.ok(supplied.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
@@ -1527,7 +1527,7 @@ test('follows aliases through simple local parameters with default initializers 
     'const compile = eval;',
     'function invoke(builder = compile) { new builder("return 2"); }',
     'invoke();'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(omitted.parseErrors.length, 0, JSON.stringify(omitted.parseErrors));
   assert.equal(omitted.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
