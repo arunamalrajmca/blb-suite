@@ -1301,18 +1301,6 @@ topicInput.addEventListener('input', async () => {
   }
 });
 
-topicInput.addEventListener('focus', () => {
-  if (!studyState.topics?.length) return;
-  openTopicMenu();
-  const current = String(topicInput.value || '').trim().toLowerCase();
-  if (!current) return;
-  const options = getVisibleTopicOptions();
-  const index = options.findIndex(
-    option => String(option.textContent || '').trim().toLowerCase() === current
-  );
-  if (index >= 0) setTopicHighlight(index);
-});
-
 topicInput.addEventListener('blur', () => {
   const topic = titleCase(topicInput.value);
   if (!topic) return;
