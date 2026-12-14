@@ -1187,7 +1187,7 @@ test('tracks bound Reflect methods through destructuring defaults in declaration
       'const fallback = unrelated;',
       'const { get: read = fallback } = { get: Reflect.get.bind(Reflect) };',
       'read(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
@@ -1205,7 +1205,7 @@ test('tracks bound Reflect methods through destructuring defaults in assignments
       'let read;',
       '({ get: read = fallback } = { get: Reflect.get.bind(Reflect) });',
       'read(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
