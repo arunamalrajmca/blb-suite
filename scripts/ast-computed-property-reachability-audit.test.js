@@ -275,6 +275,25 @@ test('tracks unknown computed keys passed to Reflect property operations', () =>
     item.candidateProperties.includes('stop')));
 });
 
+test('tracks Reflect methods destructured from the global namespace and its aliases', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readRuntimeKey();',
+      'const reflection = Reflect;',
+      'const { get: read, set: write } = reflection;',
+      'read(service, key);',
+      'write(service, key, handler);'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 2, JSON.stringify(result.observations));
+  assert.deepEqual(result.observations.map(item => item.role), ['reflective-read', 'reflective-write']);
+  assert.ok(result.observations.every(item =>
+    item.status === 'receiver-properties-known-key-unknown' &&
+    item.candidateProperties.includes('open') && item.candidateProperties.includes('close')));
+});
+
 test('tracks optional Reflect property access and optional reflective method calls', () => {
   const result = run({
     'main.js': [
