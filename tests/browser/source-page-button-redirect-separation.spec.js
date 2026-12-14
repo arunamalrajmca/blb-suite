@@ -1379,3 +1379,75 @@ test("The King's Bible multi-reference link falls back when its background reque
   await expect(page).toHaveURL(/blueletterbible\.org\/kjv\/2sa\/15\/1/);
   await expect(page).toHaveTitle('KJV multi-reference fallback');
 });
+
+
+test('SagacityWeb preSearch redirect reuses the same BLB tab on repeated clicks', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    redirectEnabled:true,
+    pageSelectionButtonSites:{},
+    doubleClickBlbSites:{}
+  });
+
+  const article='https://sagacityweb.com/the-digital-harlot-resisting-the-seduction-of-modern-babylon/';
+  const preSearch='https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
+  const finalSearch='https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT';
+
+  await context.route('https://sagacityweb.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>Sagacity preSearch fixture</title></head><body>' +
+      '<main><a id="bible-reference" href="' + preSearch + '">Revelation 17:4 (NLT)</a></main>' +
+      '</body></html>'
+  }));
+  await context.route('https://www.blueletterbible.org/**', route => {
+    const url=new URL(route.request().url());
+    if (url.pathname.toLowerCase() === '/search/presearch.cfm') {
+      return route.fulfill({
+        status:302,
+        headers:{location:finalSearch}
+      });
+    }
+    if (url.pathname.toLowerCase() === '/search/search.cfm') {
+      return route.fulfill({
+        status:200,
+        contentType:'text/html; charset=utf-8',
+        body:'<!doctype html><html><head><title>BLB Criteria results</title></head><body>Revelation 17:4</body></html>'
+      });
+    }
+    return route.fulfill({status:404,body:'Unexpected BLB fixture URL'});
+  });
+
+  await page.goto(article,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#bible-reference')).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    globalThis.__blbSourcePassageClickGuardInstalled === true
+  ), {timeout:10000}).toBe(true);
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement?.getAttribute('data-blb-source-redirect-settings-ready') === 'true'
+  ), {timeout:10000}).toBe(true);
+
+  await page.locator('#bible-reference').click();
+  const firstTab=await expect.poll(() => extensionWorker.evaluate(async () => {
+    const tabs=await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
+    return tabs.length === 1 && /\/search\/search\.cfm/i.test(tabs[0]?.url || '')
+      ? {id:tabs[0].id,url:tabs[0].url} : null;
+  }), {timeout:15000}).not.toBeNull();
+
+  const firstState=await extensionWorker.evaluate(async target => ({
+    targetKey:canonicalBlbTabKey(target),
+    registry:[...blbLogicalTabRegistry.entries()],
+    tabs:(await chrome.tabs.query({url:'https://www.blueletterbible.org/*'})).map(tab =>
+      ({id:tab.id,url:tab.url,pendingUrl:tab.pendingUrl}))
+  }),preSearch);
+  expect(firstState.tabs).toHaveLength(1);
+  expect(firstState.tabs[0].url).toMatch(/\/search\/search\.cfm/i);
+
+  await page.locator('#bible-reference').click();
+  await expect.poll(() => extensionWorker.evaluate(async () => {
+    const tabs=await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
+    return tabs.length;
+  }), {timeout:15000}).toBe(1);
+});
