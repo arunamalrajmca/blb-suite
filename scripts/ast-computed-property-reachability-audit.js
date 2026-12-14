@@ -1096,20 +1096,29 @@ function analyze(root = path.resolve(__dirname, '..')) {
         ? node.id : node.type === 'AssignmentExpression' && node.left.type === 'Identifier' ? node.left : null;
       const right = node.type === 'VariableDeclarator' ? node.init :
         node.type === 'AssignmentExpression' ? node.right : null;
-      if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern') {
-        const source = unwrap(node.init);
+      const destructuringPattern = node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern'
+        ? node.id : node.type === 'AssignmentExpression' && node.left?.type === 'ObjectPattern'
+          ? node.left : null;
+      const destructuringSource = node.type === 'VariableDeclarator' ? node.init :
+        node.type === 'AssignmentExpression' ? node.right : null;
+      if (destructuringPattern) {
+        const source = unwrap(destructuringSource);
         const sourceRoot = source?.type === 'Identifier' ? source : null;
         const isReflectNamespace = sourceRoot &&
           (sourceRoot.name === 'Reflect' && !bindings.get(sourceRoot) ||
             reflectiveAliases.has(bindings.get(sourceRoot)));
         if (isReflectNamespace) {
-          for (const property of node.id.properties || []) {
-            if (property.type !== 'Property' || property.value?.type !== 'Identifier') continue;
-            const method = property.computed
-              ? property.key?.type === 'Literal' ? String(property.key.value) : null
-              : property.key?.name;
+          for (const property of destructuringPattern.properties || []) {
+            if (property.type !== 'Property') continue;
+            const targetPattern = property.value?.type === 'AssignmentPattern'
+              ? property.value.left : property.value;
+            if (targetPattern?.type !== 'Identifier') continue;
+            const methodNames = property.computed
+              ? valuesOf(property.key, env, bindings)
+              : new Set([String(property.key?.name ?? property.key?.value)]);
+            const method = methodNames?.size === 1 ? [...methodNames][0] : null;
             if (reflectiveMethodNames.has(method)) {
-              const target = bindings.get(property.value);
+              const target = bindings.get(targetPattern);
               if (target) {
                 reflectiveMethodAliases.set(target, method);
                 invalidatedReflectiveMethodAliases.delete(target);
