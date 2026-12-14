@@ -1601,7 +1601,11 @@ async function isSuiteEnabled() {
   return data.masterEnabled !== false;
 }
 
-async function seedStudyTestData() {
+function seedStudyTestData() {
+  return runStudyMutation(() => seedStudyTestDataUnlocked());
+}
+
+async function seedStudyTestDataUnlocked() {
   const data = await getStudySessions();
   // Replace only prior generated test sessions; never touch real study sessions.
   data.sessions = data.sessions.filter(s => s && s.isTest !== true);
