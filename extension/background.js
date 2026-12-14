@@ -489,7 +489,9 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
   }
   if (Object.prototype.hasOwnProperty.call(study, 'studyAutoStopMinutes')) {
     const value = study.studyAutoStopMinutes;
-    if (!Number.isInteger(value) || value < 0 || value > 120) return {ok:false, reason:'invalid-backup'};
+    if (![0, 5, 10, 15, 20, 30, 45, 60, 90, 120].includes(value)) {
+      return {ok:false, reason:'invalid-backup'};
+    }
     restored.studyAutoStopMinutes = value;
   }
   if (!Object.keys(restored).length) return {ok:false, reason:'empty-backup'};
