@@ -59,7 +59,6 @@ test('remembered BLB search tab is reused while preSearch redirects to final sea
       url:'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT',
       pendingUrl:'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17%3A4&t=NLT'
     };
-    };
     let created = 0;
     blbLogicalTabRegistry.set(key, navigatingTab.id);
     chrome.tabs.get = async id => id === navigatingTab.id ? navigatingTab : null;
