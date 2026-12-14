@@ -1649,7 +1649,7 @@ function isValidStudyBackup(backup) {
   if (Object.prototype.hasOwnProperty.call(study, 'studySelectedTopic') &&
       typeof study.studySelectedTopic !== 'string') return false;
   if (Object.prototype.hasOwnProperty.call(study, 'studyAutoStopMinutes') &&
-      !(Number.isInteger(study.studyAutoStopMinutes) && study.studyAutoStopMinutes >= 0 && study.studyAutoStopMinutes <= 120)) return false;
+      ![0, 5, 10, 15, 20, 30, 45, 60, 90, 120].includes(study.studyAutoStopMinutes)) return false;
   return STUDY_BACKUP_KEYS.some(key => Object.prototype.hasOwnProperty.call(study, key));
 }
 
