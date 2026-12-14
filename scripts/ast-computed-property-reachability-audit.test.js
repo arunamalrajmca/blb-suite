@@ -1110,7 +1110,7 @@ test('tracks bound Reflect method aliases copied through later assignments', () 
       'let alias;',
       'alias = read;',
       'alias.call(null, service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
@@ -1131,7 +1131,7 @@ test('invalidates an assigned bound Reflect alias when that alias is overwritten
       'alias = read;',
       'alias = unrelated;',
       'alias(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
