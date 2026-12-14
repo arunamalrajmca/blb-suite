@@ -1200,12 +1200,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
     const boundReflectMethodAliases = new Map();
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
-        const initializer = node.init;
+        const initializer = unwrap(node.init);
+        const initializerCallee = unwrap(initializer?.callee);
         let method = null;
-        if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'MemberExpression' &&
-            staticMemberProperty(initializer.callee) === 'bind' &&
-            initializer.callee.object?.type === 'MemberExpression') {
-          const target = initializer.callee.object;
+        if (initializer?.type === 'CallExpression' && initializerCallee?.type === 'MemberExpression' &&
+            staticMemberProperty(initializerCallee) === 'bind' &&
+            unwrap(initializerCallee.object)?.type === 'MemberExpression') {
+          const target = unwrap(initializerCallee.object);
           const root = rootIdentifier(target);
           if ((root?.name === 'Reflect' && !bindings.get(root)) ||
               reflectiveAliases.has(bindings.get(root))) method = staticMemberProperty(target);
@@ -1221,10 +1222,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       }
     });
     const boundReflectMethodInvocation = callee => {
+      callee = unwrap(callee);
       if (callee?.type === 'Identifier') return boundReflectMethodAliases.get(bindings.get(callee)) || null;
-      if (callee?.type !== 'CallExpression' || callee.callee?.type !== 'MemberExpression' ||
-          staticMemberProperty(callee.callee) !== 'bind') return null;
-      const target = callee.callee.object;
+      const boundCallee = unwrap(callee?.callee);
+      if (callee?.type !== 'CallExpression' || boundCallee?.type !== 'MemberExpression' ||
+          staticMemberProperty(boundCallee) !== 'bind') return null;
+      const target = unwrap(boundCallee.object);
       if (target?.type === 'MemberExpression') {
         const root = rootIdentifier(target);
         if ((root?.name === 'Reflect' && !bindings.get(root)) ||
