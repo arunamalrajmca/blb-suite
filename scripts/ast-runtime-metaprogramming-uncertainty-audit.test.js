@@ -1688,7 +1688,7 @@ test('analyzes optional calls to global and copied reflective APIs', () => {
     'R.get?.(target, key);',
     'Reflect.apply?.(callback, receiver, args);',
     'Reflect[method]?.(target, key);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.some(item =>
     item.kind === 'dynamic-code-generation'), JSON.stringify(result.observations));
