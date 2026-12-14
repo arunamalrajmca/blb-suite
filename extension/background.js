@@ -2486,10 +2486,15 @@ function canonicalBlbTabKey(url) {
       return 'blb-home';
     }
 
-    // BLB search destinations: normalize the Criteria value while ignoring
-    // presentation differences in the URL.
-    if (host === BLB_HOSTNAME && path === '/search/search.cfm') {
-      const criteria = (u.searchParams.get('Criteria') || '').trim().toLowerCase();
+    // BLB search destinations: preSearch.cfm is an intermediate URL that
+    // redirects to search.cfm. Treat both URLs as the same logical destination
+    // so a tab remains reusable after BLB completes that redirect.
+    if (host === BLB_HOSTNAME && (path === '/search/search.cfm' || path === '/search/presearch.cfm')) {
+      let criteria = (u.searchParams.get('Criteria') || '').trim().toLowerCase();
+      // SagacityWeb sends chapter/verse references in dotted notation
+      // (for example "Revelation 17.4"); BLB's final search URL normalizes
+      // that same reference to colon notation ("Revelation 17:4").
+      criteria = criteria.replace(/^(.*\s)(\d+)\.(\d+(?:-\d+)?)$/, '$1$2:$3');
       return `blb-search|${criteria}`;
     }
 
