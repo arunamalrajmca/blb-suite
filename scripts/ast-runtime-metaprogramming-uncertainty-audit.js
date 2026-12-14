@@ -171,6 +171,9 @@ function bindingDeclarationIdentifier(ast, identifier) {
   return variable?.identifiers?.[0] || variable?.defs?.find(definition => definition.name)?.name || null;
 }
 function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), resolveLocalFunction = null) {
+  // Acorn wraps optional chains in ChainExpression; inspect the underlying
+  // call/member expression so helper-return provenance is not lost.
+  if (expression?.type === 'ChainExpression') expression = expression.expression;
   if (['CallExpression', 'OptionalCallExpression'].includes(expression?.type) &&
       expression.callee?.type === 'Identifier') {
     const localFunction = resolveLocalFunction?.(expression.callee) || null;
