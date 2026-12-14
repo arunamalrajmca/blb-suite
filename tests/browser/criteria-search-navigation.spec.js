@@ -46,6 +46,21 @@ test('enabled Criteria Search Strong popup opens the lexicon and its Strong sear
   }, { timeout: 10000 }).toEqual({ lexicon: true, strongSearch: true });
 
   expect(page.url()).toBe(sourceUrl);
+
+  // Repeated Strong's popup clicks must reactivate the existing lexicon and
+  // Strong search tabs rather than creating another copy of either destination.
+  await page.locator('#strong-popup-link').click();
+  await expect.poll(async () => {
+    const tabs = await getBlbTabs(extensionWorker);
+    return {
+      lexiconCount: tabs.filter(tab =>
+        new URL(tab.url || tab.pendingUrl || '').pathname === '/lexicon/g25/kjv/tr/0-1/'
+      ).length,
+      strongSearchCount: tabs.filter(tab =>
+        new URL(tab.url || tab.pendingUrl || '').href === STRONG_SEARCH_URL
+      ).length
+    };
+  }, { timeout: 10000 }).toEqual({ lexiconCount: 1, strongSearchCount: 1 });
 });
 
 test('global Suite OFF preserves native same-tab Criteria Search popup navigation', async ({
