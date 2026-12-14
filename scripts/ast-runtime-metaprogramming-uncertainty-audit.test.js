@@ -1776,3 +1776,24 @@ test('retains escape warnings when aliases cross optional external call boundari
       JSON.stringify(result.observations));
   }
 });
+
+
+test('follows optional local helper results that may expose the global code generator', () => {
+  const cases = [
+    [
+      'function getGlobal() { return globalThis; }',
+      'const host = getGlobal?.();',
+      'host.Function("return 1");'
+    ],
+    [
+      'const getGlobal = () => globalThis;',
+      'getGlobal?.().Function("return 2");'
+    ]
+  ];
+  for (const source of cases) {
+    const result = run(source.join('\\n'));
+    assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+    assert.ok(result.observations.some(item =>
+      item.kind === 'dynamic-code-generation'), JSON.stringify(result.observations));
+  }
+});
