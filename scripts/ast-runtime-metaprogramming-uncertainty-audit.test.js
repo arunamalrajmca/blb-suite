@@ -1710,7 +1710,7 @@ test('follows aliases through assignment-initialized stable local helper functio
     'let forward;',
     'forward = callback => invoke(callback);',
     'forward(compile);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
@@ -1725,7 +1725,7 @@ test('follows aliases through assignment-initialized stable local helper functio
     'invoke = function(builder) { new builder("return 2"); };',
     'invoke = replacement;',
     'invoke(compile);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(reassigned.parseErrors.length, 0, JSON.stringify(reassigned.parseErrors));
   assert.equal(reassigned.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
