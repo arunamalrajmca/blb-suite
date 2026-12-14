@@ -1679,3 +1679,23 @@ test('tracks optional direct and indirect invocation of metaprogramming aliases'
   assert.ok(result.observations.some(item =>
     item.kind === 'indirect-constructor-alias-indirect-use'), JSON.stringify(result.observations));
 });
+
+
+test('analyzes optional calls to global and copied reflective APIs', () => {
+  const result = run([
+    'eval?.("globalThis.optionalEval = true");',
+    'const R = Reflect;',
+    'R.get?.(target, key);',
+    'Reflect.apply?.(callback, receiver, args);',
+    'Reflect[method]?.(target, key);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-alias-operation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'computed-reflective-operation-identity'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-invocation'), JSON.stringify(result.observations));
+});
