@@ -717,3 +717,15 @@ test('sensitive URL classification reuses only the last exact URL and reclassifi
     afterChanged: 2
   });
 });
+
+
+test('requested Google services are explicitly classified as sensitive', async ({ extensionWorker }) => {
+  const domains = ["translate.google.com","maps.google.com","earth.google.com","photos.google.com","console.cloud.google.com","cloud.google.com","developers.google.com","ads.google.com","admin.google.com","workspace.google.com","support.google.com","tagmanager.google.com","payments.google.com","pay.google.com","wallet.google.com","passwords.google.com","families.google.com"];
+  const result = await extensionWorker.evaluate(domains => domains.map(domain => ({
+    domain,
+    exact: BLBShared.isSensitiveSiteHostname(domain),
+    subdomain: BLBShared.isSensitiveSiteHostname('portal.' + domain),
+    url: BLBShared.isSensitiveSiteUrl('https://' + domain + '/')
+  })), domains);
+  expect(result).toEqual(domains.map(domain => ({domain, exact:true, subdomain:true, url:true})));
+});
