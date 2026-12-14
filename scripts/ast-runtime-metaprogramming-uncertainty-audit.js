@@ -382,7 +382,7 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
   if (!index) {
     const functions = new Map();
     visit(ast, node => {
-      let declaration = null, fn = null;
+      let declaration = null, fn = null, initializerWriteStart = null;
       if (node.type === 'FunctionDeclaration' && node.id?.type === 'Identifier') {
         declaration = node.id;
         fn = node;
@@ -391,12 +391,18 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
           ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.init?.type)) {
         declaration = node.id;
         fn = node.init;
+      } else if (node.type === 'AssignmentExpression' && node.operator === '=' &&
+          node.left?.type === 'Identifier' &&
+          ['FunctionExpression', 'ArrowFunctionExpression'].includes(node.right?.type)) {
+        declaration = bindingDeclarationIdentifier(ast, node.left);
+        fn = node.right;
+        initializerWriteStart = node.left.start;
       }
       if (!declaration) return;
       const variable = bindingVariable(ast, declaration);
       if (!variable) return;
       if (!functions.has(variable)) functions.set(variable, []);
-      functions.get(variable).push({ declaration, fn });
+      functions.get(variable).push({ declaration, fn, initializerWriteStart });
     });
     index = new Map();
     visit(ast, node => {
@@ -406,9 +412,10 @@ function localFunctionParameterTargets(ast, argumentIdentifier) {
       if (!calleeVariable) return;
       const definitions = functions.get(calleeVariable) || [];
       if (definitions.length !== 1) return;
-      const { declaration, fn } = definitions[0];
+      const { declaration, fn, initializerWriteStart } = definitions[0];
       const writes = bindingReferences(ast, declaration).filter(reference =>
-        reference.isWrite() && reference.identifier.start !== declaration.start);
+        reference.isWrite() && reference.identifier.start !== declaration.start &&
+          reference.identifier.start !== initializerWriteStart);
       if (writes.length) return;
       node.arguments.forEach((argument, argumentIndex) => {
         const parameter = fn.params[argumentIndex];
