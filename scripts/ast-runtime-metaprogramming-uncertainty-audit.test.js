@@ -1651,3 +1651,31 @@ test('follows reflective method aliases through supplied defaulted local paramet
     item.kind === 'reflective-method-alias-parameter-forward').length, 0,
     JSON.stringify(omitted.observations));
 });
+
+
+test('tracks optional direct and indirect invocation of metaprogramming aliases', () => {
+  const result = run([
+    'const compile = eval;',
+    'compile?.("globalThis.optionalEval = true");',
+    'compile.call?.(null, "globalThis.optionalEvalCall = true");',
+    'const get = Reflect.get;',
+    'get?.(target, key);',
+    'get.call?.(Reflect, target, key);',
+    'const Dynamic = sourceObject.constructor;',
+    'Dynamic?.("return 1");',
+    'Dynamic.apply?.(null, ["return 2"]);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-indirect-use'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-invocation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-indirect-use'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-invocation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-indirect-use'), JSON.stringify(result.observations));
+});
