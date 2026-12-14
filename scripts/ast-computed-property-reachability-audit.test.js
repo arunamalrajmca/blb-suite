@@ -959,3 +959,19 @@ test('tracks bound Reflect methods extracted through destructuring assignments',
   assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
   assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
 });
+
+test('traces destructured bound Reflect methods through an object initializer alias', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const methods = { get: Reflect.get.bind(Reflect) };',
+      'const { get: read } = methods;',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
