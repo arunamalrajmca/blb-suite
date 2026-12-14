@@ -1235,7 +1235,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
         } else if (initializer?.type === 'Identifier') {
           method = boundReflectMethodAliases.get(bindings.get(initializer)) || null;
         }
-        if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'apply', 'construct'].includes(method)) {
+        if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'apply', 'construct'].includes(method)) {
           boundReflectMethodAliases.set(bindings.get(node.id), method);
         }
       }
