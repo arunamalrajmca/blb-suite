@@ -2893,6 +2893,23 @@ function canonicalScriptTaggerDestinationKey(url) {
 async function openScriptTaggerDestination(url) {
   const target = String(url || '');
   const key = canonicalScriptTaggerDestinationKey(target);
+
+  // Sagacity/Rediscover can reach the same BLB search through both the
+  // source-page click guard and the global ScriptTagger handler. These two
+  // entry points must share one in-flight reservation for search destinations;
+  // separate managers can otherwise create two tabs before either sees the
+  // other's newly-created tab. The general manager now canonicalizes both
+  // preSearch.cfm and search.cfm by Criteria, while retaining strict verse
+  // identity for ordinary ScriptTagger passage links.
+  try {
+    const parsed = new URL(target);
+    const host = parsed.hostname.toLowerCase().replace(/^www\\./, '');
+    const path = parsed.pathname.replace(/\\/+$/, '').toLowerCase() || '/';
+    if (host === BLB_HOSTNAME && /^\\/search\\/(?:search|presearch)\\.cfm$/i.test(path)) {
+      return openBlbDestination(target, true, true);
+    }
+  } catch (_) {}
+
   if (pendingScriptTaggerDestinations.has(key)) return pendingScriptTaggerDestinations.get(key);
 
   const operation = enqueueBlbTabCreation(async () => {
