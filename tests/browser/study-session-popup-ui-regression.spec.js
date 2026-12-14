@@ -17,6 +17,39 @@ async function allDownloads(extensionWorker) {
   }));
 }
 
+test('Study topic dropdown opens only after an explicit arrow-button action', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({
+      masterEnabled: true,
+      studyTopics: ['Grace', 'Faith'],
+      studySelectedTopic: 'Grace',
+      studySessions: [],
+      currentStudySessionId: null
+    });
+  });
+  const page = await context.newPage();
+  await page.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(page);
+
+  const topicInput = page.locator('#studyTopic');
+  const topicMenu = page.locator('#topicMenu');
+  await expect(topicMenu).toBeHidden();
+
+  await topicInput.focus();
+  await expect(topicMenu).toBeHidden();
+
+  await page.locator('#topicArrow').click();
+  await expect(topicMenu).toBeVisible();
+  await expect(topicMenu.locator('.topic-option')).toHaveCount(2);
+
+  await page.locator('#topicArrow').click();
+  await expect(topicMenu).toBeHidden();
+  await page.close();
+});
+
 test('Study Sessions auto-stop setting persists when changed in the popup', async ({
   context, extensionId, extensionStorage, extensionWorker
 }) => {
