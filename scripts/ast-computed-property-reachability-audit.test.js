@@ -837,6 +837,23 @@ test('traces bound Reflect method aliases through computed receiver and call tar
 });
 
 
+test('tracks bound Reflect.defineProperty aliases through computed property keys', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'const define = Reflect.defineProperty.bind(Reflect);',
+      'define(service, key, { value() {} });'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-descriptor-write');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
 test('keeps escaped array-rest receiver identity unknown after an opaque call', () => {
   const result = run({
     'main.js': [
