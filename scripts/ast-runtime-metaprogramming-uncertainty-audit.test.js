@@ -1438,7 +1438,7 @@ test('follows code-generation aliases through statically resolved local function
     'function first(callback) { second(callback); }',
     'function second(generator) { new generator("return 2"); }',
     'first(compile);'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.ok(result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
@@ -1459,7 +1459,7 @@ test('does not infer parameter forwarding through external or reassigned callees
     'let target = invoke;',
     'target(compile);',
     'target = replacement;'
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.filter(item =>
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0);
