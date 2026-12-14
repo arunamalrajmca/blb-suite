@@ -1361,3 +1361,21 @@ test('tracks Reflect namespace methods through defaulted destructuring declarati
     assert.deepEqual(observation.candidateProperties, ['close', 'open']);
   }
 });
+
+
+test('invalidates Reflect aliases overwritten by ordinary destructuring assignments', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'let boundRead = Reflect.get.bind(Reflect);',
+      '({ get: boundRead } = { get: unrelated });',
+      'boundRead(service, key);',
+      'let directRead = Reflect.get;',
+      '({ get: directRead } = { get: unrelated });',
+      'directRead(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
