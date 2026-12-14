@@ -934,7 +934,7 @@ test('tracks bound Reflect methods extracted through object destructuring', () =
       'const key = readPropertyKey();',
       'const { get: read } = { get: Reflect.get.bind(Reflect) };',
       'read(service, key);'
-    ].join('\\n')
+    ].join('\n')
   });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
