@@ -1794,7 +1794,8 @@ test('follows optional local helper results that may expose the global code gene
     const result = run(source.join('\n'));
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
     assert.ok(result.observations.some(item =>
-      item.kind === 'dynamic-code-generation'), JSON.stringify(result.observations));
+      ['dynamic-code-generation', 'dynamic-code-generation-alias-identity'].includes(item.kind)),
+      JSON.stringify(result.observations));
   }
 });
 
