@@ -1147,6 +1147,7 @@ function analyze(root = path.resolve(__dirname, '..')) {
       const known = owners.get(binding);
       if (known?.size) return known;
       const propertiesForExpression = (expression, branchSeen) => {
+        expression = unwrap(expression);
         if (!expression) return null;
         if (expression.type === 'Identifier') {
           return resolveOwnerProperties(bindings.get(expression), new Set(branchSeen));
