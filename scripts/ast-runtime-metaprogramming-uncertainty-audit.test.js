@@ -1731,3 +1731,15 @@ test('follows aliases through assignment-initialized stable local helper functio
     item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
     JSON.stringify(reassigned.observations));
 });
+
+
+test('recognizes optional direct invocation of a member-constructor alias', () => {
+  const result = run([
+    'const Dynamic = sourceObject.constructor;',
+    'Dynamic?.("return 1");'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.filter(item =>
+    item.kind === 'indirect-constructor-alias-invocation').length, 1,
+    JSON.stringify(result.observations));
+});
