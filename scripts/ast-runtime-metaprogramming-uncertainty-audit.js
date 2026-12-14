@@ -254,7 +254,7 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
   if (declaration?.length !== 1) return null;
   const declarator = declaration[0].node;
   if (declarator.init?.type !== 'Identifier' &&
-        !['CallExpression', 'OptionalCallExpression'].includes(declarator.init?.type)) return null;
+        !['CallExpression', 'OptionalCallExpression', 'ChainExpression'].includes(declarator.init?.type)) return null;
   const marker = variable.identifiers?.[0]?.start + ':' + variable.identifiers?.[0]?.end;
   if (seen.has(marker)) return null;
   seen.add(marker);
