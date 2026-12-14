@@ -2486,11 +2486,21 @@ function canonicalBlbTabKey(url) {
       return 'blb-home';
     }
 
-    // BLB search destinations: normalize the Criteria value while ignoring
-    // presentation differences in the URL.
-    if (host === BLB_HOSTNAME && path === '/search/search.cfm') {
-      const criteria = (u.searchParams.get('Criteria') || '').trim().toLowerCase();
+    // BLB's legacy preSearch endpoint redirects into search.cfm. Treat both
+    // entry points as one logical search destination so repeated clicks from
+    // external source pages reactivate the already-open results tab.
+    if (host === BLB_HOSTNAME &&
+        (path === '/search/search.cfm' || path === '/search/presearch.cfm' || path === '/search')) {
+      const criteria = (u.searchParams.get('Criteria') || '').trim().replace(/\\s+/g, ' ').toLowerCase();
       return `blb-search|${criteria}`;
+    }
+
+    // BLB may normalize a Strong's lexicon URL by adding/removing its
+    // translation and range suffix. The Strong number is the destination
+    // identity; a second click should activate the existing lexicon tab.
+    if (host === BLB_HOSTNAME) {
+      const strong = path.match(/^\\/lexicon\\/([gh]\\d+)(?:\\/.*)?$/i);
+      if (strong) return `blb-lexicon|${strong[1].toLowerCase()}`;
     }
 
     return `${host}${path}`;
