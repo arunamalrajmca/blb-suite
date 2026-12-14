@@ -423,11 +423,20 @@ test.describe('real-browser source URL redirect regressions', () => {
       // A page listener may preventDefault before the extension sees the click.
       window.addEventListener('click', event => event.preventDefault(), true);
     });
-    await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
     await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
-    await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     await page.evaluate(() => {
       window.__openedBlbCount = 0;
+      // Simulate the isolated-world content script using the production
+      // request/result event contract expected by the MAIN-world click guard.
+      window.addEventListener('blb-suite-source-passage-click', event => {
+        const request = JSON.parse(event.detail);
+        event.preventDefault();
+        window.__openedBlbCount += 1;
+        window.__openedBlbUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
+        window.dispatchEvent(new CustomEvent('blb-suite-source-passage-result', {
+          detail: JSON.stringify({ requestId: request.requestId, ok: true })
+        }));
+      });
       document.body.innerHTML = '<article><p>Continue reading the article.</p><a id="bible-passage" href="https://www.christianity.com/bible/esv/john/3-16?ref=article"><span>John 3:16</span></a></article>';
       // This source-site bubble handler would otherwise reload the article tab.
       document.addEventListener('click', () => {
@@ -435,6 +444,7 @@ test.describe('real-browser source URL redirect regressions', () => {
         location.reload();
       });
     });
+    await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     await page.locator('#bible-passage span').click();
     await expect.poll(() => page.evaluate(() => window.__openedBlbUrl || null)).toBe(targetUrl);
     await expect.poll(() => page.evaluate(() => window.__openedBlbCount)).toBe(1);
