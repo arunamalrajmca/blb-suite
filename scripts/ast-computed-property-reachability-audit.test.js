@@ -275,6 +275,44 @@ test('tracks unknown computed keys passed to Reflect property operations', () =>
     item.candidateProperties.includes('stop')));
 });
 
+test('tracks optional Reflect property access and optional reflective method calls', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readRuntimeKey();',
+      'const read = Reflect?.get;',
+      'read(service, key);',
+      'const readAlias = Reflect.get;',
+      'readAlias?.(service, key);',
+      'Reflect.get?.(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 3, JSON.stringify(result.observations));
+  assert.ok(result.observations.every(item => item.role === 'reflective-read'));
+  assert.ok(result.observations.every(item =>
+    item.status === 'receiver-properties-known-key-unknown' &&
+    item.candidateProperties.includes('open') && item.candidateProperties.includes('close')));
+});
+
+
+test('tracks bound Reflect methods captured through optional bind access', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readRuntimeKey();',
+      'const read = Reflect.get?.bind(Reflect);',
+      'read(service, key);'
+    ].join('\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+  assert.equal(result.observations[0].status, 'receiver-properties-known-key-unknown');
+  assert.deepEqual(result.observations[0].candidateProperties, ['close', 'open']);
+});
+
+
 test('propagates receiver ownership through imported factory return bindings', () => {
   const result = run({
     'lib/factory.js': [
