@@ -44,7 +44,12 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
   'cameo.com', 'imdb.com', 'sensibull.com', 'zerodha.com', 'tradingview.com',
   'services.google.com', 'myaccount.google.com',
   'translate.google.com', 'maps.google.com', 'earth.google.com', 'photos.google.com', 'console.cloud.google.com', 'cloud.google.com', 'developers.google.com', 'ads.google.com', 'admin.google.com', 'workspace.google.com', 'support.google.com', 'tagmanager.google.com', 'payments.google.com', 'pay.google.com', 'wallet.google.com', 'passwords.google.com', 'families.google.com',
-  'amazon.com', 'amazon.in', 'paypal.com', 'flipkart.com'
+  'amazon.com', 'amazon.in', 'paypal.com', 'flipkart.com',
+  // Advertising and ad-delivery hosts are excluded from KJV Scripture Tools;
+  // this is a feature/popup exclusion only and never blocks network requests.
+  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
+  'googletagservices.com', 'adservice.google.com', 'amazon-adsystem.com',
+  'adnxs.com', 'adsrvr.org', 'criteo.com', 'taboola.com', 'outbrain.com'
 ]);
 // Hostname suffix checks use a Set plus the hostname's dot boundaries rather
 // than scanning every curated domain for every ordinary page activation.
