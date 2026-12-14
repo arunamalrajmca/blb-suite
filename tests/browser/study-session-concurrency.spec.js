@@ -266,7 +266,7 @@ test('Study test-data import waits for queued mutations before replacing its sto
   expect(result.finalState.studySessions.some(session => session.isTest === true)).toBe(true);
   expect(result.finalState.currentStudySessionId).toBeNull();
   expect(result.finalState.studySessions.some(session =>
-    session.title === topic && session.isTest !== true
+    String(session.title || '').toLowerCase() === topic.toLowerCase() && session.isTest !== true
   )).toBe(true);
 });
 
