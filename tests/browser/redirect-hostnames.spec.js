@@ -112,7 +112,13 @@ if ([integrationRedirectStart, sourceHelperStart].some(i => i < 0)) throw new Er
 const gateStart = contentSource.indexOf('const REDIRECT_HOSTS = new Set([');
 const gateEnd = contentSource.indexOf('// MultiVerse hand-off runs as a dedicated feature module.', gateStart);
 if (gateStart < 0 || gateEnd < 0) throw new Error('Could not locate production content-side redirect gate');
-const productionRedirectHelpers = contentSource.slice(sourceHelperStart, integrationRedirectStart) + integrationSourceRedirectModule + `
+const productionRedirectHelpers = `
+function safeRuntimeSendMessage(message) {
+  window.__openedBlbCount = (window.__openedBlbCount || 0) + 1;
+  window.__openedBlbUrl = message.url;
+  return Promise.resolve({ok:true});
+}
+` + contentSource.slice(sourceHelperStart, integrationRedirectStart) + integrationSourceRedirectModule + `
 globalThis.__sourceBibleRedirect = globalThis.BLBSourceBibleRedirectModule.initialize({
   BLBShared, BOOKS, bookKey, parseChristianityBibleLink, validateSourceBibleReference,
   parseRef, decodeSafe, blbUrl,
@@ -422,14 +428,6 @@ test.describe('real-browser source URL redirect regressions', () => {
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     await page.evaluate(() => {
       window.__openedBlbCount = 0;
-      // The isolated production helper delegates to this background-message
-      // adapter. Stub that boundary, not the opener itself, so the test also
-      // exercises URL normalization and the success-result event.
-      window.safeRuntimeSendMessage = async message => {
-        window.__openedBlbCount += 1;
-        window.__openedBlbUrl = message.url;
-        return { ok:true };
-      };
       document.body.innerHTML = '<article><p>Continue reading the article.</p><a id="bible-passage" href="https://www.christianity.com/bible/esv/john/3-16?ref=article"><span>John 3:16</span></a></article>';
       // This source-site bubble handler would otherwise reload the article tab.
       document.addEventListener('click', () => {
