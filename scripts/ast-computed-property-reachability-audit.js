@@ -1227,6 +1227,9 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (expression?.type !== 'CallExpression' || callee?.type !== 'MemberExpression' ||
           staticMemberProperty(callee) !== 'bind') return null;
       const target = unwrap(callee.object);
+      if (target?.type === 'Identifier') {
+        return reflectiveMethodAliases.get(bindings.get(target)) || null;
+      }
       if (target?.type !== 'MemberExpression') return null;
       const root = rootIdentifier(target);
       if ((root?.name === 'Reflect' && !bindings.get(root)) || reflectiveAliases.has(bindings.get(root))) {
