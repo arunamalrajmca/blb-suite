@@ -356,12 +356,12 @@ function aliasCopyTargets(ast, references) {
 function reflectiveInvocationArgumentPositions(ast, unresolved) {
   const positions = new Set();
   visit(ast, node => {
-    if (node.type !== 'CallExpression') return;
+    if (!['CallExpression', 'OptionalCallExpression'].includes(node.type)) return;
     const directReflectiveMethod = node.callee?.type === 'MemberExpression' &&
       node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Reflect' &&
       unresolved.has(node.callee.object.start + ':' + node.callee.object.end) &&
       ['apply', 'construct'].includes(staticMemberProperty(node.callee));
-    const boundMethod = node.callee?.type === 'CallExpression' &&
+    const boundMethod = ['CallExpression', 'OptionalCallExpression'].includes(node.callee?.type) &&
       node.callee.callee?.type === 'MemberExpression' &&
       staticMemberProperty(node.callee.callee) === 'bind' ? node.callee.callee.object : null;
     const boundReflectRoot = boundMethod?.type === 'MemberExpression' &&
@@ -453,7 +453,8 @@ function reportCodeGenerationAliasUse(file, ast, identifier, name, add, initiali
         node.callee?.type === 'Identifier') {
       callCallees.add(node.callee.start + ':' + node.callee.end);
     }
-    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) &&
+        node.callee?.type === 'MemberExpression' &&
         node.callee.object?.type === 'Identifier' &&
         ['call', 'apply', 'bind'].includes(staticMemberProperty(node.callee))) {
       indirectUses.add(node.callee.object.start + ':' + node.callee.object.end);
