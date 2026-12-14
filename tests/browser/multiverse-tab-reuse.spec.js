@@ -46,6 +46,40 @@ async function getTrackedMultiVerseTabs(extensionWorker, tabIds = []) {
   }, tabIds);
 }
 
+test('remembered BLB search tab is reused while preSearch redirects to final search', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalGet = chrome.tabs.get;
+    const originalQuery = chrome.tabs.query;
+    const originalCreate = chrome.tabs.create;
+    const target = 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation+17.4&t=NLT';
+    const key = canonicalBlbTabKey(target);
+    const navigatingTab = {
+      id:940025,
+      url:'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT',
+      pendingUrl:'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT'
+    };
+    let created = 0;
+    blbLogicalTabRegistry.set(key, navigatingTab.id);
+    chrome.tabs.get = async id => id === navigatingTab.id ? navigatingTab : null;
+    chrome.tabs.query = async () => [];
+    chrome.tabs.create = async options => {
+      created++;
+      return {id:940026,url:options.url};
+    };
+    try {
+      const outcome = await createBlbTabGeneric(target, false);
+      return {tabId:outcome.tab?.id ?? null,reused:outcome.reused,created};
+    } finally {
+      chrome.tabs.get = originalGet;
+      chrome.tabs.query = originalQuery;
+      chrome.tabs.create = originalCreate;
+      blbLogicalTabRegistry.delete(key);
+      intentionalNewBlbTabs.delete(940026);
+    }
+  });
+  expect(result).toEqual({tabId:940025,reused:true,created:0});
+});
+
 test('stale remembered BLB tab IDs are not reused after the tab navigates elsewhere', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalGet = chrome.tabs.get;
