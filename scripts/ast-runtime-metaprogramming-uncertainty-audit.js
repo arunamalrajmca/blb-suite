@@ -203,7 +203,7 @@ function globalObjectAliasOrigin(ast, expression, unresolved, seen = new Set(), 
     if (fn.params.length !== 0 || expression.arguments.length !== 0) return uncertain;
     const marker = 'helper:' + declarationIdentifier.start;
     if (seen.has(marker)) return uncertain;
-    const references = variable.references || [];
+    const references = bindingReferences(ast, declarationIdentifier);
     const reads = references.filter(reference => reference.isRead());
     const writes = references.filter(reference => reference.isWrite() &&
       reference.identifier.start !== declarationIdentifier.start);
