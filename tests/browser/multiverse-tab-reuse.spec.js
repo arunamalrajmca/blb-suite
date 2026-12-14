@@ -80,6 +80,43 @@ test('remembered BLB search tab is reused while preSearch redirects to final sea
   expect(result).toEqual({tabId:940025,reused:true,created:0});
 });
 
+test('Sagacity source-click and ScriptTagger search routes share one in-flight BLB tab', async ({
+  context, extensionWorker
+}) => {
+  await context.route('https://www.blueletterbible.org/search/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>BLB search deduplication</title></head><body>Revelation 17:4</body></html>'
+  }));
+
+  const result = await extensionWorker.evaluate(async () => {
+    const target = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
+    const [sourceClickTab, scriptTaggerTab] = await Promise.all([
+      openBlbDestination(target, true, true),
+      openScriptTaggerDestination(target)
+    ]);
+    const tabs = await chrome.tabs.query({url:[
+      'https://www.blueletterbible.org/*',
+      'https://blueletterbible.org/*'
+    ]});
+    return {
+      sourceClickTabId:sourceClickTab?.id ?? null,
+      scriptTaggerTabId:scriptTaggerTab?.id ?? null,
+      matchingTabIds:tabs.filter(tab => {
+        try {
+          const url = new URL(tab.pendingUrl || tab.url || '');
+          return /^\\/search\\/(?:preSearch|search)\\.cfm$/i.test(url.pathname) &&
+            (url.searchParams.get('Criteria') || '').trim().replace(/\\s+/g, ' ').toLowerCase() === 'revelation 17.4';
+        } catch (_) { return false; }
+      }).map(tab => tab.id)
+    };
+  });
+
+  expect(result.sourceClickTabId).not.toBeNull();
+  expect(result.scriptTaggerTabId).toBe(result.sourceClickTabId);
+  expect(result.matchingTabIds).toEqual([result.sourceClickTabId]);
+});
+
 test('stale remembered BLB tab IDs are not reused after the tab navigates elsewhere', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalGet = chrome.tabs.get;
