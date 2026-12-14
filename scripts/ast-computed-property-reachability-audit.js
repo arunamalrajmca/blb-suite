@@ -1287,9 +1287,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern') {
         for (const patternProperty of node.id.properties || []) {
           if (patternProperty.type === 'RestElement') continue;
-          const key = patternProperty.computed
-            ? patternProperty.key.type === 'Literal' ? String(patternProperty.key.value) : null
-            : String(patternProperty.key.name ?? patternProperty.key.value);
+          const keyValues = patternProperty.computed
+            ? valuesOf(patternProperty.key, env, bindings)
+            : new Set([String(patternProperty.key.name ?? patternProperty.key.value)]);
+          const key = keyValues?.size === 1 ? [...keyValues][0] : null;
           const target = patternProperty.value?.type === 'AssignmentPattern'
             ? patternProperty.value.left : patternProperty.value;
           if (key === null || target?.type !== 'Identifier') continue;
@@ -1305,9 +1306,10 @@ function analyze(root = path.resolve(__dirname, '..')) {
       if (node.type === 'AssignmentExpression' && node.left?.type === 'ObjectPattern') {
         for (const patternProperty of node.left.properties || []) {
           if (patternProperty.type === 'RestElement') continue;
-          const key = patternProperty.computed
-            ? patternProperty.key.type === 'Literal' ? String(patternProperty.key.value) : null
-            : String(patternProperty.key.name ?? patternProperty.key.value);
+          const keyValues = patternProperty.computed
+            ? valuesOf(patternProperty.key, env, bindings)
+            : new Set([String(patternProperty.key.name ?? patternProperty.key.value)]);
+          const key = keyValues?.size === 1 ? [...keyValues][0] : null;
           const target = patternProperty.value?.type === 'AssignmentPattern'
             ? patternProperty.value.left : patternProperty.value;
           if (key === null || target?.type !== 'Identifier') continue;
