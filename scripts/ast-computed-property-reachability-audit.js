@@ -1292,13 +1292,15 @@ function analyze(root = path.resolve(__dirname, '..')) {
         return boundReflectMethodFromProperty(definitions.get(binding), propertyName, nextSeen);
       }
       if (source?.type !== 'ObjectExpression') return null;
-      const property = source.properties.find(item => {
-        if (item.type === 'SpreadElement') return false;
+      let property = null;
+      for (const item of source.properties) {
+        if (item.type === 'SpreadElement') return null;
         const keyValues = item.computed
           ? valuesOf(item.key, env, bindings)
           : new Set([String(item.key.name ?? item.key.value)]);
-        return keyValues?.size === 1 && [...keyValues][0] === propertyName;
-      });
+        if (!keyValues || keyValues.size !== 1) return null;
+        if ([...keyValues][0] === propertyName) property = item;
+      }
       return property ? boundReflectMethodFromExpression(property.value) : null;
     };
     visit(ast, node => {
