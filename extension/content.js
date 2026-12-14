@@ -198,13 +198,13 @@ function isSensitiveSiteUrl(url) {
 
 function openBlbDestinationFromContent(url) {
   const target = normalizeBlbDestinationUrl(url);
-  if (!target) return;
-  void safeRuntimeSendMessage({
+  if (!target) return Promise.resolve(false);
+  return safeRuntimeSendMessage({
     type: 'blbSuiteOpenBackgroundUrl',
     url: target,
     activeIfNew: true,
     activateExisting: true
-  });
+  }).then(response => response?.ok === true, () => false);
 }
 
 // Shared vocabulary for every verse-cue click and number-association path.
@@ -377,6 +377,7 @@ function installChristianityLinkRedirect(isEnabled) {
     let detail = null;
     try { detail = JSON.parse(typeof event.detail === "string" ? event.detail : ""); } catch (_) {}
     const href = typeof detail?.href === "string" ? detail.href : "";
+    const requestId = typeof detail?.requestId === "string" ? detail.requestId : "";
     const label = String(typeof detail?.label === "string" ? detail.label : "").replace(/\s+/g, " ").trim();
     const host = String(location.hostname || "").toLowerCase().replace(/^www\./, "");
     let target = christianityBibleLinkTarget(href);
@@ -417,7 +418,17 @@ function installChristianityLinkRedirect(isEnabled) {
     // Cancel the custom request synchronously so the MAIN-world click guard
     // knows it may also cancel the original click and its native site handlers.
     event.preventDefault();
-    openBlbDestinationFromContent(target);
+    Promise.resolve(openBlbDestinationFromContent(target)).then(ok => {
+      if (!requestId) return;
+      window.dispatchEvent(new CustomEvent("blb-suite-source-passage-result", {
+        detail: JSON.stringify({requestId, ok:ok === true})
+      }));
+    }).catch(() => {
+      if (!requestId) return;
+      window.dispatchEvent(new CustomEvent("blb-suite-source-passage-result", {
+        detail: JSON.stringify({requestId, ok:false})
+      }));
+    });
   };
   window.addEventListener("blb-suite-source-passage-click", handleSourcePassageClick, true);
   return () => window.removeEventListener("blb-suite-source-passage-click", handleSourcePassageClick, true);
@@ -472,9 +483,21 @@ function theKingsBibleLinkTarget(href) {
 let theKingsBibleClickCleanup = () => {};
 if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.com" &&
     /^\/(?:dictionary|concordance)\//i.test(location.pathname.replace(/\/{2,}/g, "/"))) {
+  let theKingsBibleClickGeneration = 0;
   const handleTheKingsBibleClick = event => {
+    const clickGeneration = ++theKingsBibleClickGeneration;
+    const sourceDocumentUrl = location.href;
     if (event.defaultPrevented || isModifiedLinkActivation(event)) return;
     if (!theKingsBibleRedirectEnabled || !suiteEnabled) return;
+    const originalAnchor = event.target?.closest?.("a[href]") || null;
+    const openTargetWithFallback = target => {
+      const fallbackUrl = originalAnchor?.href || target;
+      Promise.resolve(openBlbDestinationFromContent(target)).then(ok => {
+        if (ok || clickGeneration !== theKingsBibleClickGeneration ||
+            location.href !== sourceDocumentUrl || originalAnchor?.isConnected === false) return;
+        try { location.assign(fallbackUrl); } catch (_) {}
+      });
+    };
 
     // Only Dictionary pages are known to use the .bible[data-bible]
     // markup. Keep this source-specific decoder off Concordance pages.
@@ -521,7 +544,18 @@ if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.co
           if (chapter > 0 && refs.length === verseItems.length && refs.length > 1) {
             event.preventDefault();
             event.stopImmediatePropagation();
-            chrome.runtime.sendMessage({type: "blbSuiteOpenWebsterMultiVerse", refs}).catch(() => {});
+            const fallbackToOriginalLink = () => {
+              if (!originalAnchor?.href || !originalAnchor.isConnected ||
+                  clickGeneration !== theKingsBibleClickGeneration || location.href !== sourceDocumentUrl) return;
+              try { location.assign(originalAnchor.href); } catch (_) {}
+            };
+            try {
+              chrome.runtime.sendMessage({type: "blbSuiteOpenWebsterMultiVerse", refs}).then(response => {
+                if (!response?.ok) fallbackToOriginalLink();
+              }).catch(fallbackToOriginalLink);
+            } catch (_) {
+              fallbackToOriginalLink();
+            }
             return;
           }
         } else {
@@ -569,7 +603,7 @@ if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.co
       if (resolved) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        openBlbDestinationFromContent(resolved);
+        openTargetWithFallback(resolved);
         return;
       }
     }
@@ -581,7 +615,7 @@ if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.co
     if (!target) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    openBlbDestinationFromContent(target);
+    openTargetWithFallback(target);
   };
   document.addEventListener("click", handleTheKingsBibleClick, true);
   theKingsBibleClickCleanup = () => document.removeEventListener("click", handleTheKingsBibleClick, true);

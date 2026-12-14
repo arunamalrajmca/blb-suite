@@ -551,7 +551,7 @@ async function runRedirectMessageFailureFallback(sourcePath, kind) {
       },
       runtime:{sendMessage:() => Promise.reject(new Error('simulated disconnected runtime'))}
     },
-    window:{location:{assign(url) { navigations.push(url); }}},
+    window:{addEventListener() {},location:{href:'https://example.com/source',assign(url) { navigations.push(url); }}},
     console:{warn() {}}
   };
   vm.runInNewContext(source, context, {filename:sourcePath});

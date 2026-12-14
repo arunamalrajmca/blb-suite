@@ -277,3 +277,108 @@ test('BibleRef range link falls back when runtime messaging throws synchronously
   await expect(page).toHaveURL(/bibleref\.com\/John\/3\/John-3-16\.html/);
   await expect(page).toHaveTitle('Original BibleRef destination');
 });
+
+test('BibleRef fallback does not override a newer same-document route change', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}});
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><body><a id="bibleref-stale" href="https://www.bibleref.com/John/3/John-3-16.html">John 3:16-17</a></body></html>'
+  }));
+  await page.goto('https://example.com/stale-bibleref', {waitUntil:'domcontentloaded'});
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
+    globalThis.__rejectDelayedRedirect = null;
+    Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
+      globalThis.__rejectDelayedRedirect=reject;
+    })});
+  }}),tabId);
+  await page.locator('#bibleref-stale').click();
+  await expect.poll(() => extensionWorker.evaluate(async tabId => {
+    const [{result}] = await chrome.scripting.executeScript({target:{tabId},world:'ISOLATED',func:() => typeof globalThis.__rejectDelayedRedirect});
+    return result;
+  }, tabId)).toBe('function');
+  await page.evaluate(() => history.pushState({},'', '/newer-user-route'));
+  await extensionWorker.evaluate(async tabId => chrome.scripting.executeScript({
+    target:{tabId},world:'ISOLATED',func:() => globalThis.__rejectDelayedRedirect(new Error('late disconnect'))
+  }), tabId);
+  await expect(page).toHaveURL('https://example.com/newer-user-route');
+});
+
+test('ScriptTagger fallback does not override a newer same-document route change', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}});
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><body><a id="scripttagger-stale" class="BLBST_a" href="https://www.blueletterbible.org/kjv/jhn/3/16/">John 3:16</a></body></html>'
+  }));
+  await page.goto('https://example.com/stale-scripttagger', {waitUntil:'domcontentloaded'});
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
+    globalThis.__rejectDelayedRedirect = null;
+    Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
+      globalThis.__rejectDelayedRedirect=reject;
+    })});
+  }}),tabId);
+  await page.locator('#scripttagger-stale').click();
+  await expect.poll(() => extensionWorker.evaluate(async tabId => {
+    const [{result}] = await chrome.scripting.executeScript({target:{tabId},world:'ISOLATED',func:() => typeof globalThis.__rejectDelayedRedirect});
+    return result;
+  }, tabId)).toBe('function');
+  await page.evaluate(() => history.pushState({},'', '/newer-user-route'));
+  await extensionWorker.evaluate(async tabId => chrome.scripting.executeScript({
+    target:{tabId},world:'ISOLATED',func:() => globalThis.__rejectDelayedRedirect(new Error('late disconnect'))
+  }), tabId);
+  await expect(page).toHaveURL('https://example.com/newer-user-route');
+});
+
+
+test('BibleRef fallback does not override a newer click in the same document', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}});
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><body><a id="bibleref-pending" href="https://www.bibleref.com/John/3/John-3-16.html">John 3:16-17</a><button id="newer-click">Stay here</button></body></html>'
+  }));
+  await page.goto('https://example.com/stale-bibleref-click', {waitUntil:'domcontentloaded'});
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
+    globalThis.__rejectDelayedRedirect = null;
+    Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
+      globalThis.__rejectDelayedRedirect=reject;
+    })});
+  }}),tabId);
+  await page.locator('#bibleref-pending').click();
+  await page.locator('#newer-click').click();
+  await extensionWorker.evaluate(async tabId => chrome.scripting.executeScript({
+    target:{tabId},world:'ISOLATED',func:() => globalThis.__rejectDelayedRedirect(new Error('late disconnect'))
+  }), tabId);
+  await expect(page).toHaveURL('https://example.com/stale-bibleref-click');
+});
+
+test('ScriptTagger fallback does not override a newer click in the same document', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}});
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><body><a id="scripttagger-pending" class="BLBST_a" href="https://www.blueletterbible.org/kjv/jhn/3/16/">John 3:16</a><button id="newer-click">Stay here</button></body></html>'
+  }));
+  await page.goto('https://example.com/stale-scripttagger-click', {waitUntil:'domcontentloaded'});
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
+    globalThis.__rejectDelayedRedirect = null;
+    Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
+      globalThis.__rejectDelayedRedirect=reject;
+    })});
+  }}),tabId);
+  await page.locator('#scripttagger-pending').click();
+  await page.locator('#newer-click').click();
+  await extensionWorker.evaluate(async tabId => chrome.scripting.executeScript({
+    target:{tabId},world:'ISOLATED',func:() => globalThis.__rejectDelayedRedirect(new Error('late disconnect'))
+  }), tabId);
+  await expect(page).toHaveURL('https://example.com/stale-scripttagger-click');
+});

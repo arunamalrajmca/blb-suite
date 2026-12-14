@@ -166,3 +166,48 @@ test('Criteria Search navigation resumes on the same page after the global maste
   }, { timeout: 10000 }).toEqual({ lexicon: true, strongSearch: true });
   expect(page).toHaveURL(sourceUrl);
 });
+
+test('Criteria Search Strong popup falls back to its lexicon link when background opening fails', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({masterEnabled:true});
+  await serveCriteriaSearch(context);
+  await page.goto(SEARCH_URL,{waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(1000);
+  const tabId=await extensionWorker.evaluate(async url =>
+    (await chrome.tabs.query({url}))[0]?.id, SEARCH_URL);
+  expect(Number.isInteger(tabId)).toBe(true);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => Object.defineProperty(chrome.runtime,'sendMessage',{
+      configurable:true,value:() => Promise.reject(new Error('simulated runtime disconnect'))
+    })
+  }),tabId);
+  await page.locator('#strong-popup-link').click();
+  await expect(page).toHaveURL(STRONG_URL);
+});
+
+test('Criteria Search verse result falls back to native destination when background opening fails', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({masterEnabled:true});
+  const targetUrl='https://www.blueletterbible.org/kjv/jhn/3/16/';
+  await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status:200,contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>Criteria result fallback</title></head><body><a id="verse-result" href="'+targetUrl+'">John 3:16</a></body></html>'
+  }));
+  await page.goto(SEARCH_URL,{waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(1000);
+  const tabId=await extensionWorker.evaluate(async url =>
+    (await chrome.tabs.query({url}))[0]?.id, SEARCH_URL);
+  expect(Number.isInteger(tabId)).toBe(true);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => Object.defineProperty(chrome.runtime,'sendMessage',{
+      configurable:true,value:() => Promise.reject(new Error('simulated runtime disconnect'))
+    })
+  }),tabId);
+  await page.locator('#verse-result').click();
+  await expect(page).toHaveURL(targetUrl);
+  await expect(page).toHaveTitle('Criteria result fallback');
+});

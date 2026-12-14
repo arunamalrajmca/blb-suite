@@ -16,6 +16,7 @@
     const listenerController = new AbortController();
     const managedTargets = new Map();
     let observer = null, processScheduled = false, scheduledFrame = 0, active = true;
+    let clickIntentGeneration = 0;
     const pendingRoots = [];
 
     // Restore only target values this module changed. Preserve a site's
@@ -135,6 +136,7 @@
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
     document.addEventListener("click", event => {
+      const currentClickIntent = ++clickIntentGeneration;
       // Preserve the synchronous new-tab target for verse links inserted and
       // clicked before the MutationObserver's next animation frame.
       const clickedLink = event.target.closest?.("a");
@@ -149,7 +151,19 @@
       ) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      openBlbDestinationFromContent(link.href);
+      const sourceDocumentUrl = location.href;
+      const targetUrl = link.href;
+      const pending = openBlbDestinationFromContent(targetUrl);
+      if (pending && typeof pending.then === "function") {
+        const fallbackToDestination = () => {
+          if (currentClickIntent !== clickIntentGeneration ||
+              location.href !== sourceDocumentUrl || !link.isConnected) return;
+          try { location.assign(targetUrl); } catch (_) {}
+        };
+        pending.then(ok => {
+          if (ok !== true) fallbackToDestination();
+        }).catch(fallbackToDestination);
+      }
     }, { capture: true, signal: listenerController.signal });
 
     if (document.readyState === "loading") {

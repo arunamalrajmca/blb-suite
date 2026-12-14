@@ -274,3 +274,23 @@ test('verse-link navigation registry releases removed links and restores them be
   expect(measurement.registrySizeAfterReinsert).toBe(measurement.baselineSize + 24);
   expect(measurement.targetsRestoredAfterReinsert).toBe(true);
 });
+
+test('ordinary nowrap links navigate to their destination when background opening fails', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({masterEnabled:true});
+  await serveBlbFixture(context);
+  await page.goto(HOME_URL,{waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(1000);
+  const tabId=await extensionWorker.evaluate(async url =>
+    (await chrome.tabs.query({url}))[0]?.id, HOME_URL);
+  expect(Number.isInteger(tabId)).toBe(true);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => Object.defineProperty(chrome.runtime,'sendMessage',{
+      configurable:true,value:() => Promise.reject(new Error('simulated runtime disconnect'))
+    })
+  }),tabId);
+  await page.locator('#nowrap-link').click();
+  await expect(page).toHaveURL(NOWRAP_URL);
+});

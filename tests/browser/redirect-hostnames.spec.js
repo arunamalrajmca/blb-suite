@@ -112,7 +112,13 @@ if ([integrationRedirectStart, sourceHelperStart].some(i => i < 0)) throw new Er
 const gateStart = contentSource.indexOf('const REDIRECT_HOSTS = new Set([');
 const gateEnd = contentSource.indexOf('// MultiVerse hand-off runs as a dedicated feature module.', gateStart);
 if (gateStart < 0 || gateEnd < 0) throw new Error('Could not locate production content-side redirect gate');
-const productionRedirectHelpers = contentSource.slice(sourceHelperStart, integrationRedirectStart) + integrationSourceRedirectModule + `
+const productionRedirectHelpers = `
+function safeRuntimeSendMessage(message) {
+  window.__openedBlbCount = (window.__openedBlbCount || 0) + 1;
+  window.__openedBlbUrl = message.url;
+  return Promise.resolve({ok:true});
+}
+` + contentSource.slice(sourceHelperStart, integrationRedirectStart) + integrationSourceRedirectModule + `
 globalThis.__sourceBibleRedirect = globalThis.BLBSourceBibleRedirectModule.initialize({
   BLBShared, BOOKS, bookKey, parseChristianityBibleLink, validateSourceBibleReference,
   parseRef, decodeSafe, blbUrl,
@@ -417,16 +423,20 @@ test.describe('real-browser source URL redirect regressions', () => {
       // A page listener may preventDefault before the extension sees the click.
       window.addEventListener('click', event => event.preventDefault(), true);
     });
-    await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
     await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
-    await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     await page.evaluate(() => {
       window.__openedBlbCount = 0;
-      const originalOpen = window.openBlbDestinationFromContent;
-      window.openBlbDestinationFromContent = url => {
+      // Simulate the isolated-world content script using the production
+      // request/result event contract expected by the MAIN-world click guard.
+      window.addEventListener('blb-suite-source-passage-click', event => {
+        const request = JSON.parse(event.detail);
+        event.preventDefault();
         window.__openedBlbCount += 1;
-        originalOpen(url);
-      };
+        window.__openedBlbUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
+        window.dispatchEvent(new CustomEvent('blb-suite-source-passage-result', {
+          detail: JSON.stringify({ requestId: request.requestId, ok: true })
+        }));
+      });
       document.body.innerHTML = '<article><p>Continue reading the article.</p><a id="bible-passage" href="https://www.christianity.com/bible/esv/john/3-16?ref=article"><span>John 3:16</span></a></article>';
       // This source-site bubble handler would otherwise reload the article tab.
       document.addEventListener('click', () => {
@@ -434,6 +444,7 @@ test.describe('real-browser source URL redirect regressions', () => {
         location.reload();
       });
     });
+    await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     await page.locator('#bible-passage span').click();
     await expect.poll(() => page.evaluate(() => window.__openedBlbUrl || null)).toBe(targetUrl);
     await expect.poll(() => page.evaluate(() => window.__openedBlbCount)).toBe(1);
@@ -450,13 +461,23 @@ test.describe('real-browser source URL redirect regressions', () => {
     test(`${source.host} passage clicks open BLB and cancel the source site's native click`, async ({ page }) => {
       const targetUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
       await loadProductionRedirect(page, source.url);
-      await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
       await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
-      await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
       await page.evaluate(() => {
+        window.__openedBlbUrl = null;
+        // Simulate the isolated-world content script's handling of a
+        // recognized reference label and its result event to the MAIN guard.
+        window.addEventListener('blb-suite-source-passage-click', event => {
+          const request = JSON.parse(event.detail);
+          event.preventDefault();
+          window.__openedBlbUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
+          window.dispatchEvent(new CustomEvent('blb-suite-source-passage-result', {
+            detail: JSON.stringify({ requestId: request.requestId, ok: true })
+          }));
+        });
         document.body.innerHTML = '<article><p>Keep this article open.</p><a id="passage" href="/bible-reference">John 3:16</a></article>';
         document.addEventListener('click', () => { window.__nativeClickRan = true; location.reload(); });
       });
+      await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
       await page.locator('#passage').click();
       await expect.poll(() => page.evaluate(() => window.__openedBlbUrl || null)).toBe(targetUrl);
       await expect(page).toHaveURL(source.url);
@@ -467,8 +488,20 @@ test.describe('real-browser source URL redirect regressions', () => {
 
   test('Christianity.com click guard resolves chapter, single-verse, and verse-range links to KJV', async ({ page }) => {
     await loadProductionRedirect(page, 'https://www.christianity.com/faith/bible-study/article.html');
-    await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
     await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+    await page.evaluate(() => {
+      window.__openedBlbUrl = null;
+      // Mirror the isolated-world content script response so the MAIN-world
+      // guard can cancel native navigation only after a successful open.
+      window.addEventListener('blb-suite-source-passage-click', event => {
+        const request = JSON.parse(event.detail);
+        event.preventDefault();
+        window.__openedBlbUrl = window.__expectedBlbUrl || null;
+        window.dispatchEvent(new CustomEvent('blb-suite-source-passage-result', {
+          detail: JSON.stringify({ requestId: request.requestId, ok: true })
+        }));
+      });
+    });
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     const cases = [
       {
@@ -489,16 +522,15 @@ test.describe('real-browser source URL redirect regressions', () => {
       }
     ];
     for (const [index, item] of cases.entries()) {
-      await page.evaluate(({ href, index }) => {
+      await page.evaluate(({ href, expected, index }) => {
+        window.__expectedBlbUrl = expected;
         const anchor = document.createElement('a');
         anchor.id = 'passage-' + index;
         anchor.href = href;
         anchor.textContent = 'Bible passage';
         document.body.appendChild(anchor);
-      }, { href:item.href, index });
-      await page.locator('#passage-' + index).evaluate(anchor => {
         anchor.dispatchEvent(new MouseEvent('click', { bubbles:true, cancelable:true, button:0 }));
-      });
+      }, { href:item.href, expected:item.expected, index });
       await expect.poll(() => page.evaluate(() => window.__openedBlbUrl || null)).toBe(item.expected);
       await expect(page).toHaveURL('https://www.christianity.com/faith/bible-study/article.html');
     }

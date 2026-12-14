@@ -29,7 +29,9 @@ test('Bible.com selection control is created on the first selection after explic
     const target = document.createElement('p');
     target.id = 'blb-ci-selection-target';
     target.textContent = 'John 3:16';
-    document.body.appendChild(target);
+    // Keep the test selection outside Bible.com's application root so its
+    // client-side rendering cannot detach the selected node mid-assertion.
+    document.documentElement.appendChild(target);
   });
   // Establish and dispatch the selection in the extension's isolated world.
   // This ensures the content-script handler reads the exact live Selection
@@ -47,12 +49,15 @@ test('Bible.com selection control is created on the first selection after explic
         selection.removeAllRanges();
         selection.addRange(range);
         document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, view: window }));
-        return selection.toString();
+        return {
+          text: selection.toString(),
+          connected: !!selection.rangeCount && selection.getRangeAt(0).startContainer.isConnected
+        };
       }
     });
     return result?.result || '';
   });
-  expect(selectionSetup).toBe('John 3:16');
+  expect(selectionSetup).toEqual({ text: 'John 3:16', connected: true });
   await expect.poll(() => extensionWorker.evaluate(async () => {
     const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
     const [result] = await chrome.scripting.executeScript({

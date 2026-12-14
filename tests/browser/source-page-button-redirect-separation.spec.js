@@ -1254,3 +1254,128 @@ test('SagacityWeb and Rediscover Bible reference clicks reuse the existing BLB d
   }
 });
 
+
+test('Christianity.com passage click falls back to the source link when the background request fails', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}
+  });
+  const sourceUrl='https://www.christianity.com/wiki/prayer/fallback-fixture.html';
+  const destinationUrl='https://www.christianity.com/bible/esv/john/3-16';
+  await page.route('https://www.christianity.com/**', route => {
+    const destination=route.request().url().includes('/bible/esv/john/3-16');
+    return route.fulfill({
+      status:200,contentType:'text/html',
+      body:destination
+        ? '<!doctype html><html><head><title>Original Christianity passage</title></head><body>Passage</body></html>'
+        : '<!doctype html><html><head><title>Source article</title></head><body><a id="source-passage" href="'+destinationUrl+'">John 3:16</a></body></html>'
+    });
+  });
+  await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
+  await expect.poll(() => page.evaluate(() => globalThis.__blbSourcePassageClickGuardInstalled === true)).toBe(true);
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement?.getAttribute('data-blb-source-redirect-settings-ready') === 'true'
+  )).toBe(true);
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => Object.defineProperty(chrome.runtime,'sendMessage',{
+      configurable:true,value:() => Promise.reject(new Error('simulated runtime disconnect'))
+    })
+  }),tabId);
+  await page.locator('#source-passage').click();
+  await expect(page).toHaveURL(destinationUrl);
+  await expect(page).toHaveTitle('Original Christianity passage');
+});
+
+test('Christianity.com delayed fallback does not override a newer click', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}
+  });
+  const sourceUrl='https://www.christianity.com/wiki/prayer/stale-fallback-fixture.html';
+  const destinationUrl='https://www.christianity.com/bible/esv/john/3-16';
+  await page.route('https://www.christianity.com/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><body><a id="source-passage" href="'+destinationUrl+'">John 3:16</a><button id="newer-click">Stay here</button></body></html>'
+  }));
+  await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
+  await expect.poll(() => page.evaluate(() => globalThis.__blbSourcePassageClickGuardInstalled === true)).toBe(true);
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement?.getAttribute('data-blb-source-redirect-settings-ready') === 'true'
+  )).toBe(true);
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => {
+      globalThis.__rejectSourceRedirect = null;
+      Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
+        globalThis.__rejectSourceRedirect=reject;
+      })});
+    }
+  }),tabId);
+  await page.locator('#source-passage').click();
+  await page.locator('#newer-click').click();
+  await extensionWorker.evaluate(async tabId => chrome.scripting.executeScript({
+    target:{tabId},world:'ISOLATED',func:() => globalThis.__rejectSourceRedirect(new Error('late disconnect'))
+  }),tabId);
+  await expect(page).toHaveURL(sourceUrl);
+});
+
+test("The King's Bible passage link falls back when opening the BLB destination fails", async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}
+  });
+  const sourceUrl='https://www.thekingsbible.com/Dictionary/Faith';
+  const originalUrl='https://www.thekingsbible.com/Bible/1/1';
+  await page.route('https://www.thekingsbible.com/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><head><title>Kings Bible dictionary</title></head><body><a id="kings-bible-passage" href="'+originalUrl+'">Genesis 1:1</a></body></html>'
+  }));
+  await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><head><title>KJV fallback destination</title></head><body>Genesis 1:1</body></html>'
+  }));
+  await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#blb-suite-kingsbible-multiverse')).toBeVisible({timeout:15000});
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => Object.defineProperty(chrome.runtime,'sendMessage',{
+      configurable:true,value:() => Promise.reject(new Error('simulated runtime disconnect'))
+    })
+  }),tabId);
+  await page.locator('#kings-bible-passage').click();
+  await expect(page).toHaveURL(/blueletterbible\.org\/kjv\/gen\/1\/1/);
+  await expect(page).toHaveTitle('KJV fallback destination');
+});
+
+test("The King's Bible multi-reference link falls back when its background request fails", async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,redirectEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{}
+  });
+  const sourceUrl='https://www.thekingsbible.com/Dictionary/Patience';
+  const originalUrl='https://www.thekingsbible.com/Bible/10/15';
+  await page.route('https://www.thekingsbible.com/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><head><title>Kings Bible dictionary</title></head><body><a id="kings-bible-multi" href="'+originalUrl+'"><span class="bible" data-bible="10">2 Samuel 15;24,29,35,36</span></a></body></html>'
+  }));
+  await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status:200,contentType:'text/html',
+    body:'<!doctype html><html><head><title>KJV multi-reference fallback</title></head><body>2 Samuel 15</body></html>'
+  }));
+  await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#blb-suite-kingsbible-multiverse')).toBeVisible({timeout:15000});
+  const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => Object.defineProperty(chrome.runtime,'sendMessage',{
+      configurable:true,value:() => Promise.reject(new Error('simulated runtime disconnect'))
+    })
+  }),tabId);
+  await page.locator('#kings-bible-multi').click();
+  await expect(page).toHaveURL(/blueletterbible\.org\/kjv\/2sa\/15\/1/);
+  await expect(page).toHaveTitle('KJV multi-reference fallback');
+});

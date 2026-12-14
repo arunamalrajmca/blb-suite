@@ -51,7 +51,9 @@
     return Boolean(event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
   }
 
+  let redirectClickGeneration = 0;
   document.addEventListener('click', event => {
+    const clickGeneration = ++redirectClickGeneration;
     if (!settingsReady || !masterEnabled || !redirectEnabled || isModifiedLinkActivation(event)) return;
     const link = event.target.closest?.('a.BLBST_a[href]');
     if (!link) return;
@@ -59,8 +61,16 @@
     if (!target) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    const sourceDocumentUrl = window.location.href;
+    const originalUrl = link.href || link.getAttribute?.('href');
+    let sourceDocumentActive = true;
+    const markSourceDocumentInactive = () => { sourceDocumentActive = false; };
+    window.addEventListener?.('pagehide', markSourceDocumentInactive, {once:true});
+    window.addEventListener?.('beforeunload', markSourceDocumentInactive, {once:true});
     const fallbackToOriginalLink = () => {
-      const originalUrl = link.href || link.getAttribute?.('href');
+      // Do not let a delayed response replace a newer user navigation.
+      if (!sourceDocumentActive || clickGeneration !== redirectClickGeneration ||
+          window.location.href !== sourceDocumentUrl || link.isConnected === false) return;
       if (originalUrl) {
         try { window.location.assign(originalUrl); } catch (_) {}
       }
