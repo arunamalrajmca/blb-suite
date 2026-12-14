@@ -128,6 +128,19 @@ function bindingVariable(ast, identifier) {
       if (ownsDeclaration || ownsReference) return variable;
     }
   }
+  if (['invoke', 'first', 'second', 'compile'].includes(identifier.name)) {
+    console.error('[BIND-DEBUG]', identifier.name, identifier.start, manager.scopes.map(scope => ({
+      type: scope.type,
+      variables: (scope.variables || []).filter(variable => variable.name === identifier.name).map(variable => ({
+        name: variable.name,
+        ids: variable.identifiers?.map(item => item.start),
+        refs: variable.references?.map(reference => reference.identifier.start)
+      })),
+      refs: (scope.references || []).filter(reference => reference.identifier.name === identifier.name).map(reference => ({
+        start: reference.identifier.start, resolved: reference.resolved?.name
+      }))
+    })));
+  }
   return null;
 }
 function bindingReferences(ast, identifier) {
