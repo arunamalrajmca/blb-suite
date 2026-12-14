@@ -919,6 +919,12 @@ function analyze(root = path.resolve(__dirname, '..')) {
       while (callParent?.type === 'ChainExpression') callParent = callParents.get(callParent);
       let resolved = call.callee.type === 'Identifier'
         ? importedFunctions.get(callerRecord.bindings.get(call.callee)) : null;
+      if (!resolved && call.callee.type === 'Identifier') {
+        const localKey = callerRecord.bindings.get(call.callee);
+        if (localKey && callerRecord.functions.has(localKey)) {
+          resolved = { file: callerFile, key: localKey };
+        }
+      }
       if (!resolved && call.callee.type === 'MemberExpression' &&
           call.callee.object.type === 'Identifier') {
         const namespaceFile = namespaceImports.get(callerRecord.bindings.get(call.callee.object));
