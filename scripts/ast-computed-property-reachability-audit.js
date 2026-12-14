@@ -1220,23 +1220,43 @@ function analyze(root = path.resolve(__dirname, '..')) {
       return alias ? resolveOwnerProperties(alias, seen) : null;
     };
     const boundReflectMethodAliases = new Map();
+    const boundReflectMethodFromExpression = expression => {
+      expression = unwrap(expression);
+      if (expression?.type === 'Identifier') return boundReflectMethodAliases.get(bindings.get(expression)) || null;
+      const callee = unwrap(expression?.callee);
+      if (expression?.type !== 'CallExpression' || callee?.type !== 'MemberExpression' ||
+          staticMemberProperty(callee) !== 'bind') return null;
+      const target = unwrap(callee.object);
+      if (target?.type !== 'MemberExpression') return null;
+      const root = rootIdentifier(target);
+      if ((root?.name === 'Reflect' && !bindings.get(root)) || reflectiveAliases.has(bindings.get(root))) {
+        return staticMemberProperty(target);
+      }
+      return null;
+    };
     visit(ast, node => {
       if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
-        const initializer = unwrap(node.init);
-        const initializerCallee = unwrap(initializer?.callee);
-        let method = null;
-        if (initializer?.type === 'CallExpression' && initializerCallee?.type === 'MemberExpression' &&
-            staticMemberProperty(initializerCallee) === 'bind' &&
-            unwrap(initializerCallee.object)?.type === 'MemberExpression') {
-          const target = unwrap(initializerCallee.object);
-          const root = rootIdentifier(target);
-          if ((root?.name === 'Reflect' && !bindings.get(root)) ||
-              reflectiveAliases.has(bindings.get(root))) method = staticMemberProperty(target);
-        } else if (initializer?.type === 'Identifier') {
-          method = boundReflectMethodAliases.get(bindings.get(initializer)) || null;
-        }
+        const method = boundReflectMethodFromExpression(node.init);
         if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'apply', 'construct'].includes(method)) {
           boundReflectMethodAliases.set(bindings.get(node.id), method);
+        }
+      }
+      if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' && node.init?.type === 'ObjectExpression') {
+        for (const patternProperty of node.id.properties || []) {
+          if (patternProperty.type === 'RestElement') continue;
+          const key = patternProperty.computed
+            ? patternProperty.key.type === 'Literal' ? String(patternProperty.key.value) : null
+            : String(patternProperty.key.name ?? patternProperty.key.value);
+          if (key === null) continue;
+          const sourceProperty = node.init.properties.find(property => property.type !== 'SpreadElement' &&
+            (property.computed ? property.key.type === 'Literal' && String(property.key.value) === key
+              : String(property.key.name ?? property.key.value) === key));
+          const target = patternProperty.value;
+          if (!sourceProperty || target?.type !== 'Identifier') continue;
+          const method = boundReflectMethodFromExpression(sourceProperty.value);
+          if (method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'apply', 'construct'].includes(method)) {
+            boundReflectMethodAliases.set(bindings.get(target), method);
+          }
         }
       }
       if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
