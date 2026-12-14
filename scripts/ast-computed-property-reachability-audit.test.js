@@ -1460,3 +1460,35 @@ test('invalidates copied Reflect namespace aliases when the copy is overwritten'
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
 });
+
+
+test('invalidates Reflect namespace aliases on non-identifier var redeclarations', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'var reflection = Reflect;',
+      'var reflection = unrelated;',
+      'reflection.get(service, key);',
+      'const read = reflection.get.bind(reflection);',
+      'read(service, key);'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 0, JSON.stringify(result.observations));
+});
+
+test('does not invalidate Reflect namespace aliases when var redeclaration copies another alias', () => {
+  const result = run({
+    'main.js': [
+      'const service = { open() {}, close() {} };',
+      'const key = readPropertyKey();',
+      'var reflection = Reflect;',
+      'var copy = reflection;',
+      'copy.get(service, key);'
+    ].join('\\n')
+  });
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.equal(result.observations.length, 1, JSON.stringify(result.observations));
+  assert.equal(result.observations[0].role, 'reflective-read');
+});
