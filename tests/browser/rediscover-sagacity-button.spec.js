@@ -136,13 +136,15 @@ test('Sagacity direct BLB links reuse the redirected Criteria tab when global re
     doubleClickBlbSites:{}
   });
 
-  await context.route('https://www.sagacityweb.com/**', route => route.fulfill({
+  const serveSagacityFixture = route => route.fulfill({
     status:200,
     contentType:'text/html; charset=utf-8',
     body:'<!doctype html><html><head><title>Sagacity direct BLB link test</title></head><body>' +
       '<a id="blb-search" target="_blank" href="__PRESEARCH__">Revelation 17:4</a>' +
       '</body></html>'.replace('__PRESEARCH__', preSearchUrl)
-  }));
+  });
+  await context.route('https://sagacityweb.com/**', serveSagacityFixture);
+  await context.route('https://www.sagacityweb.com/**', serveSagacityFixture);
   await context.route('https://www.blueletterbible.org/search/preSearch.cfm**', route =>
     route.fulfill({
       status:302,
