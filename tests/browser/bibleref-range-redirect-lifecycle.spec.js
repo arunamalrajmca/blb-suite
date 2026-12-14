@@ -295,11 +295,14 @@ test('BibleRef fallback does not override a newer same-document route change', a
     })});
   }}),tabId);
   await page.locator('#bibleref-stale').click();
-  await expect.poll(() => page.evaluate(() => typeof globalThis.__rejectDelayedRedirect)).toBe('function');
-  await page.evaluate(() => {
-    history.pushState({},'', '/newer-user-route');
-    globalThis.__rejectDelayedRedirect(new Error('late disconnect'));
-  });
+  await expect.poll(() => extensionWorker.evaluate(async tabId => {
+    const [{result}] = await chrome.scripting.executeScript({target:{tabId},world:'ISOLATED',func:() => typeof globalThis.__rejectDelayedRedirect});
+    return result;
+  }, tabId)).toBe('function');
+  await page.evaluate(() => history.pushState({},'', '/newer-user-route'));
+  await extensionWorker.evaluate(async tabId => chrome.scripting.executeScript({
+    target:{tabId},world:'ISOLATED',func:() => globalThis.__rejectDelayedRedirect(new Error('late disconnect'))
+  }), tabId);
   await expect(page).toHaveURL('https://example.com/newer-user-route');
 });
 
@@ -320,11 +323,14 @@ test('ScriptTagger fallback does not override a newer same-document route change
     })});
   }}),tabId);
   await page.locator('#scripttagger-stale').click();
-  await expect.poll(() => page.evaluate(() => typeof globalThis.__rejectDelayedRedirect)).toBe('function');
-  await page.evaluate(() => {
-    history.pushState({},'', '/newer-user-route');
-    globalThis.__rejectDelayedRedirect(new Error('late disconnect'));
-  });
+  await expect.poll(() => extensionWorker.evaluate(async tabId => {
+    const [{result}] = await chrome.scripting.executeScript({target:{tabId},world:'ISOLATED',func:() => typeof globalThis.__rejectDelayedRedirect});
+    return result;
+  }, tabId)).toBe('function');
+  await page.evaluate(() => history.pushState({},'', '/newer-user-route'));
+  await extensionWorker.evaluate(async tabId => chrome.scripting.executeScript({
+    target:{tabId},world:'ISOLATED',func:() => globalThis.__rejectDelayedRedirect(new Error('late disconnect'))
+  }), tabId);
   await expect(page).toHaveURL('https://example.com/newer-user-route');
 });
 
