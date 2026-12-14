@@ -1285,7 +1285,13 @@ function analyze(root = path.resolve(__dirname, '..')) {
         }
       }
       if (node.type === 'AssignmentExpression' && node.left?.type === 'Identifier') {
-        boundReflectMethodAliases.delete(bindings.get(node.left));
+        const target = bindings.get(node.left);
+        const method = boundReflectMethodFromExpression(node.right);
+        if (target && method && ['get', 'set', 'has', 'deleteProperty', 'getOwnPropertyDescriptor', 'defineProperty', 'ownKeys', 'apply', 'construct'].includes(method)) {
+          boundReflectMethodAliases.set(target, method);
+        } else {
+          boundReflectMethodAliases.delete(target);
+        }
       }
     });
     const boundReflectMethodInvocation = callee => {
