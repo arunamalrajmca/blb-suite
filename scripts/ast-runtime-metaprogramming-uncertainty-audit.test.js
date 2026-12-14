@@ -1830,3 +1830,26 @@ test('tracks aliases passed to optional Reflect.apply calls', () => {
   assert.ok(result.observations.some(item =>
     item.kind === 'indirect-constructor-alias-indirect-use'), JSON.stringify(result.observations));
 });
+
+
+test('follows reflective and constructor aliases through assignment-initialized helpers', () => {
+  const result = run([
+    'const get = Reflect.get;',
+    'let invoke;',
+    'invoke = function(method = fallback) { method(target, key); };',
+    'invoke(get);',
+    'const Dynamic = sourceObject.constructor;',
+    'let construct;',
+    'construct = builder => new builder("return 1");',
+    'construct(Dynamic);'
+  ].join('\\n'));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-parameter-forward'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'reflective-method-alias-invocation'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-parameter-forward'), JSON.stringify(result.observations));
+  assert.ok(result.observations.some(item =>
+    item.kind === 'indirect-constructor-alias-invocation'), JSON.stringify(result.observations));
+});
