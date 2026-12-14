@@ -11947,7 +11947,7 @@ test('traces immutable dynamic-source arguments across verified Playwright page.
 
   const namedCallback = run(makeFiles([
     'async function evaluateHelpers(helperSource) {',
-    '  new Function(helperSource + "\\\\nreturn true;")();',
+    '  new Function(helperSource + "\\nreturn true;")();',
     '}',
     'test("named callback source", async ({ page }) => {',
     '  await page.evaluate(evaluateHelpers, helpers);',
@@ -11974,6 +11974,20 @@ test('traces immutable dynamic-source arguments across verified Playwright page.
     item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
     item.executionBoundary === 'function-constructor');
   assert.deepEqual(reusedNamedBoundary?.sourceOriginScopes, [], JSON.stringify(reusedNamedBoundary));
+
+  const escapedNamedCallback = run(makeFiles([
+    'async function evaluateHelpers(helperSource) {',
+    '  new Function(helperSource)();',
+    '}',
+    'test("named callback direct invocation", async ({ page }) => {',
+    '  await page.evaluate(evaluateHelpers, helpers);',
+    '  await evaluateHelpers("globalThis.direct = true;");',
+    '});'
+  ]));
+  const escapedNamedBoundary = escapedNamedCallback.uncertaintySummary.dynamicExecutionBoundaries.find(item =>
+    item.file === 'tests/browser/page-evaluate-source-origin.spec.js' &&
+    item.executionBoundary === 'function-constructor');
+  assert.deepEqual(escapedNamedBoundary?.sourceOriginScopes, [], JSON.stringify(escapedNamedBoundary));
 
   const reassigned = run(makeFiles([
     '  await page.evaluate(helperSource => {',
