@@ -1505,3 +1505,31 @@ test('does not infer indirect constructor forwarding through external or reassig
   assert.ok(result.observations.some(item =>
     item.kind === 'indirect-constructor-alias-escape'));
 });
+
+ 
+test('follows aliases through simple local parameters with default initializers only when an argument is supplied', () => {
+  const supplied = run([
+    'const compile = eval;',
+    'function invoke(builder = fallback) { new builder("return 1"); }',
+    'invoke(compile);',
+    'function forward(callback = fallback) { invoke(callback); }',
+    'forward(compile);'
+  ].join('\\n'));
+  assert.equal(supplied.parseErrors.length, 0, JSON.stringify(supplied.parseErrors));
+  assert.ok(supplied.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length >= 3,
+    JSON.stringify(supplied.observations));
+  assert.ok(supplied.observations.some(item =>
+    item.kind === 'dynamic-code-generation-alias-invocation' &&
+    /builder/.test(item.detail)), JSON.stringify(supplied.observations));
+
+  const omitted = run([
+    'const compile = eval;',
+    'function invoke(builder = compile) { new builder("return 2"); }',
+    'invoke();'
+  ].join('\\n'));
+  assert.equal(omitted.parseErrors.length, 0, JSON.stringify(omitted.parseErrors));
+  assert.equal(omitted.observations.filter(item =>
+    item.kind === 'dynamic-code-generation-alias-parameter-forward').length, 0,
+    JSON.stringify(omitted.observations));
+});
