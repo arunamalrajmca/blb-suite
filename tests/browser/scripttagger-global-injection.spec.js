@@ -361,6 +361,25 @@ function createScriptTaggerDestinationManager({ tabs = [], failCreateCount = 0 }
   return context;
 }
 
+test('ScriptTagger pre-search and final search URLs reuse the same Criteria destination', async () => {
+  const tabs = [];
+  const worker = createScriptTaggerDestinationManager({ tabs });
+  const preSearch = 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=Revelation+17.4&t=NLT';
+  const first = await worker.openScriptTaggerDestination(preSearch);
+  expect(tabs).toHaveLength(1);
+
+  // BLB may complete its pre-search route at search.cfm and normalize
+  // presentation parameters. A later click for the same Criteria must reuse it.
+  Object.assign(tabs[0], {
+    url: 'https://www.blueletterbible.org/search/search.cfm?Criteria=Revelation%2017.4',
+    pendingUrl: ''
+  });
+  const repeated = await worker.openScriptTaggerDestination(preSearch);
+
+  expect(repeated.id).toBe(first.id);
+  expect(tabs).toHaveLength(1);
+});
+
 test('ScriptTagger destination tabs are rediscovered after an MV3 service-worker restart', async () => {
   const tabs = [];
   const firstWorker = createScriptTaggerDestinationManager({ tabs });
