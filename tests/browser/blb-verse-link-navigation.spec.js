@@ -282,6 +282,7 @@ test('ordinary nowrap links navigate to their destination when background openin
   await extensionStorage.set({masterEnabled:true});
   await serveBlbFixture(context);
   await page.goto(HOME_URL,{waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(1000);
   const tabId=await extensionWorker.evaluate(async url =>
     (await chrome.tabs.query({url}))[0]?.id, HOME_URL);
   expect(Number.isInteger(tabId)).toBe(true);
