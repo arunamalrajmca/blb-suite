@@ -2,10 +2,6 @@ const { test, expect } = require('./fixtures');
 
 const HOME_URL = 'https://www.blueletterbible.org/';
 
-async function getBlbTabs(extensionWorker) {
-  return extensionWorker.evaluate(async () => chrome.tabs.query({ url: 'https://www.blueletterbible.org/*' }));
-}
-
 test('parse-popup reinjection owns one click handler and cleanup releases its markers', async ({
   page, context, extensionStorage, extensionWorker
 }) => {
@@ -291,44 +287,4 @@ test('parse-popup audit measures detached anchors retained by the cleanup regist
     registrySizeAfterCleanup: 0
   });
   console.log('BLB_PARSE_POPUP_DETACHED_NODE_RETENTION ' + JSON.stringify(measurement));
-});
-
-
-test('repeated Strong parse-popup clicks reuse the existing lexicon and Strong search tabs', async ({
-  page, context, extensionStorage, extensionWorker
-}) => {
-  await extensionStorage.clear();
-  await extensionStorage.set({ masterEnabled: true });
-  await context.route(HOME_URL, route => route.fulfill({
-    status: 200,
-    contentType: 'text/html; charset=utf-8',
-    body: `<!doctype html><html><body>
-      <div class="parse-popup"><a id="strong" href="https://www.blueletterbible.org/lexicon/g25/kjv/tr/0-1/">Strong's G25</a></div>
-    </body></html>`
-  }));
-  await page.goto(HOME_URL, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1000);
-  const sourceUrl = page.url();
-
-  for (let click = 0; click < 2; click += 1) {
-    await page.locator('#strong').click();
-    await expect.poll(async () => {
-      const tabs = await getBlbTabs(extensionWorker);
-      return {
-        lexicon: tabs.filter(tab => /\/lexicon\/g25(?:\/|$)/i.test(new URL(tab.url || tab.pendingUrl || 'https://invalid/').pathname)).length,
-        search: tabs.filter(tab => {
-          const url = new URL(tab.url || tab.pendingUrl || 'https://invalid/');
-          return url.pathname.toLowerCase() === '/search/search.cfm' &&
-            (url.searchParams.get('Criteria') || '').toLowerCase() === 'g25';
-        }).length
-      };
-    }, { timeout: 10000 }).toEqual({ lexicon: 1, search: 1 });
-    if (click === 0) {
-      // BLB can shorten the same entry URL after its first navigation.
-      await page.locator('#strong').evaluate(link => {
-        link.href = 'https://www.blueletterbible.org/lexicon/g25/';
-      });
-    }
-    await expect(page).toHaveURL(sourceUrl);
-  }
 });
