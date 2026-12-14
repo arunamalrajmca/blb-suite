@@ -377,8 +377,9 @@ jobs:
             fi
             for spec in "${shard_specs[@]}"; do
               printf 'Running %s\n' "$spec"
+              # Run each path independently to ensure Playwright discovers every changed spec.
+              npx playwright test "$spec" --max-failures=1
             done
-            npx playwright test "${shard_specs[@]}" --max-failures=1
   core-study-sessions:
     if: ${{ inputs.study_sessions_required == 'true' }}
     name: BROWSER E2E — STUDY SESSIONS
