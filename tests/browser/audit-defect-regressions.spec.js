@@ -20,6 +20,7 @@ function makeWebsterRedirectHarness({ initialEnabled = true, response = { ok: tr
   const cleanupCallbacks = [];
   const context = {
     cleanupCallbacks,
+    collectorActive: true,
     document: {
       addEventListener(type, handler) {
         if (type === 'click') clickHandler = handler;
