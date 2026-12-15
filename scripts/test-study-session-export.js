@@ -71,11 +71,11 @@ const exported = helpers.studySessionText({
 });
 assert.match(exported, /DATE: 10\/27\/2026/);
 assert.equal((exported.match(/BOOK: Psalms/g) || []).length, 1, 'Psalm/Psalms aliases should share one book group');
-assert.match(exported, /REFS: 12:6-7/);
+assert.match(exported, /REFS: 12:6-7 \\(KJV\\)/);
 assert.match(exported, /BOOK: John\nREFS: 3:16 \(ASV\), 3:16 \(KJV\)/);
 assert.equal((exported.match(/3:16/g) || []).length, 2, 'the same reference in different Bible versions must remain distinct');
 assert.equal((exported.match(/12:6-7/g) || []).length, 1, 'duplicate references should be removed');
-assert.match(exported, /STRONGS: H430/);
+assert.match(exported, /STRONG_JSON: \"H430\"/);
 assert.match(exported, /SEARCH_TERM_JSON: "grace"/);
 assert.match(exported, /NOTE_JSON: "Jesus Christ"/);
 assert.match(exported, /NOTE_JSON: "Prayer"/);
@@ -171,4 +171,4 @@ assert.equal(headerTitleLines.join(''), longHeaderTitle, 'wrapping should preser
 assert.ok(headerTitleLines.every(line => line.length < 80), 'topic title lines should stay within the printable width');
 assert.ok(headerDateLines.length > 1, 'long legacy date strings should wrap in the PDF page header');
 
-console.log('PASS: Study Sessions formatting, filtering, aliases, duplicate references, notes, and PDF contracts');
+// Older intermediate records remain readable after the JSON-record migration.\nconst legacyPdf = Buffer.from(helpers.buildStudySessionsPdf([\n  'SESSION: Legacy topic', 'DATE: 10/27/2026', 'BOOK: John', 'REFS: 3:16',\n  'STRONGS: H430, G3056', 'SEARCH_TERMS: grace | mercy', 'NOTES:', 'NOTE: Legacy note'\n].join('\\n')), 'base64').toString('binary');\nassert.ok(legacyPdf.includes('Legacy topic') && legacyPdf.includes('10/27/2026'), 'legacy session/date records should remain readable');\nassert.ok(legacyPdf.includes('H430') && legacyPdf.includes('G3056'), 'legacy Strong\\'s records should remain readable');\nassert.ok(legacyPdf.includes('grace, mercy') && legacyPdf.includes('Legacy note'), 'legacy search terms and notes should remain readable');\n\nconsole.log('PASS: Study Sessions formatting, filtering, aliases, duplicate references, notes, and PDF contracts');
