@@ -1065,6 +1065,7 @@ async function clearSelectedTopic() {
   const topic = selectedTopic();
   if (!topic || !findTopicKey(topic)) { setStatus('Select a saved topic first.'); return; }
   const isRecordingSelected = !!studyState.recording && String(studyState.recordingTopic || '').toLowerCase() === topic.toLowerCase();
+  let expectedCurrentSessionId = studyState.currentSession?.id || '';
   const topicEditGenerationAtStart = topicInputEditGeneration;
   const noteEditGenerationAtStart = noteInputEditGeneration;
   if (isRecordingSelected) {
@@ -1078,14 +1079,23 @@ async function clearSelectedTopic() {
           : 'Unable to stop recording.');
       return;
     }
+    // The Stop just completed. Deletion must still see no replacement
+    // recording, otherwise another popup may have restarted this topic.
+    expectedCurrentSessionId = '';
   } else {
     if (!confirm(`Delete “${topic}”? Export a Study backup first to keep its notes and references. Continue?`)) return;
   }
-  const response = await sendStudyPopupMessage({type:'blbSuiteClearStudyTopic', topic});
+  const response = await sendStudyPopupMessage({
+    type:'blbSuiteClearStudyTopic',
+    topic,
+    expectedCurrentSessionId
+  });
   if (!response?.ok) {
     setStatus(response?.reason === 'runtime-error'
       ? 'Unable to communicate with Study Sessions. The selected topic was not deleted. Please try again.'
-      : 'Unable to clear the selected topic.');
+      : response?.reason === 'stale-session'
+        ? 'Study recording changed in another popup. The topic was not deleted. Refresh and try again.'
+        : 'Unable to clear the selected topic.');
     return;
   }
   clearStudyPopupInputsIfUnchanged(topicEditGenerationAtStart, noteEditGenerationAtStart);
