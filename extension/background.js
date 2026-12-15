@@ -323,7 +323,7 @@ async function ensureStudyAutoStopAlarmUnlocked(alarms = chrome.alarms, expected
   const data = await chrome.storage.local.get({currentStudySessionId:null});
   if (!isCurrentRefresh()) return;
   if (!data.currentStudySessionId || minutes <= 0) {
-    await alarms.clear(STUDY_AUTOSTOP_ALARM);
+    await clearStudyAutoStopAlarm(alarms);
     return;
   }
   // The top-level service-worker startup check runs on every worker activation,
