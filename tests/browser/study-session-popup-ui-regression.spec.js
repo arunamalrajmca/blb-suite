@@ -1685,3 +1685,146 @@ test('clear all cannot overwrite a newer topic selection from another popup', as
   await clearingPage.close();
   await selectingPage.close();
 });
+
+
+test('manual Stop preserves a newer topic selection made from another popup', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const target = 'Stop Race Target';
+  const other = 'Stop Race Other';
+  await extensionWorker.evaluate(async ({target, other}) => {
+    const now = new Date();
+    const date = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+    await chrome.storage.local.set({
+      masterEnabled:true,
+      studyTopics:[target, other],
+      studySelectedTopic:target,
+      currentStudySessionId:'stop-race-current',
+      studyLastActivityAt:Date.now(),
+      studySessions:[target, other].map((title, index) => ({
+        id:index === 0 ? 'stop-race-current' : 'stop-race-other',
+        title,
+        date,
+        dateLabel:date,
+        refs:[],
+        strongs:[],
+        searchTerms:[],
+        notes:[]
+      }))
+    });
+  }, {target, other});
+
+  const stoppingPage = await context.newPage();
+  const selectingPage = await context.newPage();
+  await stoppingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await selectingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(stoppingPage);
+  await waitForStudyPopupReady(selectingPage);
+
+  await stoppingPage.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    let release;
+    let signal;
+    const gate = new Promise(resolve => { release = resolve; });
+    window.__releaseStudyStopResponse = release;
+    window.__studyStopFinished = new Promise(resolve => { signal = resolve; });
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:async message => {
+        if (message?.type === 'blbSuiteStopStudyRecording') {
+          const response = await original(message);
+          signal();
+          await gate;
+          return response;
+        }
+        return original(message);
+      }
+    });
+  });
+
+  await stoppingPage.locator('#stopTopic').click();
+  await stoppingPage.evaluate(() => window.__studyStopFinished);
+  await selectingPage.locator('#topicArrow').click();
+  await selectingPage.locator('#topicMenu .topic-option').filter({hasText:other}).click();
+  await expect(selectingPage.locator('#studyTopic')).toHaveValue(other);
+
+  await stoppingPage.evaluate(() => window.__releaseStudyStopResponse());
+  await expect(stoppingPage.locator('#studyStatus')).toContainText('newer topic selection');
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    (await chrome.storage.local.get({studySelectedTopic:''})).studySelectedTopic
+  )).toBe(other);
+  await stoppingPage.close();
+  await selectingPage.close();
+});
+
+test('clearing the topic field preserves a newer topic selection from another popup', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const target = 'Field Clear Race Target';
+  const other = 'Field Clear Race Other';
+  await extensionWorker.evaluate(async ({target, other}) => {
+    const now = new Date();
+    const date = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+    await chrome.storage.local.set({
+      masterEnabled:true,
+      studyTopics:[target, other],
+      studySelectedTopic:target,
+      currentStudySessionId:'field-clear-race-current',
+      studyLastActivityAt:Date.now(),
+      studySessions:[target, other].map((title, index) => ({
+        id:index === 0 ? 'field-clear-race-current' : 'field-clear-race-other',
+        title,
+        date,
+        dateLabel:date,
+        refs:[],
+        strongs:[],
+        searchTerms:[],
+        notes:[]
+      }))
+    });
+  }, {target, other});
+
+  const clearingPage = await context.newPage();
+  const selectingPage = await context.newPage();
+  await clearingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await selectingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(clearingPage);
+  await waitForStudyPopupReady(selectingPage);
+
+  await clearingPage.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    let release;
+    let signal;
+    const gate = new Promise(resolve => { release = resolve; });
+    window.__releaseStudyFieldClearResponse = release;
+    window.__studyFieldClearFinished = new Promise(resolve => { signal = resolve; });
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:async message => {
+        if (message?.type === 'blbSuiteStopStudyRecording') {
+          const response = await original(message);
+          signal();
+          await gate;
+          return response;
+        }
+        return original(message);
+      }
+    });
+  });
+
+  await clearingPage.locator('#clearSelectedTopicInput').click();
+  await clearingPage.evaluate(() => window.__studyFieldClearFinished);
+  await selectingPage.locator('#topicArrow').click();
+  await selectingPage.locator('#topicMenu .topic-option').filter({hasText:other}).click();
+  await expect(selectingPage.locator('#studyTopic')).toHaveValue(other);
+
+  await clearingPage.evaluate(() => window.__releaseStudyFieldClearResponse());
+  await expect(clearingPage.locator('#studyStatus')).toContainText('newer topic selection');
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    (await chrome.storage.local.get({studySelectedTopic:''})).studySelectedTopic
+  )).toBe(other);
+  await clearingPage.close();
+  await selectingPage.close();
+});
