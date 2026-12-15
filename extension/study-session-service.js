@@ -998,10 +998,10 @@ async function exportStudySessions(filterText='') {
   const compactDate = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[2]}${m[3]}${m[1]}` : safeFilenamePart(iso); };
   let filename, content;
   if (topicFilter) {
-      filename = `BLB_Suite_Notes_${safeFilenamePart(topicFilter)}.pdf`;
+      filename = `KJV_Scripture_Tools_Notes_${safeFilenamePart(topicFilter)}.pdf`;
     content = [`TITLE: ${topicFilter}`, '', ...sessions.map(studySessionText)].join('\n');
   } else if (dateFilter) {
-    filename = `BLB_Suite_Notes_${compactDate(dateFilter)}.pdf`;
+    filename = `KJV_Scripture_Tools_Notes_${compactDate(dateFilter)}.pdf`;
     const blocks = [];
     const byDate = new Map();
     for (const session of sessions) {
