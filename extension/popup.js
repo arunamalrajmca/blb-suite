@@ -518,9 +518,11 @@ async function selectTopicValue(topic) {
   closeTopicMenu();
 
   if (changingTopic) {
-    const response = await chrome.runtime.sendMessage({type:'blbSuiteStopStudyRecording'});
+    const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
     if (!response?.ok) {
-      setStatus('Unable to stop recording.');
+      setStatus(response?.reason === 'runtime-error'
+        ? 'Unable to communicate with Study Sessions. The recording was not stopped. Please try again.'
+        : 'Unable to stop recording.');
       await refreshStudyState();
       return;
     }
@@ -810,11 +812,19 @@ let studyRefreshSerial = 0;
 
 async function refreshStudyState() {
   const serial = ++studyRefreshSerial;
-  const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});
-  if (serial !== studyRefreshSerial) return;
-  const selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});
-  if (serial !== studyRefreshSerial) return;
-  if (!response?.ok) return;
+  let response;
+  let selectedData;
+  try {
+    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});
+    if (serial !== studyRefreshSerial) return false;
+    selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});
+  } catch (_) {
+    // The popup can outlive a service-worker restart. A failed refresh must
+    // leave the last known UI state intact and must not reject its caller.
+    return false;
+  }
+  if (serial !== studyRefreshSerial) return false;
+  if (!response?.ok) return false;
   studyState = response;
   const globallySelectedTopic = titleCase(selectedData[SELECTED_TOPIC_STORAGE_KEY] || '');
   // Initialization can overlap with a fast user edit. Saved state must not
@@ -833,6 +843,7 @@ async function refreshStudyState() {
   // Never auto-select a topic from the stored recording/current-topic state.
   // Topic selection must always come from an explicit user action.
   updateStudyButtons();
+  return true;
 }
 
 async function startTopic() {
@@ -850,8 +861,14 @@ async function startTopic() {
     String(studyState.recordingTopic || '').toLowerCase() === topic.toLowerCase();
   if (isRecordingSelected) {
     // Pause keeps the topic selected so the user can resume with Play.
-    const response = await chrome.runtime.sendMessage({type:'blbSuiteStopStudyRecording'});
-    if (!response?.ok) { setStatus('Unable to pause recording.'); return; }
+    const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
+    if (!response?.ok) {
+      setStatus(response?.reason === 'runtime-error'
+        ? 'Unable to communicate with Study Sessions. The recording was not paused. Please try again.'
+        : 'Unable to pause recording.');
+      await refreshStudyState();
+      return;
+    }
     setStatus(`Recording paused: ${topic}${response.alarmCleanupPending ? ' (auto-stop alarm cleanup will retry on its next tick)' : ''}`);
     await refreshStudyState();
     return;
@@ -860,11 +877,13 @@ async function startTopic() {
     setStatus(`Stop the current recording before starting “${topic}”.`);
     return;
   }
-  const response = await chrome.runtime.sendMessage({type:'blbSuiteStartStudyTopic', title:topic, note:''});
+  const response = await sendStudyPopupMessage({type:'blbSuiteStartStudyTopic', title:topic, note:''});
   if (!response?.ok) {
-    setStatus(response?.recording
-      ? 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.'
-      : 'Unable to start recording.');
+    setStatus(response?.reason === 'runtime-error'
+      ? 'Unable to communicate with Study Sessions. Recording was not started. Please try again.'
+      : (response?.recording
+        ? 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.'
+        : 'Unable to start recording.'));
     await refreshStudyState();
     return;
   }
@@ -877,8 +896,14 @@ async function stopTopic() {
   const topicEditGenerationAtStart = topicInputEditGeneration;
   const noteEditGenerationAtStart = noteInputEditGeneration;
   const lastRecordingTopic = String(studyState.recordingTopic || selectedTopic() || '').trim();
-  const response = await chrome.runtime.sendMessage({type:'blbSuiteStopStudyRecording'});
-  if (!response?.ok) { setStatus('Unable to stop recording.'); return; }
+  const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
+  if (!response?.ok) {
+    setStatus(response?.reason === 'runtime-error'
+      ? 'Unable to communicate with Study Sessions. The recording was not stopped. Please try again.'
+      : 'Unable to stop recording.');
+    await refreshStudyState();
+    return;
+  }
   clearStudyPopupInputsIfUnchanged(topicEditGenerationAtStart, noteEditGenerationAtStart);
   const selectionSync = await syncSelectedTopic('');
   if (!selectionSync?.ok && !selectionSync?.stale) {

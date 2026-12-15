@@ -1394,3 +1394,64 @@ test('Study Sessions restores the saved auto-stop value when alarm refresh fails
   );
   await page.close();
 });
+
+test('Study recording actions and state refresh handle service-worker messaging failures', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const page = await context.newPage();
+  await page.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(page);
+
+  await page.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    const failedTypes = new Set();
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:message => failedTypes.has(message?.type)
+        ? Promise.reject(new Error('simulated service worker unavailable'))
+        : original(message)
+    });
+    window.__studyFailedMessageTypes = failedTypes;
+  });
+
+  const topic = 'Recording message failure ' + Date.now();
+  await page.locator('#studyTopic').fill(topic);
+  await page.evaluate(() => window.__studyFailedMessageTypes.add('blbSuiteStartStudyTopic'));
+  await page.locator('#startTopic').click();
+  await expect(page.locator('#studyStatus')).toContainText(
+    'Unable to communicate with Study Sessions. Recording was not started'
+  );
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    (await chrome.storage.local.get({currentStudySessionId:null})).currentStudySessionId
+  )).toBeNull();
+
+  await page.evaluate(() => window.__studyFailedMessageTypes.delete('blbSuiteStartStudyTopic'));
+  await page.locator('#startTopic').click();
+  await expect(page.locator('#studyStatus')).toContainText('Recording started');
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    Boolean((await chrome.storage.local.get({currentStudySessionId:null})).currentStudySessionId)
+  )).toBe(true);
+
+  await page.evaluate(() => window.__studyFailedMessageTypes.add('blbSuiteStopStudyRecording'));
+  await page.locator('#startTopic').click();
+  await expect(page.locator('#studyStatus')).toContainText(
+    'Unable to communicate with Study Sessions. The recording was not paused'
+  );
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    Boolean((await chrome.storage.local.get({currentStudySessionId:null})).currentStudySessionId)
+  )).toBe(true);
+
+  await page.locator('#stopTopic').click();
+  await expect(page.locator('#studyStatus')).toContainText(
+    'Unable to communicate with Study Sessions. The recording was not stopped'
+  );
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    Boolean((await chrome.storage.local.get({currentStudySessionId:null})).currentStudySessionId)
+  )).toBe(true);
+
+  await page.evaluate(() => window.__studyFailedMessageTypes.add('blbSuiteGetStudyUiState'));
+  const refreshResult = await page.evaluate(() => refreshStudyState());
+  expect(refreshResult).toBe(false);
+  await page.close();
+});
