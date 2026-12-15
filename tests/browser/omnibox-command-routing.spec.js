@@ -3,6 +3,32 @@ const { test, expect } = require('./fixtures');
 test.describe('remaining omnibox command routing', () => {
   test.describe.configure({ mode: 'serial' });
 
+  test('study opens the popup only through the omnibox shortcut', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originalIsSuiteEnabled = isSuiteEnabled;
+      const originalOpenPopup = chrome.action.openPopup;
+      const originalHandleBCommand = handleBCommand;
+      const calls = [];
+      try {
+        isSuiteEnabled = async () => true;
+        chrome.action.openPopup = async () => { calls.push('popup'); };
+        handleBCommand = async (value, disposition) => { calls.push(['b', value, disposition]); };
+        await handleOmniboxCommand('study', 'currentTab');
+        const omniboxCalls = [...calls];
+        calls.length = 0;
+        await handleBCommand('study', 'currentTab');
+        return {omniboxCalls, directCalls:calls};
+      } finally {
+        isSuiteEnabled = originalIsSuiteEnabled;
+        chrome.action.openPopup = originalOpenPopup;
+        handleBCommand = originalHandleBCommand;
+      }
+    });
+
+    expect(result.omniboxCalls).toEqual(['popup']);
+    expect(result.directCalls).toEqual([['b', 'study', 'currentTab']]);
+  });
+
   test('dict opens only a single ASCII word and safely falls back for invalid input', async ({ extensionWorker }) => {
     const results = await extensionWorker.evaluate(async () => {
       const originalUpdate = chrome.tabs.update;
