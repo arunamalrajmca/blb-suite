@@ -139,6 +139,9 @@ function canonicalStoredRef(item) {
   const to = item.to == null ? null : Number(item.to);
   if (!Number.isInteger(chapter) || chapter < 1) return null;
   if (from != null && (!Number.isInteger(from) || from < 1)) return null;
+  // A verse-range end without a start is malformed legacy/imported data.
+  // Passing it to resolveBibleReference() would be interpreted as a whole chapter.
+  if (from == null && to != null) return null;
   if (to != null && (!Number.isInteger(to) || to < from)) return null;
   const resolved = resolveBibleReference(canonicalBook.name, chapter, from, to);
   if (!resolved) return null;
