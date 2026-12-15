@@ -236,6 +236,8 @@ async function recoverPendingSiteFeatureTogglesAfterWorkerStart() {
 // recover durable, still-valid intents whenever this worker instance starts.
 
     return {
+      SITE_FEATURE_PERMISSION_PENDING_TTL_MS,
+      SITE_FEATURE_PERMISSION_PENDING_CLEANUP_ALARM,
       updateRevokedSiteHostAccess,
       pruneExpiredPendingSiteFeatureToggles,
       schedulePendingSiteFeatureToggleCleanup,
