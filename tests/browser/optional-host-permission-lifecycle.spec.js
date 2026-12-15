@@ -184,6 +184,29 @@ test('content-script Study and MultiVerse messages enforce source hosts and curr
   }
 });
 
+test('optional-host permission lifecycle module loads and exposes its worker API', async ({ extensionWorker }) => {
+  const api = await extensionWorker.evaluate(() => ({
+    factory: typeof BLBSiteFeaturePermissionLifecycle?.createSiteFeaturePermissionLifecycle,
+    grant: typeof handleGrantedHostPermissions,
+    revoke: typeof updateRevokedSiteHostAccess,
+    recover: typeof recoverPendingSiteFeatureTogglesAfterWorkerStart,
+    prune: typeof pruneExpiredPendingSiteFeatureToggles,
+    cleanup: typeof schedulePendingSiteFeatureToggleCleanup,
+    ttl: SITE_FEATURE_PERMISSION_PENDING_TTL_MS,
+    alarm: SITE_FEATURE_PERMISSION_PENDING_CLEANUP_ALARM
+  }));
+  expect(api).toEqual({
+    factory:'function',
+    grant:'function',
+    revoke:'function',
+    recover:'function',
+    prune:'function',
+    cleanup:'function',
+    ttl:300000,
+    alarm:'site-feature-permission-pending-cleanup'
+  });
+});
+
 test('host-access revocation removes registrations and later grants reactivate each independently enabled site feature across open tabs', async ({
   page, context, extensionWorker, extensionStorage
 }) => {
