@@ -678,6 +678,7 @@ test("isolated Study service extraction selects only Study Sessions coverage", (
     commitChange(root, "extension/background.js", "// Study service bootstrap extraction\\n");
     commitChange(root, "extension/study-session-service.js", "// extracted Study service\\n");
     commitChange(root, "tests/browser/study-session-concurrency.spec.js", "// service module contract\\n");
+    commitChange(root, "scripts/test-suite-inventory.json", "{}\\n");
     const output = select(root, base);
     assert.match(output, /full_browser_suite=false/);
     assert.match(output, /study_sessions_required=true/);

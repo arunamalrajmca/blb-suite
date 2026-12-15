@@ -384,7 +384,8 @@ try {
   write('extension/background.js', '// Study service bootstrap extraction\\n');
   write('extension/study-session-service.js', '// extracted Study service\\n');
   write('tests/browser/study-session-concurrency.spec.js', '// Study service module contract\\n');
-  commit('extract Study service with focused regression');
+  write('scripts/test-suite-inventory.json', '{}\\n');
+  commit('extract Study service with focused regression and inventory evidence');
   result = selectorResult(base);
   assertValue(result, 'full_browser_suite', false, 'Study service extraction');
   assertValue(result, 'study_sessions_required', true, 'Study service extraction');
