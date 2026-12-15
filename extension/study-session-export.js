@@ -209,12 +209,12 @@
       const addPageFooter = pageNumber => {
         commands.push(lightLine + ' RG', '0.55 w', left + ' 55 m ' + right + ' 55 l S');
         commands.push(muted + ' rg');
-        commands.push('BT','/F3 8 Tf',left + ' 41 Td','(KJV SCRIPTURE TOOLS - BIBLE STUDY) Tj','ET');
-        commands.push('BT','/F1 7.6 Tf',left + ' 29 Td','(Select text as needed, then right-click and choose "Show on BLB".) Tj','ET');
+        commands.push('BT','0 Tw','/F3 8 Tf',left + ' 41 Td','(KJV SCRIPTURE TOOLS - BIBLE STUDY) Tj','ET');
+        commands.push('BT','0 Tw','/F1 7.6 Tf',left + ' 29 Td','(Select text as needed, then right-click and choose "Show on BLB".) Tj','ET');
         commands.push(blue + ' rg');
-        commands.push('BT','/F4 8.5 Tf',(right-92) + ' 29 Td','(KJV Scripture Tools user guide) Tj','ET');
+        commands.push('BT','0 Tw','/F4 8.5 Tf',(right-92) + ' 29 Td','(KJV Scripture Tools user guide) Tj','ET');
         commands.push(muted + ' rg');
-        commands.push('BT','/F1 7.4 Tf',(right-34) + ' 41 Td','(' + pageNumber + ') Tj','ET');
+        commands.push('BT','0 Tw','/F1 7.4 Tf',(right-34) + ' 41 Td','(' + pageNumber + ') Tj','ET');
       };
 
       const finishCurrentPage = () => {
