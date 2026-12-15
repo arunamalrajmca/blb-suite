@@ -4673,7 +4673,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (isDoubleClickAction) {
       try {
         if (normalizeSiteHostname(hostnameFromTabUrl(sender?.tab?.url)) === BLB_HOSTNAME) {
-          const result = await openBlbPageSelection(text, message.tabBehavior || {activeIfNew:true, activateExisting:true});
+          const result = await openBlbPageSelection(text, message.tabBehavior || {activeIfNew:true, activateExisting:true}, expectedStudySessionId);
           sendResponse({...result, sourceSite:BLB_HOSTNAME, actionSource:'double-click'});
           return true;
         }
@@ -7414,7 +7414,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
           continuousRange.to
         );
         if (range?.url) {
-          await recordStudyRefs(combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url, expectedStudySessionId)).filter(Boolean));
+          await recordStudyRefs(combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean), expectedStudySessionId);
           await openBlbDestination(
             range.url,
             !!tabBehavior.activeIfNew,
@@ -7433,7 +7433,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       combinedRefs,
       !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
     );
-    const studyCapture = recordStudyRefs(combinedRefs.map(r => parseBlbKjvUrlToStudyRef(r.url, expectedStudySessionId)).filter(Boolean));
+    const studyCapture = recordStudyRefs(combinedRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
 
     // Give the destination-tab path its first asynchronous turn before
     // running residual-text / Criteria work. Keep that work after the
@@ -7478,7 +7478,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
 
     if (contextualRefs.length < 2) {
       const studyCapture = recordStudyRefs(
-        contextualRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean)
+        contextualRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId
       );
       await openBlbDestination(
         contextualRef.url,
@@ -7525,7 +7525,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
   if (decision.type === 'KJV_REFERENCE_RANGE') {
     const ref = decision.directRef || decision.refs?.[0];
     if (ref?.url) {
-      await recordStudyRefs([parseBlbKjvUrlToStudyRef(ref.url, expectedStudySessionId)].filter(Boolean));
+      await recordStudyRefs([parseBlbKjvUrlToStudyRef(ref.url)].filter(Boolean), expectedStudySessionId);
       await openBlbDestination(ref.url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     }
     return;
@@ -7616,13 +7616,13 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
   // The classifier already resolved the destination. Reuse it rather than
   // parsing the same selection a second time.
   if (decision.directRef) {
-    await recordStudyRefs([parseBlbKjvUrlToStudyRef(decision.directRef.url, expectedStudySessionId)].filter(Boolean));
+    await recordStudyRefs([parseBlbKjvUrlToStudyRef(decision.directRef.url)].filter(Boolean), expectedStudySessionId);
     await openBlbDestination(decision.directRef.url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     return;
   }
 
   if (decision.refs?.length === 1) {
-    await recordStudyRefs(decision.refs.map(r => parseBlbKjvUrlToStudyRef(r.url, expectedStudySessionId)).filter(Boolean));
+    await recordStudyRefs(decision.refs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
     await openBlbDestination(decision.refs[0].url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     return;
   }
@@ -7717,7 +7717,7 @@ async function getActiveTabSelection(tabId, documentId = null) {
   }
 }
 
-async function openBlbPageSelection(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}) {
+async function openBlbPageSelection(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, expectedStudySessionId = undefined) {
   const text = normalizeSelectedScriptureText(selectionText);
   if (!text) return {ok:false};
 
@@ -7726,7 +7726,7 @@ async function openBlbPageSelection(selectionText, tabBehavior = {activeIfNew:tr
   const selectedRefs = extractBibleRefsFromSelectedTextUncached(text);
   const bookOnly = getSelectedBookOnlyReference(text);
   if (directRef || selectedRefs.length || bookOnly?.url) {
-    await openSelectedPdfBibleRefs(text, tabBehavior, null);
+    await openSelectedPdfBibleRefs(text, tabBehavior, null, expectedStudySessionId);
     return {ok:true, referenceNavigation:true, referenceCount:selectedRefs.length || (directRef || bookOnly ? 1 : 0)};
   }
 
@@ -7748,7 +7748,7 @@ async function openSharedSelectionAction({
   expectedStudySessionId = undefined
 }) {
   if (normalizeSiteHostname(hostnameFromTabUrl(tabUrl)) === BLB_HOSTNAME) {
-    const result = await openBlbPageSelection(text, behavior);
+    const result = await openBlbPageSelection(text, behavior, expectedStudySessionId);
     return {...result, sourceSite:BLB_HOSTNAME};
   }
 
