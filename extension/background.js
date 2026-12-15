@@ -486,8 +486,8 @@ function recordStudySearchTerm(text, expectedSessionId = '') {
 function recordStudyEntry(text, book, parsed, version = "kjv") {
   return runStudyMutation(() => recordStudyEntryUnlocked(text, book, parsed, version));
 }
-function clearStudyTopic(topic, clearAlarm) {
-  return runStudyMutation(() => clearStudyTopicUnlocked(topic, clearAlarm));
+function clearStudyTopic(topic, clearAlarm, expectedCurrentSessionId = null) {
+  return runStudyMutation(() => clearStudyTopicUnlocked(topic, clearAlarm, expectedCurrentSessionId));
 }
 function clearStudySessions(clearAlarm) {
   return runStudyMutation(() => clearStudySessionsUnlocked(clearAlarm));
@@ -1484,10 +1484,14 @@ async function exportStudySessions(filterText='') {
 }
 
 
-async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM)) {
+async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM), expectedCurrentSessionId = null) {
   const target = String(topic || '').trim().toLowerCase();
   if (!target) return {ok:false, reason:'no-topic'};
   const data = await getStudySessions();
+  if (expectedCurrentSessionId !== null && String(data.currentId || '') !== String(expectedCurrentSessionId || '')) {
+    const current = data.sessions.find(session => session.id === data.currentId) || null;
+    return {ok:false, reason:'stale-session', recording:!!current, recordingTopic:current?.title || ''};
+  }
   const kept = data.sessions.filter(session => String(session?.title || '').trim().toLowerCase() !== target);
   if (kept.length === data.sessions.length) return {ok:false, reason:'topic-not-found'};
   const remainingTopics = studySessionTopics(kept);
@@ -4421,7 +4425,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'blbSuiteClearStudyTopic') {
-    try { sendResponse(await clearStudyTopic(message.topic)); } catch (error) { sendResponse({ok:false, error:String(error)}); }
+    const expectedCurrentSessionId = Object.prototype.hasOwnProperty.call(message, 'expectedCurrentSessionId')
+      ? String(message.expectedCurrentSessionId || '')
+      : null;
+    try { sendResponse(await clearStudyTopic(message.topic, undefined, expectedCurrentSessionId)); }
+    catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
 
