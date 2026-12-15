@@ -171,7 +171,7 @@ if (kingsBibleCollectorConfig?.collectorModule === "kings-bible" && kingsBibleEn
       const path = url.pathname.replace(/\/$/, "");
       return path === basePath || (path.startsWith(basePath + "/") && /^\d+$/.test(path.slice(basePath.length + 1)));
     };
-    while (pending.length && visited.size < 20) {
+    while (pending.length && visited.size < 20 && cleanupActive) {
       const pageUrl = pending.shift();
       if (visited.has(pageUrl)) continue;
       visited.add(pageUrl);
@@ -179,8 +179,11 @@ if (kingsBibleCollectorConfig?.collectorModule === "kings-bible" && kingsBibleEn
       if (pageUrl !== location.href) {
         try {
           const response = await fetch(pageUrl, { credentials: "same-origin" });
+          if (!cleanupActive) return [];
           if (!response.ok) continue;
-          pageDocument = new DOMParser().parseFromString(await response.text(), "text/html");
+          const pageHtml = await response.text();
+          if (!cleanupActive) return [];
+          pageDocument = new DOMParser().parseFromString(pageHtml, "text/html");
         } catch (_) { continue; }
       }
       for (const ref of collectKingsBibleReferences(pageDocument, pageUrl)) {
@@ -244,10 +247,13 @@ if (kingsBibleCollectorConfig?.collectorModule === "kings-bible" && kingsBibleEn
     clearTimeout(box._timer);
     box._timer = setTimeout(() => box.remove(), 3500);
   }
+  cleanupCallbacks.push(() => document.getElementById("blb-suite-kingsbible-status")?.remove());
 
   async function openAllKingsBibleRefs() {
+    if (!cleanupActive) return;
     showKingsBibleStatus("Collecting references across pages…");
     const refs = await collectAllKingsBibleReferences();
+    if (!cleanupActive) return;
     if (!refs.length) {
       showKingsBibleStatus("No Bible references found across the entry pages.", true);
       return;
@@ -262,12 +268,15 @@ if (kingsBibleCollectorConfig?.collectorModule === "kings-bible" && kingsBibleEn
       return;
     }
     chrome.runtime.sendMessage({type: "blbSuiteOpenWebsterMultiVerse", refs}).then(response => {
+      if (!cleanupActive) return;
       if (!response?.ok) {
         showKingsBibleStatus("Unable to open BLB MultiVerse.", true);
         return;
       }
       showKingsBibleStatus(`Opening ${refs.length} Bible references in BLB MultiVerse…`);
-    }).catch(() => showKingsBibleStatus("Unable to open BLB MultiVerse.", true));
+    }).catch(() => {
+      if (cleanupActive) showKingsBibleStatus("Unable to open BLB MultiVerse.", true);
+    });
   }
 
   async function ensureKingsBibleButton() {
