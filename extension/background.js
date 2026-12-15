@@ -627,6 +627,19 @@ async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm =
     studyPausedTopic:'',
     studyPauseReason:''
   });
+  const activeSession = data.sessions.find(session => session.id === data.currentId);
+  if (activeSession &&
+      String(activeSession.title || '').trim().toLowerCase() !== topic.toLowerCase()) {
+    // The popup checks its last refreshed state before Start, but another
+    // popup may have started recording since that snapshot. Enforce the
+    // single-active-topic rule here as well so stale popup state cannot switch
+    // the recording behind the user's back.
+    return {
+      ok:false,
+      reason:'recording-active',
+      recordingTopic:String(activeSession.title || '')
+    };
+  }
   const matches = data.sessions.filter(s =>
     String(s.title || "").trim().toLowerCase() === topic.toLowerCase()
   );
