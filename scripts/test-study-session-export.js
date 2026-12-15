@@ -71,15 +71,15 @@ assert.match(exported, /NOTE_JSON: "Prayer"/);
 
 // Values containing separators, quotes, backslashes, or line breaks must not
 // be split into unrelated records or silently truncated during PDF parsing.
-const specialSearchTerm = 'grace | mercy, "faith"\\ncontinued';
-const specialNote = 'First paragraph\\nSecond paragraph with NOTE: text and \\\\ path';
+const specialSearchTerm = 'grace | mercy, "faith"\ncontinued';
+const specialNote = 'First paragraph\nSecond paragraph with NOTE: text and \\ path';
 const specialContent = helpers.studySessionText({
   title:'Round Trip', date:'2026-10-27', refs:[], strongs:[],
   searchTerms:[specialSearchTerm], notes:[specialNote]
 });
 const specialPdf = Buffer.from(helpers.buildStudySessionsPdf(specialContent), 'base64').toString('binary');
 assert.ok(specialPdf.includes('grace | mercy, "faith" continued'), 'search-term delimiters and embedded newlines must remain text');
-assert.ok(specialPdf.includes('First paragraph Second paragraph with NOTE: text and \\\\ path'), 'multiline notes and marker-like text must survive parsing');
+assert.ok(specialPdf.includes('First paragraph Second paragraph with NOTE: text and \\ path'), 'multiline notes and marker-like text must survive parsing');
 assert.doesNotMatch(exported, /NOTE: Jesus\n/);
 assert.doesNotMatch(exported, /REFS: Psalm 12:6-7/);
 
