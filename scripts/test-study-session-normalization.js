@@ -20,7 +20,8 @@ assert.equal(helpers.normalizeStudyNoteKey('  Grace   of GOD '), 'grace of god')
 assert.equal(helpers.titleCaseStudyNote('the grace of GOD'), 'The Grace of God');
 assert.equal(helpers.canonicalStoredStrong('h00430'), 'H430');
 assert.equal(helpers.canonicalStoredStrong('G0'), null);
-assert.equal(helpers.studyTopicStorageKey({title:' Grace   of God '}), 'grace of god');
+assert.equal(helpers.studyTopicStorageKey({title:' Grace   of God '}), 'topic:grace of god');
+assert.notEqual(helpers.studyTopicStorageKey({id:'legacy-one',title:''}), helpers.studyTopicStorageKey({id:'legacy-one',title:'session:legacy-one'}), 'topic titles cannot collide with untitled-session identities');
 
 const sessions = [
   {title:'Grace', refs:[{book:'John',chapter:3,from:16,to:16},{book:'John',chapter:3,from:16,to:16}], strongs:['h00430','H430','G25'], searchTerms:['  Grace  ','grace','mercy'], notes:['jesus','the grace of GOD','The Grace of God','Prayer']},
