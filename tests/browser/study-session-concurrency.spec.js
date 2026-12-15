@@ -832,7 +832,7 @@ test('case-sensitive omnibox captures cannot attach to a replacement Study recor
     }
   });
 
-  expect(result.title).toBe('Case-sensitive replacement');
+  expect(result.title).toBe('Case-sensitive Replacement');
   expect(result.searchTerms).toEqual([]);
 });
 
