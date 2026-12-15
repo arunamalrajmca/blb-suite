@@ -437,6 +437,14 @@ async function commitStudyTopicSelection(requestId, topic) {
   } catch (_) { return {ok:false}; }
 }
 
+async function syncSelectedTopic(topic) {
+  const value = titleCase(topic);
+  const requestId = createStudyTopicSelectionRequestId();
+  const begun = await beginStudyTopicSelection(requestId);
+  if (!begun?.ok) return begun || {ok:false};
+  return await commitStudyTopicSelection(requestId, value) || {ok:false};
+}
+
 let selectedTopicLoadGeneration = 0;
 async function loadSelectedTopic() {
   const generation = ++selectedTopicLoadGeneration;
