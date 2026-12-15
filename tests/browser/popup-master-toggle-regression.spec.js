@@ -127,6 +127,55 @@ test('sensitive-page popup replaces all normal controls with a brief privacy not
 });
 
 
+test('standard browser new-tab pages keep Study controls available without relaxing other internal-page restrictions', async ({
+  page,
+  extensionId
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect.poll(() => page.locator('body').evaluate(body => !body.classList.contains('popup-loading'))).toBe(true);
+
+  const result = await page.evaluate(() => {
+    const chromeNewTab = isSensitiveSiteUrl('chrome://newtab/');
+    const braveNewTab = isSensitiveSiteUrl('brave://newtab/');
+    const chromeSettings = isSensitiveSiteUrl('chrome://settings/');
+    const braveSettings = isSensitiveSiteUrl('brave://settings/');
+    const sharedChromeNewTab = BLBShared.isSensitiveSiteUrl('chrome://newtab/');
+
+    render({
+      master: true,
+      pageButton: false,
+      doubleClick: false,
+      redirect: true,
+      siteKey: '',
+      pageCaption: 'This Page',
+      isBlbSite: false,
+      isSensitiveSite: chromeNewTab,
+      isPdfContext: false
+    });
+
+    return {
+      chromeNewTab,
+      braveNewTab,
+      chromeSettings,
+      braveSettings,
+      sharedChromeNewTab,
+      popupRestricted: document.body.classList.contains('sensitive-restricted')
+    };
+  });
+
+  expect(result).toEqual({
+    chromeNewTab: false,
+    braveNewTab: false,
+    chromeSettings: true,
+    braveSettings: true,
+    sharedChromeNewTab: true,
+    popupRestricted: false
+  });
+  await expect(page.locator('#sensitiveNotice')).toBeHidden();
+  await expect(page.locator('#studyPanel')).toBeVisible();
+  await expect(page.locator('#studyTopic')).toBeVisible();
+});
+
 test('popup theme preference persists when the popup is reopened', async ({
   page, extensionId, extensionStorage, extensionWorker
 }) => {

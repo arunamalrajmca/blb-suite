@@ -8,7 +8,12 @@ let currentSiteUrl = '';
 let currentSiteKey = '';
 
 function isSensitiveSiteUrl(value) {
-  return BLBShared.isSensitiveSiteUrl(value);
+  const raw = String(value || '').trim();
+  // Standard browser new-tab pages contain no site content to protect. Keep
+  // the popup's Study controls available there without weakening the shared
+  // sensitive-page policy used by background/content-script operations.
+  if (/^(?:chrome|brave):\/\/newtab\/?(?:[?#].*)?$/i.test(raw)) return false;
+  return BLBShared.isSensitiveSiteUrl(raw);
 }
 
 function getSiteKey(url, title = '') {

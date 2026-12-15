@@ -1834,14 +1834,6 @@ async function openSingleKjvVerse(entry, disposition = 'currentTab') {
 async function handleBCommand(text, disposition = 'currentTab') {
   if (!(await isSuiteEnabled())) return;
   const t=normalizeBibleInput(text), low=t.toLowerCase();
-  if (low === "study") {
-    try {
-      await chrome.action.openPopup();
-    } catch (error) {
-      console.warn("KJV Scripture Tools: unable to open popup from omnibox:", error);
-    }
-    return;
-  }
   if (!t) { redirectToHomepage(); return; }
 
   // `vN` and `v(n)` select the nth verse of every Bible chapter. Optional angle
@@ -2416,6 +2408,19 @@ async function handleCaseSensitiveBCommand(queryText, disposition = 'currentTab'
 
 async function handleOmniboxCommand(text, disposition) {
   const normalized=normalizeBibleInput(text);
+
+  // The Study popup shortcut is an omnibox command only. Tutorial Run-command
+  // messages use handleBCommand directly and must retain ordinary Bible-search
+  // behavior for the word "study".
+  if (normalized.toLowerCase() === 'study') {
+    if (!(await isSuiteEnabled())) return;
+    try {
+      await chrome.action.openPopup();
+    } catch (error) {
+      console.warn("KJV Scripture Tools: unable to open popup from omnibox:", error);
+    }
+    return;
+  }
 
   // A dedicated prefix opens a single alphabetic-word lookup in Webster's 1828 Dictionary.
   // Bare, multiword, or invalid input safely opens the dictionary homepage.
