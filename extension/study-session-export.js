@@ -67,7 +67,9 @@
         lines.push(`REFS: ${bookRefs.join(', ')}`);
       }
       if ((session.strongs || []).length) {
-        for (const strong of session.strongs) {\n          lines.push(`STRONG_JSON: ${JSON.stringify(String(strong ?? ''))}`);\n        }
+        for (const strong of session.strongs) {
+          lines.push(`STRONG_JSON: ${JSON.stringify(String(strong ?? ''))}`);
+        }
       }
       // Encode each value independently so delimiters and embedded line breaks
       // cannot corrupt this line-oriented intermediate representation.
