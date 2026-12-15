@@ -483,8 +483,8 @@ function recordStudyStrong(entry, expectedSessionId = '') {
 function recordStudySearchTerm(text, expectedSessionId = '') {
   return runStudyMutation(() => recordStudySearchTermUnlocked(text, expectedSessionId));
 }
-function recordStudyEntry(text, book, parsed, version = "kjv") {
-  return runStudyMutation(() => recordStudyEntryUnlocked(text, book, parsed, version));
+function recordStudyEntry(text, book, parsed, version = "kjv", expectedSessionId = '') {
+  return runStudyMutation(() => recordStudyEntryUnlocked(text, book, parsed, version, expectedSessionId));
 }
 function clearStudyTopic(topic, clearAlarm, expectedCurrentSessionId = null) {
   return runStudyMutation(() => clearStudyTopicUnlocked(topic, clearAlarm, expectedCurrentSessionId));
@@ -1381,9 +1381,10 @@ async function recordStudySearchTermUnlocked(text, expectedSessionId = '') {
   return true;
 }
 
-async function recordStudyEntryUnlocked(text, book, parsed, version="kjv") {
+async function recordStudyEntryUnlocked(text, book, parsed, version="kjv", expectedSessionId = '') {
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
+  if (expectedSessionId && current?.id !== String(expectedSessionId)) return null;
   if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return false;
   const activityAt = Date.now();
   const sessions = data.sessions;
@@ -1959,7 +1960,15 @@ async function openSingleKjvVerse(entry, disposition = 'currentTab') {
 }
 
 async function handleBCommand(text, disposition = 'currentTab') {
-  if (!(await isSuiteEnabled())) return;
+  // Bind every delayed Study capture from this command to the recording that
+  // was active when the command arrived. The one-key read runs alongside the
+  // Suite-enabled check so it adds no serial storage wait to command handling.
+  const [suiteEnabled, studyCaptureState] = await Promise.all([
+    isSuiteEnabled(),
+    chrome.storage.local.get({currentStudySessionId:null})
+  ]);
+  if (!suiteEnabled) return;
+  const expectedStudySessionId = String(studyCaptureState.currentStudySessionId || '');
   const t=normalizeBibleInput(text), low=t.toLowerCase();
   if (!t) { redirectToHomepage(); return; }
 
@@ -2028,7 +2037,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
       // matching result falls back to the Blue Letter Bible home page.
       redirectToHomepage();
     }
-    await recordStudySearchTerm(t);
+    await recordStudySearchTerm(t, expectedStudySessionId);
     return;
   }
 
@@ -2068,7 +2077,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
       try { await chrome.tabs.remove(commandTab.id); } catch (_) {}
     }
 
-    await recordStudySearchTerm(t);
+    await recordStudySearchTerm(t, expectedStudySessionId);
     return;
   }
 
@@ -2079,7 +2088,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
     else if ((g[1]==="g" && n<=5624) || (g[1]==="h" && n<=8674))
       chrome.tabs.update({url:`${BLB_HOME_URL}lexicon/${g[1]}${g[2]}/kjv/${g[1]==="g"?"tr":"wlc"}/0-1/`});
     else redirectToHomepage();
-    await recordStudyStrong(`${g[1]}${g[2]}`);
+    await recordStudyStrong(`${g[1]}${g[2]}`, expectedStudySessionId);
     return;
   }
 
@@ -2107,7 +2116,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
       } else {
         chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(phrase).replace(/%20/g,"+")}`});
       }
-      await recordStudySearchTerm(t);
+      await recordStudySearchTerm(t, expectedStudySessionId);
       return;
     }
   }
@@ -2116,7 +2125,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
     const b=findBestBookMatch(parseInput(low.slice(0,-1)));
     if (b) {
       chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(b.name).replace(/%20/g,"+")}`});
-      await recordStudySearchTerm(t); return;
+      await recordStudySearchTerm(t, expectedStudySessionId); return;
     }
   }
 
@@ -2140,7 +2149,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
   }
 
   const parsed=parseInput(referenceText), book=findBestBookMatch(parsed);
-  await recordStudyEntry(t,book,parsed,requestedVersion);
+  await recordStudyEntry(t,book,parsed,requestedVersion,expectedStudySessionId);
 
   if (book) {
     let ch=parsed.chapter, from=parsed.fromVerse, to=parsed.toVerse;
@@ -2186,7 +2195,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
   const singleKjvMatch = hasBooleanOperators ? null : findSingleKjvPhraseMatch(t);
   if (singleKjvMatch) {
     if (await openSingleKjvVerse(singleKjvMatch)) {
-      await recordStudySearchTerm(t);
+      await recordStudySearchTerm(t, expectedStudySessionId);
       return;
     }
   }
@@ -2197,7 +2206,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
   const singleKjvWordMatch = hasBooleanOperators ? null : findSingleKjvWordIntersectionMatch(t);
   if (singleKjvWordMatch) {
     if (await openSingleKjvVerse(singleKjvWordMatch)) {
-      await recordStudySearchTerm(t);
+      await recordStudySearchTerm(t, expectedStudySessionId);
       return;
     }
   }
