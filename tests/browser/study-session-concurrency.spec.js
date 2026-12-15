@@ -1,6 +1,34 @@
 const { test, expect } = require('./fixtures');
 
 
+test('Study service module loads and exposes its service-worker API', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => ({
+    moduleFactory: typeof BLBStudySessionServiceModule?.createStudySessionService === 'function',
+    methods: [
+      'runStudyMutation',
+      'startStudyTopicFromPopup',
+      'stopStudyRecording',
+      'recordStudyRefs',
+      'recordStudyStrong',
+      'recordStudySearchTerm',
+      'getStudyTopicHistory',
+      'exportStudySessions',
+      'seedStudyTestData',
+      'scheduleStudyAutoStopAlarmEnsure',
+      'checkStudyAutoStop'
+    ].every(name => typeof globalThis[name] === 'function'),
+    mutationQueueAvailable: pendingStudyMutation instanceof Promise,
+    alarmName: STUDY_AUTOSTOP_ALARM
+  }));
+  expect(result).toEqual({
+    moduleFactory:true,
+    methods:true,
+    mutationQueueAvailable:true,
+    alarmName:'blb-study-auto-stop'
+  });
+});
+
+
 
 test('Study history waits for captures that were already queued before the read', async ({
   extensionStorage, extensionWorker
