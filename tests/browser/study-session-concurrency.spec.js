@@ -384,3 +384,36 @@ test('Study mutation and capture messages reject non-popup extension pages', asy
   expect(state.session.strongs || []).toEqual([]);
   expect(state.session.refs || []).toEqual([]);
 });
+
+
+test('every asynchronous extension message has exactly one explicit source classification', async ({
+  extensionWorker
+}) => {
+  const routing = await extensionWorker.evaluate(() => ({
+    asyncTypes:Array.from(ASYNC_MESSAGE_TYPES),
+    extensionPageTypes:Array.from(EXTENSION_PAGE_MESSAGE_SOURCES.entries()),
+    contentScriptTypes:Array.from(CONTENT_SCRIPT_MESSAGE_TYPES)
+  }));
+
+  const extensionPageTypes = new Map(routing.extensionPageTypes);
+  const contentScriptTypes = new Set(routing.contentScriptTypes);
+  expect(new Set(routing.asyncTypes).size).toBe(routing.asyncTypes.length);
+
+  for (const type of routing.asyncTypes) {
+    const classifiedAsExtensionPage = extensionPageTypes.has(type);
+    const classifiedAsContentScript = contentScriptTypes.has(type);
+    expect(Number(classifiedAsExtensionPage) + Number(classifiedAsContentScript)).toBe(1);
+  }
+
+  for (const [type, page] of extensionPageTypes) {
+    if (routing.asyncTypes.includes(type)) {
+      expect(page).toMatch(/^(?:popup|Tutorial)\\.html$/);
+    }
+  }
+
+  expect(extensionPageTypes.get('blbSuiteStopStudyRecording')).toBe('popup.html');
+  expect(extensionPageTypes.get('blbSuiteClearStudy')).toBe('popup.html');
+  expect(contentScriptTypes.has('blbSuiteCaptureStudyRefs')).toBe(true);
+  expect(contentScriptTypes.has('blbSuiteCaptureStudySearchTerm')).toBe(true);
+  expect(contentScriptTypes.has('blbSuiteCaptureStudyStrong')).toBe(true);
+});
