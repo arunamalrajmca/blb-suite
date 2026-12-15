@@ -2077,3 +2077,57 @@ test('clearing an idle topic field reloads a newer selection from another popup'
   await clearingPage.close();
   await selectingPage.close();
 });
+
+
+test('a stale popup Stop button cannot stop a recording started in another popup', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({masterEnabled:true});
+    const started = await startStudyTopicFromPopup('Popup Stop Topic A');
+    if (!started.ok) throw new Error('Could not start Topic A');
+  });
+
+  const page = await context.newPage();
+  await page.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(page);
+  const staleSessionId = await page.evaluate(async () => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    const staleState = await original({type:'blbSuiteGetStudyUiState'});
+    const descriptor = Object.getOwnPropertyDescriptor(chrome.runtime, 'sendMessage');
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:(message, ...args) => message?.type === 'blbSuiteGetStudyUiState'
+        ? Promise.resolve(staleState)
+        : original(message, ...args)
+    });
+    return staleState.currentSession.id;
+  });
+
+  const switched = await extensionWorker.evaluate(async () => {
+    const stopped = await stopStudyRecording();
+    if (!stopped.ok) throw new Error('Could not stop Topic A');
+    const started = await startStudyTopicFromPopup('Popup Stop Topic B');
+    if (!started.ok) throw new Error('Could not start Topic B');
+    return chrome.storage.local.get('currentStudySessionId');
+  });
+  expect(switched.currentStudySessionId).not.toBe(staleSessionId);
+
+  await expect(page.locator('#stopTopic')).toBeEnabled();
+  await page.locator('#stopTopic').click();
+  await expect(page.locator('#studyStatus')).toContainText(
+    'The recording changed in another popup. Refresh and try again.'
+  );
+
+  const finalState = await extensionWorker.evaluate(async () => {
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    return {
+      currentStudySessionId:state.currentStudySessionId,
+      current:state.studySessions.find(session => session.id === state.currentStudySessionId)
+    };
+  });
+  expect(finalState.current.title).toBe('Popup Stop Topic B');
+  expect(finalState.currentStudySessionId).not.toBe(staleSessionId);
+  await page.close();
+});
