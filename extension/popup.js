@@ -1302,6 +1302,7 @@ async function clearTopicSelectionInput() {
     if (noteInputEditGeneration === noteEditGenerationAtStart) noteInput.value = '';
     await refreshStudyState();
   } else {
+    if (selectionSync?.stale) await loadSelectedTopic();
     updateStudyButtons();
   }
   topicInput.focus();
