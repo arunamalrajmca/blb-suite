@@ -1,21 +1,21 @@
 const { test, expect } = require('./fixtures');
 
-// The fixture grants Bible.com test-host access; this checks that explicit
+// The fixture grants example.com test-host access; this checks that explicit
 // per-site opt-in initializes the selection control without native browser UI.
-test('Bible.com selection control is created on the first selection after explicit site opt-in', async ({ page, extensionStorage, extensionWorker }) => {
+test('example.com selection control is created on the first selection after explicit site opt-in', async ({ page, extensionStorage, extensionWorker }) => {
   await extensionStorage.set({
     masterEnabled: true,
-    pageSelectionButtonSites: { 'bible.com': true },
+    pageSelectionButtonSites: { 'example.com': true },
     doubleClickBlbSites: {}
   });
-  await page.goto('https://www.bible.com/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded', timeout: 45000 });
   await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(0);
 
   // Wait for the isolated-world content script to finish loading the user's
   // site preference and attach its mouseup listener. Navigation completion does
   // not guarantee that asynchronous extension settings initialization is done.
   await expect.poll(async () => extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const tabs = await chrome.tabs.query({ url: 'https://example.com/*' });
     if (!tabs[0]?.id) return false;
     const [injected] = await chrome.scripting.executeScript({
       target: { tabId: tabs[0].id },
@@ -29,7 +29,7 @@ test('Bible.com selection control is created on the first selection after explic
     const target = document.createElement('p');
     target.id = 'blb-ci-selection-target';
     target.textContent = 'John 3:16';
-    // Keep the test selection outside Bible.com's application root so its
+    // Keep the test selection outside example.com's application root so its
     // client-side rendering cannot detach the selected node mid-assertion.
     document.documentElement.appendChild(target);
   });
@@ -37,7 +37,7 @@ test('Bible.com selection control is created on the first selection after explic
   // This ensures the content-script handler reads the exact live Selection
   // that the test created, without page-level handlers collapsing it.
   const selectionSetup = await extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const tabs = await chrome.tabs.query({ url: 'https://example.com/*' });
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tabs[0].id },
       world: 'ISOLATED',
@@ -49,7 +49,7 @@ test('Bible.com selection control is created on the first selection after explic
         selection.removeAllRanges();
         selection.addRange(range);
         // Invoke the extension's registered isolated-world callback directly.
-        // Dispatching a synthetic mouseup through Bible.com's page handlers can
+        // Dispatching a synthetic mouseup through example.com's page handlers can
         // collapse the selection before the extension's deferred read runs.
         window.__blbSuitePageButtonHandlersV2.mouseup();
         return {
@@ -62,7 +62,7 @@ test('Bible.com selection control is created on the first selection after explic
   });
   expect(selectionSetup).toEqual({ text: 'John 3:16', connected: true });
   await expect.poll(() => extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const tabs = await chrome.tabs.query({ url: 'https://example.com/*' });
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tabs[0].id },
       world: 'ISOLATED',
