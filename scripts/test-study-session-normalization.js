@@ -35,5 +35,15 @@ assert.deepEqual(Array.from(result.sessions[0].strongs), ['H430','G25'].sort((a,
 assert.deepEqual(Array.from(result.sessions[0].searchTerms), ['Grace','mercy']);
 assert.deepEqual(Array.from(result.sessions[0].notes), ['The Grace of God','Prayer']);
 assert.deepEqual(Array.from(result.sessions[1].notes), []);
+const duplicateIdResult = helpers.sanitizeStudySessions([
+  {id:'duplicate',title:'One',refs:[],strongs:[],searchTerms:[],notes:[]},
+  {id:'duplicate',title:'Two',refs:[],strongs:[],searchTerms:[],notes:[]},
+  {title:'Missing ID',refs:[],strongs:[],searchTerms:[],notes:[]}
+]);
+assert.equal(duplicateIdResult.changed, true);
+assert.equal(duplicateIdResult.sessions.length, 3);
+assert.ok(duplicateIdResult.sessions.every(session => typeof session.id === 'string' && session.id.length > 0));
+assert.equal(new Set(duplicateIdResult.sessions.map(session => session.id)).size, 3);
+
 assert.equal(helpers.sanitizeStudySessions(null).sessions.length, 0);
 console.log('PASS: Study Sessions normalization, canonicalization, and topic-wide deduplication contracts');

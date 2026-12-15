@@ -417,3 +417,36 @@ test('every asynchronous extension message has exactly one explicit source class
   expect(contentScriptTypes.has('blbSuiteCaptureStudySearchTerm')).toBe(true);
   expect(contentScriptTypes.has('blbSuiteCaptureStudyStrong')).toBe(true);
 });
+
+
+test('restored Study sessions with duplicate identifiers keep captures attached to the selected topic', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const duplicateId = 'imported-duplicate-study-id';
+    const restored = await restoreStudyBackupFromPopup({
+      studySessions:[
+        {id:duplicateId,title:'Imported Topic One',date:'2026-12-15',refs:[],strongs:[],searchTerms:[],notes:[]},
+        {id:duplicateId,title:'Imported Topic Two',date:'2026-12-15',refs:[],strongs:[],searchTerms:[],notes:[]}
+      ]
+    });
+    if (!restored.ok) throw new Error('Could not restore duplicate-id fixture');
+
+    const started = await startStudyTopicFromPopup('Imported Topic Two');
+    if (!started.ok) throw new Error('Could not start restored topic');
+    const captured = await recordStudyStrong('H430');
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+    return {restored, started, captured, sessions:state.studySessions, current};
+  });
+
+  expect(result.restored).toMatchObject({ok:true});
+  expect(result.started).toMatchObject({ok:true, topic:'Imported Topic Two'});
+  expect(result.captured).toBe(true);
+  expect(result.sessions.map(session => session.id).filter(Boolean)).toHaveLength(2);
+  expect(new Set(result.sessions.map(session => session.id)).size).toBe(2);
+  expect(result.current.title).toBe('Imported Topic Two');
+  expect(result.current.strongs).toContain('H430');
+  expect(result.sessions.find(session => session.title === 'Imported Topic One').strongs).toEqual([]);
+});

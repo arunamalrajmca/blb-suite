@@ -50,7 +50,23 @@
       const topicSearchTerms = new Map();
       const topicNotes = new Map();
     
+      const usedSessionIds = new Set();
+
       for (const session of list) {
+        const originalId = typeof session.id === 'string' ? session.id.trim() : '';
+        let sessionId = originalId;
+        if (!sessionId || usedSessionIds.has(sessionId)) {
+          do {
+            sessionId = `study-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+          } while (usedSessionIds.has(sessionId));
+          session.id = sessionId;
+          changed = true;
+        } else if (session.id !== sessionId) {
+          session.id = sessionId;
+          changed = true;
+        }
+        usedSessionIds.add(sessionId);
+
         const topicKey = studyTopicStorageKey(session);
         const refMap = topicRefs.get(topicKey) || new Map();
         const strongMap = topicStrongs.get(topicKey) || new Map();
