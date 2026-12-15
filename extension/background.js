@@ -1466,12 +1466,18 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
   const currentStillExists = kept.some(s => s.id === data.currentId);
   const pauseState = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
   const pauseBelongsToDeleted = String(pauseState.studyPausedTopic || '').trim().toLowerCase() === target;
+  const selectionState = await chrome.storage.local.get({studySelectedTopic:''});
+  const selectionBelongsToDeleted = String(selectionState.studySelectedTopic || '').trim().toLowerCase() === target;
   const currentId = currentStillExists ? data.currentId : null;
   if (!currentStillExists) invalidateStudyAutoStopAlarmRefresh();
   await saveStudySessions(kept, {
     studyTopics:savedTopics,
     currentStudySessionId:currentId,
     ...(pauseBelongsToDeleted ? {studyPausedTopic:'', studyPauseReason:''} : {}),
+    ...(selectionBelongsToDeleted ? {
+      studySelectedTopic:'',
+      studySelectedTopicRequestId:`study-topic-delete-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    } : {}),
     ...(currentStillExists ? {} : {studyLastActivityAt:0})
   });
   let alarmCleanupPending = false;
@@ -1489,6 +1495,12 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
 async function clearStudySessionsUnlocked(clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM)) {
   invalidateStudyAutoStopAlarmRefresh();
   await chrome.storage.local.remove(["studySessions", "currentStudySessionId", "studyTopics", "history", "studyLastActivityAt", "studyPausedTopic", "studyPauseReason"]);
+  // Clear selection and invalidate requests already in flight in the same
+  // Study mutation, so a delayed popup response cannot restore stale state.
+  await chrome.storage.local.set({
+    studySelectedTopic:'',
+    studySelectedTopicRequestId:`study-clear-all-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  });
   let alarmCleanupPending = false;
   try {
     await clearAlarm();
