@@ -30,7 +30,9 @@
     }
 
     function studyTopicStorageKey(session) {
-      const titleKey = normalizeStudyNoteKey(session?.title || '');
+      const titleKey = typeof session?.title === 'string'
+        ? normalizeStudyNoteKey(session.title)
+        : '';
       // A missing/blank legacy title does not identify a shared Study Topic.
       // Keep those sessions isolated so unrelated histories are not deduplicated.
       return titleKey ? `topic:${titleKey}` : `session:${String(session?.id || '')}`;
