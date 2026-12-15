@@ -2571,8 +2571,13 @@ async function handleOmniboxCommand(text, disposition) {
   }
 
   if (/^cs\s+/i.test(normalized)) {
-    if (!(await isSuiteEnabled())) return;
-    await recordStudySearchTerm(normalized);
+    const [suiteEnabled, studyCaptureState] = await Promise.all([
+      isSuiteEnabled(),
+      chrome.storage.local.get({currentStudySessionId:null})
+    ]);
+    if (!suiteEnabled) return;
+    const expectedStudySessionId = String(studyCaptureState.currentStudySessionId || '');
+    await recordStudySearchTerm(normalized, expectedStudySessionId);
     await handleCaseSensitiveBCommand(normalized, disposition || 'currentTab');
     return;
   }
