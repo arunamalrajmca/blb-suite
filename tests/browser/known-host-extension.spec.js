@@ -166,6 +166,7 @@ test('selection button does not reuse a stale one-word reference after adjacent 
             return originalSendMessage.call(chrome.runtime, message);
           };
           const node = document.querySelector('#blb-stale-context-target').firstChild;
+          const initialContext = getContextualBibleReference('John');
           // Keep the selected "John" range connected and unchanged while
           // removing the adjacent verse that originally supplied its context.
           node.data = 'John unrelated prose';
@@ -173,6 +174,7 @@ test('selection button does not reuse a stale one-word reference after adjacent 
           document.getElementById('blb-suite-page-selection-button').click();
           await new Promise(resolve => setTimeout(resolve, 0));
           return {
+            initialUrl: initialContext?.url || null,
             freshUrl: freshContext?.url || null,
             action: window.__blbSuiteCapturedSelectionAction || null,
             selectedText: window.getSelection()?.toString() || ''
@@ -186,7 +188,8 @@ test('selection button does not reuse a stale one-word reference after adjacent 
   });
 
   expect(result.selectedText).toBe('John');
+  expect(result.initialUrl).toContain('/kjv/jhn/3/16/');
   expect(result.action?.type).toBe('blbSuiteOpenSelectionText');
   expect(result.action?.contextualReference?.url || null).toBe(result.freshUrl);
-  expect(result.action?.contextualReference?.url).not.toBe('https://www.blueletterbible.org/kjv/jhn/3/16/');
+  expect(result.action?.contextualReference?.url).not.toBe(result.initialUrl);
 });
