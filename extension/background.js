@@ -169,6 +169,14 @@ for (const name of [
   });
 }
 
+function runMasterToggle(operation) {
+  return runStudyMutation(operation);
+}
+
+function restoreStudyBackupFromPopup(study) {
+  return runStudyMutation(() => restoreStudyBackupFromPopupUnlocked(study));
+}
+
 const { canonicalMultiVerseSet, getContinuousSameChapterRange, expandMultiVerseRefsToVerses, compactMultiVerseVerses } = BLBMultiVerseReferenceHelpers.createMultiVerseReferenceHelpers({ canonicalStoredRef, bookData });
 
 async function getTrackedMultiVerseTabs() {
