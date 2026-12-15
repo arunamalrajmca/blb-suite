@@ -24,6 +24,10 @@ function before(list, earlier, later, description) {
 }
 
 try {
+  assert.equal(manifest.minimum_chrome_version, '106',
+    'Chrome 106 is required for document-scoped scripting injection');
+  console.log('PASS: manifest minimum matches the document-scoped scripting API requirement');
+
   const scripts = (manifest.content_scripts || []).flatMap(entry => entry.js || []);
   assert.ok(scripts.length > 0, 'manifest must declare content scripts');
   assert.equal(new Set(scripts).size, scripts.length, 'manifest content script list must not contain duplicates');
