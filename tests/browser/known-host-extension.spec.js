@@ -152,41 +152,55 @@ test('selection button does not reuse a stale one-word reference after adjacent 
 
   const result = await extensionWorker.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
+    if (!tab?.id) return { error: 'example.com test tab not found' };
     const [injected] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       world: 'ISOLATED',
-      func: async () => {
+      func: () => {
         const originalSendMessage = chrome.runtime.sendMessage;
         try {
-          chrome.runtime.sendMessage = message => {
-            if (message?.type === 'blbSuiteOpenSelectionText') {
-              window.__blbSuiteCapturedSelectionAction = message;
-              return Promise.resolve({ ok: false, reason: 'test-capture' });
+          Object.defineProperty(chrome.runtime, 'sendMessage', {
+            configurable: true,
+            writable: true,
+            value: message => {
+              if (message?.type === 'blbSuiteOpenSelectionText') {
+                window.__blbSuiteCapturedSelectionAction = message;
+                return Promise.resolve({ ok: false, reason: 'test-capture' });
+              }
+              return originalSendMessage.call(chrome.runtime, message);
             }
-            return originalSendMessage.call(chrome.runtime, message);
-          };
-          const node = document.querySelector('#blb-stale-context-target').firstChild;
+          });
+          const node = document.querySelector('#blb-stale-context-target')?.firstChild;
+          if (!node) return { error: 'selection fixture not found' };
           const initialContext = getContextualBibleReference('John');
           // Keep the selected "John" range connected and unchanged while
           // removing the adjacent verse that originally supplied its context.
           node.data = 'John unrelated prose';
           const freshContext = getContextualBibleReference('John');
           document.getElementById('blb-suite-page-selection-button').click();
-          await new Promise(resolve => setTimeout(resolve, 0));
           return {
             initialUrl: initialContext?.url || null,
             freshUrl: freshContext?.url || null,
             action: window.__blbSuiteCapturedSelectionAction || null,
             selectedText: window.getSelection()?.toString() || ''
           };
+        } catch (error) {
+          return { error: String(error), stack: error?.stack || '' };
         } finally {
-          chrome.runtime.sendMessage = originalSendMessage;
+          try {
+            Object.defineProperty(chrome.runtime, 'sendMessage', {
+              configurable: true,
+              writable: true,
+              value: originalSendMessage
+            });
+          } catch (_) {}
         }
       }
     });
-    return injected?.result || null;
+    return injected?.result || { error: 'injected selection probe returned no result' };
   });
 
+  expect(result.error || null).toBeNull();
   expect(result.selectedText).toBe('John');
   expect(result.initialUrl).toContain('/kjv/jhn/3/16/');
   expect(result.action?.type).toBe('blbSuiteOpenSelectionText');
