@@ -86,6 +86,45 @@ test.describe('Study Sessions backup and restore', () => {
     await page.close();
   });
 
+  test('discards imported references with an end verse but no start verse', async ({ context, extensionId, extensionWorker, extensionStorage }) => {
+    await extensionStorage.clear();
+    const page = await openPopup(context, extensionId);
+    const restored = await send(page, {
+      type: 'blbSuiteRestoreStudyBackup',
+      study: {
+        studyTopics: ['Partial range import'],
+        studySessions: [{
+          id: 'partial-range-session',
+          title: 'Partial range import',
+          date: '2026-12-15',
+          refs: [
+            { book: 'John', chapter: 3, from: null, to: 16, version: 'kjv' },
+            { book: 'John', chapter: 3, from: 16, to: 16, version: 'kjv' }
+          ],
+          strongs: [],
+          searchTerms: [],
+          notes: []
+        }]
+      }
+    });
+    expect(restored).toEqual({ ok: true });
+    const stored = await extensionWorker.evaluate(async () => {
+      const data = await chrome.storage.local.get('studySessions');
+      return data.studySessions;
+    });
+    expect(stored).toHaveLength(1);
+    expect(stored[0].refs).toEqual([
+      expect.objectContaining({
+        book: 'John',
+        chapter: 3,
+        from: 16,
+        to: 16,
+        version: 'kjv'
+      })
+    ]);
+    await page.close();
+  });
+
   test('cancelling a valid restore leaves existing Study data and extension settings untouched', async ({ context, extensionId, extensionWorker, extensionStorage }) => {
     await extensionStorage.clear();
     const page = await openPopup(context, extensionId);
