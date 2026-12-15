@@ -227,13 +227,17 @@ async function getStudyAutoStopMinutes() {
 }
 let studyAutoStopAlarmRefreshGeneration = 0;
 let studyAutoStopAlarmRefreshPromise = Promise.resolve();
+function invalidateStudyAutoStopAlarmRefresh() {
+  studyAutoStopAlarmRefreshGeneration++;
+  return studyAutoStopAlarmRefreshGeneration;
+}
 function scheduleStudyAutoStopAlarmRefresh() {
-  const generation = ++studyAutoStopAlarmRefreshGeneration;
+  const generation = invalidateStudyAutoStopAlarmRefresh();
   studyAutoStopAlarmRefreshPromise = refreshStudyAutoStopAlarm(chrome.alarms, generation).catch(() => {});
   return studyAutoStopAlarmRefreshPromise;
 }
 function scheduleStudyAutoStopAlarmEnsure() {
-  const generation = ++studyAutoStopAlarmRefreshGeneration;
+  const generation = invalidateStudyAutoStopAlarmRefresh();
   studyAutoStopAlarmRefreshPromise = ensureStudyAutoStopAlarm(chrome.alarms, generation).catch(() => {});
   return studyAutoStopAlarmRefreshPromise;
 }
@@ -475,51 +479,53 @@ function runMasterToggle(operation) {
 
 async function restoreStudyBackupFromPopupUnlocked(study) {
   if (!study || typeof study !== 'object' || Array.isArray(study)) return {ok:false, reason:'invalid-backup'};
-  const restored = {};
-  if (Object.prototype.hasOwnProperty.call(study, 'studySessions')) {
-    if (!Array.isArray(study.studySessions)) return {ok:false, reason:'invalid-backup'};
-    restored.studySessions = sanitizeStudySessions(study.studySessions).sessions;
+  const has = key => Object.prototype.hasOwnProperty.call(study, key);
+  if (has('studySessions') && !Array.isArray(study.studySessions)) return {ok:false, reason:'invalid-backup'};
+  if (has('studyTopics') &&
+      (!Array.isArray(study.studyTopics) || study.studyTopics.some(topic => typeof topic !== 'string'))) {
+    return {ok:false, reason:'invalid-backup'};
   }
-  if (Object.prototype.hasOwnProperty.call(study, 'studyTopics')) {
-    if (!Array.isArray(study.studyTopics) || study.studyTopics.some(topic => typeof topic !== 'string')) {
-      return {ok:false, reason:'invalid-backup'};
-    }
-    restored.studyTopics = study.studyTopics;
+  if (has('studySelectedTopic') && typeof study.studySelectedTopic !== 'string') {
+    return {ok:false, reason:'invalid-backup'};
   }
-  if (Object.prototype.hasOwnProperty.call(study, 'studySelectedTopic')) {
-    if (typeof study.studySelectedTopic !== 'string') return {ok:false, reason:'invalid-backup'};
-    restored.studySelectedTopic = study.studySelectedTopic;
+  if (!['studySessions','studyTopics','studySelectedTopic','studyAutoStopMinutes'].some(has)) {
+    return {ok:false, reason:'empty-backup'};
   }
-  if (Object.prototype.hasOwnProperty.call(study, 'studyAutoStopMinutes')) {
-    const value = study.studyAutoStopMinutes;
-    restored.studyAutoStopMinutes = [0, ...STUDY_AUTOSTOP_OPTIONS].includes(value)
-      ? value
-      : STUDY_AUTOSTOP_DEFAULT_MINUTES;
-  }
-  if (!Object.keys(restored).length) return {ok:false, reason:'empty-backup'};
-  if (Object.prototype.hasOwnProperty.call(restored, 'studySelectedTopic')) {
-    restored.studySelectedTopicRequestId = `study-backup-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  }
-  const replacesSessions = Object.prototype.hasOwnProperty.call(restored, 'studySessions');
-  // A session-list restore must not leave a live recording pointer attached to
-  // an old (or coincidentally matching) session from the imported backup.
-  // Recording and inactivity-pause state are runtime state, not backup data.
-  await chrome.storage.local.set({
-    ...restored,
-    ...(replacesSessions ? {
+
+  // Backups replace the Study collection. A valid older/partial backup may
+  // omit keys that did not exist when it was exported; default those keys
+  // rather than silently retaining unrelated data from the current install.
+  const autoStop = study.studyAutoStopMinutes;
+  const restored = {
+    studySessions:has('studySessions') ? sanitizeStudySessions(study.studySessions).sessions : [],
+    studyTopics:has('studyTopics') ? study.studyTopics : [],
+    studySelectedTopic:has('studySelectedTopic') ? study.studySelectedTopic : '',
+    studyAutoStopMinutes:has('studyAutoStopMinutes') && [0, ...STUDY_AUTOSTOP_OPTIONS].includes(autoStop)
+      ? autoStop
+      : STUDY_AUTOSTOP_DEFAULT_MINUTES,
+    studySelectedTopicRequestId:`study-backup-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  };
+
+  // Invalidate any refresh that started before this replacement. Clear runtime
+  // recording/pause state for every restore, including partial legacy backups.
+  const alarmGeneration = invalidateStudyAutoStopAlarmRefresh();
+  try {
+    await chrome.storage.local.set({
+      ...restored,
       currentStudySessionId:null,
       studyLastActivityAt:0,
       studyPausedTopic:'',
       studyPauseReason:''
-    } : {})
-  });
-  if (replacesSessions || Object.prototype.hasOwnProperty.call(restored, 'studyAutoStopMinutes')) {
-    // Invalidate any alarm refresh that began before the restore committed.
-    const alarmGeneration = ++studyAutoStopAlarmRefreshGeneration;
-    try { await refreshStudyAutoStopAlarm(chrome.alarms, alarmGeneration); }
-    catch (error) {
-      console.warn('KJV Scripture Tools restored Study data but could not refresh its auto-stop alarm:', String(error));
-    }
+    });
+  } catch (error) {
+    // The storage write did not commit; re-check the still-current recording
+    // state so invalidating the older refresh cannot strand its alarm.
+    scheduleStudyAutoStopAlarmEnsure();
+    throw error;
+  }
+  try { await refreshStudyAutoStopAlarm(chrome.alarms, alarmGeneration); }
+  catch (error) {
+    console.warn('KJV Scripture Tools restored Study data but could not refresh its auto-stop alarm:', String(error));
   }
   void notifyStudyUiChanged();
   return {ok:true};
@@ -633,6 +639,7 @@ async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm =
 }
 
 async function stopStudyRecordingUnlocked(reason = 'manual', clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM)) {
+  invalidateStudyAutoStopAlarmRefresh();
   let pausedTopic = '';
   if (reason === 'inactivity') {
     const data = await getStudySessions();
@@ -1411,6 +1418,7 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
   const pauseState = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
   const pauseBelongsToDeleted = String(pauseState.studyPausedTopic || '').trim().toLowerCase() === target;
   const currentId = currentStillExists ? data.currentId : null;
+  if (!currentStillExists) invalidateStudyAutoStopAlarmRefresh();
   await saveStudySessions(kept, {
     studyTopics:savedTopics,
     currentStudySessionId:currentId,
@@ -1430,6 +1438,7 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
 }
 
 async function clearStudySessionsUnlocked(clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM)) {
+  invalidateStudyAutoStopAlarmRefresh();
   await chrome.storage.local.remove(["studySessions", "currentStudySessionId", "studyTopics", "history", "studyLastActivityAt", "studyPausedTopic", "studyPauseReason"]);
   let alarmCleanupPending = false;
   try {
