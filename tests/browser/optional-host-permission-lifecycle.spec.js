@@ -685,6 +685,11 @@ test('sensitive-site restrictions and explicit site opt-outs survive permission 
       doubleClickBlbSites:{'example.com':false,'gov.scot':true}
     });
 
+    await page.route('https://example.com/**', route => route.fulfill({
+      status:200,
+      contentType:'text/html',
+      body:'<!doctype html><html><head><title>Opt-out test</title></head><body><p>John 3:16</p></body></html>'
+    }));
     await page.goto(optOutUrl, {waitUntil:'domcontentloaded'});
     const optOutTabId = await extensionWorker.evaluate(async url =>
       (await chrome.tabs.query({url}))[0]?.id
