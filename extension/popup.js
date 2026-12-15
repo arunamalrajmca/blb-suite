@@ -1077,6 +1077,7 @@ async function clearSelectedTopic() {
         : stopResponse?.reason === 'stale-session'
           ? 'The recording changed in another popup. The topic was not deleted. Refresh and try again.'
           : 'Unable to stop recording.');
+      if (stopResponse?.reason === 'stale-session') await refreshStudyState();
       return;
     }
     // The Stop just completed. Deletion must still see no replacement
@@ -1096,6 +1097,7 @@ async function clearSelectedTopic() {
       : response?.reason === 'stale-session'
         ? 'Study recording changed in another popup. The topic was not deleted. Refresh and try again.'
         : 'Unable to clear the selected topic.');
+    if (response?.reason === 'stale-session') await refreshStudyState();
     return;
   }
   clearStudyPopupInputsIfUnchanged(topicEditGenerationAtStart, noteEditGenerationAtStart);
