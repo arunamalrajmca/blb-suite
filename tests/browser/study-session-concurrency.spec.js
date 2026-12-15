@@ -276,6 +276,61 @@ test('a stale Study auto-stop refresh cannot recreate an alarm after recording s
   expect(result.alarm).toBeUndefined();
 });
 
+
+test('stopping Study recording invalidates an in-flight auto-stop alarm refresh', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({masterEnabled:true, studyAutoStopMinutes:15});
+    const started = await startStudyTopicFromPopup('Stop invalidates stale alarm');
+    if (!started.ok) throw new Error('Could not start fixture Study recording');
+
+    const storage = chrome.storage.local;
+    const originalGet = storage.get.bind(storage);
+    const originalSchedule = scheduleStudyAutoStopAlarmRefresh;
+    let releaseStaleRead;
+    let signalStaleRead;
+    let intercepted = false;
+    const staleRead = new Promise(resolve => { releaseStaleRead = resolve; });
+    const staleReadStarted = new Promise(resolve => { signalStaleRead = resolve; });
+    storage.get = function(keys, ...rest) {
+      if (!intercepted && keys && typeof keys === 'object' &&
+          Object.prototype.hasOwnProperty.call(keys, 'currentStudySessionId')) {
+        intercepted = true;
+        signalStaleRead();
+        return staleRead;
+      }
+      return originalGet(keys, ...rest);
+    };
+    // Keep the storage listener from masking a missing lifecycle invalidation.
+    scheduleStudyAutoStopAlarmRefresh = () => Promise.resolve();
+    try {
+      const staleGeneration = invalidateStudyAutoStopAlarmRefresh();
+      const staleRefresh = refreshStudyAutoStopAlarm(chrome.alarms, staleGeneration);
+      await staleReadStarted;
+      const stopped = await stopStudyRecording('manual');
+      releaseStaleRead({currentStudySessionId:started.sessionId || 'stale-session'});
+      await staleRefresh;
+      return {
+        stopped,
+        current:await storage.get({currentStudySessionId:null}),
+        alarm:await chrome.alarms.get(STUDY_AUTOSTOP_ALARM),
+        generation:studyAutoStopAlarmRefreshGeneration,
+        staleGeneration
+      };
+    } finally {
+      storage.get = originalGet;
+      scheduleStudyAutoStopAlarmRefresh = originalSchedule;
+      await chrome.alarms.clear(STUDY_AUTOSTOP_ALARM);
+    }
+  });
+  expect(result.stopped).toMatchObject({ok:true, recording:false});
+  expect(result.current.currentStudySessionId).toBeNull();
+  expect(result.generation).toBeGreaterThan(result.staleGeneration);
+  expect(result.alarm).toBeUndefined();
+});
+
 test('Study test-data import waits for queued mutations before replacing its storage snapshot', async ({
   extensionStorage, extensionWorker
 }) => {
