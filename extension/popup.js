@@ -933,7 +933,9 @@ async function stopTopic() {
   if (!response?.ok) {
     setStatus(response?.reason === 'runtime-error'
       ? 'Unable to communicate with Study Sessions. The recording was not stopped. Please try again.'
-      : 'Unable to stop recording.');
+      : response?.reason === 'stale-session'
+        ? 'The recording changed in another popup. Refresh and try again.'
+        : 'Unable to stop recording.');
     await refreshStudyState();
     return;
   }
@@ -1071,7 +1073,9 @@ async function clearSelectedTopic() {
     if (!stopResponse?.ok) {
       setStatus(stopResponse?.reason === 'runtime-error'
         ? 'Unable to communicate with Study Sessions. The recording was not stopped or deleted. Please try again.'
-        : 'Unable to stop recording.');
+        : stopResponse?.reason === 'stale-session'
+          ? 'The recording changed in another popup. The topic was not deleted. Refresh and try again.'
+          : 'Unable to stop recording.');
       return;
     }
   } else {
