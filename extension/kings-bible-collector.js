@@ -171,7 +171,7 @@ if (kingsBibleCollectorConfig?.collectorModule === "kings-bible" && kingsBibleEn
       const path = url.pathname.replace(/\/$/, "");
       return path === basePath || (path.startsWith(basePath + "/") && /^\d+$/.test(path.slice(basePath.length + 1)));
     };
-    while (pending.length && visited.size < 20 && cleanupActive) {
+    while (pending.length && visited.size < 20) {\n      if (!cleanupActive) return [];
       const pageUrl = pending.shift();
       if (visited.has(pageUrl)) continue;
       visited.add(pageUrl);
