@@ -114,7 +114,8 @@
         // only by the Study Notes text box.
         const searchTerms = [];
         for (const raw of Array.isArray(session.searchTerms) ? session.searchTerms : []) {
-          const cleaned = String(raw || '').trim().replace(/\s+/g, ' ');
+          if (typeof raw !== 'string') { changed = true; continue; }
+          const cleaned = raw.trim().replace(/\s+/g, ' ');
           const key = normalizeStudyNoteKey(cleaned);
           if (!key || searchTermMap.has(key)) { if (cleaned || key) changed = true; continue; }
           searchTermMap.set(key, cleaned);
@@ -128,7 +129,8 @@
         // the MultiVerse bootstrap artifact, and deduplicate across the whole topic.
         const notes = [];
         for (const raw of Array.isArray(session.notes) ? session.notes : []) {
-          const cleaned = String(raw || '').trim().replace(/\s+/g, ' ');
+          if (typeof raw !== 'string') { changed = true; continue; }
+          const cleaned = raw.trim().replace(/\s+/g, ' ');
           const key = normalizeStudyNoteKey(cleaned);
           if (!key || key === 'jesus') { changed = true; continue; }
           const text = titleCaseStudyNote(cleaned);
