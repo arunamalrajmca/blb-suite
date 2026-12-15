@@ -729,3 +729,33 @@ test('collector startup registrations are cancelled by reinjection cleanup', asy
       .toEqual([500, 1500]);
   }
 });
+
+
+test('source-page MultiVerse status is not recreated by a pending request after cleanup', async () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../../extension/source-page-collector.js'), 'utf8');
+  const start = source.indexOf('async function openSourcePageBibleReferencesInMultiVerse()');
+  const end = source.indexOf('\n        async function ensureSourcePageMultiVerseButton()', start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+
+  let resolveResponse;
+  const statuses = [];
+  const context = {
+    collectorActive:true,
+    collectSourcePageBibleReferences:() => [{book:'John',chapter:3,from:16,to:16}],
+    chrome:{runtime:{sendMessage:() => new Promise(resolve => { resolveResponse = resolve; })}},
+    showSourcePageMultiVerseStatus:(...args) => statuses.push(args)
+  };
+  vm.runInNewContext(
+    source.slice(start,end) + '\nthis.__open = openSourcePageBibleReferencesInMultiVerse;',
+    context
+  );
+  const pending = context.__open();
+  expect(typeof resolveResponse).toBe('function');
+
+  context.collectorActive = false;
+  resolveResponse({ok:true});
+  await pending;
+
+  expect(statuses).toEqual([]);
+});
