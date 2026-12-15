@@ -1035,3 +1035,10 @@ test('content-script startup reuses the initial site-host revocation settings sn
   expect(initialRead).toBeGreaterThanOrEqual(0);
   expect(fallbackRead).toBeGreaterThan(initialRead);
 });
+
+
+test("The King's Bible pending navigation fallback is invalidated during content cleanup", () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../../extension/content.js'), 'utf8');
+  expect(source).toMatch(/theKingsBibleClickCleanup = \(\) => \{\s*theKingsBibleClickGeneration\+\+/);
+  expect(source).toContain('clickGeneration !== theKingsBibleClickGeneration');
+});

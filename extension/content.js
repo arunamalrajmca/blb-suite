@@ -618,7 +618,10 @@ if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.co
     openTargetWithFallback(target);
   };
   document.addEventListener("click", handleTheKingsBibleClick, true);
-  theKingsBibleClickCleanup = () => document.removeEventListener("click", handleTheKingsBibleClick, true);
+  theKingsBibleClickCleanup = () => {
+    theKingsBibleClickGeneration++;
+    document.removeEventListener("click", handleTheKingsBibleClick, true);
+  };
 }
 
 function redirectBlbNet() {

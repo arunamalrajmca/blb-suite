@@ -20,6 +20,7 @@ function makeWebsterRedirectHarness({ initialEnabled = true, response = { ok: tr
   const cleanupCallbacks = [];
   const context = {
     cleanupCallbacks,
+    collectorActive: true,
     document: {
       addEventListener(type, handler) {
         if (type === 'click') clickHandler = handler;
@@ -56,6 +57,7 @@ function makeWebsterRedirectHarness({ initialEnabled = true, response = { ok: tr
     storageListeners,
     messages,
     assigned,
+    deactivate() { context.collectorActive = false; },
     async click() {
       await Promise.resolve();
       if (typeof clickHandler !== 'function') throw new Error('Webster click handler was not installed');
@@ -450,4 +452,23 @@ test('Webster failed background redirects fall back to the original link navigat
     expect(result.prevented).toBe(true);
     expect(result.assigned, 'a failed redirect must navigate to the original link').toContain(result.nativeHref);
   }
+});
+
+
+test('Webster pending redirect fallback is canceled after collector cleanup', async () => {
+  let resolveResponse;
+  const harness = makeWebsterRedirectHarness({
+    initialEnabled:true,
+    response:() => new Promise(resolve => { resolveResponse = resolve; })
+  });
+  const result = await harness.click();
+  expect(result.prevented).toBe(true);
+  expect(typeof resolveResponse).toBe('function');
+
+  harness.deactivate();
+  resolveResponse({ok:false});
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(harness.assigned).toEqual([]);
 });
