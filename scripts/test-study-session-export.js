@@ -61,7 +61,7 @@ const exported = helpers.studySessionText({
 assert.match(exported, /DATE: 10\/27\/2026/);
 assert.equal((exported.match(/BOOK: Psalms/g) || []).length, 1, 'Psalm/Psalms aliases should share one book group');
 assert.match(exported, /REFS: 12:6-7/);
-assert.match(exported, /BOOK: John\\nREFS: 3:16 \\(ASV\\), 3:16 \\(KJV\\)/);
+assert.match(exported, /BOOK: John\nREFS: 3:16 \(ASV\), 3:16 \(KJV\)/);
 assert.equal((exported.match(/3:16/g) || []).length, 2, 'the same reference in different Bible versions must remain distinct');
 assert.equal((exported.match(/12:6-7/g) || []).length, 1, 'duplicate references should be removed');
 assert.match(exported, /STRONGS: H430/);
