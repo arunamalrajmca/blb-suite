@@ -1700,3 +1700,118 @@ test('Study search-term cold vocabulary load holds unrelated Study mutations', a
   console.log('BLB_STUDY_QUEUE_COLD_VOCABULARY_SUMMARY ' + JSON.stringify(report));
   expect(samples).toHaveLength(sampleCount);
 });
+
+
+test('Study UI state aggregation queue wait scales with history', async ({ extensionStorage, extensionWorker }) => {
+  const outputPath = process.env.BLB_STUDY_QUEUE_PERF_OUTPUT;
+  test.skip(!outputPath, 'dedicated Study queue timing audit only');
+  test.setTimeout(4 * 60 * 1000);
+  await extensionStorage.clear();
+
+  const historySizes = [10, 50, 100, 250, 500];
+  const samplesPerSize = 5;
+  const samples = [];
+  for (const size of historySizes) {
+    const topics = Array.from({ length:size }, (_, index) => 'Queue history topic ' + index);
+    const sessions = topics.map((title, index) => ({
+      id:'queue-history-' + size + '-' + index,
+      title,
+      date:'2026-12-15',
+      dateLabel:'15 December 2026',
+      refs:[],
+      strongs:[],
+      searchTerms:[],
+      notes:[]
+    }));
+    await extensionStorage.set({
+      studySessions:sessions,
+      studyTopics:topics,
+      currentStudySessionId:null,
+      studyPausedTopic:'',
+      studyPauseReason:''
+    });
+    await extensionWorker.evaluate(async () => { await pendingStudyMutation; });
+
+    for (let repetition = 1; repetition <= samplesPerSize; repetition++) {
+      const sample = await extensionWorker.evaluate(async ({ historySize, sampleNumber }) => {
+        const startedAt = performance.now();
+        const statePromise = getStudyUiState();
+        const queueProbe = runStudyMutation(() => performance.now());
+        const [state, queueProbeAt] = await Promise.all([statePromise, queueProbe]);
+        return {
+          scenario:'study-ui-state-aggregation',
+          historySize,
+          repetition:sampleNumber,
+          topicCount:state.topics.length,
+          queueWaitMs:queueProbeAt - startedAt
+        };
+      }, { historySize:size, sampleNumber:repetition });
+      expect(sample.topicCount).toBe(size);
+      expect(Number.isFinite(sample.queueWaitMs)).toBe(true);
+      expect(sample.queueWaitMs).toBeGreaterThanOrEqual(0);
+      samples.push(sample);
+      fs.appendFileSync(outputPath, JSON.stringify(sample) + '\n');
+      console.log('BLB_STUDY_UI_QUEUE_SAMPLE ' + JSON.stringify(sample));
+    }
+  }
+
+  for (const size of historySizes) {
+    const values = samples.filter(sample => sample.historySize === size).map(sample => sample.queueWaitMs).sort((a,b) => a-b);
+    console.log('BLB_STUDY_UI_QUEUE_SUMMARY ' + JSON.stringify({
+      historySize:size,
+      samples:values.length,
+      medianQueueWaitMs:values[Math.floor(values.length / 2)],
+      maxQueueWaitMs:values[values.length - 1]
+    }));
+  }
+  expect(samples).toHaveLength(historySizes.length * samplesPerSize);
+});
+
+
+test('Study start and stop alarm refresh queue wait', async ({ extensionStorage, extensionWorker }) => {
+  const outputPath = process.env.BLB_STUDY_QUEUE_PERF_OUTPUT;
+  test.skip(!outputPath, 'dedicated Study queue timing audit only');
+  test.setTimeout(3 * 60 * 1000);
+  await extensionStorage.clear();
+
+  const samples = [];
+  for (let repetition = 1; repetition <= 7; repetition++) {
+    const sample = await extensionWorker.evaluate(async sampleNumber => {
+      const startAt = performance.now();
+      const startPromise = startStudyTopicFromPopup('Queue alarm timing ' + sampleNumber);
+      const startProbe = runStudyMutation(() => performance.now());
+      const [started, startProbeAt] = await Promise.all([startPromise, startProbe]);
+
+      const stopAt = performance.now();
+      const stopPromise = stopStudyRecording();
+      const stopProbe = runStudyMutation(() => performance.now());
+      const [stopped, stopProbeAt] = await Promise.all([stopPromise, stopProbe]);
+      return {
+        scenario:'study-start-stop-alarm-queue',
+        repetition:sampleNumber,
+        startQueueWaitMs:startProbeAt - startAt,
+        stopQueueWaitMs:stopProbeAt - stopAt,
+        startSucceeded:started?.ok === true,
+        stopSucceeded:stopped?.ok === true
+      };
+    }, repetition);
+    expect(sample.startSucceeded).toBe(true);
+    expect(sample.stopSucceeded).toBe(true);
+    expect(Number.isFinite(sample.startQueueWaitMs)).toBe(true);
+    expect(Number.isFinite(sample.stopQueueWaitMs)).toBe(true);
+    samples.push(sample);
+    fs.appendFileSync(outputPath, JSON.stringify(sample) + '\n');
+    console.log('BLB_STUDY_ALARM_QUEUE_SAMPLE ' + JSON.stringify(sample));
+  }
+
+  const median = values => {
+    const sorted = [...values].sort((a,b) => a-b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  console.log('BLB_STUDY_ALARM_QUEUE_SUMMARY ' + JSON.stringify({
+    samples:samples.length,
+    medianStartQueueWaitMs:median(samples.map(sample => sample.startQueueWaitMs)),
+    medianStopQueueWaitMs:median(samples.map(sample => sample.stopQueueWaitMs))
+  }));
+  expect(samples).toHaveLength(7);
+});
