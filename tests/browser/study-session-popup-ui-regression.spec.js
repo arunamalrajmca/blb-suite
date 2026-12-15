@@ -1834,3 +1834,75 @@ test('clearing the topic field preserves a newer topic selection from another po
   await clearingPage.close();
   await selectingPage.close();
 });
+
+
+test('Start does not begin an outdated topic after another popup selects a newer topic', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const target = 'Start Race Target';
+  const other = 'Start Race Other';
+  await extensionWorker.evaluate(async ({target, other}) => {
+    const now = new Date();
+    const date = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+    await chrome.storage.local.set({
+      masterEnabled:true,
+      studyTopics:[target, other],
+      studySelectedTopic:target,
+      currentStudySessionId:null,
+      studySessions:[target, other].map((title, index) => ({
+        id:'start-race-session-' + index,
+        title,
+        date,
+        dateLabel:date,
+        refs:[],
+        strongs:[],
+        searchTerms:[],
+        notes:[]
+      }))
+    });
+  }, {target, other});
+
+  const startingPage = await context.newPage();
+  const selectingPage = await context.newPage();
+  await startingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await selectingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(startingPage);
+  await waitForStudyPopupReady(selectingPage);
+
+  await startingPage.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    let release;
+    let signal;
+    const gate = new Promise(resolve => { release = resolve; });
+    window.__releaseStudyStartRequest = release;
+    window.__studyStartRequestReady = new Promise(resolve => { signal = resolve; });
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:async message => {
+        if (message?.type === 'blbSuiteStartStudyTopic') {
+          signal();
+          await gate;
+        }
+        return original(message);
+      }
+    });
+  });
+
+  await startingPage.locator('#startTopic').click();
+  await startingPage.evaluate(() => window.__studyStartRequestReady);
+  await selectingPage.locator('#topicArrow').click();
+  await selectingPage.locator('#topicMenu .topic-option').filter({hasText:other}).click();
+  await expect(selectingPage.locator('#studyTopic')).toHaveValue(other);
+
+  await startingPage.evaluate(() => window.__releaseStudyStartRequest());
+  await expect(startingPage.locator('#studyStatus')).toContainText('Another popup changed the selected topic');
+  const state = await extensionWorker.evaluate(async () => chrome.storage.local.get({
+    studySelectedTopic:'',
+    currentStudySessionId:null
+  }));
+  expect(state.studySelectedTopic).toBe(other);
+  expect(state.currentStudySessionId).toBeNull();
+  await startingPage.close();
+  await selectingPage.close();
+});
