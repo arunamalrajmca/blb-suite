@@ -388,7 +388,7 @@ test('Study recording does not start when selected-topic synchronization fails',
   await page.close();
 });
 
-test('Study stop reports when the selected topic could not be cleared', async ({
+test('Study stop does not stop when its selection request cannot begin', async ({
   context, extensionId, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.clear();
@@ -420,15 +420,14 @@ test('Study stop reports when the selected topic could not be cleared', async ({
 
   await page.locator('#stopTopic').click();
   await expect(page.locator('#studyStatus')).toContainText(
-    'Recording stopped, but the selected topic could not be cleared'
+    'The recording was not stopped'
   );
-  await expect.poll(async () => extensionWorker.evaluate(async () => {
-    const state = await chrome.storage.local.get({
-      currentStudySessionId:null,
-      studySelectedTopic:''
-    });
-    return state;
-  })).toMatchObject({currentStudySessionId:null, studySelectedTopic:topic});
+  const state = await extensionWorker.evaluate(async () => chrome.storage.local.get({
+    currentStudySessionId:null,
+    studySelectedTopic:''
+  }));
+  expect(state.currentStudySessionId).toBeTruthy();
+  expect(state.studySelectedTopic).toBe(topic);
   await page.close();
 });
 
