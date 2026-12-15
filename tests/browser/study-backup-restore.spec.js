@@ -166,8 +166,16 @@ test.describe('Study Sessions backup and restore', () => {
     await page.locator('#studyBackupFile').setInputFiles(backupFile(original));
     await expect(page.locator('#studyStatus')).toContainText('Study backup restored');
     const restored = await readStudyBackupData(extensionWorker);
+    const defaults = {
+      studySessions:[],
+      studyTopics:[],
+      studySelectedTopic:'',
+      studyAutoStopMinutes:15
+    };
     for (const key of BACKUP_KEYS) {
-      expect(restored[key]).toEqual(original[key]);
+      expect(restored[key]).toEqual(
+        Object.prototype.hasOwnProperty.call(original, key) ? original[key] : defaults[key]
+      );
     }
     expect(await extensionWorker.evaluate(() => chrome.storage.local.get([
       'masterEnabled', 'redirectEnabled', 'pageSelectionButtonSites'
@@ -315,6 +323,46 @@ test.describe('Study Sessions backup and restore', () => {
     await page.close();
   });
 
+
+
+  test('partial legacy backup replaces the Study collection and clears recording and pause state', async ({
+    context, extensionId, extensionWorker, extensionStorage
+  }) => {
+    await extensionStorage.clear();
+    const page = await openPopup(context, extensionId);
+    const started = await send(page, {
+      type:'blbSuiteStartStudyTopic',
+      title:'Current recording before partial restore',
+      note:'This session must be replaced'
+    });
+    expect(started).toMatchObject({ok:true});
+    await extensionWorker.evaluate(() => chrome.storage.local.set({
+      studyPausedTopic:'Stale paused topic',
+      studyPauseReason:'inactivity'
+    }));
+
+    const restored = await send(page, {
+      type:'blbSuiteRestoreStudyBackup',
+      study:{studyTopics:['Legacy imported topic']}
+    });
+    expect(restored).toEqual({ok:true});
+    const state = await extensionWorker.evaluate(() => chrome.storage.local.get([
+      'studySessions','studyTopics','studySelectedTopic','studyAutoStopMinutes',
+      'currentStudySessionId','studyLastActivityAt','studyPausedTopic','studyPauseReason'
+    ]));
+    expect(state).toEqual({
+      studySessions:[],
+      studyTopics:['Legacy imported topic'],
+      studySelectedTopic:'',
+      studyAutoStopMinutes:15,
+      currentStudySessionId:null,
+      studyLastActivityAt:0,
+      studyPausedTopic:'',
+      studyPauseReason:''
+    });
+    expect(await extensionWorker.evaluate(() => chrome.alarms.get('blb-study-auto-stop'))).toBeUndefined();
+    await page.close();
+  });
 
   test('backup restore is serialized with subsequent Study mutations', async ({
     context, extensionId, extensionWorker, extensionStorage
