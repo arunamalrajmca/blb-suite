@@ -69,8 +69,10 @@
       if ((session.strongs || []).length) {
         lines.push('STRONGS: ' + session.strongs.join(', '));
       }
-      if ((session.searchTerms || []).length) {
-        lines.push('SEARCH_TERMS: ' + session.searchTerms.join(' | '));
+      // Encode each value independently so delimiters and embedded line breaks
+      // cannot corrupt this line-oriented intermediate representation.
+      for (const term of session.searchTerms || []) {
+        lines.push(`SEARCH_TERM_JSON: ${JSON.stringify(String(term ?? ''))}`);
       }
       // Never export the MultiVerse bootstrap artifact "Jesus" as a Study Note.
       // This export-side guard also protects PDFs generated from older history that
@@ -78,7 +80,9 @@
       const exportNotes = (session.notes || []).filter(note => !/^jesus$/i.test(String(note || '').trim()));
       if (exportNotes.length) {
         lines.push('NOTES:');
-        for (const note of exportNotes) lines.push(`NOTE: ${note}`);
+        for (const note of exportNotes) {
+          lines.push(`NOTE_JSON: ${JSON.stringify(String(note ?? ''))}`);
+        }
       }
       return lines.join('\n');
     }
@@ -134,10 +138,22 @@
           }
         } else if (/^STRONGS:\s*/i.test(line) && current) {
           current.strongs = line.replace(/^STRONGS:\s*/i, '').split(/\s*,\s*/).map(x=>x.trim().toUpperCase()).filter(x=>/^[GH]\d+$/.test(x));
-        } else if (/^SEARCH_TERMS:\s*/i.test(line) && current) {
-          current.searchTerms = line.replace(/^SEARCH_TERMS:\s*/i, '').split(/\s*\|\s*/).map(x=>x.trim()).filter(Boolean);
-        } else if (/^NOTE:\s*/i.test(line) && current) {
-          current.notes.push(line.replace(/^NOTE:\s*/i, '').trim());
+        } else if (/^SEARCH_TERMS:\\s*/i.test(line) && current) {
+          // Backward compatibility with older serialized export content.
+          current.searchTerms = line.replace(/^SEARCH_TERMS:\\s*/i, '').split(/\\s*\\|\\s*/).map(x=>x.trim()).filter(Boolean);
+        } else if (/^SEARCH_TERM_JSON:\\s*/i.test(line) && current) {
+          try {
+            const term = JSON.parse(line.replace(/^SEARCH_TERM_JSON:\\s*/i, ''));
+            if (typeof term === 'string' && term.trim()) current.searchTerms.push(term);
+          } catch (_) {}
+        } else if (/^NOTE_JSON:\\s*/i.test(line) && current) {
+          try {
+            const note = JSON.parse(line.replace(/^NOTE_JSON:\\s*/i, ''));
+            if (typeof note === 'string') current.notes.push(note);
+          } catch (_) {}
+        } else if (/^NOTE:\\s*/i.test(line) && current) {
+          // Backward compatibility with older serialized export content.
+          current.notes.push(line.replace(/^NOTE:\\s*/i, '').trim());
         }
       }
       if (current) records.push(current);
