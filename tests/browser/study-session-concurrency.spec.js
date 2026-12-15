@@ -997,9 +997,9 @@ test('Study popup state reads cannot mix recording and pause snapshots', async (
   });
 
   expect(result.state).toMatchObject({
-    currentTopic:'Consistent UI Snapshot',
+    currentTopic:'Consistent Ui Snapshot',
     recording:true,
-    recordingTopic:'Consistent UI Snapshot',
+    recordingTopic:'Consistent Ui Snapshot',
     pausedTopic:'',
     pausedReason:''
   });
