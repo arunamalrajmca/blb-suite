@@ -177,7 +177,7 @@ function sanitizeStudyTopics(value) {
   const seen = new Set();
   for (const raw of source) {
     if (typeof raw !== 'string') continue;
-    const topic = raw.trim().replace(/\\s+/g, ' ');
+    const topic = raw.trim().replace(/\s+/g, ' ');
     const key = topic.toLowerCase();
     if (!key || key === 'uncategorized' || seen.has(key)) continue;
     seen.add(key);
