@@ -259,6 +259,20 @@ async function getStudyAutoStopMinutes() {
 }
 let studyAutoStopAlarmRefreshGeneration = 0;
 let studyAutoStopAlarmRefreshPromise = Promise.resolve();
+
+// Serialize Chrome alarm API mutations as well as Study storage mutations.
+// A generation check cannot cancel an alarms.create() call that has already
+// started; without this queue, Stop can clear first and a stale create can
+// finish afterward, leaving an orphan periodic wakeup.
+let pendingStudyAutoStopAlarmMutation = Promise.resolve();
+function runStudyAutoStopAlarmMutation(operation) {
+  const result = pendingStudyAutoStopAlarmMutation.then(operation, operation);
+  pendingStudyAutoStopAlarmMutation = result.then(() => undefined, () => undefined);
+  return result;
+}
+function clearStudyAutoStopAlarm(alarms = chrome.alarms) {
+  return runStudyAutoStopAlarmMutation(() => alarms.clear(STUDY_AUTOSTOP_ALARM));
+}
 function invalidateStudyAutoStopAlarmRefresh() {
   studyAutoStopAlarmRefreshGeneration++;
   return studyAutoStopAlarmRefreshGeneration;
@@ -273,7 +287,7 @@ function scheduleStudyAutoStopAlarmEnsure() {
   studyAutoStopAlarmRefreshPromise = ensureStudyAutoStopAlarm(chrome.alarms, generation).catch(() => {});
   return studyAutoStopAlarmRefreshPromise;
 }
-async function refreshStudyAutoStopAlarm(alarms = chrome.alarms, expectedGeneration = null) {
+async function refreshStudyAutoStopAlarmUnlocked(alarms = chrome.alarms, expectedGeneration = null) {
   const isCurrentRefresh = () =>
     expectedGeneration === null || expectedGeneration === studyAutoStopAlarmRefreshGeneration;
   const master = await isSuiteEnabled();
@@ -288,7 +302,12 @@ async function refreshStudyAutoStopAlarm(alarms = chrome.alarms, expectedGenerat
   // cadence starts from the newly active recording or saved preference.
   await alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
 }
-async function ensureStudyAutoStopAlarm(alarms = chrome.alarms, expectedGeneration = null) {
+function refreshStudyAutoStopAlarm(alarms = chrome.alarms, expectedGeneration = null) {
+  return runStudyAutoStopAlarmMutation(() =>
+    refreshStudyAutoStopAlarmUnlocked(alarms, expectedGeneration)
+  );
+}
+async function ensureStudyAutoStopAlarmUnlocked(alarms = chrome.alarms, expectedGeneration = null) {
   const isCurrentRefresh = () =>
     expectedGeneration === null || expectedGeneration === studyAutoStopAlarmRefreshGeneration;
   const master = await isSuiteEnabled();
@@ -314,6 +333,11 @@ async function ensureStudyAutoStopAlarm(alarms = chrome.alarms, expectedGenerati
   await alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
 }
 
+function ensureStudyAutoStopAlarm(alarms = chrome.alarms, expectedGeneration = null) {
+  return runStudyAutoStopAlarmMutation(() =>
+    ensureStudyAutoStopAlarmUnlocked(alarms, expectedGeneration)
+  );
+}
 async function updateStudyAutoStopMinutesUnlocked(value, refreshAlarm = refreshStudyAutoStopAlarm) {
   const previousValue = await getStudyAutoStopMinutes();
   await chrome.storage.local.set({studyAutoStopMinutes:value});
@@ -342,7 +366,7 @@ async function updateStudyAutoStopMinutesUnlocked(value, refreshAlarm = refreshS
 }
 async function checkStudyAutoStopUnlocked() {
   if (!(await isSuiteEnabled())) {
-    await chrome.alarms.clear(STUDY_AUTOSTOP_ALARM);
+    await clearStudyAutoStopAlarm();
     return;
   }
   const minutes = await getStudyAutoStopMinutes();
@@ -353,7 +377,7 @@ async function checkStudyAutoStopUnlocked() {
     return;
   }
   const data = await chrome.storage.local.get({currentStudySessionId:null, studyLastActivityAt:0});
-  if (!data.currentStudySessionId) { await chrome.alarms.clear(STUDY_AUTOSTOP_ALARM); return; }
+  if (!data.currentStudySessionId) { await clearStudyAutoStopAlarm(); return; }
   const lastActivity = Number(data.studyLastActivityAt) || 0;
   if (!lastActivity) { await chrome.storage.local.set({studyLastActivityAt:Date.now()}); return; }
   if (Date.now() - lastActivity >= minutes * 60 * 1000) await stopStudyRecordingUnlocked('inactivity');
@@ -719,7 +743,7 @@ async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm =
   return {ok:true, topic:session.title, recording:true};
 }
 
-async function stopStudyRecordingUnlocked(reason = 'manual', clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM), expectedSessionId = '') {
+async function stopStudyRecordingUnlocked(reason = 'manual', clearAlarm = () => clearStudyAutoStopAlarm(), expectedSessionId = '') {
   let current = null;
   if (reason === 'inactivity' || expectedSessionId) {
     const data = await getStudySessions();
