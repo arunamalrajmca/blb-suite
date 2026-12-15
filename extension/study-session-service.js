@@ -325,10 +325,10 @@ async function getStudyUiStateUnlocked() {
       notes += Array.isArray(session.notes) ? session.notes.length : 0;
       for (const strong of session.strongs || []) {
         const value = String(strong || '').trim().toUpperCase();
-        if (/^[GH]\\d+$/.test(value)) strongs.add(value);
+        if (/^[GH]\d+$/.test(value)) strongs.add(value);
       }
       for (const rawTerm of Array.isArray(session.searchTerms) ? session.searchTerms : []) {
-        const term = String(rawTerm || '').trim().replace(/\\s+/g, ' ');
+        const term = String(rawTerm || '').trim().replace(/\s+/g, ' ');
         const key = normalizeStudyNoteKey(term);
         if (key) searchTerms.add(key);
       }
