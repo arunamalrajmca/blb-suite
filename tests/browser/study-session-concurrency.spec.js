@@ -367,7 +367,6 @@ test('Study mutation and capture messages reject non-popup extension pages', asy
   });
   await tutorial.close();
 
-  expect(responses).toEqual(messages => messages);
   expect(responses).toHaveLength(4);
   for (const response of responses) {
     expect(response).toMatchObject({ok:false, error:'Unauthorized sender'});
