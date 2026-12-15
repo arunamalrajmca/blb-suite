@@ -499,9 +499,9 @@ jobs:
           npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep "Study search-term cold vocabulary load" --workers=1 --reporter=line
           test -s "$BLB_STUDY_QUEUE_PERF_OUTPUT"
           echo "## Study queue cold vocabulary timing" >> "$GITHUB_STEP_SUMMARY"
-          printf '\x60\x60\x60json\\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '\x60\x60\x60json\n' >> "$GITHUB_STEP_SUMMARY"
           cat "$BLB_STUDY_QUEUE_PERF_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
-          printf '\\n\x60\x60\x60\\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '\n\x60\x60\x60\\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload Study queue timing samples
         if: always()
         uses: actions/upload-artifact@v6
