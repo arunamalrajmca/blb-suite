@@ -342,3 +342,46 @@ test('master disable serializes with Study start', async ({extensionStorage, ext
   expect(result.state.masterEnabled).toBe(false);
   expect(result.state.currentStudySessionId).toBeNull();
 });
+
+
+test('Study mutation and capture messages reject non-popup extension pages', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const topic = 'Study message boundary ' + Date.now();
+  const started = await extensionWorker.evaluate(async value => startStudyTopicFromPopup(value), topic);
+  expect(started).toMatchObject({ok:true});
+
+  const tutorial = await context.newPage();
+  await tutorial.goto('chrome-extension://' + extensionId + '/Tutorial.html');
+  const responses = await tutorial.evaluate(async () => {
+    const messages = [
+      {type:'blbSuiteStopStudyRecording'},
+      {type:'blbSuiteClearStudy'},
+      {type:'blbSuiteCaptureStudyStrong', value:'H430'},
+      {type:'blbSuiteCaptureStudyRefs', refs:[{urlKey:'jhn', chapter:3, from:16, to:16}]}
+    ];
+    const results = [];
+    for (const message of messages) results.push(await chrome.runtime.sendMessage(message));
+    return results;
+  });
+  await tutorial.close();
+
+  expect(responses).toEqual(messages => messages);
+  expect(responses).toHaveLength(4);
+  for (const response of responses) {
+    expect(response).toMatchObject({ok:false, error:'Unauthorized sender'});
+  }
+
+  const state = await extensionWorker.evaluate(async () => {
+    const data = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    return {
+      currentStudySessionId:data.currentStudySessionId,
+      session:data.studySessions.find(item => item.id === data.currentStudySessionId)
+    };
+  });
+  expect(state.currentStudySessionId).toBeTruthy();
+  expect(state.session.title).toBe(topic);
+  expect(state.session.strongs || []).toEqual([]);
+  expect(state.session.refs || []).toEqual([]);
+});
