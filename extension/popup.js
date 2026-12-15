@@ -879,11 +879,13 @@ async function startTopic() {
   }
   const response = await sendStudyPopupMessage({type:'blbSuiteStartStudyTopic', title:topic, note:''});
   if (!response?.ok) {
-    setStatus(response?.reason === 'runtime-error'
-      ? 'Unable to communicate with Study Sessions. Recording was not started. Please try again.'
-      : (response?.recording
-        ? 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.'
-        : 'Unable to start recording.'));
+    setStatus(response?.reason === 'empty-or-uncategorized'
+      ? '“Uncategorized” is reserved. Enter a different topic.'
+      : (response?.reason === 'runtime-error'
+        ? 'Unable to communicate with Study Sessions. Recording was not started. Please try again.'
+        : (response?.recording
+          ? 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.'
+          : 'Unable to start recording.')));
     await refreshStudyState();
     return;
   }
