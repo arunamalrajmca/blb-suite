@@ -198,9 +198,13 @@ test('opening Study MultiVerse history cannot restore activity after an overlapp
     try {
       const opening = openStudyTopicMultiVerse(value);
       await staleReadStarted;
-      await clearStudySessions();
-      const afterClear = await originalGet(['studySessions','currentStudySessionId','studyLastActivityAt']);
+      // The history snapshot now participates in the Study queue. Queue the
+      // clear behind that read, release the deliberately delayed storage
+      // response, then verify the clear remains the final committed state.
+      const clearing = clearStudySessions();
       releaseRead();
+      await clearing;
+      const afterClear = await originalGet(['studySessions','currentStudySessionId','studyLastActivityAt']);
       const opened = await opening;
       const finalState = await originalGet(['studySessions','currentStudySessionId','studyLastActivityAt']);
       return {afterClear, opened, finalState};
