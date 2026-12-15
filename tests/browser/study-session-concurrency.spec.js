@@ -410,6 +410,8 @@ test('Study start refuses to switch away from a different active topic', async (
       currentStudySessionId:null
     })).currentStudySessionId;
 
+    const selection = await beginStudyTopicSelection('popup-selection-request');
+    if (!selection.ok) throw new Error('Could not register the popup selection request');
     const second = await startStudyTopicFromPopup(
       'Different Selected Topic', '', undefined, 'popup-selection-request'
     );
