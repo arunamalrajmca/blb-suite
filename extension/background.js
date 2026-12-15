@@ -373,7 +373,7 @@ async function checkStudyAutoStopUnlocked() {
   if (minutes <= 0) {
     // A failed earlier clear must be retried even while auto-stop is disabled;
     // otherwise the orphaned periodic alarm wakes the worker forever.
-    await chrome.alarms.clear(STUDY_AUTOSTOP_ALARM);
+    await clearStudyAutoStopAlarm();
     return;
   }
   const data = await chrome.storage.local.get({currentStudySessionId:null, studyLastActivityAt:0});
@@ -1517,7 +1517,7 @@ async function exportStudySessions(filterText='') {
 }
 
 
-async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM), expectedCurrentSessionId = null) {
+async function clearStudyTopicUnlocked(topic, clearAlarm = () => clearStudyAutoStopAlarm(), expectedCurrentSessionId = null) {
   const target = String(topic || '').trim().toLowerCase();
   if (!target) return {ok:false, reason:'no-topic'};
   const data = await getStudySessions();
@@ -1564,7 +1564,7 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
   return {ok:true, topic, alarmCleanupPending};
 }
 
-async function clearStudySessionsUnlocked(clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM)) {
+async function clearStudySessionsUnlocked(clearAlarm = () => clearStudyAutoStopAlarm()) {
   invalidateStudyAutoStopAlarmRefresh();
   // Invalidate earlier selection requests first. If the subsequent clear fails,
   // Study data remains intact; later selection requests queue behind this one.
