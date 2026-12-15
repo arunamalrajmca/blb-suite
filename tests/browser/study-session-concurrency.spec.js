@@ -607,3 +607,82 @@ test('restored Study sessions with duplicate identifiers keep captures attached 
   expect(result.current.strongs).toContain('H430');
   expect(result.sessions.find(session => session.title === 'Imported Topic One').strongs).toEqual([]);
 });
+
+
+test('editing a Study note updates only the active session when topic history contains the same note', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const topic = 'Repeated note topic';
+  const result = await extensionWorker.evaluate(async () => {
+    const sessions = [
+      {
+        id:'older-note-session',
+        title:'Repeated note topic',
+        date:'2026-12-14',
+        refs:[],strongs:[],searchTerms:[],
+        notes:['Same note']
+      },
+      {
+        id:'active-note-session',
+        title:'Repeated note topic',
+        date:'2026-12-15',
+        refs:[],strongs:[],searchTerms:[],
+        notes:['Same note']
+      }
+    ];
+    await chrome.storage.local.set({
+      studySessions:sessions,
+      studyTopics:[topic],
+      currentStudySessionId:'active-note-session'
+    });
+    const updated = await updateStudyNoteToTopic(
+      topic, 'Same note', 'Updated active note', 'active-note-session'
+    );
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    return {updated,sessions:state.studySessions,currentId:state.currentStudySessionId};
+  });
+
+  expect(result.updated).toMatchObject({ok:true,topic});
+  expect(result.currentId).toBe('active-note-session');
+  expect(result.sessions.find(session => session.id === 'older-note-session').notes).toEqual(['Same note']);
+  expect(result.sessions.find(session => session.id === 'active-note-session').notes).toEqual(['Updated active note']);
+});
+
+test('a stale popup cannot edit a note after the same topic starts a new session', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({
+      studySessions:[
+        {
+          id:'previous-note-session',
+          title:'Restarted note topic',
+          date:'2026-12-14',
+          refs:[],strongs:[],searchTerms:[],
+          notes:['Original note']
+        },
+        {
+          id:'replacement-note-session',
+          title:'Restarted note topic',
+          date:'2026-12-15',
+          refs:[],strongs:[],searchTerms:[],
+          notes:['New session note']
+        }
+      ],
+      studyTopics:['Restarted note topic'],
+      currentStudySessionId:'replacement-note-session'
+    });
+    const updated = await updateStudyNoteToTopic(
+      'Restarted note topic', 'Original note', 'Should not be written', 'previous-note-session'
+    );
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    return {updated,sessions:state.studySessions,currentId:state.currentStudySessionId};
+  });
+
+  expect(result.updated).toMatchObject({ok:false,reason:'stale-session'});
+  expect(result.currentId).toBe('replacement-note-session');
+  expect(result.sessions.find(session => session.id === 'previous-note-session').notes).toEqual(['Original note']);
+  expect(result.sessions.find(session => session.id === 'replacement-note-session').notes).toEqual(['New session note']);
+});
