@@ -117,7 +117,7 @@
       blbPageButtonVisible = false;
       stopBlbPageSelectionDomObserver();
       const button = document.getElementById(BLB_PAGE_BUTTON_ID);
-      if (button) button.style.display = 'none';
+      if (button) button.style.setProperty('display', 'none', 'important');
       // Do not expose a stale selection to the context-menu entry.
     }
     
