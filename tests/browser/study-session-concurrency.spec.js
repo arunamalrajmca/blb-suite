@@ -717,6 +717,7 @@ test('B commands cannot attach delayed Study captures to a replacement recording
     const originalEnabled = isSuiteEnabled;
     const originalEntriesLoader = ensureKjvVerseEntriesLoaded;
     const originalPhraseMatch = findSingleKjvPhraseMatch;
+    const originalStorageGet = chrome.storage.local.get.bind(chrome.storage.local);
     const outcomes = [];
     try {
       ensureKjvVerseEntriesLoaded = async () => {};
@@ -726,11 +727,25 @@ test('B commands cannot attach delayed Study captures to a replacement recording
         if (!first.ok) throw new Error('Could not start source recording');
         let releaseEnabled;
         let signalEnabled;
+        let signalSnapshot;
+        let snapshotSignaled = false;
         const gate = new Promise(resolve => { releaseEnabled = resolve; });
         const entered = new Promise(resolve => { signalEnabled = resolve; });
+        const snapshotRead = new Promise(resolve => { signalSnapshot = resolve; });
+        chrome.storage.local.get = function(keys, ...args) {
+          const result = originalStorageGet(keys, ...args);
+          if (!snapshotSignaled && keys && typeof keys === 'object' &&
+              Object.prototype.hasOwnProperty.call(keys, 'currentStudySessionId')) {
+            snapshotSignaled = true;
+            return result.then(value => { signalSnapshot(); return value; });
+          }
+          return result;
+        };
         isSuiteEnabled = async () => { signalEnabled(); await gate; return true; };
         const pendingCommand = handleBCommand(commandList[index]);
         await entered;
+        await snapshotRead;
+        chrome.storage.local.get = originalStorageGet;
         isSuiteEnabled = originalEnabled;
         const stopped = await stopStudyRecording();
         if (!stopped.ok) throw new Error('Could not stop source recording');
@@ -751,6 +766,7 @@ test('B commands cannot attach delayed Study captures to a replacement recording
       return outcomes;
     } finally {
       isSuiteEnabled = originalEnabled;
+      chrome.storage.local.get = originalStorageGet;
       ensureKjvVerseEntriesLoaded = originalEntriesLoader;
       findSingleKjvPhraseMatch = originalPhraseMatch;
     }
