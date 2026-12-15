@@ -1009,14 +1009,14 @@ test('Study export topic filtering safely ignores sessions with missing or non-s
     return downloads.find(entry =>
       Number(entry.id) > lastDownloadId &&
       entry.state === 'complete' &&
-      /^data:application\\/pdf;base64,/.test(entry.url || '')
+      /^data:application\/pdf;base64,/.test(entry.url || '')
     );
   }).toBeDefined();
   const downloads = await allDownloads(extensionWorker);
   const item = downloads.find(entry =>
     Number(entry.id) > lastDownloadId &&
     entry.state === 'complete' &&
-    /^data:application\\/pdf;base64,/.test(entry.url || '')
+    /^data:application\/pdf;base64,/.test(entry.url || '')
   );
   expect(item).toBeDefined();
   const pdf = Buffer.from(item.url.split(',')[1], 'base64').toString('latin1');
