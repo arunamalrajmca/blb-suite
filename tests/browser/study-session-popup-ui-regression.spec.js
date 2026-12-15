@@ -2077,3 +2077,111 @@ test('clearing an idle topic field reloads a newer selection from another popup'
   await clearingPage.close();
   await selectingPage.close();
 });
+
+
+test('a stale popup Stop button cannot stop a recording started in another popup', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({masterEnabled:true});
+    const started = await startStudyTopicFromPopup('Popup Stop Topic A');
+    if (!started.ok) throw new Error('Could not start Topic A');
+  });
+
+  const page = await context.newPage();
+  await page.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(page);
+  const staleSessionId = await page.evaluate(async () => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    const staleState = await original({type:'blbSuiteGetStudyUiState'});
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:(message, ...args) => message?.type === 'blbSuiteGetStudyUiState'
+        ? Promise.resolve(staleState)
+        : original(message, ...args)
+    });
+    return staleState.currentSession.id;
+  });
+
+  const switched = await extensionWorker.evaluate(async () => {
+    const stopped = await stopStudyRecording();
+    if (!stopped.ok) throw new Error('Could not stop Topic A');
+    const started = await startStudyTopicFromPopup('Popup Stop Topic B');
+    if (!started.ok) throw new Error('Could not start Topic B');
+    return chrome.storage.local.get('currentStudySessionId');
+  });
+  expect(switched.currentStudySessionId).not.toBe(staleSessionId);
+
+  await expect(page.locator('#stopTopic')).toBeEnabled();
+  await page.locator('#stopTopic').click();
+  await expect(page.locator('#studyStatus')).toContainText(
+    'The recording changed in another popup. Refresh and try again.'
+  );
+
+  const finalState = await extensionWorker.evaluate(async () => {
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    return {
+      currentStudySessionId:state.currentStudySessionId,
+      current:state.studySessions.find(session => session.id === state.currentStudySessionId)
+    };
+  });
+  expect(finalState.current.title).toBe('Popup Stop Topic B');
+  expect(finalState.currentStudySessionId).not.toBe(staleSessionId);
+  await page.close();
+});
+
+
+test('deleting a recording topic does not remove a replacement recording started during the Stop-to-delete gap', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({masterEnabled:true,studySelectedTopic:'Popup Delete Topic'});
+    const started = await startStudyTopicFromPopup('Popup Delete Topic');
+    if (!started.ok) throw new Error('Could not start the topic');
+  });
+
+  const page = await context.newPage();
+  page.on('dialog', dialog => dialog.accept());
+  await page.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(page);
+
+  await page.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:async (message, ...args) => {
+        const response = await original(message, ...args);
+        if (message?.type === 'blbSuiteStopStudyRecording' && response?.ok) {
+          const restarted = await original({
+            type:'blbSuiteStartStudyTopic',
+            title:'Popup Delete Topic',
+            note:''
+          });
+          globalThis.__replacementStartResult = restarted;
+        }
+        return response;
+      }
+    });
+  });
+
+  await page.locator('#clearStudy').click();
+  await page.locator('#clearSelectedTopic').click();
+  await expect(page.locator('#studyStatus')).toContainText(
+    'Study recording changed in another popup. The topic was not deleted.'
+  );
+
+  const finalState = await extensionWorker.evaluate(async () => {
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    return {
+      currentStudySessionId:state.currentStudySessionId,
+      current:state.studySessions.find(session => session.id === state.currentStudySessionId),
+      topicSessions:state.studySessions.filter(session => session.title === 'Popup Delete Topic')
+    };
+  });
+  expect(finalState.current).toBeTruthy();
+  expect(finalState.current.title).toBe('Popup Delete Topic');
+  expect(finalState.topicSessions.length).toBeGreaterThan(0);
+  await page.close();
+});

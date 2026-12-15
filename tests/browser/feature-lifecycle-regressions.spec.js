@@ -26,7 +26,7 @@ test('Study Sessions lifecycle creates a topic, edits notes, stops recording, an
   });
   expect(active.topicStats[normalizedTopic].notes).toBe(2);
 
-  const stopped = await send({ type: 'blbSuiteStopStudyRecording' });
+  const stopped = await send({ type: 'blbSuiteStopStudyRecording', sessionId:active.currentSession.id });
   expect(stopped).toMatchObject({ ok: true, recording: false });
 
   const persisted = await send({ type: 'blbSuiteGetStudyUiState' });
@@ -81,7 +81,12 @@ test('Study Sessions delete removes a topic and clears its active recording stat
   const started = await send({ type: 'blbSuiteStartStudyTopic', title: topic, note: 'Delete me' });
   expect(started).toMatchObject({ ok: true, recording: true, topic: normalizedTopic });
 
-  const deleted = await send({ type: 'blbSuiteClearStudyTopic', topic: normalizedTopic });
+  const activeBeforeDelete = await send({ type:'blbSuiteGetStudyUiState' });
+  const deleted = await send({
+    type:'blbSuiteClearStudyTopic',
+    topic:normalizedTopic,
+    expectedCurrentSessionId:activeBeforeDelete.currentSession.id
+  });
   expect(deleted).toMatchObject({ ok: true, topic: normalizedTopic });
 
   const state = await send({ type: 'blbSuiteGetStudyUiState' });
@@ -110,8 +115,12 @@ test('Study Sessions deleting an inactive topic preserves the active topic and i
   expect(await send({ type: 'blbSuiteStartStudyTopic', title: activeTopic, note: 'Active note' }))
     .toMatchObject({ ok: true, topic: activeTitle, recording: true });
 
-  expect(await send({ type: 'blbSuiteClearStudyTopic', topic: inactiveTitle }))
-    .toMatchObject({ ok: true, topic: inactiveTitle });
+  const activeBeforeDelete = await send({ type:'blbSuiteGetStudyUiState' });
+  expect(await send({
+    type:'blbSuiteClearStudyTopic',
+    topic:inactiveTitle,
+    expectedCurrentSessionId:activeBeforeDelete.currentSession.id
+  })).toMatchObject({ ok:true, topic:inactiveTitle });
 
   const state = await send({ type: 'blbSuiteGetStudyUiState' });
   expect(state).toMatchObject({

@@ -465,8 +465,8 @@ function startStudyTopicFromPopup(title, note = "", refreshAlarm, requestId = ''
     return startStudyTopicFromPopupUnlocked(title, note, refreshAlarm, !!token);
   });
 }
-function stopStudyRecording(reason = 'manual', clearAlarm) {
-  return runStudyMutation(() => stopStudyRecordingUnlocked(reason, clearAlarm));
+function stopStudyRecording(reason = 'manual', clearAlarm, expectedSessionId = '') {
+  return runStudyMutation(() => stopStudyRecordingUnlocked(reason, clearAlarm, expectedSessionId));
 }
 function addStudyNoteToTopic(topic, note, expectedSessionId = "") {
   return runStudyMutation(() => addStudyNoteToTopicUnlocked(topic, note, expectedSessionId));
@@ -486,8 +486,8 @@ function recordStudySearchTerm(text, expectedSessionId = '') {
 function recordStudyEntry(text, book, parsed, version = "kjv") {
   return runStudyMutation(() => recordStudyEntryUnlocked(text, book, parsed, version));
 }
-function clearStudyTopic(topic, clearAlarm) {
-  return runStudyMutation(() => clearStudyTopicUnlocked(topic, clearAlarm));
+function clearStudyTopic(topic, clearAlarm, expectedCurrentSessionId = null) {
+  return runStudyMutation(() => clearStudyTopicUnlocked(topic, clearAlarm, expectedCurrentSessionId));
 }
 function clearStudySessions(clearAlarm) {
   return runStudyMutation(() => clearStudySessionsUnlocked(clearAlarm));
@@ -708,15 +708,23 @@ async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm =
   return {ok:true, topic:session.title, recording:true};
 }
 
-async function stopStudyRecordingUnlocked(reason = 'manual', clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM)) {
+async function stopStudyRecordingUnlocked(reason = 'manual', clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM), expectedSessionId = '') {
+  let current = null;
+  if (reason === 'inactivity' || expectedSessionId) {
+    const data = await getStudySessions();
+    current = data.sessions.find(s => s.id === data.currentId) || null;
+  }
+  // Popup Stop is bound to the recording shown in that popup. A stale popup
+  // must not stop a different topic that another popup started in the meantime.
+  if (expectedSessionId && current?.id !== String(expectedSessionId)) {
+    return {ok:false, reason:'stale-session', recording:!!current, recordingTopic:current?.title || ''};
+  }
   invalidateStudyAutoStopAlarmRefresh();
   let pausedTopic = '';
-  if (reason === 'inactivity') {
-    const data = await getStudySessions();
-    const current = data.sessions.find(s => s.id === data.currentId);
-    if (current && String(current.title || '').trim() && String(current.title || '').trim().toLowerCase() !== 'uncategorized') {
-      pausedTopic = current.title;
-    }
+  if (reason === 'inactivity' && current &&
+      String(current.title || '').trim() &&
+      String(current.title || '').trim().toLowerCase() !== 'uncategorized') {
+    pausedTopic = current.title;
   }
   await chrome.storage.local.set({
     currentStudySessionId:null,
@@ -1476,10 +1484,14 @@ async function exportStudySessions(filterText='') {
 }
 
 
-async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM)) {
+async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM), expectedCurrentSessionId = null) {
   const target = String(topic || '').trim().toLowerCase();
   if (!target) return {ok:false, reason:'no-topic'};
   const data = await getStudySessions();
+  if (expectedCurrentSessionId !== null && String(data.currentId || '') !== String(expectedCurrentSessionId || '')) {
+    const current = data.sessions.find(session => session.id === data.currentId) || null;
+    return {ok:false, reason:'stale-session', recording:!!current, recordingTopic:current?.title || ''};
+  }
   const kept = data.sessions.filter(session => String(session?.title || '').trim().toLowerCase() !== target);
   if (kept.length === data.sessions.length) return {ok:false, reason:'topic-not-found'};
   const remainingTopics = studySessionTopics(kept);
@@ -4413,7 +4425,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'blbSuiteClearStudyTopic') {
-    try { sendResponse(await clearStudyTopic(message.topic)); } catch (error) { sendResponse({ok:false, error:String(error)}); }
+    if (!Object.prototype.hasOwnProperty.call(message, 'expectedCurrentSessionId')) {
+      sendResponse({ok:false, reason:'stale-session'});
+      return true;
+    }
+    const expectedCurrentSessionId = String(message.expectedCurrentSessionId || '');
+    try { sendResponse(await clearStudyTopic(message.topic, undefined, expectedCurrentSessionId)); }
+    catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
 
@@ -4787,7 +4805,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'blbSuiteStopStudyRecording') {
-    try { sendResponse(await stopStudyRecording()); } catch (error) { sendResponse({ok:false, error:String(error)}); }
+    const expectedSessionId = String(message.sessionId || '').trim();
+    if (!expectedSessionId) { sendResponse({ok:false, reason:'stale-session'}); return true; }
+    try { sendResponse(await stopStudyRecording('manual', undefined, expectedSessionId)); }
+    catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
 

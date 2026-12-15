@@ -153,8 +153,12 @@ test.describe('Study Sessions backup and restore', () => {
     const originalTopic = 'Backup original ' + Date.now();
     await send(page, { type: 'blbSuiteStartStudyTopic', title: originalTopic, note: 'Original saved note' });
     const original = await readStudyBackupData(extensionWorker);
+    const activeBeforeStop = await send(page, { type:'blbSuiteGetStudyUiState' });
 
-    await send(page, { type: 'blbSuiteStopStudyRecording' });
+    await send(page, {
+      type:'blbSuiteStopStudyRecording',
+      sessionId:activeBeforeStop.currentSession.id
+    });
     await send(page, { type: 'blbSuiteStartStudyTopic', title: 'Temporary replacement ' + Date.now(), note: 'Temporary note' });
     await extensionWorker.evaluate(() => chrome.storage.local.set({
       masterEnabled: false,
@@ -295,7 +299,11 @@ test.describe('Study Sessions backup and restore', () => {
     let page = await openPopup(context, extensionId);
     const topic = 'Study persistence ' + Date.now();
     await send(page, { type: 'blbSuiteStartStudyTopic', title: topic, note: 'Keep this note after reopening' });
-    await send(page, { type: 'blbSuiteStopStudyRecording' });
+    const activeBeforeStop = await send(page, { type:'blbSuiteGetStudyUiState' });
+    await send(page, {
+      type:'blbSuiteStopStudyRecording',
+      sessionId:activeBeforeStop.currentSession.id
+    });
     await extensionWorker.evaluate(() => chrome.storage.local.set({
       masterEnabled: false,
       redirectEnabled: true,
