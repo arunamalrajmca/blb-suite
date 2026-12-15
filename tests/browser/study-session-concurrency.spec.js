@@ -675,3 +675,34 @@ test('a stale popup Stop request cannot stop a replacement Study recording', asy
   expect(result.currentId).not.toBe(result.firstId);
   expect(result.current.title).toBe('Stop Guard Topic B');
 });
+
+
+test('deleting a topic aborts if another popup restarts it after Stop', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const topic = 'Delete Guard Topic';
+    const started = await startStudyTopicFromPopup(topic);
+    if (!started.ok) throw new Error('Could not start the topic');
+    const stopped = await stopStudyRecording();
+    if (!stopped.ok) throw new Error('Could not stop the topic');
+    const restarted = await startStudyTopicFromPopup(topic);
+    if (!restarted.ok) throw new Error('Could not restart the topic');
+
+    const deleted = await clearStudyTopic(topic, undefined, '');
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+    return {deleted,currentId:state.currentStudySessionId,current,sessions:state.studySessions};
+  });
+
+  expect(result.deleted).toMatchObject({
+    ok:false,
+    reason:'stale-session',
+    recording:true,
+    recordingTopic:'Delete Guard Topic'
+  });
+  expect(result.currentId).toBeTruthy();
+  expect(result.current.title).toBe('Delete Guard Topic');
+  expect(result.sessions.some(session => session.title === 'Delete Guard Topic')).toBe(true);
+});
