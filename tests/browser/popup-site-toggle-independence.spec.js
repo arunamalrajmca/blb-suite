@@ -953,3 +953,35 @@ test('PDF popup Show on BLB toggle saves local and browser-viewer preferences an
     expect(clickWasAllowed, 'PDF OFF must block the actual right-click action').toBe(false);
   }
 });
+
+test('failed pending-permission cleanup alarm rolls back only its own stored intent', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    pendingSiteFeatureToggles:{},
+    siteFeaturePreferenceRequestIds:{}
+  });
+  await extensionWorker.evaluate(() => {
+    chrome.alarms.create = async () => { throw new Error('simulated-alarm-failure'); };
+  });
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect.poll(() => page.locator('body').evaluate(body =>
+    !body.classList.contains('popup-loading')
+  )).toBe(true);
+
+  const response = await page.evaluate(() => chrome.runtime.sendMessage({
+    type:'blbSuitePrepareSiteFeatureToggle',
+    origin:'https://example.com/*',
+    feature:'pageButton'
+  }));
+  expect(response.ok).toBe(false);
+  expect(response.error).toContain('simulated-alarm-failure');
+  const stored = await extensionWorker.evaluate(() => chrome.storage.local.get({
+    pendingSiteFeatureToggles:{},siteFeaturePreferenceRequestIds:{}
+  }));
+  expect(stored.pendingSiteFeatureToggles).toEqual({});
+  expect(stored.siteFeaturePreferenceRequestIds).toEqual({});
+  await page.close();
+});
