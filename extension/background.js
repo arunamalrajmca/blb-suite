@@ -1320,7 +1320,7 @@ async function recordStudyStrongUnlocked(entry, expectedSessionId = undefined) {
   if (!value) return false;
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
-  if (expectedSessionId && current?.id !== String(expectedSessionId)) return null;
+  if (expectedSessionId !== undefined && current?.id !== String(expectedSessionId || '')) return null;
   if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return false;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   if (!Array.isArray(current.strongs)) current.strongs = [];
@@ -1368,7 +1368,7 @@ async function recordStudySearchTermUnlocked(text, expectedSessionId = undefined
     : rawTerm;
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
-  if (expectedSessionId && current?.id !== String(expectedSessionId)) return null;
+  if (expectedSessionId !== undefined && current?.id !== String(expectedSessionId || '')) return null;
   if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return false;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   if (!Array.isArray(current.searchTerms)) current.searchTerms = [];
@@ -1384,7 +1384,7 @@ async function recordStudySearchTermUnlocked(text, expectedSessionId = undefined
 async function recordStudyEntryUnlocked(text, book, parsed, version="kjv", expectedSessionId = undefined) {
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
-  if (expectedSessionId && current?.id !== String(expectedSessionId)) return null;
+  if (expectedSessionId !== undefined && current?.id !== String(expectedSessionId || '')) return null;
   if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return false;
   const activityAt = Date.now();
   const sessions = data.sessions;
