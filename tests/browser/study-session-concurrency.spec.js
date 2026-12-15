@@ -348,7 +348,7 @@ test('Study mutation and capture messages reject non-popup extension pages', asy
   context, extensionId, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.clear();
-  const topic = 'Study message boundary ' + Date.now();
+  const topic = 'Study Message Boundary ' + Date.now();
   const started = await extensionWorker.evaluate(async value => startStudyTopicFromPopup(value), topic);
   expect(started).toMatchObject({ok:true});
 
