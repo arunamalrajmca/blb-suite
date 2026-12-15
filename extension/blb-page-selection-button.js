@@ -148,7 +148,7 @@
     function setBlbPageButtonVisible(visible) {
       blbPageButtonVisible = !!visible;
       const button = document.getElementById(BLB_PAGE_BUTTON_ID);
-      if (button) button.style.display = blbPageButtonVisible ? 'block' : 'none';
+      if (button) button.style.setProperty('display', blbPageButtonVisible ? 'block' : 'none', 'important');
       syncBlbPageSelectionDomObserver();
       // Keep the right-click Show on BLB item synchronized with the exact same
       // live eligibility state. The background handler also receives tab context
