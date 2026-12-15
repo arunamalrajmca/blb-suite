@@ -1018,11 +1018,26 @@ test('Study export topic filtering safely ignores sessions with missing or non-s
     /^data:application\/pdf;base64,/.test(entry.url || '')
   );
   expect(item).toBeDefined();
-  expect(item.filename).toMatch(/KJV_Scripture_Tools_Notes_Export Regression \d+\.pdf$/);
   const pdf = Buffer.from(item.url.split(',')[1], 'base64').toString('latin1');
   expect(pdf).toContain('Grace');
   expect(pdf).toContain('Grace Export Remains Available');
   expect(pdf).not.toContain('SESSION: 42');
+
+  const suggestedFilename = await extensionWorker.evaluate(async () => {
+    const originalDownload = chrome.downloads.download;
+    let filename = '';
+    chrome.downloads.download = (options, callback) => {
+      filename = options.filename;
+      callback(123);
+    };
+    try {
+      await exportStudySessions('topic: Grace');
+      return filename;
+    } finally {
+      chrome.downloads.download = originalDownload;
+    }
+  });
+  expect(suggestedFilename).toBe('KJV_Scripture_Tools_Notes_Grace.pdf');
 });
 
 test('Study export: selected Study Topic exports a PDF containing its saved reference and note', async ({
