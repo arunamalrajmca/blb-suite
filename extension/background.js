@@ -373,7 +373,13 @@ function normalizeStudyTopic(value) {
   return titleCaseStudyTopic(value);
 }
 
-async function getStudyUiState() {
+function getStudyUiState() {
+  // Popup state spans sessions and pause metadata. Read it within the same
+  // queue as writes so one response cannot mix snapshots from different moments.
+  return runStudyMutation(() => getStudyUiStateUnlocked());
+}
+
+async function getStudyUiStateUnlocked() {
   const data = await getStudySessions();
   const sessionTopics = studySessionTopics(data.sessions);
   const topics = [...data.savedTopics];
