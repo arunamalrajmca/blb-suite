@@ -26,6 +26,9 @@ test('example.com selection control is created on the first selection after expl
   }), { timeout: 10000 }).toBe(true);
 
   await page.evaluate(() => {
+    const hostStyle = document.createElement('style');
+    hostStyle.textContent = '#blb-suite-page-selection-button { display: block !important; }';
+    document.head.appendChild(hostStyle);
     const target = document.createElement('p');
     target.id = 'blb-ci-selection-target';
     target.textContent = 'John 3:16';
@@ -70,5 +73,32 @@ test('example.com selection control is created on the first selection after expl
     });
     return result?.result || '';
   })).toBe('John 3:16');
-  await expect(page.locator('#blb-suite-page-selection-button')).toBeVisible({timeout:10000});
+  const button = page.locator('#blb-suite-page-selection-button');
+  await expect(button).toBeVisible({timeout:10000});
+
+  // A hostile host-page !important rule must not keep the control visible
+  // after the user starts a new selection gesture and invalidates the old one.
+  await page.locator('#blb-ci-selection-target').evaluate(element => {
+    element.dispatchEvent(new MouseEvent('mousedown', { bubbles:true, button:0 }));
+  });
+  await expect(button).toBeHidden();
+
+  // A fresh valid selection must still restore the control after invalidation.
+  await extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: 'https://example.com/*' });
+    await chrome.scripting.executeScript({
+      target: { tabId: tabs[0].id },
+      world: 'ISOLATED',
+      func: () => {
+        const target = document.getElementById('blb-ci-selection-target');
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        window.__blbSuitePageButtonHandlersV2.mouseup();
+      }
+    });
+  });
+  await expect(button).toBeVisible({timeout:10000});
 });
