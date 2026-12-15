@@ -645,8 +645,8 @@ async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm =
   );
 
   // Start recording into the most recent existing session for this topic.
-  // Starting a different topic automatically switches recording away from the
-  // previous topic; there is no implicit "Continue" mode anymore.
+  // A different topic cannot replace an active recording; stop the current
+  // recording first so stale popup state cannot silently switch topics.
   let session;
   if (matches.length) {
     session = matches[matches.length - 1];
