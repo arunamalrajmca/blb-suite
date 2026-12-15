@@ -883,3 +883,50 @@ test('B commands started without a recording cannot capture a later Study sessio
   expect(result.title).toBe('Started after B command');
   expect(result.strongs).toEqual([]);
 });
+
+
+test('selection captures stay with the Study session active when the selection action began', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const originalOpen = openBlbDestination;
+    const source = await startStudyTopicFromPopup('Selection source');
+    if (!source.ok) throw new Error('Could not start source recording');
+    const snapshot = await chrome.storage.local.get({currentStudySessionId:null});
+    const expectedSessionId = String(snapshot.currentStudySessionId || '');
+    const stopped = await stopStudyRecording();
+    if (!stopped.ok) throw new Error('Could not stop source recording');
+    const replacement = await startStudyTopicFromPopup('Selection replacement');
+    if (!replacement.ok) throw new Error('Could not start replacement recording');
+    try {
+      // Simulate the selection handler's asynchronous DOM/context resolution:
+      // the originating session ID is retained while the user switches topics.
+      openBlbDestination = async () => ({id:12345});
+      await openSharedSelectionAction({
+        tabId:1,
+        tabUrl:'https://example.com/article',
+        text:'John 3:16',
+        behavior:{activeIfNew:true,activateExisting:true},
+        expectedStudySessionId
+      });
+      const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+      const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+      const original = state.studySessions.find(session => session.id === expectedSessionId);
+      return {
+        currentTitle:current?.title || '',
+        currentRefs:current?.refs || [],
+        originalTitle:original?.title || '',
+        originalRefs:original?.refs || []
+      };
+    } finally {
+      openBlbDestination = originalOpen;
+      await stopStudyRecording();
+    }
+  });
+
+  expect(result.currentTitle).toBe('Selection replacement');
+  expect(result.currentRefs).toEqual([]);
+  expect(result.originalTitle).toBe('Selection source');
+  expect(result.originalRefs).toEqual([]);
+});
