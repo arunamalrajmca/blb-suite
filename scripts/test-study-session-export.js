@@ -85,4 +85,14 @@ const notePages = [...longNotePdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*
   .filter(stream => stream.includes('LongNoteSegment'));
 assert.ok(notePages.length >= 2, 'a long note should continue across PDF pages');
 
+// Search-term history is uncapped; a long imported list must continue across pages.
+const longSearchTerms = Array.from({length:180}, (_,i) => `SearchTermSegment${i}`);
+const longSearchPdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:'Long Search Terms',date:'2026-10-27',refs:[],strongs:[],searchTerms:longSearchTerms,notes:[]})
+), 'base64').toString('binary');
+const searchTermPages = [...longSearchPdf.matchAll(/<< \/Length \d+ >>\\nstream\\n([\\s\\S]*?)\\nendstream/g)]
+  .map(match => match[1])
+  .filter(stream => stream.includes('SearchTermSegment'));
+assert.ok(searchTermPages.length >= 2, 'long search-term history should continue across PDF pages');
+
 console.log('PASS: Study Sessions formatting, filtering, aliases, duplicate references, notes, and PDF contracts');
