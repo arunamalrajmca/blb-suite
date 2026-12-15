@@ -1941,8 +1941,8 @@ test('a stale second popup cannot switch an active Study recording to another to
   context, extensionId, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.clear();
-  const firstTopic = 'First popup recording';
-  const secondTopic = 'Stale popup selection';
+  const firstTopic = 'First Popup Recording';
+  const secondTopic = 'Stale Popup Selection';
   await extensionStorage.set({
     masterEnabled:true,
     studyTopics:[firstTopic, secondTopic],
