@@ -165,14 +165,21 @@
         commands = [];
         y = top;
         commands.push(`${blue} rg`);
-        commands.push('BT','/F4 21 Tf',`${left} ${y} Td`,`(${esc(topic.title || 'Bible Study')}${continuation ? ' - Continued' : ''}) Tj`,'ET');
-        y -= 11;
+        const titleText = `${topic.title || 'Bible Study'}${continuation ? ' - Continued' : ''}`;
+        const titleLines = wrapToWidth(titleText, right-left, 21, true);
+        for (let i=0;i<titleLines.length;i++) {
+          commands.push('BT','/F4 21 Tf',`${left} ${y-(i*24)} Td`,`(${esc(titleLines[i])}) Tj`,'ET');
+        }
+        y -= 11 + ((titleLines.length-1)*24);
         commands.push(`${blue} RG`,'1.1 w',`${left} ${y} m ${right} ${y} l S`);
         y -= 28;
         if (!continuation && topic.date) {
           commands.push(`${dark} rg`);
-          commands.push('BT','/F3 13 Tf',`${left} ${y} Td`,`(${esc(`Date  ${topic.date}`)}) Tj`,'ET');
-          y -= 34;
+          const dateLines = wrapToWidth(`Date  ${topic.date}`, right-left, 13, false);
+          for (let i=0;i<dateLines.length;i++) {
+            commands.push('BT','/F3 13 Tf',`${left} ${y-(i*18)} Td`,`(${esc(dateLines[i])}) Tj`,'ET');
+          }
+          y -= 34 + ((dateLines.length-1)*18);
         } else {
           y -= 6;
         }
@@ -346,7 +353,9 @@
         // leaving one stranded bullet at the bottom of a page.
         // If the section is too large to fit on one page, normal pagination is
         // retained so long Notes sections can flow naturally across pages.
-        const freshPageY = topic.date ? (top - 11 - 28 - 34) : (top - 11 - 28 - 6);
+        const titleLineCount = wrapToWidth(topic.title || 'Bible Study', right-left, 21, true).length;
+        const dateLineCount = topic.date ? wrapToWidth(`Date  ${topic.date}`, right-left, 13, false).length : 0;
+        const freshPageY = top - 11 - ((titleLineCount-1)*24) - 28 - (topic.date ? 34 + ((dateLineCount-1)*18) : 6);
         const freshPageCapacity = freshPageY - contentBottom;
         const completeNotesHeight = headingHeight + notesHeight;
         if (completeNotesHeight <= freshPageCapacity) {
