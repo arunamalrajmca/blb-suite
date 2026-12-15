@@ -59,11 +59,11 @@
 
       for (const session of list) {
         if (typeof session.title !== 'string') {
-        session.title = '';
-        changed = true;
-      }
+          session.title = '';
+          changed = true;
+        }
 
-      const originalId = typeof session.id === 'string' ? session.id.trim() : '';
+        const originalId = typeof session.id === 'string' ? session.id.trim() : '';
         let sessionId = originalId;
         if (!sessionId || usedSessionIds.has(sessionId)) {
           do {
