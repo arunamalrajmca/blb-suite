@@ -30,8 +30,11 @@
     }
 
     function studyTopicStorageKey(session) {
+      // Topic identity follows the same case/whitespace rules as topic
+      // creation and UI grouping. Do not apply NFKC here: Study topic titles
+      // are user-authored labels, not external Bible/reference input.
       const titleKey = typeof session?.title === 'string'
-        ? normalizeStudyNoteKey(session.title)
+        ? session.title.trim().replace(/\s+/g, ' ').toLowerCase()
         : '';
       // A missing/blank legacy title does not identify a shared Study Topic.
       // Keep those sessions isolated so unrelated histories are not deduplicated.
