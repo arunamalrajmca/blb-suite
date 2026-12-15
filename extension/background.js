@@ -79,7 +79,9 @@ function redirectToHomepage() {
   chrome.tabs.update({url: DEFAULT_HOMEPAGE_URL});
 }
 
-bookData.forEach(book => { book.aliases =function resolveStudyBookIdentity(value) {
+bookData.forEach(book => { book.aliases = buildBookAliases(book); });
+
+function resolveStudyBookIdentity(value) {
   const raw = String(value || '').replace(/\s+/g, ' ').trim();
   if (!raw) return null;
   const lower = raw.toLowerCase();
@@ -139,8 +141,6 @@ function canonicalStoredRef(item) {
   };
 }
 
-const { normalizeStudyNoteKey, titleCaseStudyNote, canonicalStoredStrong, studyTopicStorageKey, sanitizeStudySessions } = BLBStudySessionNormalization.createStudySessionNormalizationHelpers({ canonicalStoredRef });
-
 const studySessionService = BLBStudySessionServiceModule.createStudySessionService({
   chrome,
   bookData,
@@ -167,8 +167,6 @@ for (const name of [
     enumerable:true,
     get:() => studySessionService[name]
   });
-}
-Sessions(`date: ${value}`);
 }
 
 const { canonicalMultiVerseSet, getContinuousSameChapterRange, expandMultiVerseRefsToVerses, compactMultiVerseVerses } = BLBMultiVerseReferenceHelpers.createMultiVerseReferenceHelpers({ canonicalStoredRef, bookData });

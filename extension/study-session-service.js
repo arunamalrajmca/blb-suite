@@ -43,6 +43,8 @@ function createStudySession(title, date = new Date()) {
   };
 }
 
+const { normalizeStudyNoteKey, titleCaseStudyNote, canonicalStoredStrong, studyTopicStorageKey, sanitizeStudySessions } = BLBStudySessionNormalization.createStudySessionNormalizationHelpers({ canonicalStoredRef });
+
 async function notifyStudyUiChanged() {
   try { await chrome.runtime.sendMessage({type:'blbSuiteStudyUiChanged'}); } catch (_) {}
 }
