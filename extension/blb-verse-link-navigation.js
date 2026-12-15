@@ -49,6 +49,7 @@
     const cleanup = () => {
       if (!active) return;
       active = false;
+      clickIntentGeneration++;
       observer?.disconnect();
       listenerController.abort();
       if (scheduledFrame) cancelAnimationFrame(scheduledFrame);
@@ -156,7 +157,7 @@
       const pending = openBlbDestinationFromContent(targetUrl);
       if (pending && typeof pending.then === "function") {
         const fallbackToDestination = () => {
-          if (currentClickIntent !== clickIntentGeneration ||
+          if (!active || currentClickIntent !== clickIntentGeneration ||
               location.href !== sourceDocumentUrl || !link.isConnected) return;
           try { location.assign(targetUrl); } catch (_) {}
         };
