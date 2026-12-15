@@ -32,17 +32,31 @@
         // may have ref.text values such as "Psalm 12:6-7"; never carry the book
         // name into the References column because the book is already in the
         // first table column. Prefer the structured chapter/from/to fields.
+        // Keep Bible versions distinct in the PDF. The stored Study history
+        // treats a reference in two versions as two separate records; dropping
+        // the version here silently collapsed those records into one location.
         const seenBookRefs = new Set();
         const bookRefs = refs
-          .sort((a,b) => (a.chapter-b.chapter) || ((a.from ?? 0)-(b.from ?? 0)) || ((a.to ?? 0)-(b.to ?? 0)))
+          .sort((a,b) =>
+            (a.chapter-b.chapter) ||
+            ((a.from ?? 0)-(b.from ?? 0)) ||
+            ((a.to ?? 0)-(b.to ?? 0)) ||
+            String(a.version || 'kjv').localeCompare(String(b.version || 'kjv'))
+          )
           .map(ref => {
             const chapter = Number(ref.chapter);
             if (!Number.isInteger(chapter)) return '';
-            if (ref.from == null) return String(chapter);
-            const from = Number(ref.from);
-            const to = ref.to == null ? from : Number(ref.to);
-            if (!Number.isInteger(from) || !Number.isInteger(to)) return '';
-            return `${chapter}:${from}${to !== from ? `-${to}` : ''}`;
+            let refText;
+            if (ref.from == null) {
+              refText = String(chapter);
+            } else {
+              const from = Number(ref.from);
+              const to = ref.to == null ? from : Number(ref.to);
+              if (!Number.isInteger(from) || !Number.isInteger(to)) return '';
+              refText = `${chapter}:${from}${to !== from ? `-${to}` : ''}`;
+            }
+            const version = String(ref.version || 'kjv').trim().toUpperCase() || 'KJV';
+            return `${refText} (${version})`;
           })
           .filter(Boolean)
           .filter(refText => {
@@ -238,212 +252,3 @@
           const canonicalBookName = studyBookDisplayName(book.name);
           const bookName = canonicalBookName === 'Psalms' ? 'Psalm' : canonicalBookName;
           let lineIndex = 0;
-          while (lineIndex < refLines.length) {
-            // Split an oversized single-book row across pages. Reserving the
-            // complete row and moving only once is insufficient for imported
-            // histories with hundreds of references for one book.
-            if (y - contentBottom < 25) {
-              startPage(topic, true);
-              drawHeader(true);
-            }
-            const availableLines = Math.max(1, Math.floor((y - contentBottom - 6) / 15));
-            const fragmentLines = refLines.slice(lineIndex, lineIndex + availableLines);
-            const rowH = Math.max(25, fragmentLines.length * 15 + 6);
-            commands.push(`${dark} rg`);
-            commands.push(`${tableX} ${y-rowH} m ${right} ${y-rowH} l S`);
-            commands.push(`${tableX} ${y-rowH} m ${tableX} ${y} l S`);
-            commands.push(`${tableMid} ${y-rowH} m ${tableMid} ${y} l S`);
-            commands.push(`${right} ${y-rowH} m ${right} ${y} l S`);
-            const rowLabel = bookName;
-            commands.push('BT','/F4 12.2 Tf',`${tableX+8} ${y-18} Td`,`(${esc(rowLabel)}) Tj`,'ET');
-            for (let i=0;i<fragmentLines.length;i++) {
-              drawJustifiedLine('F1',12,refX,y-18-(i*15),fragmentLines[i],refWidth,false,i===fragmentLines.length-1);
-            }
-            y -= rowH;
-            lineIndex += fragmentLines.length;
-            if (lineIndex < refLines.length) {
-              startPage(topic, true);
-              drawHeader(true);
-            }
-          }
-        }
-        commands.push(`${lightLine} RG`,'0.7 w',`${tableX} ${y} m ${right} ${y} l S`);
-      };
-    
-      const drawStrongs = topic => {
-        const greek = [...new Set((topic.strongs||[]).filter(v => /^G\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
-        const hebrew = [...new Set((topic.strongs||[]).filter(v => /^H\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
-        if (!greek.length && !hebrew.length) {
-          drawSectionHeading("Strongs", topic);
-          return;
-        }
-
-        const rows = [];
-        if (greek.length) rows.push(['G - Greek', greek.join(', ')]);
-        if (hebrew.length) rows.push(['H - Hebrew', hebrew.join(', ')]);
-        const tableX=left, tableMid=left+126, tableW=right-left, valueX=tableMid+10, valueWidth=right-valueX-8;
-        const rowParts = rows.map(row => wrapToWidth(row[1], valueWidth, 11.2, false));
-        // Keep the Strongs heading with at least the first table fragment.
-        drawSectionHeading("Strongs", topic, 25);
-        for (let rowIndex=0;rowIndex<rows.length;rowIndex++) {
-          const parts=rowParts[rowIndex];
-          let lineIndex=0;
-          while (lineIndex<parts.length) {
-            if (y-contentBottom<25) startPage(topic,true);
-            // Split very large Greek/Hebrew lists into page-sized table fragments.
-            // This avoids placing an entire imported row below the printable area.
-            const availableLines=Math.max(1,Math.floor((y-contentBottom-10)/14));
-            const fragment=parts.slice(lineIndex,lineIndex+availableLines);
-            const h=Math.max(25,fragment.length*14+10);
-            commands.push(`${tableFill} rg`,`${tableX} ${y-h} ${tableW} ${h} re f`);
-            commands.push(`${lightLine} RG`,'0.7 w',`${tableX} ${y} m ${right} ${y} l S`,`${tableX} ${y-h} m ${right} ${y-h} l S`,`${tableX} ${y} m ${tableX} ${y-h} l S`,`${tableMid} ${y} m ${tableMid} ${y-h} l S`,`${right} ${y} m ${right} ${y-h} l S`);
-            const label=lineIndex===0?rows[rowIndex][0]:`${rows[rowIndex][0]} (continued)`;
-            const labelY=y-17;
-            commands.push(`${dark} rg`,'BT','/F4 11.5 Tf',`${tableX+8} ${labelY} Td`,`(${esc(label)}) Tj`,'ET');
-            for(let j=0;j<fragment.length;j++) drawJustifiedLine('F1',11.2,valueX,labelY-14*j,fragment[j],valueWidth,false,j===fragment.length-1);
-            y-=h;
-            lineIndex+=fragment.length;
-            if(lineIndex<parts.length) startPage(topic,true);
-          }
-        }
-      };
-
-      const drawSearchTerms = topic => {
-        const terms = [...new Set((topic.searchTerms||[]).map(v=>String(v||'').trim().replace(/\s+/g,' ')).filter(Boolean))];
-        if (!terms.length) {
-          drawSectionHeading('Search Terms', topic);
-          return;
-        }
-        const text = terms.join(', ');
-        const termX = left + 5;
-        const termWidth = right - termX - 5;
-        const termLines = wrapToWidth(text, termWidth, 12, true);
-        // Keep the heading with at least the first rendered Search Terms line.
-        drawSectionHeading('Search Terms', topic, 16 + 8);
-        commands.push(`${dark} rg`);
-        // Search-term history is not capped, so an imported topic can contain
-        // more wrapped lines than fit on one page. Paginate each line instead
-        // of moving once and allowing the rest of the section below the footer.
-        for (let i=0;i<termLines.length;i++) {
-          ensureSpace(16, topic);
-          drawJustifiedLine('F2',12,termX,y,termLines[i],termWidth,true,i===termLines.length-1);
-          y -= 16;
-        }
-        y -= 8;
-      };
-    
-      const drawNotes = topic => {
-        if (!topic.notes.length) {
-          drawSectionHeading('Notes', topic);
-          return;
-        }
-        const noteX = left + 20;
-        const noteWidth = right - noteX - 5;
-        const safeWrapNote = value => wrapToWidth(value, noteWidth, 12, true);
-        const noteBlocks = topic.notes.map(note => {
-          const noteLines = safeWrapNote(note);
-          return { noteLines, height: noteLines.length * 17 + 12 };
-        });
-        const notesHeight = noteBlocks.reduce((sum, block) => sum + block.height, 0);
-        const headingHeight = 50;
-    
-        // If the complete Notes section is small enough to fit on a fresh page,
-        // keep the heading and every bullet together whenever the current page
-        // does not have enough room. This prevents a small Notes block from
-        // leaving one stranded bullet at the bottom of a page.
-        // If the section is too large to fit on one page, normal pagination is
-        // retained so long Notes sections can flow naturally across pages.
-        const titleLineCount = wrapToWidth(topic.title || 'Bible Study', right-left, 21, true).length;
-        const dateLineCount = topic.date ? wrapToWidth(`Date  ${topic.date}`, right-left, 13, false).length : 0;
-        const freshPageY = top - 11 - ((titleLineCount-1)*24) - 28 - (topic.date ? 34 + ((dateLineCount-1)*18) : 6);
-        const freshPageCapacity = freshPageY - contentBottom;
-        const completeNotesHeight = headingHeight + notesHeight;
-        if (completeNotesHeight <= freshPageCapacity) {
-          ensureSpace(completeNotesHeight, topic);
-          drawSectionHeading('Notes', topic);
-        } else {
-          const firstNote = noteBlocks[0];
-          drawSectionHeading('Notes', topic, firstNote.height);
-        }
-    
-        for (const block of noteBlocks) {
-          const {noteLines} = block;
-          // Paginate each note line independently. A single long legacy/imported
-          // note can exceed a page; reserving its full height only moves it once
-          // and then lets the remaining lines run below the printable area.
-          for (let i=0;i<noteLines.length;i++) {
-            ensureSpace(i === 0 ? 29 : 17, topic);
-            if (i === 0) {
-              commands.push(`${dark} rg`,'BT','/F2 12 Tf',`${left+5} ${y} Td`,'(\\267) Tj','ET');
-            }
-            drawJustifiedLine('F2',12,noteX,y,noteLines[i],noteWidth,true,i===noteLines.length-1);
-            y -= 17;
-          }
-          y -= 12;
-        }
-      };
-    
-      const addTopicFooter = topicIndex => {
-        commands.push(`${lightLine} RG`,'0.55 w',`${left} 55 m ${right} 55 l S`);
-        commands.push(`${muted} rg`);
-        commands.push('BT','/F3 8 Tf',`${left} 41 Td`,'(KJV SCRIPTURE TOOLS - BIBLE STUDY) Tj','ET');
-        commands.push('BT','/F1 7.6 Tf',`${left} 29 Td`,'(Select text as needed, then right-click and choose "Show on BLB".) Tj','ET');
-        commands.push(`${blue} rg`);
-        commands.push('BT','/F4 8.5 Tf',`${right-92} 29 Td`,'(KJV Scripture Tools user guide) Tj','ET');
-        commands.push(`${muted} rg`);
-        commands.push('BT','/F1 7.4 Tf',`${right-34} 41 Td`,`(${topicIndex}) Tj`,'ET');
-      };
-    
-      for (let topicIndex=0; topicIndex<topicPages.length; topicIndex++) {
-        const topic=topicPages[topicIndex];
-        startPage(topic,false);
-        drawReferences(topic);
-        y -= 10;
-        drawStrongs(topic);
-        y -= 8;
-        drawSearchTerms(topic);
-        y -= 8;
-        drawNotes(topic);
-        addTopicFooter(topicIndex+1);
-        finishCurrentPage();
-      }
-    
-      for (const page of pages) {
-        const stream=page.join('\n');
-        contentObjs.push(addObject(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`));
-      }
-      const pageObjs=[];
-      for(let i=0;i<contentObjs.length;i++) pageObjs.push(addObject(`<< /Type /Page /Parent PAGES_PLACEHOLDER /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 ${regularFont} 0 R /F2 ${boldFont} 0 R /F3 ${sansFont} 0 R /F4 ${sansBoldFont} 0 R >> >> /Contents ${contentObjs[i]} 0 R >>`));
-      const pagesObj=addObject(`<< /Type /Pages /Kids [${pageObjs.map(n=>`${n} 0 R`).join(' ')}] /Count ${pageObjs.length} >>`);
-      for(const pageObj of pageObjs) objects[pageObj-1]=objects[pageObj-1].replace('PAGES_PLACEHOLDER',`${pagesObj} 0 R`);
-      const catalogObj=addObject(`<< /Type /Catalog /Pages ${pagesObj} 0 R >>`);
-      let pdf='%PDF-1.4\n%PDFJS\n';
-      const offsets=[0];
-      for(let i=0;i<objects.length;i++){offsets.push(pdf.length); pdf += `${i+1} 0 obj\n${objects[i]}\nendobj\n`;}
-      const xrefOffset=pdf.length;
-      pdf += `xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
-      for(let i=1;i<=objects.length;i++) pdf += `${String(offsets[i]).padStart(10,'0')} 00000 n \n`;
-      pdf += `trailer\n<< /Size ${objects.length+1} /Root ${catalogObj} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
-      return btoa(pdf);
-    }
-    
-    function parseStudyFilter(text, prefix) {
-      const raw = String(text || '').trim();
-      const m = raw.match(new RegExp(`^${prefix}\\s*:\\s*(.+)$`, 'i'));
-      return m ? m[1].trim() : '';
-    }
-    
-    function filterStudySessions(sessions, text) {
-      const topic = parseStudyFilter(text, 'topic');
-      const dateRaw = parseStudyFilter(text, 'date');
-      let result = sessions;
-      if (topic) result = result.filter(s => String(s?.title || '').trim().toLowerCase() === topic.toLowerCase());
-      if (dateRaw) result = result.filter(s => s.date === dateRaw);
-      return result;
-    }
-
-    return { displayStudyDate, studySessionText, studySessionTopics, buildStudySessionsPdf, parseStudyFilter, filterStudySessions };
-  }
-
-  global.BLBStudySessionExport = { createStudySessionExportHelpers };
-})(globalThis);
