@@ -3822,7 +3822,41 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         });
         return true;
       });
-      if (prepared) await schedulePendingSiteFeatureToggleCleanup();
+      if (prepared) {
+        try {
+          await schedulePendingSiteFeatureToggleCleanup();
+        } catch (error) {
+          // Do not leave an unexpired permission intent without its cleanup
+          // alarm. Roll back only this request so a newer popup choice survives.
+          await serializePendingSiteFeatureToggleMutation(async () => {
+            const data = await chrome.storage.local.get({
+              pendingSiteFeatureToggles:{},siteFeaturePreferenceRequestIds:{}
+            });
+            const pending = data.pendingSiteFeatureToggles && typeof data.pendingSiteFeatureToggles === 'object'
+              ? {...data.pendingSiteFeatureToggles} : {};
+            const entries = Object.fromEntries(pendingSiteFeatureEntries(pending[permissionOrigin]));
+            const requestIds = data.siteFeaturePreferenceRequestIds && typeof data.siteFeaturePreferenceRequestIds === 'object'
+              ? {...data.siteFeaturePreferenceRequestIds} : {};
+            const requestKey = permissionOrigin + '|' + feature;
+            if (entries[feature]?.requestId === requestId && requestIds[requestKey] === requestId) {
+              delete entries[feature];
+              delete requestIds[requestKey];
+              const remaining = serializePendingSiteFeatureEntries(Object.entries(entries));
+              if (remaining) pending[permissionOrigin] = remaining;
+              else delete pending[permissionOrigin];
+              await chrome.storage.local.set({
+                pendingSiteFeatureToggles:pending,
+                siteFeaturePreferenceRequestIds:requestIds
+              });
+            }
+          });
+          // Reconcile any other outstanding intents; preserve the original
+          // alarm error as the result reported to the popup.
+          try { await schedulePendingSiteFeatureToggleCleanup(); } catch (_) {}
+          sendResponse({ok:false,error:String(error)});
+          return true;
+        }
+      }
       sendResponse(prepared ? {ok:true,pending:true,requestId} : {ok:false});
     } catch (error) { sendResponse({ok:false,error:String(error)}); }
     return true;
