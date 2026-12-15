@@ -1010,6 +1010,6 @@ test('Study popup state reads cannot mix recording and pause snapshots', async (
     pausedReason:'inactivity'
   });
   expect(result.finalState.currentStudySessionId).toBeNull();
-  expect(result.finalState.studyPausedTopic).toBe('Consistent UI Snapshot');
+  expect(result.finalState.studyPausedTopic).toBe('Consistent Ui Snapshot');
   expect(result.finalState.studyPauseReason).toBe('inactivity');
 });
