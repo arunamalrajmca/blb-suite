@@ -69,7 +69,7 @@ const exported = helpers.studySessionText({
   ],
   strongs: ['H430'], searchTerms: ['grace', 'mercy'], notes: ['Jesus', 'Jesus Christ', 'Prayer']
 });
-assert.match(exported, /DATE_JSON: "10\\/27\\/2026"/);
+assert.match(exported, /DATE_JSON: "10\/27\/2026"/);
 assert.equal((exported.match(/BOOK: Psalms/g) || []).length, 1, 'Psalm/Psalms aliases should share one book group');
 assert.match(exported, /REFS: 12:6-7 \(KJV\)/);
 assert.match(exported, /BOOK: John\nREFS: 3:16 \(ASV\), 3:16 \(KJV\)/);
