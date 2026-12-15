@@ -8360,8 +8360,11 @@ async function clearPageSelectionAfterBlbAction(tabId, documentId = null) {
 }
 
 async function handleOpenBibleSelectionCommand(sender = null) {
-  const expectedStudySessionId = await getStudyCaptureSessionIdAtRequestStart();
-  if (!(await isSuiteEnabled())) return {ok:false, reason:'disabled'};
+  const [suiteEnabled, expectedStudySessionId] = await Promise.all([
+    isSuiteEnabled(),
+    getStudyCaptureSessionIdAtRequestStart()
+  ]);
+  if (!suiteEnabled) return {ok:false, reason:'disabled'};
   try {
     let tab;
     if (sender) {
