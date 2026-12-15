@@ -68,6 +68,22 @@
         return '';
       }
     }
+    function isCurrentPageSelectionRange(expectedRange, expectedText) {
+      if (!expectedRange) return false;
+      try {
+        const selection = window.getSelection?.();
+        if (!selection || !selection.rangeCount || selection.isCollapsed) return false;
+        const current = selection.getRangeAt(0);
+        return current.startContainer === expectedRange.startContainer &&
+          current.startOffset === expectedRange.startOffset &&
+          current.endContainer === expectedRange.endContainer &&
+          current.endOffset === expectedRange.endOffset &&
+          normalizeSelectionText(getSelectedPageText()) === normalizeSelectionText(expectedText);
+      } catch (_) {
+        return false;
+      }
+    }
+
     function stopBlbPageSelectionDomObserver() {
       // A queued validation belongs to the visibility/selection state that
       // scheduled it. Do not let it run after the observer is stopped and the
@@ -240,6 +256,10 @@
           ? ''
           : (getNumberedBookSuffixSearchText?.(text) ||
             (!isSingleToken ? blbPageButtonCriteriaSearchText : ''));
+        const actionSelection = window.getSelection?.();
+        const actionSelectionRange = actionSelection?.rangeCount
+          ? actionSelection.getRangeAt(0).cloneRange()
+          : null;
         const requestId = `show-on-blb-${Date.now()}-${++pageButtonRequestSequence}`;
         const message = {
           type:'blbSuiteOpenSelectionText',
@@ -269,7 +289,12 @@
             }));
           });
           if (response?.ok === true) {
-            clearBlbPageSelectionAfterAction();
+            // The user may begin selecting another passage while the background
+            // action is still opening its destination. Clear only the exact
+            // Range that initiated this action; never erase a newer selection.
+            if (isCurrentPageSelectionRange(actionSelectionRange, text)) {
+              clearBlbPageSelectionAfterAction();
+            }
           } else {
             const diagnostic = {
               requestId, selectedText:text, response:response || null
