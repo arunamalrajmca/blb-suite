@@ -53,14 +53,16 @@ const exported = helpers.studySessionText({
   refs: [
     { book: 'Psalm', bookNumber: 19, chapter: 12, from: 6, to: 7, text: 'Psalm 12:6-7' },
     { book: 'Psalms', bookNumber: 19, chapter: 12, from: 6, to: 7, text: 'Psalms 12:6-7' },
-    { book: 'John', bookNumber: 43, chapter: 3, from: 16, to: 16, text: 'John 3:16' }
+    { book: 'John', bookNumber: 43, chapter: 3, from: 16, to: 16, version: 'kjv', text: 'John 3:16' },
+    { book: 'John', bookNumber: 43, chapter: 3, from: 16, to: 16, version: 'asv', text: 'John 3:16 ASV' }
   ],
   strongs: ['H430'], searchTerms: ['grace', 'mercy'], notes: ['Jesus', 'Jesus Christ', 'Prayer']
 });
 assert.match(exported, /DATE: 10\/27\/2026/);
 assert.equal((exported.match(/BOOK: Psalms/g) || []).length, 1, 'Psalm/Psalms aliases should share one book group');
 assert.match(exported, /REFS: 12:6-7/);
-assert.match(exported, /BOOK: John\nREFS: 3:16/);
+assert.match(exported, /BOOK: John\\nREFS: 3:16 \\(ASV\\), 3:16 \\(KJV\\)/);
+assert.equal((exported.match(/3:16/g) || []).length, 2, 'the same reference in different Bible versions must remain distinct');
 assert.equal((exported.match(/12:6-7/g) || []).length, 1, 'duplicate references should be removed');
 assert.match(exported, /STRONGS: H430/);
 assert.match(exported, /SEARCH_TERMS: grace \| mercy/);
@@ -72,6 +74,9 @@ assert.doesNotMatch(exported, /REFS: Psalm 12:6-7/);
 const pdf = helpers.buildStudySessionsPdf(['TITLE: Grace', exported].join('\n'));
 assert.match(pdf, /^[A-Za-z0-9+/]+=*$/, 'PDF builder should return base64 data');
 assert.ok(Buffer.from(pdf, 'base64').subarray(0, 8).toString('ascii').startsWith('%PDF-'), 'decoded export should be a PDF');
+const decodedPdf = Buffer.from(pdf, 'base64').toString('binary');
+assert.ok(decodedPdf.includes('3:16 \\(ASV\\)'), 'the PDF should visibly identify the ASV reference');
+assert.ok(decodedPdf.includes('3:16 \\(KJV\\)'), 'the PDF should visibly identify the KJV reference');
 
 
 // A single imported/legacy note can be longer than one PDF page. Its wrapped
