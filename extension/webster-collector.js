@@ -197,6 +197,7 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
         if (!target) return;
         e.preventDefault(); e.stopImmediatePropagation();
         const fallbackToOriginalLink = () => {
+          if (!collectorActive) return;
           const originalUrl = a.href || a.getAttribute?.("href");
           if (originalUrl) {
             try { location.assign(originalUrl); } catch (_) {}
