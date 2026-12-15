@@ -429,8 +429,8 @@ test.describe('Study Sessions backup and restore', () => {
       date:'2026-12-15',
       refs:[{book:'John',chapter:3,from:16,to:16,version:'kjv'}],
       strongs:['G26'],
-      searchTerms:['grace',42,{term:'mercy'}],
-      notes:['Prayer',false,{text:'Worship'}]
+      searchTerms:['grace'],
+      notes:['Prayer']
     };
     const restored = await send(page, {
       type:'blbSuiteRestoreStudyBackup',
@@ -466,8 +466,8 @@ test.describe('Study Sessions backup and restore', () => {
       date:'2026-12-15',
       refs:[{book:'John',chapter:3,from:16,to:16,version:'kjv'}],
       strongs:['G26'],
-      searchTerms:['grace'],
-      notes:['Prayer']
+      searchTerms:['grace',42,{term:'mercy'}],
+      notes:['Prayer',false,{text:'Worship'}]
     };
     const restored = await send(page, {
       type:'blbSuiteRestoreStudyBackup',
