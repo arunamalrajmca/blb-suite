@@ -30,6 +30,17 @@ const helpers = context.BLBStudySessionExport.createStudySessionExportHelpers({
   }
 });
 
+// Session metadata with embedded newlines or record markers must not create
+// phantom sessions or overwrite the original date/title.
+const metadataContent = helpers.studySessionText({
+  title:'Grace\nDATE: forged\nSESSION: injected', date:'legacy\nSESSION: injected',
+  refs:[], strongs:['H430', 'G3056'], searchTerms:[], notes:[]
+});
+const metadataPdf = Buffer.from(helpers.buildStudySessionsPdf(metadataContent), 'base64').toString('binary');
+assert.ok(metadataPdf.includes('Grace DATE: forged SESSION: injected'), 'embedded title lines must remain within one title');
+assert.ok(metadataPdf.includes('Date  legacy SESSION: injected'), 'embedded date lines must remain within one date');
+assert.ok(metadataPdf.includes('H430') && metadataPdf.includes('G3056'), 'Strong\\'s values must still render');
+
 assert.equal(helpers.displayStudyDate('2026-10-27'), '10/27/2026');
 assert.equal(helpers.displayStudyDate('legacy-date'), 'legacy-date');
 assert.equal(helpers.parseStudyFilter(' Topic: Grace ', 'topic'), 'Grace');
