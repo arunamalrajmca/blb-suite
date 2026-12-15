@@ -1569,6 +1569,12 @@ test('deleting a selected topic cannot overwrite a newer selection from another 
   await selectingPage.goto('chrome-extension://' + extensionId + '/popup.html');
   await waitForStudyPopupReady(deletingPage);
   await waitForStudyPopupReady(selectingPage);
+  const pendingSelectionId = 'pending-before-topic-delete-' + Date.now();
+  const pendingBegin = await selectingPage.evaluate(async requestId =>
+    chrome.runtime.sendMessage({type:'blbSuiteBeginStudyTopicSelection', requestId}),
+    pendingSelectionId
+  );
+  expect(pendingBegin?.ok).toBe(true);
 
   await deletingPage.evaluate(() => {
     const original = chrome.runtime.sendMessage.bind(chrome.runtime);
@@ -1597,6 +1603,15 @@ test('deleting a selected topic cannot overwrite a newer selection from another 
   expect(await extensionWorker.evaluate(async () =>
     (await chrome.storage.local.get({studySelectedTopic:''})).studySelectedTopic
   )).toBe('');
+  const staleSelection = await selectingPage.evaluate(requestId =>
+    chrome.runtime.sendMessage({
+      type:'blbSuiteCommitStudyTopicSelection',
+      requestId,
+      topic:'Deleted Topic Must Not Return'
+    }),
+    pendingSelectionId
+  );
+  expect(staleSelection?.stale).toBe(true);
 
   await selectingPage.locator('#topicArrow').click();
   await selectingPage.locator('#topicMenu .topic-option').filter({hasText:other}).click();
@@ -1642,6 +1657,12 @@ test('clear all cannot overwrite a newer topic selection from another popup', as
   await selectingPage.goto('chrome-extension://' + extensionId + '/popup.html');
   await waitForStudyPopupReady(clearingPage);
   await waitForStudyPopupReady(selectingPage);
+  const pendingSelectionId = 'pending-before-clear-all-' + Date.now();
+  const pendingBegin = await selectingPage.evaluate(async requestId =>
+    chrome.runtime.sendMessage({type:'blbSuiteBeginStudyTopicSelection', requestId}),
+    pendingSelectionId
+  );
+  expect(pendingBegin?.ok).toBe(true);
 
   await clearingPage.evaluate(() => {
     const original = chrome.runtime.sendMessage.bind(chrome.runtime);
@@ -1670,6 +1691,15 @@ test('clear all cannot overwrite a newer topic selection from another popup', as
   expect(await extensionWorker.evaluate(async () =>
     (await chrome.storage.local.get({studySelectedTopic:''})).studySelectedTopic
   )).toBe('');
+  const staleSelection = await selectingPage.evaluate(requestId =>
+    chrome.runtime.sendMessage({
+      type:'blbSuiteCommitStudyTopicSelection',
+      requestId,
+      topic:'Stale Topic Must Not Return'
+    }),
+    pendingSelectionId
+  );
+  expect(staleSelection?.stale).toBe(true);
 
   const selection = await selectingPage.evaluate(async () => {
     const requestId = 'selection-after-clear-all-' + Date.now();
