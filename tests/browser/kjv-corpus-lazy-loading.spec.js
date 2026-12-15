@@ -1570,3 +1570,133 @@ test('profile background worker top-level execution separately from startup impo
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
 });
+
+
+test('Study search-term cold vocabulary load holds unrelated Study mutations', async ({ extensionPath }) => {
+  const outputPath = process.env.BLB_STUDY_QUEUE_PERF_OUTPUT;
+  test.skip(!outputPath, 'dedicated Study queue timing audit only');
+  test.setTimeout(8 * 60 * 1000);
+
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, '');
+  const samples = [];
+  const sampleCount = 15;
+
+  for (let repetition = 1; repetition <= sampleCount; repetition++) {
+    const context = await chromium.launchPersistentContext('', {
+      channel: 'chromium',
+      headless: true,
+      args: [
+        '--headless=new',
+        '--disable-extensions-except=' + extensionPath,
+        '--load-extension=' + extensionPath,
+        '--no-first-run',
+        '--no-default-browser-check'
+      ]
+    });
+
+    try {
+      let [worker] = context.serviceWorkers();
+      if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 20000 });
+      const sample = await worker.evaluate(async repetitionNumber => {
+        let initialized = false;
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const { masterEnabled } = await chrome.storage.local.get({ masterEnabled:null });
+          if (masterEnabled !== null) {
+            initialized = true;
+            break;
+          }
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        if (!initialized) throw new Error('Extension storage did not initialize');
+        if (KJV_CORPUS_WORD_INDEX instanceof Set) {
+          throw new Error('KJV vocabulary unexpectedly loaded before the cold Study capture');
+        }
+
+        const topic = 'Study queue cold vocabulary ' + repetitionNumber + ' ' + Date.now();
+        const started = await startStudyTopicFromPopup(topic);
+        if (!started?.ok) throw new Error('Could not start Study topic: ' + JSON.stringify(started));
+
+        const originalFetch = globalThis.fetch;
+        let vocabularyFetchMs = null;
+        globalThis.fetch = async (...args) => {
+          const input = args[0];
+          const requestUrl = typeof input === 'string' ? input : String(input?.url || '');
+          if (!requestUrl.includes('kjv-corpus-word-index.js')) {
+            return originalFetch.apply(globalThis, args);
+          }
+          const fetchStartedAt = performance.now();
+          const response = await originalFetch.apply(globalThis, args);
+          vocabularyFetchMs = performance.now() - fetchStartedAt;
+          return response;
+        };
+
+        let coldRecorded;
+        let coldQueueProbeAt;
+        let coldCaptureMs;
+        let coldQueueWaitMs;
+        try {
+          const coldStartedAt = performance.now();
+          const coldCapture = recordStudySearchTerm('grace');
+          const coldQueueProbe = runStudyMutation(() => performance.now());
+          [coldRecorded, coldQueueProbeAt] = await Promise.all([coldCapture, coldQueueProbe]);
+          coldCaptureMs = performance.now() - coldStartedAt;
+          coldQueueWaitMs = coldQueueProbeAt - coldStartedAt;
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+
+        const warmStartedAt = performance.now();
+        const warmCapture = recordStudySearchTerm('mercy');
+        const warmQueueProbe = runStudyMutation(() => performance.now());
+        const [warmRecorded, warmQueueProbeAt] = await Promise.all([warmCapture, warmQueueProbe]);
+        return {
+          repetition: repetitionNumber,
+          vocabularyFetchMs,
+          coldCaptureMs,
+          coldQueueWaitMs,
+          warmCaptureMs: performance.now() - warmStartedAt,
+          warmQueueWaitMs: warmQueueProbeAt - warmStartedAt,
+          coldRecorded,
+          warmRecorded,
+          vocabularyWords: KJV_CORPUS_WORD_INDEX?.size || 0
+        };
+      }, repetition);
+
+      expect(sample.vocabularyFetchMs).not.toBeNull();
+      expect(sample.coldRecorded).toBe(true);
+      expect(sample.warmRecorded).toBe(true);
+      expect(sample.vocabularyWords).toBe(12780);
+      for (const key of ['vocabularyFetchMs', 'coldCaptureMs', 'coldQueueWaitMs', 'warmCaptureMs', 'warmQueueWaitMs']) {
+        expect(Number.isFinite(sample[key])).toBe(true);
+        expect(sample[key]).toBeGreaterThanOrEqual(0);
+      }
+      samples.push(sample);
+      fs.appendFileSync(outputPath, JSON.stringify(sample) + '\\n');
+      console.log('BLB_STUDY_QUEUE_COLD_VOCABULARY_SAMPLE ' + JSON.stringify(sample));
+    } finally {
+      await context.close();
+    }
+  }
+
+  const median = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  const p95 = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.ceil(sorted.length * 0.95) - 1];
+  };
+  const report = {
+    samples: samples.length,
+    medianVocabularyFetchMs: median(samples.map(sample => sample.vocabularyFetchMs)),
+    medianColdCaptureMs: median(samples.map(sample => sample.coldCaptureMs)),
+    medianColdQueueWaitMs: median(samples.map(sample => sample.coldQueueWaitMs)),
+    p95ColdQueueWaitMs: p95(samples.map(sample => sample.coldQueueWaitMs)),
+    medianWarmCaptureMs: median(samples.map(sample => sample.warmCaptureMs)),
+    medianWarmQueueWaitMs: median(samples.map(sample => sample.warmQueueWaitMs)),
+    pairedColdMinusWarmQueueWaitMs: median(samples.map(sample => sample.coldQueueWaitMs - sample.warmQueueWaitMs))
+  };
+  console.log('BLB_STUDY_QUEUE_COLD_VOCABULARY_SUMMARY ' + JSON.stringify(report));
+  expect(samples).toHaveLength(sampleCount);
+});
