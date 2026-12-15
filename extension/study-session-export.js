@@ -140,7 +140,7 @@
           current.strongs = line.replace(/^STRONGS:\s*/i, '').split(/\s*,\s*/).map(x=>x.trim().toUpperCase()).filter(x=>/^[GH]\d+$/.test(x));
         } else if (/^SEARCH_TERMS:\s*/i.test(line) && current) {
           // Backward compatibility with older serialized export content.
-          current.searchTerms = line.replace(/^SEARCH_TERMS:\s*/i, '').split(/\s*\\|\s*/).map(x=>x.trim()).filter(Boolean);
+          current.searchTerms = line.replace(/^SEARCH_TERMS:\s*/i, '').split(/\s*\|\s*/).map(x=>x.trim()).filter(Boolean);
         } else if (/^SEARCH_TERM_JSON:\s*/i.test(line) && current) {
           try {
             const term = JSON.parse(line.replace(/^SEARCH_TERM_JSON:\s*/i, ''));
