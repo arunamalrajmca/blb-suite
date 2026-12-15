@@ -5,6 +5,12 @@
     function normalizeStudyNoteKey(value) {
       return String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
     }
+
+    // Topic labels use case-insensitive, whitespace-insensitive identity,
+    // without compatibility normalization of user-authored names.
+    function normalizeStudyTopicKey(value) {
+      return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    }
     
     function titleCaseStudyNote(value) {
       const text = String(value || '').trim().replace(/\s+/g, ' ');
@@ -34,7 +40,7 @@
       // creation and UI grouping. Do not apply NFKC here: Study topic titles
       // are user-authored labels, not external Bible/reference input.
       const titleKey = typeof session?.title === 'string'
-        ? session.title.trim().replace(/\s+/g, ' ').toLowerCase()
+        ? normalizeStudyTopicKey(session.title)
         : '';
       // A missing/blank legacy title does not identify a shared Study Topic.
       // Keep those sessions isolated so unrelated histories are not deduplicated.
@@ -159,7 +165,7 @@
       return {sessions:list, changed};
     }
 
-    return { normalizeStudyNoteKey, titleCaseStudyNote, canonicalStoredStrong, studyTopicStorageKey, sanitizeStudySessions };
+    return { normalizeStudyNoteKey, normalizeStudyTopicKey, titleCaseStudyNote, canonicalStoredStrong, studyTopicStorageKey, sanitizeStudySessions };
   }
   global.BLBStudySessionNormalization = { createStudySessionNormalizationHelpers };
 })(globalThis);

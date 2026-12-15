@@ -17,6 +17,9 @@ const helpers = context.BLBStudySessionNormalization.createStudySessionNormaliza
 });
 
 assert.equal(helpers.normalizeStudyNoteKey('  Grace   of GOD '), 'grace of god');
+assert.equal(helpers.normalizeStudyTopicKey('  Grace   of GOD '), 'grace of god');
+assert.equal(helpers.normalizeStudyTopicKey('Alpha'), helpers.normalizeStudyTopicKey('  alpha   '));
+assert.notEqual(helpers.normalizeStudyTopicKey('Alpha'), helpers.normalizeStudyTopicKey('Ａlpha'), 'topic identity preserves compatibility-distinct labels');
 assert.equal(helpers.titleCaseStudyNote('the grace of GOD'), 'The Grace of God');
 assert.equal(helpers.canonicalStoredStrong('h00430'), 'H430');
 assert.equal(helpers.canonicalStoredStrong('G0'), null);

@@ -43,7 +43,7 @@ function createStudySession(title, date = new Date()) {
   };
 }
 
-const { normalizeStudyNoteKey, titleCaseStudyNote, canonicalStoredStrong, studyTopicStorageKey, sanitizeStudySessions } = BLBStudySessionNormalization.createStudySessionNormalizationHelpers({ canonicalStoredRef });
+const { normalizeStudyNoteKey, normalizeStudyTopicKey, titleCaseStudyNote, canonicalStoredStrong, studyTopicStorageKey, sanitizeStudySessions } = BLBStudySessionNormalization.createStudySessionNormalizationHelpers({ canonicalStoredRef });
 
 async function notifyStudyUiChanged() {
   try { await chrome.runtime.sendMessage({type:'blbSuiteStudyUiChanged'}); } catch (_) {}
@@ -56,7 +56,7 @@ function sanitizeStudyTopics(value) {
   for (const raw of source) {
     if (typeof raw !== 'string') continue;
     const topic = raw.trim().replace(/\s+/g, ' ');
-    const key = topic.toLowerCase();
+    const key = normalizeStudyTopicKey(topic);
     if (!key || key === 'uncategorized' || seen.has(key)) continue;
     seen.add(key);
     topics.push(topic);
@@ -86,7 +86,7 @@ async function getStudySessions() {
   const currentIdIsInvalid = !!storedCurrentId &&
     !cleaned.sessions.some(session =>
       session.id === storedCurrentId &&
-      String(session.title || '').trim().toLowerCase() !== 'uncategorized'
+      normalizeStudyTopicKey(session.title) !== 'uncategorized'
     );
   if (cleaned.changed || cleanedTopics.changed || currentIdIsInvalid) {
     // A read may discover legacy data while a Study mutation is already
@@ -105,7 +105,7 @@ async function getStudySessions() {
       const latestCurrentIdIsInvalid = !!latestCurrentId &&
         !latestCleaned.sessions.some(session =>
           session.id === latestCurrentId &&
-          String(session.title || '').trim().toLowerCase() !== 'uncategorized'
+          normalizeStudyTopicKey(session.title) !== 'uncategorized'
         );
       if (!latestCleaned.changed && !latestTopics.changed && !latestCurrentIdIsInvalid) return;
       await chrome.storage.local.set({
@@ -288,9 +288,9 @@ async function getStudyUiStateUnlocked() {
   const data = await getStudySessions();
   const sessionTopics = studySessionTopics(data.sessions);
   const topics = [...data.savedTopics];
-  const topicKeys = new Set(topics.map(topic => String(topic).toLowerCase()));
+  const topicKeys = new Set(topics.map(topic => normalizeStudyTopicKey(topic)));
   for (const topic of sessionTopics) {
-    const key = String(topic).toLowerCase();
+    const key = normalizeStudyTopicKey(topic);
     if (!topicKeys.has(key)) {
       topicKeys.add(key);
       topics.push(topic);
@@ -302,7 +302,7 @@ async function getStudyUiStateUnlocked() {
   // mutation queue is held, even when a user has many saved topics.
   const sessionsByTopic = new Map();
   for (const session of data.sessions) {
-    const key = String(session.title || '').trim().toLowerCase();
+    const key = normalizeStudyTopicKey(session.title);
     if (!key) continue;
     let matchingSessions = sessionsByTopic.get(key);
     if (!matchingSessions) {
@@ -320,7 +320,7 @@ async function getStudyUiStateUnlocked() {
     const strongs = new Set();
     const searchTerms = new Set();
     let notes = 0;
-    const matchingSessions = sessionsByTopic.get(String(topic).toLowerCase()) || [];
+    const matchingSessions = sessionsByTopic.get(normalizeStudyTopicKey(topic)) || [];
     for (const session of matchingSessions) {
       notes += Array.isArray(session.notes) ? session.notes.length : 0;
       for (const strong of session.strongs || []) {
@@ -351,9 +351,9 @@ async function getStudyUiStateUnlocked() {
     pausedReason: String(pauseData.studyPauseReason || ''),
     topics,
     topicStats,
-    currentTopic: current && String(current.title || '').toLowerCase() !== 'uncategorized' ? current.title : '',
-    recording: !!current && String(current.title || '').toLowerCase() !== 'uncategorized',
-    recordingTopic: current && String(current.title || '').toLowerCase() !== 'uncategorized' ? current.title : '',
+    currentTopic: current && normalizeStudyTopicKey(current.title) !== 'uncategorized' ? current.title : '',
+    recording: !!current && normalizeStudyTopicKey(current.title) !== 'uncategorized',
+    recordingTopic: current && normalizeStudyTopicKey(current.title) !== 'uncategorized' ? current.title : '',
     currentSession: current ? {id:current.id, topic:current.title, date:current.dateLabel || current.date || '', refs:(current.refs || []).length, strongs:(current.strongs || []).length, notes:(current.notes || []).length} : null
   };
 }
@@ -528,11 +528,11 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
 
 async function saveStudyTopicFromPopupUnlocked(title) {
   const topic = normalizeStudyTopic(title);
-  if (!topic || topic.toLowerCase() === "uncategorized") return {ok:false, reason:"empty-or-uncategorized"};
+  if (!topic || normalizeStudyTopicKey(topic) === "uncategorized") return {ok:false, reason:"empty-or-uncategorized"};
 
   const data = await getStudySessions();
-  const topicKey = topic.toLowerCase();
-  let session = data.sessions.find(s => String(s.title || "").trim().toLowerCase() === topicKey);
+  const topicKey = normalizeStudyTopicKey(topic);
+  let session = data.sessions.find(s => normalizeStudyTopicKey(s.title) === topicKey);
   if (!session) {
     // Every saved topic is represented by a Study Session immediately. This
     // makes typed-topic persistence durable and gives Delete one authoritative
@@ -542,7 +542,7 @@ async function saveStudyTopicFromPopupUnlocked(title) {
   }
 
   const savedTopics = [...data.savedTopics];
-  if (!savedTopics.some(t => String(t).trim().toLowerCase() === topicKey)) savedTopics.push(topic);
+  if (!savedTopics.some(t => normalizeStudyTopicKey(t) === topicKey)) savedTopics.push(topic);
 
   // Keep selection and the session-backed topic list in one durable write.
   await saveStudySessions(data.sessions, {
@@ -556,7 +556,7 @@ async function saveStudyTopicFromPopupUnlocked(title) {
 async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm = refreshStudyAutoStopAlarm, enforcePopupRecordingGuard = false) {
   const topic = normalizeStudyTopic(title);
   if (!topic) return {ok:false, reason:"empty"};
-  if (topic.toLowerCase() === "uncategorized") {
+  if (normalizeStudyTopicKey(topic) === "uncategorized") {
     return {ok:false, reason:"empty-or-uncategorized"};
   }
   const settings = await chrome.storage.local.get({masterEnabled:true});
@@ -571,7 +571,7 @@ async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm =
   });
   const activeSession = data.sessions.find(session => session.id === data.currentId);
   if (enforcePopupRecordingGuard && activeSession &&
-      String(activeSession.title || '').trim().toLowerCase() !== topic.toLowerCase()) {
+      normalizeStudyTopicKey(activeSession.title) !== normalizeStudyTopicKey(topic)) {
     // The popup checks its last refreshed state before Start, but another
     // popup may have started recording since that snapshot. Enforce the
     // single-active-topic rule here as well so stale popup state cannot switch
@@ -584,7 +584,7 @@ async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm =
     };
   }
   const matches = data.sessions.filter(s =>
-    String(s.title || "").trim().toLowerCase() === topic.toLowerCase()
+    normalizeStudyTopicKey(s.title) === normalizeStudyTopicKey(topic)
   );
 
   // Start recording into the most recent existing session for this topic.
@@ -602,8 +602,8 @@ async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm =
   if (noteText && !session.notes.includes(noteText)) session.notes.push(noteText);
 
   const savedTopics = [...data.savedTopics];
-  if (!savedTopics.some(t => String(t).toLowerCase() === topic.toLowerCase()) &&
-      topic.toLowerCase() !== "uncategorized") savedTopics.push(topic);
+  if (!savedTopics.some(t => normalizeStudyTopicKey(t) === normalizeStudyTopicKey(topic)) &&
+      normalizeStudyTopicKey(topic) !== "uncategorized") savedTopics.push(topic);
 
   await saveStudySessions(data.sessions, {
     currentStudySessionId:session.id,
@@ -665,7 +665,7 @@ async function stopStudyRecordingUnlocked(reason = 'manual', clearAlarm = () => 
   let pausedTopic = '';
   if (reason === 'inactivity' && current &&
       String(current.title || '').trim() &&
-      String(current.title || '').trim().toLowerCase() !== 'uncategorized') {
+      normalizeStudyTopicKey(current.title) !== 'uncategorized') {
     pausedTopic = current.title;
   }
   await chrome.storage.local.set({
@@ -691,7 +691,7 @@ async function addStudyNoteToTopicUnlocked(topic, note, expectedSessionId = '') 
   if (!value || !text) return {ok:false, reason:'empty'};
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
-  if (!current || String(current.title || '').trim().toLowerCase() !== value.toLowerCase()) {
+  if (!current || normalizeStudyTopicKey(current.title) !== normalizeStudyTopicKey(value)) {
     return {ok:false, reason:'not-recording'};
   }
   if (expectedSessionId && current.id !== String(expectedSessionId)) return {ok:false, reason:'stale-session'};
@@ -709,12 +709,12 @@ async function updateStudyNoteToTopicUnlocked(topic, originalNote, note, expecte
   if (!value || !oldText || !newText) return {ok:false, reason:'empty'};
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
-  if (!current || String(current.title || '').trim().toLowerCase() !== value.toLowerCase()) return {ok:false, reason:'not-recording'};
+  if (!current || normalizeStudyTopicKey(current.title) !== normalizeStudyTopicKey(value)) return {ok:false, reason:'not-recording'};
   if (expectedSessionId && current.id !== String(expectedSessionId)) return {ok:false, reason:'stale-session'};
   let found = false;
   const oldKey = normalizeStudyNoteKey(oldText);
   for (const session of data.sessions) {
-    if (String(session.title || '').trim().toLowerCase() !== value.toLowerCase()) continue;
+    if (normalizeStudyTopicKey(session.title) !== normalizeStudyTopicKey(value)) continue;
     if (!Array.isArray(session.notes)) continue;
     session.notes = session.notes.map(existing => {
       if (!found && normalizeStudyNoteKey(existing) === oldKey) { found = true; return newText; }
@@ -755,7 +755,7 @@ async function getStudyTopicHistory(topic) {
   // already accepted by the service worker. Otherwise a capture can be queued
   // and committed while this direct storage read returns the older session.
   const data = await runStudyMutation(() => getStudySessions());
-  const matching = data.sessions.filter(s => String(s.title || '').trim().toLowerCase() === value.toLowerCase());
+  const matching = data.sessions.filter(s => normalizeStudyTopicKey(s.title) === normalizeStudyTopicKey(value));
   if (!matching.length) return {ok:false, reason:'not-found', topic:value, refs:[], strongs:[], searchTerms:[], notes:[]};
 
   const refs = [];
@@ -810,12 +810,12 @@ async function openStudyTopicMultiVerse(topic) {
   const data = await runStudyMutation(async () => {
     const snapshot = await getStudySessions();
     const current = snapshot.sessions.find(session => session.id === snapshot.currentId);
-    if (current && String(current.title || '').trim().toLowerCase() === value.toLowerCase()) {
+    if (current && normalizeStudyTopicKey(current.title) === normalizeStudyTopicKey(value)) {
       await chrome.storage.local.set({studyLastActivityAt:Date.now()});
     }
     return snapshot;
   });
-  const matching = data.sessions.filter(s => String(s.title || "").trim().toLowerCase() === value.toLowerCase());
+  const matching = data.sessions.filter(s => normalizeStudyTopicKey(s.title) === normalizeStudyTopicKey(value));
   const refs = [];
   const seen = new Set();
   for (const session of matching) {
@@ -846,7 +846,7 @@ async function recordStudyRefsUnlocked(refs, expectedSessionId = undefined) {
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
   if (expectedSessionId !== undefined && current?.id !== String(expectedSessionId || '')) return null;
-  if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return 0;
+  if (!current || normalizeStudyTopicKey(current.title) === 'uncategorized') return 0;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   if (!Array.isArray(current.refs)) current.refs = [];
   const unique = new Map();
@@ -889,7 +889,7 @@ async function recordStudyStrongUnlocked(entry, expectedSessionId = undefined) {
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
   if (expectedSessionId !== undefined && current?.id !== String(expectedSessionId || '')) return null;
-  if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return false;
+  if (!current || normalizeStudyTopicKey(current.title) === 'uncategorized') return false;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   if (!Array.isArray(current.strongs)) current.strongs = [];
   if (!current.strongs.includes(value)) {
@@ -937,7 +937,7 @@ async function recordStudySearchTermUnlocked(text, expectedSessionId = undefined
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
   if (expectedSessionId !== undefined && current?.id !== String(expectedSessionId || '')) return null;
-  if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return false;
+  if (!current || normalizeStudyTopicKey(current.title) === 'uncategorized') return false;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   if (!Array.isArray(current.searchTerms)) current.searchTerms = [];
   const key = normalizeStudyNoteKey(term);
@@ -953,7 +953,7 @@ async function recordStudyEntryUnlocked(text, book, parsed, version="kjv", expec
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
   if (expectedSessionId !== undefined && current?.id !== String(expectedSessionId || '')) return null;
-  if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return false;
+  if (!current || normalizeStudyTopicKey(current.title) === 'uncategorized') return false;
   const activityAt = Date.now();
   const sessions = data.sessions;
   const ref = canonicalStudyRef(book, parsed, version);
@@ -1009,7 +1009,7 @@ function studyBookCanonicalKey(value) {
   return found ? String(found.urlKey || found.bookNumber || found.name).toLowerCase() : lower;
 }
 
-const { displayStudyDate, studySessionText, studySessionTopics, buildStudySessionsPdf, parseStudyFilter, filterStudySessions } = BLBStudySessionExport.createStudySessionExportHelpers({ studyBookCanonicalKey, studyBookDisplayName, sortStudyRefs });
+const { displayStudyDate, studySessionText, studySessionTopics, buildStudySessionsPdf, parseStudyFilter, filterStudySessions } = BLBStudySessionExport.createStudySessionExportHelpers({ studyBookCanonicalKey, studyBookDisplayName, sortStudyRefs, normalizeStudyTopicKey });
 
 async function exportStudySessions(filterText='') {
   // Export from a committed Study snapshot without holding the mutation queue
@@ -1056,19 +1056,19 @@ async function exportStudySessions(filterText='') {
 
 
 async function clearStudyTopicUnlocked(topic, clearAlarm = () => clearStudyAutoStopAlarm(), expectedCurrentSessionId = null) {
-  const target = String(topic || '').trim().toLowerCase();
+  const target = normalizeStudyTopicKey(topic);
   if (!target) return {ok:false, reason:'no-topic'};
   const data = await getStudySessions();
   if (expectedCurrentSessionId !== null && String(data.currentId || '') !== String(expectedCurrentSessionId || '')) {
     const current = data.sessions.find(session => session.id === data.currentId) || null;
     return {ok:false, reason:'stale-session', recording:!!current, recordingTopic:current?.title || ''};
   }
-  const kept = data.sessions.filter(session => String(session?.title || '').trim().toLowerCase() !== target);
+  const kept = data.sessions.filter(session => normalizeStudyTopicKey(session?.title) !== target);
   if (kept.length === data.sessions.length) return {ok:false, reason:'topic-not-found'};
   const remainingTopics = studySessionTopics(kept);
-  const savedTopics = data.savedTopics.filter(t => String(t || '').trim().toLowerCase() !== target);
+  const savedTopics = data.savedTopics.filter(t => normalizeStudyTopicKey(t) !== target);
   for (const t of remainingTopics) {
-    if (!savedTopics.some(x => String(x).toLowerCase() === String(t).toLowerCase())) savedTopics.push(t);
+    if (!savedTopics.some(x => normalizeStudyTopicKey(x) === normalizeStudyTopicKey(t))) savedTopics.push(t);
   }
   const currentStillExists = kept.some(s => s.id === data.currentId);
   const pauseState = await chrome.storage.local.get({
@@ -1076,8 +1076,8 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => clearStudyAutoS
     studyPauseReason:'',
     studySelectedTopic:''
   });
-  const pauseBelongsToDeleted = String(pauseState.studyPausedTopic || '').trim().toLowerCase() === target;
-  const selectionBelongsToDeleted = String(pauseState.studySelectedTopic || '').trim().toLowerCase() === target;
+  const pauseBelongsToDeleted = normalizeStudyTopicKey(pauseState.studyPausedTopic) === target;
+  const selectionBelongsToDeleted = normalizeStudyTopicKey(pauseState.studySelectedTopic) === target;
   const currentId = currentStillExists ? data.currentId : null;
   if (!currentStillExists) invalidateStudyAutoStopAlarmRefresh();
   await saveStudySessions(kept, {
@@ -1177,7 +1177,7 @@ async function seedStudyTestDataUnlocked() {
     });
     data.sessions.push(session); added++; topicsAdded.push(title);
   }
-  const savedTopics = [...data.savedTopics.filter(t => !topicsAdded.some(x => x.toLowerCase() === String(t).toLowerCase()))];
+  const savedTopics = [...data.savedTopics.filter(t => !topicsAdded.some(x => normalizeStudyTopicKey(x) === normalizeStudyTopicKey(t)))];
   for (const [title] of testData) savedTopics.push(title);
   await saveStudySessions(data.sessions, {studyTopics:savedTopics, currentStudySessionId:null});
   // Importing Study test data is a storage-only developer action. Do not

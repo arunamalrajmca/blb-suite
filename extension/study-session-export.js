@@ -1,7 +1,7 @@
 // Cohesive Study Sessions formatting, filtering, and PDF rendering helpers.
 // Dependencies are injected so the module can be tested without Chrome APIs.
 (function (global) {
-  function createStudySessionExportHelpers({ studyBookCanonicalKey, studyBookDisplayName, sortStudyRefs }) {
+  function createStudySessionExportHelpers({ studyBookCanonicalKey, studyBookDisplayName, sortStudyRefs, normalizeStudyTopicKey = value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase() }) {
     function displayStudyDate(iso) {
       const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
       return m ? `${m[2]}/${m[3]}/${m[1]}` : String(iso || '');
@@ -94,8 +94,8 @@
       const seen = new Set();
       for (const session of sessions || []) {
         const title = String(session?.title || "").trim();
-        if (!title || title.toLowerCase() === "uncategorized") continue;
-        const key = title.toLowerCase();
+        if (!title || normalizeStudyTopicKey(title) === "uncategorized") continue;
+        const key = normalizeStudyTopicKey(title);
         if (seen.has(key)) continue;
         seen.add(key);
         topics.push(title);
