@@ -1018,6 +1018,7 @@ test('Study export topic filtering safely ignores sessions with missing or non-s
     /^data:application\/pdf;base64,/.test(entry.url || '')
   );
   expect(item).toBeDefined();
+  expect(item.filename).toMatch(/KJV_Scripture_Tools_Notes_Export Regression \d+\.pdf$/);
   const pdf = Buffer.from(item.url.split(',')[1], 'base64').toString('latin1');
   expect(pdf).toContain('Grace');
   expect(pdf).toContain('Grace Export Remains Available');
