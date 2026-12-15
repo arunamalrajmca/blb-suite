@@ -1142,7 +1142,23 @@ async function openStudyTopicMultiVerse(topic) {
   if (!value) return {ok:false, reason:"empty"};
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
-  if (current && String(current.title || '').trim().toLowerCase() === value.toLowerCase()) await chrome.storage.local.set({studyLastActivityAt:Date.now()});
+  if (current && String(current.title || '').trim().toLowerCase() === value.toLowerCase()) {
+    // The initial history read can overlap a clear or topic switch. Recheck
+    // the latest recording state inside the shared mutation queue before
+    // updating activity, so a stale read cannot write after that mutation.
+    await runStudyMutation(async () => {
+      const latest = await chrome.storage.local.get({
+        studySessions:[],
+        currentStudySessionId:null
+      });
+      const latestCurrent = Array.isArray(latest.studySessions)
+        ? latest.studySessions.find(session => session && session.id === latest.currentStudySessionId)
+        : null;
+      if (latestCurrent && String(latestCurrent.title || '').trim().toLowerCase() === value.toLowerCase()) {
+        await chrome.storage.local.set({studyLastActivityAt:Date.now()});
+      }
+    });
+  }
   const matching = data.sessions.filter(s => String(s.title || "").trim().toLowerCase() === value.toLowerCase());
   const refs = [];
   const seen = new Set();
