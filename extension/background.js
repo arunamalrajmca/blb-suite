@@ -4425,9 +4425,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'blbSuiteClearStudyTopic') {
-    const expectedCurrentSessionId = Object.prototype.hasOwnProperty.call(message, 'expectedCurrentSessionId')
-      ? String(message.expectedCurrentSessionId || '')
-      : null;
+    if (!Object.prototype.hasOwnProperty.call(message, 'expectedCurrentSessionId')) {
+      sendResponse({ok:false, reason:'stale-session'});
+      return true;
+    }
+    const expectedCurrentSessionId = String(message.expectedCurrentSessionId || '');
     try { sendResponse(await clearStudyTopic(message.topic, undefined, expectedCurrentSessionId)); }
     catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
