@@ -27,10 +27,12 @@ const extensionMetadata = ["repository", "owner", "unified", "executable_source"
 
 function add(selected, names) { for (const name of names) selected.add(name); }
 
-export function selectAstAudits(changedPaths, { full = false } = {}) {
+export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths = [] } = {}) {
   const selected = new Set();
   if (full) return all;
+  const versionOnly = new Set(versionOnlyPaths);
   for (const path of changedPaths) {
+    if (versionOnly.has(path)) continue;
     if (path === "package.json" || path === "package-lock.json" ||
         path === "scripts/ast-audit-input-fingerprint.mjs" ||
         path === "scripts/ast-shared-utils.js") return all;
@@ -131,7 +133,21 @@ if (process.argv[1]?.endsWith("classify-ast-audit-scope.mjs")) {
   const diffRange = head ? [base, head] : [base + "...HEAD"];
   const changed = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACDMRT", ...diffRange], { encoding: "utf8" })
     .split("\n").filter(Boolean);
-  const selected = selectAstAudits(changed);
+  // Version-only metadata edits do not change executable inputs or AST roots.
+  const versionOnlyPaths = [];
+  for (const path of ["package.json", "extension/manifest.json"]) {
+    if (!changed.includes(path)) continue;
+    try {
+      const before = JSON.parse(execFileSync("git", ["show", base + ":" + path], { encoding: "utf8" }));
+      const after = JSON.parse(execFileSync("git", ["show", (head || "HEAD") + ":" + path], { encoding: "utf8" }));
+      delete before.version;
+      delete after.version;
+      if (JSON.stringify(before) === JSON.stringify(after)) versionOnlyPaths.push(path);
+    } catch {
+      // New/deleted/malformed metadata fails safe to its full normal scope.
+    }
+  }
+  const selected = selectAstAudits(changed, { versionOnlyPaths });
   const output = process.env.GITHUB_OUTPUT;
   if (output) {
     for (const name of all) appendFileSync(output, "run_" + name + "=" + selected.includes(name) + "\n");
