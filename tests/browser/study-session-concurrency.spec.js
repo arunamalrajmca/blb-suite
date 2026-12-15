@@ -706,3 +706,61 @@ test('deleting a topic aborts if another popup restarts it after Stop', async ({
   expect(result.current.title).toBe('Delete Guard Topic');
   expect(result.sessions.some(session => session.title === 'Delete Guard Topic')).toBe(true);
 });
+
+
+test('B commands cannot attach delayed Study captures to a replacement recording', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const commands = ['g430', 'John 3:16', '"grace and peace"'];
+  const result = await extensionWorker.evaluate(async commandList => {
+    const originalEnabled = isSuiteEnabled;
+    const originalEntriesLoader = ensureKjvVerseEntriesLoaded;
+    const originalPhraseMatch = findSingleKjvPhraseMatch;
+    const outcomes = [];
+    try {
+      ensureKjvVerseEntriesLoaded = async () => {};
+      findSingleKjvPhraseMatch = () => null;
+      for (let index = 0; index < commandList.length; index++) {
+        const first = await startStudyTopicFromPopup('B command source ' + index);
+        if (!first.ok) throw new Error('Could not start source recording');
+        let releaseEnabled;
+        let signalEnabled;
+        const gate = new Promise(resolve => { releaseEnabled = resolve; });
+        const entered = new Promise(resolve => { signalEnabled = resolve; });
+        isSuiteEnabled = async () => { signalEnabled(); await gate; return true; };
+        const pendingCommand = handleBCommand(commandList[index]);
+        await entered;
+        isSuiteEnabled = originalEnabled;
+        const stopped = await stopStudyRecording();
+        if (!stopped.ok) throw new Error('Could not stop source recording');
+        const replacement = await startStudyTopicFromPopup('B command replacement ' + index);
+        if (!replacement.ok) throw new Error('Could not start replacement recording');
+        releaseEnabled();
+        await pendingCommand;
+        const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+        const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+        outcomes.push({
+          title:current?.title || '',
+          refs:current?.refs || [],
+          strongs:current?.strongs || [],
+          searchTerms:current?.searchTerms || []
+        });
+        await stopStudyRecording();
+      }
+      return outcomes;
+    } finally {
+      isSuiteEnabled = originalEnabled;
+      ensureKjvVerseEntriesLoaded = originalEntriesLoader;
+      findSingleKjvPhraseMatch = originalPhraseMatch;
+    }
+  }, commands);
+
+  expect(result).toHaveLength(3);
+  for (let index = 0; index < result.length; index++) {
+    expect(result[index].title).toBe('B command replacement ' + index);
+    expect(result[index].refs).toEqual([]);
+    expect(result[index].strongs).toEqual([]);
+    expect(result[index].searchTerms).toEqual([]);
+  }
+});
