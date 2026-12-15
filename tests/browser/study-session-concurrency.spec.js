@@ -835,3 +835,51 @@ test('case-sensitive omnibox captures cannot attach to a replacement Study recor
   expect(result.title).toBe('Case-sensitive replacement');
   expect(result.searchTerms).toEqual([]);
 });
+
+
+test('B commands started without a recording cannot capture a later Study session', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const originalEnabled = isSuiteEnabled;
+    const originalGet = chrome.storage.local.get.bind(chrome.storage.local);
+    let releaseEnabled;
+    let signalEnabled;
+    let signalSnapshot;
+    let snapshotSignaled = false;
+    const gate = new Promise(resolve => { releaseEnabled = resolve; });
+    const entered = new Promise(resolve => { signalEnabled = resolve; });
+    const snapshotRead = new Promise(resolve => { signalSnapshot = resolve; });
+    try {
+      chrome.storage.local.get = function(keys, ...args) {
+        const pending = originalGet(keys, ...args);
+        if (!snapshotSignaled && keys && typeof keys === 'object' &&
+            Object.prototype.hasOwnProperty.call(keys, 'currentStudySessionId')) {
+          snapshotSignaled = true;
+          return pending.then(value => { signalSnapshot(); return value; });
+        }
+        return pending;
+      };
+      isSuiteEnabled = async () => { signalEnabled(); await gate; return true; };
+      const command = handleBCommand('g430');
+      await entered;
+      await snapshotRead;
+      chrome.storage.local.get = originalGet;
+      isSuiteEnabled = originalEnabled;
+      const started = await startStudyTopicFromPopup('Started after B command');
+      if (!started.ok) throw new Error('Could not start later recording');
+      releaseEnabled();
+      await command;
+      const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+      const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+      return {title:current?.title || '',strongs:current?.strongs || []};
+    } finally {
+      chrome.storage.local.get = originalGet;
+      isSuiteEnabled = originalEnabled;
+    }
+  });
+
+  expect(result.title).toBe('Started after B command');
+  expect(result.strongs).toEqual([]);
+});
