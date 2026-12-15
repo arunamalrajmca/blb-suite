@@ -419,4 +419,41 @@ test.describe('Study Sessions backup and restore', () => {
     await page.close();
   });
 
+
+  test('keeps separate untitled legacy sessions isolated during backup normalization', async ({
+    context, extensionId, extensionWorker, extensionStorage
+  }) => {
+    await extensionStorage.clear();
+    const page = await openPopup(context, extensionId);
+    const sharedPayload = {
+      date:'2026-12-15',
+      refs:[{book:'John',chapter:3,from:16,to:16,version:'kjv'}],
+      strongs:['G26'],
+      searchTerms:['grace'],
+      notes:['Prayer']
+    };
+    const restored = await send(page, {
+      type:'blbSuiteRestoreStudyBackup',
+      study:{
+        studySessions:[
+          {id:'legacy-untitled-one',title:'',...sharedPayload},
+          {id:'legacy-untitled-two',title:'   ',...sharedPayload}
+        ],
+        studyTopics:[]
+      }
+    });
+    expect(restored).toEqual({ok:true});
+    const sessions = await extensionWorker.evaluate(async () =>
+      (await chrome.storage.local.get('studySessions')).studySessions
+    );
+    expect(sessions).toHaveLength(2);
+    for (const session of sessions) {
+      expect(session.refs).toHaveLength(1);
+      expect(session.refs[0]).toMatchObject({book:'john',chapter:3,from:16,to:16,version:'kjv'});
+      expect(session.strongs).toEqual(['G26']);
+      expect(session.searchTerms).toEqual(['grace']);
+      expect(session.notes).toEqual(['Prayer']);
+    }
+    await page.close();
+  });
 });
