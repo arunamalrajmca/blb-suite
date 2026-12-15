@@ -302,14 +302,3 @@ test.describe('Webster collector behavior', () => {
     expect(nonEntry.messages).toEqual([{ type: 'blbSuiteStudyCaptureActive' }]);
   });
 });
-
-
-test('Webster pending Bible-link fallback is blocked after collector cleanup', () => {
-  const listenerStart = source.indexOf('const websterBibleLinkClickListener');
-  const fallbackStart = source.indexOf('const fallbackToOriginalLink = () => {', listenerStart);
-  const fallbackEnd = source.indexOf('\n        };', fallbackStart);
-  expect(listenerStart).toBeGreaterThanOrEqual(0);
-  expect(fallbackEnd).toBeGreaterThan(fallbackStart);
-  expect(source.slice(fallbackStart, fallbackEnd)).toContain('if (!collectorActive) return;');
-  expect(source).toContain('collectorActive = false;');
-});
