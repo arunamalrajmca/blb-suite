@@ -118,14 +118,14 @@ assert.ok(notePages.length >= 2, 'a long note should continue across PDF pages')
 const multiTopicContent = [
   helpers.studySessionText({title:'First Topic',date:'2026-10-27',refs:[],strongs:[],searchTerms:[],notes:[longNote]}),
   helpers.studySessionText({title:'Second Topic',date:'2026-10-28',refs:[],strongs:[],searchTerms:[],notes:['Short note']})
-].join('\\n');
+].join('\n');
 const multiTopicPdf = Buffer.from(helpers.buildStudySessionsPdf(multiTopicContent), 'base64').toString('binary');
-const multiTopicPages = [...multiTopicPdf.matchAll(/<< \\/Length \\d+ >>\\nstream\\n([\\s\\S]*?)\\nendstream/g)]
+const multiTopicPages = [...multiTopicPdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*?)\nendstream/g)]
   .map(match => match[1]);
 assert.ok(multiTopicPages.length >= 3, 'the multi-topic fixture should span multiple pages');
 for (let i = 0; i < multiTopicPages.length; i++) {
   assert.ok(multiTopicPages[i].includes('(KJV SCRIPTURE TOOLS - BIBLE STUDY) Tj'), `page ${i+1} must include the footer`);
-  assert.ok(multiTopicPages[i].includes(`507 41 Td\\n(${i+1}) Tj`), `page ${i+1} must use its document-wide page number`);
+  assert.ok(multiTopicPages[i].includes(`507 41 Td\n(${i+1}) Tj`), `page ${i+1} must use its document-wide page number`);
 }
 
 
