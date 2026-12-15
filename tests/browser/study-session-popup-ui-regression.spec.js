@@ -991,6 +991,8 @@ test('Study export topic filtering safely ignores sessions with missing or non-s
   extensionStorage, extensionWorker
 }) => {
   await extensionStorage.clear();
+  const downloadsBefore = await allDownloads(extensionWorker);
+  const lastDownloadId = Math.max(0, ...downloadsBefore.map(entry => Number(entry.id) || 0));
   const exported = await extensionWorker.evaluate(async () => {
     const empty = {refs:[],strongs:[],searchTerms:[],notes:[]};
     await chrome.storage.local.set({studySessions:[
@@ -1002,8 +1004,20 @@ test('Study export topic filtering safely ignores sessions with missing or non-s
   });
   expect(exported).toBe(true);
 
+  await expect.poll(async () => {
+    const downloads = await allDownloads(extensionWorker);
+    return downloads.find(entry =>
+      Number(entry.id) > lastDownloadId &&
+      entry.state === 'complete' &&
+      /^data:application\\/pdf;base64,/.test(entry.url || '')
+    );
+  }).toBeDefined();
   const downloads = await allDownloads(extensionWorker);
-  const item = downloads.find(entry => entry.state === 'complete' && /^data:application\/pdf;base64,/.test(entry.url || ''));
+  const item = downloads.find(entry =>
+    Number(entry.id) > lastDownloadId &&
+    entry.state === 'complete' &&
+    /^data:application\\/pdf;base64,/.test(entry.url || '')
+  );
   expect(item).toBeDefined();
   const pdf = Buffer.from(item.url.split(',')[1], 'base64').toString('latin1');
   expect(pdf).toContain('Grace');
