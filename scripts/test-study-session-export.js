@@ -130,4 +130,17 @@ const tokenLines = [...longTokenPdf.matchAll(/\((W+)\) Tj/g)].map(match => match
 assert.ok(tokenLines.length > 1, 'a long unbroken note should wrap across multiple rendered lines');
 assert.ok(tokenLines.every(line => line.length < 120), 'unbroken note lines should stay within the printable text width');
 
+// Long topic titles and legacy date strings must wrap inside the page header.
+const longHeaderTitle = 'T'.repeat(180);
+const longHeaderDate = 'D'.repeat(180);
+const longHeaderPdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:longHeaderTitle,date:longHeaderDate,refs:[],strongs:[],searchTerms:[],notes:[]})
+), 'base64').toString('binary');
+const headerTitleLines = [...longHeaderPdf.matchAll(/\((T+)\) Tj/g)].map(match => match[1]);
+const headerDateLines = [...longHeaderPdf.matchAll(/\((?:Date  )?(D+)\) Tj/g)].map(match => match[1]);
+assert.ok(headerTitleLines.length > 1, 'long topic titles should wrap in the PDF page header');
+assert.equal(headerTitleLines.join(''), longHeaderTitle, 'wrapping should preserve the complete topic title');
+assert.ok(headerTitleLines.every(line => line.length < 80), 'topic title lines should stay within the printable width');
+assert.ok(headerDateLines.length > 1, 'long legacy date strings should wrap in the PDF page header');
+
 console.log('PASS: Study Sessions formatting, filtering, aliases, duplicate references, notes, and PDF contracts');
