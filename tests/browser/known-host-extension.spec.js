@@ -8,14 +8,14 @@ test('example.com selection control is created on the first selection after expl
     pageSelectionButtonSites: { 'example.com': true },
     doubleClickBlbSites: {}
   });
-  await page.goto('https://www.bible.com/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded', timeout: 45000 });
   await expect(page.locator('#blb-suite-page-selection-button')).toHaveCount(0);
 
   // Wait for the isolated-world content script to finish loading the user's
   // site preference and attach its mouseup listener. Navigation completion does
   // not guarantee that asynchronous extension settings initialization is done.
   await expect.poll(async () => extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const tabs = await chrome.tabs.query({ url: 'https://example.com/*' });
     if (!tabs[0]?.id) return false;
     const [injected] = await chrome.scripting.executeScript({
       target: { tabId: tabs[0].id },
@@ -37,7 +37,7 @@ test('example.com selection control is created on the first selection after expl
   // This ensures the content-script handler reads the exact live Selection
   // that the test created, without page-level handlers collapsing it.
   const selectionSetup = await extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const tabs = await chrome.tabs.query({ url: 'https://example.com/*' });
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tabs[0].id },
       world: 'ISOLATED',
@@ -62,7 +62,7 @@ test('example.com selection control is created on the first selection after expl
   });
   expect(selectionSetup).toEqual({ text: 'John 3:16', connected: true });
   await expect.poll(() => extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({ url: 'https://www.bible.com/*' });
+    const tabs = await chrome.tabs.query({ url: 'https://example.com/*' });
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tabs[0].id },
       world: 'ISOLATED',
