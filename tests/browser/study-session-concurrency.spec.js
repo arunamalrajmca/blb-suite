@@ -930,3 +930,86 @@ test('selection captures stay with the Study session active when the selection a
   expect(result.originalTitle).toBe('Selection Source');
   expect(result.originalRefs).toEqual([]);
 });
+
+
+test('Study popup state reads cannot mix recording and pause snapshots', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const started = await startStudyTopicFromPopup('Consistent UI Snapshot');
+    if (!started.ok) throw new Error('Could not start the Study fixture');
+
+    const storage = chrome.storage.local;
+    const originalGet = storage.get.bind(storage);
+    const originalSet = storage.set.bind(storage);
+    let releasePauseRead;
+    let signalPauseRead;
+    let signalStopCommitted;
+    let pauseReadBlocked = false;
+    const pauseReadStarted = new Promise(resolve => { signalPauseRead = resolve; });
+    const stopCommitted = new Promise(resolve => { signalStopCommitted = resolve; });
+
+    storage.get = function(keys, ...args) {
+      if (!pauseReadBlocked && keys && typeof keys === 'object' &&
+          Object.prototype.hasOwnProperty.call(keys, 'studyPausedTopic')) {
+        pauseReadBlocked = true;
+        signalPauseRead();
+        return new Promise(resolve => {
+          releasePauseRead = () => originalGet(keys, ...args).then(resolve);
+        });
+      }
+      return originalGet(keys, ...args);
+    };
+    storage.set = async function(items, ...args) {
+      const result = await originalSet(items, ...args);
+      if (items && Object.prototype.hasOwnProperty.call(items, 'currentStudySessionId') &&
+          items.currentStudySessionId === null) signalStopCommitted();
+      return result;
+    };
+
+    try {
+      const uiRead = getStudyUiState();
+      await pauseReadStarted;
+      const stop = stopStudyRecording('inactivity');
+
+      // With an unqueued UI read, inactivity Stop can commit while its second
+      // read is held, exposing a mixed response. With the fix, Stop waits in
+      // the shared queue until this snapshot has completed.
+      await Promise.race([
+        stopCommitted,
+        new Promise(resolve => setTimeout(resolve, 20))
+      ]);
+      releasePauseRead();
+      const state = await uiRead;
+      const stopped = await stop;
+      const finalState = await originalGet({
+        currentStudySessionId:null,
+        studyPausedTopic:'',
+        studyPauseReason:''
+      });
+      return {state, stopped, finalState};
+    } finally {
+      storage.get = originalGet;
+      storage.set = originalSet;
+      await chrome.alarms.clear(STUDY_AUTOSTOP_ALARM);
+    }
+  });
+
+  expect(result.state).toMatchObject({
+    currentTopic:'Consistent UI Snapshot',
+    recording:true,
+    recordingTopic:'Consistent UI Snapshot',
+    pausedTopic:'',
+    pausedReason:''
+  });
+  expect(result.stopped).toMatchObject({
+    ok:true,
+    recording:false,
+    pausedTopic:'Consistent UI Snapshot',
+    pausedReason:'inactivity'
+  });
+  expect(result.finalState.currentStudySessionId).toBeNull();
+  expect(result.finalState.studyPausedTopic).toBe('Consistent UI Snapshot');
+  expect(result.finalState.studyPauseReason).toBe('inactivity');
+});
