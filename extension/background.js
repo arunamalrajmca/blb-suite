@@ -171,9 +171,31 @@ async function notifyStudyUiChanged() {
   try { await chrome.runtime.sendMessage({type:'blbSuiteStudyUiChanged'}); } catch (_) {}
 }
 
+function sanitizeStudyTopics(value) {
+  const source = Array.isArray(value) ? value : [];
+  const topics = [];
+  const seen = new Set();
+  for (const raw of source) {
+    if (typeof raw !== 'string') continue;
+    const topic = raw.trim().replace(/\\s+/g, ' ');
+    const key = topic.toLowerCase();
+    if (!key || key === 'uncategorized' || seen.has(key)) continue;
+    seen.add(key);
+    topics.push(topic);
+  }
+  return {
+    topics,
+    changed:!Array.isArray(value) || JSON.stringify(topics) !== JSON.stringify(value)
+  };
+}
+
 async function saveStudySessions(sessions, extra = {}) {
   const cleaned = sanitizeStudySessions(sessions);
-  await chrome.storage.local.set({studySessions:cleaned.sessions, ...extra});
+  const updates = {...extra};
+  if (Object.prototype.hasOwnProperty.call(updates, 'studyTopics')) {
+    updates.studyTopics = sanitizeStudyTopics(updates.studyTopics).topics;
+  }
+  await chrome.storage.local.set({studySessions:cleaned.sessions, ...updates});
   void notifyStudyUiChanged();
   return cleaned.sessions;
 }
@@ -181,10 +203,11 @@ async function saveStudySessions(sessions, extra = {}) {
 async function getStudySessions() {
   const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});
   const cleaned = sanitizeStudySessions(data.studySessions);
+  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);
   const storedCurrentId = data.currentStudySessionId || null;
   const currentIdIsStale = !!storedCurrentId &&
     !cleaned.sessions.some(session => session.id === storedCurrentId);
-  if (cleaned.changed || currentIdIsStale) {
+  if (cleaned.changed || cleanedTopics.changed || currentIdIsStale) {
     // A read may discover legacy data while a Study mutation is already
     // queued. Never persist this read's snapshot: it can become stale before
     // the write and overwrite a newer capture. Queue the repair and re-read
@@ -192,15 +215,18 @@ async function getStudySessions() {
     void runStudyMutation(async () => {
       const latest = await chrome.storage.local.get({
         studySessions:[],
+        studyTopics:[],
         currentStudySessionId:null
       });
       const latestCleaned = sanitizeStudySessions(latest.studySessions);
+      const latestTopics = sanitizeStudyTopics(latest.studyTopics);
       const latestCurrentId = latest.currentStudySessionId || null;
       const latestCurrentIdIsStale = !!latestCurrentId &&
         !latestCleaned.sessions.some(session => session.id === latestCurrentId);
-      if (!latestCleaned.changed && !latestCurrentIdIsStale) return;
+      if (!latestCleaned.changed && !latestTopics.changed && !latestCurrentIdIsStale) return;
       await chrome.storage.local.set({
         studySessions:latestCleaned.sessions,
+        studyTopics:latestTopics.topics,
         ...(latestCurrentIdIsStale ? {currentStudySessionId:null, studyLastActivityAt:0} : {})
       });
     }).catch(error => {
@@ -212,7 +238,7 @@ async function getStudySessions() {
   return {
     sessions:cleaned.sessions,
     currentId: currentIdIsStale ? null : storedCurrentId,
-    savedTopics: Array.isArray(data.studyTopics) ? data.studyTopics : []
+    savedTopics: cleanedTopics.topics
   };
 }
 
@@ -511,7 +537,7 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
   const autoStop = study.studyAutoStopMinutes;
   const restored = {
     studySessions:has('studySessions') ? sanitizeStudySessions(study.studySessions).sessions : [],
-    studyTopics:has('studyTopics') ? study.studyTopics : [],
+    studyTopics:has('studyTopics') ? sanitizeStudyTopics(study.studyTopics).topics : [],
     studySelectedTopic:has('studySelectedTopic') ? study.studySelectedTopic : '',
     studyAutoStopMinutes:has('studyAutoStopMinutes') && [0, ...STUDY_AUTOSTOP_OPTIONS].includes(autoStop)
       ? autoStop
