@@ -139,7 +139,7 @@
       const TIMES_ROMAN_WIDTHS = [250,333,408,500,500,833,778,180,333,333,500,564,250,333,250,278,500,500,500,500,500,500,500,500,500,500,278,278,564,564,564,444,921,722,667,667,722,611,556,722,722,333,389,722,611,889,722,722,556,722,667,556,611,722,722,944,722,722,611,333,278,333,469,500,333,444,500,444,500,444,333,500,500,278,278,500,278,778,500,500,500,500,333,389,278,500,500,722,500,500,444,480,200,480,541];
       const TIMES_BOLD_WIDTHS = [250,333,555,500,500,1000,833,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,930,722,667,722,722,667,611,778,778,389,500,778,667,944,722,778,611,778,722,556,667,722,722,1000,722,722,667,333,278,333,581,500,333,500,556,444,556,444,333,500,556,278,333,556,278,833,556,500,556,556,444,389,333,556,722,500,500,444,394,220,394,520];
       const pdfTextWidth = (text, size, bold=false) => { const widths = bold ? TIMES_BOLD_WIDTHS : TIMES_ROMAN_WIDTHS; let total=0; for (const ch of String(text||'')) { const c=ch.charCodeAt(0); total += (c>=32 && c<=126 ? widths[c-32] : 500); } return total*size/1000; };
-      const wrapToWidth = (text, maxWidth, size, bold=false) => { const words=String(text||'').trim().split(/\s+/).filter(Boolean); if(!words.length) return ['']; const out=[]; let line=''; for(const word of words){ const candidate=line?`${line} ${word}`:word; if(line && pdfTextWidth(candidate,size,bold)>maxWidth){ out.push(line); line=word; } else line=candidate; } if(line) out.push(line); return out; };
+      const wrapToWidth = (text, maxWidth, size, bold=false) => { const normalized=String(text||'').trim().replace(/\s+/g,' '); if(!normalized) return ['']; const out=[]; let line=''; for(const ch of normalized){ const candidate=line+ch; if(line && pdfTextWidth(candidate,size,bold)>maxWidth){ out.push(line); line=ch===' '?'':ch; } else line=candidate; } if(line) out.push(line); return out; };
       const drawJustifiedLine = (font,size,x,yPos,text,targetWidth,bold=false,lastLine=false) => { const value=String(text||''); const spaces=(value.match(/ /g)||[]).length; const natural=pdfTextWidth(value,size,bold); const extra=(!lastLine&&spaces>0)?Math.max(0,(targetWidth-natural)/spaces):0; commands.push('BT',`/${font} ${size} Tf`,`${extra.toFixed(3)} Tw`,`${x} ${yPos} Td`,`(${esc(value)}) Tj`,'ET'); };
     
       const blue = '0.08 0.30 0.55';
@@ -264,37 +264,43 @@
       };
     
       const drawStrongs = topic => {
-        const greek = [...new Set((topic.strongs||[]).filter(v => /^G\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
-        const hebrew = [...new Set((topic.strongs||[]).filter(v => /^H\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
+        const greek = [...new Set((topic.strongs||[]).filter(v => /^G\\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
+        const hebrew = [...new Set((topic.strongs||[]).filter(v => /^H\\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
         if (!greek.length && !hebrew.length) {
           drawSectionHeading("Strongs", topic);
           return;
         }
-    
+
         const rows = [];
         if (greek.length) rows.push(['G - Greek', greek.join(', ')]);
         if (hebrew.length) rows.push(['H - Hebrew', hebrew.join(', ')]);
-        const tableX=left, tableMid=left+126, tableW=right-left, valueX=tableMid+10, valueWidth=right-valueX-8, rowH=25;
+        const tableX=left, tableMid=left+126, tableW=right-left, valueX=tableMid+10, valueWidth=right-valueX-8;
         const rowParts = rows.map(row => wrapToWidth(row[1], valueWidth, 11.2, false));
-        const rowHeights = rowParts.map(parts => Math.max(rowH, parts.length * 14 + 10));
-        const tableHeight = rowHeights.reduce((a,b)=>a+b,0);
-        // Keep the Strongs heading with the beginning of its table.
-        drawSectionHeading("Strongs", topic, Math.min(tableHeight, rowHeights[0]) + 10);
-        commands.push(`${tableFill} rg`,`${tableX} ${y-tableHeight} ${tableW} ${tableHeight} re f`);
-        commands.push(`${lightLine} RG`,'0.7 w',`${tableX} ${y} m ${right} ${y} l S`,`${tableX} ${y-tableHeight} m ${right} ${y-tableHeight} l S`,`${tableX} ${y} m ${tableX} ${y-tableHeight} l S`,`${tableMid} ${y} m ${tableMid} ${y-tableHeight} l S`,`${right} ${y} m ${right} ${y-tableHeight} l S`);
-        let rowTop = y;
-        for (let i=0;i<rows.length;i++) {
-          const parts = rowParts[i];
-          const h = rowHeights[i];
-          if (i>0) commands.push(`${tableX} ${rowTop} m ${right} ${rowTop} l S`);
-          const yy = rowTop-17;
-          commands.push(`${dark} rg`,'BT','/F4 11.5 Tf',`${tableX+8} ${yy} Td`,`(${esc(rows[i][0])}) Tj`,'ET');
-          for (let j=0;j<parts.length;j++) drawJustifiedLine('F1',11.2,valueX,yy-14*j,parts[j],valueWidth,false,j===parts.length-1);
-          rowTop -= h;
+        // Keep the Strongs heading with at least the first table fragment.
+        drawSectionHeading("Strongs", topic, 25);
+        for (let rowIndex=0;rowIndex<rows.length;rowIndex++) {
+          const parts=rowParts[rowIndex];
+          let lineIndex=0;
+          while (lineIndex<parts.length) {
+            if (y-contentBottom<25) startPage(topic,true);
+            // Split very large Greek/Hebrew lists into page-sized table fragments.
+            // This avoids placing an entire imported row below the printable area.
+            const availableLines=Math.max(1,Math.floor((y-contentBottom-10)/14));
+            const fragment=parts.slice(lineIndex,lineIndex+availableLines);
+            const h=Math.max(25,fragment.length*14+10);
+            commands.push(`${tableFill} rg`,`${tableX} ${y-h} ${tableW} ${h} re f`);
+            commands.push(`${lightLine} RG`,'0.7 w',`${tableX} ${y} m ${right} ${y} l S`,`${tableX} ${y-h} m ${right} ${y-h} l S`,`${tableX} ${y} m ${tableX} ${y-h} l S`,`${tableMid} ${y} m ${tableMid} ${y-h} l S`,`${right} ${y} m ${right} ${y-h} l S`);
+            const label=lineIndex===0?rows[rowIndex][0]:`${rows[rowIndex][0]} (continued)`;
+            const labelY=y-17;
+            commands.push(`${dark} rg`,'BT','/F4 11.5 Tf',`${tableX+8} ${labelY} Td`,`(${esc(label)}) Tj`,'ET');
+            for(let j=0;j<fragment.length;j++) drawJustifiedLine('F1',11.2,valueX,labelY-14*j,fragment[j],valueWidth,false,j===fragment.length-1);
+            y-=h;
+            lineIndex+=fragment.length;
+            if(lineIndex<parts.length) startPage(topic,true);
+          }
         }
-        y -= tableHeight;
       };
-    
+
       const drawSearchTerms = topic => {
         const terms = [...new Set((topic.searchTerms||[]).map(v=>String(v||'').trim().replace(/\s+/g,' ')).filter(Boolean))];
         if (!terms.length) {
