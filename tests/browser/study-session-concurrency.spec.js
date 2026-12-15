@@ -749,7 +749,7 @@ test('B commands cannot attach delayed Study captures to a replacement recording
         isSuiteEnabled = originalEnabled;
         const stopped = await stopStudyRecording();
         if (!stopped.ok) throw new Error('Could not stop source recording');
-        const replacement = await startStudyTopicFromPopup('B command replacement ' + index);
+        const replacement = await startStudyTopicFromPopup('B Command Replacement ' + index);
         if (!replacement.ok) throw new Error('Could not start replacement recording');
         releaseEnabled();
         await pendingCommand;
@@ -925,8 +925,8 @@ test('selection captures stay with the Study session active when the selection a
     }
   });
 
-  expect(result.currentTitle).toBe('Selection replacement');
+  expect(result.currentTitle).toBe('Selection Replacement');
   expect(result.currentRefs).toEqual([]);
-  expect(result.originalTitle).toBe('Selection source');
+  expect(result.originalTitle).toBe('Selection Source');
   expect(result.originalRefs).toEqual([]);
 });
