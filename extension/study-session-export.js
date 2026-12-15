@@ -201,7 +201,7 @@
         const firstBook = topic.books[0];
         const firstRefs = firstBook ? firstBook.refs.join(', ').replace(/\s*,\s*/g, ', ') : '';
         const firstRefLines = firstBook ? (firstRefs ? wrapToWidth(firstRefs, refWidth, 12, false) : ['']) : [];
-        const firstRowH = firstBook ? Math.max(25, firstRefLines.length * 15 + 6) : 0;
+        const firstRowH = firstBook ? 25 : 0;
         // Reserve the table header and first row with the heading.
         drawSectionHeading('References', topic, topic.books.length ? headerH + firstRowH + 10 : 0);
         if (!topic.books.length) return;
@@ -228,23 +228,41 @@
         drawHeader(false);
     
         for (const book of topic.books) {
-          const refs = book.refs.join(', ').replace(/\s*,\s*/g, ', ');
+          const refs = book.refs.join(', ').replace(/\\s*,\\s*/g, ', ');
           const refLines = refs ? wrapToWidth(refs, refWidth, 12, false) : [''];
-          const rowH = Math.max(25, refLines.length * 15 + 6);
-          if (y - rowH < contentBottom) {
-            startPage(topic, true);
-            drawHeader(true);
-          }
           const canonicalBookName = studyBookDisplayName(book.name);
           const bookName = canonicalBookName === 'Psalms' ? 'Psalm' : canonicalBookName;
-          commands.push(`${dark} rg`);
-          commands.push(`${tableX} ${y-rowH} m ${right} ${y-rowH} l S`);
-          commands.push(`${tableX} ${y-rowH} m ${tableX} ${y} l S`);
-          commands.push(`${tableMid} ${y-rowH} m ${tableMid} ${y} l S`);
-          commands.push(`${right} ${y-rowH} m ${right} ${y} l S`);
-          commands.push('BT','/F4 12.2 Tf',`${tableX+8} ${y-18} Td`,`(${esc(bookName)}) Tj`,'ET');
-          for (let i=0;i<refLines.length;i++) drawJustifiedLine('F1',12,refX,y-18-(i*15),refLines[i],refWidth,false,i===refLines.length-1);
-          y -= rowH;
+          let lineIndex = 0;
+          let firstFragment = true;
+          while (lineIndex < refLines.length) {
+            // Split an oversized single-book row across pages. Reserving the
+            // complete row and moving only once is insufficient for imported
+            // histories with hundreds of references for one book.
+            if (y - contentBottom < 25) {
+              startPage(topic, true);
+              drawHeader(true);
+            }
+            const availableLines = Math.max(1, Math.floor((y - contentBottom - 6) / 15));
+            const fragmentLines = refLines.slice(lineIndex, lineIndex + availableLines);
+            const rowH = Math.max(25, fragmentLines.length * 15 + 6);
+            commands.push(`${dark} rg`);
+            commands.push(`${tableX} ${y-rowH} m ${right} ${y-rowH} l S`);
+            commands.push(`${tableX} ${y-rowH} m ${tableX} ${y} l S`);
+            commands.push(`${tableMid} ${y-rowH} m ${tableMid} ${y} l S`);
+            commands.push(`${right} ${y-rowH} m ${right} ${y} l S`);
+            const rowLabel = firstFragment ? bookName : `${bookName} (continued)`;
+            commands.push('BT','/F4 12.2 Tf',`${tableX+8} ${y-18} Td`,`(${esc(rowLabel)}) Tj`,'ET');
+            for (let i=0;i<fragmentLines.length;i++) {
+              drawJustifiedLine('F1',12,refX,y-18-(i*15),fragmentLines[i],refWidth,false,i===fragmentLines.length-1);
+            }
+            y -= rowH;
+            lineIndex += fragmentLines.length;
+            if (lineIndex < refLines.length) {
+              startPage(topic, true);
+              drawHeader(true);
+              firstFragment = false;
+            }
+          }
         }
         commands.push(`${lightLine} RG`,'0.7 w',`${tableX} ${y} m ${right} ${y} l S`);
       };
