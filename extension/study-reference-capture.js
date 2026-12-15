@@ -105,7 +105,7 @@
       try {
         if (!active || !(await isSuiteEnabled()) || !active || !isSuiteEnabledNow()) return;
         const captureState = await sendCaptureMessage({type:'blbSuiteStudyCaptureActive'});
-        if (!captureState?.active || !active || !isSuiteEnabledNow()) return;
+        if (!captureState?.active || !captureState.sessionId || !active || !isSuiteEnabledNow()) return;
         const m = location.pathname.match(/\/lexicon\/(g|h)(\d+)\//i);
         if (m && active && isSuiteEnabledNow()) await sendCaptureMessage({type:'blbSuiteCaptureStudyStrong', value:`${m[1]}${m[2]}`, sessionId:captureState.sessionId});
       } catch (_) {}
