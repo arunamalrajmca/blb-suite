@@ -1208,6 +1208,43 @@
         }
       ],
       "gap": "Direct integration behavior is mapped; finer branch-level coverage is not yet measured."
+    },
+    {
+      "path": "extension/study-session-service.js",
+      "coverageLevel": "direct-integration",
+      "testFiles": [
+        {
+          "path": "tests/browser/study-session-concurrency.spec.js",
+          "requiredText": [
+            "Study service module loads and exposes its service-worker API"
+          ]
+        },
+        {
+          "path": "tests/browser/study-session-concurrency.spec.js",
+          "requiredText": [
+            "concurrent Study notes and capture operations do not overwrite one another"
+          ]
+        },
+        {
+          "path": "tests/browser/study-session-popup-ui-regression.spec.js",
+          "requiredText": [
+            "Study Sessions popup starts recording, saves a note, and stops without losing history"
+          ]
+        },
+        {
+          "path": "tests/browser/study-backup-restore.spec.js",
+          "requiredText": [
+            "restores only the backup Study keys and preserves extension settings"
+          ]
+        },
+        {
+          "path": "tests/browser/study-reference-capture.spec.js",
+          "requiredText": [
+            "active Study Topic captures the current KJV passage and deduplicates repeated navigation"
+          ]
+        }
+      ],
+      "gap": "Direct integration coverage is mapped across the Study service API, mutation queue, popup, backup/restore, and capture paths; finer branch-level coverage is not yet measured."
     }
   ]
 }
