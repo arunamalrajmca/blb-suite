@@ -407,7 +407,7 @@ test('every asynchronous extension message has exactly one explicit source class
 
   for (const [type, page] of extensionPageTypes) {
     if (routing.asyncTypes.includes(type)) {
-      expect(page).toMatch(/^(?:popup|Tutorial)\\.html$/);
+      expect(['popup.html', 'Tutorial.html']).toContain(page);
     }
   }
 
