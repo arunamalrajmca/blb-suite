@@ -588,4 +588,48 @@ test.describe('Study Sessions backup and restore', () => {
     await page.close();
   });
 
+
+  test('drops blank, reserved, and duplicate saved topic entries during backup restore', async ({
+    context, extensionId, extensionWorker, extensionStorage
+  }) => {
+    await extensionStorage.clear();
+    const page = await openPopup(context, extensionId);
+    const restored = await send(page, {
+      type:'blbSuiteRestoreStudyBackup',
+      study:{
+        studyTopics:['', '   ', 'Grace', ' grace  ', 'Faith', 'Uncategorized'],
+        studySessions:[]
+      }
+    });
+    expect(restored).toEqual({ok:true});
+    const stored = await extensionWorker.evaluate(() =>
+      chrome.storage.local.get({studyTopics:[]})
+    );
+    expect(stored.studyTopics).toEqual(['Grace','Faith']);
+    const state = await send(page, {type:'blbSuiteGetStudyUiState'});
+    expect(state.topics).toEqual(['Grace','Faith']);
+    await page.close();
+  });
+
+  test('repairs blank and malformed legacy saved topic entries on read', async ({
+    context, extensionId, extensionWorker, extensionStorage
+  }) => {
+    await extensionStorage.clear();
+    const page = await openPopup(context, extensionId);
+    await extensionStorage.set({
+      studyTopics:['', '  ', 42, 'Grace', ' grace ', 'Uncategorized'],
+      studySessions:[]
+    });
+    const state = await send(page, {type:'blbSuiteGetStudyUiState'});
+    expect(state.topics).toEqual(['Grace']);
+    await extensionWorker.evaluate(async () => {
+      await pendingStudyMutation;
+    });
+    const stored = await extensionWorker.evaluate(() =>
+      chrome.storage.local.get({studyTopics:[]})
+    );
+    expect(stored.studyTopics).toEqual(['Grace']);
+    await page.close();
+  });
+
 });
