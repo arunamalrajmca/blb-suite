@@ -199,8 +199,6 @@
       const drawReferences = topic => {
         const tableX = left, col1 = 126, tableMid = tableX + col1, tableW = right-left, refX = tableMid+10, refWidth = right-refX-8, headerH = 25;
         const firstBook = topic.books[0];
-        const firstRefs = firstBook ? firstBook.refs.join(', ').replace(/\s*,\s*/g, ', ') : '';
-        const firstRefLines = firstBook ? (firstRefs ? wrapToWidth(firstRefs, refWidth, 12, false) : ['']) : [];
         const firstRowH = firstBook ? 25 : 0;
         // Reserve the table header and first row with the heading.
         drawSectionHeading('References', topic, topic.books.length ? headerH + firstRowH + 10 : 0);
@@ -228,12 +226,11 @@
         drawHeader(false);
     
         for (const book of topic.books) {
-          const refs = book.refs.join(', ').replace(/\\s*,\\s*/g, ', ');
+          const refs = book.refs.join(', ').replace(/\s*,\s*/g, ', ');
           const refLines = refs ? wrapToWidth(refs, refWidth, 12, false) : [''];
           const canonicalBookName = studyBookDisplayName(book.name);
           const bookName = canonicalBookName === 'Psalms' ? 'Psalm' : canonicalBookName;
           let lineIndex = 0;
-          let firstFragment = true;
           while (lineIndex < refLines.length) {
             // Split an oversized single-book row across pages. Reserving the
             // complete row and moving only once is insufficient for imported
@@ -250,7 +247,7 @@
             commands.push(`${tableX} ${y-rowH} m ${tableX} ${y} l S`);
             commands.push(`${tableMid} ${y-rowH} m ${tableMid} ${y} l S`);
             commands.push(`${right} ${y-rowH} m ${right} ${y} l S`);
-            const rowLabel = firstFragment ? bookName : `${bookName} (continued)`;
+            const rowLabel = bookName;
             commands.push('BT','/F4 12.2 Tf',`${tableX+8} ${y-18} Td`,`(${esc(rowLabel)}) Tj`,'ET');
             for (let i=0;i<fragmentLines.length;i++) {
               drawJustifiedLine('F1',12,refX,y-18-(i*15),fragmentLines[i],refWidth,false,i===fragmentLines.length-1);
@@ -260,7 +257,6 @@
             if (lineIndex < refLines.length) {
               startPage(topic, true);
               drawHeader(true);
-              firstFragment = false;
             }
           }
         }
