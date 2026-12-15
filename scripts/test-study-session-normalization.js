@@ -60,7 +60,9 @@ const malformedTitleResult = helpers.sanitizeStudySessions([
   {id:'legacy-object-title',title:{legacy:true},refs:[{book:'John',chapter:3,from:16,to:16}],strongs:['G26'],searchTerms:['grace'],notes:['Prayer']}
 ]);
 assert.equal(malformedTitleResult.sessions[0].refs.length, 1, 'a malformed numeric title is isolated by session ID');
+assert.equal(malformedTitleResult.sessions[0].title, '', 'a malformed numeric title is normalized to an empty string');
 assert.equal(malformedTitleResult.sessions[1].refs.length, 1, 'a malformed object title is isolated by session ID');
+assert.equal(malformedTitleResult.sessions[1].title, '', 'a malformed object title is normalized to an empty string');
 assert.deepEqual(Array.from(malformedTitleResult.sessions[1].strongs), ['G26']);
 assert.deepEqual(Array.from(malformedTitleResult.sessions[1].searchTerms), ['grace']);
 assert.deepEqual(Array.from(malformedTitleResult.sessions[1].notes), ['Prayer']);
