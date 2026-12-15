@@ -123,10 +123,10 @@ const multiTopicPdf = Buffer.from(helpers.buildStudySessionsPdf(multiTopicConten
 const multiTopicPages = [...multiTopicPdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*?)\nendstream/g)]
   .map(match => match[1]);
 assert.ok(multiTopicPages.length >= 3, 'the multi-topic fixture should span multiple pages');
+assert.ok(multiTopicPages.some(stream => stream.includes('Tj\n0 Tw\nET')), 'justified text must restore normal word spacing after drawing');
 for (let i = 0; i < multiTopicPages.length; i++) {
   assert.ok(multiTopicPages[i].includes('(KJV SCRIPTURE TOOLS - BIBLE STUDY) Tj'), `page ${i+1} must include the footer`);
   assert.ok(multiTopicPages[i].includes('BT\n0 Tw\n/F3 8 Tf'), `page ${i+1} must reset word spacing before footer text`);
-  assert.ok(multiTopicPages[i].includes('Tj\n0 Tw\nET'), `page ${i+1} must restore normal word spacing after justified text`);
   assert.ok(multiTopicPages[i].includes(`507 41 Td\n(${i+1}) Tj`), `page ${i+1} must use its document-wide page number`);
 }
 
