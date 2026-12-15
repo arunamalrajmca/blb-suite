@@ -64,5 +64,10 @@ assert.equal(malformedTitleResult.sessions[1].refs.length, 1, 'a malformed objec
 assert.deepEqual(Array.from(malformedTitleResult.sessions[1].strongs), ['G26']);
 assert.deepEqual(Array.from(malformedTitleResult.sessions[1].searchTerms), ['grace']);
 assert.deepEqual(Array.from(malformedTitleResult.sessions[1].notes), ['Prayer']);
+const malformedTextResult = helpers.sanitizeStudySessions([
+  {id:'legacy-malformed-text',title:'Valid Topic',refs:[],strongs:[],searchTerms:['grace',42,{term:'mercy'}],notes:['Prayer',false,{text:'Worship'}]}
+]);
+assert.deepEqual(Array.from(malformedTextResult.sessions[0].searchTerms), ['grace'], 'non-string search terms are discarded rather than stringified');
+assert.deepEqual(Array.from(malformedTextResult.sessions[0].notes), ['Prayer'], 'non-string notes are discarded rather than stringified');
 assert.equal(helpers.sanitizeStudySessions(null).sessions.length, 0);
 console.log('PASS: Study Sessions normalization, canonicalization, and topic-wide deduplication contracts');
