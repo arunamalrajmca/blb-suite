@@ -120,6 +120,14 @@ test("shared package/parser inputs and unknown AST helper files fail safe to all
   ]) assert.equal(selectAstAudits([path]).length, 9, path);
 });
 
+test("version-only package and extension manifest changes select no repository-wide AST scans", () => {
+  assert.deepEqual(selectAstAudits(["package.json", "extension/manifest.json"], {
+    versionOnlyPaths: ["package.json", "extension/manifest.json"]
+  }), []);
+  assert.equal(selectAstAudits(["package.json"]).length, 9);
+  assert.deepEqual(selectAstAudits(["extension/manifest.json"]), ["repository", "owner", "unified", "executable_source"]);
+});
+
 test("manual full audit selection runs every audit", () => {
   assert.equal(selectAstAudits([], { full: true }).length, 9);
 });
