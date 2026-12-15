@@ -880,7 +880,7 @@ test('B commands started without a recording cannot capture a later Study sessio
     }
   });
 
-  expect(result.title).toBe('Started after B command');
+  expect(result.title).toBe('Started After B Command');
   expect(result.strongs).toEqual([]);
 });
 
