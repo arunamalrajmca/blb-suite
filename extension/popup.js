@@ -1059,14 +1059,7 @@ async function clearSelectedTopic() {
     return;
   }
   clearStudyPopupInputsIfUnchanged(topicEditGenerationAtStart, noteEditGenerationAtStart);
-  const selectionSync = await syncSelectedTopic('');
-  if (!selectionSync?.ok && !selectionSync?.stale) {
-    setStatus(`Cleared: ${response.topic || topic}, but the selected topic could not be cleared. Please try again.`);
-  } else if (selectionSync?.stale) {
-    setStatus(`Cleared: ${response.topic || topic}. A newer topic selection from another popup was preserved.`);
-  } else {
-    setStatus(`Cleared: ${response.topic || topic}${response.alarmCleanupPending ? '. Auto-stop alarm cleanup will retry on its next tick' : ''}`);
-  }
+  setStatus(`Cleared: ${response.topic || topic}${response.alarmCleanupPending ? '. Auto-stop alarm cleanup will retry on its next tick' : ''}`);
   await refreshStudyState();
 }
 
@@ -1084,14 +1077,7 @@ async function clearAllTopics() {
     return;
   }
   clearStudyPopupInputsIfUnchanged(topicEditGenerationAtStart, noteEditGenerationAtStart);
-  const selectionSync = await syncSelectedTopic('');
-  if (!selectionSync?.ok && !selectionSync?.stale) {
-    setStatus('All topics cleared, but the selected topic could not be cleared. Please try again.');
-  } else if (selectionSync?.stale) {
-    setStatus('All topics cleared. A newer topic selection from another popup was preserved.');
-  } else {
-    setStatus(response.alarmCleanupPending ? 'All topics cleared. Auto-stop alarm cleanup will retry on its next tick.' : 'All topics cleared.');
-  }
+  setStatus(response.alarmCleanupPending ? 'All topics cleared. Auto-stop alarm cleanup will retry on its next tick.' : 'All topics cleared.');
   await refreshStudyState();
 }
 
