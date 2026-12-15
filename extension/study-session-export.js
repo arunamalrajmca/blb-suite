@@ -264,8 +264,8 @@
       };
     
       const drawStrongs = topic => {
-        const greek = [...new Set((topic.strongs||[]).filter(v => /^G\\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
-        const hebrew = [...new Set((topic.strongs||[]).filter(v => /^H\\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
+        const greek = [...new Set((topic.strongs||[]).filter(v => /^G\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
+        const hebrew = [...new Set((topic.strongs||[]).filter(v => /^H\d+$/.test(String(v).trim().toUpperCase())).map(v=>String(v).trim().toUpperCase()))];
         if (!greek.length && !hebrew.length) {
           drawSectionHeading("Strongs", topic);
           return;
