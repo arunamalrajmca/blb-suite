@@ -477,6 +477,19 @@ function runMasterToggle(operation) {
   return runStudyMutation(operation);
 }
 
+// Return a consistent backup snapshot after all previously queued Study
+// mutations have committed. Reading storage directly in the popup can race a
+// capture that has already entered the service-worker mutation queue.
+function getStudyBackupFromPopup() {
+  return runStudyMutation(async () => {
+    const keys = ['studySessions', 'studyTopics', 'studySelectedTopic', 'studyAutoStopMinutes'];
+    const stored = await chrome.storage.local.get(keys);
+    return Object.fromEntries(keys
+      .filter(key => Object.prototype.hasOwnProperty.call(stored, key))
+      .map(key => [key, stored[key]]));
+  });
+}
+
 async function restoreStudyBackupFromPopupUnlocked(study) {
   if (!study || typeof study !== 'object' || Array.isArray(study)) return {ok:false, reason:'invalid-backup'};
   const has = key => Object.prototype.hasOwnProperty.call(study, key);
@@ -3952,6 +3965,7 @@ const EXTENSION_PAGE_MESSAGE_SOURCES = new Map([
   ['blbSuiteRestoreStudyBackup', 'popup.html'],
   ['blbSuiteSetSiteFeaturePreference', 'popup.html'],
   ['blbSuiteGetStudyUiState', 'popup.html'],
+  ['blbSuiteGetStudyBackup', 'popup.html'],
   ['blbSuiteStartStudyTopic', 'popup.html'],
   ['blbSuiteDownloadStudyTopic', 'popup.html'],
   ['blbSuiteUpdateStudyNoteToTopic', 'popup.html'],
@@ -4123,7 +4137,7 @@ function recordBlbBackgroundSelectionStage(stage, startedAt, details = {}) {
     globalThis.__blbSuiteSelectionStageTimings = rows;
   } catch (_) {}
 }
-const ASYNC_MESSAGE_TYPES = new Set(["blbSuiteBeginStudyTopicSelection","blbSuiteCommitStudyTopicSelection","blbSuiteBeginRedirectToggle","blbSuiteCommitRedirectToggle","blbSuiteSetMasterEnabled","blbSuitePrepareSiteFeatureToggle","blbSuiteCancelSiteFeatureToggle","blbSuiteSetSiteFeaturePreference","blbSuiteRestoreStudyBackup","blbSuiteOpenMultiVerseVerse","blbSuiteGetStudyUiState","blbSuiteSaveStudyTopic","blbSuiteStartStudyTopic","blbSuiteDownloadStudyTopic","blbSuiteDownloadStudyWhole","blbSuiteDownloadStudyDate","blbSuiteClearStudy","blbSuiteClearStudyTopic","blbSuiteGetStudyAutoStopMinutes","blbSuiteSetStudyAutoStopMinutes","blbSuiteAddStudyNoteToTopic","blbSuiteUpdateStudyNoteToTopic","blbSuiteStudyTopicMultiVerse","blbSuiteGetPendingMultiVerseRefs","blbSuiteConsumePendingMultiVerseRefs","blbSuiteOpenWebsterMultiVerse","blbSuiteStudyTopicHistory","blbSuiteOpenStrongHistoryBatch","blbSuiteOpenHistorySearchTermsBatch","blbSuiteImportStudyTestData","blbSuiteClassifySelection","blbSuiteOpenCurrentSelection","blbSuiteOpenSelectionText","blbSuiteOpenDoubleClickSelectionText","blbSuiteStudyCaptureActive","blbSuiteStopStudyRecording","blbSuiteEnsureContentScript","blbSuiteCaptureStudyRefs","blbSuiteCaptureStudySearchTerm","blbSuiteCaptureStudyStrong","blbSuiteRefreshRedirectRules","blbSuiteSyncSelectionContextMenu","blbSuiteOpenBackgroundUrl","blbSuiteOpenBibleRefRange","blbSuiteOpenScriptTaggerUrl","blbSuiteRunBCommand"]);
+const ASYNC_MESSAGE_TYPES = new Set(["blbSuiteBeginStudyTopicSelection","blbSuiteCommitStudyTopicSelection","blbSuiteBeginRedirectToggle","blbSuiteCommitRedirectToggle","blbSuiteSetMasterEnabled","blbSuitePrepareSiteFeatureToggle","blbSuiteCancelSiteFeatureToggle","blbSuiteSetSiteFeaturePreference","blbSuiteRestoreStudyBackup","blbSuiteOpenMultiVerseVerse","blbSuiteGetStudyUiState","blbSuiteGetStudyBackup","blbSuiteSaveStudyTopic","blbSuiteStartStudyTopic","blbSuiteDownloadStudyTopic","blbSuiteDownloadStudyWhole","blbSuiteDownloadStudyDate","blbSuiteClearStudy","blbSuiteClearStudyTopic","blbSuiteGetStudyAutoStopMinutes","blbSuiteSetStudyAutoStopMinutes","blbSuiteAddStudyNoteToTopic","blbSuiteUpdateStudyNoteToTopic","blbSuiteStudyTopicMultiVerse","blbSuiteGetPendingMultiVerseRefs","blbSuiteConsumePendingMultiVerseRefs","blbSuiteOpenWebsterMultiVerse","blbSuiteStudyTopicHistory","blbSuiteOpenStrongHistoryBatch","blbSuiteOpenHistorySearchTermsBatch","blbSuiteImportStudyTestData","blbSuiteClassifySelection","blbSuiteOpenCurrentSelection","blbSuiteOpenSelectionText","blbSuiteOpenDoubleClickSelectionText","blbSuiteStudyCaptureActive","blbSuiteStopStudyRecording","blbSuiteEnsureContentScript","blbSuiteCaptureStudyRefs","blbSuiteCaptureStudySearchTerm","blbSuiteCaptureStudyStrong","blbSuiteRefreshRedirectRules","blbSuiteSyncSelectionContextMenu","blbSuiteOpenBackgroundUrl","blbSuiteOpenBibleRefRange","blbSuiteOpenScriptTaggerUrl","blbSuiteRunBCommand"]);
 
 // Serialize MultiVerse POST scheduling while creating all destination tabs immediately.
 // Reserve submission timestamps in one shared FIFO queue, but never sleep inside the
@@ -4266,6 +4280,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'blbSuiteGetStudyUiState') {
     try { sendResponse({ok:true, ...(await getStudyUiState())}); } catch (error) { sendResponse({ok:false, error:String(error)}); }
+    return true;
+  }
+
+  if (message.type === 'blbSuiteGetStudyBackup') {
+    try { sendResponse({ok:true, study:await getStudyBackupFromPopup()}); }
+    catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
 
