@@ -292,20 +292,22 @@ async function refreshStudyAutoStopAlarmUnlocked(alarms = chrome.alarms, expecte
     expectedGeneration === null || expectedGeneration === studyAutoStopAlarmRefreshGeneration;
   const master = await isSuiteEnabled();
   if (!isCurrentRefresh()) return;
-  await alarms.clear(STUDY_AUTOSTOP_ALARM);
+  await clearStudyAutoStopAlarm(alarms);
   if (!isCurrentRefresh() || !master) return;
   const minutes = await getStudyAutoStopMinutes();
   if (!isCurrentRefresh()) return;
   const data = await chrome.storage.local.get({currentStudySessionId:null});
   if (!isCurrentRefresh() || !data.currentStudySessionId || minutes <= 0) return;
-  // Explicit session/setting changes re-arm the next one-minute check so the
-  // cadence starts from the newly active recording or saved preference.
-  await alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
+  // Serialize only the Chrome alarm mutation, not storage reads. Keeping reads
+  // outside the queue lets a newer refresh supersede an older refresh whose
+  // storage lookup is delayed.
+  await runStudyAutoStopAlarmMutation(() => {
+    if (!isCurrentRefresh()) return;
+    return alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
+  });
 }
 function refreshStudyAutoStopAlarm(alarms = chrome.alarms, expectedGeneration = null) {
-  return runStudyAutoStopAlarmMutation(() =>
-    refreshStudyAutoStopAlarmUnlocked(alarms, expectedGeneration)
-  );
+  return refreshStudyAutoStopAlarmUnlocked(alarms, expectedGeneration);
 }
 async function ensureStudyAutoStopAlarmUnlocked(alarms = chrome.alarms, expectedGeneration = null) {
   const isCurrentRefresh = () =>
@@ -313,7 +315,7 @@ async function ensureStudyAutoStopAlarmUnlocked(alarms = chrome.alarms, expected
   const master = await isSuiteEnabled();
   if (!isCurrentRefresh()) return;
   if (!master) {
-    await alarms.clear(STUDY_AUTOSTOP_ALARM);
+    await clearStudyAutoStopAlarm(alarms);
     return;
   }
   const minutes = await getStudyAutoStopMinutes();
@@ -330,13 +332,14 @@ async function ensureStudyAutoStopAlarmUnlocked(alarms = chrome.alarms, expected
   const existing = await alarms.get(STUDY_AUTOSTOP_ALARM);
   if (!isCurrentRefresh()) return;
   if (existing && Number(existing.periodInMinutes) === 1) return;
-  await alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
+  await runStudyAutoStopAlarmMutation(() => {
+    if (!isCurrentRefresh()) return;
+    return alarms.create(STUDY_AUTOSTOP_ALARM, {delayInMinutes:1, periodInMinutes:1});
+  });
 }
 
 function ensureStudyAutoStopAlarm(alarms = chrome.alarms, expectedGeneration = null) {
-  return runStudyAutoStopAlarmMutation(() =>
-    ensureStudyAutoStopAlarmUnlocked(alarms, expectedGeneration)
-  );
+  return ensureStudyAutoStopAlarmUnlocked(alarms, expectedGeneration);
 }
 async function updateStudyAutoStopMinutesUnlocked(value, refreshAlarm = refreshStudyAutoStopAlarm) {
   const previousValue = await getStudyAutoStopMinutes();
