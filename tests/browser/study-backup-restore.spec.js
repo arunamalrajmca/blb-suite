@@ -115,7 +115,7 @@ test.describe('Study Sessions backup and restore', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0].refs).toEqual([
       expect.objectContaining({
-        book: 'John',
+        book: 'john',
         chapter: 3,
         from: 16,
         to: 16,
