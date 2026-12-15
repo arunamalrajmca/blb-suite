@@ -78,6 +78,55 @@ test('clearing a Study topic cannot be undone by an overlapping capture', async 
   expect(result.state.currentStudySessionId).toBeNull();
 });
 
+test('opening Study MultiVerse history cannot restore activity after an overlapping clear', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const topic = 'MultiVerse clear race ' + Date.now();
+  const result = await extensionWorker.evaluate(async value => {
+    const started = await startStudyTopicFromPopup(value);
+    if (!started.ok) throw new Error('Could not start Study topic: ' + JSON.stringify(started));
+
+    const storage = chrome.storage.local;
+    const originalGet = storage.get.bind(storage);
+    let releaseRead;
+    let signalRead;
+    let intercepted = false;
+    const staleReadStarted = new Promise(resolve => { signalRead = resolve; });
+    storage.get = function(keys, ...rest) {
+      if (!intercepted && keys && typeof keys === 'object' &&
+          Object.prototype.hasOwnProperty.call(keys, 'studySessions') &&
+          Object.prototype.hasOwnProperty.call(keys, 'currentStudySessionId')) {
+        intercepted = true;
+        const snapshot = originalGet(keys, ...rest);
+        signalRead();
+        return snapshot.then(value => new Promise(resolve => {
+          releaseRead = () => resolve(value);
+        }));
+      }
+      return originalGet(keys, ...rest);
+    };
+
+    try {
+      const opening = openStudyTopicMultiVerse(value);
+      await staleReadStarted;
+      await clearStudySessions();
+      const afterClear = await originalGet(['studySessions','currentStudySessionId','studyLastActivityAt']);
+      releaseRead();
+      const opened = await opening;
+      const finalState = await originalGet(['studySessions','currentStudySessionId','studyLastActivityAt']);
+      return {afterClear, opened, finalState};
+    } finally {
+      storage.get = originalGet;
+    }
+  }, topic);
+
+  expect(result.afterClear.studySessions).toBeUndefined();
+  expect(result.afterClear.currentStudySessionId).toBeUndefined();
+  expect(result.afterClear.studyLastActivityAt).toBeUndefined();
+  expect(result.finalState).toEqual({});
+});
+
 test('a queued Study capture refreshes activity before an overdue auto-stop decision', async ({
   extensionStorage, extensionWorker
 }) => {
