@@ -474,14 +474,14 @@ function addStudyNoteToTopic(topic, note, expectedSessionId = "") {
 function updateStudyNoteToTopic(topic, originalNote, note, expectedSessionId = "") {
   return runStudyMutation(() => updateStudyNoteToTopicUnlocked(topic, originalNote, note, expectedSessionId));
 }
-function recordStudyRefs(refs) {
-  return runStudyMutation(() => recordStudyRefsUnlocked(refs));
+function recordStudyRefs(refs, expectedSessionId = '') {
+  return runStudyMutation(() => recordStudyRefsUnlocked(refs, expectedSessionId));
 }
-function recordStudyStrong(entry) {
-  return runStudyMutation(() => recordStudyStrongUnlocked(entry));
+function recordStudyStrong(entry, expectedSessionId = '') {
+  return runStudyMutation(() => recordStudyStrongUnlocked(entry, expectedSessionId));
 }
-function recordStudySearchTerm(text) {
-  return runStudyMutation(() => recordStudySearchTermUnlocked(text));
+function recordStudySearchTerm(text, expectedSessionId = '') {
+  return runStudyMutation(() => recordStudySearchTermUnlocked(text, expectedSessionId));
 }
 function recordStudyEntry(text, book, parsed, version = "kjv") {
   return runStudyMutation(() => recordStudyEntryUnlocked(text, book, parsed, version));
@@ -1264,11 +1264,12 @@ function canonicalStudyRef(book, parsed, version="kjv") {
   return {book: resolved.book.name, bookNumber:Number(resolved.book.bookNumber), chapter:resolved.chapter, from:resolved.from, to:resolved.to, text:label};
 }
 
-async function recordStudyRefsUnlocked(refs) {
+async function recordStudyRefsUnlocked(refs, expectedSessionId = '') {
   const list = Array.isArray(refs) ? refs : [];
   if (!list.length) return 0;
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
+  if (expectedSessionId && current?.id !== String(expectedSessionId)) return null;
   if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return 0;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   if (!Array.isArray(current.refs)) current.refs = [];
@@ -1306,11 +1307,12 @@ async function recordStudyRefsUnlocked(refs) {
 }
 
 
-async function recordStudyStrongUnlocked(entry) {
+async function recordStudyStrongUnlocked(entry, expectedSessionId = '') {
   const value = canonicalStoredStrong(entry);
   if (!value) return false;
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
+  if (expectedSessionId && current?.id !== String(expectedSessionId)) return null;
   if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return false;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   if (!Array.isArray(current.strongs)) current.strongs = [];
@@ -1343,7 +1345,7 @@ function parseBlbKjvUrlToStudyRef(url) {
   } catch (_) { return null; }
 }
 
-async function recordStudySearchTermUnlocked(text) {
+async function recordStudySearchTermUnlocked(text, expectedSessionId = '') {
   const rawTerm = String(text || '').trim().replace(/\s+/g, ' ');
   if (!rawTerm) return false;
   // Apply the same capitalization principle used by Study Notes to a single
@@ -1358,6 +1360,7 @@ async function recordStudySearchTermUnlocked(text) {
     : rawTerm;
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
+  if (expectedSessionId && current?.id !== String(expectedSessionId)) return null;
   if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return false;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   if (!Array.isArray(current.searchTerms)) current.searchTerms = [];
@@ -4777,7 +4780,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     try {
       const data = await getStudySessions();
       const current = data.sessions.find(s => s.id === data.currentId);
-      sendResponse({ok:true, active:!!current && String(current.title || '').trim().toLowerCase() !== 'uncategorized', recordingTopic:current?.title || ''});
+      const active = !!current && String(current.title || '').trim().toLowerCase() !== 'uncategorized';
+      sendResponse({ok:true, active, sessionId:active ? current.id : '', recordingTopic:current?.title || ''});
     } catch (error) { sendResponse({ok:false, error:String(error), active:false, recordingTopic:''}); }
     return true;
   }
@@ -5017,9 +5021,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
     }
     try {
+      const expectedSessionId = String(message.sessionId || '').trim();
+      if (!expectedSessionId) { sendResponse({ok:true, added:0, stale:true}); return true; }
       const refs = Array.isArray(message.refs) ? message.refs : [];
-      const added = await recordStudyRefs(refs);
-      sendResponse({ok:true, added});
+      const added = await recordStudyRefs(refs, expectedSessionId);
+      sendResponse({ok:true, added:added ?? 0, stale:added === null});
     } catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
@@ -5031,8 +5037,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ok:false, error:'Unauthorized sender'});
       return true;
     }
-    try { sendResponse({ok:await recordStudySearchTerm(message.term)}); }
-    catch (error) { sendResponse({ok:false, error:String(error)}); }
+    try {
+      const expectedSessionId = String(message.sessionId || '').trim();
+      if (!expectedSessionId) { sendResponse({ok:true, recorded:false, stale:true}); return true; }
+      const recorded = await recordStudySearchTerm(message.term, expectedSessionId);
+      sendResponse({ok:true, recorded:recorded === true, stale:recorded === null});
+    } catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
 
@@ -5042,8 +5052,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ok:false, error:'Unauthorized sender'});
       return true;
     }
-    try { sendResponse({ok:await recordStudyStrong(message.value)}); }
-    catch (error) { sendResponse({ok:false, error:String(error)}); }
+    try {
+      const expectedSessionId = String(message.sessionId || '').trim();
+      if (!expectedSessionId) { sendResponse({ok:true, recorded:false, stale:true}); return true; }
+      const recorded = await recordStudyStrong(message.value, expectedSessionId);
+      sendResponse({ok:true, recorded:recorded === true, stale:recorded === null});
+    } catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
 

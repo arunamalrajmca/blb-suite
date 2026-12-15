@@ -59,7 +59,7 @@
       try {
         if (!active || !(await isSuiteEnabled()) || !active || !isSuiteEnabledNow()) return;
         const captureState = await sendCaptureMessage({type:'blbSuiteStudyCaptureActive'});
-        if (!captureState?.active || !active || !isSuiteEnabledNow()) return;
+        if (!captureState?.active || !captureState.sessionId || !active || !isSuiteEnabledNow()) return;
   
         const refs = new Map();
         const addUrl = href => {
@@ -90,14 +90,14 @@
           // History.
           if (currentUrl.searchParams.get('blbSuiteMultiVerse') === '1') return;
           const criteria = normalizeSelectionText(String(currentUrl.searchParams.get('Criteria') || '').replace(/\+/g, ' '));
-          if (criteria && active && isSuiteEnabledNow()) await sendCaptureMessage({type:'blbSuiteCaptureStudySearchTerm', term:criteria});
+          if (criteria && active && isSuiteEnabledNow()) await sendCaptureMessage({type:'blbSuiteCaptureStudySearchTerm', term:criteria, sessionId:captureState.sessionId});
           return;
         }
   
         // Current Bible page / redirected Bible page only. Search and MultiVerse
         // result lists are deliberately not bulk-captured.
         addUrl(location.href);
-        if (refs.size && active && isSuiteEnabledNow()) await sendCaptureMessage({type:'blbSuiteCaptureStudyRefs', refs:[...refs.values()]});
+        if (refs.size && active && isSuiteEnabledNow()) await sendCaptureMessage({type:'blbSuiteCaptureStudyRefs', refs:[...refs.values()], sessionId:captureState.sessionId});
       } catch (_) {}
     };
   
@@ -105,9 +105,9 @@
       try {
         if (!active || !(await isSuiteEnabled()) || !active || !isSuiteEnabledNow()) return;
         const captureState = await sendCaptureMessage({type:'blbSuiteStudyCaptureActive'});
-        if (!captureState?.active || !active || !isSuiteEnabledNow()) return;
+        if (!captureState?.active || !captureState.sessionId || !active || !isSuiteEnabledNow()) return;
         const m = location.pathname.match(/\/lexicon\/(g|h)(\d+)\//i);
-        if (m && active && isSuiteEnabledNow()) await sendCaptureMessage({type:'blbSuiteCaptureStudyStrong', value:`${m[1]}${m[2]}`});
+        if (m && active && isSuiteEnabledNow()) await sendCaptureMessage({type:'blbSuiteCaptureStudyStrong', value:`${m[1]}${m[2]}`, sessionId:captureState.sessionId});
       } catch (_) {}
     };
   

@@ -355,3 +355,86 @@ test('Study capture performs only the route-specific status check', async ({
     { path: '/account/', enabledChecks: 0, statusMessages: 0 }
   ]);
 });
+
+
+test('Study reference capture binds its delayed message to the session active at capture check time', async ({
+  page, context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await startStudyTopic({ context, extensionId, extensionStorage });
+  await routeBlbFixture(context);
+  await page.goto(blbOrigin + '/account/', { waitUntil:'domcontentloaded' });
+
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  const pending = await extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:async () => {
+        const originalSendMessage = chrome.runtime.sendMessage.bind(chrome.runtime);
+        Object.defineProperty(chrome.runtime, 'sendMessage', {
+          configurable:true,
+          value:(message, ...args) => {
+            if (message?.type === 'blbSuiteCaptureStudyRefs') {
+              globalThis.__delayedStudyCaptureMessage = message;
+              return new Promise(resolve => {
+                globalThis.__releaseDelayedStudyCapture = async () => {
+                  const response = await originalSendMessage(message, ...args);
+                  resolve(response);
+                  return response;
+                };
+              });
+            }
+            return originalSendMessage(message, ...args);
+          }
+        });
+        history.pushState({}, '', '/kjv/jhn/3/16/');
+        globalThis.BLBStudyReferenceCaptureModule.initialize({
+          BLB_HOSTNAME:'blueletterbible.org',
+          normalizeSelectionText:value => String(value || '').trim().replace(/\\s+/g,' '),
+          isSuiteEnabled:async () => true,
+          isSuiteEnabledNow:() => true
+        });
+        await new Promise(resolve => setTimeout(resolve,150));
+        return globalThis.__delayedStudyCaptureMessage || null;
+      }
+    });
+    return injected?.result || null;
+  }, tabId);
+
+  expect(pending).toMatchObject({type:'blbSuiteCaptureStudyRefs'});
+  expect(typeof pending.sessionId).toBe('string');
+  expect(pending.sessionId.length).toBeGreaterThan(0);
+
+  const switched = await extensionWorker.evaluate(async () => {
+    const oldSessionId = (await chrome.storage.local.get('currentStudySessionId')).currentStudySessionId;
+    const stopped = await stopStudyRecording();
+    if (!stopped.ok) throw new Error('Could not stop original recording');
+    const started = await startStudyTopicFromPopup('Replacement Capture Topic');
+    if (!started.ok) throw new Error('Could not start replacement recording');
+    const currentId = (await chrome.storage.local.get('currentStudySessionId')).currentStudySessionId;
+    return {oldSessionId,currentId};
+  });
+  expect(switched.currentId).not.toBe(switched.oldSessionId);
+  expect(pending.sessionId).toBe(switched.oldSessionId);
+
+  const response = await extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:async () => await globalThis.__releaseDelayedStudyCapture()
+    });
+    return injected?.result;
+  }, tabId);
+  expect(response).toMatchObject({ok:true,stale:true,added:0});
+
+  const current = await extensionWorker.evaluate(async () => {
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    return state.studySessions.find(session => session.id === state.currentStudySessionId);
+  });
+  expect(current.title).toBe('Replacement Capture Topic');
+  expect(current.refs || []).toEqual([]);
+});
