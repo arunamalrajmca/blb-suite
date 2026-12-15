@@ -225,13 +225,21 @@
         // button became visible. This makes the action itself use the shared
         // Double-Click positional entry point and avoids stale cached context.
         const isSingleToken = isSingleTokenSelection(text);
-        const actionContext = isSingleToken ? getContextualBibleReference(text) : null;
-        const actionContextualReference = actionContext?.url
-          ? actionContext
+        // Positional context is tied to the live DOM Range. Re-resolve it at
+        // click time whenever the action depends on adjacent page text; a DOM
+        // mutation can leave the selected token intact while invalidating the
+        // cached reference beside it. Exact full-reference selections remain
+        // self-contained and can safely use their parsed direct URL.
+        const needsFreshContext = isSingleToken ||
+          (!!blbPageButtonContextualReference && !blbPageButtonDirectUrl);
+        const actionContext = needsFreshContext ? getContextualBibleReference(text) : null;
+        const actionContextualReference = needsFreshContext
+          ? (actionContext?.url ? actionContext : null)
           : blbPageButtonContextualReference;
         const actionCriteriaSearchText = actionContextualReference
           ? ''
-          : (getNumberedBookSuffixSearchText?.(text) || blbPageButtonCriteriaSearchText);
+          : (getNumberedBookSuffixSearchText?.(text) ||
+            (!isSingleToken ? blbPageButtonCriteriaSearchText : ''));
         const requestId = `show-on-blb-${Date.now()}-${++pageButtonRequestSequence}`;
         const message = {
           type:'blbSuiteOpenSelectionText',
