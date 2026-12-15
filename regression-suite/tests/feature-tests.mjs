@@ -136,11 +136,11 @@ test('Omnibox command path remains wired', () => {
   assert(bg.includes('SEARCH_RANGES'), 'Criteria search ranges missing');
 });
 test('permission Allow/Deny/Re-Allow lifecycle remains wired', () => {
-  const bg = read('background.js'), popup = read('popup.js');
+  const bg = read('background.js'), lifecycle = read('site-feature-permission-lifecycle.js'), popup = read('popup.js');
   assert(bg.includes('permissions.onAdded.addListener'), 'permission-added activation missing');
-  const grantHandlerStart = bg.indexOf('async function handleGrantedHostPermissions(');
-  const grantHandlerEnd = bg.indexOf('chrome.permissions.onAdded.addListener', grantHandlerStart);
-  const grantHandler = bg.slice(grantHandlerStart, grantHandlerEnd);
+  const grantHandlerStart = lifecycle.indexOf('async function handleGrantedHostPermissions(');
+  const grantHandlerEnd = lifecycle.indexOf('async function recoverPendingSiteFeatureTogglesAfterWorkerStart', grantHandlerStart);
+  const grantHandler = lifecycle.slice(grantHandlerStart, grantHandlerEnd);
   assert(grantHandlerStart >= 0 && grantHandlerEnd > grantHandlerStart, 'ordered permission-grant handler missing');
   assert(grantHandler.indexOf('commitPendingSiteFeatureTogglesForGrantedOrigins') < grantHandler.indexOf('injectEnabledTabsForGrantedOrigins'), 'pending preferences must commit before granted tabs are activated');
   assert(bg.includes('permissions.contains'), 'permission detection missing');
