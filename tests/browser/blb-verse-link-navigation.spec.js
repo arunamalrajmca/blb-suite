@@ -294,3 +294,60 @@ test('ordinary nowrap links navigate to their destination when background openin
   await page.locator('#nowrap-link').click();
   await expect(page).toHaveURL(NOWRAP_URL);
 });
+
+
+test('verse-link pending fallback is canceled when its listener is replaced', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({masterEnabled:true});
+  await serveBlbFixture(context);
+  await page.goto(HOME_URL,{waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(1000);
+  const tabId=await extensionWorker.evaluate(async url =>
+    (await chrome.tabs.query({url}))[0]?.id, HOME_URL);
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => {
+      globalThis.__blbVerseFallbackResolvers = [];
+      globalThis.__blbVerseFallbackSendMessageDescriptor =
+        Object.getOwnPropertyDescriptor(chrome.runtime,'sendMessage');
+      Object.defineProperty(chrome.runtime,'sendMessage',{
+        configurable:true,
+        value:() => new Promise(resolve => globalThis.__blbVerseFallbackResolvers.push(resolve))
+      });
+    }
+  }),tabId);
+
+  await page.locator('#nowrap-link').click();
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => globalThis.__blbVerseFallbackResolvers?.length || 0
+    });
+    return result.result;
+  },tabId)).toBe(1);
+
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => {
+      globalThis.BLBVerseLinkNavigationModule.initialize({
+        BLB_HOSTNAME:'blueletterbible.org',
+        isSuiteEnabledNow:() => true,
+        isModifiedLinkActivation:() => false,
+        openBlbDestinationFromContent:() => Promise.resolve(true),
+        suiteSettingsReadyPromise:Promise.resolve()
+      });
+      for (const resolve of globalThis.__blbVerseFallbackResolvers.splice(0)) {
+        resolve({ok:false});
+      }
+      const descriptor = globalThis.__blbVerseFallbackSendMessageDescriptor;
+      if (descriptor) Object.defineProperty(chrome.runtime,'sendMessage',descriptor);
+      else delete chrome.runtime.sendMessage;
+      delete globalThis.__blbVerseFallbackSendMessageDescriptor;
+    }
+  }),tabId);
+
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(HOME_URL);
+});
