@@ -30,7 +30,9 @@
     }
 
     function studyTopicStorageKey(session) {
-      const titleKey = normalizeStudyNoteKey(session?.title || '');
+      const titleKey = typeof session?.title === 'string'
+        ? normalizeStudyNoteKey(session.title)
+        : '';
       // A missing/blank legacy title does not identify a shared Study Topic.
       // Keep those sessions isolated so unrelated histories are not deduplicated.
       return titleKey ? `topic:${titleKey}` : `session:${String(session?.id || '')}`;
@@ -56,6 +58,11 @@
       const usedSessionIds = new Set();
 
       for (const session of list) {
+        if (typeof session.title !== 'string') {
+          session.title = '';
+          changed = true;
+        }
+
         const originalId = typeof session.id === 'string' ? session.id.trim() : '';
         let sessionId = originalId;
         if (!sessionId || usedSessionIds.has(sessionId)) {
@@ -112,7 +119,8 @@
         // only by the Study Notes text box.
         const searchTerms = [];
         for (const raw of Array.isArray(session.searchTerms) ? session.searchTerms : []) {
-          const cleaned = String(raw || '').trim().replace(/\s+/g, ' ');
+          if (typeof raw !== 'string') { changed = true; continue; }
+          const cleaned = raw.trim().replace(/\s+/g, ' ');
           const key = normalizeStudyNoteKey(cleaned);
           if (!key || searchTermMap.has(key)) { if (cleaned || key) changed = true; continue; }
           searchTermMap.set(key, cleaned);
@@ -126,7 +134,8 @@
         // the MultiVerse bootstrap artifact, and deduplicate across the whole topic.
         const notes = [];
         for (const raw of Array.isArray(session.notes) ? session.notes : []) {
-          const cleaned = String(raw || '').trim().replace(/\s+/g, ' ');
+          if (typeof raw !== 'string') { changed = true; continue; }
+          const cleaned = raw.trim().replace(/\s+/g, ' ');
           const key = normalizeStudyNoteKey(cleaned);
           if (!key || key === 'jesus') { changed = true; continue; }
           const text = titleCaseStudyNote(cleaned);

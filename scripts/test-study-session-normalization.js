@@ -55,5 +55,21 @@ assert.equal(untitledTopicResult.sessions[1].refs.length, 1, 'a separate untitle
 assert.deepEqual(Array.from(untitledTopicResult.sessions[1].strongs), ['G26']);
 assert.deepEqual(Array.from(untitledTopicResult.sessions[1].searchTerms), ['grace']);
 assert.deepEqual(Array.from(untitledTopicResult.sessions[1].notes), ['Prayer']);
+const malformedTitleResult = helpers.sanitizeStudySessions([
+  {id:'legacy-number-title',title:42,refs:[{book:'John',chapter:3,from:16,to:16}],strongs:['G26'],searchTerms:['grace'],notes:['Prayer']},
+  {id:'legacy-object-title',title:{legacy:true},refs:[{book:'John',chapter:3,from:16,to:16}],strongs:['G26'],searchTerms:['grace'],notes:['Prayer']}
+]);
+assert.equal(malformedTitleResult.sessions[0].refs.length, 1, 'a malformed numeric title is isolated by session ID');
+assert.equal(malformedTitleResult.sessions[0].title, '', 'a malformed numeric title is normalized to an empty string');
+assert.equal(malformedTitleResult.sessions[1].refs.length, 1, 'a malformed object title is isolated by session ID');
+assert.equal(malformedTitleResult.sessions[1].title, '', 'a malformed object title is normalized to an empty string');
+assert.deepEqual(Array.from(malformedTitleResult.sessions[1].strongs), ['G26']);
+assert.deepEqual(Array.from(malformedTitleResult.sessions[1].searchTerms), ['grace']);
+assert.deepEqual(Array.from(malformedTitleResult.sessions[1].notes), ['Prayer']);
+const malformedTextResult = helpers.sanitizeStudySessions([
+  {id:'legacy-malformed-text',title:'Valid Topic',refs:[],strongs:[],searchTerms:['grace',42,{term:'mercy'}],notes:['Prayer',false,{text:'Worship'}]}
+]);
+assert.deepEqual(Array.from(malformedTextResult.sessions[0].searchTerms), ['grace'], 'non-string search terms are discarded rather than stringified');
+assert.deepEqual(Array.from(malformedTextResult.sessions[0].notes), ['Prayer'], 'non-string notes are discarded rather than stringified');
 assert.equal(helpers.sanitizeStudySessions(null).sessions.length, 0);
 console.log('PASS: Study Sessions normalization, canonicalization, and topic-wide deduplication contracts');
