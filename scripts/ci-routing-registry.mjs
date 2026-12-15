@@ -197,6 +197,10 @@ export const featureSpecs = [
   {
     paths: ["extension/Tutorial.html", "extension/Tutorial.js"],
     specs: ["tests/browser/pr-422-feature-regressions.spec.js", "tests/browser/tutorial-page-behavior.spec.js"]
+  },
+  {
+    paths: ["extension/site-feature-permission-lifecycle.js"],
+    specs: ["tests/browser/optional-host-permission-lifecycle.spec.js"]
   }
 ];
 
