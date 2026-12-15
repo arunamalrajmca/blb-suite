@@ -2,6 +2,37 @@ const { test, expect } = require('./fixtures');
 
 
 
+test('Study history waits for captures that were already queued before the read', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const topic = 'Queued Study history ' + Date.now();
+  const result = await extensionWorker.evaluate(async value => {
+    const started = await startStudyTopicFromPopup(value);
+    if (!started.ok) throw new Error('Could not start Study topic');
+
+    let releaseBlocker;
+    let signalBlocker;
+    const blockerGate = new Promise(resolve => { releaseBlocker = resolve; });
+    const blockerStarted = new Promise(resolve => { signalBlocker = resolve; });
+    const blocker = runStudyMutation(async () => {
+      signalBlocker();
+      await blockerGate;
+    });
+    await blockerStarted;
+
+    const capture = recordStudyStrong('G26');
+    const history = getStudyTopicHistory(value);
+    releaseBlocker();
+    await blocker;
+    const [captured, snapshot] = await Promise.all([capture, history]);
+    return {captured, snapshot};
+  }, topic);
+
+  expect(result.captured).toBe(true);
+  expect(result.snapshot).toMatchObject({ok:true, strongs:['G26']});
+});
+
 test('deactivates a legacy Uncategorized session instead of treating it as recording', async ({
   extensionStorage, extensionWorker
 }) => {
