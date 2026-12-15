@@ -58,7 +58,12 @@
       const usedSessionIds = new Set();
 
       for (const session of list) {
-        const originalId = typeof session.id === 'string' ? session.id.trim() : '';
+        if (typeof session.title !== 'string') {
+        session.title = '';
+        changed = true;
+      }
+
+      const originalId = typeof session.id === 'string' ? session.id.trim() : '';
         let sessionId = originalId;
         if (!sessionId || usedSessionIds.has(sessionId)) {
           do {
