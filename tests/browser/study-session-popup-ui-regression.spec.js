@@ -1479,3 +1479,58 @@ test('popup rejects the reserved Uncategorized topic without creating a session'
   await page.close();
 });
 
+
+
+test('Ctrl+Enter followed by blur saves a Study note only once', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const page = await context.newPage();
+  await page.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(page);
+  const topic = 'Single note save ' + Date.now();
+  const note = 'One note despite two save triggers';
+  await page.locator('#studyTopic').fill(topic);
+  await page.locator('#startTopic').click();
+  await expect(page.locator('#studyStatus')).toContainText('Recording started');
+
+  await page.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    let releaseResponse;
+    let signalResponse;
+    const gate = new Promise(resolve => { releaseResponse = resolve; });
+    window.__releaseStudyNoteResponse = releaseResponse;
+    window.__studyNoteRequestCount = 0;
+    window.__studyFirstNoteResponseReady = new Promise(resolve => { signalResponse = resolve; });
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:async message => {
+        if (message?.type === 'blbSuiteAddStudyNoteToTopic') {
+          window.__studyNoteRequestCount++;
+          const response = await original(message);
+          if (window.__studyNoteRequestCount === 1) {
+            signalResponse();
+            await gate;
+          }
+          return response;
+        }
+        return original(message);
+      }
+    });
+  });
+
+  await page.locator('#studyNote').fill(note);
+  await page.locator('#studyNote').press('Control+Enter');
+  await page.evaluate(() => window.__studyFirstNoteResponseReady);
+  await page.locator('#studyTopic').click();
+  await expect.poll(() => page.evaluate(() => window.__studyNoteRequestCount)).toBe(1);
+  await page.evaluate(() => window.__releaseStudyNoteResponse());
+  await expect(page.locator('#studyStatus')).toContainText('Note saved to');
+
+  const state = await extensionWorker.evaluate(async () => {
+    const data = await chrome.storage.local.get({studySessions:[], currentStudySessionId:null});
+    return data.studySessions.find(session => session.id === data.currentStudySessionId);
+  });
+  expect(state.notes).toEqual(['One Note Despite Two Save Triggers']);
+  await page.close();
+});

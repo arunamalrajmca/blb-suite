@@ -394,6 +394,7 @@ const historyStrongsButton = document.getElementById('historyStrongs');
 const historySearchTermsButton = document.getElementById('historySearchTerms');
 const notesHelp = document.getElementById('notesHelp');
 let editingNoteOriginal = '';
+let noteSaveInFlight = null;
 const downloadButton = document.getElementById('downloadTopic');
 const downloadTopicLabel = document.getElementById('downloadTopicLabel');
 const downloadWholeButton = document.getElementById('downloadWhole');
@@ -934,39 +935,51 @@ async function downloadTopic() {
 async function saveStudyNote() {
   const note = noteInput.value.trim();
   if (!note) return;
-  const topic = selectedTopic();
-  // Bind this autosave to the recording that was active when the popup loaded
-  // its Study state. A delayed request must not write into a later recording
-  // that happens to reuse the same topic name after a clear/restart.
-  const sessionId = studyState.currentSession?.id || '';
-  if (editingNoteOriginal) {
-    const response = await sendStudyPopupMessage({type:'blbSuiteUpdateStudyNoteToTopic', topic, sessionId, originalNote:editingNoteOriginal, note});
-    if (!response?.ok) {
-      if (response?.reason === 'runtime-error') setStatus('Unable to communicate with Study Sessions. Your note was not updated; please try again.');
-      else if (response?.reason === 'not-recording') setStatus('Start recording this topic before updating notes.');
-      else if (response?.reason === 'note-not-found') setStatus('Original note was not found.');
-      else setStatus('Unable to update this Study note. Please try again.');
+  const editGeneration = noteInputEditGeneration;
+  // Ctrl+Enter and blur can fire for the same draft while the first request is
+  // still in flight. Reuse that request instead of appending the same note twice.
+  if (noteSaveInFlight?.generation === editGeneration) return noteSaveInFlight.promise;
+
+  const promise = (async () => {
+    const topic = selectedTopic();
+    // Bind this autosave to the recording that was active when the popup loaded
+    // its Study state. A delayed request must not write into a later recording
+    // that happens to reuse the same topic name after a clear/restart.
+    const sessionId = studyState.currentSession?.id || '';
+    if (editingNoteOriginal) {
+      const response = await sendStudyPopupMessage({type:'blbSuiteUpdateStudyNoteToTopic', topic, sessionId, originalNote:editingNoteOriginal, note});
+      if (!response?.ok) {
+        if (response?.reason === 'runtime-error') setStatus('Unable to communicate with Study Sessions. Your note was not updated; please try again.');
+        else if (response?.reason === 'not-recording') setStatus('Start recording this topic before updating notes.');
+        else if (response?.reason === 'note-not-found') setStatus('Original note was not found.');
+        else setStatus('Unable to update this Study note. Please try again.');
+        return;
+      }
+      editingNoteOriginal = '';
+      if (notesHelp) notesHelp.textContent = 'Auto-saves on leaving the box';
+      setStatus(`Note updated in: ${response.topic}`);
+      await refreshStudyState();
       return;
     }
-    editingNoteOriginal = '';
-    if (notesHelp) notesHelp.textContent = 'Auto-saves on leaving the box';
-    setStatus(`Note updated in: ${response.topic}`);
+    const response = await sendStudyPopupMessage({type:'blbSuiteAddStudyNoteToTopic', topic, sessionId, note});
+    if (!response?.ok) {
+      if (response?.reason === 'runtime-error') setStatus('Unable to communicate with Study Sessions. Your note was not saved; please try again.');
+      else if (response?.reason === 'not-recording') setStatus('Start recording this topic before saving notes.');
+      else setStatus('Unable to save this Study note. Please try again.');
+      return;
+    }
+    // A save may finish after the user has already started another draft.
+    // Clear only the exact draft that this request submitted.
+    if (noteInputEditGeneration === editGeneration) noteInput.value = '';
+    setStatus(`Note saved to: ${response.topic}`);
     await refreshStudyState();
-    return;
+  })();
+  noteSaveInFlight = {generation:editGeneration, promise};
+  try {
+    return await promise;
+  } finally {
+    if (noteSaveInFlight?.promise === promise) noteSaveInFlight = null;
   }
-  const editGeneration = noteInputEditGeneration;
-  const response = await sendStudyPopupMessage({type:'blbSuiteAddStudyNoteToTopic', topic, sessionId, note});
-  if (!response?.ok) {
-    if (response?.reason === 'runtime-error') setStatus('Unable to communicate with Study Sessions. Your note was not saved; please try again.');
-    else if (response?.reason === 'not-recording') setStatus('Start recording this topic before saving notes.');
-    else setStatus('Unable to save this Study note. Please try again.');
-    return;
-  }
-  // A save may finish after the user has already started another draft.
-  // Clear only the exact draft that this request submitted.
-  if (noteInputEditGeneration === editGeneration) noteInput.value = '';
-  setStatus(`Note saved to: ${response.topic}`);
-  await refreshStudyState();
 }
 
 
