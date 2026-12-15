@@ -599,7 +599,9 @@ async function saveStudyTopicFromPopupUnlocked(title) {
 
 async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm = refreshStudyAutoStopAlarm) {
   const topic = normalizeStudyTopic(title);
-  if (!topic) return {ok:false, reason:"empty"};
+  if (!topic || topic.toLowerCase() === "uncategorized") {
+    return {ok:false, reason:"empty-or-uncategorized"};
+  }
   const settings = await chrome.storage.local.get({masterEnabled:true});
   if (settings.masterEnabled === false) return {ok:false, reason:"master-disabled"};
 
