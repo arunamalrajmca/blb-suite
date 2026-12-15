@@ -26,7 +26,7 @@ test('Study Sessions lifecycle creates a topic, edits notes, stops recording, an
   });
   expect(active.topicStats[normalizedTopic].notes).toBe(2);
 
-  const stopped = await send({ type: 'blbSuiteStopStudyRecording' });
+  const stopped = await send({ type: 'blbSuiteStopStudyRecording', sessionId:active.currentSession.id });
   expect(stopped).toMatchObject({ ok: true, recording: false });
 
   const persisted = await send({ type: 'blbSuiteGetStudyUiState' });
