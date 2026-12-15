@@ -102,3 +102,91 @@ test('example.com selection control is created on the first selection after expl
   });
   await expect(button).toBeVisible({timeout:10000});
 });
+
+
+test('selection button does not reuse a stale one-word reference after adjacent page text changes', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true },
+    doubleClickBlbSites: {}
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
+    if (!tab?.id) return false;
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => typeof window.__blbSuitePageButtonHandlersV2?.mouseup === 'function'
+    });
+    return result?.result === true;
+  }), { timeout: 10000 }).toBe(true);
+
+  await page.evaluate(() => {
+    const paragraph = document.createElement('p');
+    paragraph.id = 'blb-stale-context-target';
+    paragraph.textContent = 'John 3:16';
+    document.documentElement.appendChild(paragraph);
+  });
+  await extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => {
+        const node = document.querySelector('#blb-stale-context-target').firstChild;
+        const range = document.createRange();
+        range.setStart(node, 0);
+        range.setEnd(node, 4);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        window.__blbSuitePageButtonHandlersV2.mouseup();
+      }
+    });
+  });
+  const button = page.locator('#blb-suite-page-selection-button');
+  await expect(button).toBeVisible({ timeout: 10000 });
+
+  const result = await extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: async () => {
+        const originalSendMessage = chrome.runtime.sendMessage;
+        try {
+          chrome.runtime.sendMessage = message => {
+            if (message?.type === 'blbSuiteOpenSelectionText') {
+              window.__blbSuiteCapturedSelectionAction = message;
+              return Promise.resolve({ ok: false, reason: 'test-capture' });
+            }
+            return originalSendMessage.call(chrome.runtime, message);
+          };
+          const node = document.querySelector('#blb-stale-context-target').firstChild;
+          // Keep the selected "John" range connected and unchanged while
+          // removing the adjacent verse that originally supplied its context.
+          node.data = 'John unrelated prose';
+          const freshContext = getContextualBibleReference('John');
+          document.getElementById('blb-suite-page-selection-button').click();
+          await new Promise(resolve => setTimeout(resolve, 0));
+          return {
+            freshUrl: freshContext?.url || null,
+            action: window.__blbSuiteCapturedSelectionAction || null,
+            selectedText: window.getSelection()?.toString() || ''
+          };
+        } finally {
+          chrome.runtime.sendMessage = originalSendMessage;
+        }
+      }
+    });
+    return injected?.result || null;
+  });
+
+  expect(result.selectedText).toBe('John');
+  expect(result.action?.type).toBe('blbSuiteOpenSelectionText');
+  expect(result.action?.contextualReference?.url || null).toBe(result.freshUrl);
+  expect(result.action?.contextualReference?.url).not.toBe('https://www.blueletterbible.org/kjv/jhn/3/16/');
+});
