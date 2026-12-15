@@ -7819,7 +7819,12 @@ async function openSharedSelectionAction({
   }
 
   if (Array.isArray(contextualReference?.refs) && contextualReference.refs.length > 1) {
+    const studyCapture = recordStudyRefs(
+      contextualReference.refs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean),
+      expectedStudySessionId
+    );
     const result = await openBlbMultiVerseRefs(contextualReference.refs, !!behavior.activeIfNew || !!behavior.activateExisting);
+    await studyCapture;
     return {...result, contextual:true, multiVerse:true};
   }
   if (contextualReference?.url && selectedRefs.length < 2) {
