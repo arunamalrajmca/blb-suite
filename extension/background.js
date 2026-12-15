@@ -4727,24 +4727,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return true;
         }
         if (Array.isArray(message.contextualReference?.refs) && message.contextualReference.refs.length > 1) {
+          const contextualStudyCapture = recordStudyRefs(message.contextualReference.refs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean), expectedStudySessionId);
           const result = await openBlbMultiVerseRefs(message.contextualReference.refs, !!behavior.activeIfNew || !!behavior.activateExisting);
+          await contextualStudyCapture;
           sendResponse({...result, contextual:true, multiVerse:true, actionSource:'double-click'});
           return true;
         }
         const doubleClickSelectedRefs = extractBibleRefsFromSelectedTextUncached(normalizeSelectedScriptureText(text));
         if (message.contextualReference?.url && doubleClickSelectedRefs.length < 2) {
-          await openSelectedPdfBibleRefs(text, behavior, message.contextualReference, behavior, contextualReference, expectedStudySessionId);
+          await openSelectedPdfBibleRefs(text, behavior, message.contextualReference, expectedStudySessionId);
           sendResponse({ok:true, contextual:true, actionSource:'double-click'});
           return true;
         }
         const doubleClickBookOnly = getSelectedBookOnlyReference(normalizeSelectedScriptureText(text));
         if (doubleClickBookOnly?.url && !message.contextualReference?.url) {
-          await recordStudyRefs([parseBlbKjvUrlToStudyRef(doubleClickBookOnly.url, expectedStudySessionId)].filter(Boolean));
+          await recordStudyRefs([parseBlbKjvUrlToStudyRef(doubleClickBookOnly.url)].filter(Boolean), expectedStudySessionId);
           await openBlbDestination(doubleClickBookOnly.url, !!behavior.activeIfNew, !!behavior.activateExisting);
           sendResponse({ok:true, bookOnly:true, actionSource:'double-click'});
           return true;
         }
-        await openSelectedPdfBibleRefs(text, behavior, null, behavior, contextualReference, expectedStudySessionId);
+        await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId);
         sendResponse({ok:true, actionSource:'double-click'});
       } catch (error) {
         console.error('KJV Scripture Tools Double-Click selection:', error);
