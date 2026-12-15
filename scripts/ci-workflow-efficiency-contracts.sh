@@ -24,6 +24,7 @@ grep -Fq 'cache: npm' "$RUNNER_TEMP/repository-ast-job.yml"
 grep -Fq 'cache-dependency-path: package.json' "$RUNNER_TEMP/repository-ast-job.yml"
 grep -Fq -- '--prefer-offline --no-audit --no-fund' "$RUNNER_TEMP/repository-ast-job.yml"
 grep -Fq "always_run: 'true'" "$RUNNER_TEMP/repository-ast-job.yml"
+grep -Fq "github.event_name != 'push'" "$RUNNER_TEMP/repository-ast-job.yml"
 
 grep -Fq 'cache: npm' "$contract"
 grep -Fq 'cache-dependency-path: package.json' "$contract"
