@@ -96,6 +96,34 @@ test('deactivates a legacy Uncategorized session instead of treating it as recor
   expect(result.stored.studySessions[0].title).toBe('Uncategorized');
 });
 
+test('legacy topic titles with repeated spaces share one Study identity', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    studySessions:[
+      {id:'topic-space-one',title:'Whitespace Topic',date:'2026-12-15',refs:[{book:'John',chapter:3,from:16,to:16,version:'kjv'}],strongs:[],searchTerms:[],notes:[]},
+      {id:'topic-space-two',title:'Whitespace   Topic',date:'2026-12-15',refs:[{book:'Psalms',chapter:23,from:1,to:1,version:'kjv'}],strongs:[],searchTerms:[],notes:[]}
+    ],
+    studyTopics:['Whitespace Topic'],
+    currentStudySessionId:null
+  });
+  const result = await extensionWorker.evaluate(async () => {
+    const ui = await getStudyUiState();
+    const history = await getStudyTopicHistory('Whitespace Topic');
+    const saved = await saveStudyTopicFromPopup('Whitespace Topic');
+    const stored = await chrome.storage.local.get({studySessions:[],studyTopics:[]});
+    return {ui,history,saved,stored};
+  });
+  expect(result.ui.topics).toEqual(['Whitespace Topic']);
+  expect(result.ui.topicStats['Whitespace Topic'].refs).toBe(2);
+  expect(result.history.ok).toBe(true);
+  expect(result.history.refs).toHaveLength(2);
+  expect(result.saved).toEqual({ok:true,topic:'Whitespace Topic'});
+  expect(result.stored.studySessions).toHaveLength(2);
+  expect(result.stored.studyTopics).toEqual(['Whitespace Topic']);
+});
+
 test('reserved Uncategorized label cannot start a Study recording', async ({
   extensionStorage, extensionWorker
 }) => {
