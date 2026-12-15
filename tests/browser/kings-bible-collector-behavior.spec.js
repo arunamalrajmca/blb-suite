@@ -437,3 +437,47 @@ test("The King's Bible collector releases its button and click callback on reinj
   expect(replacementButton.listeners.get('click')).toHaveLength(1);
   context.__blbKingsBibleCollectorCleanup();
 });
+
+
+test("King's Bible pending collection cannot open BLB after collector cleanup", async () => {
+  const start = contentSource.indexOf('async function openAllKingsBibleRefs()');
+  const end = contentSource.indexOf('\n  async function ensureKingsBibleButton()', start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+
+  let resolveRefs;
+  const statuses = [];
+  const messages = [];
+  const context = {
+    cleanupActive:true,
+    showKingsBibleStatus:message => statuses.push(message),
+    collectAllKingsBibleReferences:() => new Promise(resolve => { resolveRefs = resolve; }),
+    chrome:{runtime:{sendMessage:message => {
+      messages.push(message);
+      return Promise.resolve({ok:true});
+    }}}
+  };
+  vm.runInNewContext(
+    contentSource.slice(start,end) + '\nthis.__open = openAllKingsBibleRefs;',
+    context
+  );
+  const pending = context.__open();
+  expect(typeof resolveRefs).toBe('function');
+
+  context.cleanupActive = false;
+  resolveRefs([{url:'https://www.blueletterbible.org/kjv/jhn/3/16/'}]);
+  await pending;
+
+  expect(messages).toEqual([]);
+  expect(statuses).toEqual(['Collecting references across pages…']);
+});
+
+test("King's Bible page collection stops after its owner is cleaned up", () => {
+  const start = contentSource.indexOf('async function collectAllKingsBibleReferences()');
+  const end = contentSource.indexOf('\n  function showKingsBibleStatus(', start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const collectorSource = contentSource.slice(start,end);
+  expect(collectorSource).toContain('while (pending.length && visited.size < 20 && cleanupActive)');
+  expect(collectorSource).toContain('if (!cleanupActive) return [];');
+});
