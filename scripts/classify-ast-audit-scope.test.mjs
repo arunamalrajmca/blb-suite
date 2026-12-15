@@ -42,7 +42,8 @@ test("performance profiling workflow-only changes do not launch repository-wide 
     ".github/workflows/browser-e2e-performance.yml",
     ".github/workflows/manual-full-test-audit.yml",
     ".github/workflows/ast-audit-scope-regressions.yml",
-    ".github/workflows/browser-tests.yml"
+    ".github/workflows/browser-tests.yml",
+    ".github/workflows/ci-checkpoint-contract-validation.yml"
   ]), []);
 });
 
