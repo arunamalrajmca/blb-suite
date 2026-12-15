@@ -193,7 +193,7 @@
       const TIMES_BOLD_WIDTHS = [250,333,555,500,500,1000,833,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,930,722,667,722,722,667,611,778,778,389,500,778,667,944,722,778,611,778,722,556,667,722,722,1000,722,722,667,333,278,333,581,500,333,500,556,444,556,444,333,500,556,278,333,556,278,833,556,500,556,556,444,389,333,556,722,500,500,444,394,220,394,520];
       const pdfTextWidth = (text, size, bold=false) => { const widths = bold ? TIMES_BOLD_WIDTHS : TIMES_ROMAN_WIDTHS; let total=0; for (const ch of String(text||'')) { const c=ch.charCodeAt(0); total += (c>=32 && c<=126 ? widths[c-32] : 500); } return total*size/1000; };
       const wrapToWidth = (text, maxWidth, size, bold=false) => { const normalized=String(text||'').trim().replace(/\s+/g,' '); if(!normalized) return ['']; const out=[]; let line=''; for(const ch of normalized){ const candidate=line+ch; if(line && pdfTextWidth(candidate,size,bold)>maxWidth){ out.push(line); line=ch===' '?'':ch; } else line=candidate; } if(line) out.push(line); return out; };
-      const drawJustifiedLine = (font,size,x,yPos,text,targetWidth,bold=false,lastLine=false) => { const value=String(text||''); const spaces=(value.match(/ /g)||[]).length; const natural=pdfTextWidth(value,size,bold); const extra=(!lastLine&&spaces>0)?Math.max(0,(targetWidth-natural)/spaces):0; commands.push('BT',`/${font} ${size} Tf`,`${extra.toFixed(3)} Tw`,`${x} ${yPos} Td`,`(${esc(value)}) Tj`,'ET'); };
+      const drawJustifiedLine = (font,size,x,yPos,text,targetWidth,bold=false,lastLine=false) => { const value=String(text||''); const spaces=(value.match(/ /g)||[]).length; const natural=pdfTextWidth(value,size,bold); const extra=(!lastLine&&spaces>0)?Math.max(0,(targetWidth-natural)/spaces):0; commands.push('BT',`/${font} ${size} Tf`,`${extra.toFixed(3)} Tw`,`${x} ${yPos} Td`,`(${esc(value)}) Tj`,'0 Tw','ET'); };
     
       const blue = '0.08 0.30 0.55';
       const dark = '0.12 0.13 0.16';
@@ -206,8 +206,22 @@
       let commands = null;
       let y = top;
     
+      const addPageFooter = pageNumber => {
+        commands.push(lightLine + ' RG', '0.55 w', left + ' 55 m ' + right + ' 55 l S');
+        commands.push(muted + ' rg');
+        commands.push('BT','0 Tw','/F3 8 Tf',left + ' 41 Td','(KJV SCRIPTURE TOOLS - BIBLE STUDY) Tj','ET');
+        commands.push('BT','0 Tw','/F1 7.6 Tf',left + ' 29 Td','(Select text as needed, then right-click and choose "Show on BLB".) Tj','ET');
+        commands.push(blue + ' rg');
+        commands.push('BT','0 Tw','/F4 8.5 Tf',(right-92) + ' 29 Td','(KJV Scripture Tools user guide) Tj','ET');
+        commands.push(muted + ' rg');
+        commands.push('BT','0 Tw','/F1 7.4 Tf',(right-34) + ' 41 Td','(' + pageNumber + ') Tj','ET');
+      };
+
       const finishCurrentPage = () => {
         if (commands && commands.length) {
+          // Every page, including intermediate continuation pages, receives
+          // the same footer and a document-wide sequential page number.
+          addPageFooter(pages.length + 1);
           pages.push(commands);
           commands = null;
         }
@@ -436,17 +450,6 @@
         }
       };
     
-      const addTopicFooter = topicIndex => {
-        commands.push(`${lightLine} RG`,'0.55 w',`${left} 55 m ${right} 55 l S`);
-        commands.push(`${muted} rg`);
-        commands.push('BT','/F3 8 Tf',`${left} 41 Td`,'(KJV SCRIPTURE TOOLS - BIBLE STUDY) Tj','ET');
-        commands.push('BT','/F1 7.6 Tf',`${left} 29 Td`,'(Select text as needed, then right-click and choose "Show on BLB".) Tj','ET');
-        commands.push(`${blue} rg`);
-        commands.push('BT','/F4 8.5 Tf',`${right-92} 29 Td`,'(KJV Scripture Tools user guide) Tj','ET');
-        commands.push(`${muted} rg`);
-        commands.push('BT','/F1 7.4 Tf',`${right-34} 41 Td`,`(${topicIndex}) Tj`,'ET');
-      };
-    
       for (let topicIndex=0; topicIndex<topicPages.length; topicIndex++) {
         const topic=topicPages[topicIndex];
         startPage(topic,false);
@@ -457,7 +460,6 @@
         drawSearchTerms(topic);
         y -= 8;
         drawNotes(topic);
-        addTopicFooter(topicIndex+1);
         finishCurrentPage();
       }
     

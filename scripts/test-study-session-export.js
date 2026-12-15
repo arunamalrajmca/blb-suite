@@ -113,6 +113,24 @@ const notePages = [...longNotePdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*
   .filter(stream => stream.includes('LongNoteSegment'));
 assert.ok(notePages.length >= 2, 'a long note should continue across PDF pages');
 
+// Every generated page, including continuation pages, must include the footer.
+// Page numbers are document-wide and continue across topic boundaries.
+const multiTopicContent = [
+  helpers.studySessionText({title:'First Topic',date:'2026-10-27',refs:[],strongs:[],searchTerms:[],notes:[longNote]}),
+  helpers.studySessionText({title:'Second Topic',date:'2026-10-28',refs:[],strongs:[],searchTerms:[],notes:['Short note']})
+].join('\n');
+const multiTopicPdf = Buffer.from(helpers.buildStudySessionsPdf(multiTopicContent), 'base64').toString('binary');
+const multiTopicPages = [...multiTopicPdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*?)\nendstream/g)]
+  .map(match => match[1]);
+assert.ok(multiTopicPages.length >= 3, 'the multi-topic fixture should span multiple pages');
+assert.ok(multiTopicPages.some(stream => stream.includes('Tj\n0 Tw\nET')), 'justified text must restore normal word spacing after drawing');
+for (let i = 0; i < multiTopicPages.length; i++) {
+  assert.ok(multiTopicPages[i].includes('(KJV SCRIPTURE TOOLS - BIBLE STUDY) Tj'), `page ${i+1} must include the footer`);
+  assert.ok(multiTopicPages[i].includes('BT\n0 Tw\n/F3 8 Tf'), `page ${i+1} must reset word spacing before footer text`);
+  assert.ok(multiTopicPages[i].includes(`507 41 Td\n(${i+1}) Tj`), `page ${i+1} must use its document-wide page number`);
+}
+
+
 // Search-term history is uncapped; a long imported list must continue across pages.
 const longSearchTerms = Array.from({length:180}, (_,i) => `SearchTermSegment${i}`);
 const longSearchPdf = Buffer.from(helpers.buildStudySessionsPdf(
