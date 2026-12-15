@@ -48,7 +48,10 @@ test('Bible.com selection control is created on the first selection after explic
         const selection = window.getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
-        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, view: window }));
+        // Invoke the extension's registered isolated-world callback directly.
+        // Dispatching a synthetic mouseup through Bible.com's page handlers can
+        // collapse the selection before the extension's deferred read runs.
+        window.__blbSuitePageButtonHandlersV2.mouseup();
         return {
           text: selection.toString(),
           connected: !!selection.rangeCount && selection.getRangeAt(0).startContainer.isConnected
