@@ -272,12 +272,14 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
               type: "blbSuiteOpenWebsterMultiVerse",
               refs
             });
+            if (!collectorActive) return;
             if (!response?.ok) {
               showSourcePageMultiVerseStatus("Unable to open BLB MultiVerse.", true);
               return;
             }
             showSourcePageMultiVerseStatus(`Opening ${refs.length} Bible references in BLB MultiVerse…`);
           } catch (_) {
+            if (!collectorActive) return;
             showSourcePageMultiVerseStatus("Unable to open BLB MultiVerse.", true);
           }
         }
