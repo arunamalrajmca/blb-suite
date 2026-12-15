@@ -65,9 +65,21 @@ assert.match(exported, /BOOK: John\nREFS: 3:16 \(ASV\), 3:16 \(KJV\)/);
 assert.equal((exported.match(/3:16/g) || []).length, 2, 'the same reference in different Bible versions must remain distinct');
 assert.equal((exported.match(/12:6-7/g) || []).length, 1, 'duplicate references should be removed');
 assert.match(exported, /STRONGS: H430/);
-assert.match(exported, /SEARCH_TERMS: grace \| mercy/);
-assert.match(exported, /NOTE: Jesus Christ/);
-assert.match(exported, /NOTE: Prayer/);
+assert.match(exported, /SEARCH_TERM_JSON: "grace"/);
+assert.match(exported, /NOTE_JSON: "Jesus Christ"/);
+assert.match(exported, /NOTE_JSON: "Prayer"/);
+
+// Values containing separators, quotes, backslashes, or line breaks must not
+// be split into unrelated records or silently truncated during PDF parsing.
+const specialSearchTerm = 'grace | mercy, "faith"\\ncontinued';
+const specialNote = 'First paragraph\\nSecond paragraph with NOTE: text and \\\\ path';
+const specialContent = helpers.studySessionText({
+  title:'Round Trip', date:'2026-10-27', refs:[], strongs:[],
+  searchTerms:[specialSearchTerm], notes:[specialNote]
+});
+const specialPdf = Buffer.from(helpers.buildStudySessionsPdf(specialContent), 'base64').toString('binary');
+assert.ok(specialPdf.includes('grace | mercy, "faith" continued'), 'search-term delimiters and embedded newlines must remain text');
+assert.ok(specialPdf.includes('First paragraph Second paragraph with NOTE: text and \\\\ path'), 'multiline notes and marker-like text must survive parsing');
 assert.doesNotMatch(exported, /NOTE: Jesus\n/);
 assert.doesNotMatch(exported, /REFS: Psalm 12:6-7/);
 
