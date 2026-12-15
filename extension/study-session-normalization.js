@@ -33,7 +33,7 @@
       const titleKey = normalizeStudyNoteKey(session?.title || '');
       // A missing/blank legacy title does not identify a shared Study Topic.
       // Keep those sessions isolated so unrelated histories are not deduplicated.
-      return titleKey || `__untitled_session__:${String(session?.id || '')}`;
+      return titleKey ? `topic:${titleKey}` : `session:${String(session?.id || '')}`;
     }
     
     function sanitizeStudySessions(sessions) {
