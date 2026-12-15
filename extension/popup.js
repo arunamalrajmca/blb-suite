@@ -849,6 +849,10 @@ async function refreshStudyState() {
 async function startTopic() {
   const topic = selectedTopic();
   if (!topic) { setStatus('Enter a topic first.'); topicInput.focus(); return; }
+  if (topic.toLowerCase() === 'uncategorized') {
+    setStatus('“Uncategorized” is reserved. Enter a different topic.');
+    return;
+  }
   topicInput.value = topic;
   const selectionSync = await syncSelectedTopic(topic);
   if (!selectionSync?.ok) {
@@ -1301,6 +1305,10 @@ async function persistTopicValue(topic, editGeneration = topicInputEditGeneratio
       // blur autosave while it is pending. That is not a save failure and
       // must not replace feedback from the newer action.
       if (response?.reason === 'stale-selection') return;
+      if (response?.reason === 'empty-or-uncategorized') {
+        setStatus('“Uncategorized” is reserved. Enter a different topic.');
+        return;
+      }
       setStatus('Unable to save this Study topic. Please try again.');
       return;
     }
