@@ -633,7 +633,7 @@ test('editing a Study note updates only the active session when topic history co
     ];
     await chrome.storage.local.set({
       studySessions:sessions,
-      studyTopics:[topic],
+      studyTopics:['Repeated note topic'],
       currentStudySessionId:'active-note-session'
     });
     const updated = await updateStudyNoteToTopic(
