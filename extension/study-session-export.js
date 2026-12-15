@@ -9,8 +9,8 @@
     
     function studySessionText(session) {
       const lines = [
-        `SESSION: ${session.title}`,
-        `DATE: ${displayStudyDate(session.date || '')}`,
+        `SESSION_JSON: ${JSON.stringify(String(session.title ?? ''))}`,
+        `DATE_JSON: ${JSON.stringify(displayStudyDate(session.date || ''))}`,
         ''
       ];
       // Group by the canonical book identity, not the literal stored book name.
@@ -67,7 +67,7 @@
         lines.push(`REFS: ${bookRefs.join(', ')}`);
       }
       if ((session.strongs || []).length) {
-        lines.push('STRONGS: ' + session.strongs.join(', '));
+        for (const strong of session.strongs) {\n          lines.push(`STRONG_JSON: ${JSON.stringify(String(strong ?? ''))}`);\n        }
       }
       // Encode each value independently so delimiters and embedded line breaks
       // cannot corrupt this line-oriented intermediate representation.
@@ -120,10 +120,25 @@
       for (const raw of lines) {
         const line = raw.trim();
         if (!line) continue;
-        if (/^SESSION:\s*/i.test(line)) {
+        if (/^SESSION_JSON:\s*/i.test(line)) {
+          if (current) records.push(current);
+          let title = '';
+          try {
+            const value = JSON.parse(line.replace(/^SESSION_JSON:\s*/i, ''));
+            if (typeof value === 'string') title = value;
+          } catch (_) {}
+          current = { title, date: '', books: [], strongs: [], searchTerms: [], notes: [] };
+          currentBook = null;
+        } else if (/^SESSION:\s*/i.test(line)) {
+          // Backward compatibility with older serialized export content.
           if (current) records.push(current);
           current = { title: line.replace(/^SESSION:\s*/i, '').trim(), date: '', books: [], strongs: [], searchTerms: [], notes: [] };
           currentBook = null;
+        } else if (/^DATE_JSON:\s*/i.test(line) && current) {
+          try {
+            const value = JSON.parse(line.replace(/^DATE_JSON:\s*/i, ''));
+            if (typeof value === 'string') current.date = value;
+          } catch (_) {}
         } else if (/^DATE:\s*/i.test(line) && current) {
           current.date = line.replace(/^DATE:\s*/i, '').trim();
         } else if (/^BOOK:\s*/i.test(line) && current) {
@@ -136,7 +151,13 @@
             const normalizedRefs = refs.split(/\s*,\s*/).map(ref => ref.trim()).filter(Boolean);
             if (normalizedRefs.length) currentBook.refs.push(normalizedRefs.join(', '));
           }
+        } else if (/^STRONG_JSON:\s*/i.test(line) && current) {
+          try {
+            const value = JSON.parse(line.replace(/^STRONG_JSON:\s*/i, ''));
+            if (typeof value === 'string' && /^[GH]\d+$/i.test(value.trim())) current.strongs.push(value.trim().toUpperCase());
+          } catch (_) {}
         } else if (/^STRONGS:\s*/i.test(line) && current) {
+          // Backward compatibility with older serialized export content.
           current.strongs = line.replace(/^STRONGS:\s*/i, '').split(/\s*,\s*/).map(x=>x.trim().toUpperCase()).filter(x=>/^[GH]\d+$/.test(x));
         } else if (/^SEARCH_TERMS:\s*/i.test(line) && current) {
           // Backward compatibility with older serialized export content.
