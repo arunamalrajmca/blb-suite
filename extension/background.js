@@ -1481,10 +1481,10 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
     studyTopics:savedTopics,
     currentStudySessionId:currentId,
     ...(pauseBelongsToDeleted ? {studyPausedTopic:'', studyPauseReason:''} : {}),
-    ...(selectionBelongsToDeleted ? {
-      studySelectedTopic:'',
-      studySelectedTopicRequestId:`study-topic-delete-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    } : {}),
+    // Any selection request already in flight predates this deletion. Invalidate
+    // it even when the currently stored selection is a different topic.
+    studySelectedTopicRequestId:`study-topic-delete-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    ...(selectionBelongsToDeleted ? {studySelectedTopic:''} : {}),
     ...(currentStillExists ? {} : {studyLastActivityAt:0})
   });
   let alarmCleanupPending = false;
