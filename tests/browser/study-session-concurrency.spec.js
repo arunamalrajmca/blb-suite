@@ -908,7 +908,7 @@ test('selection captures stay with the Study session active when the selection a
         tabUrl:'https://example.com/article',
         text:'John 3:16',
         behavior:{activeIfNew:true,activateExisting:true},
-        expectedStudySessionId
+        expectedStudySessionId:expectedSessionId
       });
       const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
       const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
