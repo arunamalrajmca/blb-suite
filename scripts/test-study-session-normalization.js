@@ -45,5 +45,14 @@ assert.equal(duplicateIdResult.sessions.length, 3);
 assert.ok(duplicateIdResult.sessions.every(session => typeof session.id === 'string' && session.id.length > 0));
 assert.equal(new Set(duplicateIdResult.sessions.map(session => session.id)).size, 3);
 
+const untitledTopicResult = helpers.sanitizeStudySessions([
+  {id:'legacy-one',title:'',refs:[{book:'John',chapter:3,from:16,to:16}],strongs:['G26'],searchTerms:['grace'],notes:['Prayer']},
+  {id:'legacy-two',title:'   ',refs:[{book:'John',chapter:3,from:16,to:16}],strongs:['G26'],searchTerms:['grace'],notes:['Prayer']}
+]);
+assert.equal(untitledTopicResult.sessions[0].refs.length, 1, 'an untitled session retains its own references');
+assert.equal(untitledTopicResult.sessions[1].refs.length, 1, 'a separate untitled session is not deduplicated against the first');
+assert.deepEqual(Array.from(untitledTopicResult.sessions[1].strongs), ['G26']);
+assert.deepEqual(Array.from(untitledTopicResult.sessions[1].searchTerms), ['grace']);
+assert.deepEqual(Array.from(untitledTopicResult.sessions[1].notes), ['Prayer']);
 assert.equal(helpers.sanitizeStudySessions(null).sessions.length, 0);
 console.log('PASS: Study Sessions normalization, canonicalization, and topic-wide deduplication contracts');
