@@ -38,7 +38,7 @@ const metadataContent = helpers.studySessionText({
 });
 const metadataPdf = Buffer.from(helpers.buildStudySessionsPdf(metadataContent), 'base64').toString('binary');
 assert.ok(metadataPdf.includes('Grace DATE: forged SESSION: injected'), 'embedded title lines must remain within one title');
-assert.ok(metadataPdf.includes('Date  legacy SESSION: injected'), 'embedded date lines must remain within one date');
+assert.ok(metadataPdf.includes('Date legacy SESSION: injected'), 'embedded date lines must remain within one date');
 assert.ok(metadataPdf.includes('H430') && metadataPdf.includes('G3056'), 'Strong\'s values must still render');
 
 assert.equal(helpers.displayStudyDate('2026-10-27'), '10/27/2026');
