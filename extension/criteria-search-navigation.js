@@ -3,14 +3,25 @@
   function initialize({ BLB_HOSTNAME, isSuiteEnabledNow, isModifiedLinkActivation, openBlbDestinationFromContent }) {
     global.__blbCriteriaSearchNavigationCleanup?.();
     const listenerController = new AbortController();
-    global.__blbCriteriaSearchNavigationCleanup = () => listenerController.abort();
+    let active = true;
+    let clickIntentGeneration = 0;
+    const cleanup = () => {
+      if (!active) return;
+      active = false;
+      clickIntentGeneration++;
+      listenerController.abort();
+      if (global.__blbCriteriaSearchNavigationCleanup === cleanup) {
+        delete global.__blbCriteriaSearchNavigationCleanup;
+      }
+    };
+    global.__blbCriteriaSearchNavigationCleanup = cleanup;
 
     if (
       location.hostname.endsWith(BLB_HOSTNAME) &&
       location.pathname.toLowerCase() === "/search/search.cfm"
     ) {
-      let clickIntentGeneration = 0;
       document.addEventListener("click", e => {
+        if (!active) return;
         const currentClickIntent = ++clickIntentGeneration;
         if (!isSuiteEnabledNow() || isModifiedLinkActivation(e)) return;
         const sourceDocumentUrl = location.href;
@@ -40,7 +51,7 @@
 
           if (pending && typeof pending.then === "function") {
             const fallbackToOriginalLink = () => {
-              if (currentClickIntent !== clickIntentGeneration ||
+              if (!active || currentClickIntent !== clickIntentGeneration ||
                   location.href !== sourceDocumentUrl || !popupLink.isConnected) return;
               try { location.assign(originalUrl); } catch (_) {}
             };
@@ -62,7 +73,7 @@
         const pending = openBlbDestinationFromContent(originalUrl);
         if (pending && typeof pending.then === "function") {
           const fallbackToDestination = () => {
-            if (currentClickIntent !== clickIntentGeneration ||
+            if (!active || currentClickIntent !== clickIntentGeneration ||
                 location.href !== sourceDocumentUrl || !link.isConnected) return;
             try { location.assign(originalUrl); } catch (_) {}
           };
