@@ -138,22 +138,22 @@
           }
         } else if (/^STRONGS:\s*/i.test(line) && current) {
           current.strongs = line.replace(/^STRONGS:\s*/i, '').split(/\s*,\s*/).map(x=>x.trim().toUpperCase()).filter(x=>/^[GH]\d+$/.test(x));
-        } else if (/^SEARCH_TERMS:\\s*/i.test(line) && current) {
+        } else if (/^SEARCH_TERMS:\s*/i.test(line) && current) {
           // Backward compatibility with older serialized export content.
-          current.searchTerms = line.replace(/^SEARCH_TERMS:\\s*/i, '').split(/\\s*\\|\\s*/).map(x=>x.trim()).filter(Boolean);
-        } else if (/^SEARCH_TERM_JSON:\\s*/i.test(line) && current) {
+          current.searchTerms = line.replace(/^SEARCH_TERMS:\s*/i, '').split(/\s*\\|\s*/).map(x=>x.trim()).filter(Boolean);
+        } else if (/^SEARCH_TERM_JSON:\s*/i.test(line) && current) {
           try {
-            const term = JSON.parse(line.replace(/^SEARCH_TERM_JSON:\\s*/i, ''));
+            const term = JSON.parse(line.replace(/^SEARCH_TERM_JSON:\s*/i, ''));
             if (typeof term === 'string' && term.trim()) current.searchTerms.push(term);
           } catch (_) {}
-        } else if (/^NOTE_JSON:\\s*/i.test(line) && current) {
+        } else if (/^NOTE_JSON:\s*/i.test(line) && current) {
           try {
-            const note = JSON.parse(line.replace(/^NOTE_JSON:\\s*/i, ''));
+            const note = JSON.parse(line.replace(/^NOTE_JSON:\s*/i, ''));
             if (typeof note === 'string') current.notes.push(note);
           } catch (_) {}
-        } else if (/^NOTE:\\s*/i.test(line) && current) {
+        } else if (/^NOTE:\s*/i.test(line) && current) {
           // Backward compatibility with older serialized export content.
-          current.notes.push(line.replace(/^NOTE:\\s*/i, '').trim());
+          current.notes.push(line.replace(/^NOTE:\s*/i, '').trim());
         }
       }
       if (current) records.push(current);
@@ -459,7 +459,7 @@
     
     function parseStudyFilter(text, prefix) {
       const raw = String(text || '').trim();
-      const m = raw.match(new RegExp(`^${prefix}\\s*:\\s*(.+)$`, 'i'));
+      const m = raw.match(new RegExp(`^${prefix}\s*:\s*(.+)$`, 'i'));
       return m ? m[1].trim() : '';
     }
     
