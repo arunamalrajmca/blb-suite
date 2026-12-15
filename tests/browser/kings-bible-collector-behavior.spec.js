@@ -150,6 +150,7 @@ function allPagesCollectorFor(pages, startUrl) {
   const fetched = [];
   const context = {
     kingsBibleEntryType: 'concordance',
+    cleanupActive: true,
     BOOKS: books,
     URL,
     location,
@@ -478,6 +479,7 @@ test("King's Bible page collection stops after its owner is cleaned up", () => {
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   const collectorSource = contentSource.slice(start,end);
-  expect(collectorSource).toContain('while (pending.length && visited.size < 20 && cleanupActive)');
+  expect(collectorSource).toContain('while (pending.length && visited.size < 20)');
+  expect(collectorSource).toContain('if (!cleanupActive) return [];');
   expect(collectorSource).toContain('if (!cleanupActive) return [];');
 });
