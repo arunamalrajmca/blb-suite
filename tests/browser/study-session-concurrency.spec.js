@@ -607,3 +607,40 @@ test('restored Study sessions with duplicate identifiers keep captures attached 
   expect(result.current.strongs).toContain('H430');
   expect(result.sessions.find(session => session.title === 'Imported Topic One').strongs).toEqual([]);
 });
+
+
+test('delayed Study captures cannot be attached to a different recording session', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const first = await startStudyTopicFromPopup('Capture Session One');
+    if (!first.ok) throw new Error('Could not start first Study topic');
+    const firstState = await getStudySessions();
+    const staleSessionId = firstState.currentId;
+
+    const stopped = await stopStudyRecording();
+    if (!stopped.ok) throw new Error('Could not stop first Study topic');
+    const second = await startStudyTopicFromPopup('Capture Session Two');
+    if (!second.ok) throw new Error('Could not start second Study topic');
+
+    const outcomes = await Promise.all([
+      recordStudyRefs([{urlKey:'jhn',chapter:3,from:16,to:16,version:'kjv'}], staleSessionId),
+      recordStudyStrong('H430', staleSessionId),
+      recordStudySearchTerm('Grace', staleSessionId)
+    ]);
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    const firstSession = state.studySessions.find(session => session.id === staleSessionId);
+    const currentSession = state.studySessions.find(session => session.id === state.currentStudySessionId);
+    return {outcomes, firstSession, currentSession};
+  });
+
+  expect(result.outcomes).toEqual([null,null,null]);
+  expect(result.firstSession.refs || []).toEqual([]);
+  expect(result.firstSession.strongs || []).toEqual([]);
+  expect(result.firstSession.searchTerms || []).toEqual([]);
+  expect(result.currentSession.title).toBe('Capture Session Two');
+  expect(result.currentSession.refs || []).toEqual([]);
+  expect(result.currentSession.strongs || []).toEqual([]);
+  expect(result.currentSession.searchTerms || []).toEqual([]);
+});
