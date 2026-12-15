@@ -93,6 +93,16 @@ export const featureSpecs = [
     specs: ["tests/browser/study-session-popup-ui-regression.spec.js"]
   },
   {
+    paths: ["extension/study-session-service.js"],
+    specs: [
+      "tests/browser/study-session-popup-ui-regression.spec.js",
+      "tests/browser/study-session-concurrency.spec.js",
+      "tests/browser/study-backup-restore.spec.js",
+      "tests/browser/study-reference-capture.spec.js",
+      "tests/browser/feature-lifecycle-regressions.spec.js"
+    ]
+  },
+  {
     paths: ["extension/study-session-normalization.js"],
     specs: ["tests/browser/study-session-popup-ui-regression.spec.js", "tests/browser/study-backup-restore.spec.js", "tests/browser/feature-lifecycle-regressions.spec.js"]
   },

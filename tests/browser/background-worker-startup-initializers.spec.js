@@ -85,14 +85,14 @@ test('profile background startup listener registrations and synchronous initiali
     source = source.replace(aliasInitialization,
       "__BLB_PROFILE_TIME_STARTUP_CALL('book-alias-initialization', () => { " + aliasInitialization + " });");
 
-    const normalizationCall = 'BLBStudySessionNormalization.createStudySessionNormalizationHelpers({ canonicalStoredRef })';
-    if (!source.includes(normalizationCall)) throw new Error('Study normalization initializer was not found');
-    source = source.replace(normalizationCall,
-      "__BLB_PROFILE_TIME_STARTUP_CALL('study-session-normalization-helpers', () => " + normalizationCall + ')');
+    const serviceInitializer = source.match(/const studySessionService = (BLBStudySessionServiceModule\.createStudySessionService\(\{[\s\S]*?\n\}\));/);
+    if (!serviceInitializer) throw new Error('Study service initializer was not found');
+    source = source.replace(serviceInitializer[0],
+      "const studySessionService = __BLB_PROFILE_TIME_STARTUP_CALL('study-session-service', () => " +
+      serviceInitializer[1] + ');');
 
     const factoryCalls = [
-      ['multiverse-reference-helpers', 'BLBMultiVerseReferenceHelpers.createMultiVerseReferenceHelpers({ canonicalStoredRef, bookData })'],
-      ['study-session-export-helpers', 'BLBStudySessionExport.createStudySessionExportHelpers({ studyBookCanonicalKey, studyBookDisplayName, sortStudyRefs })']
+      ['multiverse-reference-helpers', 'BLBMultiVerseReferenceHelpers.createMultiVerseReferenceHelpers({ canonicalStoredRef, bookData })']
     ];
     for (const [name, call] of factoryCalls) {
       if (!source.includes(call)) throw new Error('Helper factory initializer was not found: ' + name);
@@ -171,6 +171,7 @@ test('profile background startup listener registrations and synchronous initiali
             requiredFunctionsAvailable:
               typeof classifySelectionForBlb === 'function' &&
               typeof resolveBibleReference === 'function' &&
+              typeof globalThis.BLBStudySessionServiceModule?.createStudySessionService === 'function' &&
               Array.isArray(BOOKS),
             vocabularyDeferred: !(KJV_CORPUS_WORD_INDEX instanceof Set)
           };
@@ -180,12 +181,13 @@ test('profile background startup listener registrations and synchronous initiali
         expect(sample.requiredFunctionsAvailable).toBe(true);
         expect(sample.vocabularyDeferred).toBe(true);
         expect(sample.listenerTimings.length).toBeGreaterThanOrEqual(15);
-        expect(sample.importTimings).toHaveLength(12);
+        expect(sample.importTimings).toHaveLength(13);
         expect(sample.importTimings.some(item => item.script === 'study-session-normalization.js')).toBe(true);
+        expect(sample.importTimings.some(item => item.script === 'study-session-service.js')).toBe(true);
         expect(sample.importTimings.every(item =>
           typeof item.script === 'string' && Number.isFinite(item.durationMs) && item.durationMs >= 0)).toBe(true);
         expect(sample.initializerTimings.length).toBeGreaterThanOrEqual(5);
-        for (const name of ['study-session-normalization-helpers', 'multiverse-reference-helpers', 'study-session-export-helpers']) {
+        for (const name of ['study-session-service', 'multiverse-reference-helpers']) {
           const timings = sample.initializerTimings.filter(item => item.name === name);
           expect(timings).toHaveLength(1);
           expect(Number.isFinite(timings[0].durationMs)).toBe(true);

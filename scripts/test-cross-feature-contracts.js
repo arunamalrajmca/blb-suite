@@ -13,6 +13,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const contentScript = read('extension/content.js');
 const pageSelectionButton = read('extension/blb-page-selection-button.js');
 const background = read('extension/background.js');
+const studySessionService = read('extension/study-session-service.js');
 const popup = read('extension/popup.js');
 const handoff = read('extension/multiverse-post.js');
 const multiverseHandoffModule = read('extension/multiverse-handoff.js');
@@ -105,7 +106,7 @@ try {
   has(popup, /const STUDY_BACKUP_KEYS = \['studySessions', 'studyTopics', 'studySelectedTopic', 'studyAutoStopMinutes'\]/, 'Study backup has an explicit allowlist of Study-only storage keys');
   has(popup, /type:\s*['"]blbSuiteRestoreStudyBackup['"]/, 'popup delegates Study backup restoration to the background');
   has(background, /function restoreStudyBackupFromPopup\(study\) \{\s*return runStudyMutation\(\(\) => restoreStudyBackupFromPopupUnlocked\(study\)\)/, 'Study backup restoration shares the Study mutation queue with an explicit data-only argument');
-  has(background, /chrome\.storage\.local\.get\(\{studySessions:\[\], studyTopics:\[\], currentStudySessionId:null\}\)/, 'Study snapshots include the saved topic list before read-modify-write operations');
+  has(studySessionService, /chrome\.storage\.local\.get\(\{studySessions:\[\], studyTopics:\[\], currentStudySessionId:null\}\)/, 'Study service snapshots include the saved topic list before read-modify-write operations');
   has(background, /message\.type === ['"]blbSuiteRestoreStudyBackup['"]/, 'background retains the queued Study backup restore handler');
   has(background, /entries\[feature\]\?\.requestId !== message\.requestId/, 'late permission grants cannot commit superseded site choices');
   assert.doesNotMatch(popup.match(/const STUDY_BACKUP_KEYS = \[[^\]]*\]/)?.[0] || '', /masterEnabled|pageSelectionButtonSites|doubleClickBlbSites|redirectEnabled/, 'Study backup must not include global/site settings');

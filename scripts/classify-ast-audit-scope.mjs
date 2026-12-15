@@ -41,7 +41,10 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
     // by the HARD-GATE before audit selection. They do not alter any audited
     // application input and must not force all expensive repository scans.
     if (path === "scripts/classify-ast-audit-scope.mjs" ||
-        path === "scripts/classify-ast-audit-scope.test.mjs") continue;
+        path === "scripts/classify-ast-audit-scope.test.mjs" ||
+        path === "scripts/select-browser-specs.mjs" ||
+        path === "scripts/ci-change-policy.mjs" ||
+        path === "scripts/ci-change-policy.test.mjs") continue;
 
     let matched = false;
     for (const [name, paths] of Object.entries(auditDefinitions)) {

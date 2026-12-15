@@ -68,6 +68,7 @@ if (!contentEntry) {
 }
 
 const background = read('extension/background.js');
+const studySessionService = read('extension/study-session-service.js');
 const importMatch = background.match(/const BLB_BACKGROUND_STARTUP_IMPORTS = \[([\s\S]*?)\];/);
 if (!importMatch) {
   fail('background service worker declares its classic importScripts bootstrap');
@@ -78,6 +79,7 @@ if (!importMatch) {
     'study-session-normalization.js',
     'multiverse-reference-helpers.js',
     'study-session-export.js',
+    'study-session-service.js',
     'selection-text-helpers.js',
     'omnibox-search-helpers.js',
     'regex-patterns.js',
@@ -105,8 +107,10 @@ if (!importMatch) {
       || !lazyKjvWordVocabularyLoader[1].includes('new Set(words)')
       || !lazyKjvWordVocabularyLoader[1].includes('kjvCorpusWordIndexLoadPromise')
       || !lazyKjvWordVocabularyLoader[1].includes('kjvCorpusWordIndexLoadPromise = null')
-      || (background.match(/await ensureKjvCorpusWordIndexLoaded\(\)/g) || []).length !== 3) {
-    fail('background KJV vocabulary is excluded from startup and loaded once from packaged data at the three word-lookup call paths');
+      || !studySessionService.includes('getKjvCorpusWordIndex().has(rawTerm.toLowerCase())')
+      || ((background.match(/await ensureKjvCorpusWordIndexLoaded\(\)/g) || []).length
+        + (studySessionService.match(/await ensureKjvCorpusWordIndexLoaded\(\)/g) || []).length) !== 3) {
+    fail('background and Study service KJV vocabulary is excluded from startup and loaded once at all three word-lookup call paths');
   } else {
     pass('background KJV vocabulary is loaded on demand from packaged data');
   }

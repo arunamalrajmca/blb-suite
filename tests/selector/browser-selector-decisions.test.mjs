@@ -51,6 +51,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "package.json", JSON.stringify({ name: "fixture", version: "1.0.0", scripts: { test: "before" } }) + "\n");
   put(root, "extension/content.js");
   put(root, "extension/background.js");
+  put(root, "extension/study-session-service.js");
   put(root, "extension/popup.js");
   put(root, "extension/popup.html");
   put(root, "extension/redirect-scripttagger.js");
@@ -669,6 +670,36 @@ test("browser-spec-only edit does not launch feature E2E", () => {
     assert.match(output, /changed_specs=\n/);
     assert.match(output, /changed_browser_specs=\n/);
     assert.match(output, /group_a_required=false/);
+  });
+});
+
+test("isolated Study service extraction selects only Study Sessions coverage", () => {
+  withFixture((root, base) => {
+    commitChange(root, "extension/background.js", "// Study service bootstrap extraction\\n");
+    commitChange(root, "extension/study-session-service.js", "// extracted Study service\\n");
+    commitChange(root, "tests/browser/study-session-concurrency.spec.js", "// service module contract\\n");
+    commitChange(root, "scripts/test-suite-inventory.json", "{}\\n");
+    commitChange(root, "scripts/test-module-loading-contracts.js", "// module loading contract\\n");
+    commitChange(root, "scripts/test-cross-feature-contracts.js", "// cross-feature contract\\n");
+    commitChange(root, "scripts/classify-ast-audit-scope.mjs", "// AST scope selector\\n");
+    commitChange(root, "scripts/classify-ast-audit-scope.test.mjs", "// AST scope selector test\\n");
+    const output = select(root, base);
+    assert.match(output, /full_browser_suite=false/);
+    assert.match(output, /study_sessions_required=true/);
+    assert.match(output, /group_a_required=false/);
+    assert.match(output, /group_b_required=false/);
+    assert.match(output, /reference_required=false/);
+    for (const spec of [
+      "study-session-popup-ui-regression.spec.js",
+      "study-session-concurrency.spec.js",
+      "study-backup-restore.spec.js",
+      "study-reference-capture.spec.js",
+      "feature-lifecycle-regressions.spec.js"
+    ]) {
+      assert.ok(output.includes(spec), "Study extraction must select " + spec + "\\n" + output);
+    }
+    assert.ok(!output.includes("facebook-selection-parser.spec.js"),
+      "Study extraction must not select unrelated shared-background regressions");
   });
 });
 

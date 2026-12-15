@@ -79,6 +79,27 @@ const focusedSourcePageRuntimeChange = changed.filter(path =>
   && changed.includes("extension/background.js")
   && changed.includes("tests/browser/source-page-button-redirect-separation.spec.js")
   && changed.includes("tests/browser/scripttagger-global-injection.spec.js");
+const focusedStudyServiceAllowedSpecs = new Set([
+  ...studySessionSpecs,
+  "tests/browser/background-worker-startup-initializers.spec.js"
+]);
+const focusedStudyServiceExtraction = changed.includes("extension/background.js")
+  && changed.includes("extension/study-session-service.js")
+  && changed.some(path => studySessionSpecs.has(path))
+  && changed.every(path =>
+    path === "extension/background.js" ||
+    path === "extension/study-session-service.js" ||
+    focusedStudyServiceAllowedSpecs.has(path) ||
+    path === "scripts/select-browser-specs.mjs" ||
+    path === "scripts/ci-routing-registry.mjs" ||
+    path === "scripts/test-ci-routing-selector.js" ||
+    path === "scripts/test-suite-inventory.json" ||
+    path === "scripts/test-module-loading-contracts.js" ||
+    path === "scripts/test-cross-feature-contracts.js" ||
+    path === "scripts/classify-ast-audit-scope.mjs" ||
+    path === "scripts/classify-ast-audit-scope.test.mjs" ||
+    path === "tests/selector/browser-selector-decisions.test.mjs"
+  );
 const browserE2eControlFiles = new Set([
   ".github/workflows/browser-e2e-groups.yml",
   ".github/workflows/browser-e2e-reference.yml",
@@ -95,7 +116,7 @@ const forceFull = alwaysFull || browserE2eControlChanged || changed.some(path =>
     || path === "package-lock.json"
     || path === "playwright.config.js"
     || path === "playwright.config.ts"
-    || (path === "extension/background.js" && !focusedOmniboxBackgroundChange && !focusedSourcePageRuntimeChange)
+    || (path === "extension/background.js" && !focusedOmniboxBackgroundChange && !focusedSourcePageRuntimeChange && !focusedStudyServiceExtraction)
     || path === "extension/content.js"
     || path === "extension/reference-core.js"
     || path === "extension/regex-patterns.js"
@@ -144,13 +165,18 @@ for (const path of changed) {
         path !== "tests/browser/performance-batch.spec.js" &&
         path !== "tests/browser/kjv-corpus-memory.spec.js" &&
         path !== "tests/browser/omnibox-command-routing.spec.js" &&
-        path !== "tests/browser/source-page-button-redirect-separation.spec.js") {
+        path !== "tests/browser/source-page-button-redirect-separation.spec.js" &&
+        path !== "tests/browser/background-worker-startup-initializers.spec.js") {
       changedBrowserSpecs.push(path);
     }
     continue;
   }
   if (ignoredNonRuntime(path)) continue;
   if ((path === "package.json" || path === "extension/manifest.json") && sameExceptVersion(path)) continue;
+  if (path === "extension/background.js" && focusedStudyServiceExtraction) {
+    for (const spec of studySessionSpecs) specs.add(spec);
+    continue;
+  }
   if (path === "extension/background.js" && focusedSourcePageRuntimeChange) {
     specs.add("tests/browser/source-page-button-redirect-separation.spec.js");
     specs.add("tests/browser/scripttagger-global-injection.spec.js");
