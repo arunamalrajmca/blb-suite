@@ -1205,3 +1205,37 @@ test('Study UI state preserves topic statistics across saved sessions', async ({
   expect(result.savedEmpty).toEqual({refs:0, strongs:0, searchTerms:0, notes:0});
   expect(result.faith).toEqual({refs:0, strongs:1, searchTerms:1, notes:0});
 });
+
+
+
+test('Study topic statistics preserve prototype-named topic keys', async ({ extensionStorage, extensionWorker }) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({
+      studyTopics:['__proto__'],
+      studySessions:[{
+        id:'study-prototype-topic',
+        title:'__proto__',
+        date:'2026-12-15',
+        refs:[],
+        strongs:['G5485'],
+        searchTerms:['grace'],
+        notes:['Saved note']
+      }],
+      currentStudySessionId:null
+    });
+    const state = await getStudyUiState();
+    const serialized = JSON.parse(JSON.stringify(state));
+    return {
+      topicPresent:state.topics.includes('__proto__'),
+      hasOwnStats:Object.prototype.hasOwnProperty.call(state.topicStats, '__proto__'),
+      directStats:state.topicStats['__proto__'],
+      serializedStats:serialized.topicStats['__proto__']
+    };
+  });
+
+  expect(result.topicPresent).toBe(true);
+  expect(result.hasOwnStats).toBe(true);
+  expect(result.directStats).toEqual({refs:0, strongs:1, searchTerms:1, notes:1});
+  expect(result.serializedStats).toEqual({refs:0, strongs:1, searchTerms:1, notes:1});
+});

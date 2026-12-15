@@ -337,7 +337,12 @@ async function getStudyUiStateUnlocked() {
         if (!seen.has(key)) { seen.add(key); refs.push(ref); }
       }
     }
-    topicStats[topic] = {refs:refs.length, strongs:strongs.size, searchTerms:searchTerms.size, notes};
+    Object.defineProperty(topicStats, topic, {
+      value:{refs:refs.length, strongs:strongs.size, searchTerms:searchTerms.size, notes},
+      enumerable:true,
+      configurable:true,
+      writable:true
+    });
   }
   const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
   return {
