@@ -95,4 +95,52 @@ const searchTermPages = [...longSearchPdf.matchAll(/<< \/Length \d+ >>\nstream\n
   .filter(stream => stream.includes('SearchTermSegment'));
 assert.ok(searchTermPages.length >= 2, 'long search-term history should continue across PDF pages');
 
+// One book with an oversized imported reference list must split its table row
+// across pages instead of drawing the complete row below the printable area.
+const manyBookRefs = Array.from({length:1200}, (_,i) => ({
+  book:'John', bookNumber:43, chapter:3, from:i+1, to:i+1, version:'kjv'
+}));
+const longReferencesPdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:'Long References',date:'2026-10-27',refs:manyBookRefs,strongs:[],searchTerms:[],notes:[]})
+), 'base64').toString('binary');
+const referencePages = [...longReferencesPdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*?)\nendstream/g)]
+  .map(match => match[1])
+  .filter(stream => stream.includes('(3:'));
+assert.ok(referencePages.length >= 2, 'a single book with a long reference list should continue across PDF pages');
+assert.ok(longReferencesPdf.includes('3:1200'), 'the final reference should not be dropped while paginating');
+
+// Very large Strong's lists must paginate within the printable page area.
+const manyStrongs = Array.from({length:1200}, (_,i) => `G${i+1}`);
+const longStrongsPdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:'Long Strong\'s List',date:'2026-10-27',refs:[],strongs:manyStrongs,searchTerms:[],notes:[]})
+), 'base64').toString('binary');
+const strongsPages = [...longStrongsPdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*?)\nendstream/g)]
+  .map(match => match[1])
+  .filter(stream => stream.includes('G - Greek'));
+assert.ok(strongsPages.length >= 2, 'a long Strong\'s list should continue across PDF pages');
+assert.ok(longStrongsPdf.includes('G1200'), 'the final Strong\'s number should be retained');
+
+
+// Long unbroken imported words must wrap instead of exceeding the printable width.
+const longToken = 'W'.repeat(2000);
+const longTokenPdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:'Long Token',date:'2026-10-27',refs:[],strongs:[],searchTerms:[],notes:[longToken]})
+), 'base64').toString('binary');
+const tokenLines = [...longTokenPdf.matchAll(/\((W+)\) Tj/g)].map(match => match[1]);
+assert.ok(tokenLines.length > 1, 'a long unbroken note should wrap across multiple rendered lines');
+assert.ok(tokenLines.every(line => line.length < 120), 'unbroken note lines should stay within the printable text width');
+
+// Long topic titles and legacy date strings must wrap inside the page header.
+const longHeaderTitle = 'T'.repeat(180);
+const longHeaderDate = 'D'.repeat(180);
+const longHeaderPdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:longHeaderTitle,date:longHeaderDate,refs:[],strongs:[],searchTerms:[],notes:[]})
+), 'base64').toString('binary');
+const headerTitleLines = [...longHeaderPdf.matchAll(/\((T+)\) Tj/g)].map(match => match[1]);
+const headerDateLines = [...longHeaderPdf.matchAll(/\((?:Date  )?(D+)\) Tj/g)].map(match => match[1]);
+assert.ok(headerTitleLines.length > 1, 'long topic titles should wrap in the PDF page header');
+assert.equal(headerTitleLines.join(''), longHeaderTitle, 'wrapping should preserve the complete topic title');
+assert.ok(headerTitleLines.every(line => line.length < 80), 'topic title lines should stay within the printable width');
+assert.ok(headerDateLines.length > 1, 'long legacy date strings should wrap in the PDF page header');
+
 console.log('PASS: Study Sessions formatting, filtering, aliases, duplicate references, notes, and PDF contracts');
