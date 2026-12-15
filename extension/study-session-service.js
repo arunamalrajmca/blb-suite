@@ -288,9 +288,30 @@ async function getStudyUiStateUnlocked() {
   const data = await getStudySessions();
   const sessionTopics = studySessionTopics(data.sessions);
   const topics = [...data.savedTopics];
+  const topicKeys = new Set(topics.map(topic => String(topic).toLowerCase()));
   for (const topic of sessionTopics) {
-    if (!topics.some(t => String(t).toLowerCase() === String(topic).toLowerCase())) topics.push(topic);
+    const key = String(topic).toLowerCase();
+    if (!topicKeys.has(key)) {
+      topicKeys.add(key);
+      topics.push(topic);
+    }
   }
+
+  // Group sessions once instead of rescanning the full history for every
+  // topic. This keeps popup-state aggregation linear while the shared Study
+  // mutation queue is held, even when a user has many saved topics.
+  const sessionsByTopic = new Map();
+  for (const session of data.sessions) {
+    const key = String(session.title || '').trim().toLowerCase();
+    if (!key) continue;
+    let matchingSessions = sessionsByTopic.get(key);
+    if (!matchingSessions) {
+      matchingSessions = [];
+      sessionsByTopic.set(key, matchingSessions);
+    }
+    matchingSessions.push(session);
+  }
+
   const current = data.sessions.find(s => s.id === data.currentId) || null;
   const topicStats = {};
   for (const topic of topics) {
@@ -299,15 +320,15 @@ async function getStudyUiStateUnlocked() {
     const strongs = new Set();
     const searchTerms = new Set();
     let notes = 0;
-    for (const session of data.sessions) {
-      if (String(session.title || '').trim().toLowerCase() !== String(topic).toLowerCase()) continue;
+    const matchingSessions = sessionsByTopic.get(String(topic).toLowerCase()) || [];
+    for (const session of matchingSessions) {
       notes += Array.isArray(session.notes) ? session.notes.length : 0;
       for (const strong of session.strongs || []) {
         const value = String(strong || '').trim().toUpperCase();
-        if (/^[GH]\d+$/.test(value)) strongs.add(value);
+        if (/^[GH]\\d+$/.test(value)) strongs.add(value);
       }
       for (const rawTerm of Array.isArray(session.searchTerms) ? session.searchTerms : []) {
-        const term = String(rawTerm || '').trim().replace(/\s+/g, ' ');
+        const term = String(rawTerm || '').trim().replace(/\\s+/g, ' ');
         const key = normalizeStudyNoteKey(term);
         if (key) searchTerms.add(key);
       }
