@@ -1068,7 +1068,7 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => clearStudyAutoS
   const remainingTopics = studySessionTopics(kept);
   const savedTopics = data.savedTopics.filter(t => normalizeStudyTopicKey(t) !== target);
   for (const t of remainingTopics) {
-    if (!savedTopics.some(x => String(x).toLowerCase() === normalizeStudyTopicKey(t))) savedTopics.push(t);
+    if (!savedTopics.some(x => normalizeStudyTopicKey(x) === normalizeStudyTopicKey(t))) savedTopics.push(t);
   }
   const currentStillExists = kept.some(s => s.id === data.currentId);
   const pauseState = await chrome.storage.local.get({
