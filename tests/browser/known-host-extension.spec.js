@@ -153,6 +153,11 @@ test('selection button does not reuse a stale one-word reference after adjacent 
   const result = await extensionWorker.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
     if (!tab?.id) return { error: 'example.com test tab not found' };
+    const resolve = () => chrome.tabs.sendMessage(tab.id, {
+      type: 'blbSuiteResolveContextualSelection',
+      selectionText: 'John'
+    });
+    const initial = await resolve();
     const [injected] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       world: 'ISOLATED',
@@ -172,15 +177,11 @@ test('selection button does not reuse a stale one-word reference after adjacent 
           });
           const node = document.querySelector('#blb-stale-context-target')?.firstChild;
           if (!node) return { error: 'selection fixture not found' };
-          const initialContext = getContextualBibleReference('John');
           // Keep the selected "John" range connected and unchanged while
           // removing the adjacent verse that originally supplied its context.
           node.data = 'John unrelated prose';
-          const freshContext = getContextualBibleReference('John');
           document.getElementById('blb-suite-page-selection-button').click();
           return {
-            initialUrl: initialContext?.url || null,
-            freshUrl: freshContext?.url || null,
             action: window.__blbSuiteCapturedSelectionAction || null,
             selectedText: window.getSelection()?.toString() || ''
           };
@@ -197,7 +198,12 @@ test('selection button does not reuse a stale one-word reference after adjacent 
         }
       }
     });
-    return injected?.result || { error: 'injected selection probe returned no result' };
+    const fresh = await resolve();
+    return {
+      initialUrl: initial?.reference?.url || null,
+      freshUrl: fresh?.reference?.url || null,
+      ...(injected?.result || { error: 'injected selection probe returned no result' })
+    };
   });
 
   expect(result.error || null).toBeNull();
