@@ -9,8 +9,8 @@
     
     function studySessionText(session) {
       const lines = [
-        `SESSION: ${session.title}`,
-        `DATE: ${displayStudyDate(session.date || '')}`,
+        `SESSION_JSON: ${JSON.stringify(String(session.title ?? ''))}`,
+        `DATE_JSON: ${JSON.stringify(displayStudyDate(session.date || ''))}`,
         ''
       ];
       // Group by the canonical book identity, not the literal stored book name.
@@ -32,17 +32,31 @@
         // may have ref.text values such as "Psalm 12:6-7"; never carry the book
         // name into the References column because the book is already in the
         // first table column. Prefer the structured chapter/from/to fields.
+        // Keep Bible versions distinct in the PDF. The stored Study history
+        // treats a reference in two versions as two separate records; dropping
+        // the version here silently collapsed those records into one location.
         const seenBookRefs = new Set();
         const bookRefs = refs
-          .sort((a,b) => (a.chapter-b.chapter) || ((a.from ?? 0)-(b.from ?? 0)) || ((a.to ?? 0)-(b.to ?? 0)))
+          .sort((a,b) =>
+            (a.chapter-b.chapter) ||
+            ((a.from ?? 0)-(b.from ?? 0)) ||
+            ((a.to ?? 0)-(b.to ?? 0)) ||
+            String(a.version || 'kjv').localeCompare(String(b.version || 'kjv'))
+          )
           .map(ref => {
             const chapter = Number(ref.chapter);
             if (!Number.isInteger(chapter)) return '';
-            if (ref.from == null) return String(chapter);
-            const from = Number(ref.from);
-            const to = ref.to == null ? from : Number(ref.to);
-            if (!Number.isInteger(from) || !Number.isInteger(to)) return '';
-            return `${chapter}:${from}${to !== from ? `-${to}` : ''}`;
+            let refText;
+            if (ref.from == null) {
+              refText = String(chapter);
+            } else {
+              const from = Number(ref.from);
+              const to = ref.to == null ? from : Number(ref.to);
+              if (!Number.isInteger(from) || !Number.isInteger(to)) return '';
+              refText = `${chapter}:${from}${to !== from ? `-${to}` : ''}`;
+            }
+            const version = String(ref.version || 'kjv').trim().toUpperCase() || 'KJV';
+            return `${refText} (${version})`;
           })
           .filter(Boolean)
           .filter(refText => {
@@ -53,10 +67,14 @@
         lines.push(`REFS: ${bookRefs.join(', ')}`);
       }
       if ((session.strongs || []).length) {
-        lines.push('STRONGS: ' + session.strongs.join(', '));
+        for (const strong of session.strongs) {
+          lines.push(`STRONG_JSON: ${JSON.stringify(String(strong ?? ''))}`);
+        }
       }
-      if ((session.searchTerms || []).length) {
-        lines.push('SEARCH_TERMS: ' + session.searchTerms.join(' | '));
+      // Encode each value independently so delimiters and embedded line breaks
+      // cannot corrupt this line-oriented intermediate representation.
+      for (const term of session.searchTerms || []) {
+        lines.push(`SEARCH_TERM_JSON: ${JSON.stringify(String(term ?? ''))}`);
       }
       // Never export the MultiVerse bootstrap artifact "Jesus" as a Study Note.
       // This export-side guard also protects PDFs generated from older history that
@@ -64,7 +82,9 @@
       const exportNotes = (session.notes || []).filter(note => !/^jesus$/i.test(String(note || '').trim()));
       if (exportNotes.length) {
         lines.push('NOTES:');
-        for (const note of exportNotes) lines.push(`NOTE: ${note}`);
+        for (const note of exportNotes) {
+          lines.push(`NOTE_JSON: ${JSON.stringify(String(note ?? ''))}`);
+        }
       }
       return lines.join('\n');
     }
@@ -102,10 +122,25 @@
       for (const raw of lines) {
         const line = raw.trim();
         if (!line) continue;
-        if (/^SESSION:\s*/i.test(line)) {
+        if (/^SESSION_JSON:\s*/i.test(line)) {
+          if (current) records.push(current);
+          let title = '';
+          try {
+            const value = JSON.parse(line.replace(/^SESSION_JSON:\s*/i, ''));
+            if (typeof value === 'string') title = value;
+          } catch (_) {}
+          current = { title, date: '', books: [], strongs: [], searchTerms: [], notes: [] };
+          currentBook = null;
+        } else if (/^SESSION:\s*/i.test(line)) {
+          // Backward compatibility with older serialized export content.
           if (current) records.push(current);
           current = { title: line.replace(/^SESSION:\s*/i, '').trim(), date: '', books: [], strongs: [], searchTerms: [], notes: [] };
           currentBook = null;
+        } else if (/^DATE_JSON:\s*/i.test(line) && current) {
+          try {
+            const value = JSON.parse(line.replace(/^DATE_JSON:\s*/i, ''));
+            if (typeof value === 'string') current.date = value;
+          } catch (_) {}
         } else if (/^DATE:\s*/i.test(line) && current) {
           current.date = line.replace(/^DATE:\s*/i, '').trim();
         } else if (/^BOOK:\s*/i.test(line) && current) {
@@ -118,11 +153,29 @@
             const normalizedRefs = refs.split(/\s*,\s*/).map(ref => ref.trim()).filter(Boolean);
             if (normalizedRefs.length) currentBook.refs.push(normalizedRefs.join(', '));
           }
+        } else if (/^STRONG_JSON:\s*/i.test(line) && current) {
+          try {
+            const value = JSON.parse(line.replace(/^STRONG_JSON:\s*/i, ''));
+            if (typeof value === 'string' && /^[GH]\d+$/i.test(value.trim())) current.strongs.push(value.trim().toUpperCase());
+          } catch (_) {}
         } else if (/^STRONGS:\s*/i.test(line) && current) {
+          // Backward compatibility with older serialized export content.
           current.strongs = line.replace(/^STRONGS:\s*/i, '').split(/\s*,\s*/).map(x=>x.trim().toUpperCase()).filter(x=>/^[GH]\d+$/.test(x));
         } else if (/^SEARCH_TERMS:\s*/i.test(line) && current) {
+          // Backward compatibility with older serialized export content.
           current.searchTerms = line.replace(/^SEARCH_TERMS:\s*/i, '').split(/\s*\|\s*/).map(x=>x.trim()).filter(Boolean);
+        } else if (/^SEARCH_TERM_JSON:\s*/i.test(line) && current) {
+          try {
+            const term = JSON.parse(line.replace(/^SEARCH_TERM_JSON:\s*/i, ''));
+            if (typeof term === 'string' && term.trim()) current.searchTerms.push(term);
+          } catch (_) {}
+        } else if (/^NOTE_JSON:\s*/i.test(line) && current) {
+          try {
+            const note = JSON.parse(line.replace(/^NOTE_JSON:\s*/i, ''));
+            if (typeof note === 'string') current.notes.push(note);
+          } catch (_) {}
         } else if (/^NOTE:\s*/i.test(line) && current) {
+          // Backward compatibility with older serialized export content.
           current.notes.push(line.replace(/^NOTE:\s*/i, '').trim());
         }
       }
@@ -429,7 +482,7 @@
     
     function parseStudyFilter(text, prefix) {
       const raw = String(text || '').trim();
-      const m = raw.match(new RegExp(`^${prefix}\\s*:\\s*(.+)$`, 'i'));
+      const m = raw.match(new RegExp(`^${prefix}\s*:\s*(.+)$`, 'i'));
       return m ? m[1].trim() : '';
     }
     
