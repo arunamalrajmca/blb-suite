@@ -890,15 +890,21 @@ async function startTopic() {
   }
   const response = await sendStudyPopupMessage({type:'blbSuiteStartStudyTopic', title:topic, note:'', requestId});
   if (!response?.ok) {
-    setStatus(response?.reason === 'stale-selection'
-      ? 'Another popup changed the selected topic. Recording was not started.'
-      : (response?.reason === 'empty-or-uncategorized'
-        ? '“Uncategorized” is reserved. Enter a different topic.'
-        : (response?.reason === 'runtime-error'
-        ? 'Unable to communicate with Study Sessions. Recording was not started. Please try again.'
-          : (response?.recording
-            ? 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.'
-            : 'Unable to start recording.'))));
+    let failureMessage = 'Unable to start recording.';
+    if (response?.reason === 'stale-selection') {
+      failureMessage = 'Another popup changed the selected topic. Recording was not started.';
+    } else if (response?.reason === 'recording-active') {
+      failureMessage = response.recordingTopic
+        ? `Stop the current recording (“${response.recordingTopic}”) before starting “${topic}”.`
+        : 'Stop the current recording before starting another topic.';
+    } else if (response?.reason === 'empty-or-uncategorized') {
+      failureMessage = '“Uncategorized” is reserved. Enter a different topic.';
+    } else if (response?.reason === 'runtime-error') {
+      failureMessage = 'Unable to communicate with Study Sessions. Recording was not started. Please try again.';
+    } else if (response?.recording) {
+      failureMessage = 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.';
+    }
+    setStatus(failureMessage);
     await refreshStudyState();
     return;
   }
