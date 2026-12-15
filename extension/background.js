@@ -7834,7 +7834,7 @@ async function openSharedSelectionAction({
   }
 
   if (bookOnly?.url && !contextualReference?.url) {
-    await recordStudyRefs([parseBlbKjvUrlToStudyRef(bookOnly.url, expectedStudySessionId)].filter(Boolean));
+    await recordStudyRefs([parseBlbKjvUrlToStudyRef(bookOnly.url)].filter(Boolean), expectedStudySessionId);
     await openBlbDestination(bookOnly.url, !!behavior.activeIfNew, !!behavior.activateExisting);
     return {ok:true, bookOnly:true};
   }
@@ -8276,10 +8276,13 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 });
 
 async function handleBlbSelectionContextMenuClick(info, tab) {
-  const expectedStudySessionId = await getStudyCaptureSessionIdAtRequestStart();
-  if (!(await isSuiteEnabled())) return;
   const menuId = String(info?.menuItemId || '');
   if (menuId !== 'blb-suite-web-selection' && menuId !== 'blb-suite-pdf-selection') return;
+  const [suiteEnabled, expectedStudySessionId] = await Promise.all([
+    isSuiteEnabled(),
+    getStudyCaptureSessionIdAtRequestStart()
+  ]);
+  if (!suiteEnabled) return;
   // Web selections can cross nested block elements (Facebook posts in
   // particular). Chromium's context-menu selectionText may flatten adjacent
   // blocks and make references run together. Re-read the live DOM Range for
@@ -8391,7 +8394,7 @@ async function handleOpenBibleSelectionCommand(sender = null) {
     if (siteKey === BLB_HOSTNAME) {
       const selectedText = await getActiveTabSelection(tab.id, documentId);
       if (!selectedText) return {ok:false, reason:'empty-selection'};
-      const result = await openBlbPageSelection(selectedText, {activeIfNew:true, activateExisting:true});
+      const result = await openBlbPageSelection(selectedText, {activeIfNew:true, activateExisting:true}, expectedStudySessionId);
       await clearPageSelectionAfterBlbAction(tab.id, documentId);
       return {ok:true, ...result};
     }
