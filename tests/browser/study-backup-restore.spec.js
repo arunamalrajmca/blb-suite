@@ -566,6 +566,7 @@ test.describe('Study Sessions backup and restore', () => {
     });
 
     await page.locator('#studyBackupMenuButton').click();
+    await expect(page.locator('#exportStudyBackup')).toBeEnabled();
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#exportStudyBackup').click();
     await page.evaluate(() => window.__backupRequestSeen);
