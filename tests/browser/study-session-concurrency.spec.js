@@ -774,7 +774,7 @@ test('B commands cannot attach delayed Study captures to a replacement recording
 
   expect(result).toHaveLength(3);
   for (let index = 0; index < result.length; index++) {
-    expect(result[index].title).toBe('B command replacement ' + index);
+    expect(result[index].title).toBe('B Command Replacement ' + index);
     expect(result[index].refs).toEqual([]);
     expect(result[index].strongs).toEqual([]);
     expect(result[index].searchTerms).toEqual([]);
