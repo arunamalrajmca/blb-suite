@@ -474,16 +474,16 @@ function addStudyNoteToTopic(topic, note, expectedSessionId = "") {
 function updateStudyNoteToTopic(topic, originalNote, note, expectedSessionId = "") {
   return runStudyMutation(() => updateStudyNoteToTopicUnlocked(topic, originalNote, note, expectedSessionId));
 }
-function recordStudyRefs(refs, expectedSessionId = '') {
+function recordStudyRefs(refs, expectedSessionId = undefined) {
   return runStudyMutation(() => recordStudyRefsUnlocked(refs, expectedSessionId));
 }
-function recordStudyStrong(entry, expectedSessionId = '') {
+function recordStudyStrong(entry, expectedSessionId = undefined) {
   return runStudyMutation(() => recordStudyStrongUnlocked(entry, expectedSessionId));
 }
-function recordStudySearchTerm(text, expectedSessionId = '') {
+function recordStudySearchTerm(text, expectedSessionId = undefined) {
   return runStudyMutation(() => recordStudySearchTermUnlocked(text, expectedSessionId));
 }
-function recordStudyEntry(text, book, parsed, version = "kjv", expectedSessionId = '') {
+function recordStudyEntry(text, book, parsed, version = "kjv", expectedSessionId = undefined) {
   return runStudyMutation(() => recordStudyEntryUnlocked(text, book, parsed, version, expectedSessionId));
 }
 function clearStudyTopic(topic, clearAlarm, expectedCurrentSessionId = null) {
@@ -1272,12 +1272,12 @@ function canonicalStudyRef(book, parsed, version="kjv") {
   return {book: resolved.book.name, bookNumber:Number(resolved.book.bookNumber), chapter:resolved.chapter, from:resolved.from, to:resolved.to, text:label};
 }
 
-async function recordStudyRefsUnlocked(refs, expectedSessionId = '') {
+async function recordStudyRefsUnlocked(refs, expectedSessionId = undefined) {
   const list = Array.isArray(refs) ? refs : [];
   if (!list.length) return 0;
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
-  if (expectedSessionId && current?.id !== String(expectedSessionId)) return null;
+  if (expectedSessionId !== undefined && current?.id !== String(expectedSessionId || '')) return null;
   if (!current || String(current.title || '').trim().toLowerCase() === 'uncategorized') return 0;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   if (!Array.isArray(current.refs)) current.refs = [];
@@ -1315,7 +1315,7 @@ async function recordStudyRefsUnlocked(refs, expectedSessionId = '') {
 }
 
 
-async function recordStudyStrongUnlocked(entry, expectedSessionId = '') {
+async function recordStudyStrongUnlocked(entry, expectedSessionId = undefined) {
   const value = canonicalStoredStrong(entry);
   if (!value) return false;
   const data = await getStudySessions();
@@ -1353,7 +1353,7 @@ function parseBlbKjvUrlToStudyRef(url) {
   } catch (_) { return null; }
 }
 
-async function recordStudySearchTermUnlocked(text, expectedSessionId = '') {
+async function recordStudySearchTermUnlocked(text, expectedSessionId = undefined) {
   const rawTerm = String(text || '').trim().replace(/\s+/g, ' ');
   if (!rawTerm) return false;
   // Apply the same capitalization principle used by Study Notes to a single
@@ -1381,7 +1381,7 @@ async function recordStudySearchTermUnlocked(text, expectedSessionId = '') {
   return true;
 }
 
-async function recordStudyEntryUnlocked(text, book, parsed, version="kjv", expectedSessionId = '') {
+async function recordStudyEntryUnlocked(text, book, parsed, version="kjv", expectedSessionId = undefined) {
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
   if (expectedSessionId && current?.id !== String(expectedSessionId)) return null;
