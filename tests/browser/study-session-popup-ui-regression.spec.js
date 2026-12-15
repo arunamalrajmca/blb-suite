@@ -1935,3 +1935,74 @@ test('Start does not begin an outdated topic after another popup selects a newer
   await startingPage.close();
   await selectingPage.close();
 });
+
+
+test('clearing an idle topic field reloads a newer selection from another popup', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const target = 'Idle Field Clear Target';
+  const other = 'Idle Field Clear Other';
+  await extensionWorker.evaluate(async ({target, other}) => {
+    const now = new Date();
+    const date = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+    await chrome.storage.local.set({
+      masterEnabled:true,
+      studyTopics:[target, other],
+      studySelectedTopic:target,
+      currentStudySessionId:null,
+      studySessions:[target, other].map((title, index) => ({
+        id:'idle-field-clear-session-' + index,
+        title,
+        date,
+        dateLabel:date,
+        refs:[],
+        strongs:[],
+        searchTerms:[],
+        notes:[]
+      }))
+    });
+  }, {target, other});
+
+  const clearingPage = await context.newPage();
+  const selectingPage = await context.newPage();
+  await clearingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await selectingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(clearingPage);
+  await waitForStudyPopupReady(selectingPage);
+
+  await clearingPage.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    let release;
+    let signal;
+    const gate = new Promise(resolve => { release = resolve; });
+    window.__releaseIdleFieldClearBegin = release;
+    window.__idleFieldClearBeginReady = new Promise(resolve => { signal = resolve; });
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:async message => {
+        if (message?.type === 'blbSuiteBeginStudyTopicSelection') {
+          const response = await original(message);
+          signal();
+          await gate;
+          return response;
+        }
+        return original(message);
+      }
+    });
+  });
+
+  await clearingPage.locator('#clearSelectedTopicInput').click();
+  await clearingPage.evaluate(() => window.__idleFieldClearBeginReady);
+  await selectingPage.locator('#topicArrow').click();
+  await selectingPage.locator('#topicMenu .topic-option').filter({hasText:other}).click();
+  await expect(selectingPage.locator('#studyTopic')).toHaveValue(other);
+
+  await clearingPage.evaluate(() => window.__releaseIdleFieldClearBegin());
+  await expect(clearingPage.locator('#studyTopic')).toHaveValue(other);
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    (await chrome.storage.local.get({studySelectedTopic:''})).studySelectedTopic
+  )).toBe(other);
+  await clearingPage.close();
+  await selectingPage.close();
+});
