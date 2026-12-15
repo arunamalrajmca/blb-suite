@@ -462,7 +462,7 @@ function startStudyTopicFromPopup(title, note = "", refreshAlarm, requestId = ''
       const current = await chrome.storage.local.get({studySelectedTopicRequestId:''});
       if (current.studySelectedTopicRequestId !== token) return {ok:false, reason:'stale-selection'};
     }
-    return startStudyTopicFromPopupUnlocked(title, note, refreshAlarm);
+    return startStudyTopicFromPopupUnlocked(title, note, refreshAlarm, !!token);
   });
 }
 function stopStudyRecording(reason = 'manual', clearAlarm) {
@@ -611,7 +611,7 @@ async function saveStudyTopicFromPopupUnlocked(title) {
   return {ok:true, topic};
 }
 
-async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm = refreshStudyAutoStopAlarm) {
+async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm = refreshStudyAutoStopAlarm, enforcePopupRecordingGuard = false) {
   const topic = normalizeStudyTopic(title);
   if (!topic) return {ok:false, reason:"empty"};
   if (topic.toLowerCase() === "uncategorized") {
@@ -627,13 +627,27 @@ async function startStudyTopicFromPopupUnlocked(title, note = "", refreshAlarm =
     studyPausedTopic:'',
     studyPauseReason:''
   });
+  const activeSession = data.sessions.find(session => session.id === data.currentId);
+  if (enforcePopupRecordingGuard && activeSession &&
+      String(activeSession.title || '').trim().toLowerCase() !== topic.toLowerCase()) {
+    // The popup checks its last refreshed state before Start, but another
+    // popup may have started recording since that snapshot. Enforce the
+    // single-active-topic rule here as well so stale popup state cannot switch
+    // the recording behind the user's back. Non-popup commands retain their
+    // established ability to switch topics.
+    return {
+      ok:false,
+      reason:'recording-active',
+      recordingTopic:String(activeSession.title || '')
+    };
+  }
   const matches = data.sessions.filter(s =>
     String(s.title || "").trim().toLowerCase() === topic.toLowerCase()
   );
 
   // Start recording into the most recent existing session for this topic.
-  // Starting a different topic automatically switches recording away from the
-  // previous topic; there is no implicit "Continue" mode anymore.
+  // A different topic cannot replace an active recording; stop the current
+  // recording first so stale popup state cannot silently switch topics.
   let session;
   if (matches.length) {
     session = matches[matches.length - 1];

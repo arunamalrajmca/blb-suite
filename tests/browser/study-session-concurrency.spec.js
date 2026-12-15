@@ -399,6 +399,40 @@ for (const transition of ['stop', 'delete-topic', 'clear-all']) {
   });
 }
 
+test('Study start refuses to switch away from a different active topic', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const first = await startStudyTopicFromPopup('Already Recording');
+    if (!first.ok) throw new Error('Could not start the first Study topic');
+    const originalSessionId = (await chrome.storage.local.get({
+      currentStudySessionId:null
+    })).currentStudySessionId;
+
+    const selection = await beginStudyTopicSelection('popup-selection-request');
+    if (!selection.ok) throw new Error('Could not register the popup selection request');
+    const second = await startStudyTopicFromPopup(
+      'Different Selected Topic', '', undefined, 'popup-selection-request'
+    );
+    const state = await chrome.storage.local.get({
+      studySessions:[],
+      currentStudySessionId:null
+    });
+    return {first, second, originalSessionId, state};
+  });
+
+  expect(result.first).toMatchObject({ok:true, topic:'Already Recording'});
+  expect(result.second).toEqual({
+    ok:false,
+    reason:'recording-active',
+    recordingTopic:'Already Recording'
+  });
+  expect(result.state.currentStudySessionId).toBe(result.originalSessionId);
+  expect(result.state.studySessions.map(session => session.title)).toEqual(['Already Recording']);
+});
+
+
 test('Study test-data import waits for queued mutations before replacing its storage snapshot', async ({
   extensionStorage, extensionWorker
 }) => {

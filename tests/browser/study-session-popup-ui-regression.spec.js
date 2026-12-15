@@ -1937,6 +1937,77 @@ test('Start does not begin an outdated topic after another popup selects a newer
 });
 
 
+test('a stale second popup cannot switch an active Study recording to another topic', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const firstTopic = 'First Popup Recording';
+  const secondTopic = 'Stale Popup Selection';
+  await extensionStorage.set({
+    masterEnabled:true,
+    studyTopics:[firstTopic, secondTopic],
+    studySelectedTopic:firstTopic,
+    studySessions:[]
+  });
+
+  const startingPage = await context.newPage();
+  const stalePage = await context.newPage();
+  await startingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await stalePage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(startingPage);
+  await waitForStudyPopupReady(stalePage);
+  await stalePage.locator('#studyTopic').fill(secondTopic);
+
+  // Keep the second popup's original "not recording" snapshot while the first
+  // popup starts. This reproduces a slow/stale popup refresh rather than
+  // relying on timing between two clicks.
+  await stalePage.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    window.__holdStudyStateRefresh = true;
+    window.__releaseStudyStateRefresh = null;
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:message => {
+        if (window.__holdStudyStateRefresh && message?.type === 'blbSuiteGetStudyUiState') {
+          return new Promise(resolve => {
+            window.__releaseStudyStateRefresh = () => original(message).then(resolve);
+          });
+        }
+        return original(message);
+      }
+    });
+  });
+
+  await startingPage.locator('#startTopic').click();
+  await expect(startingPage.locator('#studyStatus')).toContainText('Recording started');
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const state = await chrome.storage.local.get({studySessions:[],currentStudySessionId:null});
+    return state.studySessions.find(session => session.id === state.currentStudySessionId)?.title || '';
+  })).toBe(firstTopic);
+
+  await stalePage.locator('#startTopic').click();
+  await expect(stalePage.locator('#studyStatus')).toContainText(
+    `Stop the current recording (“${firstTopic}”) before starting “${secondTopic}”.`
+  );
+  const state = await extensionWorker.evaluate(async () => {
+    const stored = await chrome.storage.local.get({studySessions:[],currentStudySessionId:null});
+    return {
+      current:stored.studySessions.find(session => session.id === stored.currentStudySessionId) || null,
+      titles:stored.studySessions.map(session => session.title)
+    };
+  });
+  expect(state.current?.title).toBe(firstTopic);
+  expect(state.titles).toEqual([firstTopic]);
+
+  await stalePage.evaluate(() => {
+    window.__holdStudyStateRefresh = false;
+    window.__releaseStudyStateRefresh?.();
+  });
+  await startingPage.close();
+  await stalePage.close();
+});
+
+
 test('clearing an idle topic field reloads a newer selection from another popup', async ({
   context, extensionId, extensionStorage, extensionWorker
 }) => {
