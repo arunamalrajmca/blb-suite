@@ -987,6 +987,30 @@ test('Study Sessions auto-stop validates intervals and independently controls it
 
 // Export success and rejection paths share this established Study Sessions spec.
 // Keep the focused browser run tied to the current spec inventory.
+test('Study export topic filtering safely ignores sessions with missing or non-string titles', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const exported = await extensionWorker.evaluate(async () => {
+    const empty = {refs:[],strongs:[],searchTerms:[],notes:[]};
+    await chrome.storage.local.set({studySessions:[
+      {id:'malformed-number-title',title:42,date:'2026-12-15',...empty},
+      {id:'malformed-missing-title',date:'2026-12-15',...empty},
+      {id:'valid-grace-topic',title:'Grace',date:'2026-12-15',...empty,notes:['Grace export remains available']}
+    ]});
+    return await exportStudySessions('topic: Grace');
+  });
+  expect(exported).toBe(true);
+
+  const downloads = await allDownloads(extensionWorker);
+  const item = downloads.find(entry => entry.state === 'complete' && /^data:application\\/pdf;base64,/.test(entry.url || ''));
+  expect(item).toBeDefined();
+  const pdf = Buffer.from(item.url.split(',')[1], 'base64').toString('latin1');
+  expect(pdf).toContain('Grace');
+  expect(pdf).toContain('Grace export remains available');
+  expect(pdf).not.toContain('SESSION: 42');
+});
+
 test('Study export: selected Study Topic exports a PDF containing its saved reference and note', async ({
   context, extensionId, extensionStorage, extensionWorker
 }) => {
