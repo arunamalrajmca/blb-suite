@@ -2,6 +2,37 @@ const { test, expect } = require('./fixtures');
 
 
 
+test('Study history waits for captures that were already queued before the read', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const topic = 'Queued Study history ' + Date.now();
+  const result = await extensionWorker.evaluate(async value => {
+    const started = await startStudyTopicFromPopup(value);
+    if (!started.ok) throw new Error('Could not start Study topic');
+
+    let releaseBlocker;
+    let signalBlocker;
+    const blockerGate = new Promise(resolve => { releaseBlocker = resolve; });
+    const blockerStarted = new Promise(resolve => { signalBlocker = resolve; });
+    const blocker = runStudyMutation(async () => {
+      signalBlocker();
+      await blockerGate;
+    });
+    await blockerStarted;
+
+    const capture = recordStudyStrong('G26');
+    const history = getStudyTopicHistory(value);
+    releaseBlocker();
+    await blocker;
+    const [captured, snapshot] = await Promise.all([capture, history]);
+    return {captured, snapshot};
+  }, topic);
+
+  expect(result.captured).toBe(true);
+  expect(result.snapshot).toMatchObject({ok:true, strongs:['G26']});
+});
+
 test('deactivates a legacy Uncategorized session instead of treating it as recording', async ({
   extensionStorage, extensionWorker
 }) => {
@@ -148,8 +179,10 @@ test('opening Study MultiVerse history cannot restore activity after an overlapp
     const originalGet = storage.get.bind(storage);
     let releaseRead;
     let signalRead;
+    let signalReleaseReady;
     let intercepted = false;
     const staleReadStarted = new Promise(resolve => { signalRead = resolve; });
+    const releaseReady = new Promise(resolve => { signalReleaseReady = resolve; });
     storage.get = function(keys, ...rest) {
       if (!intercepted && keys && typeof keys === 'object' &&
           Object.prototype.hasOwnProperty.call(keys, 'studySessions') &&
@@ -159,6 +192,7 @@ test('opening Study MultiVerse history cannot restore activity after an overlapp
         signalRead();
         return snapshot.then(value => new Promise(resolve => {
           releaseRead = () => resolve(value);
+          signalReleaseReady();
         }));
       }
       return originalGet(keys, ...rest);
@@ -167,9 +201,14 @@ test('opening Study MultiVerse history cannot restore activity after an overlapp
     try {
       const opening = openStudyTopicMultiVerse(value);
       await staleReadStarted;
-      await clearStudySessions();
-      const afterClear = await originalGet(['studySessions','currentStudySessionId','studyLastActivityAt']);
+      await releaseReady;
+      // The history snapshot now participates in the Study queue. Queue the
+      // clear behind that read, release the deliberately delayed storage
+      // response, then verify the clear remains the final committed state.
+      const clearing = clearStudySessions();
       releaseRead();
+      await clearing;
+      const afterClear = await originalGet(['studySessions','currentStudySessionId','studyLastActivityAt']);
       const opened = await opening;
       const finalState = await originalGet(['studySessions','currentStudySessionId','studyLastActivityAt']);
       return {afterClear, opened, finalState};

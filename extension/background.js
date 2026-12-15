@@ -1189,7 +1189,10 @@ async function openBlbMultiVerseRefsSingleBatch(refs, active = true, allowSingle
 async function getStudyTopicHistory(topic) {
   const value = String(topic || '').trim();
   if (!value) return {ok:false, reason:'empty', topic:'', refs:[], strongs:[], searchTerms:[], notes:[]};
-  const data = await getStudySessions();
+  // History is a read-only snapshot, but it must wait for Study mutations
+  // already accepted by the service worker. Otherwise a capture can be queued
+  // and committed while this direct storage read returns the older session.
+  const data = await runStudyMutation(() => getStudySessions());
   const matching = data.sessions.filter(s => String(s.title || '').trim().toLowerCase() === value.toLowerCase());
   if (!matching.length) return {ok:false, reason:'not-found', topic:value, refs:[], strongs:[], searchTerms:[], notes:[]};
 
@@ -1239,25 +1242,17 @@ async function getStudyTopicHistory(topic) {
 async function openStudyTopicMultiVerse(topic) {
   const value = String(topic || "").trim();
   if (!value) return {ok:false, reason:"empty"};
-  const data = await getStudySessions();
-  const current = data.sessions.find(s => s.id === data.currentId);
-  if (current && String(current.title || '').trim().toLowerCase() === value.toLowerCase()) {
-    // The initial history read can overlap a clear or topic switch. Recheck
-    // the latest recording state inside the shared mutation queue before
-    // updating activity, so a stale read cannot write after that mutation.
-    await runStudyMutation(async () => {
-      const latest = await chrome.storage.local.get({
-        studySessions:[],
-        currentStudySessionId:null
-      });
-      const latestCurrent = Array.isArray(latest.studySessions)
-        ? latest.studySessions.find(session => session && session.id === latest.currentStudySessionId)
-        : null;
-      if (latestCurrent && String(latestCurrent.title || '').trim().toLowerCase() === value.toLowerCase()) {
-        await chrome.storage.local.set({studyLastActivityAt:Date.now()});
-      }
-    });
-  }
+  // Take the history snapshot and refresh activity in one queue turn. This
+  // includes every earlier accepted capture and prevents a clear/restore that
+  // was queued first from being bypassed by a stale direct storage read.
+  const data = await runStudyMutation(async () => {
+    const snapshot = await getStudySessions();
+    const current = snapshot.sessions.find(session => session.id === snapshot.currentId);
+    if (current && String(current.title || '').trim().toLowerCase() === value.toLowerCase()) {
+      await chrome.storage.local.set({studyLastActivityAt:Date.now()});
+    }
+    return snapshot;
+  });
   const matching = data.sessions.filter(s => String(s.title || "").trim().toLowerCase() === value.toLowerCase());
   const refs = [];
   const seen = new Set();
@@ -1455,7 +1450,9 @@ function studyBookCanonicalKey(value) {
 const { displayStudyDate, studySessionText, studySessionTopics, buildStudySessionsPdf, parseStudyFilter, filterStudySessions } = BLBStudySessionExport.createStudySessionExportHelpers({ studyBookCanonicalKey, studyBookDisplayName, sortStudyRefs });
 
 async function exportStudySessions(filterText='') {
-  const data = await getStudySessions();
+  // Export from a committed Study snapshot without holding the mutation queue
+  // during PDF generation or the browser download operation.
+  const data = await runStudyMutation(() => getStudySessions());
   const sessions = filterStudySessions(data.sessions, filterText);
   if (!sessions.length) return false;
   const topicFilter = parseStudyFilter(filterText, 'topic');
