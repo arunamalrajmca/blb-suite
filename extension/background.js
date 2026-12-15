@@ -1471,10 +1471,13 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
     if (!savedTopics.some(x => String(x).toLowerCase() === String(t).toLowerCase())) savedTopics.push(t);
   }
   const currentStillExists = kept.some(s => s.id === data.currentId);
-  const pauseState = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
+  const pauseState = await chrome.storage.local.get({
+    studyPausedTopic:'',
+    studyPauseReason:'',
+    studySelectedTopic:''
+  });
   const pauseBelongsToDeleted = String(pauseState.studyPausedTopic || '').trim().toLowerCase() === target;
-  const selectionState = await chrome.storage.local.get({studySelectedTopic:''});
-  const selectionBelongsToDeleted = String(selectionState.studySelectedTopic || '').trim().toLowerCase() === target;
+  const selectionBelongsToDeleted = String(pauseState.studySelectedTopic || '').trim().toLowerCase() === target;
   const currentId = currentStillExists ? data.currentId : null;
   if (!currentStillExists) invalidateStudyAutoStopAlarmRefresh();
   await saveStudySessions(kept, {
