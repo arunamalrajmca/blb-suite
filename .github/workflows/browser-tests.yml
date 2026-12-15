@@ -59,7 +59,10 @@ jobs:
   repository-ast-audits:
     name: Repository AST audits
     needs: change-detection
-    if: ${{ needs.change-detection.result == 'success' && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'ci-full-test-audit')) }}
+    # Run the selected scans against the PR candidate. Repeating the same
+    # repository-wide scans on the resulting main push adds cost but no new
+    # validation; full scans remain available by workflow_dispatch.
+    if: ${{ github.event_name != 'push' && needs.change-detection.result == 'success' && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'ci-full-test-audit')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
