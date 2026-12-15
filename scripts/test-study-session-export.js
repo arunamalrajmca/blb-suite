@@ -116,7 +116,7 @@ const longStrongsPdf = Buffer.from(helpers.buildStudySessionsPdf(
 ), 'base64').toString('binary');
 const strongsPages = [...longStrongsPdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*?)\nendstream/g)]
   .map(match => match[1])
-  .filter(stream => stream.includes('(G - Greek)') || stream.includes('(G - Greek) (continued)'));
+  .filter(stream => stream.includes('G - Greek'));
 assert.ok(strongsPages.length >= 2, 'a long Strong\'s list should continue across PDF pages');
 assert.ok(longStrongsPdf.includes('G1200'), 'the final Strong\'s number should be retained');
 
