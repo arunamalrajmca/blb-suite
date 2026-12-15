@@ -1594,6 +1594,9 @@ test('deleting a selected topic cannot overwrite a newer selection from another 
   await deletingPage.locator('#clearStudy').click();
   await deletingPage.locator('#clearSelectedTopic').click();
   await deletingPage.evaluate(() => window.__studyDeleteFinished);
+  expect(await extensionWorker.evaluate(async () =>
+    (await chrome.storage.local.get({studySelectedTopic:''})).studySelectedTopic
+  )).toBe('');
 
   await selectingPage.locator('#topicArrow').click();
   await selectingPage.locator('#topicMenu .topic-option').filter({hasText:other}).click();
@@ -1664,6 +1667,9 @@ test('clear all cannot overwrite a newer topic selection from another popup', as
   await clearingPage.locator('#clearStudy').click();
   await clearingPage.locator('#clearAllTopics').click();
   await clearingPage.evaluate(() => window.__studyClearAllFinished);
+  expect(await extensionWorker.evaluate(async () =>
+    (await chrome.storage.local.get({studySelectedTopic:''})).studySelectedTopic
+  )).toBe('');
 
   const selection = await selectingPage.evaluate(async () => {
     const requestId = 'selection-after-clear-all-' + Date.now();
