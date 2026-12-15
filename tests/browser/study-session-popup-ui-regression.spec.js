@@ -1455,3 +1455,27 @@ test('Study recording actions and state refresh handle service-worker messaging 
   expect(refreshResult).toBe(false);
   await page.close();
 });
+
+test('popup rejects the reserved Uncategorized topic without creating a session', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const page = await context.newPage();
+  await page.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(page);
+  await page.locator('#studyTopic').fill('Uncategorized');
+  await page.locator('#startTopic').click();
+  await expect(page.locator('#studyStatus')).toContainText('“Uncategorized” is reserved');
+  const state = await extensionWorker.evaluate(() => chrome.storage.local.get({
+    studySessions:[],
+    studyTopics:[],
+    currentStudySessionId:null,
+    studySelectedTopic:''
+  }));
+  expect(state.studySessions).toEqual([]);
+  expect(state.studyTopics).toEqual([]);
+  expect(state.currentStudySessionId).toBeNull();
+  expect(state.studySelectedTopic).toBe('');
+  await page.close();
+});
+

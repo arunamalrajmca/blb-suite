@@ -849,6 +849,10 @@ async function refreshStudyState() {
 async function startTopic() {
   const topic = selectedTopic();
   if (!topic) { setStatus('Enter a topic first.'); topicInput.focus(); return; }
+  if (topic.toLowerCase() === 'uncategorized') {
+    setStatus('“Uncategorized” is reserved. Enter a different topic.');
+    return;
+  }
   topicInput.value = topic;
   const selectionSync = await syncSelectedTopic(topic);
   if (!selectionSync?.ok) {
@@ -879,11 +883,13 @@ async function startTopic() {
   }
   const response = await sendStudyPopupMessage({type:'blbSuiteStartStudyTopic', title:topic, note:''});
   if (!response?.ok) {
-    setStatus(response?.reason === 'runtime-error'
-      ? 'Unable to communicate with Study Sessions. Recording was not started. Please try again.'
-      : (response?.recording
-        ? 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.'
-        : 'Unable to start recording.'));
+    setStatus(response?.reason === 'empty-or-uncategorized'
+      ? '“Uncategorized” is reserved. Enter a different topic.'
+      : (response?.reason === 'runtime-error'
+        ? 'Unable to communicate with Study Sessions. Recording was not started. Please try again.'
+        : (response?.recording
+          ? 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.'
+          : 'Unable to start recording.')));
     await refreshStudyState();
     return;
   }
@@ -1299,6 +1305,10 @@ async function persistTopicValue(topic, editGeneration = topicInputEditGeneratio
       // blur autosave while it is pending. That is not a save failure and
       // must not replace feedback from the newer action.
       if (response?.reason === 'stale-selection') return;
+      if (response?.reason === 'empty-or-uncategorized') {
+        setStatus('“Uncategorized” is reserved. Enter a different topic.');
+        return;
+      }
       setStatus('Unable to save this Study topic. Please try again.');
       return;
     }

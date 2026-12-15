@@ -1,5 +1,26 @@
 const { test, expect } = require('./fixtures');
 
+
+test('reserved Uncategorized label cannot start a Study recording', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const started = await startStudyTopicFromPopup('Uncategorized');
+    const state = await chrome.storage.local.get({
+      studySessions:[],
+      studyTopics:[],
+      currentStudySessionId:null
+    });
+    return {started,state};
+  });
+
+  expect(result.started).toEqual({ok:false,reason:'empty-or-uncategorized'});
+  expect(result.state.studySessions).toEqual([]);
+  expect(result.state.studyTopics).toEqual([]);
+  expect(result.state.currentStudySessionId).toBeNull();
+});
+
 test('concurrent Study captures preserve every reference, Strong\'s entry, and search term', async ({
   extensionStorage, extensionWorker
 }) => {
