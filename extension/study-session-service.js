@@ -691,7 +691,7 @@ async function addStudyNoteToTopicUnlocked(topic, note, expectedSessionId = '') 
   if (!value || !text) return {ok:false, reason:'empty'};
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
-  if (!current || normalizeStudyTopicKey(current.title) !== value.toLowerCase()) {
+  if (!current || normalizeStudyTopicKey(current.title) !== normalizeStudyTopicKey(value)) {
     return {ok:false, reason:'not-recording'};
   }
   if (expectedSessionId && current.id !== String(expectedSessionId)) return {ok:false, reason:'stale-session'};
@@ -709,12 +709,12 @@ async function updateStudyNoteToTopicUnlocked(topic, originalNote, note, expecte
   if (!value || !oldText || !newText) return {ok:false, reason:'empty'};
   const data = await getStudySessions();
   const current = data.sessions.find(s => s.id === data.currentId);
-  if (!current || normalizeStudyTopicKey(current.title) !== value.toLowerCase()) return {ok:false, reason:'not-recording'};
+  if (!current || normalizeStudyTopicKey(current.title) !== normalizeStudyTopicKey(value)) return {ok:false, reason:'not-recording'};
   if (expectedSessionId && current.id !== String(expectedSessionId)) return {ok:false, reason:'stale-session'};
   let found = false;
   const oldKey = normalizeStudyNoteKey(oldText);
   for (const session of data.sessions) {
-    if (normalizeStudyTopicKey(session.title) !== value.toLowerCase()) continue;
+    if (normalizeStudyTopicKey(session.title) !== normalizeStudyTopicKey(value)) continue;
     if (!Array.isArray(session.notes)) continue;
     session.notes = session.notes.map(existing => {
       if (!found && normalizeStudyNoteKey(existing) === oldKey) { found = true; return newText; }
@@ -755,7 +755,7 @@ async function getStudyTopicHistory(topic) {
   // already accepted by the service worker. Otherwise a capture can be queued
   // and committed while this direct storage read returns the older session.
   const data = await runStudyMutation(() => getStudySessions());
-  const matching = data.sessions.filter(s => normalizeStudyTopicKey(s.title) === value.toLowerCase());
+  const matching = data.sessions.filter(s => normalizeStudyTopicKey(s.title) === normalizeStudyTopicKey(value));
   if (!matching.length) return {ok:false, reason:'not-found', topic:value, refs:[], strongs:[], searchTerms:[], notes:[]};
 
   const refs = [];
@@ -810,12 +810,12 @@ async function openStudyTopicMultiVerse(topic) {
   const data = await runStudyMutation(async () => {
     const snapshot = await getStudySessions();
     const current = snapshot.sessions.find(session => session.id === snapshot.currentId);
-    if (current && normalizeStudyTopicKey(current.title) === value.toLowerCase()) {
+    if (current && normalizeStudyTopicKey(current.title) === normalizeStudyTopicKey(value)) {
       await chrome.storage.local.set({studyLastActivityAt:Date.now()});
     }
     return snapshot;
   });
-  const matching = data.sessions.filter(s => normalizeStudyTopicKey(s.title) === value.toLowerCase());
+  const matching = data.sessions.filter(s => normalizeStudyTopicKey(s.title) === normalizeStudyTopicKey(value));
   const refs = [];
   const seen = new Set();
   for (const session of matching) {
@@ -1177,7 +1177,7 @@ async function seedStudyTestDataUnlocked() {
     });
     data.sessions.push(session); added++; topicsAdded.push(title);
   }
-  const savedTopics = [...data.savedTopics.filter(t => !topicsAdded.some(x => x.toLowerCase() === normalizeStudyTopicKey(t)))];
+  const savedTopics = [...data.savedTopics.filter(t => !topicsAdded.some(x => normalizeStudyTopicKey(x) === normalizeStudyTopicKey(t)))];
   for (const [title] of testData) savedTopics.push(title);
   await saveStudySessions(data.sessions, {studyTopics:savedTopics, currentStudySessionId:null});
   // Importing Study test data is a storage-only developer action. Do not
