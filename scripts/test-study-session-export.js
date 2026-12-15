@@ -95,4 +95,18 @@ const searchTermPages = [...longSearchPdf.matchAll(/<< \/Length \d+ >>\nstream\n
   .filter(stream => stream.includes('SearchTermSegment'));
 assert.ok(searchTermPages.length >= 2, 'long search-term history should continue across PDF pages');
 
+// One book with an oversized imported reference list must split its table row
+// across pages instead of drawing the complete row below the printable area.
+const manyBookRefs = Array.from({length:1200}, (_,i) => ({
+  book:'John', bookNumber:43, chapter:3, from:i+1, to:i+1, version:'kjv'
+}));
+const longReferencesPdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:'Long References',date:'2026-10-27',refs:manyBookRefs,strongs:[],searchTerms:[],notes:[]})
+), 'base64').toString('binary');
+const referencePages = [...longReferencesPdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*?)\nendstream/g)]
+  .map(match => match[1])
+  .filter(stream => stream.includes('(3:'));
+assert.ok(referencePages.length >= 2, 'a single book with a long reference list should continue across PDF pages');
+assert.ok(longReferencesPdf.includes('3:1200'), 'the final reference should not be dropped while paginating');
+
 console.log('PASS: Study Sessions formatting, filtering, aliases, duplicate references, notes, and PDF contracts');
