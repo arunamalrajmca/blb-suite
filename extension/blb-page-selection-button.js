@@ -68,6 +68,22 @@
         return '';
       }
     }
+    function isCurrentPageSelectionRange(expectedRange, expectedText) {
+      if (!expectedRange) return false;
+      try {
+        const selection = window.getSelection?.();
+        if (!selection || !selection.rangeCount || selection.isCollapsed) return false;
+        const current = selection.getRangeAt(0);
+        return current.startContainer === expectedRange.startContainer &&
+          current.startOffset === expectedRange.startOffset &&
+          current.endContainer === expectedRange.endContainer &&
+          current.endOffset === expectedRange.endOffset &&
+          normalizeSelectionText(getSelectedPageText()) === normalizeSelectionText(expectedText);
+      } catch (_) {
+        return false;
+      }
+    }
+
     function stopBlbPageSelectionDomObserver() {
       // A queued validation belongs to the visibility/selection state that
       // scheduled it. Do not let it run after the observer is stopped and the
@@ -225,13 +241,25 @@
         // button became visible. This makes the action itself use the shared
         // Double-Click positional entry point and avoids stale cached context.
         const isSingleToken = isSingleTokenSelection(text);
-        const actionContext = isSingleToken ? getContextualBibleReference(text) : null;
-        const actionContextualReference = actionContext?.url
-          ? actionContext
+        // Positional context is tied to the live DOM Range. Re-resolve it at
+        // click time whenever the action depends on adjacent page text; a DOM
+        // mutation can leave the selected token intact while invalidating the
+        // cached reference beside it. Exact full-reference selections remain
+        // self-contained and can safely use their parsed direct URL.
+        const needsFreshContext = isSingleToken ||
+          (!!blbPageButtonContextualReference && !blbPageButtonDirectUrl);
+        const actionContext = needsFreshContext ? getContextualBibleReference(text) : null;
+        const actionContextualReference = needsFreshContext
+          ? (actionContext?.url ? actionContext : null)
           : blbPageButtonContextualReference;
         const actionCriteriaSearchText = actionContextualReference
           ? ''
-          : (getNumberedBookSuffixSearchText?.(text) || blbPageButtonCriteriaSearchText);
+          : (getNumberedBookSuffixSearchText?.(text) ||
+            (!isSingleToken ? blbPageButtonCriteriaSearchText : ''));
+        const actionSelection = window.getSelection?.();
+        const actionSelectionRange = actionSelection?.rangeCount
+          ? actionSelection.getRangeAt(0).cloneRange()
+          : null;
         const requestId = `show-on-blb-${Date.now()}-${++pageButtonRequestSequence}`;
         const message = {
           type:'blbSuiteOpenSelectionText',
@@ -261,7 +289,12 @@
             }));
           });
           if (response?.ok === true) {
-            clearBlbPageSelectionAfterAction();
+            // The user may begin selecting another passage while the background
+            // action is still opening its destination. Clear only the exact
+            // Range that initiated this action; never erase a newer selection.
+            if (isCurrentPageSelectionRange(actionSelectionRange, text)) {
+              clearBlbPageSelectionAfterAction();
+            }
           } else {
             const diagnostic = {
               requestId, selectedText:text, response:response || null
