@@ -166,8 +166,16 @@ test.describe('Study Sessions backup and restore', () => {
     await page.locator('#studyBackupFile').setInputFiles(backupFile(original));
     await expect(page.locator('#studyStatus')).toContainText('Study backup restored');
     const restored = await readStudyBackupData(extensionWorker);
+    const defaults = {
+      studySessions:[],
+      studyTopics:[],
+      studySelectedTopic:'',
+      studyAutoStopMinutes:15
+    };
     for (const key of BACKUP_KEYS) {
-      expect(restored[key]).toEqual(original[key]);
+      expect(restored[key]).toEqual(
+        Object.prototype.hasOwnProperty.call(original, key) ? original[key] : defaults[key]
+      );
     }
     expect(await extensionWorker.evaluate(() => chrome.storage.local.get([
       'masterEnabled', 'redirectEnabled', 'pageSelectionButtonSites'
