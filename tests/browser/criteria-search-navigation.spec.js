@@ -211,3 +211,63 @@ test('Criteria Search verse result falls back to native destination when backgro
   await expect(page).toHaveURL(targetUrl);
   await expect(page).toHaveTitle('Criteria result fallback');
 });
+
+
+test('Criteria Search pending fallback is canceled when its listener is replaced', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({masterEnabled:true});
+  const targetUrl='https://www.blueletterbible.org/kjv/jhn/3/16/';
+  await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status:200,contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>Criteria reinjection fallback</title></head><body><a id="verse-result" href="'+targetUrl+'">John 3:16</a></body></html>'
+  }));
+  await page.goto(SEARCH_URL,{waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(1000);
+  const tabId=await extensionWorker.evaluate(async url =>
+    (await chrome.tabs.query({url}))[0]?.id, SEARCH_URL);
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => {
+      globalThis.__blbCriteriaFallbackResolvers = [];
+      globalThis.__blbCriteriaFallbackSendMessageDescriptor =
+        Object.getOwnPropertyDescriptor(chrome.runtime,'sendMessage');
+      Object.defineProperty(chrome.runtime,'sendMessage',{
+        configurable:true,
+        value:() => new Promise(resolve => globalThis.__blbCriteriaFallbackResolvers.push(resolve))
+      });
+    }
+  }),tabId);
+
+  await page.locator('#verse-result').click();
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => globalThis.__blbCriteriaFallbackResolvers?.length || 0
+    });
+    return result.result;
+  },tabId)).toBe(1);
+
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},world:'ISOLATED',func:() => {
+      globalThis.BLBCriteriaSearchNavigationModule.initialize({
+        BLB_HOSTNAME:'blueletterbible.org',
+        isSuiteEnabledNow:() => true,
+        isModifiedLinkActivation:() => false,
+        openBlbDestinationFromContent:() => Promise.resolve(true)
+      });
+      for (const resolve of globalThis.__blbCriteriaFallbackResolvers.splice(0)) {
+        resolve({ok:false});
+      }
+      const descriptor = globalThis.__blbCriteriaFallbackSendMessageDescriptor;
+      if (descriptor) Object.defineProperty(chrome.runtime,'sendMessage',descriptor);
+      else delete chrome.runtime.sendMessage;
+      delete globalThis.__blbCriteriaFallbackSendMessageDescriptor;
+    }
+  }),tabId);
+
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(SEARCH_URL);
+});
