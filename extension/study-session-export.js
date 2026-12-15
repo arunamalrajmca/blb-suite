@@ -333,11 +333,19 @@
         }
     
         for (const block of noteBlocks) {
-          const {noteLines, height: needed} = block;
-          ensureSpace(needed,topic);
-          commands.push(`${dark} rg`,'BT','/F2 12 Tf',`${left+5} ${y} Td`,'(\267) Tj','ET');
-          for(let i=0;i<noteLines.length;i++) drawJustifiedLine('F2',12,noteX,y-i*17,noteLines[i],noteWidth,true,i===noteLines.length-1);
-          y-=needed;
+          const {noteLines} = block;
+          // Paginate each note line independently. A single long legacy/imported
+          // note can exceed a page; reserving its full height only moves it once
+          // and then lets the remaining lines run below the printable area.
+          for (let i=0;i<noteLines.length;i++) {
+            ensureSpace(i === 0 ? 29 : 17, topic);
+            if (i === 0) {
+              commands.push(`${dark} rg`,'BT','/F2 12 Tf',`${left+5} ${y} Td`,'(\\267) Tj','ET');
+            }
+            drawJustifiedLine('F2',12,noteX,y,noteLines[i],noteWidth,true,i===noteLines.length-1);
+            y -= 17;
+          }
+          y -= 12;
         }
       };
     

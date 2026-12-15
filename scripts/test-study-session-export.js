@@ -73,4 +73,16 @@ const pdf = helpers.buildStudySessionsPdf(['TITLE: Grace', exported].join('\n'))
 assert.match(pdf, /^[A-Za-z0-9+/]+=*$/, 'PDF builder should return base64 data');
 assert.ok(Buffer.from(pdf, 'base64').subarray(0, 8).toString('ascii').startsWith('%PDF-'), 'decoded export should be a PDF');
 
+
+// A single imported/legacy note can be longer than one PDF page. Its wrapped
+// lines must continue on later pages instead of being drawn below the footer.
+const longNote = Array.from({length:180}, (_,i) => `LongNoteSegment${i}`).join(' ');
+const longNotePdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:'Long Note',date:'2026-10-27',refs:[],strongs:[],searchTerms:[],notes:[longNote]})
+), 'base64').toString('binary');
+const notePages = [...longNotePdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*?)\nendstream/g)]
+  .map(match => match[1])
+  .filter(stream => stream.includes('LongNoteSegment'));
+assert.ok(notePages.length >= 2, 'a long note should continue across PDF pages');
+
 console.log('PASS: Study Sessions formatting, filtering, aliases, duplicate references, notes, and PDF contracts');
