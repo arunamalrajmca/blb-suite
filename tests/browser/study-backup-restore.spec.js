@@ -451,7 +451,7 @@ test.describe('Study Sessions backup and restore', () => {
       expect(session.refs).toHaveLength(1);
       expect(session.refs[0]).toMatchObject({book:'john',chapter:3,from:16,to:16,version:'kjv'});
       expect(session.strongs).toEqual(['G26']);
-      expect(session.searchTerms).toEqual(['Grace']);
+      expect(session.searchTerms).toEqual(['grace']);
       expect(session.notes).toEqual(['Prayer']);
     }
     await page.close();
