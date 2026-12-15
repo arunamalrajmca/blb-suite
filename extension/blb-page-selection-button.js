@@ -279,6 +279,12 @@
           tabBehavior:{activeIfNew:true,activateExisting:true}
         };
         pageButtonActionInProgress = true;
+        const actionValidationToken = pageButtonValidationToken;
+        const isActionCurrent = () => pageButtonModuleActive &&
+          pageButtonMonitoring &&
+          actionValidationToken === pageButtonValidationToken &&
+          button.isConnected &&
+          isSuiteEnabledNow();
         try {
           // Wait for the background result. Clearing the selection before the
           // destination is opened made a transient worker/injection failure
@@ -288,6 +294,10 @@
               requestId, selectedText:text, error:String(error)
             }));
           });
+          // A pending request belongs to the button instance and monitoring
+          // generation that initiated it. Do not let a retired action clear a
+          // newer selection after OFF, reinjection, or per-site deactivation.
+          if (!isActionCurrent()) return;
           if (response?.ok === true) {
             // The user may begin selecting another passage while the background
             // action is still opening its destination. Clear only the exact
@@ -314,6 +324,7 @@
             }
           }
         } catch (error) {
+          if (!isActionCurrent()) return;
           console.error('KJV Scripture Tools Show on BLB action failed:', {
             requestId, selectedText:text, error:String(error)
           });
