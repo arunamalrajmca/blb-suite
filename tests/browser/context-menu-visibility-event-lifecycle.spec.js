@@ -348,7 +348,8 @@ test('right-click action remains usable after the service worker restarts with a
       eligibility:shouldShowBlbContextMenu,
       contextualReference:getContextualSelectionReference,
       openAction:openSharedSelectionAction,
-      clearSelection:clearPageSelectionAfterBlbAction
+      clearSelection:clearPageSelectionAfterBlbAction,
+      tabsQuery:chrome.tabs.query
     };
     const updates = [];
     const actions = [];
@@ -359,6 +360,9 @@ test('right-click action remains usable after the service worker restarts with a
       // Isolate the simulated restarted worker from any earlier in-flight
       // initialization left by another test sharing this extension worker.
       selectionMenuEnsurePromise = null;
+      // Prevent unrelated startup tab-visibility reconciliation from racing
+      // this click-time persistence test. The test supplies its own active tab.
+      chrome.tabs.query = async () => [{id:77,url:'https://example.com/article',title:'Example article'}];
       chrome.contextMenus.update = async (id, details) => { updates.push({id,...details}); };
       isSuiteEnabled = async () => true;
       getActiveTabSelection = async () => 'Romans 8:28';
@@ -382,10 +386,11 @@ test('right-click action remains usable after the service worker restarts with a
       getContextualSelectionReference = originals.contextualReference;
       openSharedSelectionAction = originals.openAction;
       clearPageSelectionAfterBlbAction = originals.clearSelection;
+      chrome.tabs.query = originals.tabsQuery;
     }
   });
   expect(result.menuReady).toBe(true);
-  expect(result.updates).toEqual([
+  expect(result.updates.filter(item => Object.hasOwn(item, 'title'))).toEqual([
     {id:'blb-suite-web-selection',title:'Show on BLB\tAlt+B',documentUrlPatterns:[]}
   ]);
   expect(result.actions).toHaveLength(1);

@@ -706,3 +706,227 @@ test('deleting a topic aborts if another popup restarts it after Stop', async ({
   expect(result.current.title).toBe('Delete Guard Topic');
   expect(result.sessions.some(session => session.title === 'Delete Guard Topic')).toBe(true);
 });
+
+
+test('B commands cannot attach delayed Study captures to a replacement recording', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const commands = ['g430', 'John 3:16', '"grace and peace"'];
+  const result = await extensionWorker.evaluate(async commandList => {
+    const originalEnabled = isSuiteEnabled;
+    const originalEntriesLoader = ensureKjvVerseEntriesLoaded;
+    const originalPhraseMatch = findSingleKjvPhraseMatch;
+    const originalStorageGet = chrome.storage.local.get.bind(chrome.storage.local);
+    const outcomes = [];
+    try {
+      ensureKjvVerseEntriesLoaded = async () => {};
+      findSingleKjvPhraseMatch = () => null;
+      for (let index = 0; index < commandList.length; index++) {
+        const first = await startStudyTopicFromPopup('B command source ' + index);
+        if (!first.ok) throw new Error('Could not start source recording');
+        let releaseEnabled;
+        let signalEnabled;
+        let signalSnapshot;
+        let snapshotSignaled = false;
+        const gate = new Promise(resolve => { releaseEnabled = resolve; });
+        const entered = new Promise(resolve => { signalEnabled = resolve; });
+        const snapshotRead = new Promise(resolve => { signalSnapshot = resolve; });
+        chrome.storage.local.get = function(keys, ...args) {
+          const result = originalStorageGet(keys, ...args);
+          if (!snapshotSignaled && keys && typeof keys === 'object' &&
+              Object.prototype.hasOwnProperty.call(keys, 'currentStudySessionId')) {
+            snapshotSignaled = true;
+            return result.then(value => { signalSnapshot(); return value; });
+          }
+          return result;
+        };
+        isSuiteEnabled = async () => { signalEnabled(); await gate; return true; };
+        const pendingCommand = handleBCommand(commandList[index]);
+        await entered;
+        await snapshotRead;
+        chrome.storage.local.get = originalStorageGet;
+        isSuiteEnabled = originalEnabled;
+        const stopped = await stopStudyRecording();
+        if (!stopped.ok) throw new Error('Could not stop source recording');
+        const replacement = await startStudyTopicFromPopup('B Command Replacement ' + index);
+        if (!replacement.ok) throw new Error('Could not start replacement recording');
+        releaseEnabled();
+        await pendingCommand;
+        const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+        const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+        outcomes.push({
+          title:current?.title || '',
+          refs:current?.refs || [],
+          strongs:current?.strongs || [],
+          searchTerms:current?.searchTerms || []
+        });
+        await stopStudyRecording();
+      }
+      return outcomes;
+    } finally {
+      isSuiteEnabled = originalEnabled;
+      chrome.storage.local.get = originalStorageGet;
+      ensureKjvVerseEntriesLoaded = originalEntriesLoader;
+      findSingleKjvPhraseMatch = originalPhraseMatch;
+    }
+  }, commands);
+
+  expect(result).toHaveLength(3);
+  for (let index = 0; index < result.length; index++) {
+    expect(result[index].title).toBe('B Command Replacement ' + index);
+    expect(result[index].refs).toEqual([]);
+    expect(result[index].strongs).toEqual([]);
+    expect(result[index].searchTerms).toEqual([]);
+  }
+});
+
+
+test('case-sensitive omnibox captures cannot attach to a replacement Study recording', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const originalEnabled = isSuiteEnabled;
+    const originalCaseSearch = handleCaseSensitiveBCommand;
+    const originalGet = chrome.storage.local.get.bind(chrome.storage.local);
+    const started = await startStudyTopicFromPopup('Case-sensitive source');
+    if (!started.ok) throw new Error('Could not start source recording');
+    let releaseEnabled;
+    let signalEnabled;
+    let signalSnapshot;
+    let snapshotSignaled = false;
+    const gate = new Promise(resolve => { releaseEnabled = resolve; });
+    const entered = new Promise(resolve => { signalEnabled = resolve; });
+    const snapshotRead = new Promise(resolve => { signalSnapshot = resolve; });
+    try {
+      chrome.storage.local.get = function(keys, ...args) {
+        const pending = originalGet(keys, ...args);
+        if (!snapshotSignaled && keys && typeof keys === 'object' &&
+            Object.prototype.hasOwnProperty.call(keys, 'currentStudySessionId')) {
+          snapshotSignaled = true;
+          return pending.then(value => { signalSnapshot(); return value; });
+        }
+        return pending;
+      };
+      isSuiteEnabled = async () => { signalEnabled(); await gate; return true; };
+      handleCaseSensitiveBCommand = async () => {};
+      const command = handleOmniboxCommand('cs grace');
+      await entered;
+      await snapshotRead;
+      chrome.storage.local.get = originalGet;
+      isSuiteEnabled = originalEnabled;
+      const stopped = await stopStudyRecording();
+      if (!stopped.ok) throw new Error('Could not stop source recording');
+      const replacement = await startStudyTopicFromPopup('Case-sensitive replacement');
+      if (!replacement.ok) throw new Error('Could not start replacement recording');
+      releaseEnabled();
+      await command;
+      const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+      const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+      return {title:current?.title || '',searchTerms:current?.searchTerms || []};
+    } finally {
+      chrome.storage.local.get = originalGet;
+      isSuiteEnabled = originalEnabled;
+      handleCaseSensitiveBCommand = originalCaseSearch;
+    }
+  });
+
+  expect(result.title).toBe('Case-sensitive Replacement');
+  expect(result.searchTerms).toEqual([]);
+});
+
+
+test('B commands started without a recording cannot capture a later Study session', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const originalEnabled = isSuiteEnabled;
+    const originalGet = chrome.storage.local.get.bind(chrome.storage.local);
+    let releaseEnabled;
+    let signalEnabled;
+    let signalSnapshot;
+    let snapshotSignaled = false;
+    const gate = new Promise(resolve => { releaseEnabled = resolve; });
+    const entered = new Promise(resolve => { signalEnabled = resolve; });
+    const snapshotRead = new Promise(resolve => { signalSnapshot = resolve; });
+    try {
+      chrome.storage.local.get = function(keys, ...args) {
+        const pending = originalGet(keys, ...args);
+        if (!snapshotSignaled && keys && typeof keys === 'object' &&
+            Object.prototype.hasOwnProperty.call(keys, 'currentStudySessionId')) {
+          snapshotSignaled = true;
+          return pending.then(value => { signalSnapshot(); return value; });
+        }
+        return pending;
+      };
+      isSuiteEnabled = async () => { signalEnabled(); await gate; return true; };
+      const command = handleBCommand('g430');
+      await entered;
+      await snapshotRead;
+      chrome.storage.local.get = originalGet;
+      isSuiteEnabled = originalEnabled;
+      const started = await startStudyTopicFromPopup('Started after B command');
+      if (!started.ok) throw new Error('Could not start later recording');
+      releaseEnabled();
+      await command;
+      const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+      const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+      return {title:current?.title || '',strongs:current?.strongs || []};
+    } finally {
+      chrome.storage.local.get = originalGet;
+      isSuiteEnabled = originalEnabled;
+    }
+  });
+
+  expect(result.title).toBe('Started After B Command');
+  expect(result.strongs).toEqual([]);
+});
+
+
+test('selection captures stay with the Study session active when the selection action began', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const originalOpen = openBlbDestination;
+    const source = await startStudyTopicFromPopup('Selection source');
+    if (!source.ok) throw new Error('Could not start source recording');
+    const snapshot = await chrome.storage.local.get({currentStudySessionId:null});
+    const expectedSessionId = String(snapshot.currentStudySessionId || '');
+    const stopped = await stopStudyRecording();
+    if (!stopped.ok) throw new Error('Could not stop source recording');
+    const replacement = await startStudyTopicFromPopup('Selection replacement');
+    if (!replacement.ok) throw new Error('Could not start replacement recording');
+    try {
+      // Simulate the selection handler's asynchronous DOM/context resolution:
+      // the originating session ID is retained while the user switches topics.
+      openBlbDestination = async () => ({id:12345});
+      await openSharedSelectionAction({
+        tabId:1,
+        tabUrl:'https://example.com/article',
+        text:'John 3:16',
+        behavior:{activeIfNew:true,activateExisting:true},
+        expectedStudySessionId:expectedSessionId
+      });
+      const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+      const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+      const original = state.studySessions.find(session => session.id === expectedSessionId);
+      return {
+        currentTitle:current?.title || '',
+        currentRefs:current?.refs || [],
+        originalTitle:original?.title || '',
+        originalRefs:original?.refs || []
+      };
+    } finally {
+      openBlbDestination = originalOpen;
+      await stopStudyRecording();
+    }
+  });
+
+  expect(result.currentTitle).toBe('Selection Replacement');
+  expect(result.currentRefs).toEqual([]);
+  expect(result.originalTitle).toBe('Selection Source');
+  expect(result.originalRefs).toEqual([]);
+});
