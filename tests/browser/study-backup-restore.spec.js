@@ -484,6 +484,7 @@ test.describe('Study Sessions backup and restore', () => {
       (await chrome.storage.local.get('studySessions')).studySessions
     );
     expect(sessions).toHaveLength(2);
+    expect(sessions.map(session => session.title)).toEqual(['','']);
     for (const session of sessions) {
       expect(session.refs).toHaveLength(1);
       expect(session.refs[0]).toMatchObject({book:'john',chapter:3,from:16,to:16,version:'kjv'});
