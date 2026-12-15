@@ -34,3 +34,7 @@ grep -Fq 'if [[ ! -x "$(go env GOPATH)/bin/actionlint" ]]' "$contract"
 grep -Fq -- '--prefer-offline --no-audit --no-fund' "$contract"
 
 echo "PASS: CI efficiency contracts."
+
+# The AST job is intentionally skipped on main pushes; the regression gate must accept that one scoped skip.
+grep -Fq "github.event_name == 'push' && needs.repository-ast-audits.result == 'skipped'" "$hard_gate"
+grep -Fq '[ "${{ github.event_name }}" = "push" ] && [ "${{ needs.repository-ast-audits.result }}" = "skipped" ]' "$hard_gate"
