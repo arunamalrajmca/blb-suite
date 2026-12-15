@@ -455,8 +455,15 @@ function commitStudyTopicSelection(requestId, topic) {
 function updateStudyAutoStopMinutes(value, refreshAlarm) {
   return runStudyMutation(() => updateStudyAutoStopMinutesUnlocked(value, refreshAlarm));
 }
-function startStudyTopicFromPopup(title, note = "", refreshAlarm) {
-  return runStudyMutation(() => startStudyTopicFromPopupUnlocked(title, note, refreshAlarm));
+function startStudyTopicFromPopup(title, note = "", refreshAlarm, requestId = '') {
+  return runStudyMutation(async () => {
+    const token = String(requestId || '').trim();
+    if (token) {
+      const current = await chrome.storage.local.get({studySelectedTopicRequestId:''});
+      if (current.studySelectedTopicRequestId !== token) return {ok:false, reason:'stale-selection'};
+    }
+    return startStudyTopicFromPopupUnlocked(title, note, refreshAlarm);
+  });
 }
 function stopStudyRecording(reason = 'manual', clearAlarm) {
   return runStudyMutation(() => stopStudyRecordingUnlocked(reason, clearAlarm));
@@ -1464,14 +1471,23 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
     if (!savedTopics.some(x => String(x).toLowerCase() === String(t).toLowerCase())) savedTopics.push(t);
   }
   const currentStillExists = kept.some(s => s.id === data.currentId);
-  const pauseState = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
+  const pauseState = await chrome.storage.local.get({
+    studyPausedTopic:'',
+    studyPauseReason:'',
+    studySelectedTopic:''
+  });
   const pauseBelongsToDeleted = String(pauseState.studyPausedTopic || '').trim().toLowerCase() === target;
+  const selectionBelongsToDeleted = String(pauseState.studySelectedTopic || '').trim().toLowerCase() === target;
   const currentId = currentStillExists ? data.currentId : null;
   if (!currentStillExists) invalidateStudyAutoStopAlarmRefresh();
   await saveStudySessions(kept, {
     studyTopics:savedTopics,
     currentStudySessionId:currentId,
     ...(pauseBelongsToDeleted ? {studyPausedTopic:'', studyPauseReason:''} : {}),
+    // Any selection request already in flight predates this deletion. Invalidate
+    // it even when the currently stored selection is a different topic.
+    studySelectedTopicRequestId:`study-topic-delete-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    ...(selectionBelongsToDeleted ? {studySelectedTopic:''} : {}),
     ...(currentStillExists ? {} : {studyLastActivityAt:0})
   });
   let alarmCleanupPending = false;
@@ -1488,7 +1504,12 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
 
 async function clearStudySessionsUnlocked(clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM)) {
   invalidateStudyAutoStopAlarmRefresh();
-  await chrome.storage.local.remove(["studySessions", "currentStudySessionId", "studyTopics", "history", "studyLastActivityAt", "studyPausedTopic", "studyPauseReason"]);
+  // Invalidate earlier selection requests first. If the subsequent clear fails,
+  // Study data remains intact; later selection requests queue behind this one.
+  await chrome.storage.local.set({
+    studySelectedTopicRequestId:`study-clear-all-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  });
+  await chrome.storage.local.remove(["studySessions", "currentStudySessionId", "studyTopics", "studySelectedTopic", "history", "studyLastActivityAt", "studyPausedTopic", "studyPauseReason"]);
   let alarmCleanupPending = false;
   try {
     await clearAlarm();
@@ -4350,7 +4371,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'blbSuiteStartStudyTopic') {
-    try { sendResponse(await startStudyTopicFromPopup(message.title, message.note)); } catch (error) { sendResponse({ok:false, error:String(error)}); }
+    try { sendResponse(await startStudyTopicFromPopup(message.title, message.note, undefined, message.requestId)); } catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
 

@@ -855,7 +855,13 @@ async function startTopic() {
     return;
   }
   topicInput.value = topic;
-  const selectionSync = await syncSelectedTopic(topic);
+  const requestId = createStudyTopicSelectionRequestId();
+  const begun = await beginStudyTopicSelection(requestId);
+  if (!begun?.ok) {
+    setStatus('Unable to save the selected topic. Recording was not started. Please try again.');
+    return;
+  }
+  const selectionSync = await commitStudyTopicSelection(requestId, topic);
   if (!selectionSync?.ok) {
     setStatus(selectionSync?.stale
       ? 'Another popup changed the selected topic. Select it again before starting.'
@@ -882,15 +888,17 @@ async function startTopic() {
     setStatus(`Stop the current recording before starting “${topic}”.`);
     return;
   }
-  const response = await sendStudyPopupMessage({type:'blbSuiteStartStudyTopic', title:topic, note:''});
+  const response = await sendStudyPopupMessage({type:'blbSuiteStartStudyTopic', title:topic, note:'', requestId});
   if (!response?.ok) {
-    setStatus(response?.reason === 'empty-or-uncategorized'
-      ? '“Uncategorized” is reserved. Enter a different topic.'
-      : (response?.reason === 'runtime-error'
+    setStatus(response?.reason === 'stale-selection'
+      ? 'Another popup changed the selected topic. Recording was not started.'
+      : (response?.reason === 'empty-or-uncategorized'
+        ? '“Uncategorized” is reserved. Enter a different topic.'
+        : (response?.reason === 'runtime-error'
         ? 'Unable to communicate with Study Sessions. Recording was not started. Please try again.'
-        : (response?.recording
-          ? 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.'
-          : 'Unable to start recording.')));
+          : (response?.recording
+            ? 'Recording may still be active, but its auto-stop alarm could not be confirmed. Check Study status.'
+            : 'Unable to start recording.'))));
     await refreshStudyState();
     return;
   }
@@ -903,6 +911,14 @@ async function stopTopic() {
   const topicEditGenerationAtStart = topicInputEditGeneration;
   const noteEditGenerationAtStart = noteInputEditGeneration;
   const lastRecordingTopic = String(studyState.recordingTopic || selectedTopic() || '').trim();
+  // Claim the selection order before stopping. A selection from another popup
+  // that starts later must supersede this clear rather than be overwritten.
+  const requestId = createStudyTopicSelectionRequestId();
+  const begun = await beginStudyTopicSelection(requestId);
+  if (!begun?.ok) {
+    setStatus('Unable to prepare the topic selection change. The recording was not stopped. Please try again.');
+    return;
+  }
   const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
   if (!response?.ok) {
     setStatus(response?.reason === 'runtime-error'
@@ -912,7 +928,7 @@ async function stopTopic() {
     return;
   }
   clearStudyPopupInputsIfUnchanged(topicEditGenerationAtStart, noteEditGenerationAtStart);
-  const selectionSync = await syncSelectedTopic('');
+  const selectionSync = await commitStudyTopicSelection(requestId, '');
   if (!selectionSync?.ok && !selectionSync?.stale) {
     setStatus('Recording stopped, but the selected topic could not be cleared. Please try again.');
   } else if (selectionSync?.stale) {
@@ -1059,14 +1075,7 @@ async function clearSelectedTopic() {
     return;
   }
   clearStudyPopupInputsIfUnchanged(topicEditGenerationAtStart, noteEditGenerationAtStart);
-  const selectionSync = await syncSelectedTopic('');
-  if (!selectionSync?.ok && !selectionSync?.stale) {
-    setStatus(`Cleared: ${response.topic || topic}, but the selected topic could not be cleared. Please try again.`);
-  } else if (selectionSync?.stale) {
-    setStatus(`Cleared: ${response.topic || topic}. A newer topic selection from another popup was preserved.`);
-  } else {
-    setStatus(`Cleared: ${response.topic || topic}${response.alarmCleanupPending ? '. Auto-stop alarm cleanup will retry on its next tick' : ''}`);
-  }
+  setStatus(`Cleared: ${response.topic || topic}${response.alarmCleanupPending ? '. Auto-stop alarm cleanup will retry on its next tick' : ''}`);
   await refreshStudyState();
 }
 
@@ -1084,14 +1093,7 @@ async function clearAllTopics() {
     return;
   }
   clearStudyPopupInputsIfUnchanged(topicEditGenerationAtStart, noteEditGenerationAtStart);
-  const selectionSync = await syncSelectedTopic('');
-  if (!selectionSync?.ok && !selectionSync?.stale) {
-    setStatus('All topics cleared, but the selected topic could not be cleared. Please try again.');
-  } else if (selectionSync?.stale) {
-    setStatus('All topics cleared. A newer topic selection from another popup was preserved.');
-  } else {
-    setStatus(response.alarmCleanupPending ? 'All topics cleared. Auto-stop alarm cleanup will retry on its next tick.' : 'All topics cleared.');
-  }
+  setStatus(response.alarmCleanupPending ? 'All topics cleared. Auto-stop alarm cleanup will retry on its next tick.' : 'All topics cleared.');
   await refreshStudyState();
 }
 
@@ -1252,6 +1254,19 @@ async function clearTopicSelectionInput() {
   const noteEditGenerationAtStart = noteInputEditGeneration;
   const wasRecording = !!studyState.recording;
   const topicToRestore = selectedTopic() || String(studyState.recordingTopic || '').trim();
+  // Establish this clear's place in the cross-popup selection order before
+  // any stop request can yield to another popup's newer selection.
+  const requestId = createStudyTopicSelectionRequestId();
+  const begun = await beginStudyTopicSelection(requestId);
+  if (!begun?.ok) {
+    if (topicInputEditGeneration === topicEditGenerationAtStart) {
+      topicInput.value = topicToRestore;
+      topicInputEditGeneration++;
+      topicInputEdited = false;
+    }
+    setStatus('Unable to clear the saved topic selection. Please try again.');
+    return;
+  }
   if (wasRecording) {
     const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
     if (!response?.ok) {
@@ -1274,7 +1289,7 @@ async function clearTopicSelectionInput() {
   }
   if (noteInputEditGeneration === noteEditGenerationAtStart) editingNoteOriginal = '';
   if (notesHelp) notesHelp.textContent = 'Auto-saves on leaving the box';
-  const selectionSync = await syncSelectedTopic('');
+  const selectionSync = await commitStudyTopicSelection(requestId, '');
   closeTopicMenu();
   if (!selectionSync?.ok && !selectionSync?.stale) {
     setStatus('Topic field cleared, but the saved topic selection could not be cleared. Please try again.');
@@ -1287,6 +1302,7 @@ async function clearTopicSelectionInput() {
     if (noteInputEditGeneration === noteEditGenerationAtStart) noteInput.value = '';
     await refreshStudyState();
   } else {
+    if (selectionSync?.stale) await loadSelectedTopic();
     updateStudyButtons();
   }
   topicInput.focus();
