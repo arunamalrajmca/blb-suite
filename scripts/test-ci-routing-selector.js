@@ -387,7 +387,9 @@ try {
   write('scripts/test-suite-inventory.json', '{}\\n');
   write('scripts/test-module-loading-contracts.js', '// module loading contract\\n');
   write('scripts/test-cross-feature-contracts.js', '// cross-feature contract\\n');
-  commit('extract Study service with focused regression and module contracts');
+  write('scripts/classify-ast-audit-scope.mjs', '// AST scope selector\\n');
+  write('scripts/classify-ast-audit-scope.test.mjs', '// AST scope selector test\\n');
+  commit('extract Study service with focused regression and scoped AST coverage');
   result = selectorResult(base);
   assertValue(result, 'full_browser_suite', false, 'Study service extraction');
   assertValue(result, 'study_sessions_required', true, 'Study service extraction');

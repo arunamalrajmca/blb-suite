@@ -96,6 +96,8 @@ const focusedStudyServiceExtraction = changed.includes("extension/background.js"
     path === "scripts/test-suite-inventory.json" ||
     path === "scripts/test-module-loading-contracts.js" ||
     path === "scripts/test-cross-feature-contracts.js" ||
+    path === "scripts/classify-ast-audit-scope.mjs" ||
+    path === "scripts/classify-ast-audit-scope.test.mjs" ||
     path === "tests/selector/browser-selector-decisions.test.mjs"
   );
 const browserE2eControlFiles = new Set([
