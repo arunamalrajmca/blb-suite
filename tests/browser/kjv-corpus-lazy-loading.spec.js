@@ -1672,7 +1672,7 @@ test('Study search-term cold vocabulary load holds unrelated Study mutations', a
         expect(sample[key]).toBeGreaterThanOrEqual(0);
       }
       samples.push(sample);
-      fs.appendFileSync(outputPath, JSON.stringify(sample) + '\\n');
+      fs.appendFileSync(outputPath, JSON.stringify(sample) + '\n');
       console.log('BLB_STUDY_QUEUE_COLD_VOCABULARY_SAMPLE ' + JSON.stringify(sample));
     } finally {
       await context.close();
