@@ -1534,3 +1534,154 @@ test('Ctrl+Enter followed by blur saves a Study note only once', async ({
   expect(state.notes).toEqual(['One Note Despite Two Save Triggers']);
   await page.close();
 });
+
+
+test('deleting a selected topic cannot overwrite a newer selection from another popup', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const target = 'Delete Race Target';
+  const other = 'Preserved Other Topic';
+  await extensionWorker.evaluate(async ({target, other}) => {
+    const now = new Date();
+    const date = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+    await chrome.storage.local.set({
+      masterEnabled:true,
+      studyTopics:[target, other],
+      studySelectedTopic:target,
+      studySessions:[target, other].map((title, index) => ({
+        id:'delete-race-session-' + index,
+        title,
+        date,
+        dateLabel:date,
+        refs:[],
+        strongs:[],
+        searchTerms:[],
+        notes:[]
+      }))
+    });
+  }, {target, other});
+
+  const deletingPage = await context.newPage();
+  const selectingPage = await context.newPage();
+  deletingPage.on('dialog', dialog => dialog.accept());
+  await deletingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await selectingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(deletingPage);
+  await waitForStudyPopupReady(selectingPage);
+
+  await deletingPage.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    let release;
+    let signal;
+    const gate = new Promise(resolve => { release = resolve; });
+    window.__releaseStudyDeleteResponse = release;
+    window.__studyDeleteFinished = new Promise(resolve => { signal = resolve; });
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:async message => {
+        if (message?.type === 'blbSuiteClearStudyTopic') {
+          const response = await original(message);
+          signal();
+          await gate;
+          return response;
+        }
+        return original(message);
+      }
+    });
+  });
+
+  await deletingPage.locator('#clearStudy').click();
+  await deletingPage.locator('#clearSelectedTopic').click();
+  await deletingPage.evaluate(() => window.__studyDeleteFinished);
+
+  await selectingPage.locator('#topicArrow').click();
+  await selectingPage.locator('#topicMenu .topic-option').filter({hasText:other}).click();
+  await expect(selectingPage.locator('#studyTopic')).toHaveValue(other);
+
+  await deletingPage.evaluate(() => window.__releaseStudyDeleteResponse());
+  await expect(deletingPage.locator('#studyStatus')).toContainText('Cleared:');
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    (await chrome.storage.local.get({studySelectedTopic:''})).studySelectedTopic
+  )).toBe(other);
+  await deletingPage.close();
+  await selectingPage.close();
+});
+
+test('clear all cannot overwrite a newer topic selection from another popup', async ({
+  context, extensionId, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionWorker.evaluate(async () => {
+    const now = new Date();
+    const date = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+    await chrome.storage.local.set({
+      masterEnabled:true,
+      studyTopics:['Clear All Race Topic'],
+      studySelectedTopic:'Clear All Race Topic',
+      studySessions:[{
+        id:'clear-all-race-session',
+        title:'Clear All Race Topic',
+        date,
+        dateLabel:date,
+        refs:[],
+        strongs:[],
+        searchTerms:[],
+        notes:[]
+      }]
+    });
+  });
+
+  const clearingPage = await context.newPage();
+  const selectingPage = await context.newPage();
+  clearingPage.on('dialog', dialog => dialog.accept());
+  await clearingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await selectingPage.goto('chrome-extension://' + extensionId + '/popup.html');
+  await waitForStudyPopupReady(clearingPage);
+  await waitForStudyPopupReady(selectingPage);
+
+  await clearingPage.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    let release;
+    let signal;
+    const gate = new Promise(resolve => { release = resolve; });
+    window.__releaseStudyClearAllResponse = release;
+    window.__studyClearAllFinished = new Promise(resolve => { signal = resolve; });
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      configurable:true,
+      value:async message => {
+        if (message?.type === 'blbSuiteClearStudy') {
+          const response = await original(message);
+          signal();
+          await gate;
+          return response;
+        }
+        return original(message);
+      }
+    });
+  });
+
+  await clearingPage.locator('#clearStudy').click();
+  await clearingPage.locator('#clearAllTopics').click();
+  await clearingPage.evaluate(() => window.__studyClearAllFinished);
+
+  const selection = await selectingPage.evaluate(async () => {
+    const requestId = 'selection-after-clear-all-' + Date.now();
+    const begun = await chrome.runtime.sendMessage({type:'blbSuiteBeginStudyTopicSelection', requestId});
+    if (!begun?.ok) return begun;
+    return chrome.runtime.sendMessage({
+      type:'blbSuiteCommitStudyTopicSelection',
+      requestId,
+      topic:'Fresh Topic After Clear'
+    });
+  });
+  expect(selection?.ok).toBe(true);
+
+  await clearingPage.evaluate(() => window.__releaseStudyClearAllResponse());
+  await expect(clearingPage.locator('#studyStatus')).toContainText('All topics cleared');
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    (await chrome.storage.local.get({studySelectedTopic:''})).studySelectedTopic
+  )).toBe('Fresh Topic After Clear');
+  await clearingPage.close();
+  await selectingPage.close();
+});
