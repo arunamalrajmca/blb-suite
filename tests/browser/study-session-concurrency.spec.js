@@ -410,7 +410,9 @@ test('Study start refuses to switch away from a different active topic', async (
       currentStudySessionId:null
     })).currentStudySessionId;
 
-    const second = await startStudyTopicFromPopup('Different Selected Topic');
+    const second = await startStudyTopicFromPopup(
+      'Different Selected Topic', '', undefined, 'popup-selection-request'
+    );
     const state = await chrome.storage.local.get({
       studySessions:[],
       currentStudySessionId:null
