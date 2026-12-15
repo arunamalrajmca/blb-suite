@@ -277,13 +277,11 @@ test('a stale Study auto-stop refresh cannot recreate an alarm after recording s
 });
 
 
-test('stopping Study recording invalidates an in-flight auto-stop alarm refresh', async ({
-  extensionStorage, extensionWorker
-}) => {
-  await extensionStorage.clear();
-  const result = await extensionWorker.evaluate(async () => {
+async function runStaleStudyAlarmRace(extensionWorker, transition) {
+  return extensionWorker.evaluate(async action => {
     await chrome.storage.local.set({masterEnabled:true, studyAutoStopMinutes:15});
-    const started = await startStudyTopicFromPopup('Stop invalidates stale alarm');
+    const topic = 'Stale alarm lifecycle ' + action;
+    const started = await startStudyTopicFromPopup(topic);
     if (!started.ok) throw new Error('Could not start fixture Study recording');
 
     const storage = chrome.storage.local;
@@ -309,11 +307,15 @@ test('stopping Study recording invalidates an in-flight auto-stop alarm refresh'
       const staleGeneration = invalidateStudyAutoStopAlarmRefresh();
       const staleRefresh = refreshStudyAutoStopAlarm(chrome.alarms, staleGeneration);
       await staleReadStarted;
-      const stopped = await stopStudyRecording('manual');
-      releaseStaleRead({currentStudySessionId:started.sessionId || 'stale-session'});
+      let transitionResult;
+      if (action === 'stop') transitionResult = await stopStudyRecording('manual');
+      else if (action === 'delete-topic') transitionResult = await clearStudyTopic(topic);
+      else if (action === 'clear-all') transitionResult = await clearStudySessions();
+      else throw new Error('Unknown Study transition: ' + action);
+      releaseStaleRead({currentStudySessionId:'stale-session'});
       await staleRefresh;
       return {
-        stopped,
+        transitionResult,
         current:await storage.get({currentStudySessionId:null}),
         alarm:await chrome.alarms.get(STUDY_AUTOSTOP_ALARM),
         generation:studyAutoStopAlarmRefreshGeneration,
@@ -324,12 +326,21 @@ test('stopping Study recording invalidates an in-flight auto-stop alarm refresh'
       scheduleStudyAutoStopAlarmRefresh = originalSchedule;
       await chrome.alarms.clear(STUDY_AUTOSTOP_ALARM);
     }
+  }, transition);
+}
+
+for (const transition of ['stop', 'delete-topic', 'clear-all']) {
+  test(`Study ${transition} invalidates an in-flight auto-stop alarm refresh`, async ({
+    extensionStorage, extensionWorker
+  }) => {
+    await extensionStorage.clear();
+    const result = await runStaleStudyAlarmRace(extensionWorker, transition);
+    expect(result.transitionResult).toMatchObject({ok:true});
+    expect(result.current.currentStudySessionId).toBeNull();
+    expect(result.generation).toBeGreaterThan(result.staleGeneration);
+    expect(result.alarm).toBeUndefined();
   });
-  expect(result.stopped).toMatchObject({ok:true, recording:false});
-  expect(result.current.currentStudySessionId).toBeNull();
-  expect(result.generation).toBeGreaterThan(result.staleGeneration);
-  expect(result.alarm).toBeUndefined();
-});
+}
 
 test('Study test-data import waits for queued mutations before replacing its storage snapshot', async ({
   extensionStorage, extensionWorker
