@@ -761,17 +761,11 @@ async function updateStudyNoteToTopicUnlocked(topic, originalNote, note, expecte
   const current = data.sessions.find(s => s.id === data.currentId);
   if (!current || String(current.title || '').trim().toLowerCase() !== value.toLowerCase()) return {ok:false, reason:'not-recording'};
   if (expectedSessionId && current.id !== String(expectedSessionId)) return {ok:false, reason:'stale-session'};
-  let found = false;
   const oldKey = normalizeStudyNoteKey(oldText);
-  for (const session of data.sessions) {
-    if (String(session.title || '').trim().toLowerCase() !== value.toLowerCase()) continue;
-    if (!Array.isArray(session.notes)) continue;
-    session.notes = session.notes.map(existing => {
-      if (!found && normalizeStudyNoteKey(existing) === oldKey) { found = true; return newText; }
-      return existing;
-    });
-  }
-  if (!found) return {ok:false, reason:'note-not-found'};
+  if (!Array.isArray(current.notes)) current.notes = [];
+  const noteIndex = current.notes.findIndex(existing => normalizeStudyNoteKey(existing) === oldKey);
+  if (noteIndex < 0) return {ok:false, reason:'note-not-found'};
+  current.notes[noteIndex] = newText;
   await chrome.storage.local.set({studyLastActivityAt:Date.now()});
   await saveStudySessions(data.sessions, {currentStudySessionId:current.id});
   return {ok:true, topic:current.title};
