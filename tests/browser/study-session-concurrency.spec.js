@@ -1150,3 +1150,58 @@ test('Study popup state reads cannot mix recording and pause snapshots', async (
   expect(result.finalState.studyPausedTopic).toBe('Consistent Ui Snapshot');
   expect(result.finalState.studyPauseReason).toBe('inactivity');
 });
+
+
+test('Study UI state preserves topic statistics across saved sessions', async ({ extensionStorage, extensionWorker }) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const john = bookData.find(book => String(book.name || '').toLowerCase() === 'john');
+    const reference = canonicalStudyRef(john, {chapter:3, fromVerse:16, toVerse:16}, 'kjv');
+    const sessions = [
+      {
+        id:'ui-stats-grace-one',
+        title:'Grace',
+        date:'2026-12-15',
+        refs:[reference, reference],
+        strongs:['G26', 'g26', 'H430', 'invalid'],
+        searchTerms:['Grace', ' grace ', 'Word of God'],
+        notes:['first note', 'second note']
+      },
+      {
+        id:'ui-stats-grace-two',
+        title:'grace',
+        date:'2026-12-15',
+        refs:[reference],
+        strongs:['H430', 'G3056'],
+        searchTerms:['WORD OF GOD', 'Faith'],
+        notes:['FIRST NOTE', 'third note']
+      },
+      {
+        id:'ui-stats-faith',
+        title:'Faith',
+        date:'2026-12-15',
+        refs:[],
+        strongs:['G4102'],
+        searchTerms:['Faith'],
+        notes:[]
+      }
+    ];
+    await chrome.storage.local.set({
+      studySessions:sessions,
+      studyTopics:['Grace', 'Saved Empty'],
+      currentStudySessionId:null
+    });
+    const state = await getStudyUiState();
+    const graceTopic = state.topics.find(topic => String(topic).toLowerCase() === 'grace');
+    const faithTopic = state.topics.find(topic => String(topic).toLowerCase() === 'faith');
+    return {
+      grace:state.topicStats[graceTopic],
+      savedEmpty:state.topicStats['Saved Empty'],
+      faith:state.topicStats[faithTopic]
+    };
+  });
+
+  expect(result.grace).toEqual({refs:1, strongs:3, searchTerms:3, notes:3});
+  expect(result.savedEmpty).toEqual({refs:0, strongs:0, searchTerms:0, notes:0});
+  expect(result.faith).toEqual({refs:0, strongs:1, searchTerms:1, notes:0});
+});

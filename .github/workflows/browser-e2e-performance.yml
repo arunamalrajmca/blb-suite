@@ -466,6 +466,51 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+
+  study-queue-cold-vocabulary:
+    name: Study queue cold vocabulary capture timing
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Study mutation queue cold vocabulary capture') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+      - name: Measure cold/warm vocabulary, UI-state, and alarm queue timing
+        env:
+          BLB_STUDY_QUEUE_PERF_OUTPUT: ${{ runner.temp }}/study-queue-cold-vocabulary.jsonl
+        run: |
+          npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep "Study search-term cold vocabulary load|Study UI state aggregation queue wait|Study start and stop alarm refresh queue wait" --workers=1 --reporter=line
+          test -s "$BLB_STUDY_QUEUE_PERF_OUTPUT"
+          echo "## Study queue cold vocabulary timing" >> "$GITHUB_STEP_SUMMARY"
+          printf '\x60\x60\x60json\n' >> "$GITHUB_STEP_SUMMARY"
+          cat "$BLB_STUDY_QUEUE_PERF_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n\x60\x60\x60\\n' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Study queue timing samples
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: blb-study-queue-cold-vocabulary
+          path: ${{ runner.temp }}/study-queue-cold-vocabulary.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
+
   paragraph-classification-profile:
     name: Paragraph classification subphase profile
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) }}
