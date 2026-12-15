@@ -1042,3 +1042,91 @@ test("The King's Bible pending navigation fallback is invalidated during content
   expect(source).toMatch(/theKingsBibleClickCleanup = \(\) => \{\s*theKingsBibleClickGeneration\+\+/);
   expect(source).toContain('clickGeneration !== theKingsBibleClickGeneration');
 });
+
+
+test('Show on BLB ignores a pending action after its content module is replaced', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true },
+    doubleClickBlbSites: {}
+  });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><html><head><title>Page button pending action</title></head><body><p id="selection">John 3:16</p></body></html>'
+  }));
+  await page.goto('https://example.com/page-button-pending-action.html', { waitUntil: 'domcontentloaded' });
+
+  await page.evaluate(() => {
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById('selection'));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+
+  const button = page.locator('#blb-suite-page-selection-button');
+  await expect(button).toBeVisible({ timeout: 10000 });
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({ url: 'https://example.com/page-button-pending-action.html' }))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target: { tabId: id },
+    world: 'ISOLATED',
+    func: () => {
+      globalThis.__pageButtonPendingSendMessageDescriptor =
+        Object.getOwnPropertyDescriptor(chrome.runtime, 'sendMessage');
+      globalThis.__pageButtonPendingResolvers = [];
+      Object.defineProperty(chrome.runtime, 'sendMessage', {
+        configurable: true,
+        value: message => {
+          if (message?.type === 'blbSuiteOpenSelectionText') {
+            return new Promise(resolve => globalThis.__pageButtonPendingResolvers.push(resolve));
+          }
+          return globalThis.__pageButtonPendingSendMessageDescriptor.value.call(chrome.runtime, message);
+        }
+      });
+    }
+  }), tabId);
+
+  await button.click();
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: () => globalThis.__pageButtonPendingResolvers?.length || 0
+    });
+    return result.result;
+  }, tabId)).toBe(1);
+
+  // Reinjection retires the original page-selection module while preserving
+  // the user's live native selection in the document.
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target: { tabId: id },
+    world: 'ISOLATED',
+    files: ['content.js']
+  }), tabId);
+  await expect(button).toBeVisible({ timeout: 10000 });
+
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target: { tabId: id },
+    world: 'ISOLATED',
+    func: () => {
+      const descriptor = globalThis.__pageButtonPendingSendMessageDescriptor;
+      if (descriptor) Object.defineProperty(chrome.runtime, 'sendMessage', descriptor);
+      else delete chrome.runtime.sendMessage;
+      delete globalThis.__pageButtonPendingSendMessageDescriptor;
+      for (const resolve of globalThis.__pageButtonPendingResolvers.splice(0)) {
+        resolve({ ok: true });
+      }
+    }
+  }), tabId);
+
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() || '')).toBe('John 3:16');
+  await expect(button).toBeVisible();
+});
