@@ -641,13 +641,17 @@ test('delayed Study stop actions preserve topic and Notes edits made while stopp
     Object.defineProperty(chrome.runtime, 'sendMessage', {
       configurable:true,
       value: message => message?.type === 'blbSuiteStopStudyRecording'
-        ? new Promise(resolve => pending.push(resolve))
+        ? new Promise(resolve => pending.push({resolve, sessionId:message.sessionId}))
         : originalSendMessage(message)
     });
     window.__pendingStudyStops = pending;
     window.__resolveStudyStop = async index => {
-      const result = await originalSendMessage({type:'blbSuiteStopStudyRecording'});
-      pending[index](result);
+      const request = pending[index];
+      const result = await originalSendMessage({
+        type:'blbSuiteStopStudyRecording',
+        sessionId:request.sessionId
+      });
+      request.resolve(result);
     };
   });
 
