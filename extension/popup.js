@@ -519,11 +519,13 @@ async function selectTopicValue(topic) {
   closeTopicMenu();
 
   if (changingTopic) {
-    const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
+    const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording', sessionId:studyState.currentSession?.id || ''});
     if (!response?.ok) {
       setStatus(response?.reason === 'runtime-error'
         ? 'Unable to communicate with Study Sessions. The recording was not stopped. Please try again.'
-        : 'Unable to stop recording.');
+        : response?.reason === 'stale-session'
+          ? 'The recording changed in another popup. Refresh and try again.'
+          : 'Unable to stop recording.');
       await refreshStudyState();
       return;
     }
@@ -872,11 +874,13 @@ async function startTopic() {
     String(studyState.recordingTopic || '').toLowerCase() === topic.toLowerCase();
   if (isRecordingSelected) {
     // Pause keeps the topic selected so the user can resume with Play.
-    const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
+    const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording', sessionId:studyState.currentSession?.id || ''});
     if (!response?.ok) {
       setStatus(response?.reason === 'runtime-error'
         ? 'Unable to communicate with Study Sessions. The recording was not paused. Please try again.'
-        : 'Unable to pause recording.');
+        : response?.reason === 'stale-session'
+          ? 'The recording changed in another popup. Refresh and try again.'
+          : 'Unable to pause recording.');
       await refreshStudyState();
       return;
     }
@@ -925,7 +929,7 @@ async function stopTopic() {
     setStatus('Unable to prepare the topic selection change. The recording was not stopped. Please try again.');
     return;
   }
-  const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
+  const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording', sessionId:studyState.currentSession?.id || ''});
   if (!response?.ok) {
     setStatus(response?.reason === 'runtime-error'
       ? 'Unable to communicate with Study Sessions. The recording was not stopped. Please try again.'
@@ -1063,7 +1067,7 @@ async function clearSelectedTopic() {
   const noteEditGenerationAtStart = noteInputEditGeneration;
   if (isRecordingSelected) {
     if (!confirm(`“${topic}” is recording. Export a Study backup to keep its notes and references. Stop and delete?`)) return;
-    const stopResponse = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
+    const stopResponse = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording', sessionId:studyState.currentSession?.id || ''});
     if (!stopResponse?.ok) {
       setStatus(stopResponse?.reason === 'runtime-error'
         ? 'Unable to communicate with Study Sessions. The recording was not stopped or deleted. Please try again.'
@@ -1274,7 +1278,7 @@ async function clearTopicSelectionInput() {
     return;
   }
   if (wasRecording) {
-    const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording'});
+    const response = await sendStudyPopupMessage({type:'blbSuiteStopStudyRecording', sessionId:studyState.currentSession?.id || ''});
     if (!response?.ok) {
       if (topicInputEditGeneration === topicEditGenerationAtStart) {
         topicInput.value = topicToRestore;
@@ -1283,7 +1287,9 @@ async function clearTopicSelectionInput() {
       }
       setStatus(response?.reason === 'runtime-error'
         ? 'Unable to communicate with Study Sessions. The recording was not stopped; the topic selection was kept.'
-        : 'Unable to stop recording.');
+        : response?.reason === 'stale-session'
+          ? 'The recording changed in another popup. The topic selection was kept.'
+          : 'Unable to stop recording.');
       await refreshStudyState();
       return;
     }
