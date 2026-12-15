@@ -5,28 +5,57 @@ test.describe('remaining omnibox command routing', () => {
 
   test('study opens the popup only through the omnibox shortcut', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
-      const originalIsSuiteEnabled = isSuiteEnabled;
-      const originalOpenPopup = chrome.action.openPopup;
-      const originalHandleBCommand = handleBCommand;
+      const originals = {
+        isSuiteEnabled,
+        openPopup:chrome.action.openPopup,
+        tabsUpdate:chrome.tabs.update,
+        ensureKjvVerseEntriesLoaded,
+        ensureKjvVerseCorpusLoaded,
+        ensureKjvWordVerseIndexLoaded,
+        findSingleKjvPhraseMatch,
+        findSingleKjvWordIntersectionMatch,
+        parseSearchInputForFallback,
+        recordStudyEntry,
+        recordStudySearchTerm
+      };
       const calls = [];
       try {
         isSuiteEnabled = async () => true;
         chrome.action.openPopup = async () => { calls.push('popup'); };
-        handleBCommand = async (value, disposition) => { calls.push(['b', value, disposition]); };
+        chrome.tabs.update = async details => { calls.push(['navigate', details.url]); return {}; };
+        ensureKjvVerseEntriesLoaded = async () => {};
+        ensureKjvVerseCorpusLoaded = async () => {};
+        ensureKjvWordVerseIndexLoaded = async () => {};
+        findSingleKjvPhraseMatch = () => null;
+        findSingleKjvWordIntersectionMatch = () => null;
+        parseSearchInputForFallback = () => ({searchCriteria:'study', searchBookNumber:null, searchCsr:null});
+        recordStudyEntry = async () => {};
+        recordStudySearchTerm = async () => {};
+
         await handleOmniboxCommand('study', 'currentTab');
         const omniboxCalls = [...calls];
         calls.length = 0;
         await handleBCommand('study', 'currentTab');
         return {omniboxCalls, directCalls:calls};
       } finally {
-        isSuiteEnabled = originalIsSuiteEnabled;
-        chrome.action.openPopup = originalOpenPopup;
-        handleBCommand = originalHandleBCommand;
+        isSuiteEnabled = originals.isSuiteEnabled;
+        chrome.action.openPopup = originals.openPopup;
+        chrome.tabs.update = originals.tabsUpdate;
+        ensureKjvVerseEntriesLoaded = originals.ensureKjvVerseEntriesLoaded;
+        ensureKjvVerseCorpusLoaded = originals.ensureKjvVerseCorpusLoaded;
+        ensureKjvWordVerseIndexLoaded = originals.ensureKjvWordVerseIndexLoaded;
+        findSingleKjvPhraseMatch = originals.findSingleKjvPhraseMatch;
+        findSingleKjvWordIntersectionMatch = originals.findSingleKjvWordIntersectionMatch;
+        parseSearchInputForFallback = originals.parseSearchInputForFallback;
+        recordStudyEntry = originals.recordStudyEntry;
+        recordStudySearchTerm = originals.recordStudySearchTerm;
       }
     });
 
     expect(result.omniboxCalls).toEqual(['popup']);
-    expect(result.directCalls).toEqual([['b', 'study', 'currentTab']]);
+    expect(result.directCalls).toEqual([
+      ['navigate', 'https://www.blueletterbible.org/search/preSearch.cfm?Criteria=study']
+    ]);
   });
 
   test('dict opens only a single ASCII word and safely falls back for invalid input', async ({ extensionWorker }) => {
