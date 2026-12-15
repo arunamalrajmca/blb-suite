@@ -373,6 +373,76 @@ test('a stale Study auto-stop refresh cannot recreate an alarm after recording s
 });
 
 
+test('a Study Stop clears an alarm after an already-started alarm creation finishes', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const storage = chrome.storage.local;
+    const alarms = chrome.alarms;
+    const originalSet = storage.set.bind(storage);
+    const originalCreate = alarms.create.bind(alarms);
+    await originalSet({
+      masterEnabled:true,
+      studyAutoStopMinutes:15,
+      currentStudySessionId:'alarm-create-stop-race',
+      studyLastActivityAt:Date.now(),
+      studySessions:[{
+        id:'alarm-create-stop-race',
+        title:'Alarm Create Stop Race',
+        refs:[],strongs:[],searchTerms:[],notes:[]
+      }]
+    });
+    await studyAutoStopAlarmRefreshPromise;
+    await clearStudyAutoStopAlarm();
+
+    let releaseCreate;
+    let signalCreate;
+    let signalStopWrite;
+    let intercepted = false;
+    const createGate = new Promise(resolve => { releaseCreate = resolve; });
+    const createStarted = new Promise(resolve => { signalCreate = resolve; });
+    const stopWriteFinished = new Promise(resolve => { signalStopWrite = resolve; });
+    alarms.create = async function(name, info) {
+      if (name === STUDY_AUTOSTOP_ALARM && !intercepted) {
+        intercepted = true;
+        signalCreate();
+        await createGate;
+      }
+      return originalCreate(name, info);
+    };
+    storage.set = async function(items, ...rest) {
+      const saved = await originalSet(items, ...rest);
+      if (items && items.currentStudySessionId === null) signalStopWrite();
+      return saved;
+    };
+
+    try {
+      const generation = invalidateStudyAutoStopAlarmRefresh();
+      const refresh = refreshStudyAutoStopAlarm(alarms, generation);
+      await createStarted;
+
+      const stopping = stopStudyRecording('manual');
+      await stopWriteFinished;
+      // Let Stop reach its alarm cleanup while the stale create remains held.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      releaseCreate();
+      await Promise.all([refresh, stopping]);
+      return {
+        current:(await storage.get({currentStudySessionId:null})).currentStudySessionId,
+        alarm:await alarms.get(STUDY_AUTOSTOP_ALARM)
+      };
+    } finally {
+      alarms.create = originalCreate;
+      storage.set = originalSet;
+      await clearStudyAutoStopAlarm();
+    }
+  });
+
+  expect(result.current).toBeNull();
+  expect(result.alarm).toBeUndefined();
+});
+
 async function runStaleStudyAlarmRace(extensionWorker, transition) {
   return extensionWorker.evaluate(async action => {
     await chrome.storage.local.set({masterEnabled:true, studyAutoStopMinutes:15});
