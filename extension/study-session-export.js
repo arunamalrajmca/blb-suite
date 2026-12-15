@@ -293,11 +293,16 @@
         const termLines = wrapToWidth(text, termWidth, 12, true);
         // Keep the heading with at least the first rendered Search Terms line.
         drawSectionHeading('Search Terms', topic, 16 + 8);
-        const needed = termLines.length * 16 + 8;
-        ensureSpace(needed, topic);
         commands.push(`${dark} rg`);
-        for (let i=0;i<termLines.length;i++) drawJustifiedLine('F2',12,termX,y-i*16,termLines[i],termWidth,true,i===termLines.length-1);
-        y -= needed;
+        // Search-term history is not capped, so an imported topic can contain
+        // more wrapped lines than fit on one page. Paginate each line instead
+        // of moving once and allowing the rest of the section below the footer.
+        for (let i=0;i<termLines.length;i++) {
+          ensureSpace(16, topic);
+          drawJustifiedLine('F2',12,termX,y,termLines[i],termWidth,true,i===termLines.length-1);
+          y -= 16;
+        }
+        y -= 8;
       };
     
       const drawNotes = topic => {
