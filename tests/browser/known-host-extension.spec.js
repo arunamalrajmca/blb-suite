@@ -127,7 +127,7 @@ test('selection button does not reuse a stale one-word reference after adjacent 
   await page.evaluate(() => {
     const paragraph = document.createElement('p');
     paragraph.id = 'blb-stale-context-target';
-    paragraph.textContent = 'John 3:16';
+    paragraph.innerHTML = '<span id="blb-stale-context-word">John</span> <span id="blb-stale-context-adjacent">3:16</span>';
     document.documentElement.appendChild(paragraph);
   });
   await extensionWorker.evaluate(async () => {
@@ -136,7 +136,7 @@ test('selection button does not reuse a stale one-word reference after adjacent 
       target: { tabId: tab.id },
       world: 'ISOLATED',
       func: () => {
-        const node = document.querySelector('#blb-stale-context-target').firstChild;
+        const node = document.querySelector('#blb-stale-context-word').firstChild;
         const range = document.createRange();
         range.setStart(node, 0);
         range.setEnd(node, 4);
@@ -175,11 +175,11 @@ test('selection button does not reuse a stale one-word reference after adjacent 
               return originalSendMessage.call(chrome.runtime, message);
             }
           });
-          const node = document.querySelector('#blb-stale-context-target')?.firstChild;
-          if (!node) return { error: 'selection fixture not found' };
-          // Keep the selected "John" range connected and unchanged while
-          // removing the adjacent verse that originally supplied its context.
-          node.data = 'John unrelated prose';
+          const adjacent = document.querySelector('#blb-stale-context-adjacent')?.firstChild;
+          if (!adjacent) return { error: 'adjacent context fixture not found' };
+          // Mutate only the adjacent span. The selected "John" text node and
+          // its live Range remain connected and unchanged.
+          adjacent.data = 'unrelated prose';
           document.getElementById('blb-suite-page-selection-button').click();
           return {
             action: window.__blbSuiteCapturedSelectionAction || null,
