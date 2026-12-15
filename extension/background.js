@@ -455,8 +455,15 @@ function commitStudyTopicSelection(requestId, topic) {
 function updateStudyAutoStopMinutes(value, refreshAlarm) {
   return runStudyMutation(() => updateStudyAutoStopMinutesUnlocked(value, refreshAlarm));
 }
-function startStudyTopicFromPopup(title, note = "", refreshAlarm) {
-  return runStudyMutation(() => startStudyTopicFromPopupUnlocked(title, note, refreshAlarm));
+function startStudyTopicFromPopup(title, note = "", refreshAlarm, requestId = '') {
+  return runStudyMutation(async () => {
+    const token = String(requestId || '').trim();
+    if (token) {
+      const current = await chrome.storage.local.get({studySelectedTopicRequestId:''});
+      if (current.studySelectedTopicRequestId !== token) return {ok:false, reason:'stale-selection'};
+    }
+    return startStudyTopicFromPopupUnlocked(title, note, refreshAlarm);
+  });
 }
 function stopStudyRecording(reason = 'manual', clearAlarm) {
   return runStudyMutation(() => stopStudyRecordingUnlocked(reason, clearAlarm));
@@ -4362,7 +4369,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'blbSuiteStartStudyTopic') {
-    try { sendResponse(await startStudyTopicFromPopup(message.title, message.note)); } catch (error) { sendResponse({ok:false, error:String(error)}); }
+    try { sendResponse(await startStudyTopicFromPopup(message.title, message.note, undefined, message.requestId)); } catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
 
