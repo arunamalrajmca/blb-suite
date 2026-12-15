@@ -1245,6 +1245,31 @@
         }
       ],
       "gap": "Direct integration coverage is mapped across the Study service API, mutation queue, popup, backup/restore, and capture paths; finer branch-level coverage is not yet measured."
+    },
+    {
+      "path": "extension/site-feature-permission-lifecycle.js",
+      "coverageLevel": "direct-integration",
+      "testFiles": [
+        {
+          "path": "tests/browser/optional-host-permission-lifecycle.spec.js",
+          "requiredText": [
+            "optional-host permission lifecycle module loads and exposes its worker API"
+          ]
+        },
+        {
+          "path": "tests/browser/optional-host-permission-lifecycle.spec.js",
+          "requiredText": [
+            "host-access revocation removes registrations and later grants reactivate each independently enabled site feature across open tabs"
+          ]
+        },
+        {
+          "path": "tests/browser/optional-host-permission-lifecycle.spec.js",
+          "requiredText": [
+            "site-feature opt-ins are committed only when the matching pending host permission is granted"
+          ]
+        }
+      ],
+      "gap": "Direct integration coverage verifies the extracted worker API, grant/revocation behavior, durable opt-in commits, and tab activation; finer branch-level coverage is not yet measured."
     }
   ]
 }
