@@ -644,3 +644,34 @@ test('delayed Study captures cannot be attached to a different recording session
   expect(result.currentSession.strongs || []).toEqual([]);
   expect(result.currentSession.searchTerms || []).toEqual([]);
 });
+
+
+test('a stale popup Stop request cannot stop a replacement Study recording', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const first = await startStudyTopicFromPopup('Stop Guard Topic A');
+    if (!first.ok) throw new Error('Could not start Topic A');
+    const firstId = (await chrome.storage.local.get('currentStudySessionId')).currentStudySessionId;
+
+    const stopped = await stopStudyRecording();
+    if (!stopped.ok) throw new Error('Could not stop Topic A');
+    const second = await startStudyTopicFromPopup('Stop Guard Topic B');
+    if (!second.ok) throw new Error('Could not start Topic B');
+
+    const staleStop = await stopStudyRecording('manual', undefined, firstId);
+    const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+    const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+    return {staleStop, firstId, currentId:state.currentStudySessionId, current};
+  });
+
+  expect(result.staleStop).toMatchObject({
+    ok:false,
+    reason:'stale-session',
+    recording:true,
+    recordingTopic:'Stop Guard Topic B'
+  });
+  expect(result.currentId).not.toBe(result.firstId);
+  expect(result.current.title).toBe('Stop Guard Topic B');
+});
