@@ -213,3 +213,104 @@ test('selection button does not reuse a stale one-word reference after adjacent 
   expect(result.action?.contextualReference?.url || null).toBe(result.freshUrl);
   expect(result.action?.contextualReference?.url).not.toBe(result.initialUrl);
 });
+
+
+test('completed Show on BLB action does not clear a newer page selection', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true },
+    doubleClickBlbSites: {}
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
+    if (!tab?.id) return false;
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => typeof window.__blbSuitePageButtonHandlersV2?.mouseup === 'function'
+    });
+    return result?.result === true;
+  }), { timeout: 10000 }).toBe(true);
+
+  await page.evaluate(() => {
+    const first = document.createElement('p');
+    first.innerHTML = '<span id="blb-action-original-word">John</span> <span>3:16</span>';
+    const second = document.createElement('p');
+    second.innerHTML = '<span id="blb-action-new-word">Romans</span> <span>8:28</span>';
+    document.documentElement.append(first, second);
+  });
+  await extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => {
+        const node = document.querySelector('#blb-action-original-word').firstChild;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        window.__blbSuitePageButtonHandlersV2.mouseup();
+      }
+    });
+  });
+  const button = page.locator('#blb-suite-page-selection-button');
+  await expect(button).toBeVisible({ timeout: 10000 });
+
+  const pending = await extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => {
+        const originalSendMessage = chrome.runtime.sendMessage;
+        let releaseAction;
+        const pendingAction = new Promise(resolve => { releaseAction = resolve; });
+        Object.defineProperty(chrome.runtime, 'sendMessage', {
+          configurable: true,
+          writable: true,
+          value: message => message?.type === 'blbSuiteOpenSelectionText'
+            ? pendingAction
+            : originalSendMessage.call(chrome.runtime, message)
+        });
+        window.__blbSuiteReleasePendingSelectionAction = releaseAction;
+        document.getElementById('blb-suite-page-selection-button').click();
+
+        const nextNode = document.querySelector('#blb-action-new-word').firstChild;
+        const nextRange = document.createRange();
+        nextRange.selectNodeContents(nextNode);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(nextRange);
+        window.__blbSuitePageButtonHandlersV2.mouseup();
+        return { selectedText: selection.toString() };
+      }
+    });
+    return injected?.result || null;
+  });
+  expect(pending.selectedText).toBe('Romans');
+
+  const afterCompletion = await extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://example.com/*' });
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: async () => {
+        window.__blbSuiteReleasePendingSelectionAction({ ok: true });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const selection = window.getSelection();
+        return {
+          selectedText: selection?.toString() || '',
+          buttonDisplay: document.getElementById('blb-suite-page-selection-button')?.style.display || ''
+        };
+      }
+    });
+    return injected?.result || null;
+  });
+  expect(afterCompletion.selectedText).toBe('Romans');
+  expect(afterCompletion.buttonDisplay).toBe('block');
+});
