@@ -205,9 +205,12 @@ async function getStudySessions() {
   const cleaned = sanitizeStudySessions(data.studySessions);
   const cleanedTopics = sanitizeStudyTopics(data.studyTopics);
   const storedCurrentId = data.currentStudySessionId || null;
-  const currentIdIsStale = !!storedCurrentId &&
-    !cleaned.sessions.some(session => session.id === storedCurrentId);
-  if (cleaned.changed || cleanedTopics.changed || currentIdIsStale) {
+  const currentIdIsInvalid = !!storedCurrentId &&
+    !cleaned.sessions.some(session =>
+      session.id === storedCurrentId &&
+      String(session.title || '').trim().toLowerCase() !== 'uncategorized'
+    );
+  if (cleaned.changed || cleanedTopics.changed || currentIdIsInvalid) {
     // A read may discover legacy data while a Study mutation is already
     // queued. Never persist this read's snapshot: it can become stale before
     // the write and overwrite a newer capture. Queue the repair and re-read
@@ -221,13 +224,16 @@ async function getStudySessions() {
       const latestCleaned = sanitizeStudySessions(latest.studySessions);
       const latestTopics = sanitizeStudyTopics(latest.studyTopics);
       const latestCurrentId = latest.currentStudySessionId || null;
-      const latestCurrentIdIsStale = !!latestCurrentId &&
-        !latestCleaned.sessions.some(session => session.id === latestCurrentId);
-      if (!latestCleaned.changed && !latestTopics.changed && !latestCurrentIdIsStale) return;
+      const latestCurrentIdIsInvalid = !!latestCurrentId &&
+        !latestCleaned.sessions.some(session =>
+          session.id === latestCurrentId &&
+          String(session.title || '').trim().toLowerCase() !== 'uncategorized'
+        );
+      if (!latestCleaned.changed && !latestTopics.changed && !latestCurrentIdIsInvalid) return;
       await chrome.storage.local.set({
         studySessions:latestCleaned.sessions,
         studyTopics:latestTopics.topics,
-        ...(latestCurrentIdIsStale ? {currentStudySessionId:null, studyLastActivityAt:0} : {})
+        ...(latestCurrentIdIsInvalid ? {currentStudySessionId:null, studyLastActivityAt:0} : {})
       });
     }).catch(error => {
       // A failed best-effort repair must not make otherwise readable Study
@@ -237,7 +243,7 @@ async function getStudySessions() {
   }
   return {
     sessions:cleaned.sessions,
-    currentId: currentIdIsStale ? null : storedCurrentId,
+    currentId: currentIdIsInvalid ? null : storedCurrentId,
     savedTopics: cleanedTopics.topics
   };
 }
@@ -535,10 +541,11 @@ async function restoreStudyBackupFromPopupUnlocked(study) {
   // omit keys that did not exist when it was exported; default those keys
   // rather than silently retaining unrelated data from the current install.
   const autoStop = study.studyAutoStopMinutes;
+  const selectedTopic = has('studySelectedTopic') ? normalizeStudyTopic(study.studySelectedTopic) : '';
   const restored = {
     studySessions:has('studySessions') ? sanitizeStudySessions(study.studySessions).sessions : [],
     studyTopics:has('studyTopics') ? sanitizeStudyTopics(study.studyTopics).topics : [],
-    studySelectedTopic:has('studySelectedTopic') ? study.studySelectedTopic : '',
+    studySelectedTopic:selectedTopic.toLowerCase() === 'uncategorized' ? '' : selectedTopic,
     studyAutoStopMinutes:has('studyAutoStopMinutes') && [0, ...STUDY_AUTOSTOP_OPTIONS].includes(autoStop)
       ? autoStop
       : STUDY_AUTOSTOP_DEFAULT_MINUTES,
