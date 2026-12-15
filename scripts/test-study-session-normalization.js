@@ -55,5 +55,14 @@ assert.equal(untitledTopicResult.sessions[1].refs.length, 1, 'a separate untitle
 assert.deepEqual(Array.from(untitledTopicResult.sessions[1].strongs), ['G26']);
 assert.deepEqual(Array.from(untitledTopicResult.sessions[1].searchTerms), ['grace']);
 assert.deepEqual(Array.from(untitledTopicResult.sessions[1].notes), ['Prayer']);
+const malformedTitleResult = helpers.sanitizeStudySessions([
+  {id:'legacy-number-title',title:42,refs:[{book:'John',chapter:3,from:16,to:16}],strongs:['G26'],searchTerms:['grace'],notes:['Prayer']},
+  {id:'legacy-object-title',title:{legacy:true},refs:[{book:'John',chapter:3,from:16,to:16}],strongs:['G26'],searchTerms:['grace'],notes:['Prayer']}
+]);
+assert.equal(malformedTitleResult.sessions[0].refs.length, 1, 'a malformed numeric title is isolated by session ID');
+assert.equal(malformedTitleResult.sessions[1].refs.length, 1, 'a malformed object title is isolated by session ID');
+assert.deepEqual(Array.from(malformedTitleResult.sessions[1].strongs), ['G26']);
+assert.deepEqual(Array.from(malformedTitleResult.sessions[1].searchTerms), ['grace']);
+assert.deepEqual(Array.from(malformedTitleResult.sessions[1].notes), ['Prayer']);
 assert.equal(helpers.sanitizeStudySessions(null).sessions.length, 0);
 console.log('PASS: Study Sessions normalization, canonicalization, and topic-wide deduplication contracts');
