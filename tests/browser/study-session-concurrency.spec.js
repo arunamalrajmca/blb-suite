@@ -780,3 +780,58 @@ test('B commands cannot attach delayed Study captures to a replacement recording
     expect(result[index].searchTerms).toEqual([]);
   }
 });
+
+
+test('case-sensitive omnibox captures cannot attach to a replacement Study recording', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    const originalEnabled = isSuiteEnabled;
+    const originalCaseSearch = handleCaseSensitiveBCommand;
+    const originalGet = chrome.storage.local.get.bind(chrome.storage.local);
+    const started = await startStudyTopicFromPopup('Case-sensitive source');
+    if (!started.ok) throw new Error('Could not start source recording');
+    let releaseEnabled;
+    let signalEnabled;
+    let signalSnapshot;
+    let snapshotSignaled = false;
+    const gate = new Promise(resolve => { releaseEnabled = resolve; });
+    const entered = new Promise(resolve => { signalEnabled = resolve; });
+    const snapshotRead = new Promise(resolve => { signalSnapshot = resolve; });
+    try {
+      chrome.storage.local.get = function(keys, ...args) {
+        const pending = originalGet(keys, ...args);
+        if (!snapshotSignaled && keys && typeof keys === 'object' &&
+            Object.prototype.hasOwnProperty.call(keys, 'currentStudySessionId')) {
+          snapshotSignaled = true;
+          return pending.then(value => { signalSnapshot(); return value; });
+        }
+        return pending;
+      };
+      isSuiteEnabled = async () => { signalEnabled(); await gate; return true; };
+      handleCaseSensitiveBCommand = async () => {};
+      const command = handleOmniboxCommand('cs grace');
+      await entered;
+      await snapshotRead;
+      chrome.storage.local.get = originalGet;
+      isSuiteEnabled = originalEnabled;
+      const stopped = await stopStudyRecording();
+      if (!stopped.ok) throw new Error('Could not stop source recording');
+      const replacement = await startStudyTopicFromPopup('Case-sensitive replacement');
+      if (!replacement.ok) throw new Error('Could not start replacement recording');
+      releaseEnabled();
+      await command;
+      const state = await chrome.storage.local.get(['studySessions','currentStudySessionId']);
+      const current = state.studySessions.find(session => session.id === state.currentStudySessionId);
+      return {title:current?.title || '',searchTerms:current?.searchTerms || []};
+    } finally {
+      chrome.storage.local.get = originalGet;
+      isSuiteEnabled = originalEnabled;
+      handleCaseSensitiveBCommand = originalCaseSearch;
+    }
+  });
+
+  expect(result.title).toBe('Case-sensitive replacement');
+  expect(result.searchTerms).toEqual([]);
+});
