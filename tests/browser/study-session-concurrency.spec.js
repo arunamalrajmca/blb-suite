@@ -1,6 +1,42 @@
 const { test, expect } = require('./fixtures');
 
 
+
+test('deactivates a legacy Uncategorized session instead of treating it as recording', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    studySessions:[{
+      id:'legacy-uncategorized-current-session',
+      title:'Uncategorized',
+      date:'2026-12-15',
+      refs:[],
+      strongs:[],
+      searchTerms:[],
+      notes:[]
+    }],
+    studyTopics:[],
+    currentStudySessionId:'legacy-uncategorized-current-session',
+    studyLastActivityAt:12345
+  });
+  const result = await extensionWorker.evaluate(async () => {
+    const data = await getStudySessions();
+    await pendingStudyMutation;
+    const stored = await chrome.storage.local.get({
+      studySessions:[],
+      currentStudySessionId:null,
+      studyLastActivityAt:0
+    });
+    return {currentId:data.currentId,stored};
+  });
+  expect(result.currentId).toBeNull();
+  expect(result.stored.currentStudySessionId).toBeNull();
+  expect(result.stored.studyLastActivityAt).toBe(0);
+  expect(result.stored.studySessions).toHaveLength(1);
+  expect(result.stored.studySessions[0].title).toBe('Uncategorized');
+});
+
 test('reserved Uncategorized label cannot start a Study recording', async ({
   extensionStorage, extensionWorker
 }) => {

@@ -632,4 +632,26 @@ test.describe('Study Sessions backup and restore', () => {
     await page.close();
   });
 
+  test('clears a reserved Uncategorized selected topic during backup restore', async ({
+    context, extensionId, extensionWorker, extensionStorage
+  }) => {
+    await extensionStorage.clear();
+    const page = await openPopup(context, extensionId);
+    const restored = await send(page, {
+      type:'blbSuiteRestoreStudyBackup',
+      study:{
+        studyTopics:['Grace'],
+        studySelectedTopic:'Uncategorized',
+        studySessions:[]
+      }
+    });
+    expect(restored).toEqual({ok:true});
+    const stored = await extensionWorker.evaluate(() =>
+      chrome.storage.local.get({studySelectedTopic:'not-set'})
+    );
+    expect(stored.studySelectedTopic).toBe('');
+    await expect(page.locator('#studyTopic')).toHaveValue('');
+    await page.close();
+  });
+
 });
