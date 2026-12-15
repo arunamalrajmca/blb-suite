@@ -1715,7 +1715,7 @@ async function exportStudyBackup() {
     const anchor = document.createElement('a');
     const date = new Date().toISOString().slice(0, 10);
     anchor.href = url;
-    anchor.download = `BLB-Suite-Study-Backup-${date}.json`;
+    anchor.download = `KJV-Scripture-Tools-Study-Backup-${date}.json`;
     anchor.style.display = 'none';
     document.body.appendChild(anchor);
     anchor.click();
