@@ -1501,13 +1501,12 @@ async function clearStudyTopicUnlocked(topic, clearAlarm = () => chrome.alarms.c
 
 async function clearStudySessionsUnlocked(clearAlarm = () => chrome.alarms.clear(STUDY_AUTOSTOP_ALARM)) {
   invalidateStudyAutoStopAlarmRefresh();
-  await chrome.storage.local.remove(["studySessions", "currentStudySessionId", "studyTopics", "history", "studyLastActivityAt", "studyPausedTopic", "studyPauseReason"]);
-  // Clear selection and invalidate requests already in flight in the same
-  // Study mutation, so a delayed popup response cannot restore stale state.
+  // Invalidate earlier selection requests first. If the subsequent clear fails,
+  // Study data remains intact; later selection requests queue behind this one.
   await chrome.storage.local.set({
-    studySelectedTopic:'',
     studySelectedTopicRequestId:`study-clear-all-${Date.now()}-${Math.random().toString(36).slice(2)}`
   });
+  await chrome.storage.local.remove(["studySessions", "currentStudySessionId", "studyTopics", "studySelectedTopic", "history", "studyLastActivityAt", "studyPausedTopic", "studyPauseReason"]);
   let alarmCleanupPending = false;
   try {
     await clearAlarm();
