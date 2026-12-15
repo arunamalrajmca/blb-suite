@@ -109,4 +109,25 @@ const referencePages = [...longReferencesPdf.matchAll(/<< \/Length \d+ >>\nstrea
 assert.ok(referencePages.length >= 2, 'a single book with a long reference list should continue across PDF pages');
 assert.ok(longReferencesPdf.includes('3:1200'), 'the final reference should not be dropped while paginating');
 
+// Very large Strong's lists must paginate within the printable page area.
+const manyStrongs = Array.from({length:1200}, (_,i) => `G${i+1}`);
+const longStrongsPdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:'Long Strong\'s List',date:'2026-10-27',refs:[],strongs:manyStrongs,searchTerms:[],notes:[]})
+), 'base64').toString('binary');
+const strongsPages = [...longStrongsPdf.matchAll(/<< \/Length \d+ >>\nstream\n([\s\S]*?)\nendstream/g)]
+  .map(match => match[1])
+  .filter(stream => stream.includes('(G - Greek)') || stream.includes('(G - Greek) (continued)'));
+assert.ok(strongsPages.length >= 2, 'a long Strong\'s list should continue across PDF pages');
+assert.ok(longStrongsPdf.includes('G1200'), 'the final Strong\'s number should be retained');
+
+
+// Long unbroken imported words must wrap instead of exceeding the printable width.
+const longToken = 'W'.repeat(2000);
+const longTokenPdf = Buffer.from(helpers.buildStudySessionsPdf(
+  helpers.studySessionText({title:'Long Token',date:'2026-10-27',refs:[],strongs:[],searchTerms:[],notes:[longToken]})
+), 'base64').toString('binary');
+const tokenLines = [...longTokenPdf.matchAll(/\((W+)\) Tj/g)].map(match => match[1]);
+assert.ok(tokenLines.length > 1, 'a long unbroken note should wrap across multiple rendered lines');
+assert.ok(tokenLines.every(line => line.length < 120), 'unbroken note lines should stay within the printable text width');
+
 console.log('PASS: Study Sessions formatting, filtering, aliases, duplicate references, notes, and PDF contracts');
