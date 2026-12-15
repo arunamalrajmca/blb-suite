@@ -395,7 +395,7 @@
       const topic = parseStudyFilter(text, 'topic');
       const dateRaw = parseStudyFilter(text, 'date');
       let result = sessions;
-      if (topic) result = result.filter(s => s.title.toLowerCase() === topic.toLowerCase());
+      if (topic) result = result.filter(s => String(s?.title || '').trim().toLowerCase() === topic.toLowerCase());
       if (dateRaw) result = result.filter(s => s.date === dateRaw);
       return result;
     }
