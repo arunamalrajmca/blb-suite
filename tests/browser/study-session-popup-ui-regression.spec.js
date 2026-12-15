@@ -1531,6 +1531,6 @@ test('Ctrl+Enter followed by blur saves a Study note only once', async ({
     const data = await chrome.storage.local.get({studySessions:[], currentStudySessionId:null});
     return data.studySessions.find(session => session.id === data.currentStudySessionId);
   });
-  expect(state.notes).toEqual([note]);
+  expect(state.notes).toEqual(['One Note Despite Two Save Triggers']);
   await page.close();
 });
