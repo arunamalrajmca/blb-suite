@@ -1626,7 +1626,14 @@ async function exportStudyBackup() {
   }
   exportStudyBackupButton.disabled = true;
   try {
-    const stored = await chrome.storage.local.get(STUDY_BACKUP_KEYS);
+    const response = await sendStudyPopupMessage({type:'blbSuiteGetStudyBackup'});
+    if (!response?.ok || !response.study || typeof response.study !== 'object') {
+      setStatus(response?.reason === 'runtime-error'
+        ? 'Unable to communicate with Study Sessions. The backup was not exported. Please try again.'
+        : 'Unable to export Study backup.');
+      return;
+    }
+    const stored = response.study;
     const backup = {
       format: 'blb-suite-study-backup',
       schemaVersion: 1,

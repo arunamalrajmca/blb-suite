@@ -494,4 +494,98 @@ test.describe('Study Sessions backup and restore', () => {
     }
     await page.close();
   });
+
+  test('backup export waits for a queued Study capture before taking its snapshot', async ({
+    context, extensionId, extensionWorker, extensionStorage
+  }) => {
+    await extensionStorage.clear();
+    const topic = 'Queued backup export ' + Date.now();
+    const sessionId = 'queued-backup-export-session';
+    const normalizedTopic = topic.split(' ').map(word =>
+      word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    ).join(' ');
+    await extensionStorage.set({
+      masterEnabled:true,
+      studyTopics:[normalizedTopic],
+      studySelectedTopic:normalizedTopic,
+      studySessions:[{
+        id:sessionId,
+        title:normalizedTopic,
+        date:'2026-12-15',
+        dateLabel:'15 December 2026',
+        refs:[],
+        strongs:[],
+        searchTerms:[],
+        notes:[]
+      }]
+    });
+
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      window.__capturedStudyBackup = null;
+      const originalCreateObjectURL = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = blob => {
+        if (blob instanceof Blob && blob.type === 'application/json') {
+          blob.text().then(text => { window.__capturedStudyBackup = text; });
+        }
+        return originalCreateObjectURL(blob);
+      };
+    });
+    await page.goto('chrome-extension://' + extensionId + '/popup.html');
+    await expect(page.locator('#studyBackupMenuButton')).toBeVisible();
+
+    await extensionWorker.evaluate(async () => {
+      let releaseMutation;
+      let signalMutationStarted;
+      const gate = new Promise(resolve => { releaseMutation = resolve; });
+      const started = new Promise(resolve => { signalMutationStarted = resolve; });
+      globalThis.__releaseQueuedBackupMutation = releaseMutation;
+      globalThis.__queuedBackupMutation = runStudyMutation(async () => {
+        signalMutationStarted();
+        await gate;
+        const data = await chrome.storage.local.get({studySessions:[]});
+        const sessions = data.studySessions.map(session => session.id === 'queued-backup-export-session'
+          ? {...session, notes:['Capture committed before export']}
+          : session);
+        await chrome.storage.local.set({studySessions:sessions});
+      });
+      await started;
+    });
+
+    await page.evaluate(() => {
+      const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+      let signalRequest;
+      window.__backupRequestSeen = new Promise(resolve => { signalRequest = resolve; });
+      Object.defineProperty(chrome.runtime, 'sendMessage', {
+        configurable:true,
+        value:message => {
+          if (message?.type === 'blbSuiteGetStudyBackup') signalRequest();
+          return original(message);
+        }
+      });
+    });
+
+    await page.locator('#studyBackupMenuButton').click();
+    await expect(page.locator('#exportStudyBackup')).toBeEnabled();
+    const downloadPromise = page.waitForEvent('download');
+    await page.locator('#exportStudyBackup').click();
+    await page.evaluate(() => window.__backupRequestSeen);
+    await extensionWorker.evaluate(async () => {
+      globalThis.__releaseQueuedBackupMutation();
+      await globalThis.__queuedBackupMutation;
+    });
+
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^BLB-Suite-Study-Backup-/);
+    await expect.poll(() => page.evaluate(() => window.__capturedStudyBackup)).not.toBeNull();
+    const backup = JSON.parse(await page.evaluate(() => window.__capturedStudyBackup));
+    expect(backup.study.studySessions).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        id:sessionId,
+        notes:['Capture committed before export']
+      })
+    ]));
+    await page.close();
+  });
+
 });
