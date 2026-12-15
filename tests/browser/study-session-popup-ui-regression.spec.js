@@ -2095,7 +2095,6 @@ test('a stale popup Stop button cannot stop a recording started in another popup
   const staleSessionId = await page.evaluate(async () => {
     const original = chrome.runtime.sendMessage.bind(chrome.runtime);
     const staleState = await original({type:'blbSuiteGetStudyUiState'});
-    const descriptor = Object.getOwnPropertyDescriptor(chrome.runtime, 'sendMessage');
     Object.defineProperty(chrome.runtime, 'sendMessage', {
       configurable:true,
       value:(message, ...args) => message?.type === 'blbSuiteGetStudyUiState'
