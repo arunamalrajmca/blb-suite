@@ -126,12 +126,17 @@ globalThis.BLBWebsterCollectorModule = Object.freeze({
           return;
         }
         chrome.runtime.sendMessage({type:'blbSuiteOpenWebsterMultiVerse', refs}).then(response=>{
+          // The request may outlive this collector instance. Do not recreate
+          // status UI after cleanup has removed the button and its UI.
+          if (!collectorActive) return;
           if (!response?.ok) {
             showWebsterStatus("Unable to open BLB MultiVerse.", true);
             return;
           }
           showWebsterStatus(`Opening ${refs.length} Bible references in BLB MultiVerse…`);
-        }).catch(()=>showWebsterStatus("Unable to open BLB MultiVerse.", true));
+        }).catch(()=>{
+          if (collectorActive) showWebsterStatus("Unable to open BLB MultiVerse.", true);
+        });
       }
     
       async function addWebsterMultiVerseButton() {

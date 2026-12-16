@@ -202,6 +202,42 @@ test.describe('Webster collector behavior', () => {
     ]);
   });
 
+  test('does not show Webster MultiVerse status after collector cleanup while a request is pending', async () => {
+    const start = source.indexOf('function openAllWebsterRefs()');
+    const end = source.indexOf('async function addWebsterMultiVerseButton()', start);
+    expect(start, 'Webster MultiVerse action must exist').toBeGreaterThan(-1);
+    expect(end, 'Webster MultiVerse action boundary must exist').toBeGreaterThan(start);
+
+    for (const outcome of [
+      { name: 'success', settle: resolve => resolve({ ok: true }) },
+      { name: 'rejected response', settle: resolve => resolve({ ok: false }) },
+      { name: 'rejected promise', settle: (_resolve, reject) => reject(new Error('simulated send failure')) }
+    ]) {
+      let resolveRequest;
+      let rejectRequest;
+      let collectorActive = true;
+      const statuses = [];
+      const context = {
+        collectorActive,
+        collectWebsterBibleRefs: () => [{ url: 'https://example.test/1' }, { url: 'https://example.test/2' }],
+        chrome: { runtime: { sendMessage: () => new Promise((resolve, reject) => {
+          resolveRequest = resolve;
+          rejectRequest = reject;
+        }) } },
+        showWebsterStatus: (...args) => statuses.push(args)
+      };
+      vm.runInNewContext(source.slice(start, end) + '\nthis.__open = openAllWebsterRefs;', context);
+      context.__open();
+      expect(resolveRequest, outcome.name + ' request should be pending').toBeTruthy();
+
+      context.collectorActive = false;
+      outcome.settle(resolveRequest, rejectRequest);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(statuses, outcome.name + ' must not recreate status UI after cleanup').toEqual([]);
+    }
+  });
+
   test('renders the collector button and opens collected references in MultiVerse', async ({ page, extensionStorage, extensionWorker }) => {
     await extensionStorage.set({
       masterEnabled: true,
