@@ -650,6 +650,10 @@ try {
   // Keep the manual CI command router's command-line parsing and release-tag grammar covered.
   {
     const router = fs.readFileSync(path.join(root, '.github/workflows/ci-command-router.yml'), 'utf8');
+    assert.ok(router.includes('COMMENT_AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association }}'),
+      'CI command router must inspect the comment author association');
+    assert.ok(router.includes('OWNER|MEMBER|COLLABORATOR'),
+      'CI command router must restrict commands to trusted repository collaborators');
     assert.ok(router.includes('COMMAND%%'), 'CI command router must isolate the first command line');
     assert.ok(router.includes('grep -Eq'), 'CI release router must validate release tags');
     const releaseTagPattern = /^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/;
