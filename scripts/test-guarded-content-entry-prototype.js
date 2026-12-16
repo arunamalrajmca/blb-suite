@@ -2,6 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const {createGuardedContentEntryHandler} = require('../experiments/guarded-content-entry-prototype/guarded-content-entry-handler.cjs');
 
 function fixture(overrides = {}) {
@@ -81,4 +84,48 @@ test('ignores unrelated runtime messages', async () => {
   const result = await handler({type:'unrelated'},sender);
   assert.equal(result.reason,'wrong-message');
   assert.equal(calls.length,0);
+});
+
+const guardSource = fs.readFileSync(path.join(__dirname, '../experiments/guarded-content-entry-prototype/guarded-content-entry.js'), 'utf8');
+function runGuard({url='https://example.test/page', shared=true, sendMessage=() => Promise.resolve()} = {}) {
+  const messages = [];
+  const context = {
+    location:{href:url},
+    chrome:{runtime:{sendMessage(message){messages.push(message); return sendMessage(message);}}},
+  };
+  if (shared) context.BLBShared = {isSensitiveSiteUrl:value => /tamil|tamizh|irctc/i.test(value)};
+  vm.runInNewContext(guardSource, context);
+  return {context,messages};
+}
+
+test('guard stops before requesting feature injection for sensitive query, path, and fragment URLs', () => {
+  for (const url of [
+    'https://example.test/portal/tamil',
+    'https://example.test/portal?next=tamizh',
+    'https://example.test/portal#irctc'
+  ]) {
+    const {context,messages} = runGuard({url});
+    assert.equal(messages.length,0);
+    assert.equal(context.__blbSuiteGuardedEntryRequestedV1,undefined);
+  }
+});
+
+test('guard fails closed when the shared URL policy is unavailable', () => {
+  const {context,messages} = runGuard({shared:false});
+  assert.equal(messages.length,0);
+  assert.equal(context.__blbSuiteGuardedEntryRequestedV1,undefined);
+});
+
+test('guard requests one background activation for an eligible document and suppresses duplicate execution', () => {
+  const {context,messages} = runGuard();
+  vm.runInNewContext(guardSource,context);
+  assert.deepEqual(messages,[{type:'blbSuiteGuardedContentEntryRequestV1'}]);
+  assert.equal(context.__blbSuiteGuardedEntryRequestedV1,true);
+});
+
+test('guard records a rejected background dispatch without falling back to direct injection', async () => {
+  const {context,messages} = runGuard({sendMessage:() => Promise.reject(new Error('worker unavailable'))});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(messages.length,1);
+  assert.equal(context.__blbSuiteGuardedEntryRequestFailedV1,true);
 });
