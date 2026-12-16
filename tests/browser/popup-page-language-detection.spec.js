@@ -1,7 +1,7 @@
 const { test, expect } = require('./fixtures');
 
 async function openPopup(page, extensionId) {
-  await page.goto(\`chrome-extension://\${extensionId}/popup.html\`);
+  await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect.poll(() => page.locator('body').evaluate(body =>
     !body.classList.contains('popup-loading')
   )).toBe(true);
