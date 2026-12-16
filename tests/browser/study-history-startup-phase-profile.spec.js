@@ -46,6 +46,11 @@ const test = base.extend({
       'initial popup settings and tab reads'
     );
     replacePopup(
+      "async function loadSelectedTopic() {\n  const generation = ++selectedTopicLoadGeneration;\n  const data = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});",
+      "async function loadSelectedTopic() {\n  const __blbLoadSelectedStartedAt = performance.now();\n  const generation = ++selectedTopicLoadGeneration;\n  const __blbLoadSelectedStorageStartedAt = performance.now();\n  const data = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.loadSelectedTopicStorageMs = performance.now() - __blbLoadSelectedStorageStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.loadSelectedTopicTotalMs = performance.now() - __blbLoadSelectedStartedAt;",
+      'selected Study topic storage read'
+    );
+    replacePopup(
       "async function refreshStudyState() {\n  const serial = ++studyRefreshSerial;",
       "async function refreshStudyState() {\n  const __blbRefreshStartedAt = performance.now();\n  const serial = ++studyRefreshSerial;",
       'popup refresh start'
@@ -115,6 +120,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
         const row={sample,scenario,sessionCount:datasets[scenario].studySessions.length,topicCount:datasets[scenario].studyTopics.length,
           initialSettingsStorageMs:popupMetrics.initialGetState?.settingsStorageMs,initialTabsQueryMs:popupMetrics.initialGetState?.tabsQueryMs,initialGetStateTotalMs:popupMetrics.initialGetState?.totalMs,
+          loadSelectedTopicStorageMs:popupMetrics.loadSelectedTopicStorageMs,loadSelectedTopicTotalMs:popupMetrics.loadSelectedTopicTotalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
           populateTopicsMs:popupMetrics.populateTopicsMs,popupRefreshTotalMs:popupMetrics.refreshStudyStateMs};
@@ -123,7 +129,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
     }
   }
   const summaries={};
-  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
+  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
   for(const scenario of ['empty','populated']){
     const selected=rows.filter(x=>x.scenario===scenario);
     summaries[scenario]={samples:selected.length,sessionCount:selected[0].sessionCount,topicCount:selected[0].topicCount};
