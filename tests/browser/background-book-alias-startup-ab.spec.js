@@ -64,7 +64,7 @@ test('compares current and pre-indexed book-alias initialization in fresh worker
       fs.cpSync(sourceExtensionPath, variants[variant], { recursive: true });
       const backgroundPath = path.join(variants[variant], 'background.js');
       const source = fs.readFileSync(backgroundPath, 'utf8');
-      const importArrayMatch = source.match(/const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);
+      const importArrayMatch = source.match(/const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);/);
       const importCount = importArrayMatch
         ? [...importArrayMatch[1].matchAll(/[\"']([^\"']+\.js)[\"']/g)].length
         : 0;
