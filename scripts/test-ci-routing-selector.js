@@ -659,6 +659,20 @@ try {
     console.log('PASS: CI command router release-tag contract');
   }
 
+  // Workflow dispatch refs originate from PR branch names and must be JSON-encoded.
+  {
+    const router = fs.readFileSync(path.join(root, '.github/workflows/ci-command-router.yml'), 'utf8');
+    assert.ok(router.includes('jq -n --arg ref "$BUILD_REF"'),
+      'build dispatch must encode arbitrary branch refs as JSON data');
+    assert.ok(router.includes('jq -n --arg ref "$release_tag"'),
+      'release dispatch must encode its ref as JSON data');
+    assert.doesNotMatch(router, /-d .*\\$BUILD_REF| -d .*\\$release_tag/,
+      'workflow dispatch must not interpolate refs into JSON source');
+    const encoded = cp.execFileSync('jq', ['-n', '--arg', 'ref', 'feature/quote"and\\slash', '{ref: $ref}'], { encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(encoded), { ref: 'feature/quote"and\\slash' });
+    console.log('PASS: CI command router safely JSON-encodes workflow dispatch refs');
+  }
+
   // The first-push classifier fallback must opt into every conservative validation output.
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
