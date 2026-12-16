@@ -245,7 +245,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-npm-
       - name: Install dependencies
-        run: npm install --prefer-offline --no-audit --no-fund
+        run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
@@ -321,7 +321,7 @@ jobs:
       - name: Install dependencies
         # actionlint: disable=expression
         if: ${{ matrix['file'] || matrix['files'] || !contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-reference-actions.spec.js') }}
-        run: npm install --prefer-offline --no-audit --no-fund
+        run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         # actionlint: disable=expression
         if: ${{ matrix['file'] || matrix['files'] || !contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-reference-actions.spec.js') }}
@@ -437,7 +437,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-npm-
       - name: Install dependencies
-        run: npm install --prefer-offline --no-audit --no-fund
+        run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
