@@ -12,6 +12,7 @@ The profile runs 31 paired popup starts with alternating order:
 For each popup, the test records service-worker and popup phases:
 
 - The popup's initial settings storage read and active-tab query, which determine when the loading state is removed.
+- The selected-topic storage read performed immediately after the loading screen is removed; this is measured separately from the initial settings read.
 - chrome.storage.local.get for the Study session/topic data.
 - Study session/topic sanitization.
 - Total getStudySessions duration.
