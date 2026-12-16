@@ -78,8 +78,10 @@ async function saveStudySessions(sessions, extra = {}) {
   return cleaned.sessions;
 }
 
-async function getStudySessions() {
-  const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});
+async function getStudySessions({includeAutoStopMinutes = false} = {}) {
+  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};
+  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;
+  const data = await chrome.storage.local.get(defaults);
   const cleaned = sanitizeStudySessions(data.studySessions);
   const cleanedTopics = sanitizeStudyTopics(data.studyTopics);
   const storedCurrentId = data.currentStudySessionId || null;
@@ -122,18 +124,22 @@ async function getStudySessions() {
   return {
     sessions:cleaned.sessions,
     currentId: currentIdIsInvalid ? null : storedCurrentId,
-    savedTopics: cleanedTopics.topics
+    savedTopics: cleanedTopics.topics,
+    ...(includeAutoStopMinutes ? {autoStopMinutes:normalizeStudyAutoStopMinutes(data.studyAutoStopMinutes)} : {})
   };
 }
 
 const STUDY_AUTOSTOP_ALARM = 'blb-study-auto-stop';
 const STUDY_AUTOSTOP_DEFAULT_MINUTES = 15;
 const STUDY_AUTOSTOP_OPTIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+function normalizeStudyAutoStopMinutes(value) {
+  const minutes = Number(value);
+  if (minutes === 0) return 0;
+  return STUDY_AUTOSTOP_OPTIONS.includes(minutes) ? minutes : STUDY_AUTOSTOP_DEFAULT_MINUTES;
+}
 async function getStudyAutoStopMinutes() {
   const data = await chrome.storage.local.get({studyAutoStopMinutes:STUDY_AUTOSTOP_DEFAULT_MINUTES});
-  const value = Number(data.studyAutoStopMinutes);
-  if (value === 0) return 0;
-  return STUDY_AUTOSTOP_OPTIONS.includes(value) ? value : STUDY_AUTOSTOP_DEFAULT_MINUTES;
+  return normalizeStudyAutoStopMinutes(data.studyAutoStopMinutes);
 }
 let studyAutoStopAlarmRefreshGeneration = 0;
 let studyAutoStopAlarmRefreshPromise = Promise.resolve();
@@ -285,7 +291,7 @@ function getStudyUiState() {
 }
 
 async function getStudyUiStateUnlocked() {
-  const data = await getStudySessions();
+  const data = await getStudySessions({includeAutoStopMinutes:true});
   const sessionTopics = studySessionTopics(data.sessions);
   const topics = [...data.savedTopics];
   const topicKeys = new Set(topics.map(topic => normalizeStudyTopicKey(topic)));
@@ -347,6 +353,7 @@ async function getStudyUiStateUnlocked() {
   const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
   return {
     ok:true,
+    autoStopMinutes:data.autoStopMinutes,
     pausedTopic: String(pauseData.studyPausedTopic || ''),
     pausedReason: String(pauseData.studyPauseReason || ''),
     topics,
