@@ -1169,48 +1169,40 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require('node:fs');
-          const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
+          const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
           const median = values => {
             const sorted = [...values].sort((a, b) => a - b);
-            return sorted[Math.floor(sorted.length / 2)];
+            return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
           };
+          const format = value => value === null ? 'not measured' : value.toFixed(3) + ' ms';
+          const importNames = [...new Set(rows.flatMap(row => row.importTimings.map(item => item.script)))];
           const initializerNames = [...new Set(rows.flatMap(row => row.initializerTimings.map(item => item.name)))];
           const listenerNames = [...new Set(rows.flatMap(row => row.listenerTimings.map(item => item.event)))];
-          const normalizationImportMs = median(rows.flatMap(row =>
-            row.importTimings.filter(item => item.script === 'study-session-normalization.js').map(item => item.durationMs)));
-          const normalizationFactoryMs = median(rows.flatMap(row =>
-            row.initializerTimings.filter(item => item.name === 'study-session-normalization-helpers').map(item => item.durationMs)));
-          const multiVerseFactoryMs = median(rows.flatMap(row =>
-            row.initializerTimings.filter(item => item.name === 'multiverse-reference-helpers').map(item => item.durationMs)));
-          const studyExportFactoryMs = median(rows.flatMap(row =>
-            row.initializerTimings.filter(item => item.name === 'study-session-export-helpers').map(item => item.durationMs)));
           const lines = [
             '## Background startup initializer profile',
             '',
             '| Measurement | Median |',
             '|---|---:|',
-            '| Post-import top-level execution | ' + median(rows.map(row => row.postImportTopLevelMs)).toFixed(2) + ' ms |',
-            '| Listener registration total | ' + median(rows.map(row => row.listenerTimings.reduce((sum, item) => sum + item.durationMs, 0))).toFixed(2) + ' ms |',
-            '### Study-session normalization attribution',
+            '| Post-import top-level execution | ' + format(median(rows.map(row => row.postImportTopLevelMs))) + ' |',
+            '| Listener registration total | ' + format(median(rows.map(row => row.listenerTimings.reduce((sum, item) => sum + item.durationMs, 0)))) + ' |',
             '',
-            '| Phase | Median |',
+            '### Startup script import/evaluation',
+            '',
+            '| Script | Median |',
             '|---|---:|',
-            '| study-session-normalization.js import/evaluation | ' + normalizationImportMs.toFixed(3) + ' ms |',
-            '| createStudySessionNormalizationHelpers factory | ' + normalizationFactoryMs.toFixed(3) + ' ms |',
-            '| createMultiVerseReferenceHelpers factory | ' + multiVerseFactoryMs.toFixed(3) + ' ms |',
-            '| createStudySessionExportHelpers factory | ' + studyExportFactoryMs.toFixed(3) + ' ms |',
+            ...importNames.map(script => '| ' + script + ' | ' + format(median(rows.flatMap(row => row.importTimings.filter(item => item.script === script).map(item => item.durationMs)))) + ' |'),
             '',
             '### Synchronous startup calls',
             '',
             '| Initializer | Median |',
             '|---|---:|',
-            ...initializerNames.map(name => '| ' + name + ' | ' + median(rows.flatMap(row => row.initializerTimings.filter(item => item.name === name).map(item => item.durationMs))).toFixed(3) + ' ms |'),
+            ...initializerNames.map(name => '| ' + name + ' | ' + format(median(rows.flatMap(row => row.initializerTimings.filter(item => item.name === name).map(item => item.durationMs)))) + ' |'),
             '',
             '### Listener registrations',
             '',
             '| Event | Median |',
             '|---|---:|',
-            ...listenerNames.map(event => '| ' + event + ' | ' + median(rows.flatMap(row => row.listenerTimings.filter(item => item.event === event).map(item => item.durationMs))).toFixed(3) + ' ms |'),
+            ...listenerNames.map(event => '| ' + event + ' | ' + format(median(rows.flatMap(row => row.listenerTimings.filter(item => item.event === event).map(item => item.durationMs)))) + ' |'),
             '',
             'Samples: ' + rows.length
           ];
