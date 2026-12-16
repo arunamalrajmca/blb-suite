@@ -1488,7 +1488,7 @@ test('profile background worker top-level execution separately from startup impo
     fs.cpSync(sourceExtensionPath, extensionDir, { recursive: true });
     const backgroundPath = path.join(extensionDir, 'background.js');
     let source = fs.readFileSync(backgroundPath, 'utf8');
-    const importArrayMatch = source.match(/const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);
+    const importArrayMatch = source.match(/const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);/);
     const expectedImportCount = importArrayMatch
       ? [...importArrayMatch[1].matchAll(/[\"']([^\"']+\.js)[\"']/g)].length
       : 0;
