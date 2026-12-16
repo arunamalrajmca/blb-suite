@@ -50,11 +50,13 @@ function isNonEnglishPage(snapshot = {}) {
   // When the page omits its language declaration, detect common non-Latin
   // writing systems from a small, bounded sample of visible page text.
   const text = String(snapshot.text || '').slice(0, 4000);
-  const letters = text.match(/\\p{L}/gu) || [];
+  const letters = text.match(/\p{L}/gu) || [];
   if (letters.length < 20) return false;
-  const nonLatinLetters = text.match(/[\\u0B80-\\u0BFF\\u0900-\\u097F\\u0980-\\u09FF\\u0C00-\\u0C7F\\u0D00-\\u0D7F\\u0E00-\\u0E7F\\u0600-\\u06FF\\u0590-\\u05FF\\u0400-\\u04FF\\u0370-\\u03FF\\u4E00-\\u9FFF\\u3040-\\u30FF\\uAC00-\\uD7AF]/g) || [];
+  const nonLatinLetters = text.match(/[\u0B80-\u0BFF\u0900-\u097F\u0980-\u09FF\u0C00-\u0C7F\u0D00-\u0D7F\u0E00-\u0E7F\u0600-\u06FF\u0590-\u05FF\u0400-\u04FF\u0370-\u03FF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/g) || [];
   return nonLatinLetters.length >= 20 && nonLatinLetters.length / letters.length >= 0.2;
 }
+
+globalThis.BLBPopupPageLanguage = Object.freeze({isNonEnglishPage});
 
 async function inspectActivePageLanguage(tab, hasHostAccess) {
   if (!hasHostAccess || !Number.isInteger(tab?.id) || isSensitiveSiteUrl(tab?.url || '')) return false;
@@ -68,7 +70,7 @@ async function inspectActivePageLanguage(tab, hasHostAccess) {
         const parts = [document.title || '', document.querySelector('meta[name="description" i]')?.content || ''];
         for (const node of document.querySelectorAll('main h1, main p, article h1, article p, h1, p')) {
           if (parts.join(' ').length >= 4000) break;
-          const value = String(node.textContent || '').replace(/\\s+/g, ' ').trim();
+          const value = String(node.textContent || '').replace(/\s+/g, ' ').trim();
           if (value.length >= 20) parts.push(value.slice(0, 500));
         }
         return {lang:document.documentElement?.getAttribute('lang') || '', text:parts.join(' ').slice(0,4000)};
