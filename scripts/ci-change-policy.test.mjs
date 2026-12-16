@@ -149,17 +149,17 @@ test('CI release command dispatch forwards the required release_tag workflow inp
 
 test('release publishing checkout does not persist its write-capable GitHub token', () => {
   const release = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
-  const publishingJob = release.split('  package-and-release:\\n')[1] ?? '';
-  const checkout = publishingJob.split('      - name: Build reproducible extension package')[0] ?? '';
-  assert.ok(checkout.includes('uses: actions/checkout@v5'));
-  assert.ok(checkout.includes('ref: ${{ needs.validate.outputs.tag }}'));
-  assert.ok(checkout.includes('persist-credentials: false'));
+  assert.ok(release.includes([
+    'uses: actions/checkout@v5',
+    '        with:',
+    '          ref: ${{ needs.validate.outputs.tag }}',
+    '          persist-credentials: false'
+  ].join('\n')));
   assert.ok(
-    publishingJob.includes('GH_TOKEN: ${{ github.token }}'),
+    release.includes('GH_TOKEN: ${{ github.token }}'),
     'release publishing must continue to receive its token explicitly at the publish step'
   );
 });
-
 test('screenshot workflow scopes its write token to the push step', () => {
   const workflow = readFileSync(new URL('../.github/workflows/generate-store-screenshots.yml', import.meta.url), 'utf8');
   const renderJob = workflow.split('  render:\n')[1] ?? '';
