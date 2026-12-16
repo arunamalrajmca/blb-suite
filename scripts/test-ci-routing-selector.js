@@ -671,15 +671,15 @@ try {
     assert(validateStart >= 0 && packageStart > validateStart, 'release workflow jobs must remain identifiable');
     const validateJob = releaseWorkflow.slice(validateStart, packageStart);
     const packageJob = releaseWorkflow.slice(packageStart);
-    assert.match(validateJob, /permissions:\\s*contents: read/,
+    assert.match(validateJob, /permissions:\s*contents: read/,
       'release validation must have read-only repository access');
-    assert.match(packageJob, /permissions:\\s*contents: write/,
+    assert.match(packageJob, /permissions:\s*contents: write/,
       'only release publication may write repository contents');
-    assert.match(releaseWorkflow, /permissions:\\s*\{\}/,
+    assert.match(releaseWorkflow, /permissions:\s*\{\}/,
       'release workflow must not grant write permissions globally');
 
     const commandRouter = fs.readFileSync(path.join(root, '.github/workflows/ci-command-router.yml'), 'utf8');
-    const permissionBlock = commandRouter.match(/permissions:\\n((?:\\s+[^\\n]+\\n)+)/);
+    const permissionBlock = commandRouter.match(/permissions:\n((?:\s+[^\n]+\n)+)/);
     assert.ok(permissionBlock, 'CI command router must declare explicit permissions');
     assert.match(permissionBlock[1], /issues: write/,
       'CI command router needs issue-label write access');
