@@ -229,7 +229,7 @@ jobs:
             for (const [file, variant] of [[baselineFile, 'baseline'], [candidateFile, 'candidate']]) {
               const retained = [];
               const seen = new Set();
-              for (const [index, line] of fs.readFileSync(file, 'utf8').split(/\\r?\\n/).entries()) {
+              for (const [index, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
                 if (!line.trim()) continue;
                 let record;
                 try { record = JSON.parse(line); }
@@ -244,7 +244,7 @@ jobs:
                 seen.add(record.sample);
                 retained.push(record);
               }
-              fs.writeFileSync(file, retained.map(record => JSON.stringify(record)).join('\\n') +
+              fs.writeFileSync(file, retained.map(record => JSON.stringify(record)).join('\n') +
                 (retained.length ? '\\n' : ''));
             }
             NODE
