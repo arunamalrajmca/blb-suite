@@ -639,7 +639,7 @@ try {
 
   // Matrix data changes test allocation and retain full browser validation.
   resetScenario(base);
-  write('scripts/reference-e2e-matrix.json', '{"group":"test"}\\n');
+  write('scripts/reference-e2e-matrix.json', '{"group":"test"}\n');
   commit('change reference matrix definition');
   result = selectorResult(base);
   assertValue(result, 'full_browser_suite', true, 'reference matrix definition');
@@ -654,7 +654,7 @@ try {
     '.github/workflows/browser-e2e-groups.yml'
   ]) {
     resetScenario(base);
-    write(workflow, 'name: edited browser workflow\\n');
+    write(workflow, 'name: edited browser workflow\n');
     commit('edit workflow definition ' + path.basename(workflow));
     result = selectorResult(base);
     assertValue(result, 'full_browser_suite', false, workflow);
