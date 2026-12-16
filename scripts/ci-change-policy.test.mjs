@@ -159,3 +159,14 @@ test('release publishing checkout does not persist its write-capable GitHub toke
     'release publishing must continue to receive its token explicitly at the publish step'
   );
 });
+
+test('screenshot workflow scopes its write token to the push step', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/generate-store-screenshots.yml', import.meta.url), 'utf8');
+  const renderJob = workflow.split('  render:\n')[1] ?? '';
+  const checkout = renderJob.split('      - name: Set up Python and Chromium')[0] ?? '';
+  const pushStep = renderJob.split('      - name: Commit screenshots to this branch')[1] ?? '';
+  assert.ok(checkout.includes('persist-credentials: false'));
+  assert.ok(pushStep.includes('GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}'));
+  assert.ok(pushStep.includes('git -c http.extraheader='));
+  assert.ok(pushStep.includes('push origin HEAD:chore/chrome-web-store-screenshots'));
+});
