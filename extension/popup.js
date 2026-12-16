@@ -71,7 +71,7 @@ function classifyPopupPageLanguage(snapshot = {}) {
   }
 
   const tokens = text.toLowerCase().match(/\p{L}+/gu) || [];
-  if (tokens.length < 30) return {isNonEnglish:false, language:'unknown', confidence:'low'};
+  if (tokens.length < 15) return {isNonEnglish:false, language:'unknown', confidence:'low'};
   const dictionaries = {
     fr: 'avec dans pour que qui une des les est sont pas sur cette comme nous vous mais plus',
     es: 'que los las una uno para con por del como esta este son pero más también',
