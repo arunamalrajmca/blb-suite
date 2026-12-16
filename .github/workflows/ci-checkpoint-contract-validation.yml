@@ -90,6 +90,7 @@ jobs:
           node --test tests/selector/browser-selector-decisions.test.mjs
           node --test scripts/detect-end-user-production-changes.test.mjs
           node --test scripts/ci-change-policy.test.mjs
+          node scripts/test-ci-routing-selector.js
           node --test scripts/test-file-inventory-helpers.test.mjs
 
           # Exercise the exact test-list extraction and delegation checks used by
