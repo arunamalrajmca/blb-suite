@@ -47,15 +47,6 @@ jobs:
                 "run-none")
                   selected=""
                   ;;
-                "e2e-a")
-                  selected="ci-run-e2e-a"
-                  ;;
-                "e2e-b")
-                  selected="ci-run-e2e-b"
-                  ;;
-                "references")
-                  selected="ci-run-references"
-                  ;;
                 "performance")
                   selected="ci-run-performance"
                   ;;
