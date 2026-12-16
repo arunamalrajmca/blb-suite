@@ -51,6 +51,31 @@ const test = base.extend({
       'selected Study topic storage read'
     );
     replacePopup(
+      "async function refreshStudyAutoStop() {\n  const generation = ++studyAutoStopRefreshGeneration;\n  try {\n    const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyAutoStopMinutes'});",
+      "async function refreshStudyAutoStop() {\n  const __blbAutoStopStartedAt = performance.now();\n  const generation = ++studyAutoStopRefreshGeneration;\n  try {\n    const __blbAutoStopMessageStartedAt = performance.now();\n    const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyAutoStopMinutes'});\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyAutoStopMessageMs = performance.now() - __blbAutoStopMessageStartedAt;",
+      'Study auto-stop message'
+    );
+    replacePopup(
+      "async function refreshStudyAutoStop() {\n  const __blbAutoStopStartedAt = performance.now();",
+      "async function refreshStudyAutoStop() {\n  const __blbAutoStopStartedAt = performance.now();",
+      'Study auto-stop start marker'
+    );
+    replacePopup(
+      "    studyAutoStop.value = String(response.minutes);\n    return true;",
+      "    studyAutoStop.value = String(response.minutes);\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyAutoStopTotalMs = performance.now() - __blbAutoStopStartedAt;\n    return true;",
+      'Study auto-stop completion'
+    );
+    replacePopup(
+      "(async () => {\n  // Sensitive pages get a minimal explanation instead of any extension controls.",
+      "(async () => {\n  const __blbStartupIifeStartedAt = performance.now();\n  // Sensitive pages get a minimal explanation instead of any extension controls.",
+      'popup startup IIFE start'
+    );
+    replacePopup(
+      "  await refreshStudyAutoStop();\n})();",
+      "  await refreshStudyAutoStop();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
+      'popup startup IIFE completion'
+    );
+    replacePopup(
       "async function refreshStudyState() {\n  const serial = ++studyRefreshSerial;",
       "async function refreshStudyState() {\n  const __blbRefreshStartedAt = performance.now();\n  const serial = ++studyRefreshSerial;",
       'popup refresh start'
@@ -121,6 +146,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const row={sample,scenario,sessionCount:datasets[scenario].studySessions.length,topicCount:datasets[scenario].studyTopics.length,
           initialSettingsStorageMs:popupMetrics.initialGetState?.settingsStorageMs,initialTabsQueryMs:popupMetrics.initialGetState?.tabsQueryMs,initialGetStateTotalMs:popupMetrics.initialGetState?.totalMs,
           loadSelectedTopicStorageMs:popupMetrics.loadSelectedTopicStorageMs,loadSelectedTopicTotalMs:popupMetrics.loadSelectedTopicTotalMs,
+          refreshStudyAutoStopMessageMs:popupMetrics.refreshStudyAutoStopMessageMs,refreshStudyAutoStopTotalMs:popupMetrics.refreshStudyAutoStopTotalMs,startupIifeTotalMs:popupMetrics.startupIifeTotalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
           populateTopicsMs:popupMetrics.populateTopicsMs,popupRefreshTotalMs:popupMetrics.refreshStudyStateMs};
@@ -129,7 +155,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
     }
   }
   const summaries={};
-  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
+  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','refreshStudyAutoStopMessageMs','refreshStudyAutoStopTotalMs','startupIifeTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
   for(const scenario of ['empty','populated']){
     const selected=rows.filter(x=>x.scenario===scenario);
     summaries[scenario]={samples:selected.length,sessionCount:selected[0].sessionCount,topicCount:selected[0].topicCount};
