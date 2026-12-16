@@ -33,6 +33,7 @@ test("CI routing registries, browser selectors, change policies, and their test 
   assert.deepEqual(selectAstAudits([
     "scripts/ci-routing-registry.mjs",
     "scripts/select-browser-specs.mjs",
+    "scripts/classify-ci-changes.mjs",
     "scripts/ci-change-policy.mjs",
     "scripts/ci-change-policy.test.mjs",
     "scripts/test-suite-inventory.json",
