@@ -112,7 +112,9 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
                path === ".github/workflows/audit-store-submission-assets.yml" ||
                path === ".github/workflows/verify-store-submission-tools.yml" ||
                path === ".github/workflows/generate-store-screenshots.yml" ||
-               path === ".github/workflows/canonical-book-matrix-runtime.yml") {
+               path === ".github/workflows/canonical-book-matrix-runtime.yml" ||
+               path === ".github/workflows/cancel-pr-runs-on-close.yml" ||
+               path === ".github/workflows/cancel-sibling-runs-on-failure.yml") {
       // Performance reporting and CI audit orchestration do not alter application
       // execution roots. Dedicated workflow/selector contracts cover these edits
       // without launching repository-wide graph scans.
