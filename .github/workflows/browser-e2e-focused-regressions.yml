@@ -245,7 +245,7 @@ jobs:
                 retained.push(record);
               }
               fs.writeFileSync(file, retained.map(record => JSON.stringify(record)).join('\n') +
-                (retained.length ? '\\n' : ''));
+                (retained.length ? '\n' : ''));
             }
             NODE
             progress=0
