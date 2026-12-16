@@ -18,7 +18,8 @@ function git(cwd, ...args) {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
 
-function runScenario(changedPath) {
+function runScenario(changedPaths) {
+  const paths = Array.isArray(changedPaths) ? changedPaths : [changedPaths];
   const root = mkdtempSync(join(tmpdir(), "blb-deterministic-routing-"));
   try {
     for (const [path, content] of [
@@ -34,11 +35,16 @@ function runScenario(changedPath) {
     git(root, "init", "-q");
     git(root, "config", "user.email", "routing-test@example.invalid");
     git(root, "config", "user.name", "Routing test");
+    const baselineSpec = join(root, "tests/browser/omnibox-boolean-operators.spec.js");
+    mkdirSync(dirname(baselineSpec), { recursive: true });
+    writeFileSync(baselineSpec, "import { test } from '@playwright/test';\\n");
     git(root, "add", ".");
     git(root, "commit", "-qm", "baseline");
-    const target = join(root, changedPath);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, "// deterministic tooling change\n");
+    for (const changedPath of paths) {
+      const target = join(root, changedPath);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, "// mixed routing fixture change\\n");
+    }
     git(root, "add", ".");
     git(root, "commit", "-qm", "deterministic tooling change");
     const base = git(root, "rev-parse", "HEAD~1");
@@ -86,6 +92,36 @@ test("build and package tooling edits run package validation without browser or 
     assert.match(browser, /group_b_required=false/, path);
     assert.match(browser, /reference_required=false/, path);
   }
+});
+
+test("mixed documentation and mapped runtime changes retain focused behavioral coverage", () => {
+  const { browser, classification } = runScenario([
+    "README.md",
+    "extension/omnibox-search-helpers.js"
+  ]);
+  assert.match(classification, /runtime_changed=true/);
+  assert.match(classification, /behavioral_validation_required=true/);
+  assert.match(classification, /package_validation_required=true/);
+  assert.match(classification, /package_regression_required=true/);
+  assert.match(browser, /full_browser_suite=false/);
+  assert.ok(browser.includes("changed_specs=tests/browser/omnibox-boolean-operators.spec.js"));
+  assert.match(browser, /group_a_required=true/);
+});
+
+test("documentation plus browser-spec-only changes do not escalate to production suites", () => {
+  const { browser, classification } = runScenario([
+    "docs/ci-routing.md",
+    "tests/browser/omnibox-boolean-operators.spec.js"
+  ]);
+  assert.match(classification, /runtime_changed=false/);
+  assert.match(classification, /behavioral_validation_required=false/);
+  assert.match(classification, /package_validation_required=false/);
+  assert.match(classification, /package_regression_required=false/);
+  assert.match(browser, /full_browser_suite=false/);
+  assert.match(browser, /group_a_required=false/);
+  assert.match(browser, /group_b_required=false/);
+  assert.match(browser, /reference_required=false/);
+  assert.match(browser, /changed_browser_specs=$/m);
 });
 
 test("regression-suite edits do not trigger browser or performance workflows by path", () => {
