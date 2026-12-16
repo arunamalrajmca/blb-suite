@@ -729,3 +729,30 @@ test('requested Google services are explicitly classified as sensitive', async (
   })), domains);
   expect(result).toEqual(domains.map(domain => ({domain, exact:true, subdomain:true, url:true})));
 });
+
+
+test('sensitive-site classifier blocks IRCTC and URLs containing Tamil markers', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => ({
+    irctc: BLBShared.isSensitiveSiteHostname('irctc.co.in'),
+    irctcWww: BLBShared.isSensitiveSiteHostname('www.irctc.co.in'),
+    irctcSubdomain: BLBShared.isSensitiveSiteHostname('www.booking.irctc.co.in'),
+    irctcUrl: BLBShared.isSensitiveSiteUrl('https://www.irctc.co.in/nget/train-search'),
+    tamilPath: BLBShared.isSensitiveSiteUrl('https://example.com/tamil'),
+    tamilCaseInsensitive: BLBShared.isSensitiveSiteUrl('https://example.com/TaMiL/page'),
+    tamizhQuery: BLBShared.isSensitiveSiteUrl('https://example.com/search?q=tamizh'),
+    tamilFragment: BLBShared.isSensitiveSiteUrl('https://example.com/page#tamil-content'),
+    unrelated: BLBShared.isSensitiveSiteUrl('https://example.com/account/profile')
+  }));
+
+  expect(result).toEqual({
+    irctc: true,
+    irctcWww: true,
+    irctcSubdomain: true,
+    irctcUrl: true,
+    tamilPath: true,
+    tamilCaseInsensitive: true,
+    tamizhQuery: true,
+    tamilFragment: true,
+    unrelated: false
+  });
+});
