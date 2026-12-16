@@ -93,7 +93,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // ordinary page context menu available to the extension.
     await pdfPage.bringToFront();
     await pdfPage.waitForTimeout(1200);
-    const focusedWindow = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
+    const focusedWindow = execFileSync('xdotool', ['getactivewindow'], {encoding:'utf8'}).trim();
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
     console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
@@ -105,6 +105,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
+    console.log('Native Chromium X11 active window geometry: ' + JSON.stringify({focusedWindow,windowSize}));
 
     // Keep Chromium's PDF thumbnail sidebar open. The fitted PDF page is
     // centered in the remaining viewport, about 150px right of the full
@@ -232,7 +233,7 @@ test('native Chromium optional-host permission prompt accepts a real grant under
 
   // Capture the actual Chrome permission prompt before accepting it. The
   // prompt belongs to browser chrome, not the extension page renderer.
-  const windowId = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
+  const windowId = execFileSync('xdotool', ['getactivewindow'], {encoding:'utf8'}).trim();
   const promptShot = path.join(process.cwd(), 'test-results', 'native-host-permission-prompt-x11.png');
   fs.mkdirSync(path.dirname(promptShot), {recursive:true});
   execFileSync('import', ['-window','root',promptShot]);
