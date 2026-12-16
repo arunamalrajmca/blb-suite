@@ -202,7 +202,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         // Instrument Study-state work only in the temporary Playwright extension.
         // This separates storage loading from per-topic aggregation without
         // adding timing code or retained state to the shipped extension.
-        const backgroundPath = path.join(extensionPath, 'background.js');
+        const backgroundPath = path.join(extensionPath, 'study-session-service.js');
         let background = fs.readFileSync(backgroundPath, 'utf8');
         const replaceBackgroundOnce = (before, after, label) => {
           if (background.split(before).length !== 2) {
