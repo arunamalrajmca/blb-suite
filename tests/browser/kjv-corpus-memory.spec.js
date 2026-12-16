@@ -142,6 +142,7 @@ async function measureControlVariant() {
   });
   try {
     const measurements = [];
+    const controlPages = [];
     const readControlState = stage => ({
       stage,
       ...readProcessTreeMemory('', profilePath)
@@ -150,11 +151,28 @@ async function measureControlVariant() {
     for (let tabCount = 1; tabCount <= 10; tabCount++) {
       const page = await context.newPage();
       await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+      controlPages.push(page);
       if ([1, 5, 10].includes(tabCount)) {
         const state = readControlState('control-after-' + tabCount + '-tabs');
         if (tabCount === 1) Object.assign(state, await readRendererHeap(context, page));
         measurements.push(state);
       }
+    }
+
+    // Keep one neutral anchor renderer alive while repeated test tabs close.
+    const anchorPage = controlPages.shift();
+    await Promise.all(controlPages.map(page => page.close()));
+    await anchorPage.goto('about:blank');
+    for (let cycle = 1; cycle <= 5; cycle++) {
+      const cyclePages = [];
+      for (let tab = 0; tab < 5; tab++) {
+        const page = await context.newPage();
+        await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+        cyclePages.push(page);
+      }
+      await Promise.all(cyclePages.map(page => page.close()));
+      await readRendererHeap(context, anchorPage);
+      measurements.push(readControlState('control-after-tab-churn-cycle-' + cycle));
     }
     return { variant: 'control', measurements };
   } finally {
@@ -280,6 +298,53 @@ async function measureVariant(variant, extensionPath) {
         measurements.push(state);
       }
     }
+
+    // Close activated documents before repeating five open/close cycles. One
+    // blank anchor tab remains so renderer GC can run after each cycle.
+    const anchorPage = contentPages.shift();
+    await Promise.all(contentPages.map(page => page.close()));
+    await anchorPage.goto('about:blank');
+    await readRendererHeap(context, anchorPage);
+
+    for (let cycle = 1; cycle <= 5; cycle++) {
+      const cyclePages = [];
+      for (let tab = 0; tab < 5; tab++) {
+        const page = await context.newPage();
+        await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+        const activated = await worker.evaluate(async url => {
+          const tabs = await chrome.tabs.query({});
+          const target = tabs.find(candidate => candidate.url === url || candidate.pendingUrl === url);
+          if (!Number.isInteger(target?.id)) return false;
+          return ensureContentScriptInTabWithRetry(target.id, url);
+        }, page.url());
+        if (!activated) throw new Error('Content-script activation failed during tab churn cycle ' + cycle);
+        const marker = await worker.evaluate(async url => {
+          const tabs = await chrome.tabs.query({});
+          const target = tabs.find(candidate => candidate.url === url || candidate.pendingUrl === url);
+          if (!Number.isInteger(target?.id)) return false;
+          const [probe] = await chrome.scripting.executeScript({
+            target: { tabId: target.id },
+            world: 'ISOLATED',
+            func: () => window.__blbSuiteContentScriptFileExecutedV3 === true
+          });
+          return probe?.result === true;
+        }, page.url());
+        if (!marker) throw new Error('Content-script marker missing during tab churn cycle ' + cycle);
+        cyclePages.push(page);
+      }
+      await Promise.all(cyclePages.map(page => page.close()));
+      const remainingTabs = await worker.evaluate(async () =>
+        (await chrome.tabs.query({ url: 'https://example.com/*' })).length
+      );
+      if (remainingTabs !== 0) throw new Error('Content tabs remained open after churn cycle ' + cycle);
+      await readRendererHeap(context, anchorPage);
+      measurements.push(await measureState(
+        context,
+        worker,
+        extensionPath,
+        'after-tab-churn-cycle-' + cycle
+      ));
+    }
     return { variant, measurements };
   } finally {
     await context.close();
@@ -372,7 +437,7 @@ test.describe('KJV corpus retained-memory A/B benchmark', () => {
     }));
 
     for (const record of records) {
-      expect(record.measurements).toHaveLength(record.variant === 'control' ? 4 : 9);
+      expect(record.measurements).toHaveLength(record.variant === 'control' ? 9 : 14);
       for (const measurement of record.measurements) {
         if (record.variant !== 'control') {
           expect(measurement.usedHeapBytes).toBeGreaterThan(0);
