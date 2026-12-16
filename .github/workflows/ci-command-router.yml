@@ -31,7 +31,7 @@ jobs:
 
           # COMMAND is intentionally supplied by the workflow env block above.
           # shellcheck disable=SC2153
-          command="${COMMAND%% <<< "$command"
+          command="${COMMAND%%$'\n'*}"
           selected=""
           build=false
           release_tag=""
