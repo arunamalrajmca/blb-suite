@@ -56,11 +56,6 @@ const test = base.extend({
       'Study auto-stop message'
     );
     replacePopup(
-      "async function refreshStudyAutoStop() {\n  const __blbAutoStopStartedAt = performance.now();",
-      "async function refreshStudyAutoStop() {\n  const __blbAutoStopStartedAt = performance.now();",
-      'Study auto-stop start marker'
-    );
-    replacePopup(
       "    studyAutoStop.value = String(response.minutes);\n    return true;",
       "    studyAutoStop.value = String(response.minutes);\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyAutoStopTotalMs = performance.now() - __blbAutoStopStartedAt;\n    return true;",
       'Study auto-stop completion'
