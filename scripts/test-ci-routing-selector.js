@@ -776,6 +776,8 @@ try {
     assert(performanceBatchSpec.includes('record.baselineSha !== baselineSha || record.candidateSha !== candidateSha') &&
       performanceBatchSpec.includes('baselineSha, candidateSha, handoffMs: result.handoffMs'),
       'batched performance samples must discard stale commit pairs and persist exact baseline/candidate SHAs');
+    assert(performanceBatchSpec.includes('test.skip(true, \'Performance comparison requires the dedicated benchmark workflow\')'),
+      'the performance-only test must remain discoverable but skip outside its dedicated workflow');
     console.log('PASS: all resumable performance samples are scoped to exact baseline/candidate SHAs');
   }
 
