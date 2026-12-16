@@ -106,15 +106,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
 
-    // Close the PDF thumbnail sidebar with a real pointer click. Leaving it
-    // open shifts the rendered page and its selectable text about 150px right.
-    // Chromium's current PDF toolbar hamburger is centered about 115px below
-    // the X11 window origin (the browser tab/address chrome occupies ~96px).
-    execFileSync('xdotool', ['mousemove','--sync',String(windowSize.X + 32),String(windowSize.Y + 115)]);
-    execFileSync('xdotool', ['click','--clearmodifiers','1']);
-    await pdfPage.waitForTimeout(350);
-
-    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
+    // Keep Chromium's PDF thumbnail sidebar open. The fitted PDF page is
+    // centered in the remaining viewport, about 150px right of the full
+    // browser-window center, so target that page center directly.
+    const centerX = windowSize.X + Math.round((windowSize.WIDTH + 300) / 2);
     // The generated PDF's selectable glyph sits at about 79% of the native
     // window height after Chromium fits the page below its toolbar. Use the
     // measured window geometry; --window sends synthetic events that Chromium's
