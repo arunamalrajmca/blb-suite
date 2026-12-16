@@ -20,7 +20,7 @@ For eligible documents, the guard sends one extension runtime message. The backg
 ## Run the isolated logic tests
 
 ```sh
-node --test experiments/guarded-content-entry-prototype/guarded-content-entry-prototype.test.cjs
+node scripts/test-guarded-content-entry-prototype.js
 ```
 
 ## Required next experiment
