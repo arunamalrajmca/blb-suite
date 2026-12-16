@@ -12051,3 +12051,23 @@ test('traces immutable dynamic-source arguments across verified Playwright page.
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+\ntest('reports uncertainty when workflow Node roots use a dynamic working directory', () => {
+  const result = run({
+    '.github/workflows/ci.yml': [
+      'steps:',
+      '  - name: Dynamic working directory',
+      '    working-directory: ${{ github.workspace }}/tools',
+      '    run: node scripts/check.js'
+    ].join('\\n'),
+    'scripts/check.js': 'module.exports = true;',
+    'tools/scripts/check.js': 'module.exports = true;'
+  });
+  assert.ok(result.roots.some(file => file === 'scripts/check.js'), JSON.stringify(result.roots));
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'workflow-dynamic-working-directory' &&
+    item.file === '.github/workflows/ci.yml' &&
+    item.certainty === 'unresolved-workflow-working-directory'
+  ), JSON.stringify(result.uncertainty));
+  assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
+});
