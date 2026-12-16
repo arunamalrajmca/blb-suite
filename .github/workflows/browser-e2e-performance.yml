@@ -284,7 +284,7 @@ jobs:
 
   content-script-startup-cpu-profile:
     name: Content-script startup CPU attribution
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling')) }}
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Comprehensive startup profiling') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

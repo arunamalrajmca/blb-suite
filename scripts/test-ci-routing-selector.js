@@ -725,6 +725,22 @@ try {
     console.log('PASS: workflow-only edit skips unrelated browser E2E: ' + path.basename(workflow));
   }
 
+  // Matched startup CPU profiling requires a pull-request base SHA; manual dispatch has none.
+  {
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-e2e-performance.yml'), 'utf8');
+    const jobStart = workflow.indexOf('  content-script-startup-cpu-profile:');
+    const jobEnd = workflow.indexOf('  corpus-lazy-load-ab:', jobStart);
+    assert(jobStart >= 0 && jobEnd > jobStart, 'content-script startup CPU profile job must exist');
+    const job = workflow.slice(jobStart, jobEnd);
+    assert(job.includes("github.event_name == 'pull_request'"),
+      'matched startup CPU profiling must remain available for PR comparisons');
+    assert(!job.includes("github.event_name == 'workflow_dispatch'"),
+      'manual dispatch must not run a matched PR-base profile without PR_BASE_SHA');
+    assert(job.includes('github.event.pull_request.base.sha'),
+      'matched startup CPU profiling must use the exact PR base SHA');
+    console.log('PASS: matched startup CPU profiling is gated to PRs with a base SHA');
+  }
+
   console.log('All CI routing selector contract checks passed.');
 } catch (error) {
   console.error('FAIL: CI routing selector contract checks:', error.stack || error.message);
