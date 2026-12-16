@@ -162,7 +162,6 @@ async function measureControlVariant() {
     // Keep one neutral anchor renderer alive while repeated test tabs close.
     const anchorPage = controlPages.shift();
     await Promise.all(controlPages.map(page => page.close()));
-    await anchorPage.goto('about:blank');
     for (let cycle = 1; cycle <= 5; cycle++) {
       const cyclePages = [];
       for (let tab = 0; tab < 5; tab++) {
@@ -303,7 +302,6 @@ async function measureVariant(variant, extensionPath) {
     // blank anchor tab remains so renderer GC can run after each cycle.
     const anchorPage = contentPages.shift();
     await Promise.all(contentPages.map(page => page.close()));
-    await anchorPage.goto('about:blank');
     await readRendererHeap(context, anchorPage);
 
     for (let cycle = 1; cycle <= 5; cycle++) {
