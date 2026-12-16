@@ -108,6 +108,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/master-toggle-four-action-recovery.spec.js", "import { test } from './fixtures';\n");
   put(root, "tests/browser/popup-master-toggle-regression.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/popup-site-toggle-independence.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/popup-page-language-detection.spec.js", "const { test, expect } = require('./fixtures');\\n");
   put(root, "tests/browser/facebook-selection-parser.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/substack-selection-parser.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/omnibox-command-routing.spec.js", "import { test } from '@playwright/test';\n");
