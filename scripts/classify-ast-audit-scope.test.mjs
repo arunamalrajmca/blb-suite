@@ -44,6 +44,7 @@ test("CI routing registries, browser selectors, change policies, and their test 
 test("performance profiling workflow-only changes do not launch repository-wide AST scans", () => {
   assert.deepEqual(selectAstAudits([
     ".github/workflows/browser-e2e-performance.yml",
+    ".github/workflows/browser-e2e-reference.yml",
     ".github/workflows/manual-full-test-audit.yml",
     ".github/workflows/ast-audit-scope-regressions.yml",
     ".github/workflows/browser-tests.yml",
