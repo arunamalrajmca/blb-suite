@@ -54,7 +54,7 @@ jobs:
             REPORT="$RUNNER_TEMP/canonical-matrix/playwright-$sample.json"
             START_MS="$(node -p 'Date.now()')"
             echo "Starting isolated canonical matrix sample $sample/3"
-            npx playwright test tests/browser/extension.spec.js \
+            npx playwright test tests/browser/extension-reference-actions.spec.js \
               --grep "all 66 canonical book suffixes resolve through all four actions with both separators" \
               --workers=1 --reporter=json > "$REPORT"
             END_MS="$(node -p 'Date.now()')"
