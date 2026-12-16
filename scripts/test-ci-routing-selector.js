@@ -651,7 +651,7 @@ try {
   // valid four-part release tags while rejecting malformed tags.
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/ci-command-router.yml'), 'utf8');
-    assert.ok(workflow.includes(String.raw\`command="\${COMMAND%%
+    assert.ok(workflow.includes("command=\"${COMMAND%%
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
     const fallbackStart = workflow.indexOf('if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then');
@@ -694,9 +694,9 @@ try {
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
-\\n'*}"\`),
+\\n'*}\""),
       'CI command router must strip all text after the first newline');
-    assert.ok(workflow.includes(String.raw\`printf '%s\\n' "$release_tag" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+
+    assert.ok(workflow.includes("printf '%s\\n' \"$release_tag\" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
     const fallbackStart = workflow.indexOf('if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then');
@@ -739,10 +739,10 @@ try {
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
-\`),
+"),
       'CI release router must validate four numeric version components');
-    const parser = String.raw\`
-      command="\${COMMAND%%
+    const parser = [
+      "command=\"${COMMAND%%
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
     const fallbackStart = workflow.indexOf('if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then');
@@ -785,10 +785,10 @@ try {
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
-\\n'*}"
-      release_tag="\${command#"/ci release "}"
-      printf '%s\\n' "$command" "$release_tag"
-      if printf '%s\\n' "$release_tag" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+
+\\n'*}\"",
+      'release_tag="${command#"/ci release "}"',
+      'printf \'%s\\n\' "$command" "$release_tag"',
+      "if printf '%s\\n' \"$release_tag\" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
     const fallbackStart = workflow.indexOf('if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then');
@@ -831,19 +831,19 @@ try {
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
-; then
-        printf 'valid\\n'
-      else
-        printf 'invalid\\n'
-      fi
-    \`;
+; then",
+      "  printf 'valid\\n'",
+      'else',
+      "  printf 'invalid\\n'",
+      'fi'
+    ].join('\\n');
     const parse = (value) => cp.execFileSync('bash', ['-c', parser], {
       encoding: 'utf8', env: { ...process.env, COMMAND: value }
-    }).trim().split(/\r?\n/);
-    assert.deepEqual(parse('/ci release v5.2.51.110\nextra text'), [
+    }).trim().split(/\\r?\\n/);
+    assert.deepEqual(parse('/ci release v5.2.51.110\\nextra text'), [
       '/ci release v5.2.51.110', 'v5.2.51.110', 'valid'
     ]);
-    assert.equal(parse('/ci release v5.2.51\nextra text').at(-1), 'invalid');
+    assert.equal(parse('/ci release v5.2.51\\nextra text').at(-1), 'invalid');
     assert.equal(parse('/ci release v5.2.51.110x').at(-1), 'invalid');
     console.log('PASS: CI command router handles multiline comments and release-tag validation');
   }
