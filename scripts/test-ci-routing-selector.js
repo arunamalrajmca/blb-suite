@@ -663,6 +663,35 @@ try {
     console.log('PASS: CI command router release-tag contract');
   }
 
+  // Keep workflow token permissions limited to the operations each job performs.
+  {
+    const releaseWorkflow = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+    const validateStart = releaseWorkflow.indexOf('  validate:');
+    const packageStart = releaseWorkflow.indexOf('  package-and-release:', validateStart);
+    assert(validateStart >= 0 && packageStart > validateStart, 'release workflow jobs must remain identifiable');
+    const validateJob = releaseWorkflow.slice(validateStart, packageStart);
+    const packageJob = releaseWorkflow.slice(packageStart);
+    assert.match(validateJob, /permissions:\\s*contents: read/,
+      'release validation must have read-only repository access');
+    assert.match(packageJob, /permissions:\\s*contents: write/,
+      'only release publication may write repository contents');
+    assert.match(releaseWorkflow, /permissions:\\s*\{\}/,
+      'release workflow must not grant write permissions globally');
+
+    const commandRouter = fs.readFileSync(path.join(root, '.github/workflows/ci-command-router.yml'), 'utf8');
+    const permissionBlock = commandRouter.match(/permissions:\\n((?:\\s+[^\\n]+\\n)+)/);
+    assert.ok(permissionBlock, 'CI command router must declare explicit permissions');
+    assert.match(permissionBlock[1], /issues: write/,
+      'CI command router needs issue-label write access');
+    assert.match(permissionBlock[1], /pull-requests: read/,
+      'CI command router only needs read access to inspect PR metadata');
+    assert.match(permissionBlock[1], /actions: write/,
+      'CI command router needs workflow-dispatch access');
+    assert.doesNotMatch(permissionBlock[1], /contents:|pull-requests: write/,
+      'CI command router must not have unnecessary repository-content or PR-write access');
+    console.log('PASS: release and CI-router token permissions follow least privilege');
+  }
+
   // Workflow dispatch refs originate from PR branch names and must be JSON-encoded.
   {
     const router = fs.readFileSync(path.join(root, '.github/workflows/ci-command-router.yml'), 'utf8');
