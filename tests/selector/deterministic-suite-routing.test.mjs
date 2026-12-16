@@ -45,6 +45,7 @@ function runScenario(changedPaths) {
     git(root, "commit", "-qm", "baseline");
     for (const change of paths) {
       if (change && typeof change === "object" && change.rename) {
+        mkdirSync(dirname(join(root, change.rename[1])), { recursive: true });
         git(root, "mv", change.rename[0], change.rename[1]);
         continue;
       }
