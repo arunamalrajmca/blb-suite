@@ -16,6 +16,53 @@ function isSensitiveSiteUrl(value) {
   return BLBShared.isSensitiveSiteUrl(raw);
 }
 
+const BLB_PAGE_LANGUAGE_CACHE_TTL_MS = 30_000;
+const BLB_CHRISTIAN_URL_KEYWORDS = /bible|grace|faith|church|christian/i;
+
+function isChristianRelatedUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (!['http:', 'https:'].includes(url.protocol)) return false;
+    // Match only the hostname and path. A keyword in an unrelated search
+    // query or fragment must not bypass page-language inspection.
+    return BLB_CHRISTIAN_URL_KEYWORDS.test(`${url.hostname} ${url.pathname}`);
+  } catch (_) {
+    return false;
+  }
+}
+
+function pageLanguageCacheKey(tab) {
+  return `blbPopupPageLanguage:${tab.id}:${String(tab.url || '')}`;
+}
+
+async function readCachedPageLanguage(tab) {
+  if (!chrome.storage.session || !Number.isInteger(tab?.id)) return null;
+  const key = pageLanguageCacheKey(tab);
+  try {
+    const stored = (await chrome.storage.session.get(key))?.[key];
+    if (!stored || typeof stored.value !== 'boolean' ||
+        !Number.isFinite(stored.checkedAt) ||
+        Date.now() - stored.checkedAt > BLB_PAGE_LANGUAGE_CACHE_TTL_MS) {
+      if (stored) await chrome.storage.session.remove(key);
+      return null;
+    }
+    return stored.value;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function writeCachedPageLanguage(tab, value) {
+  if (!chrome.storage.session || !Number.isInteger(tab?.id)) return;
+  try {
+    await chrome.storage.session.set({
+      [pageLanguageCacheKey(tab)]: {value:!!value, checkedAt:Date.now()}
+    });
+  } catch (_) {
+    // Caching is an optimization only; inspection remains authoritative.
+  }
+}
+
 function getSiteKey(url, title = '') {
   try {
     const raw = String(url || '');
@@ -56,13 +103,16 @@ function isNonEnglishPage(snapshot = {}) {
   return nonLatinLetters.length >= 20 && nonLatinLetters.length / letters.length >= 0.2;
 }
 
-globalThis.BLBPopupPageLanguage = Object.freeze({isNonEnglishPage});
+globalThis.BLBPopupPageLanguage = Object.freeze({isNonEnglishPage, isChristianRelatedUrl});
 
 async function inspectActivePageLanguage(tab, hasHostAccess) {
-  if (!hasHostAccess || !Number.isInteger(tab?.id) || isSensitiveSiteUrl(tab?.url || '')) return false;
+  if (!hasHostAccess || !Number.isInteger(tab?.id) || isSensitiveSiteUrl(tab?.url || '') ||
+      isChristianRelatedUrl(tab?.url || '')) return false;
   let url;
   try { url = new URL(String(tab.url || '')); } catch (_) { return false; }
   if (!['http:', 'https:'].includes(url.protocol)) return false;
+  const cached = await readCachedPageLanguage(tab);
+  if (cached !== null) return cached;
   try {
     const results = await chrome.scripting.executeScript({
       target:{tabId:tab.id},
@@ -84,7 +134,9 @@ async function inspectActivePageLanguage(tab, hasHostAccess) {
         return {lang, text:parts.join(' ').slice(0,4000)};
       }
     });
-    return isNonEnglishPage(results?.[0]?.result || {});
+    const detected = isNonEnglishPage(results?.[0]?.result || {});
+    await writeCachedPageLanguage(tab, detected);
+    return detected;
   } catch (_) {
     // Fail open: never request or broaden host access just to classify a page.
     return false;
@@ -132,7 +184,8 @@ async function getState() {
       hasSiteSpecificAccess = false;
     }
   }
-  const pageLanguage = !isSensitiveSite && !isBlbSite && !isPdfContext
+  const pageLanguage = !isSensitiveSite && !isBlbSite && !isPdfContext &&
+      !isChristianRelatedUrl(activeUrl)
     ? await inspectActivePageLanguage(activeTab, hasCurrentSiteAccess) : null;
   // Site features are OFF unless explicitly enabled and granted for this host.
   const effectivePageEnabled = Object.prototype.hasOwnProperty.call(pageSites, siteKey)
