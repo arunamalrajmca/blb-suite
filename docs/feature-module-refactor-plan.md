@@ -81,3 +81,14 @@ The desired routing is not “run only one test no matter what”: a genuinely s
 - Feature-specific production changes run their mapped E2E tests; shared, mixed, unmapped and unknown changes stay conservative.
 - Tests and CI selector tests prove the routing decision itself, not merely that the selector script exits successfully.
 - Every extraction is independently reviewable and green before the next one begins.
+
+
+## Status revalidation — 2026-12-16
+
+The baseline and line counts above are historical planning context, not a current inventory. The repository has since advanced beyond release `v5.2.51.104`; the last recorded release is `v5.2.51.110`. Do not use the old baseline version, approximate line ranges, or CI selector description as current-state evidence without rechecking the current files and workflows.
+
+The proposed extraction sequence is **not an active commitment**. Recent work has focused on correctness, lifecycle ownership, focused browser coverage, and measured performance rather than moving code solely to reduce file size. In particular, the Study mutation-queue responsiveness issue was measured and addressed without requiring a broad module extraction.
+
+Resume an extraction only when a concrete maintenance or testing problem demonstrates that a cohesive boundary will provide a net benefit. Apply `docs/REFACTORING_EXTRACTION_POLICY.md`; preserve conservative CI routing for shared or unknown runtime changes. Do not treat the historical sequence below as a backlog that must be completed.
+
+No production refactor, version bump, or release is implied by this status note.
