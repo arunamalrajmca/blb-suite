@@ -3317,7 +3317,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'blbSuiteGetStudyUiState') {
-    try { sendResponse({ok:true, ...(await getStudyUiState())}); } catch (error) { sendResponse({ok:false, error:String(error)}); }
+    try { sendResponse({ok:true, ...(await getStudyUiState({includeAutoStopMinutes:message.includeAutoStopMinutes === true}))}); } catch (error) { sendResponse({ok:false, error:String(error)}); }
     return true;
   }
 
