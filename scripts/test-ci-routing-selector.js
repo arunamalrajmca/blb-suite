@@ -673,6 +673,22 @@ try {
     console.log('PASS: CI command router safely JSON-encodes workflow dispatch refs');
   }
 
+  // The command router must not advertise CI label options that no workflow consumes.
+  {
+    const router = fs.readFileSync(path.join(root, '.github/workflows/ci-command-router.yml'), 'utf8');
+    for (const unsupported of ['e2e-a', 'e2e-b', 'references']) {
+      assert.ok(!router.includes('"' + unsupported + '")'),
+        'CI command router must not advertise unsupported /ci ' + unsupported + '');
+    }
+    assert.ok(router.includes('ci-run-performance'), 'performance command remains wired to its workflow');
+    assert.ok(router.includes('ci-run-hard-gate'), 'hard-gate command remains wired to HARD-GATE');
+    assert.ok(!router.includes('ci-run-build') && !router.includes('ci-run-release'),
+      'direct build and release dispatches must not add inert PR labels');
+    assert.ok(router.includes('build=true') && router.includes('release_tag='),
+      'build and release commands must continue to dispatch their workflows directly');
+    console.log('PASS: CI command router exposes only implemented suite selectors');
+  }
+
   // The first-push classifier fallback must opt into every conservative validation output.
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');

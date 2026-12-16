@@ -47,15 +47,6 @@ jobs:
                 "run-none")
                   selected=""
                   ;;
-                "e2e-a")
-                  selected="ci-run-e2e-a"
-                  ;;
-                "e2e-b")
-                  selected="ci-run-e2e-b"
-                  ;;
-                "references")
-                  selected="ci-run-references"
-                  ;;
                 "performance")
                   selected="ci-run-performance"
                   ;;
@@ -63,7 +54,6 @@ jobs:
                   selected="ci-run-hard-gate"
                   ;;
                 "build")
-                  selected="ci-run-build"
                   build=true
                   ;;
                 "release")
@@ -76,7 +66,6 @@ jobs:
                     echo "Invalid release tag: $release_tag"
                     exit 1
                   fi
-                  selected="ci-run-release"
                   ;;
                 *)
                   echo "Unsupported CI command: $command"
@@ -92,13 +81,8 @@ jobs:
 
           labels=(
             ci-run-all
-            ci-run-e2e-a
-            ci-run-e2e-b
-            ci-run-references
             ci-run-performance
             ci-run-hard-gate
-            ci-run-build
-            ci-run-release
           )
 
           for label in "${labels[@]}"; do
