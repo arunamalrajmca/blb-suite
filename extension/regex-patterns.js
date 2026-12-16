@@ -110,7 +110,8 @@ globalThis.BLBShared = Object.freeze({
     if (raw === lastSensitiveSiteUrlInput) return lastSensitiveSiteUrlResult;
     const result = (() => {
       // Explicit URL substrings are checked across the full URL, including fragments.
-      if (/tamil|tamizh/i.test(raw)) return true;\n      // Browser extension-management pages are intentionally excluded from the sensitive-site list.
+      if (/tamil|tamizh/i.test(raw)) return true;
+      // Browser extension-management pages are intentionally excluded from the sensitive-site list.
       // Other browser-internal pages remain restricted.
       if (/^(?:chrome|brave):\/\/extensions(?:[/?#]|$)/i.test(raw)) return false;
       if (/^(?:chrome|brave):\/\//i.test(raw)) return true;
