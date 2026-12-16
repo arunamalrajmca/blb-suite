@@ -292,6 +292,7 @@ export const studySessionSpecs = new Set(["tests/browser/feature-lifecycle-regre
   "tests/browser/study-backup-restore.spec.js",
   "tests/browser/study-reference-capture.spec.js",
   "tests/browser/study-session-popup-ui-regression.spec.js",
+  "tests/browser/study-auto-stop-ui-state-regression.spec.js",
   "tests/browser/study-session-concurrency.spec.js"
 ]);
 
