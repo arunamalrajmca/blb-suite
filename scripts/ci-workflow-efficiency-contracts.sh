@@ -33,6 +33,21 @@ grep -Fq 'actionlint-${{ runner.os }}-${{ runner.arch }}-v1.7.7' "$contract"
 grep -Fq 'if [[ ! -x "$(go env GOPATH)/bin/actionlint" ]]' "$contract"
 grep -Fq -- '--prefer-offline --no-audit --no-fund' "$contract"
 
+# Non-runtime AST and CI classifier tooling must not start the post-merge References browser workflow.
+reference_workflow=".github/workflows/browser-e2e-reference.yml"
+for excluded in \
+  "classify-ast-audit-scope.mjs" \
+  "classify-ast-audit-scope.test.mjs" \
+  "ast-audit-input-fingerprint.mjs" \
+  "ast-audit-input-fingerprint.test.mjs" \
+  "verify-ast-audit-concurrency-equivalence.mjs" \
+  "ci-change-policy.mjs" \
+  "ci-change-policy.test.mjs"; do
+  grep -Fq "!scripts/$excluded" "$reference_workflow"
+done
+grep -Fq "!scripts/ast-*-audit.js" "$reference_workflow"
+grep -Fq "!scripts/ast-*-audit.test.js" "$reference_workflow"
+
 echo "PASS: CI efficiency contracts."
 
 # The AST job is intentionally skipped on main pushes; the regression gate must accept that one scoped skip.
