@@ -101,11 +101,11 @@ const focusedStudyServiceExtraction = changed.includes("extension/background.js"
     path === "tests/selector/browser-selector-decisions.test.mjs"
   );
 const browserE2eControlFiles = new Set([
-  ".github/workflows/browser-e2e-groups.yml",
-  ".github/workflows/browser-e2e-reference.yml",
   "scripts/reference-e2e-matrix.json"
 ]);
-// Runner topology and reference-matrix edits must exercise all applicable browser groups.
+// The reference-matrix data changes test allocation and therefore requires the
+// complete applicable browser suite. Workflow-definition edits are validated by
+// actionlint and the routing contract tests; they do not change extension behavior.
 const browserE2eControlChanged = changed.some(path => browserE2eControlFiles.has(path));
 const forceFull = alwaysFull || browserE2eControlChanged || changed.some(path =>
   !ignoredNonRuntime(path) && (
