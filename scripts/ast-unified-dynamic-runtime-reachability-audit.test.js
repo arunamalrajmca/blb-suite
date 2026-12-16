@@ -12051,3 +12051,18 @@ test('traces immutable dynamic-source arguments across verified Playwright page.
     assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   }
 });
+
+test('reports dynamic workflow working directories as unresolved runtime roots', () => {
+  const result = run({
+    '.github/workflows/ci.yml': [
+      'steps:',
+      '  - working-directory: "${{ matrix.package-dir }}"',
+      '    run: node scripts/check.mjs'
+    ].join('\\n')
+  });
+  assert.ok(result.uncertainty.some(item =>
+    item.kind === 'unresolved-workflow-working-directory' &&
+    item.file === '.github/workflows/ci.yml' &&
+    item.certainty === 'unresolved-dynamic-workflow-working-directory'
+  ), JSON.stringify(result.uncertainty.filter(item => item.file.includes('ci.yml'))));
+});
