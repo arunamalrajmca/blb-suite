@@ -52,6 +52,7 @@ jobs:
             echo "runtime_changed=true" >> "$GITHUB_OUTPUT"
             echo "behavioral_validation_required=true" >> "$GITHUB_OUTPUT"
             echo "package_validation_required=true" >> "$GITHUB_OUTPUT"
+            echo "package_regression_required=true" >> "$GITHUB_OUTPUT"
           else
             node scripts/classify-ci-changes.mjs "$BASE"
           fi
