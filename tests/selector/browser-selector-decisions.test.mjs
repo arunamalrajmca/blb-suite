@@ -134,6 +134,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/performance.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/popup-startup-profile.spec.js", "import { test } from '@playwright/test';\\n");
   put(root, "tests/browser/study-history-startup-phase-profile.spec.js", "import { test } from '@playwright/test';\\n");
+  put(root, "tests/browser/study-autostop-combined-read-profile.spec.js", "import { test } from '@playwright/test';\\n");
   put(root, "tests/browser/popup-study-history-profile.spec.js", "import { test } from '@playwright/test';\\n");
   put(root, "tests/browser/performance-batch.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/content-script-startup-profile.spec.js", "import { test } from '@playwright/test';\\n");

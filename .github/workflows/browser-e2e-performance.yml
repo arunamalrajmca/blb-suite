@@ -1435,6 +1435,21 @@ jobs:
         run: |
           npx playwright test tests/browser/study-history-startup-phase-profile.spec.js --workers=1 --reporter=line
           test -s "$BLB_STUDY_HISTORY_PHASE_OUTPUT"
+      - name: A/B separate versus combined Study auto-stop read
+        env:
+          BLB_STUDY_AUTOSTOP_AB_SAMPLES: 31
+          BLB_STUDY_AUTOSTOP_AB_OUTPUT: ${{ runner.temp }}/study-autostop-combined-read-ab.jsonl
+        run: |
+          npx playwright test tests/browser/study-autostop-combined-read-profile.spec.js --workers=1 --reporter=line
+          test -s "$BLB_STUDY_AUTOSTOP_AB_OUTPUT"
+      - name: Publish combined Study auto-stop A/B summary
+        if: always()
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/study-autostop-combined-read-ab.jsonl
+        run: |
+          if [[ -f "$PROFILE_PATH" ]]; then
+            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const keys=Object.keys(r.pairedMedianDeltas); const lines=['## Combined Study auto-stop startup A/B','','| Measurement | Combined minus baseline paired median |','|---|---:|',...keys.map(key=>'| '+key+' | '+(r.pairedMedianDeltas[key]===null?'n/a':r.pairedMedianDeltas[key]+' ms')+' |'),'','31 paired repetitions with identical 100-session history. The candidate reads auto-stop preference with Study UI state and skips the separate startup message. All changes are test-only temporary-copy instrumentation.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
+          fi
       - name: Publish Study history startup phase summary
         if: always()
         env:
@@ -1468,6 +1483,7 @@ jobs:
             ${{ runner.temp }}/popup-startup-profile.jsonl
             ${{ runner.temp }}/popup-study-history-profile.jsonl
             ${{ runner.temp }}/study-history-startup-phases.jsonl
+            ${{ runner.temp }}/study-autostop-combined-read-ab.jsonl
           if-no-files-found: ignore
           retention-days: 30
 
