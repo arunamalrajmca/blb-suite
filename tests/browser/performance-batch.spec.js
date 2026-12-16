@@ -293,6 +293,9 @@ async function runScenario(expect, scenario, page, context, worker, extensionId)
 
 test('Interleaved baseline/candidate performance batch preserves isolated samples', async ({}, testInfo) => {
   test.setTimeout(40 * 60 * 1000);
+  if (!baselineSha && !candidateSha) {
+    test.skip(true, 'Performance comparison requires the dedicated benchmark workflow');
+  }
   if (!/^[a-f0-9]{40}$/.test(baselineSha || '') ||
       !/^[a-f0-9]{40}$/.test(candidateSha || '')) {
     throw new Error('Exact baseline and candidate commit SHAs are required for resumable performance samples');
