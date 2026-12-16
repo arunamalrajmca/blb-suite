@@ -226,7 +226,7 @@ test.describe('Webster collector behavior', () => {
         }) } },
         showWebsterStatus: (...args) => statuses.push(args)
       };
-      vm.runInNewContext(source.slice(start, end) + '\\nthis.__open = openAllWebsterRefs;', context);
+      vm.runInNewContext(source.slice(start, end) + '\nthis.__open = openAllWebsterRefs;', context);
       context.__open();
       expect(resolveRequest, outcome.name + ' request should be pending').toBeTruthy();
 
