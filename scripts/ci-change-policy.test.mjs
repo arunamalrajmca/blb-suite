@@ -146,3 +146,27 @@ test('CI release command dispatch forwards the required release_tag workflow inp
     'release dispatch must send both the ref and the required release_tag input'
   );
 });
+
+test('release publishing checkout does not persist its write-capable GitHub token', () => {
+  const release = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
+  assert.ok(release.includes([
+    'uses: actions/checkout@v5',
+    '        with:',
+    '          ref: ${{ needs.validate.outputs.tag }}',
+    '          persist-credentials: false'
+  ].join('\n')));
+  assert.ok(
+    release.includes('GH_TOKEN: ${{ github.token }}'),
+    'release publishing must continue to receive its token explicitly at the publish step'
+  );
+});
+test('screenshot workflow scopes its write token to the push step', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/generate-store-screenshots.yml', import.meta.url), 'utf8');
+  const renderJob = workflow.split('  render:\n')[1] ?? '';
+  const checkout = renderJob.split('      - name: Set up Python and Chromium')[0] ?? '';
+  const pushStep = renderJob.split('      - name: Commit screenshots to this branch')[1] ?? '';
+  assert.ok(checkout.includes('persist-credentials: false'));
+  assert.ok(pushStep.includes('GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}'));
+  assert.ok(pushStep.includes('git -c http.extraheader='));
+  assert.ok(pushStep.includes('push origin HEAD:chore/chrome-web-store-screenshots'));
+});

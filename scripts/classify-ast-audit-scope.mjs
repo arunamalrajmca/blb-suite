@@ -107,6 +107,7 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
                path === ".github/workflows/ci-checkpoint-contract-validation.yml" ||
                path === ".github/workflows/workflow-syntax-validation.yml" ||
                path === ".github/workflows/ci-command-router.yml" ||
+               path === ".github/workflows/release.yml" ||
                path === ".github/workflows/verify-store-assets.yml" ||
                path === ".github/workflows/audit-store-submission-assets.yml" ||
                path === ".github/workflows/verify-store-submission-tools.yml" ||
