@@ -59,3 +59,50 @@ test('a detected non-English page shows the existing sensitive-site warning', as
   await expect(page.locator('#sensitiveNoticeTitle')).toHaveText('Features unavailable on this page');
   await expect(page.locator('#sensitiveNoticeMessage')).toHaveText('KJV Scripture Tools is not available on this page.');
 });
+
+test('Christian-related URL keywords bypass page-language inspection', async ({ page, extensionId }) => {
+  await openPopup(page, extensionId);
+  const matches = await page.evaluate(() => [
+    'https://bible.example.com/',
+    'https://example.com/grace',
+    'https://example.com/faith-and-life',
+    'https://example.com/churches',
+    'https://christian.example.com/'
+  ].map(url => BLBPopupPageLanguage.isChristianRelatedUrl(url)));
+  expect(matches).toEqual([true, true, true, true, true]);
+  const queryOnly = await page.evaluate(() =>
+    BLBPopupPageLanguage.isChristianRelatedUrl('https://example.com/search?q=bible')
+  );
+  expect(queryOnly).toBe(false);
+});
+
+test('page-language result is reused for the same tab and URL', async ({ page, extensionId }) => {
+  await openPopup(page, extensionId);
+  const result = await page.evaluate(async () => {
+    const tab = {id:987654,url:'https://cache-check.example/article'};
+    const key = `blbPopupPageLanguage:${tab.id}:${tab.url}`;
+    await chrome.storage.session.remove(key);
+    let calls = 0;
+    const original = chrome.scripting.executeScript;
+    Object.defineProperty(chrome.scripting, 'executeScript', {
+      configurable:true,
+      value:async () => {
+        calls++;
+        return [{result:{lang:'',text:'தமிழ் மொழியில் எழுதப்பட்ட செய்தி மக்களுக்கான முக்கியமான தகவல்களை வழங்குகிறது. இன்று பல்வேறு நிகழ்வுகள் பற்றிய விரிவான செய்திகள் இங்கே உள்ளன.'}}];
+      }
+    });
+    try {
+      const first = await inspectActivePageLanguage(tab, true);
+      const second = await inspectActivePageLanguage(tab, true);
+      return {first, second, calls};
+    } finally {
+      Object.defineProperty(chrome.scripting, 'executeScript', {
+        configurable:true,
+        writable:true,
+        value:original
+      });
+      await chrome.storage.session.remove(key);
+    }
+  });
+  expect(result).toEqual({first:true, second:true, calls:1});
+});

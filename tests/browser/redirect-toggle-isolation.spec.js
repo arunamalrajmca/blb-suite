@@ -14,6 +14,7 @@ function runPopupState({origins = [], pagePrefs = {}, doublePrefs = {}} = {}) {
     BLB_HOSTNAME: 'blueletterbible.org',
     getSiteKey: () => 'sagacityweb.com',
     isSensitiveSiteUrl: () => false,
+    isChristianRelatedUrl: () => false,
     inspectActivePageLanguage: async () => false,
     deriveSiteCaption: () => 'sagacityweb.com',
     chrome: {

@@ -16,6 +16,53 @@ function isSensitiveSiteUrl(value) {
   return BLBShared.isSensitiveSiteUrl(raw);
 }
 
+const BLB_PAGE_LANGUAGE_CACHE_TTL_MS = 30_000;
+const BLB_CHRISTIAN_URL_KEYWORDS = /bible|grace|faith|church|christian/i;
+
+function isChristianRelatedUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (!['http:', 'https:'].includes(url.protocol)) return false;
+    // Match only the hostname and path. A keyword in an unrelated search
+    // query or fragment must not bypass page-language inspection.
+    return BLB_CHRISTIAN_URL_KEYWORDS.test(`${url.hostname} ${url.pathname}`);
+  } catch (_) {
+    return false;
+  }
+}
+
+function pageLanguageCacheKey(tab) {
+  return `blbPopupPageLanguage:${tab.id}:${String(tab.url || '')}`;
+}
+
+async function readCachedPageLanguage(tab) {
+  if (!chrome.storage.session || !Number.isInteger(tab?.id)) return null;
+  const key = pageLanguageCacheKey(tab);
+  try {
+    const stored = (await chrome.storage.session.get(key))?.[key];
+    if (!stored || typeof stored.value !== 'boolean' ||
+        !Number.isFinite(stored.checkedAt) ||
+        Date.now() - stored.checkedAt > BLB_PAGE_LANGUAGE_CACHE_TTL_MS) {
+      if (stored) await chrome.storage.session.remove(key);
+      return null;
+    }
+    return stored.value;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function writeCachedPageLanguage(tab, value) {
+  if (!chrome.storage.session || !Number.isInteger(tab?.id)) return;
+  try {
+    await chrome.storage.session.set({
+      [pageLanguageCacheKey(tab)]: {value:!!value, checkedAt:Date.now()}
+    });
+  } catch (_) {
+    // Caching is an optimization only; inspection remains authoritative.
+  }
+}
+
 function getSiteKey(url, title = '') {
   try {
     const raw = String(url || '');
@@ -56,27 +103,40 @@ function isNonEnglishPage(snapshot = {}) {
   return nonLatinLetters.length >= 20 && nonLatinLetters.length / letters.length >= 0.2;
 }
 
-globalThis.BLBPopupPageLanguage = Object.freeze({isNonEnglishPage});
+globalThis.BLBPopupPageLanguage = Object.freeze({isNonEnglishPage, isChristianRelatedUrl});
 
 async function inspectActivePageLanguage(tab, hasHostAccess) {
-  if (!hasHostAccess || !Number.isInteger(tab?.id) || isSensitiveSiteUrl(tab?.url || '')) return false;
+  if (!hasHostAccess || !Number.isInteger(tab?.id) || isSensitiveSiteUrl(tab?.url || '') ||
+      isChristianRelatedUrl(tab?.url || '')) return false;
   let url;
   try { url = new URL(String(tab.url || '')); } catch (_) { return false; }
   if (!['http:', 'https:'].includes(url.protocol)) return false;
+  const cached = await readCachedPageLanguage(tab);
+  if (cached !== null) return cached;
   try {
     const results = await chrome.scripting.executeScript({
       target:{tabId:tab.id},
       func:() => {
+        const lang = document.documentElement?.getAttribute('lang') || '';
+        const primaryLanguage = lang.trim().toLowerCase().split(/[-_]/)[0];
+        // A declared non-English language is decisive. Avoid walking page text
+        // on these sites; that DOM scan is needed only when language is absent
+        // or declared English.
+        if (primaryLanguage && !['en', 'und', 'mul', 'zxx'].includes(primaryLanguage)) {
+          return {lang, text:''};
+        }
         const parts = [document.title || '', document.querySelector('meta[name="description" i]')?.content || ''];
         for (const node of document.querySelectorAll('main h1, main p, article h1, article p, h1, p')) {
           if (parts.join(' ').length >= 4000) break;
           const value = String(node.textContent || '').replace(/\s+/g, ' ').trim();
           if (value.length >= 20) parts.push(value.slice(0, 500));
         }
-        return {lang:document.documentElement?.getAttribute('lang') || '', text:parts.join(' ').slice(0,4000)};
+        return {lang, text:parts.join(' ').slice(0,4000)};
       }
     });
-    return isNonEnglishPage(results?.[0]?.result || {});
+    const detected = isNonEnglishPage(results?.[0]?.result || {});
+    await writeCachedPageLanguage(tab, detected);
+    return detected;
   } catch (_) {
     // Fail open: never request or broaden host access just to classify a page.
     return false;
@@ -108,10 +168,15 @@ async function getState() {
   let hasSiteSpecificAccess = true;
   if (!isBlbSite && !isPdfContext && currentSiteOrigin) {
     try {
-      hasCurrentSiteAccess = await chrome.permissions.contains({origins:[currentSiteOrigin]});
+      // These independent permission reads do not depend on each other.
+      // Run them together so popup startup does not pay both async round trips.
+      const [hasAccess, permissions] = await Promise.all([
+        chrome.permissions.contains({origins:[currentSiteOrigin]}),
+        chrome.permissions.getAll()
+      ]);
+      hasCurrentSiteAccess = hasAccess;
       // Wildcard redirect permissions can satisfy contains() for a specific
       // origin. Independent site features require the exact host grant.
-      const permissions = await chrome.permissions.getAll();
       const origins = Array.isArray(permissions?.origins) ? permissions.origins : [];
       hasSiteSpecificAccess = origins.includes(currentSiteOrigin);
     } catch (_) {
@@ -119,7 +184,8 @@ async function getState() {
       hasSiteSpecificAccess = false;
     }
   }
-  const pageLanguage = !isSensitiveSite && !isBlbSite && !isPdfContext
+  const pageLanguage = !isSensitiveSite && !isBlbSite && !isPdfContext &&
+      !isChristianRelatedUrl(activeUrl)
     ? await inspectActivePageLanguage(activeTab, hasCurrentSiteAccess) : null;
   // Site features are OFF unless explicitly enabled and granted for this host.
   const effectivePageEnabled = Object.prototype.hasOwnProperty.call(pageSites, siteKey)
