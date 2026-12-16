@@ -43,13 +43,54 @@ function deriveSiteCaption(siteKey) {
   return host;
 }
 
+function isNonEnglishPage(snapshot = {}) {
+  const language = String(snapshot.lang || '').trim().toLowerCase().split(/[-_]/)[0];
+  if (language && language !== 'en' && language !== 'und' && language !== 'mul' && language !== 'zxx') return true;
+
+  // When the page omits its language declaration, detect common non-Latin
+  // writing systems from a small, bounded sample of visible page text.
+  const text = String(snapshot.text || '').slice(0, 4000);
+  const letters = text.match(/\p{L}/gu) || [];
+  if (letters.length < 20) return false;
+  const nonLatinLetters = text.match(/[\u0B80-\u0BFF\u0900-\u097F\u0980-\u09FF\u0C00-\u0C7F\u0D00-\u0D7F\u0E00-\u0E7F\u0600-\u06FF\u0590-\u05FF\u0400-\u04FF\u0370-\u03FF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/g) || [];
+  return nonLatinLetters.length >= 20 && nonLatinLetters.length / letters.length >= 0.2;
+}
+
+globalThis.BLBPopupPageLanguage = Object.freeze({isNonEnglishPage});
+
+async function inspectActivePageLanguage(tab, hasHostAccess) {
+  if (!hasHostAccess || !Number.isInteger(tab?.id) || isSensitiveSiteUrl(tab?.url || '')) return false;
+  let url;
+  try { url = new URL(String(tab.url || '')); } catch (_) { return false; }
+  if (!['http:', 'https:'].includes(url.protocol)) return false;
+  try {
+    const results = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      func:() => {
+        const parts = [document.title || '', document.querySelector('meta[name="description" i]')?.content || ''];
+        for (const node of document.querySelectorAll('main h1, main p, article h1, article p, h1, p')) {
+          if (parts.join(' ').length >= 4000) break;
+          const value = String(node.textContent || '').replace(/\s+/g, ' ').trim();
+          if (value.length >= 20) parts.push(value.slice(0, 500));
+        }
+        return {lang:document.documentElement?.getAttribute('lang') || '', text:parts.join(' ').slice(0,4000)};
+      }
+    });
+    return isNonEnglishPage(results?.[0]?.result || {});
+  } catch (_) {
+    // Fail open: never request or broaden host access just to classify a page.
+    return false;
+  }
+}
+
 async function getState() {
   const [tabs, data] = await Promise.all([
     chrome.tabs.query({active:true, currentWindow:true}),
     chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false})
   ]);
-  const pageTitle = tabs[0]?.title || '';
-  const activeUrl = String(tabs[0]?.url || '');
+  const activeTab = tabs[0] || null;
+  const pageTitle = activeTab?.title || '';
+  const activeUrl = String(activeTab?.url || '');
   currentSiteUrl = activeUrl;
   try {
     const active = new URL(activeUrl);
@@ -78,6 +119,8 @@ async function getState() {
       hasSiteSpecificAccess = false;
     }
   }
+  const pageLanguage = !isSensitiveSite && !isBlbSite && !isPdfContext
+    ? await inspectActivePageLanguage(activeTab, hasCurrentSiteAccess) : null;
   // Site features are OFF unless explicitly enabled and granted for this host.
   const effectivePageEnabled = Object.prototype.hasOwnProperty.call(pageSites, siteKey)
     && pageSites[siteKey] === true && hasCurrentSiteAccess && hasSiteSpecificAccess;
@@ -94,6 +137,7 @@ async function getState() {
     pageCaption: deriveSiteCaption(siteKey),
     isBlbSite,
     isSensitiveSite,
+    isNonEnglishPage: pageLanguage === true,
     isPdfContext
   };
 }
@@ -105,14 +149,18 @@ if (extensionVersion) {
 }
 
 function showSensitivePageNotice() {
-  document.getElementById('sensitiveNoticeTitle').textContent = 'Features paused on this page';
+  document.getElementById('sensitiveNoticeTitle').textContent = 'Features unavailable on this page';
   document.getElementById('sensitiveNoticeMessage').textContent =
-    'For your privacy, KJV Scripture Tools is disabled on pages that may contain sensitive information.';
+    'KJV Scripture Tools is not available on this page.';
   document.body.classList.add('sensitive-restricted');
 }
 
 function render(state) {
   if (state.isSensitiveSite) {
+    showSensitivePageNotice();
+    return;
+  }
+  if (state.isNonEnglishPage) {
     showSensitivePageNotice();
     return;
   }

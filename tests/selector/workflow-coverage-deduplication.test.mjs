@@ -64,6 +64,7 @@ test("Group A core user actions and toggle/permission suites run in independent 
   assert.ok(core.includes("tests/browser/e2e-core-user-actions.spec.js"));
   const expected = [
     "tests/browser/popup-site-toggle-independence.spec.js",
+    "tests/browser/popup-page-language-detection.spec.js",
     "tests/browser/popup-master-toggle-regression.spec.js",
     "tests/browser/redirect-toggle-isolation.spec.js",
     "tests/browser/optional-host-permission-lifecycle.spec.js"

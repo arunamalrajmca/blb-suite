@@ -27,6 +27,7 @@ export const featureSpecs = [
     paths: ["extension/background.js"],
     specs: [
       "tests/browser/popup-master-toggle-regression.spec.js",
+  "tests/browser/popup-page-language-detection.spec.js",
       "tests/browser/master-toggle-four-action-recovery.spec.js",
       "tests/browser/popup-site-toggle-independence.spec.js",
       "tests/browser/facebook-selection-parser.spec.js",
@@ -129,7 +130,7 @@ export const featureSpecs = [
   },
   {
     paths: ["extension/popup.html", "extension/popup.js"],
-    specs: ["tests/browser/site-feature-defaults.spec.js", "tests/browser/study-session-popup-ui-regression.spec.js", "tests/browser/study-auto-stop-ui-state-regression.spec.js", "tests/browser/study-backup-restore.spec.js", "tests/browser/feature-lifecycle-regressions.spec.js", "tests/browser/redirect-toggle-isolation.spec.js", "tests/browser/popup-master-toggle-regression.spec.js", "tests/browser/pr-422-feature-regressions.spec.js", "tests/browser/popup-site-toggle-independence.spec.js"]
+    specs: ["tests/browser/site-feature-defaults.spec.js", "tests/browser/study-session-popup-ui-regression.spec.js", "tests/browser/study-auto-stop-ui-state-regression.spec.js", "tests/browser/study-backup-restore.spec.js", "tests/browser/feature-lifecycle-regressions.spec.js", "tests/browser/redirect-toggle-isolation.spec.js", "tests/browser/popup-master-toggle-regression.spec.js", "tests/browser/pr-422-feature-regressions.spec.js", "tests/browser/popup-site-toggle-independence.spec.js", "tests/browser/popup-page-language-detection.spec.js"]
   },
   {
     paths: ["extension/kings-bible-collector.js"],
@@ -274,6 +275,7 @@ export const mappedSpecs = new Set(["tests/browser/redirect-hostnames.spec.js",
   "tests/browser/multiverse-clipboard-reference-pattern.spec.js",
   "tests/browser/popup-master-toggle-regression.spec.js",
   "tests/browser/popup-site-toggle-independence.spec.js",
+  "tests/browser/popup-page-language-detection.spec.js",
   "tests/browser/facebook-selection-parser.spec.js",
   "tests/browser/substack-selection-parser.spec.js",
   "tests/browser/omnibox-command-routing.spec.js",
@@ -301,6 +303,7 @@ export const studySessionSpecs = new Set(["tests/browser/feature-lifecycle-regre
 // against the workflow execution/delegation steps to prevent inventory drift.
 export const togglePermissionSpecs = new Set([
   "tests/browser/popup-site-toggle-independence.spec.js",
+  "tests/browser/popup-page-language-detection.spec.js",
   "tests/browser/popup-master-toggle-regression.spec.js",
   "tests/browser/master-toggle-four-action-recovery.spec.js",
   "tests/browser/redirect-toggle-isolation.spec.js",
@@ -340,6 +343,7 @@ export const groupARequiredSpecs = new Set([
   "tests/browser/tutorial-page-behavior.spec.js",
   "tests/browser/site-feature-defaults.spec.js",
   "tests/browser/popup-site-toggle-independence.spec.js",
+  "tests/browser/popup-page-language-detection.spec.js",
   "tests/browser/popup-master-toggle-regression.spec.js",
   "tests/browser/master-toggle-four-action-recovery.spec.js",
   "tests/browser/redirect-toggle-isolation.spec.js",
