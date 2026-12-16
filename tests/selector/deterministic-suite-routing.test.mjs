@@ -38,10 +38,21 @@ function runScenario(changedPaths) {
     const baselineSpec = join(root, "tests/browser/omnibox-boolean-operators.spec.js");
     mkdirSync(dirname(baselineSpec), { recursive: true });
     writeFileSync(baselineSpec, "import { test } from '@playwright/test';\\n");
+    const mappedRuntime = join(root, "extension/omnibox-search-helpers.js");
+    mkdirSync(dirname(mappedRuntime), { recursive: true });
+    writeFileSync(mappedRuntime, "// baseline runtime helper\\n");
     git(root, "add", ".");
     git(root, "commit", "-qm", "baseline");
-    for (const changedPath of paths) {
-      const target = join(root, changedPath);
+    for (const change of paths) {
+      if (change && typeof change === "object" && change.rename) {
+        git(root, "mv", change.rename[0], change.rename[1]);
+        continue;
+      }
+      if (change && typeof change === "object" && change.delete) {
+        git(root, "rm", change.delete);
+        continue;
+      }
+      const target = join(root, change);
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, "// mixed routing fixture change\\n");
     }
@@ -134,4 +145,16 @@ test("deterministic regression changes remain required by the HARD-GATE", () => 
   assert.match(workflowSource, /behavioral_validation_required: \$\{\{ steps\.classify\.outputs\.behavioral_validation_required \}\}/);
   assert.match(workflowSource, /outputs\.behavioral_validation_required == 'true'/);
   assert.match(workflowSource, /outputs\.behavioral_validation_required == 'false'/);
+});
+
+test("runtime-file renames into documentation remain runtime changes and retain mapped coverage", () => {
+  const { browser, classification } = runScenario([
+    { rename: ["extension/omnibox-search-helpers.js", "docs/omnibox-search-helpers.md"] }
+  ]);
+  assert.match(classification, /runtime_changed=true/);
+  assert.match(classification, /behavioral_validation_required=true/);
+  assert.match(classification, /package_regression_required=true/);
+  assert.match(browser, /full_browser_suite=false/);
+  assert.ok(browser.includes("changed_specs=tests/browser/omnibox-boolean-operators.spec.js"));
+  assert.match(browser, /group_a_required=true/);
 });
