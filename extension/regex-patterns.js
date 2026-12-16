@@ -47,7 +47,7 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
   'amazon.com', 'amazon.in', 'paypal.com', 'flipkart.com',
   // Advertising and ad-delivery hosts are excluded from KJV Scripture Tools;
   // this is a feature/popup exclusion only and never blocks network requests.
-  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
+  'irctc.co.in',\n  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
   'googletagservices.com', 'adservice.google.com', 'amazon-adsystem.com',
   'adnxs.com', 'adsrvr.org', 'criteo.com', 'taboola.com', 'outbrain.com'
 ]);
@@ -108,7 +108,7 @@ globalThis.BLBShared = Object.freeze({
     // navigations and SPA URL changes are always reclassified.
     if (raw === lastSensitiveSiteUrlInput) return lastSensitiveSiteUrlResult;
     const result = (() => {
-      // Browser extension-management pages are intentionally excluded from the sensitive-site list.
+      // Explicit URL substrings are checked across the full URL, including fragments.\n      if (/tamil|tamizh/i.test(raw)) return true;\n      // Browser extension-management pages are intentionally excluded from the sensitive-site list.
       // Other browser-internal pages remain restricted.
       if (/^(?:chrome|brave):\/\/extensions(?:[/?#]|$)/i.test(raw)) return false;
       if (/^(?:chrome|brave):\/\//i.test(raw)) return true;
