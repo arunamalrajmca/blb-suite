@@ -813,12 +813,12 @@ async function saveStudyAutoStop() {
 
 let studyRefreshSerial = 0;
 
-async function refreshStudyState() {
+async function refreshStudyState({includeAutoStopMinutes = false} = {}) {
   const serial = ++studyRefreshSerial;
   let response;
   let selectedData;
   try {
-    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});
+    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});
     if (serial !== studyRefreshSerial) return false;
     selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});
   } catch (_) {
@@ -1885,7 +1885,7 @@ document.addEventListener('click', event => {
   }
   if (isSensitivePopup) return;
   await loadSelectedTopic();
-  await refreshStudyState();
+  await refreshStudyState({includeAutoStopMinutes:true});
 })();
 
 
