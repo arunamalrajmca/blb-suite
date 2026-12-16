@@ -829,6 +829,9 @@ async function refreshStudyState() {
   if (serial !== studyRefreshSerial) return false;
   if (!response?.ok) return false;
   studyState = response;
+  if (Number.isFinite(Number(response.autoStopMinutes))) {
+    studyAutoStop.value = String(response.autoStopMinutes);
+  }
   const globallySelectedTopic = titleCase(selectedData[SELECTED_TOPIC_STORAGE_KEY] || '');
   // Initialization can overlap with a fast user edit. Saved state must not
   // overwrite text the user has already entered into the topic field.
@@ -1883,7 +1886,6 @@ document.addEventListener('click', event => {
   if (isSensitivePopup) return;
   await loadSelectedTopic();
   await refreshStudyState();
-  await refreshStudyAutoStop();
 })();
 
 
