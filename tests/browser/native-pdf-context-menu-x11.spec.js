@@ -93,11 +93,29 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // ordinary page context menu available to the extension.
     await pdfPage.bringToFront();
     await pdfPage.waitForTimeout(1200);
-    const focusedWindow = execFileSync('xdotool', ['getactivewindow'], {encoding:'utf8'}).trim();
+    // Prefer Chromium's visible top-level X11 window. In the CI Xvfb
+    // session there is no window manager, so getactivewindow is unavailable
+    // and getwindowfocus can return a blank child surface instead.
+    let visibleChromiumIds = [];
+    try {
+      visibleChromiumIds = execFileSync('xdotool', ['search','--onlyvisible','--class','chromium'], {encoding:'utf8'})
+        .trim().split(/\r?\n/).filter(Boolean);
+    } catch (_) {}
+    const windowCandidates = visibleChromiumIds.map(id => {
+      const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',id], {encoding:'utf8'});
+      const size = Object.fromEntries(geometry.split(/\r?\n/)
+        .map(line => line.match(/^(X|Y|WIDTH|HEIGHT)=(\d+)$/))
+        .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
+      return {id,...size};
+    }).filter(window => window.WIDTH > 1000 && window.HEIGHT > 700)
+      .sort((a,b) => (b.WIDTH * b.HEIGHT) - (a.WIDTH * a.HEIGHT));
+    const focusedWindow = windowCandidates[0]?.id ||
+      execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
-    console.log('Focused native Chromium X11 window: ' + focusedWindow);
+    console.log('Native Chromium X11 window candidates: ' + JSON.stringify(windowCandidates));
+    console.log('Selected native Chromium X11 window: ' + focusedWindow);
 
-    // Read the real window geometry so all pointer input uses screen
+    // Read the real top-level window geometry so all pointer input uses screen
     // coordinates rather than synthetic window-relative X events.
     const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',focusedWindow], {encoding:'utf8'});
     const windowSize = Object.fromEntries(geometry.split(/\r?\n/)
@@ -233,7 +251,7 @@ test('native Chromium optional-host permission prompt accepts a real grant under
 
   // Capture the actual Chrome permission prompt before accepting it. The
   // prompt belongs to browser chrome, not the extension page renderer.
-  const windowId = execFileSync('xdotool', ['getactivewindow'], {encoding:'utf8'}).trim();
+  const windowId = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
   const promptShot = path.join(process.cwd(), 'test-results', 'native-host-permission-prompt-x11.png');
   fs.mkdirSync(path.dirname(promptShot), {recursive:true});
   execFileSync('import', ['-window','root',promptShot]);
