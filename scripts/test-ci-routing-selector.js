@@ -647,6 +647,207 @@ try {
   assertValue(result, 'group_a_required', true, 'reference matrix definition');
   console.log('PASS: reference matrix edits force complete browser validation');
 
+  // The issue-comment router must parse only the first command line and accept
+  // valid four-part release tags while rejecting malformed tags.
+  {
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/ci-command-router.yml'), 'utf8');
+    assert.ok(workflow.includes(String.raw\`command="\${COMMAND%%
+  {
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
+    const fallbackStart = workflow.indexOf('if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then');
+    const fallbackEnd = workflow.indexOf('\n          else', fallbackStart);
+    assert(fallbackStart >= 0 && fallbackEnd > fallbackStart, 'first-push classifier fallback must exist');
+    const fallback = workflow.slice(fallbackStart, fallbackEnd);
+    for (const output of [
+      'runtime_changed=true',
+      'behavioral_validation_required=true',
+      'package_validation_required=true',
+      'package_regression_required=true'
+    ]) {
+      assert(fallback.includes(output), 'first-push fallback must set ' + output);
+    }
+    console.log('PASS: first-push fallback enables package and behavioral regression validation');
+  }
+
+  // Workflow-only edits are covered by workflow linting and routing contracts,
+  // not by rerunning extension behavior suites unrelated to the workflow change.
+  for (const workflow of [
+    '.github/workflows/browser-e2e-reference.yml',
+    '.github/workflows/browser-e2e-groups.yml'
+  ]) {
+    resetScenario(base);
+    write(workflow, 'name: edited browser workflow\n');
+    commit('edit workflow definition ' + path.basename(workflow));
+    result = selectorResult(base);
+    assertValue(result, 'full_browser_suite', false, workflow);
+    assertValue(result, 'reference_required', false, workflow);
+    assertValue(result, 'group_a_required', false, workflow);
+    assertValue(result, 'group_b_required', false, workflow);
+    assertValue(result, 'study_sessions_required', false, workflow);
+    console.log('PASS: workflow-only edit skips unrelated browser E2E: ' + path.basename(workflow));
+  }
+
+  console.log('All CI routing selector contract checks passed.');
+} catch (error) {
+  console.error('FAIL: CI routing selector contract checks:', error.stack || error.message);
+  process.exitCode = 1;
+} finally {
+  fs.rmSync(temp, { recursive: true, force: true });
+}
+\\n'*}"\`),
+      'CI command router must strip all text after the first newline');
+    assert.ok(workflow.includes(String.raw\`printf '%s\\n' "$release_tag" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+
+  {
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
+    const fallbackStart = workflow.indexOf('if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then');
+    const fallbackEnd = workflow.indexOf('\n          else', fallbackStart);
+    assert(fallbackStart >= 0 && fallbackEnd > fallbackStart, 'first-push classifier fallback must exist');
+    const fallback = workflow.slice(fallbackStart, fallbackEnd);
+    for (const output of [
+      'runtime_changed=true',
+      'behavioral_validation_required=true',
+      'package_validation_required=true',
+      'package_regression_required=true'
+    ]) {
+      assert(fallback.includes(output), 'first-push fallback must set ' + output);
+    }
+    console.log('PASS: first-push fallback enables package and behavioral regression validation');
+  }
+
+  // Workflow-only edits are covered by workflow linting and routing contracts,
+  // not by rerunning extension behavior suites unrelated to the workflow change.
+  for (const workflow of [
+    '.github/workflows/browser-e2e-reference.yml',
+    '.github/workflows/browser-e2e-groups.yml'
+  ]) {
+    resetScenario(base);
+    write(workflow, 'name: edited browser workflow\n');
+    commit('edit workflow definition ' + path.basename(workflow));
+    result = selectorResult(base);
+    assertValue(result, 'full_browser_suite', false, workflow);
+    assertValue(result, 'reference_required', false, workflow);
+    assertValue(result, 'group_a_required', false, workflow);
+    assertValue(result, 'group_b_required', false, workflow);
+    assertValue(result, 'study_sessions_required', false, workflow);
+    console.log('PASS: workflow-only edit skips unrelated browser E2E: ' + path.basename(workflow));
+  }
+
+  console.log('All CI routing selector contract checks passed.');
+} catch (error) {
+  console.error('FAIL: CI routing selector contract checks:', error.stack || error.message);
+  process.exitCode = 1;
+} finally {
+  fs.rmSync(temp, { recursive: true, force: true });
+}
+\`),
+      'CI release router must validate four numeric version components');
+    const parser = String.raw\`
+      command="\${COMMAND%%
+  {
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
+    const fallbackStart = workflow.indexOf('if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then');
+    const fallbackEnd = workflow.indexOf('\n          else', fallbackStart);
+    assert(fallbackStart >= 0 && fallbackEnd > fallbackStart, 'first-push classifier fallback must exist');
+    const fallback = workflow.slice(fallbackStart, fallbackEnd);
+    for (const output of [
+      'runtime_changed=true',
+      'behavioral_validation_required=true',
+      'package_validation_required=true',
+      'package_regression_required=true'
+    ]) {
+      assert(fallback.includes(output), 'first-push fallback must set ' + output);
+    }
+    console.log('PASS: first-push fallback enables package and behavioral regression validation');
+  }
+
+  // Workflow-only edits are covered by workflow linting and routing contracts,
+  // not by rerunning extension behavior suites unrelated to the workflow change.
+  for (const workflow of [
+    '.github/workflows/browser-e2e-reference.yml',
+    '.github/workflows/browser-e2e-groups.yml'
+  ]) {
+    resetScenario(base);
+    write(workflow, 'name: edited browser workflow\n');
+    commit('edit workflow definition ' + path.basename(workflow));
+    result = selectorResult(base);
+    assertValue(result, 'full_browser_suite', false, workflow);
+    assertValue(result, 'reference_required', false, workflow);
+    assertValue(result, 'group_a_required', false, workflow);
+    assertValue(result, 'group_b_required', false, workflow);
+    assertValue(result, 'study_sessions_required', false, workflow);
+    console.log('PASS: workflow-only edit skips unrelated browser E2E: ' + path.basename(workflow));
+  }
+
+  console.log('All CI routing selector contract checks passed.');
+} catch (error) {
+  console.error('FAIL: CI routing selector contract checks:', error.stack || error.message);
+  process.exitCode = 1;
+} finally {
+  fs.rmSync(temp, { recursive: true, force: true });
+}
+\\n'*}"
+      release_tag="\${command#"/ci release "}"
+      printf '%s\\n' "$command" "$release_tag"
+      if printf '%s\\n' "$release_tag" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+
+  {
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
+    const fallbackStart = workflow.indexOf('if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then');
+    const fallbackEnd = workflow.indexOf('\n          else', fallbackStart);
+    assert(fallbackStart >= 0 && fallbackEnd > fallbackStart, 'first-push classifier fallback must exist');
+    const fallback = workflow.slice(fallbackStart, fallbackEnd);
+    for (const output of [
+      'runtime_changed=true',
+      'behavioral_validation_required=true',
+      'package_validation_required=true',
+      'package_regression_required=true'
+    ]) {
+      assert(fallback.includes(output), 'first-push fallback must set ' + output);
+    }
+    console.log('PASS: first-push fallback enables package and behavioral regression validation');
+  }
+
+  // Workflow-only edits are covered by workflow linting and routing contracts,
+  // not by rerunning extension behavior suites unrelated to the workflow change.
+  for (const workflow of [
+    '.github/workflows/browser-e2e-reference.yml',
+    '.github/workflows/browser-e2e-groups.yml'
+  ]) {
+    resetScenario(base);
+    write(workflow, 'name: edited browser workflow\n');
+    commit('edit workflow definition ' + path.basename(workflow));
+    result = selectorResult(base);
+    assertValue(result, 'full_browser_suite', false, workflow);
+    assertValue(result, 'reference_required', false, workflow);
+    assertValue(result, 'group_a_required', false, workflow);
+    assertValue(result, 'group_b_required', false, workflow);
+    assertValue(result, 'study_sessions_required', false, workflow);
+    console.log('PASS: workflow-only edit skips unrelated browser E2E: ' + path.basename(workflow));
+  }
+
+  console.log('All CI routing selector contract checks passed.');
+} catch (error) {
+  console.error('FAIL: CI routing selector contract checks:', error.stack || error.message);
+  process.exitCode = 1;
+} finally {
+  fs.rmSync(temp, { recursive: true, force: true });
+}
+; then
+        printf 'valid\\n'
+      else
+        printf 'invalid\\n'
+      fi
+    \`;
+    const parse = (value) => cp.execFileSync('bash', ['-c', parser], {
+      encoding: 'utf8', env: { ...process.env, COMMAND: value }
+    }).trim().split(/\r?\n/);
+    assert.deepEqual(parse('/ci release v5.2.51.110\nextra text'), [
+      '/ci release v5.2.51.110', 'v5.2.51.110', 'valid'
+    ]);
+    assert.equal(parse('/ci release v5.2.51\nextra text').at(-1), 'invalid');
+    assert.equal(parse('/ci release v5.2.51.110x').at(-1), 'invalid');
+    console.log('PASS: CI command router handles multiline comments and release-tag validation');
+  }
+
   // The first-push classifier fallback must opt into every conservative validation output.
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
