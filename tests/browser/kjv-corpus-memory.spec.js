@@ -150,7 +150,7 @@ async function measureControlVariant() {
     measurements.push(readControlState('control-startup'));
     for (let tabCount = 1; tabCount <= 10; tabCount++) {
       const page = await context.newPage();
-      await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+      await page.goto('https://example.com/?blb-memory-control-tab=' + tabCount, { waitUntil: 'domcontentloaded' });
       controlPages.push(page);
       if ([1, 5, 10].includes(tabCount)) {
         const state = readControlState('control-after-' + tabCount + '-tabs');
@@ -166,12 +166,13 @@ async function measureControlVariant() {
       const cyclePages = [];
       for (let tab = 0; tab < 5; tab++) {
         const page = await context.newPage();
-        await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+        await page.goto('https://example.com/?blb-memory-control-cycle=' + cycle + '-tab=' + tab, { waitUntil: 'domcontentloaded' });
         cyclePages.push(page);
       }
       await Promise.all(cyclePages.map(page => page.close()));
-      if (context.pages().length !== 1) {
-        throw new Error('Expected only the persistent control anchor tab after churn cycle ' + cycle);
+      const remainingExamplePages = context.pages().filter(page => page.url().startsWith('https://example.com/')).length;
+      if (remainingExamplePages !== 1) {
+        throw new Error('Expected only the persistent control anchor tab after churn cycle ' + cycle + ', found ' + remainingExamplePages);
       }
       await readRendererHeap(context, anchorPage);
       measurements.push(readControlState('control-after-tab-churn-cycle-' + cycle));
@@ -266,7 +267,7 @@ async function measureVariant(variant, extensionPath) {
     const contentPages = [];
     for (let tabCount = 1; tabCount <= 10; tabCount++) {
       const page = await context.newPage();
-      await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+      await page.goto('https://example.com/?blb-memory-tab=' + tabCount, { waitUntil: 'domcontentloaded' });
       const activated = await worker.evaluate(async url => {
         const tabs = await chrome.tabs.query({});
         const tab = tabs.find(candidate => candidate.url === url || candidate.pendingUrl === url);
@@ -302,7 +303,7 @@ async function measureVariant(variant, extensionPath) {
     }
 
     // Close activated documents before repeating five open/close cycles. One
-    // blank anchor tab remains so renderer GC can run after each cycle.
+    // persistent anchor tab remains so renderer GC can run after each cycle.
     const anchorPage = contentPages.shift();
     await Promise.all(contentPages.map(page => page.close()));
     await readRendererHeap(context, anchorPage);
@@ -311,7 +312,7 @@ async function measureVariant(variant, extensionPath) {
       const cyclePages = [];
       for (let tab = 0; tab < 5; tab++) {
         const page = await context.newPage();
-        await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+        await page.goto('https://example.com/?blb-memory-cycle=' + cycle + '-tab=' + tab, { waitUntil: 'domcontentloaded' });
         const activated = await worker.evaluate(async url => {
           const tabs = await chrome.tabs.query({});
           const target = tabs.find(candidate => candidate.url === url || candidate.pendingUrl === url);
