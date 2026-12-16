@@ -136,3 +136,15 @@ test('HARD-GATE separates package validation from bounded concurrent repository 
     assert.ok(workflow.includes(`start_audit ${name} ${testFile} ${auditFile}`), name);
   }
 });
+
+test('CI release command dispatch forwards the required release_tag workflow input', () => {
+  const router = readFileSync(new URL('../.github/workflows/ci-command-router.yml', import.meta.url), 'utf8');
+  const release = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
+  const inputBlock = release.split('    release_tag:\\n')[1]?.split('\\n  permissions:')[0] ?? '';
+  assert.match(inputBlock, /required: true/);
+  assert.match(inputBlock, /type: string/);
+  assert.ok(
+    router.includes(`--arg ref "$release_tag" --arg release_tag "$release_tag" '{ref: $ref, inputs: {release_tag: $release_tag}}'`),
+    'release dispatch must send both the ref and the required release_tag input'
+  );
+});
