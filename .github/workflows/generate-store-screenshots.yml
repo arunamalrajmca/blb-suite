@@ -26,6 +26,7 @@ jobs:
         with:
           ref: chore/chrome-web-store-screenshots
           token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Set up Python and Chromium
         uses: actions/setup-python@v6
@@ -120,6 +121,8 @@ jobs:
           python /tmp/render_store_screenshots.py
 
       - name: Commit screenshots to this branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -128,5 +131,5 @@ jobs:
             echo "No screenshot changes to commit."
           else
             git commit -m "Improve Chrome Web Store screenshot composition"
-            git push origin HEAD:chore/chrome-web-store-screenshots
+            git -c http.extraheader="AUTHORIZATION: basic $(printf x-access-token:%s "$GH_TOKEN" | base64 -w0)" push origin HEAD:chore/chrome-web-store-screenshots
           fi
