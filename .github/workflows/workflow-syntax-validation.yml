@@ -1,0 +1,56 @@
+name: Workflow Syntax Validation
+run-name: Workflow syntax validation — PR #${{ github.event.pull_request.number || 'manual' }} — Run ${{ github.run_number }}
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflow-syntax-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate every workflow and composite action
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Install actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+      - name: Validate every GitHub Actions workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' workflow_files < <(find .github/workflows -type f \\( -name '*.yml' -o -name '*.yaml' \\) -print0 | sort -z)
+          if (( ${#workflow_files[@]} == 0 )); then
+            echo 'No workflow YAML files were found.' >&2
+            exit 1
+          fi
+          actionlint -ignore 'SC2129|SC2235' "${workflow_files[@]}"
+      - name: Parse every workflow and composite-action YAML file
+        run: |
+          ruby -e '
+            require "yaml"
+            files = Dir.glob([
+              ".github/workflows/**/*.{yml,yaml}",
+              ".github/actions/**/*.{yml,yaml}"
+            ]).sort
+            abort "No GitHub Actions YAML files were found." if files.empty?
+            files.each { |file| YAML.parse_file(file) }
+            puts "Parsed #{files.length} GitHub Actions YAML files."
+          '
