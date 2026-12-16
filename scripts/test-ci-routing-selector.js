@@ -682,6 +682,10 @@ try {
     }
     assert.ok(router.includes('ci-run-performance'), 'performance command remains wired to its workflow');
     assert.ok(router.includes('ci-run-hard-gate'), 'hard-gate command remains wired to HARD-GATE');
+    assert.ok(!router.includes('ci-run-build') && !router.includes('ci-run-release'),
+      'direct build and release dispatches must not add inert PR labels');
+    assert.ok(router.includes('build=true') && router.includes('release_tag='),
+      'build and release commands must continue to dispatch their workflows directly');
     console.log('PASS: CI command router exposes only implemented suite selectors');
   }
 
