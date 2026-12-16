@@ -1,4 +1,4 @@
-const { test, expect } = require('./fixtures');
+const { test: base, expect } = require('./fixtures');
 const fs = require('node:fs');
 const path = require('node:path');
 
