@@ -51,7 +51,8 @@ test("performance profiling workflow-only changes do not launch repository-wide 
     ".github/workflows/release.yml",
     ".github/workflows/canonical-book-matrix-runtime.yml",
     ".github/workflows/cancel-pr-runs-on-close.yml",
-    ".github/workflows/cancel-sibling-runs-on-failure.yml"
+    ".github/workflows/cancel-sibling-runs-on-failure.yml",
+    ".github/workflows/workflow-syntax-validation.yml"
   ]), []);
 });
 
