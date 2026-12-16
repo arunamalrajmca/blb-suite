@@ -76,8 +76,8 @@ These are user-reported manual browser results, not Playwright Chromium results.
 - [x] Recheck the MultiVerse handoff condition and current failsafe duration.
 - [x] Add browser-level copy-event regressions for ordinary copy preservation and native-button-only HTML enrichment.
 - [x] Validate the copy-event regressions against the current unchanged test source. The four cases in `multiverse-clipboard-reference-pattern.spec.js` were included in References workflow run [#48030395774](https://github.com/arunamalrajmca/blb-suite/actions/runs/48030395774); the selection-parser batch completed 30/30 tests with 0 failures and 0 skips. The test file has not changed since the validated commit.
-- [ ] Reconcile the current full browser matrix results with the exact test inventory and report any skipped groups separately.
-- [ ] Decide whether Chrome Stable and Brave are explicit supported release targets; if so, add targeted runs for them. Until then, keep their platform status unverified rather than claiming failure or support.
+- [x] Reconcile the browser-test inventory, execution owners, and recent run results; list the intentionally skipped groups and do not represent change-scoped CI as a full-matrix pass.
+- [x] Decide the browser-brand validation contract: retain Chromium as the full Playwright E2E project, keep the existing Chrome-for-Testing/Brave popup-rendering comparison and user-reported Chrome Stable/Brave manual checks, and do not add separate full E2E browser-brand jobs unless those become an explicit release requirement.
 
 ### Verification revalidation — 2026-12-16
 
@@ -86,3 +86,44 @@ The clipboard regression source remains unchanged from the successful 2026-12-08
 The full browser-matrix reconciliation remains open: the targeted clipboard batch is verified, but this record does not claim that every browser spec or every workflow group was executed in one full-suite run. Chrome Stable and Brave remain covered only by the separately reported manual workflows listed above, not by dedicated automated browser-brand jobs.
 
 No production extension behavior, manifest permission, version, or release metadata is changed by this audit update.
+
+
+## Browser matrix reconciliation — 2026-12-16
+
+### Inventory and full-audit design
+
+- The current repository tree contains **77** files matching `tests/browser/*.spec.js`.
+- `playwright.config.js` defines exactly one Playwright project: `extension-chromium`. The regular Playwright harness is therefore Chromium-only; it is not a Chrome Stable + Brave full-E2E matrix.
+- `.github/workflows/manual-full-test-audit.yml` is the owner of the full browser inventory. It runs `npx playwright test --list`, checks that every one of the 77 spec files is represented, then runs the complete remaining test list in **eight resumable shards**. This expensive audit is separate from ordinary change-scoped PR checks.
+- The full-audit preparation explicitly removes seven native/performance test cases from those eight headless shards. Their dedicated owners are:
+  1. Physical Alt+B service-worker recovery — X11 native-browser workflow.
+  2. Native `_self` prerender activation — X11 native-browser workflow.
+  3. Native `_blank` prerender activation — X11 native-browser workflow.
+  4. Native PDF-viewer context-menu action — X11 native-browser workflow.
+  5. Native optional-host permission prompt — X11 native-browser workflow.
+  6. Show on BLB performance benchmark — dedicated performance workflow.
+  7. Interleaved baseline/candidate performance batch — dedicated performance workflow.
+- `kjv-corpus-memory.spec.js` contains a default unconditional skip explaining that its real memory measurement belongs to the dedicated matched-memory workflow. That skipped test entry is not one of the seven cases removed by the full-audit filter.
+- The inventory also assigns the feature-specific content-script bundle profile to the performance workflow. The full-audit filter does not remove that exact test title, so it remains in the full-audit Playwright list as well. Treat this as intentional dual coverage, not as one of the seven filtered cases; the dedicated performance job may separately profile it when its qualification conditions apply.
+
+### Recent run evidence and skips
+
+| Workflow/run | What it covered | Result and limits |
+|---|---|---|
+| [References & Double-click #49771501383](https://github.com/arunamalrajmca/blb-suite/actions/runs/49771501383) | Post-merge, change-scoped browser suites for the PR #1441 production change | 30 jobs: 28 successful, 2 skipped, 0 failed. The skipped jobs were the changed-spec shard and the test-only focused-behavior suite. The selected feature, reference, clipboard/link, Study, and lifecycle groups passed. This was **not** the full 77-spec audit. |
+| [Native Browser Regressions #49771501243](https://github.com/arunamalrajmca/blb-suite/actions/runs/49771501243) | Dedicated X11 native-browser regression job | Passed. This is Chromium under X11, not Chrome Stable or Brave full E2E. |
+| [Performance #49771501337](https://github.com/arunamalrajmca/blb-suite/actions/runs/49771501337) | Dedicated post-merge performance qualification | The retained-memory A/B job passed. Thirteen other profiling/qualification jobs were skipped because they were not applicable to that change; those skips are not failures and do not imply those profiles ran. |
+| [Popup Chrome-Brave Rendering #49770131444](https://github.com/arunamalrajmca/blb-suite/actions/runs/49770131444) | Popup style/text-metric comparison using Chrome for Testing's Stable channel and Brave | Passed. This is a focused popup comparison, not a full extension E2E suite in both browsers. |
+| [References & Double-click #49773978316](https://github.com/arunamalrajmca/blb-suite/actions/runs/49773978316) | PR #1442 documentation-only change | Gate passed; browser test groups were intentionally skipped because no production behavior changed. This run is not new browser-test execution evidence. |
+
+The current `main` revision after PR #1442 changes only this audit documentation; the production source tested by the post-merge run above is unchanged. No recent run reviewed here executes all 77 browser spec files in the eight-shard full-audit workflow, so **a full 77-spec pass is not claimed for current main**. The full-audit workflow remains available for an explicitly requested full repository audit.
+
+### Browser-brand decision
+
+- **Automated full E2E:** Chromium only, through the `extension-chromium` project.
+- **Automated browser-brand comparison:** Chrome for Testing Stable channel and Brave for the focused popup rendering/metrics workflow only.
+- **Native browser UI:** headed Chromium under X11 in the dedicated native workflow.
+- **Chrome Stable and Brave:** retain the separately reported manual verification for the listed PDF/context-menu, permission, prerender, and shortcut workflows. These reports are not promoted into a claim of full automated cross-browser coverage.
+- **Firefox and WebKit:** not configured or claimed as supported by this audit.
+
+No additional browser installation, browser-brand CI job, production behavior, permission, version, or release metadata is introduced by this documentation reconciliation.
