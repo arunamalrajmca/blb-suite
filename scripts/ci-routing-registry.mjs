@@ -27,6 +27,7 @@ export const featureSpecs = [
     paths: ["extension/background.js"],
     specs: [
       "tests/browser/popup-master-toggle-regression.spec.js",
+  "tests/browser/popup-page-language-detection.spec.js",
       "tests/browser/master-toggle-four-action-recovery.spec.js",
       "tests/browser/popup-site-toggle-independence.spec.js",
       "tests/browser/facebook-selection-parser.spec.js",
