@@ -1528,6 +1528,34 @@ test.describe('core user-visible E2E', () => {
     }
   });
 
+  test('Ampersand-separated same-book verse references resolve as separate MultiVerse entries', async ({ extensionWorker }) => {
+    const parsed = await extensionWorker.evaluate(() =>
+      extractBibleRefsFromSelectedTextUncached('Romans 3:10, 3:28 & 5:8 KJB')
+    );
+    expect(parsed.map(ref => ({
+      book: ref.book, chapter: ref.chapter, from: ref.from, to: ref.to
+    }))).toEqual([
+      {book:'romans', chapter:3, from:10, to:10},
+      {book:'romans', chapter:3, from:28, to:28},
+      {book:'romans', chapter:5, from:8, to:8}
+    ]);
+
+    const fullList = await extensionWorker.evaluate(() =>
+      extractBibleRefsFromSelectedTextUncached(
+        'Romans 3:10, 3:28 & 5:8 KJB\n1 Corinthians 15:1-4 KJB\nEphesians 2:8-9 KJB'
+      )
+    );
+    expect(fullList.map(ref => ({
+      book: ref.book, chapter: ref.chapter, from: ref.from, to: ref.to
+    }))).toEqual([
+      {book:'romans', chapter:3, from:10, to:10},
+      {book:'romans', chapter:3, from:28, to:28},
+      {book:'romans', chapter:5, from:8, to:8},
+      {book:'1 corinthians', chapter:15, from:1, to:4},
+      {book:'ephesians', chapter:2, from:8, to:9}
+    ]);
+  });
+
   test('Same-chapter range resolution covers all 66 books on Double-Click', async ({ page, context, extensionStorage, extensionWorker }) => {
     test.setTimeout(360000);
     const books = await extensionWorker.evaluate(() => BOOKS.map(book => ({

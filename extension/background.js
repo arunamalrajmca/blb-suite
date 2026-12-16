@@ -4318,6 +4318,10 @@ function extractBibleRefsFromSelectedTextUncached(text) {
     // so every parser caller receives the same canonical text.
     .replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gi, '')
     .replace(/[\u00a0\u2007\u202f]/g, ' ')
+    // An ampersand between numeric reference components is a common
+    // same-book list separator (for example, "Romans 3:28 & 5:8").
+    // Normalize only that reference-shaped use; leave prose ampersands intact.
+    .replace(/(?<=\d)\s*&\s*(?=\d+(?:\s*:|\b))/g, '; ')
     // A Unicode dash after a reference can be ordinary authored prose
     // ("John 3:16 — free gift"), not an incomplete verse range. Normalize
     // dash characters only when they introduce a numeric range endpoint;
