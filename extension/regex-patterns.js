@@ -47,7 +47,8 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
   'amazon.com', 'amazon.in', 'paypal.com', 'flipkart.com',
   // Advertising and ad-delivery hosts are excluded from KJV Scripture Tools;
   // this is a feature/popup exclusion only and never blocks network requests.
-  'irctc.co.in',\n  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
+  'irctc.co.in',
+  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
   'googletagservices.com', 'adservice.google.com', 'amazon-adsystem.com',
   'adnxs.com', 'adsrvr.org', 'criteo.com', 'taboola.com', 'outbrain.com'
 ]);
