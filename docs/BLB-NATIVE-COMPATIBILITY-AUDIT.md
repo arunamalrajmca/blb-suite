@@ -75,8 +75,14 @@ These are user-reported manual browser results, not Playwright Chromium results.
 - [x] Recheck the clipboard implementation and remove the obsolete `navigator.clipboard.writeText` description.
 - [x] Recheck the MultiVerse handoff condition and current failsafe duration.
 - [x] Add browser-level copy-event regressions for ordinary copy preservation and native-button-only HTML enrichment.
-- [ ] Validate the new copy-event regressions on the current PR head.
+- [x] Validate the copy-event regressions against the current unchanged test source. The four cases in `multiverse-clipboard-reference-pattern.spec.js` were included in References workflow run [#48030395774](https://github.com/arunamalrajmca/blb-suite/actions/runs/48030395774); the selection-parser batch completed 30/30 tests with 0 failures and 0 skips. The test file has not changed since the validated commit.
 - [ ] Reconcile the current full browser matrix results with the exact test inventory and report any skipped groups separately.
 - [ ] Decide whether Chrome Stable and Brave are explicit supported release targets; if so, add targeted runs for them. Until then, keep their platform status unverified rather than claiming failure or support.
+
+### Verification revalidation — 2026-12-16
+
+The clipboard regression source remains unchanged from the successful 2026-12-08 validation. The latest 2026-12-16 References run did not select this test because it was unrelated to that PR's production-file changes; this is consistent with the repository's test-only edit routing policy. Do not interpret that latest run as a fresh execution of the clipboard cases.
+
+The full browser-matrix reconciliation remains open: the targeted clipboard batch is verified, but this record does not claim that every browser spec or every workflow group was executed in one full-suite run. Chrome Stable and Brave remain covered only by the separately reported manual workflows listed above, not by dedicated automated browser-brand jobs.
 
 No production extension behavior, manifest permission, version, or release metadata is changed by this audit update.
