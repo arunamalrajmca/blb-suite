@@ -34,3 +34,17 @@ In an unpacked Chromium extension build, compare current injection against this 
 6. Extension reload, browser restart, permission revoke/regrant, and master OFF/ON.
 
 Measure from navigation commit to first working Show on BLB / Double-click action, plus guard-to-feature injection latency. Keep existing behavior if the delay is material or any navigation/registration race remains. Do not merge or enable this prototype without those browser checks and performance evidence.
+
+
+## Persistent-registration migration simulation
+
+The test-only `registration-migration.cjs` models an idempotent migration for each existing host registration:
+
+- Replace the existing isolated-world JS list in place with the shared URL policy and guarded entry, preserving the existing match scope and persistence.
+- Only after the guarded entry is confirmed, remove the separate legacy MAIN-world registration.
+- If isolated-world replacement fails, leave MAIN-world registration untouched and report migration pending.
+- If MAIN-world cleanup fails, report pending and retry on the next worker start.
+- Recover MAIN-only partial states by installing the isolated guard first, then removing MAIN.
+- Re-running after a simulated worker restart must converge without duplicate registrations.
+
+This is a mocked API migration simulation, not a production background-worker integration or a browser-restart test. It does not eliminate the non-atomic transition window while a legacy MAIN-world registration is being removed; it makes incomplete cleanup explicit and retryable. Production integration remains blocked until the transition's security implications and real-browser behavior are resolved.
