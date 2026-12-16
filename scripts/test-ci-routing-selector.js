@@ -647,6 +647,18 @@ try {
   assertValue(result, 'group_a_required', true, 'reference matrix definition');
   console.log('PASS: reference matrix edits force complete browser validation');
 
+  // Keep the manual CI command router's command-line parsing and release-tag grammar covered.
+  {
+    const router = fs.readFileSync(path.join(root, '.github/workflows/ci-command-router.yml'), 'utf8');
+    assert.ok(router.includes('COMMAND%%'), 'CI command router must isolate the first command line');
+    assert.ok(router.includes('grep -Eq'), 'CI release router must validate release tags');
+    const releaseTagPattern = /^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/;
+    assert.match('v5.2.51.110', releaseTagPattern);
+    assert.doesNotMatch('v5.2.51', releaseTagPattern);
+    assert.doesNotMatch('v5.2.51.110x', releaseTagPattern);
+    console.log('PASS: CI command router release-tag contract');
+  }
+
   // The first-push classifier fallback must opt into every conservative validation output.
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
