@@ -88,5 +88,10 @@
     "script": "test-guarded-content-entry-lifecycle-integration.js",
     "failure": "guarded content-entry lifecycle integration tests failed\n",
     "success": "guarded entry migration, policy, and document-targeting lifecycle contracts validated"
+  },
+  {
+    "script": "test-guarded-content-entry-build.js",
+    "failure": "guarded-entry disposable extension build tests failed\\n",
+    "success": "guarded-entry disposable MV3 build and production-path isolation validated"
   }
 ]
