@@ -44,7 +44,7 @@ if (!alwaysFull) {
     console.error("Usage: node scripts/select-browser-specs.mjs <base-sha>");
     process.exit(2);
   }
-  changed = run(["diff", "--name-only", "--diff-filter=ACDMRT", `${base}...HEAD`])
+  changed = run(["diff", "--no-renames", "--name-only", "--diff-filter=ACDMRT", `${base}...HEAD`])
     .split("\n").filter(Boolean);
 }
 
