@@ -284,14 +284,14 @@ function normalizeStudyTopic(value) {
   return titleCaseStudyTopic(value);
 }
 
-function getStudyUiState() {
+function getStudyUiState({includeAutoStopMinutes = false} = {}) {
   // Popup state spans sessions and pause metadata. Read it within the same
   // queue as writes so one response cannot mix snapshots from different moments.
-  return runStudyMutation(() => getStudyUiStateUnlocked());
+  return runStudyMutation(() => getStudyUiStateUnlocked({includeAutoStopMinutes}));
 }
 
-async function getStudyUiStateUnlocked() {
-  const data = await getStudySessions({includeAutoStopMinutes:true});
+async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {
+  const data = await getStudySessions({includeAutoStopMinutes});
   const sessionTopics = studySessionTopics(data.sessions);
   const topics = [...data.savedTopics];
   const topicKeys = new Set(topics.map(topic => normalizeStudyTopicKey(topic)));
@@ -353,7 +353,7 @@ async function getStudyUiStateUnlocked() {
   const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
   return {
     ok:true,
-    autoStopMinutes:data.autoStopMinutes,
+    ...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),
     pausedTopic: String(pauseData.studyPausedTopic || ''),
     pausedReason: String(pauseData.studyPauseReason || ''),
     topics,
