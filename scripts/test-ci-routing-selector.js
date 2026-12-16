@@ -647,6 +647,24 @@ try {
   assertValue(result, 'group_a_required', true, 'reference matrix definition');
   console.log('PASS: reference matrix edits force complete browser validation');
 
+  // The first-push classifier fallback must opt into every conservative validation output.
+  {
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-tests.yml'), 'utf8');
+    const fallbackStart = workflow.indexOf('if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then');
+    const fallbackEnd = workflow.indexOf('\n          else', fallbackStart);
+    assert(fallbackStart >= 0 && fallbackEnd > fallbackStart, 'first-push classifier fallback must exist');
+    const fallback = workflow.slice(fallbackStart, fallbackEnd);
+    for (const output of [
+      'runtime_changed=true',
+      'behavioral_validation_required=true',
+      'package_validation_required=true',
+      'package_regression_required=true'
+    ]) {
+      assert(fallback.includes(output), 'first-push fallback must set ' + output);
+    }
+    console.log('PASS: first-push fallback enables package and behavioral regression validation');
+  }
+
   // Workflow-only edits are covered by workflow linting and routing contracts,
   // not by rerunning extension behavior suites unrelated to the workflow change.
   for (const workflow of [
