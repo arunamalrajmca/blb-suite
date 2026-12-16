@@ -1220,6 +1220,103 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  background-book-alias-memory-profile:
+    name: Background book-alias retained-memory A/B profile
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Book alias memory profiling') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Cache npm download data
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node22-npm-
+
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Run 31 paired fresh-worker alias startup and retained-heap profiles
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_PROFILE_BACKGROUND_BOOK_ALIAS_AB: 1
+          BLB_BACKGROUND_BOOK_ALIAS_AB_SAMPLES: 31
+          BLB_BACKGROUND_BOOK_ALIAS_AB_OUTPUT: ${{ runner.temp }}/background-book-alias-memory-ab.jsonl
+        run: |
+          npx playwright test tests/browser/background-book-alias-startup-ab.spec.js --grep "compares current and pre-indexed book-alias initialization" --workers=1 --reporter=line
+          test -s "$BLB_BACKGROUND_BOOK_ALIAS_AB_OUTPUT"
+
+      - name: Summarize alias startup and retained-heap A/B
+        if: always()
+        env:
+          PROFILE_PATH: ${{ runner.temp }}/background-book-alias-memory-ab.jsonl
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const profilePath = process.env.PROFILE_PATH;
+          if (!fs.existsSync(profilePath) || !fs.statSync(profilePath).size) {
+            console.log('Book-alias memory profile output is unavailable; see the profile test result above.');
+            process.exit(0);
+          }
+          const rows = fs.readFileSync(profilePath, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
+          const median = values => {
+            const sorted = [...values].sort((a, b) => a - b);
+            return sorted[Math.floor(sorted.length / 2)];
+          };
+          const mib = value => (value / 1048576).toFixed(3) + ' MiB';
+          if (rows.length !== 31 || !rows.every(row => row.outputsEquivalent)) {
+            throw new Error('Expected 31 paired samples with exact alias output equivalence.');
+          }
+          const lines = [
+            '## Book-alias startup and retained-heap A/B',
+            '',
+            '| Measurement | Current per-book scan | Scoped pre-indexed map | Candidate delta |',
+            '|---|---:|---:|---:|',
+            '| Alias initialization | ' + median(rows.map(row => row.baselineAliasInitializationMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.indexedAliasInitializationMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.aliasInitializationDeltaMs)).toFixed(2) + ' ms |',
+            '| Full worker startup | ' + median(rows.map(row => row.baselineStartupToScriptEndMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.indexedStartupToScriptEndMs)).toFixed(2) + ' ms | ' + median(rows.map(row => row.startupDeltaMs)).toFixed(2) + ' ms |',
+            '| Worker used heap after GC | ' + mib(median(rows.map(row => row.baselineWorkerUsedHeapBytes))) + ' | ' + mib(median(rows.map(row => row.indexedWorkerUsedHeapBytes))) + ' | ' + mib(median(rows.map(row => row.workerUsedHeapDeltaBytes))) + ' |',
+            '| Worker embedder heap after GC | ' + mib(median(rows.map(row => row.baselineWorkerEmbedderHeapBytes))) + ' | ' + mib(median(rows.map(row => row.indexedWorkerEmbedderHeapBytes))) + ' | ' + mib(median(rows.map(row => row.workerEmbedderHeapDeltaBytes))) + ' |',
+            '',
+            'Alias initialization improved in ' + rows.filter(row => row.aliasInitializationDeltaMs < 0).length + '/31 pairs; full startup improved in ' + rows.filter(row => row.startupDeltaMs < 0).length + '/31 pairs.',
+            'Exact alias output equivalence: ' + rows.every(row => row.outputsEquivalent) + '.',
+            'Heap measurements are service-worker Runtime.getHeapUsage values after explicit HeapProfiler.collectGarbage. The candidate index is scoped to an IIFE so it is not intentionally retained after alias construction.'
+          ];
+          const summary = lines.join('\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
+          console.log(summary);
+          NODE
+
+      - name: Upload book-alias retained-memory profile
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: blb-background-book-alias-retained-memory
+          path: ${{ runner.temp }}/background-book-alias-memory-ab.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
+
   popup-startup-phase-profile:
     name: Popup startup phase attribution profile
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (startsWith(github.event.pull_request.title, '[Performance] Popup startup phase attribution') || startsWith(github.event.pull_request.title, '[Performance] Fix Study popup profile snapshot race'))) }}
