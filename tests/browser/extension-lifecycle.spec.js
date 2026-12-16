@@ -2625,7 +2625,7 @@ test('Show on BLB cleanup releases its global page-selection handler references'
 
 test('guarded dynamic entry runs in Chromium without injecting features on sensitive URLs', async ({
   page, extensionWorker, extensionStorage, extensionPath
-}) => {
+}, testInfo) => {
   // Isolated browser experiment: only the experimental guard is dynamically
   // registered. A test-only worker listener exercises real Chromium messaging
   // and exact document-ID-targeted injection; production files are untouched.
@@ -2760,6 +2760,10 @@ test('guarded dynamic entry runs in Chromium without injecting features on sensi
       fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
         `\n### Guarded-entry Chromium timing\n\nGuard-to-feature delay (ms): \`${JSON.stringify(benchmark)}\`\n`);
     }
+    await testInfo.attach('guarded-entry-chromium-timing.json', {
+      body: JSON.stringify(benchmark, null, 2),
+      contentType: 'application/json'
+    });
     const allowedRequestCount = await extensionWorker.evaluate(() => globalThis.__blbGuardedPrototypeRequests);
     expect(allowedRequestCount).toBe(5);
 
