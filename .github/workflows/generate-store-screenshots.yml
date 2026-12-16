@@ -22,14 +22,14 @@ jobs:
       contents: write
     steps:
       - name: Check out screenshot branch
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: chore/chrome-web-store-screenshots
           token: ${{ secrets.GITHUB_TOKEN }}
           persist-credentials: false
 
       - name: Set up Python and Chromium
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 

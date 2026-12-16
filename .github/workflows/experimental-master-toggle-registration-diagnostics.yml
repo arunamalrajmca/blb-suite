@@ -22,13 +22,13 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Checkout selected ref
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -70,7 +70,7 @@ jobs:
           run: node scripts/run-checkpointed-playwright-repeats.mjs 'tests/browser/optional-host-permission-lifecycle.spec.js' 'current-tab activation falls back when persistent content-script registration fails' 24 4 4 1
       - name: Upload resumable registration diagnostic checkpoints
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: master-toggle-repeat-checkpoints-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/blb-ci-checkpoints/
@@ -79,7 +79,7 @@ jobs:
 
       - name: Upload registration traces and Playwright failure evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: master-toggle-registration-diagnostics-${{ github.run_id }}
           path: ${{ runner.temp }}/master-toggle-diagnostics
