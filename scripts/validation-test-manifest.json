@@ -47,7 +47,7 @@
   {
     "script": "test-single-word-selection-normalization.js",
     "failure": "single-word selection normalization tests failed\n",
-    "success": "single-word selection normalization contracts validated"
+    "success": "single-word selection-normalization contracts validated"
   },
   {
     "script": "test-multiverse-reference-helpers.js",
@@ -83,5 +83,10 @@
     "script": "test-guarded-content-entry-migration.js",
     "failure": "guarded content-entry migration tests failed\\n",
     "success": "guarded registration migration and restart-recovery contracts validated"
+  },
+  {
+    "script": "test-guarded-content-entry-lifecycle-integration.js",
+    "failure": "guarded content-entry lifecycle integration tests failed\n",
+    "success": "guarded entry migration, policy, and document-targeting lifecycle contracts validated"
   }
 ]
