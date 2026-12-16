@@ -35,7 +35,9 @@ function runScenario(changedPaths) {
     git(root, "init", "-q");
     git(root, "config", "user.email", "routing-test@example.invalid");
     git(root, "config", "user.name", "Routing test");
-    put(root, "tests/browser/omnibox-boolean-operators.spec.js", "import { test } from '@playwright/test';\\n");
+    const baselineSpec = join(root, "tests/browser/omnibox-boolean-operators.spec.js");
+    mkdirSync(dirname(baselineSpec), { recursive: true });
+    writeFileSync(baselineSpec, "import { test } from '@playwright/test';\\n");
     git(root, "add", ".");
     git(root, "commit", "-qm", "baseline");
     for (const changedPath of paths) {
