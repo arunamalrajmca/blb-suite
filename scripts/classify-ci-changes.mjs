@@ -19,7 +19,7 @@ if (!base || !/^[0-9a-f]{7,40}$/i.test(base)) {
 
 const run = (args) => execFileSync("git", args, { encoding: "utf8" }).trimEnd();
 // Include deletions and type changes: removing runtime code can change behavior too.
-const changed = run(["diff", "--name-only", "--diff-filter=ACDMRT", `${base}...${"HEAD"}`])
+const changed = run(["diff", "--no-renames", "--name-only", "--diff-filter=ACDMRT", `${base}...${"HEAD"}`])
   .split("\n").filter(Boolean);
 
 if (!changed.length) {
