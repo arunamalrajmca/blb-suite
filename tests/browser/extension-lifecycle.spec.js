@@ -2725,12 +2725,36 @@ test('guarded dynamic entry runs in Chromium without injecting features on sensi
       injectedAt: expect.any(Number),
       guardStartedAt: expect.any(Number)
     });
-    const timing = await readIsolatedState();
-    expect(timing.injectedAt - timing.guardStartedAt).toBeGreaterThanOrEqual(0);
-    expect(timing.injectedAt - timing.guardStartedAt).toBeLessThan(5000);
+    const timingSamples = [];
+    const firstTiming = await readIsolatedState();
+    timingSamples.push(firstTiming.injectedAt - firstTiming.guardStartedAt);
     expect(await readMainWorldMarker()).toBe(true);
+
+    // Repeat on fresh documents so the workflow exposes the actual measured
+    // guard-to-feature overhead, including the first (possibly cold) dispatch.
+    for (let sample = 1; sample < 5; sample++) {
+      await page.goto(`https://example.com/guarded-entry-allowed-${sample}`, { waitUntil:'domcontentloaded' });
+      await expect.poll(readIsolatedState, { timeout:10000 }).toMatchObject({
+        injectedAt: expect.any(Number),
+        guardStartedAt: expect.any(Number)
+      });
+      const state = await readIsolatedState();
+      timingSamples.push(state.injectedAt - state.guardStartedAt);
+      expect(await readMainWorldMarker()).toBe(true);
+    }
+    for (const elapsedMs of timingSamples) {
+      expect(elapsedMs).toBeGreaterThanOrEqual(0);
+      expect(elapsedMs).toBeLessThan(5000);
+    }
+    const sortedTimings = [...timingSamples].sort((a, b) => a - b);
+    console.log('[guarded-entry-benchmark] guard-to-feature ms:', JSON.stringify({
+      samples: timingSamples.map(value => Number(value.toFixed(2))),
+      min: Number(sortedTimings[0].toFixed(2)),
+      median: Number(sortedTimings[2].toFixed(2)),
+      max: Number(sortedTimings[sortedTimings.length - 1].toFixed(2))
+    }));
     const allowedRequestCount = await extensionWorker.evaluate(() => globalThis.__blbGuardedPrototypeRequests);
-    expect(allowedRequestCount).toBe(1);
+    expect(allowedRequestCount).toBe(5);
 
     // The real shared URL policy must stop path, query, and fragment cases
     // before a background request is sent.
