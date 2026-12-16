@@ -19,11 +19,11 @@ function createGuardedContentEntryHandler({
         !sender.documentId) return {ok:false, reason:'untrusted-sender'};
     if (isSensitiveSiteUrl(sender.url)) return {ok:false, reason:'sensitive-document'};
 
-    const tab = sender.tab;
+    const tab = {...sender.tab, url:sender.url};
     const settings = await getSettings();
     if (settings?.masterEnabled === false ||
         !(await hasHostAccessForTab(tab)) ||
-        !(await shouldInjectContentScriptForTab({...tab, url:sender.url}, settings))) {
+        !(await shouldInjectContentScriptForTab(tab, settings))) {
       return {ok:false, reason:'not-eligible'};
     }
 
