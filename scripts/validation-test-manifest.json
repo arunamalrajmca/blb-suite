@@ -78,5 +78,10 @@
     "script": "test-guarded-content-entry-prototype.js",
     "failure": "guarded content-entry prototype tests failed\n",
     "success": "guarded content-entry prototype authorization tests passed"
+  },
+  {
+    "script": "test-guarded-content-entry-migration.js",
+    "failure": "guarded content-entry migration tests failed\\n",
+    "success": "guarded registration migration and restart-recovery contracts validated"
   }
 ]
