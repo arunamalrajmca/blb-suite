@@ -319,29 +319,29 @@ test('proves the production Study and master-toggle Promise queue callback owner
   assert.ok(unresolvedQueueCallbacks.some(item => item.detail.includes('runStudyMutation argument[0]')));
   assert.ok(unresolvedQueueCallbacks.some(item => item.detail.includes('runMasterToggle argument[0]')));
 
-  // These public wrappers receive only fixed data arguments from their callers.
-  // Do not reintroduce arbitrary rest-argument forwarding that obscures whether
-  // caller-controlled values can cross an internal callback boundary.
+  // These public wrappers are owned by the Study service module, not
+  // background.js. Keep this contract check attached to the implementation.
+  const studyService = fs.readFileSync(path.resolve(__dirname, '../extension/study-session-service.js'), 'utf8');
   const wrappers = [
     ['updateStudyAutoStopMinutes', 'value, refreshAlarm', 'updateStudyAutoStopMinutesUnlocked(value, refreshAlarm)'],
-    ['startStudyTopicFromPopup', 'title, note = "", refreshAlarm', 'startStudyTopicFromPopupUnlocked(title, note, refreshAlarm)'],
-    ['stopStudyRecording', "reason = 'manual', clearAlarm", 'stopStudyRecordingUnlocked(reason, clearAlarm)'],
+    ['startStudyTopicFromPopup', 'title, note = "", refreshAlarm, requestId = \'\'', 'startStudyTopicFromPopupUnlocked(title, note, refreshAlarm, !!token)'],
+    ['stopStudyRecording', "reason = 'manual', clearAlarm, expectedSessionId = ''", 'stopStudyRecordingUnlocked(reason, clearAlarm, expectedSessionId)'],
     ['addStudyNoteToTopic', 'topic, note, expectedSessionId = ""', 'addStudyNoteToTopicUnlocked(topic, note, expectedSessionId)'],
     ['updateStudyNoteToTopic', 'topic, originalNote, note, expectedSessionId = ""', 'updateStudyNoteToTopicUnlocked(topic, originalNote, note, expectedSessionId)'],
-    ['recordStudyRefs', 'refs', 'recordStudyRefsUnlocked(refs)'],
-    ['recordStudyStrong', 'entry', 'recordStudyStrongUnlocked(entry)'],
-    ['recordStudySearchTerm', 'text', 'recordStudySearchTermUnlocked(text)'],
-    ['recordStudyEntry', 'text, book, parsed, version = "kjv"', 'recordStudyEntryUnlocked(text, book, parsed, version)'],
-    ['clearStudyTopic', 'topic, clearAlarm', 'clearStudyTopicUnlocked(topic, clearAlarm)'],
+    ['recordStudyRefs', 'refs, expectedSessionId = undefined', 'recordStudyRefsUnlocked(refs, expectedSessionId)'],
+    ['recordStudyStrong', 'entry, expectedSessionId = undefined', 'recordStudyStrongUnlocked(entry, expectedSessionId)'],
+    ['recordStudySearchTerm', 'text, expectedSessionId = undefined', 'recordStudySearchTermUnlocked(text, expectedSessionId)'],
+    ['recordStudyEntry', 'text, book, parsed, version = "kjv", expectedSessionId = undefined', 'recordStudyEntryUnlocked(text, book, parsed, version, expectedSessionId)'],
+    ['clearStudyTopic', 'topic, clearAlarm, expectedCurrentSessionId = null', 'clearStudyTopicUnlocked(topic, clearAlarm, expectedCurrentSessionId)'],
     ['clearStudySessions', 'clearAlarm', 'clearStudySessionsUnlocked(clearAlarm)'],
     ['checkStudyAutoStop', '', 'checkStudyAutoStopUnlocked()'],
     ['restoreStudyBackupFromPopup', 'study', 'restoreStudyBackupFromPopupUnlocked(study)']
   ];
   for (const [name, parameters, forwarded] of wrappers) {
     const signature = `function ${name}(${parameters})`;
-    assert.ok(background.includes(signature), `missing explicit wrapper signature: ${signature}`);
-    assert.ok(background.includes(forwarded), `missing fixed argument forwarding: ${forwarded}`);
-    assert.ok(!background.includes(`function ${name}(...args)`), `variadic wrapper reintroduced: ${name}`);
+    assert.ok(studyService.includes(signature), `missing explicit Study service wrapper signature: ${signature}`);
+    assert.ok(studyService.includes(forwarded), `missing fixed Study service argument forwarding: ${forwarded}`);
+    assert.ok(!studyService.includes(`function ${name}(...args)`), `variadic Study service wrapper reintroduced: ${name}`);
   }
 });
 
