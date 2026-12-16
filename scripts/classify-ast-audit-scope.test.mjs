@@ -48,7 +48,8 @@ test("performance profiling workflow-only changes do not launch repository-wide 
     ".github/workflows/ast-audit-scope-regressions.yml",
     ".github/workflows/browser-tests.yml",
     ".github/workflows/ci-checkpoint-contract-validation.yml",
-    ".github/workflows/release.yml"
+    ".github/workflows/release.yml",
+    ".github/workflows/canonical-book-matrix-runtime.yml"
   ]), []);
 });
 
