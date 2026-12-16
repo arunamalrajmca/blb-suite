@@ -343,6 +343,7 @@ export const groupARequiredSpecs = new Set([
   "tests/browser/tutorial-page-behavior.spec.js",
   "tests/browser/site-feature-defaults.spec.js",
   "tests/browser/popup-site-toggle-independence.spec.js",
+  "tests/browser/popup-page-language-detection.spec.js",
   "tests/browser/popup-master-toggle-regression.spec.js",
   "tests/browser/master-toggle-four-action-recovery.spec.js",
   "tests/browser/redirect-toggle-isolation.spec.js",
