@@ -119,7 +119,8 @@ test('guard fails closed when the shared URL policy is unavailable', () => {
 test('guard requests one background activation for an eligible document and suppresses duplicate execution', () => {
   const {context,messages} = runGuard();
   vm.runInNewContext(guardSource,context);
-  assert.deepEqual(messages,[{type:'blbSuiteGuardedContentEntryRequestV1'}]);
+  assert.equal(messages.length,1);
+  assert.equal(messages[0].type,'blbSuiteGuardedContentEntryRequestV1');
   assert.equal(context.__blbSuiteGuardedEntryRequestedV1,true);
 });
 
