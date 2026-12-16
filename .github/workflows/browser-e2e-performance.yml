@@ -1239,7 +1239,7 @@ jobs:
           BLB_POPUP_PHASE_SAMPLES: 31
           BLB_POPUP_PHASE_OUTPUT: ${{ runner.temp }}/popup-startup-phases.jsonl
         run: |
-          npx playwright test tests/browser/popup-startup-profile.spec.js --workers=1 --reporter=line
+          npx playwright test tests/browser/popup-startup-profile.spec.js --grep "profile popup startup phases" --workers=1 --reporter=line
           test -s "$BLB_POPUP_PHASE_OUTPUT"
       - name: Publish popup phase summary
         if: always()
@@ -1298,7 +1298,7 @@ jobs:
           BLB_POPUP_STARTUP_SAMPLES: 31
           BLB_POPUP_STARTUP_OUTPUT: ${{ runner.temp }}/popup-startup-profile.jsonl
         run: |
-          npx playwright test tests/browser/popup-startup-profile.spec.js --workers=1 --reporter=line
+          npx playwright test tests/browser/popup-startup-profile.spec.js --grep "profile popup cold-document startup and primary UI readiness" --workers=1 --reporter=line
           test -s "$BLB_POPUP_STARTUP_OUTPUT"
       - name: Publish popup startup summary
         if: always()

@@ -741,6 +741,23 @@ try {
     console.log('PASS: matched startup CPU profiling is gated to PRs with a base SHA');
   }
 
+  // Popup phase attribution and cold-document timing are separate profiles; run only their owned test.
+  {
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-e2e-performance.yml'), 'utf8');
+    const phaseStart = workflow.indexOf('  popup-startup-phase-profile:');
+    const coldStart = workflow.indexOf('  popup-startup-profile:', phaseStart);
+    const featureStart = workflow.indexOf('  feature-specific-content-bundle-profile:', coldStart);
+    assert(phaseStart >= 0 && coldStart > phaseStart && featureStart > coldStart,
+      'popup startup profile jobs must remain separately identifiable');
+    const phaseJob = workflow.slice(phaseStart, coldStart);
+    const coldJob = workflow.slice(coldStart, featureStart);
+    assert(phaseJob.includes('--grep "profile popup startup phases"'),
+      'phase attribution job must run only its phase-profile test');
+    assert(coldJob.includes('--grep "profile popup cold-document startup and primary UI readiness"'),
+      'cold-document job must run only its cold-document timing test');
+    console.log('PASS: popup startup jobs run disjoint profile tests');
+  }
+
   console.log('All CI routing selector contract checks passed.');
 } catch (error) {
   console.error('FAIL: CI routing selector contract checks:', error.stack || error.message);
