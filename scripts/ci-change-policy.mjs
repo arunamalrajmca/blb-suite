@@ -45,7 +45,11 @@ export function isNonRuntimePath(path) {
 }
 
 export function requiresPackageValidation(path) {
-  return path.startsWith("tests/selector/")
+  // Extension assets are non-runtime for browser E2E, but still need package
+  // validation so missing or malformed packaged resources are caught.
+  return path.startsWith("extension/icons/")
+    || path.startsWith("extension/store-assets/")
+    || path.startsWith("tests/selector/")
     || path.startsWith("regression-suite/")
     || path === "scripts/select-browser-specs.mjs"
     || path === "scripts/select-reference-matrix.mjs"
@@ -68,7 +72,9 @@ export function requiresPackageValidation(path) {
 }
 
 export function requiresPackageRegression(path) {
-  return path.startsWith("extension/")
+  return (path.startsWith("extension/")
+      && !path.startsWith("extension/icons/")
+      && !path.startsWith("extension/store-assets/"))
     || path.startsWith("regression-suite/")
     || path === "package.json"
     || path === "package-lock.json";

@@ -55,6 +55,19 @@ test('runtime and regression-suite inputs still require package validation and p
   }
 });
 
+test('packaged extension assets require package validation but not runtime or package regressions', () => {
+  for (const path of [
+    'extension/icons/icon16.png',
+    'extension/icons/icon48.png',
+    'extension/icons/icon128.png',
+    'extension/store-assets/screenshot.png'
+  ]) {
+    assert.equal(isNonRuntimePath(path), true, path);
+    assert.equal(requiresPackageValidation(path), true, path);
+    assert.equal(requiresPackageRegression(path), false, path);
+  }
+});
+
 test('selector and CI routing changes retain their targeted validation without running package regressions', () => {
   for (const path of [
     'tests/selector/browser-selector-decisions.test.mjs',
