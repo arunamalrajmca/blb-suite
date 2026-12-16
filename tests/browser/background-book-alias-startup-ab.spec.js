@@ -57,11 +57,21 @@ test('compares current and pre-indexed book-alias initialization in fresh worker
     return sorted[Math.floor(sorted.length / 2)];
   };
 
+  let expectedImportCount = 0;
+
   try {
     for (const variant of ['baseline', 'indexed']) {
       fs.cpSync(sourceExtensionPath, variants[variant], { recursive: true });
       const backgroundPath = path.join(variants[variant], 'background.js');
       const source = fs.readFileSync(backgroundPath, 'utf8');
+      const importArrayMatch = source.match(/const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);/);
+      const importCount = importArrayMatch
+        ? [...importArrayMatch[1].matchAll(/[\"']([^\"']+\.js)[\"']/g)].length
+        : 0;
+      if (!importCount || (expectedImportCount && importCount !== expectedImportCount)) {
+        throw new Error('Background startup import list is missing or inconsistent between variants');
+      }
+      expectedImportCount = importCount;
       fs.writeFileSync(backgroundPath, instrument(source, variant));
       execFileSync(process.execPath, ['--check', backgroundPath], { stdio: 'pipe' });
     }
@@ -126,7 +136,7 @@ test('compares current and pre-indexed book-alias initialization in fresh worker
           };
         }, repetition);
         expect(result.bookCount).toBe(66);
-        expect(result.importCount).toBe(12);
+        expect(result.importCount).toBe(expectedImportCount);
         expect(result.requiredFunctionsAvailable).toBe(true);
         expect(result.vocabularyDeferred).toBe(true);
         expect(result.aliasCount).toBeGreaterThan(0);

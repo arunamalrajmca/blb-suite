@@ -1281,6 +1281,8 @@ test('profile background service-worker startup with individual versus batched i
     return sorted[Math.floor(sorted.length / 2)];
   };
 
+  let expectedImportNames = null;
+
   try {
     for (const [variant, extensionDir] of Object.entries(variants)) {
       fs.cpSync(sourceExtensionPath, extensionDir, { recursive: true });
@@ -1292,9 +1294,13 @@ test('profile background service-worker startup with individual versus batched i
         throw new Error('Unable to locate the ordered background startup imports for A/B profiling');
       }
       const scriptNames = [...arrayMatch[1].matchAll(/['"]([^'"]+\.js)['"]/g)].map(match => match[1]);
-      if (scriptNames.length !== 12) {
-        throw new Error('Expected 12 eager background imports, found ' + scriptNames.length);
+      if (!scriptNames.length || new Set(scriptNames).size !== scriptNames.length) {
+        throw new Error('Expected a non-empty, duplicate-free ordered background import list');
       }
+      if (expectedImportNames && JSON.stringify(scriptNames) !== JSON.stringify(expectedImportNames)) {
+        throw new Error('Background import list differs between profiling variants');
+      }
+      expectedImportNames = scriptNames;
 
       source = source.replace(arrayMatch[0],
         'const __BLB_IMPORT_PROFILE_BOOTSTRAP_AT = performance.now();\n' + arrayMatch[0]);
@@ -1379,8 +1385,8 @@ test('profile background service-worker startup with individual versus batched i
           };
         });
         expect(result.mode).toBe(variant);
-        expect(result.importCount).toBe(12);
-        expect(result.phases).toHaveLength(variant === 'individual' ? 12 : 0);
+        expect(result.importCount).toBe(expectedImportNames.length);
+        expect(result.phases).toHaveLength(variant === 'individual' ? expectedImportNames.length : 0);
         if (variant === 'individual') {
           expect(result.phases.every(phase =>
             typeof phase.script === 'string' && Number.isFinite(phase.durationMs) &&
@@ -1482,6 +1488,11 @@ test('profile background worker top-level execution separately from startup impo
     fs.cpSync(sourceExtensionPath, extensionDir, { recursive: true });
     const backgroundPath = path.join(extensionDir, 'background.js');
     let source = fs.readFileSync(backgroundPath, 'utf8');
+    const importArrayMatch = source.match(/const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);/);
+    const expectedImportCount = importArrayMatch
+      ? [...importArrayMatch[1].matchAll(/[\"']([^\"']+\.js)[\"']/g)].length
+      : 0;
+    if (!expectedImportCount) throw new Error('Unable to determine the background startup import count');
     const importLoop = /for\s*\(const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS\)\s*\{\s*try\s*\{\s*importScripts\(scriptFile\);\s*\}\s*catch\s*\(error\)\s*\{[\s\S]*?\n  \}\n\}/;
     if (!source.includes('const BLB_BACKGROUND_STARTUP_IMPORTS = [') || !importLoop.test(source)) {
       throw new Error('Unable to locate background startup import block for instrumentation');
@@ -1541,7 +1552,7 @@ test('profile background worker top-level execution separately from startup impo
             vocabularyDeferred: !(KJV_CORPUS_WORD_INDEX instanceof Set)
           };
         }, repetition);
-        expect(sample.importCount).toBe(12);
+        expect(sample.importCount).toBe(expectedImportCount);
         expect(sample.requiredFunctionsAvailable).toBe(true);
         expect(sample.vocabularyDeferred).toBe(true);
         for (const key of ['importsMs', 'postImportTopLevelMs', 'totalTopLevelMs']) {
@@ -1558,7 +1569,7 @@ test('profile background worker top-level execution separately from startup impo
 
     const report = {
       samples: samples.length,
-      importCount: 12,
+      importCount: expectedImportCount,
       medianImportsMs: median(samples.map(sample => sample.importsMs)),
       medianPostImportTopLevelMs: median(samples.map(sample => sample.postImportTopLevelMs)),
       medianTotalTopLevelMs: median(samples.map(sample => sample.totalTopLevelMs)),
