@@ -764,6 +764,7 @@ try {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-e2e-performance.yml'), 'utf8');
     const performanceSpec = fs.readFileSync(path.join(root, 'tests/browser/performance.spec.js'), 'utf8');
     const performanceBatchSpec = fs.readFileSync(path.join(root, 'tests/browser/performance-batch.spec.js'), 'utf8');
+    const focusedRegressionWorkflow = fs.readFileSync(path.join(root, '.github/workflows/browser-e2e-focused-regressions.yml'), 'utf8');
     assert(workflow.includes('BLB_PERF_BASELINE_SHA="$(git -C "$RUNNER_TEMP/blb-baseline" rev-parse HEAD)"'),
       'performance checkpoint must capture the exact baseline commit');
     assert(workflow.includes('BLB_PERF_CANDIDATE_SHA="$GITHUB_SHA"'),
@@ -778,6 +779,10 @@ try {
       'batched performance samples must discard stale commit pairs and persist exact baseline/candidate SHAs');
     assert(performanceBatchSpec.includes('test.skip(true, \'Performance comparison requires the dedicated benchmark workflow\')'),
       'the performance-only test must remain discoverable but skip outside its dedicated workflow');
+    assert(focusedRegressionWorkflow.includes('BLB_PERF_BASELINE_SHA="$(git -C "$RUNNER_TEMP/blb-baseline" rev-parse HEAD)"') &&
+      focusedRegressionWorkflow.includes('BLB_PERF_CANDIDATE_SHA="$(git rev-parse HEAD)"') &&
+      focusedRegressionWorkflow.includes('record.baselineSha !== baselineSha || record.candidateSha !== candidateSha'),
+      'focused selection samples must be filtered to the exact baseline/candidate commit pair');
     console.log('PASS: all resumable performance samples are scoped to exact baseline/candidate SHAs');
   }
 

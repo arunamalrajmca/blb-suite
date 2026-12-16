@@ -221,10 +221,37 @@ jobs:
             export BLB_BASELINE_OUTPUT="$BLB_CI_CHECKPOINT_DIR/baseline-selection.jsonl"
             export BLB_CANDIDATE_OUTPUT="$BLB_CI_CHECKPOINT_DIR/candidate-selection.jsonl"
             touch "$BLB_BASELINE_OUTPUT" "$BLB_CANDIDATE_OUTPUT"
+            export BLB_PERF_BASELINE_SHA="$(git -C "$RUNNER_TEMP/blb-baseline" rev-parse HEAD)"
+            export BLB_PERF_CANDIDATE_SHA="$(git rev-parse HEAD)"
+            node - "$BLB_BASELINE_OUTPUT" "$BLB_CANDIDATE_OUTPUT" "$BLB_PERF_BASELINE_SHA" "$BLB_PERF_CANDIDATE_SHA" <<'NODE'
+            const fs = require('node:fs');
+            const [baselineFile, candidateFile, baselineSha, candidateSha] = process.argv.slice(2);
+            for (const [file, variant] of [[baselineFile, 'baseline'], [candidateFile, 'candidate']]) {
+              const retained = [];
+              const seen = new Set();
+              for (const [index, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
+                if (!line.trim()) continue;
+                let record;
+                try { record = JSON.parse(line); }
+                catch { throw new Error('Malformed focused selection checkpoint at line ' + (index + 1)); }
+                if (record.scenario !== 'selection' || record.variant !== variant ||
+                    !Number.isInteger(record.sample) || record.sample < 1 || record.sample > 11 ||
+                    !Number.isFinite(record.handoffMs) || record.handoffMs <= 0) {
+                  throw new Error('Invalid focused selection checkpoint at line ' + (index + 1));
+                }
+                if (record.baselineSha !== baselineSha || record.candidateSha !== candidateSha) continue;
+                if (seen.has(record.sample)) throw new Error('Duplicate focused selection checkpoint sample: ' + record.sample);
+                seen.add(record.sample);
+                retained.push(record);
+              }
+              fs.writeFileSync(file, retained.map(record => JSON.stringify(record)).join('\n') +
+                (retained.length ? '\n' : ''));
+            }
+            NODE
             progress=0
             sample_exists() {
               local output="$1" sample="$2" variant="$3"
-              grep -Fq "\"sample\":$sample,\"variant\":\"$variant\"" "$output"
+              grep -Fq "\"sample\":$sample,\"variant\":\"$variant\",\"baselineSha\":\"$BLB_PERF_BASELINE_SHA\",\"candidateSha\":\"$BLB_PERF_CANDIDATE_SHA\"" "$output"
             }
             run_sample() {
               local variant="$1" extension="$2" output="$3"
