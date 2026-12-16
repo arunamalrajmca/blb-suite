@@ -93,11 +93,34 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // ordinary page context menu available to the extension.
     await pdfPage.bringToFront();
     await pdfPage.waitForTimeout(1200);
-    const focusedWindow = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
+    // Locate and raise Chromium's top-level X11 window. The Xvfb runner has
+    // no window manager, so the active/focused window can be a blank child
+    // surface even while Playwright can still capture the page contents.
+    let chromiumWindowIds = [];
+    for (const windowClass of ['chromium','chrome']) {
+      try {
+        chromiumWindowIds.push(...execFileSync('xdotool', ['search','--class',windowClass], {encoding:'utf8'})
+          .trim().split(/\r?\n/).filter(Boolean));
+      } catch (_) {}
+    }
+    const windowCandidates = [...new Set(chromiumWindowIds)].map(id => {
+      const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',id], {encoding:'utf8'});
+      const size = Object.fromEntries(geometry.split(/\r?\n/)
+        .map(line => line.match(/^(X|Y|WIDTH|HEIGHT)=(\d+)$/))
+        .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
+      return {id,...size};
+    }).filter(window => window.WIDTH > 1000 && window.HEIGHT > 700)
+      .sort((a,b) => (b.WIDTH * b.HEIGHT) - (a.WIDTH * a.HEIGHT));
+    const focusedWindow = windowCandidates[0]?.id ||
+      execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
-    console.log('Focused native Chromium X11 window: ' + focusedWindow);
+    execFileSync('xdotool', ['windowmap','--sync',focusedWindow]);
+    execFileSync('xdotool', ['windowraise',focusedWindow]);
+    execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
+    console.log('Native Chromium X11 window candidates: ' + JSON.stringify(windowCandidates));
+    console.log('Selected native Chromium X11 window: ' + focusedWindow);
 
-    // Read the real window geometry so all pointer input uses screen
+    // Read the real top-level window geometry so all pointer input uses screen
     // coordinates rather than synthetic window-relative X events.
     const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',focusedWindow], {encoding:'utf8'});
     const windowSize = Object.fromEntries(geometry.split(/\r?\n/)
