@@ -1234,3 +1234,22 @@ test('profiles module graph construction without changing graph results',()=>{
     assert.ok(profile.moduleEdge_requireNamePrefilterSkips > 0);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('reports dynamic workflow working directories as unresolved executable roots', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dynamic-workflow-cwd-'));
+  try {
+    fs.mkdirSync(path.join(root, '.github', 'workflows'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), [
+      'steps:',
+      '  - working-directory: "${{ matrix.package-dir }}"',
+      '    run: node scripts/check.mjs'
+    ].join('\\n'));
+    const result = discoverNodeEntrypoints(root);
+    assert.ok(result.unresolvedEntrypoints.some(item =>
+      item.kind === 'unresolved-workflow-working-directory' &&
+      item.file === '.github/workflows/ci.yml'
+    ), JSON.stringify(result.unresolvedEntrypoints));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
