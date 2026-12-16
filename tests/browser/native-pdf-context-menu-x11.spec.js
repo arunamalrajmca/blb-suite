@@ -93,29 +93,11 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // ordinary page context menu available to the extension.
     await pdfPage.bringToFront();
     await pdfPage.waitForTimeout(1200);
-    // Prefer Chromium's visible top-level X11 window. In the CI Xvfb
-    // session there is no window manager, so getactivewindow is unavailable
-    // and getwindowfocus can return a blank child surface instead.
-    let visibleChromiumIds = [];
-    try {
-      visibleChromiumIds = execFileSync('xdotool', ['search','--onlyvisible','--class','chromium'], {encoding:'utf8'})
-        .trim().split(/\r?\n/).filter(Boolean);
-    } catch (_) {}
-    const windowCandidates = visibleChromiumIds.map(id => {
-      const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',id], {encoding:'utf8'});
-      const size = Object.fromEntries(geometry.split(/\r?\n/)
-        .map(line => line.match(/^(X|Y|WIDTH|HEIGHT)=(\d+)$/))
-        .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
-      return {id,...size};
-    }).filter(window => window.WIDTH > 1000 && window.HEIGHT > 700)
-      .sort((a,b) => (b.WIDTH * b.HEIGHT) - (a.WIDTH * a.HEIGHT));
-    const focusedWindow = windowCandidates[0]?.id ||
-      execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
+    const focusedWindow = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
     expect(Number.isInteger(Number(focusedWindow))).toBe(true);
-    console.log('Native Chromium X11 window candidates: ' + JSON.stringify(windowCandidates));
-    console.log('Selected native Chromium X11 window: ' + focusedWindow);
+    console.log('Focused native Chromium X11 window: ' + focusedWindow);
 
-    // Read the real top-level window geometry so all pointer input uses screen
+    // Read the real window geometry so all pointer input uses screen
     // coordinates rather than synthetic window-relative X events.
     const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',focusedWindow], {encoding:'utf8'});
     const windowSize = Object.fromEntries(geometry.split(/\r?\n/)
@@ -123,16 +105,21 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
-    console.log('Native Chromium X11 active window geometry: ' + JSON.stringify({focusedWindow,windowSize}));
 
-    // Keep Chromium's PDF thumbnail sidebar open. The fitted PDF page is
-    // centered in the remaining viewport, about 150px right of the full
-    // browser-window center, so target that page center directly.
-    const centerX = windowSize.X + Math.round((windowSize.WIDTH + 300) / 2);
-    // The generated PDF's selectable glyph sits at about 79% of the native
-    // window height after Chromium fits the page below its toolbar. Use the
-    // measured window geometry; --window sends synthetic events that Chromium's
-    // PDF text layer ignores.
+    // Close the PDF thumbnail sidebar with a real pointer click. Leaving it
+    // open shifts the rendered page and its selectable text about 150px right.
+    // The toolbar hamburger is centered about 125px below the X11 window origin
+    // (the browser tab/address chrome occupies the first ~96px). Clicking at
+    // 115px can miss the control, leaving the thumbnail sidebar open and
+    // shifting the PDF text 150px right of the selection coordinates below.
+    execFileSync('xdotool', ['mousemove','--sync',String(windowSize.X + 32),String(windowSize.Y + 125)]);
+    execFileSync('xdotool', ['click','--clearmodifiers','1']);
+    await pdfPage.waitForTimeout(350);
+
+    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
+    // The captured native viewer screenshot places the glyph at y≈675 in an
+    // 851px window. Use absolute X11 screen coordinates; --window sends
+    // synthetic events that Chromium's PDF text layer ignores.
     const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
     const selectionStartX = centerX - 80;
     const selectionEndX = centerX + 70;
