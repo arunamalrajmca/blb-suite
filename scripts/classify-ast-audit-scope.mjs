@@ -43,6 +43,7 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
     if (path === "scripts/classify-ast-audit-scope.mjs" ||
         path === "scripts/classify-ast-audit-scope.test.mjs" ||
         path === "scripts/select-browser-specs.mjs" ||
+        path === "scripts/classify-ci-changes.mjs" ||
         path === "scripts/ci-change-policy.mjs" ||
         path === "scripts/ci-change-policy.test.mjs") continue;
 
