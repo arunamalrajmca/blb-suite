@@ -149,9 +149,9 @@ if (extensionVersion) {
 }
 
 function showSensitivePageNotice() {
-  document.getElementById('sensitiveNoticeTitle').textContent = 'Features paused on this page';
+  document.getElementById('sensitiveNoticeTitle').textContent = 'Features unavailable on this page';
   document.getElementById('sensitiveNoticeMessage').textContent =
-    'For your privacy, KJV Scripture Tools is disabled on pages that may contain sensitive information.';
+    'KJV Scripture Tools is not available on this page.';
   document.body.classList.add('sensitive-restricted');
 }
 
