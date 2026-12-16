@@ -12,6 +12,11 @@ const test = base.extend({
     };
     service = "globalThis.__BLB_STUDY_HISTORY_PROFILE__ = {getStudySessions:[], uiState:[]};\n" + service;
     replaceService(
+      "async function getStudyAutoStopMinutes() {\n  const data = await chrome.storage.local.get({studyAutoStopMinutes:STUDY_AUTOSTOP_DEFAULT_MINUTES});",
+      "async function getStudyAutoStopMinutes() {\n  const __blbAutoStopStartedAt = performance.now();\n  const __blbAutoStopStorageStartedAt = performance.now();\n  const data = await chrome.storage.local.get({studyAutoStopMinutes:STUDY_AUTOSTOP_DEFAULT_MINUTES});\n  if (globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.autoStopCalls ||= []).push({storageReadMs:performance.now()-__blbAutoStopStorageStartedAt, totalMs:performance.now()-__blbAutoStopStartedAt});",
+      'Study auto-stop storage read'
+    );
+    replaceService(
       "async function getStudySessions() {\n  const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);",
       "async function getStudySessions() {\n  const __blbProfile = globalThis.__BLB_STUDY_HISTORY_PROFILE__;\n  const __blbStartedAt = performance.now();\n  const __blbStorageStartedAt = performance.now();\n  const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});\n  const __blbStorageReadMs = performance.now() - __blbStorageStartedAt;\n  const __blbSanitizeStartedAt = performance.now();\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);\n  const __blbSanitizeMs = performance.now() - __blbSanitizeStartedAt;",
       'Study storage read and normalization'
@@ -135,6 +140,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const workerMetrics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__);
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
+        const autoStop=workerMetrics?.autoStopCalls?.at(-1);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
@@ -142,6 +148,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
           initialSettingsStorageMs:popupMetrics.initialGetState?.settingsStorageMs,initialTabsQueryMs:popupMetrics.initialGetState?.tabsQueryMs,initialGetStateTotalMs:popupMetrics.initialGetState?.totalMs,
           loadSelectedTopicStorageMs:popupMetrics.loadSelectedTopicStorageMs,loadSelectedTopicTotalMs:popupMetrics.loadSelectedTopicTotalMs,
           refreshStudyAutoStopMessageMs:popupMetrics.refreshStudyAutoStopMessageMs,refreshStudyAutoStopTotalMs:popupMetrics.refreshStudyAutoStopTotalMs,startupIifeTotalMs:popupMetrics.startupIifeTotalMs,
+          autoStopStorageReadMs:autoStop?.storageReadMs,autoStopServiceTotalMs:autoStop?.totalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
           populateTopicsMs:popupMetrics.populateTopicsMs,popupRefreshTotalMs:popupMetrics.refreshStudyStateMs};
@@ -150,7 +157,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
     }
   }
   const summaries={};
-  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','refreshStudyAutoStopMessageMs','refreshStudyAutoStopTotalMs','startupIifeTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
+  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','refreshStudyAutoStopMessageMs','refreshStudyAutoStopTotalMs','startupIifeTotalMs','autoStopStorageReadMs','autoStopServiceTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
   for(const scenario of ['empty','populated']){
     const selected=rows.filter(x=>x.scenario===scenario);
     summaries[scenario]={samples:selected.length,sessionCount:selected[0].sessionCount,topicCount:selected[0].topicCount};
