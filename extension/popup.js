@@ -45,7 +45,7 @@ function deriveSiteCaption(siteKey) {
 
 function isNonEnglishPage(snapshot = {}) {
   const language = String(snapshot.lang || '').trim().toLowerCase().split(/[-_]/)[0];
-  if (language) return language !== 'en' && language !== 'und' && language !== 'mul' && language !== 'zxx';
+  if (language && language !== 'en' && language !== 'und' && language !== 'mul' && language !== 'zxx') return true;
 
   // When the page omits its language declaration, detect common non-Latin
   // writing systems from a small, bounded sample of visible page text.
