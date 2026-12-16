@@ -693,7 +693,7 @@ try {
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
-\\n'"),
+"),
       'CI command router must strip content after the first newline');
     assert.ok(router.includes("grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+
   {
