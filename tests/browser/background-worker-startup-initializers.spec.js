@@ -33,6 +33,11 @@ test('profile background startup listener registrations and synchronous initiali
     fs.cpSync(sourceExtensionPath, extensionDir, { recursive: true });
     const backgroundPath = path.join(extensionDir, 'background.js');
     let source = fs.readFileSync(backgroundPath, 'utf8');
+    const importArrayMatch = source.match(/const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);
+    const expectedImportCount = importArrayMatch
+      ? [...importArrayMatch[1].matchAll(/[\"']([^\"']+\.js)[\"']/g)].length
+      : 0;
+    if (!expectedImportCount) throw new Error('Unable to determine the background startup import count');
     const importLoop = /for\s*\(const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS\)\s*\{\s*try\s*\{\s*importScripts\(scriptFile\);\s*\}\s*catch\s*\(error\)\s*\{[\s\S]*?\n  \}\n\}/;
     const importMatch = source.match(importLoop);
     if (!importMatch) throw new Error('Unable to locate background startup import loop');
@@ -181,7 +186,7 @@ test('profile background startup listener registrations and synchronous initiali
         expect(sample.requiredFunctionsAvailable).toBe(true);
         expect(sample.vocabularyDeferred).toBe(true);
         expect(sample.listenerTimings.length).toBeGreaterThanOrEqual(15);
-        expect(sample.importTimings).toHaveLength(13);
+        expect(sample.importTimings).toHaveLength(expectedImportCount);
         expect(sample.importTimings.some(item => item.script === 'study-session-normalization.js')).toBe(true);
         expect(sample.importTimings.some(item => item.script === 'study-session-service.js')).toBe(true);
         expect(sample.importTimings.every(item =>
