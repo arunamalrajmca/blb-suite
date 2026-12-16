@@ -11,9 +11,6 @@ on:
       - 'extension/Tutorial.pdf'
       - 'extension/popup.html'
 
-permissions:
-  contents: write
-
 concurrency:
   group: chrome-web-store-screenshots
   cancel-in-progress: true
@@ -21,6 +18,8 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out screenshot branch
         uses: actions/checkout@v5
