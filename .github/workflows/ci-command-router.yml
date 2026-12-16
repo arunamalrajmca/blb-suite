@@ -24,10 +24,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association }}
           COMMAND: ${{ github.event.comment.body }}
         shell: bash
         run: |
           set -euo pipefail
+
+          case "$COMMENT_AUTHOR_ASSOCIATION" in
+            OWNER|MEMBER|COLLABORATOR)
+              ;;
+            *)
+              echo "CI commands are restricted to repository owners, organization members, and collaborators."
+              exit 1
+              ;;
+          esac
 
           # COMMAND is intentionally supplied by the workflow env block above.
           # shellcheck disable=SC2153
