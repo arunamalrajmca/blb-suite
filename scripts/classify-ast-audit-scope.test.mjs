@@ -50,6 +50,17 @@ test("performance profiling workflow-only changes do not launch repository-wide 
   ]), []);
 });
 
+test("store asset and screenshot workflow changes do not launch repository-wide AST scans", () => {
+  for (const path of [
+    ".github/workflows/verify-store-assets.yml",
+    ".github/workflows/audit-store-submission-assets.yml",
+    ".github/workflows/verify-store-submission-tools.yml",
+    ".github/workflows/generate-store-screenshots.yml"
+  ]) {
+    assert.deepEqual(selectAstAudits([path]), [], path);
+  }
+});
+
 test("other workflow and composite-action execution-root changes retain graph-root audits", () => {
   assert.deepEqual(selectAstAudits([".github/workflows/browser-e2e-groups.yml"]), ["owner", "cross_module", "unified"]);
   assert.deepEqual(selectAstAudits([".github/actions/nested/action/action.yaml"]), ["owner", "cross_module", "unified"]);
