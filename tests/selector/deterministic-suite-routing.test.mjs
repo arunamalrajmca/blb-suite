@@ -102,7 +102,7 @@ test("mixed documentation and mapped runtime changes retain focused behavioral c
   assert.match(classification, /package_validation_required=true/);
   assert.match(classification, /package_regression_required=true/);
   assert.match(browser, /full_browser_suite=false/);
-  assert.match(browser, /changed_specs=tests\\/browser\\/omnibox-boolean-operators\\.spec\\.js/);
+  assert.ok(browser.includes("changed_specs=tests/browser/omnibox-boolean-operators.spec.js"));
   assert.match(browser, /group_a_required=true/);
 });
 
