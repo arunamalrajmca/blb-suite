@@ -18,11 +18,6 @@ const baselineOutput = process.env.BLB_BASELINE_OUTPUT;
 const candidateOutput = process.env.BLB_CANDIDATE_OUTPUT;
 const baselineSha = process.env.BLB_PERF_BASELINE_SHA;
 const candidateSha = process.env.BLB_PERF_CANDIDATE_SHA;
-if (!/^[a-f0-9]{40}$/.test(baselineSha || '') ||
-    !/^[a-f0-9]{40}$/.test(candidateSha || '')) {
-  throw new Error('Exact baseline and candidate commit SHAs are required for resumable performance samples');
-}
-
 function prepareExtension(source, target) {
   if (!source || !fs.existsSync(path.join(source, 'manifest.json'))) {
     throw new Error('Performance extension source is missing: ' + source);
@@ -298,6 +293,10 @@ async function runScenario(expect, scenario, page, context, worker, extensionId)
 
 test('Interleaved baseline/candidate performance batch preserves isolated samples', async ({}, testInfo) => {
   test.setTimeout(40 * 60 * 1000);
+  if (!/^[a-f0-9]{40}$/.test(baselineSha || '') ||
+      !/^[a-f0-9]{40}$/.test(candidateSha || '')) {
+    throw new Error('Exact baseline and candidate commit SHAs are required for resumable performance samples');
+  }
   if (!Number.isInteger(samples) || samples < 11) throw new Error('BLB_PERF_SAMPLES must be at least 11');
   if (!baselineOutput || !candidateOutput) throw new Error('Performance output paths are required');
 
