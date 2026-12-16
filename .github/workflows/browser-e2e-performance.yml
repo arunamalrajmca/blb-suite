@@ -127,6 +127,8 @@ jobs:
             export BLB_BASELINE_OUTPUT="$BLB_CI_CHECKPOINT_DIR/baseline-performance.jsonl"
             export BLB_CANDIDATE_OUTPUT="$BLB_CI_CHECKPOINT_DIR/candidate-performance.jsonl"
             export BLB_PERF_SAMPLES=11
+            export BLB_PERF_BASELINE_SHA="$(git -C "$RUNNER_TEMP/blb-baseline" rev-parse HEAD)"
+            export BLB_PERF_CANDIDATE_SHA="$GITHUB_SHA"
             export BLB_PERF_TARGET="${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'Optimize KJV verse-range resolver')) && 'kjv-range-resolver' || '' }}"
             mkdir -p "$BLB_CI_CHECKPOINT_DIR"
             touch "$BLB_BASELINE_OUTPUT" "$BLB_CANDIDATE_OUTPUT"
@@ -140,9 +142,9 @@ jobs:
                 local scenario_name="$2"
                 local sample_number="$3"
                 local variant_name="$4"
-                node - "$output_path" "$scenario_name" "$sample_number" "$variant_name" <<'NODE'
+                node - "$output_path" "$scenario_name" "$sample_number" "$variant_name" "$BLB_PERF_BASELINE_SHA" "$BLB_PERF_CANDIDATE_SHA" <<'NODE'
             const fs = require('fs');
-            const [file, scenario, sample, variant] = process.argv.slice(2);
+            const [file, scenario, sample, variant, baselineSha, candidateSha] = process.argv.slice(2);
             if (!fs.existsSync(file)) process.exit(1);
             const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
             const records = lines.map((line, index) => {
@@ -150,7 +152,8 @@ jobs:
               catch { throw new Error('Malformed performance checkpoint at line ' + (index + 1)); }
             });
             const matches = records.filter(record => record.scenario === scenario &&
-              String(record.sample) === sample && record.variant === variant);
+              String(record.sample) === sample && record.variant === variant &&
+              record.baselineSha === baselineSha && record.candidateSha === candidateSha);
             if (matches.length > 1) throw new Error('Duplicate performance checkpoint record');
             process.exit(matches.length === 1 ? 0 : 1);
             NODE
