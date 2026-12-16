@@ -29,6 +29,8 @@ jobs:
         run: |
           set -euo pipefail
 
+          # COMMAND is intentionally supplied by the workflow env block above.
+          # shellcheck disable=SC2153
           command="${COMMAND%%$'\\n'*}"
           read -r action argument <<< "$command"
           selected=""

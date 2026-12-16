@@ -103,7 +103,9 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
                path === ".github/workflows/manual-full-test-audit.yml" ||
                path === ".github/workflows/ast-audit-scope-regressions.yml" ||
                path === ".github/workflows/browser-tests.yml" ||
-               path === ".github/workflows/ci-checkpoint-contract-validation.yml") {
+               path === ".github/workflows/ci-checkpoint-contract-validation.yml" ||
+               path === ".github/workflows/workflow-syntax-validation.yml" ||
+               path === ".github/workflows/ci-command-router.yml") {
       // Performance reporting and CI audit orchestration do not alter application
       // execution roots. Dedicated workflow/selector contracts cover these edits
       // without launching repository-wide graph scans.
