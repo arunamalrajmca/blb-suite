@@ -1281,6 +1281,8 @@ test('profile background service-worker startup with individual versus batched i
     return sorted[Math.floor(sorted.length / 2)];
   };
 
+  let expectedImportNames = null;
+
   try {
     for (const [variant, extensionDir] of Object.entries(variants)) {
       fs.cpSync(sourceExtensionPath, extensionDir, { recursive: true });
@@ -1292,9 +1294,13 @@ test('profile background service-worker startup with individual versus batched i
         throw new Error('Unable to locate the ordered background startup imports for A/B profiling');
       }
       const scriptNames = [...arrayMatch[1].matchAll(/['"]([^'"]+\.js)['"]/g)].map(match => match[1]);
-      if (scriptNames.length !== 12) {
-        throw new Error('Expected 12 eager background imports, found ' + scriptNames.length);
+      if (!scriptNames.length || new Set(scriptNames).size !== scriptNames.length) {
+        throw new Error('Expected a non-empty, duplicate-free ordered background import list');
       }
+      if (expectedImportNames && JSON.stringify(scriptNames) !== JSON.stringify(expectedImportNames)) {
+        throw new Error('Background import list differs between profiling variants');
+      }
+      expectedImportNames = scriptNames;
 
       source = source.replace(arrayMatch[0],
         'const __BLB_IMPORT_PROFILE_BOOTSTRAP_AT = performance.now();\n' + arrayMatch[0]);
@@ -1379,8 +1385,8 @@ test('profile background service-worker startup with individual versus batched i
           };
         });
         expect(result.mode).toBe(variant);
-        expect(result.importCount).toBe(12);
-        expect(result.phases).toHaveLength(variant === 'individual' ? 12 : 0);
+        expect(result.importCount).toBe(expectedImportNames.length);
+        expect(result.phases).toHaveLength(variant === 'individual' ? expectedImportNames.length : 0);
         if (variant === 'individual') {
           expect(result.phases.every(phase =>
             typeof phase.script === 'string' && Number.isFinite(phase.durationMs) &&
