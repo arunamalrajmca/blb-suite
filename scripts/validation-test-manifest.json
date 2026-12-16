@@ -73,5 +73,10 @@
     "script": "test-content-script-sender-document.js",
     "failure": "content-script sender-document authorization tests failed\n",
     "success": "content-script sender-document authorization behavior validated"
+  },
+  {
+    "script": "test-guarded-content-entry-prototype.js",
+    "failure": "guarded content-entry prototype tests failed\n",
+    "success": "guarded content-entry prototype authorization tests passed"
   }
 ]
