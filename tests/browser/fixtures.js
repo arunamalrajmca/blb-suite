@@ -225,9 +225,9 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           'Study storage retrieval and sanitization'
         );
         replaceBackgroundOnce(
-          `async function getStudyUiState() {
+          `async function getStudyUiStateUnlocked() {
   const data = await getStudySessions();`,
-          `async function getStudyUiState() {
+          `async function getStudyUiStateUnlocked() {
   const __blbStudyUiStartedAt = performance.now();
   const __blbStudyUiProfile = {};
   globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;
