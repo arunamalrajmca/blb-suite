@@ -74,30 +74,25 @@ test('compares current and pre-indexed book-alias initialization in fresh worker
     baseline: path.join(tempRoot, 'baseline-extension'),
     indexed: path.join(tempRoot, 'indexed-extension')
   };
-  const aliasInitialization = 'bookData.forEach(book => { book.aliases = buildBookAliases(book); });';
+  const legacyAliasInitialization = 'bookData.forEach(book => { book.aliases = buildBookAliases(book); });';
+  const indexedAliasInitialization = [
+    '(() => {',
+    '  const aliasesByTarget = buildExtraBookAliasIndex();',
+    '  bookData.forEach(book => { book.aliases = buildBookAliases(book, aliasesByTarget); });',
+    '})();'
+  ].join('\n');
   const instrument = (source, variant) => {
-    if (!source.includes(aliasInitialization)) {
-      throw new Error('Book alias initialization statement was not found for ' + variant);
+    if (!source.includes(indexedAliasInitialization)) {
+      throw new Error('Scoped pre-indexed book-alias initialization was not found for ' + variant);
     }
-    let replacement;
-    if (variant === 'baseline') {
-      replacement = [
-        'globalThis.__BLB_BOOK_ALIAS_INIT_STARTED_AT__ = performance.now();',
-        aliasInitialization,
-        'globalThis.__BLB_BOOK_ALIAS_INIT_FINISHED_AT__ = performance.now();'
-      ].join('\n');
-    } else {
-      replacement = [
-        'globalThis.__BLB_BOOK_ALIAS_INIT_STARTED_AT__ = performance.now();',
-        '(() => {',
-        '  const __BLB_STARTUP_BOOK_ALIAS_INDEX__ = buildExtraBookAliasIndex();',
-        '  bookData.forEach(book => { book.aliases = buildBookAliases(book, __BLB_STARTUP_BOOK_ALIAS_INDEX__); });',
-        '})();',
-        'globalThis.__BLB_BOOK_ALIAS_INIT_FINISHED_AT__ = performance.now();'
-      ].join('\n');
-    }
+    const aliasBody = variant === 'baseline' ? legacyAliasInitialization : indexedAliasInitialization;
+    const replacement = [
+      'globalThis.__BLB_BOOK_ALIAS_INIT_STARTED_AT__ = performance.now();',
+      aliasBody,
+      'globalThis.__BLB_BOOK_ALIAS_INIT_FINISHED_AT__ = performance.now();'
+    ].join('\n');
     return 'globalThis.__BLB_BACKGROUND_SCRIPT_STARTED_AT__ = performance.now();\n' +
-      source.replace(aliasInitialization, replacement) +
+      source.replace(indexedAliasInitialization, replacement) +
       '\nglobalThis.__BLB_BACKGROUND_SCRIPT_FINISHED_AT__ = performance.now();\n';
   };
 
