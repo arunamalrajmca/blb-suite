@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -d '' workflow_files < <(find .github/workflows -type f \\( -name '*.yml' -o -name '*.yaml' \\) -print0 | sort -z)
+          mapfile -d '' workflow_files < <(find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | sort -z)
           if (( ${#workflow_files[@]} == 0 )); then
             echo 'No workflow YAML files were found.' >&2
             exit 1
