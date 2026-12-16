@@ -18,6 +18,18 @@ The test verifies that the displayed auto-stop value remains 15 minutes in both 
 - Paired medians are comparative diagnostics; phases overlap and must not be summed.
 - Chromium CI timings do not promise identical timings on Chrome Stable, Brave, Windows, or older hardware.
 
+## Measured result
+
+The 31-pair CI A/B completed successfully with the same 100-session history in both variants:
+
+- Median startup IIFE: 65.4 ms baseline versus 39.3 ms combined.
+- Paired median startup improvement: 27.9 ms.
+- The separate auto-stop message and storage read were absent in the combined variant.
+- The existing Study-history read increased by only 0.5 ms at the median; sanitization was effectively unchanged.
+- The displayed 15-minute preference was verified in both variants.
+
+The production follow-up requests the combined preference only on the initial popup Study-state refresh. Ordinary later Study-state refreshes do not read the preference again; the existing storage-change listener remains responsible for cross-popup preference updates.
+
 ## Decision rule
 
-Only consider a production change if the candidate gives a repeatable meaningful startup improvement, preserves the displayed preference and all Study state, and passes popup, cross-tab, backup/restore, auto-stop alarm, and concurrency regressions. No production optimization is included.
+Only retain a production change if the candidate gives a repeatable meaningful startup improvement, preserves the displayed preference and all Study state, and passes popup, cross-tab, backup/restore, auto-stop alarm, and concurrency regressions. The follow-up is covered by a separate production PR and must not include a version bump or release.

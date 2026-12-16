@@ -76,6 +76,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/audit-defect-regressions.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/study-reference-capture.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/study-session-popup-ui-regression.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/study-auto-stop-ui-state-regression.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/study-session-concurrency.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/case-sensitive-routing-behavior.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kjv-corpus-lazy-loading.spec.js", "import { test } from '@playwright/test';\n");
@@ -147,6 +148,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/scripttagger-global-injection.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/site-feature-defaults.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/study-session-popup-ui-regression.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/study-auto-stop-ui-state-regression.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/study-backup-restore.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/fixtures.js");
   git(root, "add", ".");
@@ -694,6 +696,7 @@ test("isolated Study service extraction selects only Study Sessions coverage", (
     assert.match(output, /reference_required=false/);
     for (const spec of [
       "study-session-popup-ui-regression.spec.js",
+      "study-auto-stop-ui-state-regression.spec.js",
       "study-session-concurrency.spec.js",
       "study-backup-restore.spec.js",
       "study-reference-capture.spec.js",
