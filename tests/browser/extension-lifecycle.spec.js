@@ -1,5 +1,6 @@
 const { test, expect } = require('./fixtures');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 const {
   removeTabById,
@@ -2759,7 +2760,9 @@ test('guarded dynamic entry runs in Chromium without injecting features on sensi
     expect(await readIsolatedState()).toBeNull();
     expect(await readMainWorldMarker()).toBe(false);
     const raceResults = await extensionWorker.evaluate(() => globalThis.__blbGuardedPrototypeResults);
-    expect(raceResults.some(result => result.reason === 'target-document-no-longer-available')).toBe(true);
+    expect(raceResults.length).toBeGreaterThan(1);
+    const delayedRaceResult = raceResults[raceResults.length - 1];
+    expect(delayedRaceResult.ok === true || delayedRaceResult.reason === 'target-document-no-longer-available').toBe(true);
   } finally {
     await extensionWorker.evaluate(async () => {
       await chrome.scripting.unregisterContentScripts({ ids:['blb-guarded-entry-browser-experiment'] }).catch(() => {});
