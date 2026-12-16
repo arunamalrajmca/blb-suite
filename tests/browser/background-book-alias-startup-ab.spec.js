@@ -5,6 +5,53 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
+async function readWorkerHeap(context, worker) {
+  const browser = context.browser();
+  if (!browser?.newBrowserCDPSession) {
+    throw new Error('Chromium browser-level CDP sessions are unavailable; cannot measure service-worker heap.');
+  }
+  const cdp = await browser.newBrowserCDPSession();
+  try {
+    const { targetInfos } = await cdp.send('Target.getTargets');
+    const target = targetInfos.find(info =>
+      info.type === 'service_worker' && (info.url === worker.url() || info.url.startsWith(worker.url()))
+    );
+    if (!target) throw new Error('Could not find the extension service-worker CDP target.');
+    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId: target.targetId, flatten: false });
+    let messageId = 0;
+    const sendToWorker = async method => {
+      const id = ++messageId;
+      const response = new Promise((resolve, reject) => {
+        const listener = event => {
+          if (event.sessionId !== sessionId) return;
+          let payload;
+          try { payload = JSON.parse(event.message); } catch { return; }
+          if (payload.id !== id) return;
+          cdp.off('Target.receivedMessageFromTarget', listener);
+          if (payload.error) reject(new Error(payload.error.message));
+          else resolve(payload.result);
+        };
+        cdp.on('Target.receivedMessageFromTarget', listener);
+      });
+      await cdp.send('Target.sendMessageToTarget', {
+        sessionId,
+        message: JSON.stringify({ id, method })
+      });
+      return response;
+    };
+    await sendToWorker('HeapProfiler.collectGarbage');
+    const heap = await sendToWorker('Runtime.getHeapUsage');
+    return {
+      workerUsedHeapBytes: heap.usedSize,
+      workerTotalHeapBytes: heap.totalSize,
+      workerEmbedderHeapBytes: heap.embedderHeapUsedSize,
+      workerBackingStorageBytes: heap.backingStorageSize
+    };
+  } finally {
+    await cdp.detach();
+  }
+}
+
 test('compares current and pre-indexed book-alias initialization in fresh workers', async () => {
   test.skip(process.env.BLB_PROFILE_BACKGROUND_BOOK_ALIAS_AB !== '1',
     'book-alias startup A/B profiling runs only in its dedicated performance workflow');
@@ -42,8 +89,10 @@ test('compares current and pre-indexed book-alias initialization in fresh worker
     } else {
       replacement = [
         'globalThis.__BLB_BOOK_ALIAS_INIT_STARTED_AT__ = performance.now();',
-        'const __BLB_STARTUP_BOOK_ALIAS_INDEX__ = buildExtraBookAliasIndex();',
-        'bookData.forEach(book => { book.aliases = buildBookAliases(book, __BLB_STARTUP_BOOK_ALIAS_INDEX__); });',
+        '(() => {',
+        '  const __BLB_STARTUP_BOOK_ALIAS_INDEX__ = buildExtraBookAliasIndex();',
+        '  bookData.forEach(book => { book.aliases = buildBookAliases(book, __BLB_STARTUP_BOOK_ALIAS_INDEX__); });',
+        '})();',
         'globalThis.__BLB_BOOK_ALIAS_INIT_FINISHED_AT__ = performance.now();'
       ].join('\n');
     }
@@ -142,7 +191,12 @@ test('compares current and pre-indexed book-alias initialization in fresh worker
         expect(result.aliasCount).toBeGreaterThan(0);
         expect(Number.isFinite(result.aliasInitializationMs)).toBe(true);
         expect(Number.isFinite(result.startupToScriptEndMs)).toBe(true);
-        return result;
+        const heap = await readWorkerHeap(context, worker);
+        for (const key of ['workerUsedHeapBytes', 'workerTotalHeapBytes', 'workerEmbedderHeapBytes', 'workerBackingStorageBytes']) {
+          expect(Number.isFinite(heap[key])).toBe(true);
+          expect(heap[key]).toBeGreaterThanOrEqual(0);
+        }
+        return { ...result, ...heap };
       } finally {
         await context.close();
       }
@@ -165,6 +219,14 @@ test('compares current and pre-indexed book-alias initialization in fresh worker
         baselineStartupToScriptEndMs: pair.baseline.startupToScriptEndMs,
         indexedStartupToScriptEndMs: pair.indexed.startupToScriptEndMs,
         startupDeltaMs: pair.indexed.startupToScriptEndMs - pair.baseline.startupToScriptEndMs,
+        baselineWorkerUsedHeapBytes: pair.baseline.workerUsedHeapBytes,
+        indexedWorkerUsedHeapBytes: pair.indexed.workerUsedHeapBytes,
+        workerUsedHeapDeltaBytes: pair.indexed.workerUsedHeapBytes - pair.baseline.workerUsedHeapBytes,
+        baselineWorkerEmbedderHeapBytes: pair.baseline.workerEmbedderHeapBytes,
+        indexedWorkerEmbedderHeapBytes: pair.indexed.workerEmbedderHeapBytes,
+        workerEmbedderHeapDeltaBytes: pair.indexed.workerEmbedderHeapBytes - pair.baseline.workerEmbedderHeapBytes,
+        baselineWorkerBackingStorageBytes: pair.baseline.workerBackingStorageBytes,
+        indexedWorkerBackingStorageBytes: pair.indexed.workerBackingStorageBytes,
         outputsEquivalent: true,
         importCount: pair.baseline.importCount
       };
@@ -185,6 +247,12 @@ test('compares current and pre-indexed book-alias initialization in fresh worker
       indexedStartupMedianMs: median(samples.map(row => row.indexedStartupToScriptEndMs)),
       pairedStartupDeltaMedianMs: median(samples.map(row => row.startupDeltaMs)),
       startupImprovedPairs: samples.filter(row => row.startupDeltaMs < 0).length,
+      baselineWorkerUsedHeapMedianBytes: median(samples.map(row => row.baselineWorkerUsedHeapBytes)),
+      indexedWorkerUsedHeapMedianBytes: median(samples.map(row => row.indexedWorkerUsedHeapBytes)),
+      pairedWorkerUsedHeapDeltaMedianBytes: median(samples.map(row => row.workerUsedHeapDeltaBytes)),
+      baselineWorkerEmbedderHeapMedianBytes: median(samples.map(row => row.baselineWorkerEmbedderHeapBytes)),
+      indexedWorkerEmbedderHeapMedianBytes: median(samples.map(row => row.indexedWorkerEmbedderHeapBytes)),
+      pairedWorkerEmbedderHeapDeltaMedianBytes: median(samples.map(row => row.workerEmbedderHeapDeltaBytes)),
       outputsEquivalent: samples.every(row => row.outputsEquivalent)
     };
     console.log('BLB_BACKGROUND_BOOK_ALIAS_STARTUP_AB_SUMMARY ' + JSON.stringify(report));
