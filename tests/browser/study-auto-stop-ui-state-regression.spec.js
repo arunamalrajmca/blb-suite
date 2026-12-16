@@ -12,7 +12,11 @@ test('Study UI state carries normalized auto-stop preference into popup startup'
   for (const item of cases) {
     const state = await extensionWorker.evaluate(async stored => {
       await chrome.storage.local.set({studyAutoStopMinutes:stored});
-      return await globalThis.getStudyUiState();
+      const ordinary = await globalThis.getStudyUiState();
+      if (Object.prototype.hasOwnProperty.call(ordinary, 'autoStopMinutes')) {
+        throw new Error('Ordinary Study UI refresh should not read auto-stop preference');
+      }
+      return await globalThis.getStudyUiState({includeAutoStopMinutes:true});
     }, item.stored);
     expect(state?.ok).toBe(true);
     expect(state?.autoStopMinutes).toBe(item.expected);
