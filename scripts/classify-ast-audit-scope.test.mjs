@@ -55,6 +55,7 @@ test("performance profiling workflow-only changes do not launch repository-wide 
     ".github/workflows/cancel-pr-runs-on-close.yml",
     ".github/workflows/cancel-sibling-runs-on-failure.yml",
     ".github/workflows/require-latest-main-ancestry.yml",
+    ".github/workflows/build-main.yml",
     ".github/workflows/workflow-syntax-validation.yml"
   ]), []);
 });

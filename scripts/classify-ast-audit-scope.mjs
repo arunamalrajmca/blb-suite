@@ -116,9 +116,10 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
                path === ".github/workflows/canonical-book-matrix-runtime.yml" ||
                path === ".github/workflows/cancel-pr-runs-on-close.yml" ||
                path === ".github/workflows/cancel-sibling-runs-on-failure.yml" ||
-               path === ".github/workflows/require-latest-main-ancestry.yml") {
-      // Performance reporting and CI audit orchestration do not alter application
-      // execution roots. Dedicated workflow/selector contracts cover these edits
+               path === ".github/workflows/require-latest-main-ancestry.yml" ||
+               path === ".github/workflows/build-main.yml") {
+      // Performance reporting, manual packaging, and CI audit orchestration do not alter
+      // application execution roots. Dedicated workflow/selector contracts cover these edits
       // without launching repository-wide graph scans.
       continue;
     } else if (/^\.github\/workflows\/|^\.github\/actions\//.test(path) &&
