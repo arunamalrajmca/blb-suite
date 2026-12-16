@@ -159,7 +159,7 @@ async function measureControlVariant() {
       }
     }
 
-    // Keep one neutral anchor renderer alive while repeated test tabs close.
+    // Keep one persistent anchor tab alive while repeated test tabs close.
     const anchorPage = controlPages.shift();
     await Promise.all(controlPages.map(page => page.close()));
     for (let cycle = 1; cycle <= 5; cycle++) {
@@ -170,6 +170,9 @@ async function measureControlVariant() {
         cyclePages.push(page);
       }
       await Promise.all(cyclePages.map(page => page.close()));
+      if (context.pages().length !== 1) {
+        throw new Error('Expected only the persistent control anchor tab after churn cycle ' + cycle);
+      }
       await readRendererHeap(context, anchorPage);
       measurements.push(readControlState('control-after-tab-churn-cycle-' + cycle));
     }
