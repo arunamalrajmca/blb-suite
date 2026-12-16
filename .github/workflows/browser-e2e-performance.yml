@@ -1222,7 +1222,7 @@ jobs:
 
   background-book-alias-memory-profile:
     name: Background book-alias retained-memory A/B profile
-    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Book alias memory profiling') }}
+    if: ${{ github.event_name == 'pull_request' && (startsWith(github.event.pull_request.title, '[Performance] Book alias memory profiling') || startsWith(github.event.pull_request.title, '[Performance] Book alias startup optimization')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
