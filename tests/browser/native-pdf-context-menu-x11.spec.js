@@ -108,21 +108,18 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
 
     // Close the PDF thumbnail sidebar with a real pointer click. Leaving it
     // open shifts the rendered page and its selectable text about 150px right.
-    // The toolbar hamburger is centered about 125px below the X11 window origin
-    // (the browser tab/address chrome occupies the first ~96px). Clicking at
-    // 115px can miss the control, leaving the thumbnail sidebar open and
-    // shifting the PDF text 150px right of the selection coordinates below.
-    execFileSync('xdotool', ['mousemove','--sync',String(windowSize.X + 32),String(windowSize.Y + 125)]);
+    // Chromium's current PDF toolbar hamburger is centered about 115px below
+    // the X11 window origin (the browser tab/address chrome occupies ~96px).
+    execFileSync('xdotool', ['mousemove','--sync',String(windowSize.X + 32),String(windowSize.Y + 115)]);
     execFileSync('xdotool', ['click','--clearmodifiers','1']);
     await pdfPage.waitForTimeout(350);
 
     const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
-    // The generated PDF positions its selectable text at the page center.
-    // Chromium's PDF viewer centers the fitted page in the native window, so
-    // use the live window geometry rather than a version-specific pixel offset.
-    // Absolute X11 screen coordinates are required; --window sends synthetic
-    // events that Chromium's PDF text layer ignores.
-    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.5);
+    // The generated PDF's selectable glyph sits at about 79% of the native
+    // window height after Chromium fits the page below its toolbar. Use the
+    // measured window geometry; --window sends synthetic events that Chromium's
+    // PDF text layer ignores.
+    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
     const selectionStartX = centerX - 80;
     const selectionEndX = centerX + 70;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
