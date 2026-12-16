@@ -67,13 +67,21 @@ async function inspectActivePageLanguage(tab, hasHostAccess) {
     const results = await chrome.scripting.executeScript({
       target:{tabId:tab.id},
       func:() => {
+        const lang = document.documentElement?.getAttribute('lang') || '';
+        const primaryLanguage = lang.trim().toLowerCase().split(/[-_]/)[0];
+        // A declared non-English language is decisive. Avoid walking page text
+        // on these sites; that DOM scan is needed only when language is absent
+        // or declared English.
+        if (primaryLanguage && !['en', 'und', 'mul', 'zxx'].includes(primaryLanguage)) {
+          return {lang, text:''};
+        }
         const parts = [document.title || '', document.querySelector('meta[name="description" i]')?.content || ''];
         for (const node of document.querySelectorAll('main h1, main p, article h1, article p, h1, p')) {
           if (parts.join(' ').length >= 4000) break;
           const value = String(node.textContent || '').replace(/\s+/g, ' ').trim();
           if (value.length >= 20) parts.push(value.slice(0, 500));
         }
-        return {lang:document.documentElement?.getAttribute('lang') || '', text:parts.join(' ').slice(0,4000)};
+        return {lang, text:parts.join(' ').slice(0,4000)};
       }
     });
     return isNonEnglishPage(results?.[0]?.result || {});
@@ -108,10 +116,15 @@ async function getState() {
   let hasSiteSpecificAccess = true;
   if (!isBlbSite && !isPdfContext && currentSiteOrigin) {
     try {
-      hasCurrentSiteAccess = await chrome.permissions.contains({origins:[currentSiteOrigin]});
+      // These independent permission reads do not depend on each other.
+      // Run them together so popup startup does not pay both async round trips.
+      const [hasAccess, permissions] = await Promise.all([
+        chrome.permissions.contains({origins:[currentSiteOrigin]}),
+        chrome.permissions.getAll()
+      ]);
+      hasCurrentSiteAccess = hasAccess;
       // Wildcard redirect permissions can satisfy contains() for a specific
       // origin. Independent site features require the exact host grant.
-      const permissions = await chrome.permissions.getAll();
       const origins = Array.isArray(permissions?.origins) ? permissions.origins : [];
       hasSiteSpecificAccess = origins.includes(currentSiteOrigin);
     } catch (_) {
