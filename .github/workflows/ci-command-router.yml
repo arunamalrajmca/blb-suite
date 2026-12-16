@@ -54,7 +54,6 @@ jobs:
                   selected="ci-run-hard-gate"
                   ;;
                 "build")
-                  selected="ci-run-build"
                   build=true
                   ;;
                 "release")
@@ -67,7 +66,6 @@ jobs:
                     echo "Invalid release tag: $release_tag"
                     exit 1
                   fi
-                  selected="ci-run-release"
                   ;;
                 *)
                   echo "Unsupported CI command: $command"
@@ -85,8 +83,6 @@ jobs:
             ci-run-all
             ci-run-performance
             ci-run-hard-gate
-            ci-run-build
-            ci-run-release
           )
 
           for label in "${labels[@]}"; do
