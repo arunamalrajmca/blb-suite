@@ -50,27 +50,27 @@ jobs:
           - group: social-and-short-reference-context
             grep: 'Facebook resolves repeated references|Facebook Luke 22:26 resolves only within its own dir-auto line|Show on BLB searches the complete numbered book|Facebook book-name double-click retains Luke|Facebook book clicks use only permitted immediate context|Double-Click on Vs[.] resolves'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
@@ -98,27 +98,27 @@ jobs:
           - tests/browser/optional-host-permission-lifecycle.spec.js
           - tests/browser/master-toggle-four-action-recovery.spec.js
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
@@ -138,18 +138,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # Test execution does not need history; the selector job handles the base diff.
           fetch-depth: 1
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         if: ${{ inputs.group_a_required == 'true' }}
         with:
           node-version: 22
       - name: Cache Playwright browsers
         id: playwright-cache
         if: ${{ inputs.group_a_required == 'true' }}
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -157,13 +157,13 @@ jobs:
             playwright-${{ runner.os }}-
       - name: Cache npm download data
         if: ${{ inputs.group_a_required == 'true' }}
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
         if: ${{ inputs.group_a_required == 'true' }}
       - name: Install Playwright Chromium
         run: npx playwright install chromium
@@ -296,7 +296,7 @@ jobs:
       - name: Upload Group A selection-stage benchmark
 
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-suite-selection-stage-benchmark
           path: selection-stage-benchmark/selection-action-timing.json
@@ -315,27 +315,27 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
@@ -385,27 +385,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
@@ -453,17 +453,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         if: ${{ inputs.group_b_required == 'true' }}
         with:
           node-version: 22
       - name: Cache Playwright browsers
         id: playwright-cache
         if: ${{ inputs.group_b_required == 'true' }}
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -471,13 +471,13 @@ jobs:
             playwright-${{ runner.os }}-
       - name: Cache npm download data
         if: ${{ inputs.group_b_required == 'true' }}
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
         if: ${{ inputs.group_b_required == 'true' }}
       - run: npx playwright install chromium
         if: ${{ inputs.group_b_required == 'true' }}

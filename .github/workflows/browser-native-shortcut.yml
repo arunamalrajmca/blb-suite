@@ -54,13 +54,13 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Cache npm downloads
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -68,14 +68,14 @@ jobs:
             ${{ runner.os }}-npm-
       - name: Cache Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Install dependencies
-        run: npm install --prefer-offline --no-audit --no-fund
+        run: npm install --prefer-online --no-audit --no-fund
       - name: Verify delegated browser test ownership inventory
         run: node scripts/test-suite-inventory.mjs
       - name: Install Chromium when the exact Playwright browser cache is unavailable
@@ -117,7 +117,7 @@ jobs:
             tests/browser/native-pdf-context-menu-x11.spec.js
       - name: Upload native shortcut diagnostics
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-suite-native-shortcut-diagnostics
           path: |

@@ -33,18 +33,18 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Setup Node
        
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -52,7 +52,7 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -260,7 +260,7 @@ jobs:
             node scripts/compare-performance.mjs "$RUNNER_TEMP/baseline-performance.jsonl" "$RUNNER_TEMP/candidate-performance.jsonl" | tee "$RUNNER_TEMP/performance-report.md"
       - name: Upload resumable performance sample checkpoints
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-performance-checkpoints-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/blb-ci-checkpoints/
@@ -269,7 +269,7 @@ jobs:
 
       - name: Upload performance diagnostics
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-browser-e2e-performance
           path: |
@@ -292,17 +292,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -310,7 +310,7 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -384,7 +384,7 @@ jobs:
           test -s "$BLB_CONTENT_MODULE_INITIALIZER_OUTPUT"
       - name: Upload matched baseline and candidate CPU profiles
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-content-script-startup-cpu-profile
           path: |
@@ -405,17 +405,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout PR candidate
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -423,7 +423,7 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -462,7 +462,7 @@ jobs:
           run: npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep-invert "interleaved 15-pair cold-start and first-corpus-use A/B against current main" --workers=1 --reporter=line
       - name: Upload corpus A/B measurements
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-kjv-corpus-lazy-load-ab
           path: ${{ runner.temp }}/blb-ci-checkpoints/corpus-lazy-load-ab/blb-corpus-ab-results.jsonl
@@ -477,15 +477,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -507,7 +507,7 @@ jobs:
           printf '\n\x60\x60\x60\\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload Study queue timing samples
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-study-queue-cold-vocabulary
           path: ${{ runner.temp }}/study-queue-cold-vocabulary.jsonl
@@ -521,17 +521,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -539,7 +539,7 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -565,7 +565,7 @@ jobs:
 
       - name: Upload paragraph classification profile
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-paragraph-classification-profile
           path: ${{ runner.temp }}/paragraph-classification-profile.json
@@ -579,14 +579,14 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -705,7 +705,7 @@ jobs:
 
       - name: Upload A/B samples
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: dom-observer-ab-samples
           path: |
@@ -724,12 +724,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout candidate
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -828,7 +828,7 @@ jobs:
 
       - name: Upload raw memory samples
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-kjv-corpus-retained-memory
           path: ${{ runner.temp }}/blb-kjv-memory-results.jsonl
@@ -843,17 +843,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -861,7 +861,7 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -943,7 +943,7 @@ jobs:
 
       - name: Upload background import profile
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-background-import-batching-profile
           path: ${{ runner.temp }}/background-import-profile.jsonl
@@ -958,17 +958,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -976,7 +976,7 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -1030,7 +1030,7 @@ jobs:
 
       - name: Upload background worker top-level profile
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-background-worker-top-level-profile
           path: ${{ runner.temp }}/background-worker-top-level-profile.jsonl
@@ -1045,17 +1045,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -1063,7 +1063,7 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -1132,7 +1132,7 @@ jobs:
 
       - name: Upload fresh-worker book-alias startup A/B
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-background-book-alias-startup-ab
           path: ${{ runner.temp }}/background-book-alias-startup-ab.jsonl
@@ -1197,7 +1197,7 @@ jobs:
 
       - name: Upload background startup initializer profile
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-background-startup-initializers-profile
           path: ${{ runner.temp }}/background-startup-initializers.jsonl
@@ -1211,22 +1211,22 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -1254,7 +1254,7 @@ jobs:
           fi
       - name: Upload popup phase measurements
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-popup-startup-phase-profile
           path: ${{ runner.temp }}/popup-startup-phases.jsonl
@@ -1270,22 +1270,22 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -1313,7 +1313,7 @@ jobs:
           fi
       - name: Upload popup startup measurements
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-popup-startup-profile
           path: ${{ runner.temp }}/popup-startup-profile.jsonl
@@ -1328,22 +1328,22 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -1612,7 +1612,7 @@ jobs:
           fi
       - name: Upload feature-specific bundle measurements
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-content-script-bundle-path-profile
           path: |

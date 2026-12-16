@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Checkout selected ref
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
@@ -52,12 +52,12 @@ jobs:
         run: node scripts/ci-checkpoint-fingerprints.mjs >> "$GITHUB_OUTPUT"
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -65,7 +65,7 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Cache npm download data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
@@ -212,7 +212,7 @@ jobs:
               node "$test_file"
             done
       - name: Set up Python and install test dependency
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.x'
 
@@ -544,7 +544,7 @@ jobs:
       - name: Restore dedicated browser-shard checkpoint
         id: browser_shard_restore
         if: ${{ steps.browser_prepare.outcome == 'success' }}
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/blb-browser-shard-checkpoints
           key: blb-browser-shards-v1-${{ runner.os }}-${{ runner.arch }}-node22-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ steps.fingerprints.outputs.browser }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-08
@@ -555,7 +555,7 @@ jobs:
         id: browser_matrix_restore
         if: ${{ steps.browser_prepare.outcome == 'success' }}
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
           key: blb-ci-v1-full-audit-browser-matrix-${{ steps.fingerprints.outputs.browser }}-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-08
@@ -569,13 +569,13 @@ jobs:
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 1
       - name: Save browser-shard checkpoint after shard 1/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_1.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/blb-browser-shard-checkpoints
           key: blb-browser-shards-v1-${{ runner.os }}-${{ runner.arch }}-node22-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ steps.fingerprints.outputs.browser }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-01
       - name: Save browser-matrix performance checkpoint after shard 1/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_1.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
@@ -588,13 +588,13 @@ jobs:
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 2
       - name: Save browser-shard checkpoint after shard 2/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_2.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/blb-browser-shard-checkpoints
           key: blb-browser-shards-v1-${{ runner.os }}-${{ runner.arch }}-node22-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ steps.fingerprints.outputs.browser }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-02
       - name: Save browser-matrix performance checkpoint after shard 2/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_2.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
@@ -607,13 +607,13 @@ jobs:
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 3
       - name: Save browser-shard checkpoint after shard 3/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_3.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/blb-browser-shard-checkpoints
           key: blb-browser-shards-v1-${{ runner.os }}-${{ runner.arch }}-node22-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ steps.fingerprints.outputs.browser }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-03
       - name: Save browser-matrix performance checkpoint after shard 3/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_3.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
@@ -626,13 +626,13 @@ jobs:
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 4
       - name: Save browser-shard checkpoint after shard 4/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_4.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/blb-browser-shard-checkpoints
           key: blb-browser-shards-v1-${{ runner.os }}-${{ runner.arch }}-node22-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ steps.fingerprints.outputs.browser }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-04
       - name: Save browser-matrix performance checkpoint after shard 4/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_4.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
@@ -645,13 +645,13 @@ jobs:
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 5
       - name: Save browser-shard checkpoint after shard 5/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_5.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/blb-browser-shard-checkpoints
           key: blb-browser-shards-v1-${{ runner.os }}-${{ runner.arch }}-node22-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ steps.fingerprints.outputs.browser }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-05
       - name: Save browser-matrix performance checkpoint after shard 5/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_5.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
@@ -664,13 +664,13 @@ jobs:
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 6
       - name: Save browser-shard checkpoint after shard 6/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_6.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/blb-browser-shard-checkpoints
           key: blb-browser-shards-v1-${{ runner.os }}-${{ runner.arch }}-node22-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ steps.fingerprints.outputs.browser }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-06
       - name: Save browser-matrix performance checkpoint after shard 6/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_6.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
@@ -683,13 +683,13 @@ jobs:
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 7
       - name: Save browser-shard checkpoint after shard 7/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_7.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/blb-browser-shard-checkpoints
           key: blb-browser-shards-v1-${{ runner.os }}-${{ runner.arch }}-node22-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ steps.fingerprints.outputs.browser }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-07
       - name: Save browser-matrix performance checkpoint after shard 7/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_7.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
@@ -702,13 +702,13 @@ jobs:
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 8
       - name: Save browser-shard checkpoint after shard 8/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_8.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/blb-browser-shard-checkpoints
           key: blb-browser-shards-v1-${{ runner.os }}-${{ runner.arch }}-node22-${{ steps.browser_prepare.outputs.environment_fingerprint }}-${{ steps.fingerprints.outputs.browser }}-${{ github.run_id }}-${{ github.run_attempt }}-shard-08
       - name: Save browser-matrix performance checkpoint after shard 8/8
         if: ${{ always() && steps.browser_prepare.outcome == 'success' && steps.browser_shard_8.outcome != 'skipped' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
@@ -738,7 +738,7 @@ jobs:
           NODE
       - name: Upload reusable browser-audit checkpoint diagnostics
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-full-audit-checkpoints-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl
@@ -747,7 +747,7 @@ jobs:
 
       - name: Upload browser-shard diagnostics
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-browser-shard-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/blb-browser-shard-diagnostics/
@@ -756,7 +756,7 @@ jobs:
 
       - name: Upload corpus A/B measurements
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: blb-corpus-ab-full-audit
           path: ${{ runner.temp }}/blb-ci-checkpoints/browser-matrix/blb-performance.jsonl

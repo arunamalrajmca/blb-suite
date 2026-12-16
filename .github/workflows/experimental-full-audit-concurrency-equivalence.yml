@@ -30,7 +30,7 @@ jobs:
       run_listener_race: ${{ steps.lifecycle-scope.outputs.run_listener_race }}
     steps:
       - name: Checkout selected ref
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
@@ -55,7 +55,7 @@ jobs:
           echo "run_listener_race=$run_listener_race" >> "$GITHUB_OUTPUT"
           echo "Retired content-bundle listener-race regression selected: $run_listener_race"
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Check recovery script syntax
@@ -70,14 +70,14 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Checkout selected ref
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
       - name: Prepare evidence directory
         run: mkdir -p "${{ runner.temp }}/blb-full-audit-concurrency"
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install dependencies
@@ -99,7 +99,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Upload complete-inventory screening evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-concurrency-equivalence-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency
@@ -126,7 +126,7 @@ jobs:
     timeout-minutes: 240
     steps:
       - name: Checkout selected ref
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
@@ -138,7 +138,7 @@ jobs:
           echo "BLB_CONCURRENCY_ALLOW_AUDIT_HARNESS_ONLY_RECOVERY=true" >> "$GITHUB_ENV"
       - name: Restore a prior complete serial baseline when requested
         if: ${{ github.event.inputs.reuse_run_id != '' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-${{ github.event.inputs.reuse_run_id }}
@@ -159,7 +159,7 @@ jobs:
           fi
       - name: Restore prior serial checkpoint batch 1 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-1-${{ github.event.inputs.reuse_run_id }}
@@ -168,7 +168,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-01
       - name: Restore prior serial checkpoint batch 2 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-2-${{ github.event.inputs.reuse_run_id }}
@@ -177,7 +177,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-02
       - name: Restore prior serial checkpoint batch 3 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-3-${{ github.event.inputs.reuse_run_id }}
@@ -186,7 +186,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-03
       - name: Restore prior serial checkpoint batch 4 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-4-${{ github.event.inputs.reuse_run_id }}
@@ -195,7 +195,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-04
       - name: Restore prior serial checkpoint batch 5 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-5-${{ github.event.inputs.reuse_run_id }}
@@ -204,7 +204,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-05
       - name: Restore prior serial checkpoint batch 6 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-6-${{ github.event.inputs.reuse_run_id }}
@@ -213,7 +213,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-06
       - name: Restore prior serial checkpoint batch 7 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-7-${{ github.event.inputs.reuse_run_id }}
@@ -222,7 +222,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-07
       - name: Restore prior serial checkpoint batch 8 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-8-${{ github.event.inputs.reuse_run_id }}
@@ -231,7 +231,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-08
       - name: Restore prior serial checkpoint batch 9 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-9-${{ github.event.inputs.reuse_run_id }}
@@ -240,7 +240,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-09
       - name: Restore prior serial checkpoint batch 10 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-10-${{ github.event.inputs.reuse_run_id }}
@@ -249,7 +249,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-10
       - name: Restore prior serial checkpoint batch 11 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-11-${{ github.event.inputs.reuse_run_id }}
@@ -258,7 +258,7 @@ jobs:
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-11
       - name: Restore prior serial checkpoint batch 12 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' && steps.complete_serial_restore.outputs.complete != 'true' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-serial-batch-12-${{ github.event.inputs.reuse_run_id }}
@@ -266,7 +266,7 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-recovery/batch-12
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install dependencies
@@ -290,7 +290,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 1
         if: always() && steps.serial_batch_1.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-1-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -309,7 +309,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 2
         if: always() && steps.serial_batch_2.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-2-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -328,7 +328,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 3
         if: always() && steps.serial_batch_3.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-3-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -347,7 +347,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 4
         if: always() && steps.serial_batch_4.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-4-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -366,7 +366,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 5
         if: always() && steps.serial_batch_5.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-5-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -385,7 +385,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 6
         if: always() && steps.serial_batch_6.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-6-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -404,7 +404,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 7
         if: always() && steps.serial_batch_7.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-7-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -423,7 +423,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 8
         if: always() && steps.serial_batch_8.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-8-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -442,7 +442,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 9
         if: always() && steps.serial_batch_9.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-9-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -461,7 +461,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 10
         if: always() && steps.serial_batch_10.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-10-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -480,7 +480,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 11
         if: always() && steps.serial_batch_11.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-11-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -499,7 +499,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Preserve serial checkpoint batch 12
         if: always() && steps.serial_batch_12.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-batch-12-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -510,7 +510,7 @@ jobs:
         env:
           SUMMARY: ${{ runner.temp }}/blb-full-audit-concurrency-deep/serial-stage-summary.json
       - name: Upload complete serial baseline for dependent repetitions
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-serial-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -525,7 +525,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Checkout selected ref
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
@@ -533,7 +533,7 @@ jobs:
         run: mkdir -p "${{ runner.temp }}/blb-full-audit-concurrency-deep"
       - name: Restore prior successful parallel repetition 1 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-repetition-1-${{ github.event.inputs.reuse_run_id }}
@@ -541,12 +541,12 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
       - name: Download passing serial baseline
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: full-audit-deep-serial-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install dependencies
@@ -566,7 +566,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Upload repetition 1 evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-repetition-1-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -581,7 +581,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Checkout selected ref
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
@@ -589,7 +589,7 @@ jobs:
         run: mkdir -p "${{ runner.temp }}/blb-full-audit-concurrency-deep"
       - name: Restore prior successful parallel repetition 2 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-repetition-2-${{ github.event.inputs.reuse_run_id }}
@@ -597,12 +597,12 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
       - name: Download passing serial baseline
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: full-audit-deep-serial-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install dependencies
@@ -622,7 +622,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Upload repetition 2 evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-repetition-2-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -637,7 +637,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Checkout selected ref
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
@@ -645,7 +645,7 @@ jobs:
         run: mkdir -p "${{ runner.temp }}/blb-full-audit-concurrency-deep"
       - name: Restore prior successful parallel repetition 3 when requested
         if: ${{ github.event.inputs.reuse_run_id != '' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: full-audit-deep-repetition-3-${{ github.event.inputs.reuse_run_id }}
@@ -653,12 +653,12 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
       - name: Download passing serial baseline
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: full-audit-deep-serial-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install dependencies
@@ -678,7 +678,7 @@ jobs:
         run: node scripts/compare-full-audit-concurrency.mjs
       - name: Upload repetition 3 evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: full-audit-deep-repetition-3-${{ github.run_id }}
           path: ${{ runner.temp }}/blb-full-audit-concurrency-deep
@@ -693,12 +693,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout updated PR head
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 1
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install dependencies
@@ -715,7 +715,7 @@ jobs:
           --reporter=list
       - name: Preserve focused regression diagnostics
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: focused-retired-content-bundle-listener-race-${{ github.run_id }}
           path: |

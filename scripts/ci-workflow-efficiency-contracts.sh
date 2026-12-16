@@ -28,7 +28,7 @@ grep -Fq "github.event_name != 'push'" "$RUNNER_TEMP/repository-ast-job.yml"
 
 grep -Fq 'cache: npm' "$contract"
 grep -Fq 'cache-dependency-path: package.json' "$contract"
-grep -Fq 'actions/cache@v5' "$contract"
+grep -Fq 'actions/cache@v6' "$contract"
 grep -Fq 'actionlint-${{ runner.os }}-${{ runner.arch }}-v1.7.7' "$contract"
 grep -Fq 'if [[ ! -x "$(go env GOPATH)/bin/actionlint" ]]' "$contract"
 grep -Fq -- '--prefer-offline --no-audit --no-fund' "$contract"
