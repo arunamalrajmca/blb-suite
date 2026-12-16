@@ -48,3 +48,23 @@ The test-only `registration-migration.cjs` models an idempotent migration for ea
 - Re-running after a simulated worker restart must converge without duplicate registrations.
 
 This is a mocked API migration simulation, not a production background-worker integration or a browser-restart test. It does not eliminate the non-atomic transition window while a legacy MAIN-world registration is being removed; it makes incomplete cleanup explicit and retryable. Production integration remains blocked until the transition's security implications and real-browser behavior are resolved.
+
+## Lifecycle integration model
+
+Added `scripts/test-guarded-content-entry-lifecycle-integration.js` to compose the existing experimental migration and background-handler modules in one lifecycle-oriented test harness. It covers:
+
+- Startup-style migration of multiple persisted host registrations before guarded requests are handled.
+- Sensitive path, query, and fragment rejection before isolated- or MAIN-world injection.
+- Permission revoke/regrant and feature/master-toggle off/on authorization checks.
+- Collector-specific isolated and MAIN-world injection into one exact document.
+- A stale request remaining pinned to its original document ID across navigation.
+- Re-inspection of persisted registrations through a fresh migration instance (simulated worker restart).
+
+Run with:
+
+```sh
+node scripts/test-guarded-content-entry-lifecycle-integration.js
+```
+
+**Scope limitation:** this is a composed mock lifecycle test, not a live invocation of `background.js` event listeners, Chrome's real permission lifecycle, or a real extension/service-worker restart. It improves coverage between the two experimental modules but does not close the production integration gap. A real Chrome Stable/Brave unpacked-build test is still required before any production decision.
+
