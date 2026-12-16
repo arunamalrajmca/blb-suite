@@ -1,0 +1,45 @@
+'use strict';
+
+// EXPERIMENT ONLY. This factory models the background half of the guarded
+// entry point. Production integration must supply the existing policy helpers.
+function createGuardedContentEntryHandler({
+  extensionId,
+  isSensitiveSiteUrl,
+  getSettings,
+  shouldInjectContentScriptForTab,
+  hasHostAccessForTab,
+  contentScriptFilesForTab,
+  getCollectorMainWorldFiles = () => [],
+  executeScript
+}) {
+  return async function handleGuardedContentEntry(message, sender) {
+    if (message?.type !== 'blbSuiteGuardedContentEntryRequestV1') return {ok:false, reason:'wrong-message'};
+    if (!sender || sender.id !== extensionId || sender.frameId !== 0 ||
+        !Number.isInteger(sender.tab?.id) || typeof sender.url !== 'string' ||
+        !sender.documentId) return {ok:false, reason:'untrusted-sender'};
+    if (isSensitiveSiteUrl(sender.url)) return {ok:false, reason:'sensitive-document'};
+
+    const tab = sender.tab;
+    const settings = await getSettings();
+    if (settings?.masterEnabled === false ||
+        !(await hasHostAccessForTab(tab)) ||
+        !(await shouldInjectContentScriptForTab({...tab, url:sender.url}, settings))) {
+      return {ok:false, reason:'not-eligible'};
+    }
+
+    // Use documentIds, not only tabId: a navigation after the request must
+    // never cause the previous document's request to inject into a new page.
+    const target = {tabId:tab.id, documentIds:[sender.documentId]};
+    const files = contentScriptFilesForTab({...tab, url:sender.url}, settings);
+    if (!Array.isArray(files) || files.length === 0) return {ok:false, reason:'no-feature-files'};
+
+    await executeScript({target, files, world:'ISOLATED'});
+    const mainWorldFiles = getCollectorMainWorldFiles({...tab, url:sender.url}, files);
+    if (Array.isArray(mainWorldFiles) && mainWorldFiles.length) {
+      await executeScript({target, files:mainWorldFiles, world:'MAIN'});
+    }
+    return {ok:true, isolatedFileCount:files.length, mainWorldFileCount:mainWorldFiles.length};
+  };
+}
+
+module.exports = {createGuardedContentEntryHandler};
