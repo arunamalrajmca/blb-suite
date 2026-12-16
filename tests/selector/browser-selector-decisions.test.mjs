@@ -895,7 +895,7 @@ test("workflow-only edits skip browser E2E while reference-matrix data edits ret
     ".github/workflows/browser-e2e-reference.yml"
   ]) {
     withFixture((root, base) => {
-      commitChange(root, path, "name: edited browser workflow\\n");
+      commitChange(root, path, "name: edited browser workflow\n");
       const output = select(root, base);
       assert.match(output, /full_browser_suite=false/, path);
       assert.match(output, /group_a_required=false/, path);
@@ -906,7 +906,7 @@ test("workflow-only edits skip browser E2E while reference-matrix data edits ret
   }
 
   withFixture((root, base) => {
-    commitChange(root, "scripts/reference-e2e-matrix.json", "{\\"group\\":\\"test\\"}\\n");
+    commitChange(root, "scripts/reference-e2e-matrix.json", '{"group":"test"}\n');
     const output = select(root, base);
     assert.match(output, /full_browser_suite=true/, "reference-matrix data");
     assert.match(output, /group_a_required=true/, "reference-matrix data");
