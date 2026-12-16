@@ -64,6 +64,16 @@ test('screenshot generator workflow changes trigger store branding validation on
   assert.ok(push.includes(generator), 'main pushes changing screenshot generator must run store branding validation');
 });
 
+test('extension icon and manifest changes trigger store asset validation on pull requests and main pushes', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/verify-store-assets.yml', import.meta.url), 'utf8');
+  const pullRequest = workflow.split('  pull_request:\n')[1]?.split('\n  push:')[0] ?? '';
+  const push = workflow.split('  push:\n')[1]?.split('\n  workflow_dispatch:')[0] ?? '';
+  for (const path of ["'extension/icons/**'", "'extension/manifest.json'"]) {
+    assert.ok(pullRequest.includes(path), `PRs changing ${path} must run store asset validation`);
+    assert.ok(push.includes(path), `main pushes changing ${path} must run store asset validation`);
+  }
+});
+
 test('packaged extension assets require package validation but not runtime or package regressions', () => {
   for (const path of [
     'extension/icons/icon16.png',
