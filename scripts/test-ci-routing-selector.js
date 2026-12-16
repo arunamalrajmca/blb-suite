@@ -729,7 +729,7 @@ try {
   {
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/browser-e2e-performance.yml'), 'utf8');
     const jobStart = workflow.indexOf('  content-script-startup-cpu-profile:');
-    const jobEnd = workflow.indexOf('\\n  corpus-lazy-load-ab:', jobStart);
+    const jobEnd = workflow.indexOf('  corpus-lazy-load-ab:', jobStart);
     assert(jobStart >= 0 && jobEnd > jobStart, 'content-script startup CPU profile job must exist');
     const job = workflow.slice(jobStart, jobEnd);
     assert(job.includes("github.event_name == 'pull_request'"),
