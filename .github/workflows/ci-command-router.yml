@@ -138,7 +138,7 @@ jobs:
               -H "Accept: application/vnd.github+json" \
               -H "Content-Type: application/json" \
               "https://api.github.com/repos/$REPO/actions/workflows/build-main.yml/dispatches" \
-              -d "{\"ref\":\"$BUILD_REF\"}"
+              -d "$(jq -n --arg ref "$BUILD_REF" '{ref: $ref}')"
           fi
 
           if [[ -n "$release_tag" ]]; then
@@ -148,7 +148,7 @@ jobs:
               -H "Accept: application/vnd.github+json" \
               -H "Content-Type: application/json" \
               "https://api.github.com/repos/$REPO/actions/workflows/release.yml/dispatches" \
-              -d "{\"ref\":\"$release_tag\"}"
+              -d "$(jq -n --arg ref "$release_tag" '{ref: $ref}')"
           fi
 
           echo "CI selection: ${selected:-none}"
