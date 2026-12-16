@@ -92,9 +92,6 @@ jobs:
 
           labels=(
             ci-run-all
-            ci-run-e2e-a
-            ci-run-e2e-b
-            ci-run-references
             ci-run-performance
             ci-run-hard-gate
             ci-run-build
