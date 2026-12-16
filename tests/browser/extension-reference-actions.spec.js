@@ -1535,9 +1535,9 @@ test.describe('core user-visible E2E', () => {
     expect(parsed.map(ref => ({
       book: ref.book, chapter: ref.chapter, from: ref.from, to: ref.to
     }))).toEqual([
-      {book:'Romans', chapter:3, from:10, to:10},
-      {book:'Romans', chapter:3, from:28, to:28},
-      {book:'Romans', chapter:5, from:8, to:8}
+      {book:'romans', chapter:3, from:10, to:10},
+      {book:'romans', chapter:3, from:28, to:28},
+      {book:'romans', chapter:5, from:8, to:8}
     ]);
 
     const fullList = await extensionWorker.evaluate(() =>
@@ -1548,11 +1548,11 @@ test.describe('core user-visible E2E', () => {
     expect(fullList.map(ref => ({
       book: ref.book, chapter: ref.chapter, from: ref.from, to: ref.to
     }))).toEqual([
-      {book:'Romans', chapter:3, from:10, to:10},
-      {book:'Romans', chapter:3, from:28, to:28},
-      {book:'Romans', chapter:5, from:8, to:8},
-      {book:'1 Corinthians', chapter:15, from:1, to:4},
-      {book:'Ephesians', chapter:2, from:8, to:9}
+      {book:'romans', chapter:3, from:10, to:10},
+      {book:'romans', chapter:3, from:28, to:28},
+      {book:'romans', chapter:5, from:8, to:8},
+      {book:'1 corinthians', chapter:15, from:1, to:4},
+      {book:'ephesians', chapter:2, from:8, to:9}
     ]);
   });
 
