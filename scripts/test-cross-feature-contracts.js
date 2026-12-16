@@ -106,7 +106,7 @@ try {
   has(popup, /const STUDY_BACKUP_KEYS = \['studySessions', 'studyTopics', 'studySelectedTopic', 'studyAutoStopMinutes'\]/, 'Study backup has an explicit allowlist of Study-only storage keys');
   has(popup, /type:\s*['"]blbSuiteRestoreStudyBackup['"]/, 'popup delegates Study backup restoration to the background');
   has(background, /function restoreStudyBackupFromPopup\(study\) \{\s*return runStudyMutation\(\(\) => restoreStudyBackupFromPopupUnlocked\(study\)\)/, 'Study backup restoration shares the Study mutation queue with an explicit data-only argument');
-  has(studySessionService, /chrome\.storage\.local\.get\(\{studySessions:\[\], studyTopics:\[\], currentStudySessionId:null\}\)/, 'Study service snapshots include the saved topic list before read-modify-write operations');
+  has(studySessionService, /const defaults = \{studySessions:\[\], studyTopics:\[\], currentStudySessionId:null\};\s*if \(includeAutoStopMinutes\) defaults\.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\s*const data = await chrome\.storage\.local\.get\(defaults\);/, 'Study service snapshots include the saved topic list and only opt into the auto-stop preference for the initial UI-state request');
   has(background, /message\.type === ['"]blbSuiteRestoreStudyBackup['"]/, 'background retains the queued Study backup restore handler');
   has(background, /entries\[feature\]\?\.requestId !== message\.requestId/, 'late permission grants cannot commit superseded site choices');
   assert.doesNotMatch(popup.match(/const STUDY_BACKUP_KEYS = \[[^\]]*\]/)?.[0] || '', /masterEnabled|pageSelectionButtonSites|doubleClickBlbSites|redirectEnabled/, 'Study backup must not include global/site settings');
