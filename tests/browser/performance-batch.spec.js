@@ -335,7 +335,7 @@ test('Interleaved baseline/candidate performance batch preserves isolated sample
       // Rewrite away stale records so downstream aggregation sees only this
       // exact baseline/candidate comparison.
       fs.writeFileSync(output, [...completed.values()].map(record => JSON.stringify(record)).join('\n') +
-        (completed.size ? '\\n' : ''));
+        (completed.size ? '\n' : ''));
       return completed;
     };
     const completed = {
