@@ -52,7 +52,7 @@ test('language inspection never runs without existing host access', async ({ pag
 test('a detected non-English page shows the existing sensitive-site warning', async ({ page, extensionId }) => {
   await openPopup(page, extensionId);
   await page.evaluate(() => render({isSensitiveSite:false, isNonEnglishPage:true}));
-  await expect(page.locator('#sensitiveNoticeTitle')).toHaveText('Features paused on this page');
-  await expect(page.locator('#sensitiveNoticeMessage')).toContainText('For your privacy');
+  await expect(page.locator('#sensitiveNoticeTitle')).toHaveText('Features unavailable on this page');
+  await expect(page.locator('#sensitiveNoticeMessage')).toHaveText('KJV Scripture Tools is not available on this page.');
   await expect(page.locator('body')).toHaveClass(/sensitive-restricted/);
 });
