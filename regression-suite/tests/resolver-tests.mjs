@@ -32,7 +32,7 @@ test('shared alias source is authoritative for Omnibox and reference resolver', 
   }
   assert(bgSource.includes('importScripts(') && bgSource.includes("'kjv-corpus-word-index.js'"), 'background import list missing');
   assert(bgSource.includes("'book-aliases.js'"), 'background does not import shared alias source');
-  assert(bgSource.includes('bookData.forEach(book => { book.aliases = buildBookAliases(book); });'), 'Omnibox book aliases are not built from shared source');
+  assert(/\(\(\) => \{\s*const aliasesByTarget = buildExtraBookAliasIndex\(\);\s*bookData\.forEach\(book => \{ book\.aliases = buildBookAliases\(book, aliasesByTarget\); \}\);\s*\}\)\(\);/.test(bgSource), 'Omnibox book aliases are not built from a scoped shared alias index');
   assert(bgSource.includes('const explicitAlias = BOOK_ALIASES[base] || BOOK_ALIASES[base.replace(/\\s/g,"")];'), 'Omnibox resolver does not use shared alias map');
   assert.equal((read('book-aliases.js').match(/const EXTRA_BOOK_ALIASES\s*=/g) || []).length, 1, 'duplicate alias source detected');
   assert(!read('reference-core.js').includes('const EXTRA_BOOK_ALIASES'), 'reference resolver contains a duplicate alias source');
