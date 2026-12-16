@@ -16,7 +16,8 @@ const baselineSource = path.resolve(process.env.BLB_BASELINE_EXTENSION_PATH || '
 const candidateSource = path.resolve(process.env.BLB_CANDIDATE_EXTENSION_PATH || '');
 const baselineOutput = process.env.BLB_BASELINE_OUTPUT;
 const candidateOutput = process.env.BLB_CANDIDATE_OUTPUT;
-
+const baselineSha = process.env.BLB_PERF_BASELINE_SHA;
+const candidateSha = process.env.BLB_PERF_CANDIDATE_SHA;
 function prepareExtension(source, target) {
   if (!source || !fs.existsSync(path.join(source, 'manifest.json'))) {
     throw new Error('Performance extension source is missing: ' + source);
@@ -292,6 +293,13 @@ async function runScenario(expect, scenario, page, context, worker, extensionId)
 
 test('Interleaved baseline/candidate performance batch preserves isolated samples', async ({}, testInfo) => {
   test.setTimeout(40 * 60 * 1000);
+  if (!baselineSha && !candidateSha) {
+    test.skip(true, 'Performance comparison requires the dedicated benchmark workflow');
+  }
+  if (!/^[a-f0-9]{40}$/.test(baselineSha || '') ||
+      !/^[a-f0-9]{40}$/.test(candidateSha || '')) {
+    throw new Error('Exact baseline and candidate commit SHAs are required for resumable performance samples');
+  }
   if (!Number.isInteger(samples) || samples < 11) throw new Error('BLB_PERF_SAMPLES must be at least 11');
   if (!baselineOutput || !candidateOutput) throw new Error('Performance output paths are required');
 
@@ -319,10 +327,17 @@ test('Interleaved baseline/candidate performance batch preserves isolated sample
             !Number.isFinite(record.handoffMs) || record.handoffMs <= 0) {
           throw new Error('Invalid ' + variant + ' performance checkpoint record at line ' + (lineIndex + 1));
         }
+        // Older or cross-commit samples are stale: discard them and rerun rather
+        // than allowing a changed baseline/candidate pair into this comparison.
+        if (record.baselineSha !== baselineSha || record.candidateSha !== candidateSha) continue;
         const key = record.scenario + '|' + record.sample;
         if (completed.has(key)) throw new Error('Duplicate ' + variant + ' performance checkpoint: ' + key);
         completed.set(key, record);
       }
+      // Rewrite away stale records so downstream aggregation sees only this
+      // exact baseline/candidate comparison.
+      fs.writeFileSync(output, [...completed.values()].map(record => JSON.stringify(record)).join('\n') +
+        (completed.size ? '\n' : ''));
       return completed;
     };
     const completed = {
@@ -379,7 +394,7 @@ test('Interleaved baseline/candidate performance batch preserves isolated sample
           } finally {
             await context.close();
           }
-          const record = { scenario, sample, variant, handoffMs: result.handoffMs,
+          const record = { scenario, sample, variant, baselineSha, candidateSha, handoffMs: result.handoffMs,
             ...(result.firstTabMs == null ? {} : { firstTabMs: result.firstTabMs }),
             ...(result.secondTabMs == null ? {} : { secondTabMs: result.secondTabMs }) };
           fs.appendFileSync(outputPath, JSON.stringify(record) + '\n');
