@@ -321,7 +321,7 @@ async function inspectBrowser(name) {
         }), sensitiveSelectors);
         if (!state.noticeVisible || !state.controlsHidden ||
             state.title !== 'Features unavailable on this page' ||
-            !state.message.includes('disabled on pages')) {
+            state.message !== 'KJV Scripture Tools is not available on this page.') {
           throw new Error(name + ' sensitive ' + profile.name + ': privacy notice/hidden-controls assertion failed: ' + JSON.stringify(state));
         }
         const sensitiveShot = 'popup-document-' + slug(name) + '-' + profile.name + '-sensitive.png';
