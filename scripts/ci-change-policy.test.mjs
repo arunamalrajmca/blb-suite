@@ -149,12 +149,10 @@ test('CI release command dispatch forwards the required release_tag workflow inp
 
 test('release publishing checkout does not persist its write-capable GitHub token', () => {
   const release = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
-  assert.ok(release.includes([
-    'uses: actions/checkout@v5',
-    '        with:',
-    '          ref: ${{ needs.validate.outputs.tag }}',
-    '          persist-credentials: false'
-  ].join('\n')));
+  assert.match(
+    release,
+    /uses: actions\\/checkout@[^\\n]+\\n        with:\\n          ref: \\$\\{\\{ needs\\.validate\\.outputs\\.tag \\}\\}\\n          persist-credentials: false/
+  );
   assert.ok(
     release.includes('GH_TOKEN: ${{ github.token }}'),
     'release publishing must continue to receive its token explicitly at the publish step'
