@@ -3621,6 +3621,8 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
   )).toBe(true);
 
 
+});
+
   test('Selecting a numbered-book ordinal uses its own citation, not an earlier reference, through all four actions', async ({ page, extensionStorage, extensionWorker }) => {
     const expectedPath = '/kjv/1ti/4/7/';
     await extensionStorage.set({
@@ -3694,8 +3696,6 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
       await page.evaluate(() => window.getSelection()?.removeAllRanges());
     }
   });
-
-});
 
 test('precompiled sensitive URL keyword patterns preserve matching and reduce repeated regex construction', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(() => {
