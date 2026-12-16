@@ -3620,6 +3620,81 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
     row.decisionType === 'BOOK' || row.decisionType === 'KJV_WORD'
   )).toBe(true);
 
+
+  test('Selecting a numbered-book ordinal uses its own citation, not an earlier reference, through all four actions', async ({ page, extensionStorage, extensionWorker }) => {
+    const expectedPath = '/kjv/1ti/4/7/';
+    await extensionStorage.set({
+      masterEnabled: true,
+      pageSelectionButtonSites: { 'example.com': true },
+      doubleClickBlbSites: { 'example.com': true }
+    });
+    await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toBeVisible();
+    await page.waitForTimeout(1000);
+
+    await page.evaluate(() => {
+      const paragraph = document.createElement('p');
+      paragraph.id = 'numbered-book-ordinal-context';
+      paragraph.appendChild(document.createTextNode('Hosea 1:1; '));
+      const ordinal = document.createElement('span');
+      ordinal.id = 'numbered-book-ordinal-token';
+      ordinal.textContent = '1';
+      paragraph.appendChild(ordinal);
+      paragraph.appendChild(document.createTextNode(' Timothy 4:7'));
+      document.body.appendChild(paragraph);
+    });
+
+    for (const action of ['Show on BLB', 'Right-Click', 'Alt+B', 'Double-Click']) {
+      await page.bringToFront();
+      const beforeIds = await extensionWorker.evaluate(() =>
+        chrome.tabs.query({}).then(tabs => tabs.map(tab => tab.id).filter(id => id != null))
+      );
+
+      if (action === 'Double-Click') {
+        await page.evaluate(() => window.getSelection()?.removeAllRanges());
+        await page.locator('#numbered-book-ordinal-token').dblclick();
+        expect(await page.evaluate(() => window.getSelection()?.toString() || '')).toBe('1');
+      } else {
+        await page.locator('#numbered-book-ordinal-token').evaluate(element => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          document.dispatchEvent(new MouseEvent('mouseup', {
+            bubbles: true, cancelable: true, view: window
+          }));
+        });
+        expect(await page.evaluate(() => window.getSelection()?.toString() || '')).toBe('1');
+
+        if (action === 'Show on BLB') {
+          const button = page.locator('#blb-suite-page-selection-button');
+          await expect(button, 'Show on BLB button for the numbered-book ordinal').toBeVisible({ timeout: 10000 });
+          await button.click();
+        } else if (action === 'Right-Click') {
+          await extensionWorker.evaluate(async selectionText => {
+            const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+            if (!tab?.id) throw new Error('No active source tab for context-menu action');
+            await handleBlbSelectionContextMenuClick({
+              menuItemId: 'blb-suite-web-selection',
+              selectionText
+            }, tab);
+          }, '1');
+        } else {
+          await extensionWorker.evaluate(() => handleOpenBibleSelectionCommand());
+        }
+      }
+
+      const opened = await waitForNewBlbTabPathOnEvent(
+        extensionWorker, beforeIds, expectedPath, 10000
+      );
+      expect(opened.path, action + ' must resolve the selected ordinal to 1 Timothy 4:7, not Hosea 1:1')
+        .toBe(expectedPath);
+      await extensionWorker.evaluate(tabId => chrome.tabs.remove(tabId).catch(() => {}), opened.id);
+      await page.evaluate(() => window.getSelection()?.removeAllRanges());
+    }
+  });
+
 });
 
 test('precompiled sensitive URL keyword patterns preserve matching and reduce repeated regex construction', async ({ extensionWorker }) => {
