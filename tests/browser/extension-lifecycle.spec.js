@@ -2747,12 +2747,20 @@ test('guarded dynamic entry runs in Chromium without injecting features on sensi
       expect(elapsedMs).toBeLessThan(5000);
     }
     const sortedTimings = [...timingSamples].sort((a, b) => a - b);
-    console.log('[guarded-entry-benchmark] guard-to-feature ms:', JSON.stringify({
+    const benchmark = {
       samples: timingSamples.map(value => Number(value.toFixed(2))),
       min: Number(sortedTimings[0].toFixed(2)),
       median: Number(sortedTimings[2].toFixed(2)),
       max: Number(sortedTimings[sortedTimings.length - 1].toFixed(2))
-    }));
+    };
+    console.log('[guarded-entry-benchmark] guard-to-feature ms:', JSON.stringify(benchmark));
+    // Playwright's CI reporter buffers stdout for passing tests. Publish the
+    // measured values to the Actions step summary so the result is reviewable.
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+        '\\n### Guarded-entry Chromium timing\\n\\n' +
+        '`Guard-to-feature delay (ms): ${JSON.stringify(benchmark)}`\\n');
+    }
     const allowedRequestCount = await extensionWorker.evaluate(() => globalThis.__blbGuardedPrototypeRequests);
     expect(allowedRequestCount).toBe(5);
 
