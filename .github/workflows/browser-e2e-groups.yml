@@ -70,7 +70,7 @@ jobs:
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
@@ -118,7 +118,7 @@ jobs:
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
@@ -163,7 +163,7 @@ jobs:
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
         if: ${{ inputs.group_a_required == 'true' }}
       - name: Install Playwright Chromium
         run: npx playwright install chromium
@@ -335,7 +335,7 @@ jobs:
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
@@ -405,7 +405,7 @@ jobs:
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Grant test-only generic host access
@@ -477,7 +477,7 @@ jobs:
           key: ${{ runner.os }}-node22-npm-${{ hashFiles('package.json', 'package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-node22-npm-
-      - run: npm install --prefer-offline --no-audit --no-fund
+      - run: npm install --prefer-online --no-audit --no-fund
         if: ${{ inputs.group_b_required == 'true' }}
       - run: npx playwright install chromium
         if: ${{ inputs.group_b_required == 'true' }}
