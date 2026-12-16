@@ -309,7 +309,7 @@ async function inspectBrowser(name) {
         await page.waitForFunction(() =>
           !document.body.classList.contains('popup-loading') &&
           document.body.classList.contains('sensitive-restricted') &&
-          document.querySelector('#sensitiveNoticeTitle')?.textContent.trim() === 'Features paused on this page',
+          document.querySelector('#sensitiveNoticeTitle')?.textContent.trim() === 'Features unavailable on this page',
           null, { timeout: 20000 });
         const state = await page.evaluate(selectors => ({
           bodyClasses: document.body.className,
@@ -320,7 +320,7 @@ async function inspectBrowser(name) {
             .every(el => el.getClientRects().length === 0)
         }), sensitiveSelectors);
         if (!state.noticeVisible || !state.controlsHidden ||
-            state.title !== 'Features paused on this page' ||
+            state.title !== 'Features unavailable on this page' ||
             !state.message.includes('disabled on pages')) {
           throw new Error(name + ' sensitive ' + profile.name + ': privacy notice/hidden-controls assertion failed: ' + JSON.stringify(state));
         }
