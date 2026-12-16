@@ -334,7 +334,7 @@ async function measureVariant(variant, extensionPath) {
       const remainingTabs = await worker.evaluate(async () =>
         (await chrome.tabs.query({ url: 'https://example.com/*' })).length
       );
-      if (remainingTabs !== 0) throw new Error('Content tabs remained open after churn cycle ' + cycle);
+      if (remainingTabs !== 1) throw new Error('Expected only the persistent anchor tab after churn cycle ' + cycle + ', found ' + remainingTabs);
       await readRendererHeap(context, anchorPage);
       measurements.push(await measureState(
         context,
