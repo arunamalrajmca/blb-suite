@@ -57,8 +57,8 @@ test('runtime and regression-suite inputs still require package validation and p
 
 test('screenshot generator workflow changes trigger store branding validation on pull requests and main pushes', () => {
   const workflow = readFileSync(new URL('../.github/workflows/verify-store-assets.yml', import.meta.url), 'utf8');
-  const pullRequest = workflow.match(/  pull_request:\n([\\s\\S]*?)\n  push:/)?.[1] ?? '';
-  const push = workflow.match(/  push:\n([\\s\\S]*?)\n  workflow_dispatch:/)?.[1] ?? '';
+  const pullRequest = workflow.split('  pull_request:\n')[1]?.split('\n  push:')[0] ?? '';
+  const push = workflow.split('  push:\n')[1]?.split('\n  workflow_dispatch:')[0] ?? '';
   const generator = "'.github/workflows/generate-store-screenshots.yml'";
   assert.ok(pullRequest.includes(generator), 'PRs changing screenshot generator must run store branding validation');
   assert.ok(push.includes(generator), 'main pushes changing screenshot generator must run store branding validation');
