@@ -1488,6 +1488,11 @@ test('profile background worker top-level execution separately from startup impo
     fs.cpSync(sourceExtensionPath, extensionDir, { recursive: true });
     const backgroundPath = path.join(extensionDir, 'background.js');
     let source = fs.readFileSync(backgroundPath, 'utf8');
+    const importArrayMatch = source.match(/const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);
+    const expectedImportCount = importArrayMatch
+      ? [...importArrayMatch[1].matchAll(/[\"']([^\"']+\.js)[\"']/g)].length
+      : 0;
+    if (!expectedImportCount) throw new Error('Unable to determine the background startup import count');
     const importLoop = /for\s*\(const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS\)\s*\{\s*try\s*\{\s*importScripts\(scriptFile\);\s*\}\s*catch\s*\(error\)\s*\{[\s\S]*?\n  \}\n\}/;
     if (!source.includes('const BLB_BACKGROUND_STARTUP_IMPORTS = [') || !importLoop.test(source)) {
       throw new Error('Unable to locate background startup import block for instrumentation');
@@ -1547,7 +1552,7 @@ test('profile background worker top-level execution separately from startup impo
             vocabularyDeferred: !(KJV_CORPUS_WORD_INDEX instanceof Set)
           };
         }, repetition);
-        expect(sample.importCount).toBe(12);
+        expect(sample.importCount).toBe(expectedImportCount);
         expect(sample.requiredFunctionsAvailable).toBe(true);
         expect(sample.vocabularyDeferred).toBe(true);
         for (const key of ['importsMs', 'postImportTopLevelMs', 'totalTopLevelMs']) {
@@ -1564,7 +1569,7 @@ test('profile background worker top-level execution separately from startup impo
 
     const report = {
       samples: samples.length,
-      importCount: 12,
+      importCount: expectedImportCount,
       medianImportsMs: median(samples.map(sample => sample.importsMs)),
       medianPostImportTopLevelMs: median(samples.map(sample => sample.postImportTopLevelMs)),
       medianTotalTopLevelMs: median(samples.map(sample => sample.totalTopLevelMs)),
