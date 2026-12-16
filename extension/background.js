@@ -80,7 +80,10 @@ function redirectToHomepage() {
   chrome.tabs.update({url: DEFAULT_HOMEPAGE_URL});
 }
 
-bookData.forEach(book => { book.aliases = buildBookAliases(book); });
+(() => {
+  const aliasesByTarget = buildExtraBookAliasIndex();
+  bookData.forEach(book => { book.aliases = buildBookAliases(book, aliasesByTarget); });
+})();
 
 function resolveStudyBookIdentity(value) {
   const raw = String(value || '').replace(/\s+/g, ' ').trim();

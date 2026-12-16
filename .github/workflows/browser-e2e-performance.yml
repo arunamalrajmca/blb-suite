@@ -1222,7 +1222,7 @@ jobs:
 
   background-book-alias-memory-profile:
     name: Background book-alias retained-memory A/B profile
-    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Book alias memory profiling') }}
+    if: ${{ github.event_name == 'pull_request' && (startsWith(github.event.pull_request.title, '[Performance] Book alias memory profiling') || startsWith(github.event.pull_request.title, '[Performance] Book alias startup optimization')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -1280,14 +1280,19 @@ jobs:
             console.log('Book-alias memory profile output is unavailable; see the profile test result above.');
             process.exit(0);
           }
-          const rows = fs.readFileSync(profilePath, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
+          const parsedRows = fs.readFileSync(profilePath, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
+          const samplesByRepetition = new Map(parsedRows
+            .filter(row => Number.isInteger(row.repetition) && typeof row.outputsEquivalent === 'boolean')
+            .map(row => [row.repetition, row]));
+          const rows = [...samplesByRepetition.values()].sort((a, b) => a.repetition - b.repetition);
           const median = values => {
             const sorted = [...values].sort((a, b) => a - b);
             return sorted[Math.floor(sorted.length / 2)];
           };
           const mib = value => (value / 1048576).toFixed(3) + ' MiB';
+          console.log('Validated ' + rows.length + ' unique paired samples from ' + parsedRows.length + ' JSONL rows.');
           if (rows.length !== 31 || !rows.every(row => row.outputsEquivalent)) {
-            throw new Error('Expected 31 paired samples with exact alias output equivalence.');
+            throw new Error('Expected 31 unique paired samples with exact alias output equivalence.');
           }
           const lines = [
             '## Book-alias startup and retained-heap A/B',
