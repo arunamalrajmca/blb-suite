@@ -1234,3 +1234,30 @@ test('profiles module graph construction without changing graph results',()=>{
     assert.ok(profile.moduleEdge_requireNamePrefilterSkips > 0);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+\ntest('retains uncertainty for Node commands with dynamic workflow working directories', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dynamic-workflow-working-directory-'));
+  const write = (name, value) => {
+    const file = path.join(root, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, value);
+  };
+  try {
+    write('.github/workflows/ci.yml', [
+      'steps:',
+      '  - name: Dynamic working directory',
+      '    working-directory: ${{ github.workspace }}/tools',
+      '    run: node scripts/check.js'
+    ].join('\\n'));
+    write('scripts/check.js', 'module.exports = true;');
+    write('tools/scripts/check.js', 'module.exports = true;');
+    const graph = buildModuleGraph(root);
+    assert.ok(graph.roots.includes(path.join(root, 'scripts/check.js')));
+    assert.ok(graph.unresolvedEntrypoints.some(item =>
+      item.kind === 'unresolved-workflow-working-directory' &&
+      item.file === '.github/workflows/ci.yml'
+    ), JSON.stringify(graph.unresolvedEntrypoints));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
