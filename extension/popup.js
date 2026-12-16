@@ -43,13 +43,110 @@ function deriveSiteCaption(siteKey) {
   return host;
 }
 
+function classifyPopupPageLanguage(snapshot = {}) {
+  const rawLang = String(snapshot.lang || '').trim().toLowerCase();
+  const primaryLang = rawLang.split(/[-_]/)[0];
+  if (primaryLang && primaryLang !== 'und' && primaryLang !== 'mul' && primaryLang !== 'zxx') {
+    if (primaryLang !== 'en') return {isNonEnglish:true, language:primaryLang, confidence:'declared'};
+    return {isNonEnglish:false, language:'en', confidence:'declared'};
+  }
+
+  const text = String(snapshot.text || '').slice(0, 6000);
+  const letters = text.match(/\p{L}/gu) || [];
+  if (letters.length < 24) return {isNonEnglish:false, language:'unknown', confidence:'low'};
+  const scriptChecks = [
+    ['ta', /[\u0B80-\u0BFF]/g], ['hi', /[\u0900-\u097F]/g],
+    ['bn', /[\u0980-\u09FF]/g], ['te', /[\u0C00-\u0C7F]/g],
+    ['ml', /[\u0D00-\u0D7F]/g], ['th', /[\u0E00-\u0E7F]/g],
+    ['ar', /[\u0600-\u06FF]/g], ['he', /[\u0590-\u05FF]/g],
+    ['ru', /[\u0400-\u04FF]/g], ['el', /[\u0370-\u03FF]/g],
+    ['zh', /[\u4E00-\u9FFF]/g], ['ja', /[\u3040-\u30FF]/g],
+    ['ko', /[\uAC00-\uD7AF]/g]
+  ];
+  for (const [language, pattern] of scriptChecks) {
+    const count = (text.match(pattern) || []).length;
+    if (count >= 18 && count / letters.length >= 0.12) {
+      return {isNonEnglish:true, language, confidence:'script'};
+    }
+  }
+
+  const tokens = text.toLowerCase().match(/\p{L}+/gu) || [];
+  if (tokens.length < 30) return {isNonEnglish:false, language:'unknown', confidence:'low'};
+  const dictionaries = {
+    fr: 'avec dans pour que qui une des les est sont pas sur cette comme nous vous mais plus',
+    es: 'que los las una uno para con por del como esta este son pero más también',
+    de: 'und der die das ist nicht mit auf für ein eine den von zu sie wir',
+    it: 'che gli una uno per con del della delle sono non come questa questo',
+    pt: 'que uma um para com dos das não por como esta este são você mais',
+    nl: 'een het van voor met zijn niet op dat deze die maar als wordt',
+    sv: 'och att det som en är för med inte till på den detta från',
+    no: 'og det som en er for med ikke til på den dette fra',
+    da: 'og det som en er for med ikke til på den dette fra',
+    pl: 'oraz jest nie się dla jako przez tego tej które który',
+    tr: 've bir bu için ile değil olan gibi daha çok olarak',
+    id: 'yang dan untuk dengan ini itu tidak adalah dari pada sebagai',
+    ru: 'это как что для они она который быть или при этом его',
+    vi: 'và là của trong cho một những các không được với này'
+  };
+  const englishWords = new Set('the and that this with from have has are was were for not you your they their of in on to is it as be by an a we our can will'.split(' '));
+  const englishScore = tokens.reduce((n, word) => n + (englishWords.has(word) ? 1 : 0), 0);
+  let bestLanguage = '';
+  let bestScore = 0;
+  for (const [language, words] of Object.entries(dictionaries)) {
+    const vocabulary = new Set(words.split(' '));
+    const score = tokens.reduce((n, word) => n + (vocabulary.has(word) ? 1 : 0), 0);
+    if (score > bestScore) { bestScore = score; bestLanguage = language; }
+  }
+  if (bestScore >= 5 && bestScore >= englishScore + 2) {
+    return {isNonEnglish:true, language:bestLanguage, confidence:'lexical'};
+  }
+  return {isNonEnglish:false, language:englishScore >= 3 ? 'en' : 'unknown', confidence:englishScore >= 3 ? 'lexical' : 'low'};
+}
+
+globalThis.BLBPopupPageLanguage = Object.freeze({
+  classify: classifyPopupPageLanguage
+});
+
+async function inspectActivePageLanguage(tab, hasHostAccess) {
+  if (!hasHostAccess || !Number.isInteger(tab?.id) || isSensitiveSiteUrl(tab?.url || '')) return null;
+  let url;
+  try { url = new URL(String(tab.url || '')); } catch (_) { return null; }
+  if (!['http:', 'https:'].includes(url.protocol)) return null;
+  try {
+    const results = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      func:() => {
+        const parts = [document.title || '', document.querySelector('meta[name="description" i]')?.content || ''];
+        const selectors = ['main h1','main h2','article h1','article h2','main p','article p','h1','h2','p'];
+        let total = parts.join(' ').length;
+        for (const selector of selectors) {
+          for (const node of document.querySelectorAll(selector)) {
+            if (parts.length >= 32 || total >= 6000) break;
+            const value = String(node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 320);
+            if (value.length < 24) continue;
+            parts.push(value);
+            total += value.length;
+          }
+          if (parts.length >= 32 || total >= 6000) break;
+        }
+        return {lang:document.documentElement?.getAttribute('lang') || '', text:parts.join(' ').slice(0,6000)};
+      }
+    });
+    return classifyPopupPageLanguage(results?.[0]?.result || {});
+  } catch (_) {
+    // Classification is best-effort and must not request or broaden host access.
+    return null;
+  }
+}
+
 async function getState() {
   const [tabs, data] = await Promise.all([
     chrome.tabs.query({active:true, currentWindow:true}),
     chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false})
   ]);
-  const pageTitle = tabs[0]?.title || '';
-  const activeUrl = String(tabs[0]?.url || '');
+  const activeTab = tabs[0] || null;
+  const pageTitle = activeTab?.title || '';
+  const activeUrl = String(activeTab?.url || '');
   currentSiteUrl = activeUrl;
   try {
     const active = new URL(activeUrl);
@@ -78,6 +175,8 @@ async function getState() {
       hasSiteSpecificAccess = false;
     }
   }
+  const pageLanguage = !isSensitiveSite && !isBlbSite && !isPdfContext
+    ? await inspectActivePageLanguage(activeTab, hasCurrentSiteAccess) : null;
   // Site features are OFF unless explicitly enabled and granted for this host.
   const effectivePageEnabled = Object.prototype.hasOwnProperty.call(pageSites, siteKey)
     && pageSites[siteKey] === true && hasCurrentSiteAccess && hasSiteSpecificAccess;
@@ -94,6 +193,8 @@ async function getState() {
     pageCaption: deriveSiteCaption(siteKey),
     isBlbSite,
     isSensitiveSite,
+    isNonEnglishPage: pageLanguage?.isNonEnglish === true,
+    pageLanguage: pageLanguage?.language || 'unknown',
     isPdfContext
   };
 }
@@ -111,9 +212,21 @@ function showSensitivePageNotice() {
   document.body.classList.add('sensitive-restricted');
 }
 
+function showNonEnglishPageNotice(language) {
+  document.getElementById('sensitiveNoticeTitle').textContent = 'Features paused on this page';
+  const label = language && language !== 'unknown' ? ` (${language.toUpperCase()})` : '';
+  document.getElementById('sensitiveNoticeMessage').textContent =
+    `This page appears to be primarily in a language other than English${label}. KJV Scripture Tools is paused on this page.`;
+  document.body.classList.add('sensitive-restricted');
+}
+
 function render(state) {
   if (state.isSensitiveSite) {
     showSensitivePageNotice();
+    return;
+  }
+  if (state.isNonEnglishPage) {
+    showNonEnglishPageNotice(state.pageLanguage);
     return;
   }
   document.body.classList.remove('sensitive-restricted');
