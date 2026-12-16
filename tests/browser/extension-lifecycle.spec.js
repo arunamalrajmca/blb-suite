@@ -2758,7 +2758,7 @@ test('guarded dynamic entry runs in Chromium without injecting features on sensi
     // measured values to the Actions step summary so the result is reviewable.
     if (process.env.GITHUB_STEP_SUMMARY) {
       fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-        `\\n### Guarded-entry Chromium timing\\n\\nGuard-to-feature delay (ms): \\`${JSON.stringify(benchmark)}\\`\\n`);
+        `\n### Guarded-entry Chromium timing\n\nGuard-to-feature delay (ms): \`${JSON.stringify(benchmark)}\`\n`);
     }
     const allowedRequestCount = await extensionWorker.evaluate(() => globalThis.__blbGuardedPrototypeRequests);
     expect(allowedRequestCount).toBe(5);
