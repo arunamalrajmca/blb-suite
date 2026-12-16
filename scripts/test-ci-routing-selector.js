@@ -637,7 +637,7 @@ try {
   assertValue(result, 'reference_required', false, 'AST audit tooling');
   console.log('PASS: AST audit tooling skips unrelated browser E2E');
 
-  // The reference matrix definition and runner workflows change test execution topology.
+  // Matrix data changes test allocation and retain full browser validation.
   resetScenario(base);
   write('scripts/reference-e2e-matrix.json', '{"group":"test"}\n');
   commit('change reference matrix definition');
@@ -647,13 +647,23 @@ try {
   assertValue(result, 'group_a_required', true, 'reference matrix definition');
   console.log('PASS: reference matrix edits force complete browser validation');
 
-  resetScenario(base);
-  write('.github/workflows/browser-e2e-groups.yml', 'name: changed Group A workflow\n');
-  commit('change browser feature runner');
-  result = selectorResult(base);
-  assertValue(result, 'full_browser_suite', true, 'browser feature workflow');
-  assertValue(result, 'reference_required', true, 'browser feature workflow');
-  console.log('PASS: browser runner workflow edits force complete browser validation');
+  // Workflow-only edits are covered by workflow linting and routing contracts,
+  // not by rerunning extension behavior suites unrelated to the workflow change.
+  for (const workflow of [
+    '.github/workflows/browser-e2e-reference.yml',
+    '.github/workflows/browser-e2e-groups.yml'
+  ]) {
+    resetScenario(base);
+    write(workflow, 'name: edited browser workflow\n');
+    commit('edit workflow definition ' + path.basename(workflow));
+    result = selectorResult(base);
+    assertValue(result, 'full_browser_suite', false, workflow);
+    assertValue(result, 'reference_required', false, workflow);
+    assertValue(result, 'group_a_required', false, workflow);
+    assertValue(result, 'group_b_required', false, workflow);
+    assertValue(result, 'study_sessions_required', false, workflow);
+    console.log('PASS: workflow-only edit skips unrelated browser E2E: ' + path.basename(workflow));
+  }
 
   console.log('All CI routing selector contract checks passed.');
 } catch (error) {

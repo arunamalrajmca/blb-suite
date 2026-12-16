@@ -889,22 +889,31 @@ test("workflow-only changes skip package regressions and are validated by workfl
   });
 });
 
-test("browser E2E runner and reference-matrix edits force full browser validation", () => {
+test("workflow-only edits skip browser E2E while reference-matrix data edits retain full coverage", () => {
   for (const path of [
     ".github/workflows/browser-e2e-groups.yml",
-    ".github/workflows/browser-e2e-reference.yml",
-    "scripts/reference-e2e-matrix.json"
+    ".github/workflows/browser-e2e-reference.yml"
   ]) {
     withFixture((root, base) => {
-      commitChange(root, path, "// browser E2E control changed\\n");
+      commitChange(root, path, "name: edited browser workflow\n");
       const output = select(root, base);
-      assert.match(output, /full_browser_suite=true/, path);
-      assert.match(output, /group_a_required=true/, path);
-      assert.match(output, /group_b_required=true/, path);
-      assert.match(output, /reference_required=true/, path);
-      assert.match(output, /study_sessions_required=true/, path);
+      assert.match(output, /full_browser_suite=false/, path);
+      assert.match(output, /group_a_required=false/, path);
+      assert.match(output, /group_b_required=false/, path);
+      assert.match(output, /reference_required=false/, path);
+      assert.match(output, /study_sessions_required=false/, path);
     });
   }
+
+  withFixture((root, base) => {
+    commitChange(root, "scripts/reference-e2e-matrix.json", '{"group":"test"}\n');
+    const output = select(root, base);
+    assert.match(output, /full_browser_suite=true/, "reference-matrix data");
+    assert.match(output, /group_a_required=true/, "reference-matrix data");
+    assert.match(output, /group_b_required=true/, "reference-matrix data");
+    assert.match(output, /reference_required=true/, "reference-matrix data");
+    assert.match(output, /study_sessions_required=true/, "reference-matrix data");
+  });
 });
 
 test("selector policy tests always require package validation", () => {
