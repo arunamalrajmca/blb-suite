@@ -47,7 +47,7 @@
   {
     "script": "test-single-word-selection-normalization.js",
     "failure": "single-word selection normalization tests failed\n",
-    "success": "single-word selection-normalization contracts validated"
+    "success": "single-word selection normalization contracts validated"
   },
   {
     "script": "test-multiverse-reference-helpers.js",
