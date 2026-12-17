@@ -2351,7 +2351,7 @@ async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_S
     const collectorConfig = globalThis.BLBSourcePageCollectorSites?.[hostname];
     const mainWorldId = `${id}-main-world`;
     if (collectorConfig?.mainWorldClickGuard === true && files.includes('content.js')) {
-      const mainWorldFiles = ['redirect-christianity-main-world.js'];
+      const mainWorldFiles = ['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'];
       const registeredMain = await chrome.scripting.getRegisteredContentScripts({ids:[mainWorldId]});
       if (!registeredMain.length) {
         await chrome.scripting.registerContentScripts([{
@@ -2784,7 +2784,7 @@ async function ensureContentScriptInTab(tabId) {
           if (!tab) return false;
           await chrome.scripting.executeScript({
             target:{tabId},
-            files:['redirect-christianity-main-world.js'],
+            files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'],
             world:'MAIN'
           });
         } catch (error) {
