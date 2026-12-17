@@ -24,6 +24,23 @@ function buildGuardedEntryExtension(outputPath = defaultOutput) {
   fs.rmSync(output, {recursive:true, force:true});
   fs.cpSync(sourceExtension, output, {recursive:true});
 
+  // TEST BUILD ONLY: instrument synchronous execution time for each feature
+  // file in the copied extension. This does not modify repository production
+  // sources and preserves the original script order and shared global scope.
+  const sourceBackground = fs.readFileSync(path.join(output, 'background.js'), 'utf8');
+  const bundleMatch = sourceBackground.match(/const BLB_CONTENT_SCRIPT_FILES = \[([\s\S]*?)\n\];/);
+  if (!bundleMatch) throw new Error('Unable to locate the full content-script bundle for timing instrumentation');
+  const instrumentedFiles = [...bundleMatch[1].matchAll(/'([^']+\\.js)'/g)].map(match => match[1]);
+  instrumentedFiles.push('redirect-scripttagger.js', 'redirect-bibleref-ranges.js');
+  for (const fileName of new Set(instrumentedFiles)) {
+    const filePath = path.join(output, fileName);
+    if (!fs.existsSync(filePath)) throw new Error('Missing content-script file for timing instrumentation: ' + fileName);
+    const source = fs.readFileSync(filePath, 'utf8');
+    const start = "globalThis.__blbGuardedFileTimingStartV1 = performance.now();\\n";
+    const end = "\\nglobalThis.__blbGuardedFileTimingsV1 = globalThis.__blbGuardedFileTimingsV1 || []; globalThis.__blbGuardedFileTimingsV1.push({file:" + JSON.stringify(fileName) + ", durationMs:Number((performance.now() - globalThis.__blbGuardedFileTimingStartV1).toFixed(3))});\\n";
+    fs.writeFileSync(filePath, start + source + end);
+  }
+
   const guardTarget = path.join(output, 'guarded-content-entry.js');
   fs.copyFileSync(guardSource, guardTarget);
 
@@ -196,7 +213,7 @@ async function run(){
         await chrome.tabs.reload(item.id);
         try{
           const {message}=await reportPromise;
-          rows.push({url:message.url,navigationStart:message.navigationStart,isolatedReadyMs:message.isolatedReadyMs,mainWorldReadyMs:message.mainWorldReadyMs,guardToResponseMs:message.guardToResponseMs,settingsMs:message.settingsMs,eligibilityMs:message.eligibilityMs,isolatedInjectionMs:message.isolatedInjectionMs,mainInjectionMs:message.mainInjectionMs,expectedMain:item.main?'yes':'no',sample:n,status:'ok'});
+          rows.push({url:message.url,navigationStart:message.navigationStart,isolatedReadyMs:message.isolatedReadyMs,mainWorldReadyMs:message.mainWorldReadyMs,guardToResponseMs:message.guardToResponseMs,settingsMs:message.settingsMs,eligibilityMs:message.eligibilityMs,isolatedInjectionMs:message.isolatedInjectionMs,mainInjectionMs:message.mainInjectionMs,fileTimings:JSON.stringify(message.fileTimings||[]),expectedMain:item.main?'yes':'no',sample:n,status:'ok'});
           say('Captured '+rows.length+' sample(s). Latest: isolated '+message.isolatedReadyMs+' ms; MAIN '+(message.mainWorldReadyMs??'not present')+'.');
         }catch(error){
           rows.push({url,navigationStart:'',isolatedReadyMs:'',mainWorldReadyMs:'',expectedMain:item.main?'yes':'no',sample:n,status:'timeout'});
@@ -213,7 +230,7 @@ async function run(){
 startButton.addEventListener('click',()=>run().catch(e=>say('Benchmark error: '+String(e))));
 stopButton.addEventListener('click',()=>{stopRequested=true;say('Stop requested; waiting for the current sample to finish.');});
 csvButton.addEventListener('click',()=>{
-  const cols=['url','sample','navigationStart','isolatedReadyMs','mainWorldReadyMs','guardToResponseMs','settingsMs','eligibilityMs','isolatedInjectionMs','mainInjectionMs','expectedMain','status'];
+  const cols=['url','sample','navigationStart','isolatedReadyMs','mainWorldReadyMs','guardToResponseMs','settingsMs','eligibilityMs','isolatedInjectionMs','mainInjectionMs','fileTimings','expectedMain','status'];
   const csv=[cols.join(','),...rows.map(row=>cols.map(k=>'"'+String(row[k]??'').replace(/"/g,'""')+'"').join(','))].join('\\r\\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='guarded-entry-timing.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -241,7 +258,7 @@ loadTabs().catch(e=>say(String(e)));
       settingsMs:Number(root.dataset.blbGuardedSettingsMs),
       eligibilityMs:Number(root.dataset.blbGuardedEligibilityMs),
       isolatedInjectionMs:Number(root.dataset.blbGuardedIsolatedInjectionMs),
-      mainInjectionMs:Number(root.dataset.blbGuardedMainInjectionMs)
+      mainInjectionMs:Number(root.dataset.blbGuardedMainInjectionMs),\n      fileTimings:Array.isArray(globalThis.__blbGuardedFileTimingsV1)?globalThis.__blbGuardedFileTimingsV1:[]
     });}catch(_){}
   };
   const observer=new MutationObserver(send);
