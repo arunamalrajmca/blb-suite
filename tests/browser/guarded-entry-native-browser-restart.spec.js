@@ -6,11 +6,23 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-test('persistent content-script registration survives a full Chromium process restart', async ({extensionPath}) => {
-  const profilePath = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-native-browser-restart-'));
-  const scriptFile = 'guarded-entry-browser-restart-' + Date.now().toString(36) + '.js';
+test('persistent content-script registration survives a full Chromium process restart', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-native-browser-restart-'));
+  const profilePath = path.join(tempRoot, 'profile');
+  const extensionPath = path.join(tempRoot, 'extension');
+  const scriptFile = 'browser-restart-marker.js';
   const scriptPath = path.join(extensionPath, scriptFile);
-  const registrationId = 'blb-native-browser-restart-' + Date.now().toString(36);
+  const registrationId = 'blb-native-browser-restart';
+  fs.mkdirSync(extensionPath, {recursive:true});
+  fs.writeFileSync(path.join(extensionPath, 'manifest.json'), JSON.stringify({
+    manifest_version:3,
+    name:'KJV Scripture Tools native persistence fixture',
+    version:'1.0.0',
+    permissions:['scripting'],
+    host_permissions:['https://example.com/*'],
+    background:{service_worker:'background.js'}
+  }));
+  fs.writeFileSync(path.join(extensionPath, 'background.js'), '// Native persistence fixture worker.\\n');
   fs.writeFileSync(scriptPath, 'globalThis.__blbNativeBrowserRestartRan = true;');
 
   const launch = () => chromium.launchPersistentContext(profilePath, {
@@ -45,9 +57,8 @@ test('persistent content-script registration survives a full Chromium process re
     expect(beforeRestart).toHaveLength(1);
     expect(beforeRestart[0].js).toEqual([scriptFile]);
 
-    // Closing the persistent context terminates the Chromium browser process.
-    // Reopening the same user-data directory is a real browser-process restart,
-    // not merely a service-worker termination inside one browser process.
+    // Close the persistent context completely, then reopen the same profile.
+    // The second launch is a new Chromium process, not a worker-only restart.
     await context.close();
     context = null;
 
@@ -56,7 +67,7 @@ test('persistent content-script registration survives a full Chromium process re
     expect(new URL(worker.url()).host).toBe(extensionId);
     const afterRestart = await worker.evaluate(id =>
       chrome.scripting.getRegisteredContentScripts({ids:[id]}), registrationId);
-    expect(afterRestart).toHaveLength(1);
+    expect(afterRestart, 'persisted registrations after full browser restart').toHaveLength(1);
     expect(afterRestart[0].js).toEqual([scriptFile]);
     expect(afterRestart[0].matches).toEqual(['https://example.com/*']);
     expect(afterRestart[0].runAt).toBe('document_start');
@@ -82,12 +93,10 @@ test('persistent content-script registration survives a full Chromium process re
     if (context) {
       const worker = context.serviceWorkers()[0];
       if (worker) {
-        await worker.evaluate(id => chrome.scripting.unregisterContentScripts({ids:[id]}),
-          registrationId).catch(() => {});
+        await worker.evaluate(id => chrome.scripting.unregisterContentScripts({ids:[id]}), registrationId).catch(() => {});
       }
       await context.close().catch(() => {});
     }
-    fs.rmSync(profilePath, {recursive:true, force:true});
-    fs.rmSync(scriptPath, {force:true});
+    fs.rmSync(tempRoot, {recursive:true, force:true});
   }
 });
