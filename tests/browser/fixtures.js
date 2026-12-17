@@ -6,6 +6,7 @@ const { execFileSync } = require('node:child_process');
 
 const profileFixtures = process.env.BLB_PROFILE_BROWSER_FIXTURES === '1';
 const headfulExtensionTests = process.env.BLB_HEADFUL_EXTENSION_TESTS === '1';
+const browserChannel = process.env.BLB_PLAYWRIGHT_CHANNEL || 'chromium';
 function profileFixture(phase, startedAt, details = {}) {
   if (!profileFixtures) return;
   console.log('BLB_FIXTURE_PROFILE ' + JSON.stringify({
@@ -330,7 +331,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
   context: async ({ extensionPath }, use) => {
     const launchStartedAt = process.hrtime.bigint();
     const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium',
+      channel: browserChannel,
       headless: !headfulExtensionTests,
       args: [
         ...(headfulExtensionTests ? [] : ['--headless=new']),
