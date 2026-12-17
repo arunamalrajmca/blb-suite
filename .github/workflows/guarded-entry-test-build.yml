@@ -10,6 +10,8 @@ on:
       - 'experiments/guarded-content-entry-prototype/**'
       - 'scripts/build-guarded-content-entry-experiment.js'
       - 'scripts/test-guarded-content-entry-build.js'
+      - 'scripts/build-guarded-content-entry-baseline.js'
+      - 'scripts/test-guarded-content-entry-baseline.js'
       - '.github/workflows/guarded-entry-test-build.yml'
 
 permissions:
@@ -21,7 +23,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and validate disposable unpacked extension
+    name: Build and validate disposable benchmark variants
     runs-on: ubuntu-latest
     steps:
       - name: Check out experimental branch
@@ -34,28 +36,48 @@ jobs:
         with:
           node-version: 24
 
-      - name: Validate disposable builder
-        run: node --test scripts/test-guarded-content-entry-build.js
+      - name: Validate disposable builders
+        run: |
+          node --test scripts/test-guarded-content-entry-build.js
+          node --test scripts/test-guarded-content-entry-baseline.js
 
-      - name: Build unpacked test extension
+      - name: Build guarded-entry test extension
         run: node scripts/build-guarded-content-entry-experiment.js
 
-      - name: Verify unpacked extension structure
+      - name: Build legacy baseline test extension
+        run: node scripts/build-guarded-content-entry-baseline.js
+
+      - name: Verify both unpacked extension structures
         run: |
           test -f experiments/guarded-content-entry-prototype/unpacked-build/manifest.json
           test -f experiments/guarded-content-entry-prototype/unpacked-build/background.js
           test -f experiments/guarded-content-entry-prototype/unpacked-build/guarded-content-entry.js
-          node -e "const m=require('./experiments/guarded-content-entry-prototype/unpacked-build/manifest.json'); if(m.manifest_version!==3) process.exit(1); console.log('Manifest v'+m.manifest_version+' verified')"
+          test -f experiments/guarded-content-entry-prototype/baseline-unpacked-build/manifest.json
+          test -f experiments/guarded-content-entry-prototype/baseline-unpacked-build/background.js
+          node -e "for(const p of ['experiments/guarded-content-entry-prototype/unpacked-build/manifest.json','experiments/guarded-content-entry-prototype/baseline-unpacked-build/manifest.json']){const m=require('./'+p);if(m.manifest_version!==3)process.exit(1)} console.log('Both disposable MV3 manifests verified')"
 
-      - name: Package Brave Load unpacked folder
+      - name: Package guarded-entry benchmark build
         run: |
           cd experiments/guarded-content-entry-prototype
           zip -qr guarded-entry-brave-test.zip unpacked-build
 
-      - name: Upload downloadable Brave test build
+      - name: Package legacy baseline benchmark build
+        run: |
+          cd experiments/guarded-content-entry-prototype
+          zip -qr guarded-entry-baseline-brave-test.zip baseline-unpacked-build
+
+      - name: Upload guarded-entry benchmark build
         uses: actions/upload-artifact@v4
         with:
           name: guarded-entry-brave-test-build
           path: experiments/guarded-content-entry-prototype/guarded-entry-brave-test.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload legacy baseline benchmark build
+        uses: actions/upload-artifact@v4
+        with:
+          name: guarded-entry-baseline-brave-test-build
+          path: experiments/guarded-content-entry-prototype/guarded-entry-baseline-brave-test.zip
           if-no-files-found: error
           retention-days: 14

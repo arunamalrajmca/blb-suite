@@ -1,0 +1,91 @@
+'use strict';
+
+// Builds an instrumented CONTROL copy of the production extension.
+// It preserves the legacy full-bundle registration/injection path and adds
+// timing markers only after that path's feature scripts. No production files
+// or permissions are changed.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {buildGuardedEntryExtension} = require('./build-guarded-content-entry-experiment');
+
+const root = path.resolve(__dirname, '..');
+const source = path.join(root, 'extension');
+const defaultOutput = path.join(root, 'experiments/guarded-content-entry-prototype/baseline-unpacked-build');
+const timingFiles = [
+  'guarded-entry-isolated-ready.js',
+  'guarded-entry-main-ready.js',
+  'guarded-entry-timing-reporter.js',
+  'guarded-entry-benchmark.html',
+  'guarded-entry-benchmark.js'
+];
+
+function replaceOnce(sourceText, before, after, label) {
+  const count = sourceText.split(before).length - 1;
+  if (count !== 1) throw new Error('Expected exactly one ' + label + ' anchor; found ' + count);
+  return sourceText.replace(before, after);
+}
+
+function buildBaselineExtension(outputPath = defaultOutput) {
+  const output = path.resolve(outputPath);
+  if (output === source || output.startsWith(source + path.sep)) {
+    throw new Error('Output must be outside the production extension directory');
+  }
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-guarded-ui-'));
+  try {
+    const template = path.join(temp, 'template');
+    buildGuardedEntryExtension(template);
+    fs.rmSync(output, {recursive:true, force:true});
+    fs.cpSync(source, output, {recursive:true});
+    for (const file of timingFiles) {
+      fs.copyFileSync(path.join(template, file), path.join(output, file));
+    }
+
+    const workerPath = path.join(output, 'background.js');
+    let worker = fs.readFileSync(workerPath, 'utf8');
+    const resolverAnchor = 'function isHttpPageUrl(url) {';
+    const baselineResolver = `const baselineOriginalContentScriptFilesForTab = contentScriptFilesForTab;
+contentScriptFilesForTab = function(tab, data) {
+  const files = baselineOriginalContentScriptFilesForTab(tab, data);
+  if (!files.length || !isHttpPageUrl(tab?.url) ||
+      normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME) return files;
+  // CONTROL BUILD ONLY: mark after the unchanged legacy isolated feature bundle.
+  return [...files, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'];
+};
+
+`;
+    worker = replaceOnce(worker, resolverAnchor, baselineResolver + resolverAnchor, 'content-script resolver');
+
+    worker = replaceOnce(worker,
+      "const mainWorldFiles = ['redirect-christianity-main-world.js'];",
+      "const mainWorldFiles = ['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'];",
+      'persistent MAIN-world files');
+    worker = replaceOnce(worker,
+      "files:['redirect-christianity-main-world.js'],",
+      "files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],",
+      'current-tab MAIN-world files');
+
+    const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
+    if (manifest.background?.service_worker !== 'background.js') {
+      throw new Error('Unexpected service-worker entry; refusing to build an unverified baseline');
+    }
+    const built = fs.readFileSync(workerPath, 'utf8');
+    if (!built.includes('baselineOriginalContentScriptFilesForTab') ||
+        !built.includes('guarded-entry-isolated-ready.js') ||
+        !built.includes('guarded-entry-main-ready.js') ||
+        built.includes('blbSuiteGuardedContentEntryRequestV1')) {
+      throw new Error('Baseline worker verification failed');
+    }
+    return {output, workerBytes:Buffer.byteLength(built), timingFiles};
+  } finally {
+    fs.rmSync(temp, {recursive:true, force:true});
+  }
+}
+
+if (require.main === module) {
+  const result = buildBaselineExtension(process.argv[2] || defaultOutput);
+  console.log('Built instrumented legacy baseline at ' + result.output);
+  console.log('Background worker: ' + result.workerBytes + ' bytes');
+}
+
+module.exports = {buildBaselineExtension};
