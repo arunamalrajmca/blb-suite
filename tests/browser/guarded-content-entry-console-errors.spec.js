@@ -51,7 +51,7 @@ test('guarded entry loads the shared URL policy once and reports no duplicate-de
     }));
     await page.goto(item.url, { waitUntil: 'domcontentloaded' });
 
-    const activation = await expect.poll(async () => extensionWorker.evaluate(async url => {
+    await expect.poll(async () => extensionWorker.evaluate(async url => {
       const tabs = await chrome.tabs.query({url});
       if (!tabs[0]?.id) return null;
       const [result] = await chrome.scripting.executeScript({
@@ -69,7 +69,7 @@ test('guarded entry loads the shared URL policy once and reports no duplicate-de
       guardRequested: true
     });
     if (item.expectsFeatureBundle) {
-      expect(activation.contentBundleStarted, item.name + ' feature bundle did not initialize').toBe(true);
+      await expect.poll(async () => extensionWorker.evaluate(async url => {\n        const tabs = await chrome.tabs.query({url});\n        if (!tabs[0]?.id) return false;\n        const [result] = await chrome.scripting.executeScript({\n          target: {tabId: tabs[0].id, frameIds: [0]}, world: 'ISOLATED',\n          func: () => window.__blbSuiteContentScriptFileExecutedV3 === true\n        });\n        return result?.result === true;\n      }, item.url), { message: item.name + ' feature bundle did not initialize' }).toBe(true);
     }
   }
 
