@@ -27,6 +27,10 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.ok(worker.includes("return ['regex-patterns.js', 'guarded-content-entry.js']"));
     assert.ok(worker.includes('const files = guardedEntryOriginalContentScriptFilesForTab(tab, settings)'));
     assert.ok(worker.includes("const injectionFiles = files.filter(file => file !== 'regex-patterns.js')"));
+    assert.ok(worker.includes("const [policyProbe] = await chrome.scripting.executeScript"));
+    assert.ok(worker.includes("const fallbackFiles = policyProbe?.result"));
+    assert.ok(worker.includes("fallbackFiles.filter(file => file !== 'regex-patterns.js')") === false);
+    assert.ok(worker.includes("if (fallbackFiles.length)"));
     assert.ok(worker.includes("chrome.scripting.executeScript({target, files:[...injectionFiles, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'})"));
     assert.ok(worker.includes('chrome.runtime.onMessage.addListener'));
     assert.ok(worker.includes("files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"));
