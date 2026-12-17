@@ -4,17 +4,20 @@ const cases = [
   {
     name: 'GotQuestions source-page collector',
     url: 'https://www.gotquestions.org/get-right-with-God.html',
-    origin: 'https://www.gotquestions.org'
+    origin: 'https://www.gotquestions.org',
+    expectsFeatureBundle: true
   },
   {
     name: 'BibleRef redirect-only page',
     url: 'https://www.bibleref.com/bible-questions.html',
-    origin: 'https://www.bibleref.com'
+    origin: 'https://www.bibleref.com',
+    expectsFeatureBundle: false
   },
   {
     name: 'Christianity.com source-page collector',
     url: 'https://www.christianity.com/bible/niv/romans/8',
-    origin: 'https://www.christianity.com'
+    origin: 'https://www.christianity.com',
+    expectsFeatureBundle: true
   }
 ];
 
@@ -48,7 +51,7 @@ test('guarded entry loads the shared URL policy once and reports no duplicate-de
     }));
     await page.goto(item.url, { waitUntil: 'domcontentloaded' });
 
-    await expect.poll(async () => extensionWorker.evaluate(async url => {
+    const activation = await expect.poll(async () => extensionWorker.evaluate(async url => {
       const tabs = await chrome.tabs.query({url});
       if (!tabs[0]?.id) return null;
       const [result] = await chrome.scripting.executeScript({
@@ -63,9 +66,11 @@ test('guarded entry loads the shared URL policy once and reports no duplicate-de
       return result?.result || null;
     }, item.url), { message: item.name + ' did not finish guarded activation' }).toMatchObject({
       sharedPolicyLoaded: true,
-      guardRequested: true,
-      contentBundleStarted: true
+      guardRequested: true
     });
+    if (item.expectsFeatureBundle) {
+      expect(activation.contentBundleStarted, item.name + ' feature bundle did not initialize').toBe(true);
+    }
   }
 
   const duplicateErrors = extensionErrors.filter(message =>
