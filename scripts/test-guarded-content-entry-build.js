@@ -18,12 +18,16 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
 
     assert.equal(manifest.background.service_worker, 'background.js');
     assert.equal(fs.existsSync(path.join(output, 'regex-patterns.js')), true);
-    assert.match(worker, /files = \['regex-patterns\.js', 'guarded-content-entry\.js'\]/);
-    assert.match(worker, /chrome\.runtime\.onMessage\.addListener/);
-    assert.match(worker, /chrome\.scripting\.executeScript\(\{target, files, world:'ISOLATED'\}\)/);
-    assert.match(worker, /documentIds:\[sender\.documentId\]/);
-    assert.match(worker, /isSensitiveSiteUrl\(sender\.url\)/);
-    assert.match(worker, /chrome\.runtime\.onInstalled\.addListener/);
+    assert.match(worker, /files = \\['regex-patterns\\.js', 'guarded-content-entry\\.js'\\]/);
+    assert.match(worker, /guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab/);
+    assert.match(worker, /contentScriptFilesForTab = function\\(tab, data\\)/);
+    assert.match(worker, /return \\['regex-patterns\\.js', 'guarded-content-entry\\.js'\\]/);
+    assert.match(worker, /const files = guardedEntryOriginalContentScriptFilesForTab\\(tab, settings\\)/);
+    assert.match(worker, /chrome\\.runtime\\.onMessage\\.addListener/);
+    assert.match(worker, /chrome\\.scripting\\.executeScript\\(\\{target, files, world:'ISOLATED'\\}\\)/);
+    assert.match(worker, /documentIds:\\[sender\\.documentId\\]/);
+    assert.match(worker, /isSensitiveSiteUrl\\(sender\\.url\\)/);
+    assert.match(worker, /chrome\\.runtime\\.onInstalled\\.addListener/);
     assert.match(guard, /blbSuiteGuardedContentEntryRequestV1/);
     assert.equal(result.output, output);
     assert.ok(result.workerBytes > 0);
