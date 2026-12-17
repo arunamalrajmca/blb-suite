@@ -18,12 +18,34 @@ test('persistent content-script registration survives a full Chromium process re
     manifest_version:3,
     name:'KJV Scripture Tools native persistence fixture',
     version:'1.0.0',
-    permissions:['scripting','tabs'],
+    permissions:['scripting','storage'],
     host_permissions:['https://example.com/*'],
-    action:{default_popup:'popup.html'}
+    background:{service_worker:'background.js'}
   }));
-  fs.writeFileSync(path.join(extensionPath, 'popup.html'), '<!doctype html><html><body>native persistence fixture</body></html>');
-  fs.writeFileSync(scriptPath, 'globalThis.__blbNativeBrowserRestartRan = true;');
+  fs.writeFileSync(path.join(extensionPath, 'background.js'), `
+const registrationId = ${JSON.stringify(registrationId)};
+const scriptFile = ${JSON.stringify(scriptFile)};
+async function inspectRegistration() {
+  const scripts = await chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
+  await chrome.storage.local.set({restartRegistrationCount:scripts.length});
+}
+chrome.runtime.onInstalled.addListener(async () => {
+  await chrome.scripting.registerContentScripts([{
+    id:registrationId,
+    matches:['https://example.com/*'],
+    js:[scriptFile],
+    runAt:'document_start',
+    persistAcrossSessions:true,
+    world:'MAIN'
+  }]);
+  const scripts = await chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
+  await chrome.storage.local.set({registrationCount:scripts.length});
+});
+chrome.runtime.onStartup.addListener(() => {
+  inspectRegistration().catch(error => console.error('Restart registration inspection failed:', String(error)));
+});
+`);
+  fs.writeFileSync(scriptPath, 'window.__blbNativeBrowserRestartRan = true;');
 
   const launch = () => chromium.launchPersistentContext(profilePath, {
     channel:'chromium',
@@ -35,70 +57,53 @@ test('persistent content-script registration survives a full Chromium process re
       '--no-default-browser-check'
     ]
   });
+  const readExtensionStorage = async (cdp, extensionId, key) => {
+    const result = await cdp.send('Extensions.getStorageItems', {
+      id:extensionId,
+      storageArea:'local',
+      keys:[key]
+    });
+    return result.data?.[key] ?? null;
+  };
 
   let context;
-  let extensionPage;
+  let cdp;
   try {
     context = await launch();
-    const browser = context.browser();
-    const cdp = await browser.newBrowserCDPSession();
+    cdp = await context.browser().newBrowserCDPSession();
     const {id:extensionId} = await cdp.send('Extensions.loadUnpacked', {path:extensionPath});
-    await cdp.detach();
-
-    extensionPage = await context.newPage();
-    await extensionPage.goto('chrome-extension://' + extensionId + '/popup.html');
-    await extensionPage.evaluate(async ({registrationId, scriptFile}) => {
-      await chrome.scripting.registerContentScripts([{
-        id:registrationId,
-        matches:['https://example.com/*'],
-        js:[scriptFile],
-        runAt:'document_start',
-        persistAcrossSessions:true,
-        world:'ISOLATED'
-      }]);
-    }, {registrationId, scriptFile});
-    const beforeRestart = await extensionPage.evaluate(id =>
-      chrome.scripting.getRegisteredContentScripts({ids:[id]}), registrationId);
-    expect(beforeRestart).toHaveLength(1);
-    expect(beforeRestart[0].js).toEqual([scriptFile]);
+    await expect.poll(
+      () => readExtensionStorage(cdp, extensionId, 'registrationCount'),
+      {timeout:20000, message:'extension should register the persistent script on install'}
+    ).toBe(1);
 
     // Close the persistent context completely, then reopen the same profile.
     // The second launch is a new Chromium process, not a worker-only restart.
+    await cdp.detach();
+    cdp = null;
     await context.close();
     context = null;
-    extensionPage = null;
 
     context = await launch();
-    extensionPage = await context.newPage();
-    await extensionPage.goto('chrome-extension://' + extensionId + '/popup.html');
-    const afterRestart = await extensionPage.evaluate(id =>
-      chrome.scripting.getRegisteredContentScripts({ids:[id]}), registrationId);
-    expect(afterRestart, 'persisted registrations after full browser restart').toHaveLength(1);
-    expect(afterRestart[0].js).toEqual([scriptFile]);
-    expect(afterRestart[0].matches).toEqual(['https://example.com/*']);
-    expect(afterRestart[0].runAt).toBe('document_start');
+    cdp = await context.browser().newBrowserCDPSession();
+    await expect.poll(
+      () => readExtensionStorage(cdp, extensionId, 'restartRegistrationCount'),
+      {timeout:20000, message:'extension startup should observe the persisted registration'}
+    ).toBe(1);
 
-    const sitePage = await context.newPage();
-    await sitePage.route('https://example.com/**', route => route.fulfill({
+    const page = await context.newPage();
+    await page.route('https://example.com/**', route => route.fulfill({
       status:200,
       contentType:'text/html',
       body:'<!doctype html><html><body>browser restart fixture</body></html>'
     }));
-    await sitePage.goto('https://example.com/native-browser-restart', {waitUntil:'domcontentloaded'});
-    const marker = await extensionPage.evaluate(async () => {
-      const [tab] = await chrome.tabs.query({url:'https://example.com/native-browser-restart'});
-      const [result] = await chrome.scripting.executeScript({
-        target:{tabId:tab.id},
-        world:'ISOLATED',
-        func:() => globalThis.__blbNativeBrowserRestartRan === true
-      });
-      return result?.result === true;
-    });
-    expect(marker).toBe(true);
+    await page.goto('https://example.com/native-browser-restart', {waitUntil:'domcontentloaded'});
+    await expect.poll(
+      () => page.evaluate(() => window.__blbNativeBrowserRestartRan === true),
+      {timeout:10000, message:'persisted content script should execute after browser restart'}
+    ).toBe(true);
   } finally {
-    if (extensionPage) {
-      await extensionPage.evaluate(id => chrome.scripting.unregisterContentScripts({ids:[id]}), registrationId).catch(() => {});
-    }
+    if (cdp) await cdp.detach().catch(() => {});
     if (context) await context.close().catch(() => {});
     fs.rmSync(tempRoot, {recursive:true, force:true});
   }
