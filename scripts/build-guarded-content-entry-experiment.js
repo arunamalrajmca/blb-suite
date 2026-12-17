@@ -150,8 +150,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     let stageStarted = performance.now();
     const tab = {...sender.tab, url:sender.url};
     const settings = await chrome.storage.local.get({
-      masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false
+      masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false,
+      guardedEntryTestDelayMs:0
     });
+    // TEST BUILD ONLY: deterministic delay for early-interaction parity tests.
+    // Production background.js is never modified by this builder.
+    const testDelayMs = Number(settings.guardedEntryTestDelayMs);
+    if (Number.isFinite(testDelayMs) && testDelayMs > 0) {
+      await new Promise(resolve => setTimeout(resolve, Math.min(testDelayMs, 10000)));
+    }
     timing.settingsMs = performance.now() - stageStarted;
     stageStarted = performance.now();
     if (settings.masterEnabled === false || !(await hasHostAccessForTab(tab)) ||
