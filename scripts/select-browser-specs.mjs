@@ -200,6 +200,7 @@ const selected = [...specs].filter(path => existingBrowserSpecs.has(path)).sort(
 const unmapped = selected.filter(path => !mappedSpecs.has(path) && !separatelyManagedSpecs.has(path));
 const referenceGateRequired = full || selected.some(path => referenceRequiredSpecs.has(path));
 const groupAChangedBrowserSpecs = changedBrowserSpecs.filter(path =>
+  !separatelyManagedSpecs.has(path) &&
   !studySessionSpecs.has(path) &&
   !togglePermissionSpecs.has(path) &&
   !(referenceGateRequired && (full || selected.includes(path)) && referenceDelegatedSpecs.has(path))
