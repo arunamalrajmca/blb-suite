@@ -379,6 +379,15 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
     const after = await chrome.scripting.getRegisteredContentScripts({ids:[id, mainId]});
     return {
       updated,
+      debug:{
+        tabUrl:tab.url,
+        pattern,
+        filesHasContent:BLB_CONTENT_SCRIPT_FILES.includes('content.js'),
+        collectorConfig,
+        mainId,
+        before,
+        after
+      },
       registrations:after.map(item => ({
         id:item.id,
         js:item.js,
@@ -389,7 +398,7 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
     });
     expect(result.updated).toBe(true);
     const main = result.registrations.find(item => item.id.endsWith('-main-world'));
-    expect(main).toBeTruthy();
+    expect(main, JSON.stringify(result.debug)).toBeTruthy();
     expect(main.js).toEqual([
       'sensitive-site-url-main-world.js',
       'redirect-christianity-main-world.js'
