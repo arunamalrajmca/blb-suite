@@ -1053,8 +1053,8 @@ test("separately managed browser specs are excluded from the Group A changed-spe
   withFixture((root, base) => {
     commitChange(root, "tests/browser/guarded-content-entry-console-errors.spec.js", "// dedicated console-error smoke changed\\n");
     const output = select(root, base);
-    assert.match(output, /changed_browser_specs=tests\\/browser\\/guarded-content-entry-console-errors\\.spec\\.js/);
-    assert.ok(output.includes("group_a_changed_browser_specs=" + "\\n"));
+    assert.match(output, /changed_browser_specs=tests\/browser\/guarded-content-entry-console-errors\.spec\.js/);
+    assert.ok(output.includes("group_a_changed_browser_specs=" + "\n"));
     assert.match(output, /group_a_required=false/);
   });
 });
