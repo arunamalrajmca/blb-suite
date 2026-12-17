@@ -355,16 +355,36 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
       try {
         const loaded = await browserCdp.send('Extensions.loadUnpacked', { path: extensionPath });
         console.log('BLB_CHROME_EXTENSION_LOADED ' + JSON.stringify({ id: loaded.id, extensionPath }));
-        // Observe worker startup directly after CDP registration. Navigating to
-        // chrome-extension:// pages is blocked by branded Chrome in this
-        // Playwright persistent context, so do not use the popup as a wake-up
-        // mechanism or mistake that navigation restriction for an extension bug.
+        // CDP registration does not reliably start an MV3 worker in branded
+        // Chrome until an extension page is opened. Create that page through
+        // the browser target API (rather than page.goto, which Chrome blocks
+        // for chrome-extension:// URLs in this automation context).
         const existingWorker = context.serviceWorkers()[0];
-        const worker = existingWorker || await context.waitForEvent('serviceworker', { timeout: 20000 });
+        let wakeTargetId = null;
+        let worker = existingWorker;
+        if (!worker) {
+          const workerEvent = context.waitForEvent('serviceworker', { timeout: 20000 });
+          const target = await browserCdp.send('Target.createTarget', {
+            url: `chrome-extension://${loaded.id}/popup.html`
+          });
+          wakeTargetId = target.targetId;
+          try {
+            worker = await workerEvent;
+          } catch (error) {
+            const targets = await browserCdp.send('Target.getTargets');
+            console.log('BLB_CHROME_TARGET_DIAGNOSTICS ' + JSON.stringify(
+              targets.targetInfos.filter(item => item.url.includes(loaded.id))
+            ));
+            throw error;
+          }
+        }
         console.log('BLB_CHROME_WORKER_READY ' + JSON.stringify({
           workerUrl: worker.url(),
           serviceWorkers: context.serviceWorkers().map(item => item.url())
         }));
+        if (wakeTargetId) {
+          await browserCdp.send('Target.closeTarget', { targetId: wakeTargetId }).catch(() => {});
+        }
       } finally {
         await browserCdp.detach();
       }
