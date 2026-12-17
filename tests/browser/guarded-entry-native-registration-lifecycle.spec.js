@@ -375,7 +375,7 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
     }
     const updated = await registerRuntimeContentScriptForPattern(
       tab,
-      BLB_CONTENT_SCRIPT_FILES,
+      ['content.js'],
       async () => true
     );
     const after = await chrome.scripting.getRegisteredContentScripts({ids:[id, mainId]});
