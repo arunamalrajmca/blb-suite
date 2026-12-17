@@ -1,7 +1,7 @@
 /* EXPERIMENT ONLY: first-stage dynamic content-script guard.
  * Load after regex-patterns.js and instead of the feature bundle.
  * Do not add this file to the production manifest or registrations yet.
- * The disposable benchmark builder instruments copied feature files to isolate per-file execution cost.
+ * The disposable benchmark builder instruments copied feature files to isolate per-file execution cost; production sources remain unchanged.
  */
 (() => {
   if (globalThis.__blbSuiteGuardedEntryRequestedV1 === true) return;
