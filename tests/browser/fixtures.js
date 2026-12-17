@@ -364,8 +364,12 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         let worker = existingWorker;
         if (!worker) {
           const workerEvent = context.waitForEvent('serviceworker', { timeout: 20000 });
+          // Create a neutral page target first, then navigate it after attaching
+          // to its page session. Chrome Stable can return a chrome-error document
+          // when an extension URL is supplied directly to Target.createTarget
+          // immediately after Extensions.loadUnpacked.
           const target = await browserCdp.send('Target.createTarget', {
-            url: `chrome-extension://${loaded.id}/popup.html`
+            url: 'about:blank'
           });
           wakeTargetId = target.targetId;
           // Target.createTarget opens the extension popup as a background tab.
@@ -407,6 +411,9 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
             try {
               await sendToPopup('Page.enable');
               await sendToPopup('Runtime.enable');
+              await sendToPopup('Page.navigate', {
+                url: `chrome-extension://${loaded.id}/popup.html`
+              });
               const loadDeadline = Date.now() + 15000;
               let pageState = null;
               let lastReadinessProbe = null;
