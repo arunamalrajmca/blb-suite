@@ -54,6 +54,23 @@ function buildGuardedEntryExtension(outputPath = defaultOutput) {
     fs.writeFileSync(filePath, start + source + end);
   }
 
+  // TEST BUILD ONLY: let the lightweight guard pass its captured native
+  // selection snapshot to the copied double-click handler during replay.
+  // This patch applies only to the disposable build; production content.js
+  // remains untouched.
+  const contentPath = path.join(output, 'content.js');
+  let contentSource = fs.readFileSync(contentPath, 'utf8');
+  const selectionAnchor = `function getDoubleClickSelection(event) {
+  const selection = normalizeSelectionText(window.getSelection ? window.getSelection().toString() : '');`;
+  const selectionReplacement = `function getDoubleClickSelection(event) {
+  if (typeof event?.__blbSelectionSnapshot === 'string') {
+    return normalizeSelectionText(event.__blbSelectionSnapshot);
+  }
+  const selection = normalizeSelectionText(window.getSelection ? window.getSelection().toString() : '');`;
+  contentSource = replaceExactlyOnce(contentSource, selectionAnchor, selectionReplacement,
+    'double-click selection snapshot hook');
+  fs.writeFileSync(contentPath, contentSource);
+
   const guardTarget = path.join(output, 'guarded-content-entry.js');
   fs.copyFileSync(guardSource, guardTarget);
 
