@@ -15,9 +15,11 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
     const worker = fs.readFileSync(path.join(output, 'background.js'), 'utf8');
     const guard = fs.readFileSync(path.join(output, 'guarded-content-entry.js'), 'utf8');
+    const collectorSites = fs.readFileSync(path.join(output, 'source-page-collector-sites.js'), 'utf8');
 
     assert.equal(manifest.background.service_worker, 'background.js');
     assert.equal(fs.existsSync(path.join(output, 'regex-patterns.js')), true);
+    assert.match(collectorSites, /"biblestudytools\\.com": \\{ id:"biblestudytools", mainWorldClickGuard:true \\}/);
     assert.ok(worker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js']"));
     assert.ok(worker.includes("startsWith('blb-suite-runtime-')"));
     assert.ok(worker.includes("chrome.scripting.unregisterContentScripts({ids:staleIds})"));
