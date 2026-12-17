@@ -17,10 +17,10 @@ test('builds an instrumented legacy baseline without guarded-entry activation', 
     assert.equal(manifest.manifest_version, 3);
     assert.ok(worker.includes('baselineOriginalContentScriptFilesForTab'));
     assert.ok(worker.includes("return [...files, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js']"));
-    assert.ok(worker.includes("const mainWorldFiles = ['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"));
-    assert.ok(worker.includes("files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"));
+    assert.ok(worker.includes("const mainWorldFiles = ['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"));
+    assert.ok(worker.includes("files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"));
     assert.equal(worker.includes('blbSuiteGuardedContentEntryRequestV1'), false);
-    for (const file of ['guarded-entry-isolated-ready.js','guarded-entry-main-ready.js','guarded-entry-timing-reporter.js','guarded-entry-benchmark.html','guarded-entry-benchmark.js']) {
+    for (const file of ['sensitive-site-url-main-world.js','guarded-entry-isolated-ready.js','guarded-entry-main-ready.js','guarded-entry-timing-reporter.js','guarded-entry-benchmark.html','guarded-entry-benchmark.js']) {
       assert.equal(fs.existsSync(path.join(output, file)), true, file + ' should exist');
     }
   } finally {
