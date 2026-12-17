@@ -348,7 +348,9 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
     body:'<!doctype html><html><head><title>Registration migration fixture</title></head><body>migration</body></html>'
   }));
   await page.goto(siteUrl, {waitUntil:'domcontentloaded'});
-  const result = await extensionWorker.evaluate(async () => {
+  let result;
+  try {
+    result = await extensionWorker.evaluate(async () => {
     const [tab] = await chrome.tabs.query({active:true,lastFocusedWindow:true});
     if (!tab?.id || !BLBSourcePageCollectorSites?.['christianity.com']?.mainWorldClickGuard) {
       throw new Error('Christianity.com MAIN-world collector configuration is unavailable');
@@ -384,8 +386,7 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
         matches:item.matches
       }))
     };
-  });
-  try {
+    });
     expect(result.updated).toBe(true);
     const main = result.registrations.find(item => item.world === 'MAIN');
     expect(main).toBeTruthy();
