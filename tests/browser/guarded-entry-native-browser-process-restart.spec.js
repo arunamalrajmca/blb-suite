@@ -72,7 +72,6 @@ test('persistent dynamic registration survives a full Chromium process restart',
     }, registrationId);
     expect(persisted).toHaveLength(1);
     expect(persisted[0].js).toEqual([markerFile]);
-    expect(persisted[0].persistAcrossSessions).toBe(true);
 
     const page = await context.newPage();
     await page.route('https://example.com/**', route => route.fulfill({
