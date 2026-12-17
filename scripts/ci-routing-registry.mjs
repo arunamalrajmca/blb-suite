@@ -113,7 +113,7 @@ export const featureSpecs = [
     specs: ["tests/browser/e2e-core-user-actions.spec.js", "tests/browser/multiverse-tab-reuse.spec.js", "tests/browser/multiverse-contiguous-range-routing.spec.js"]
   },
   {
-    paths: ["extension/redirect-bibleref-ranges.js", "extension/redirect-christianity-main-world.js"],
+    paths: ["extension/redirect-bibleref-ranges.js", "extension/redirect-christianity-main-world.js", "extension/sensitive-site-url-main-world.js"],
     specs: ["tests/browser/redirect-hostnames.spec.js", "tests/browser/blb-non-kjv-redirect.spec.js", "tests/browser/bibleref-range-redirect-lifecycle.spec.js", "tests/browser/redirect-toggle-isolation.spec.js"]
   },
   {
