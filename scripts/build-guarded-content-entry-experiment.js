@@ -117,9 +117,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     timing.eligibilityMs = performance.now() - stageStarted;
     const files = guardedEntryOriginalContentScriptFilesForTab(tab, settings);
     if (!files.length) return {ok:false, reason:'no-feature-files', timing};
+    // regex-patterns.js already ran with the registered guard in this isolated
+    // world. Re-evaluating its top-level lexical declarations throws a
+    // SyntaxError, so inject only the remaining feature files here.
+    const injectionFiles = files.filter(file => file !== 'regex-patterns.js');
+    if (!injectionFiles.length) return {ok:false, reason:'no-feature-files-after-guard', timing};
     const target = {tabId:tab.id, documentIds:[sender.documentId]};
     stageStarted = performance.now();
-    await chrome.scripting.executeScript({target, files:[...files, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'});
+    await chrome.scripting.executeScript({target, files:[...injectionFiles, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'});
     timing.isolatedInjectionMs = performance.now() - stageStarted;
     let hostname = '';
     try { hostname = new URL(sender.url).hostname.toLowerCase().replace(/^www\\./, ''); } catch (_) {}
