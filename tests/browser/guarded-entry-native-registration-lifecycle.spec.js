@@ -192,12 +192,12 @@ test('legacy MAIN-world click guard remains idempotent during guarded-entry migr
     await chrome.scripting.executeScript({
       target:{tabId},
       world:'MAIN',
-      files:['redirect-christianity-main-world.js']
+      files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js']
     });
     await chrome.scripting.executeScript({
       target:{tabId},
       world:'MAIN',
-      files:['redirect-christianity-main-world.js']
+      files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js']
     });
   }, tabId);
 
@@ -207,5 +207,70 @@ test('legacy MAIN-world click guard remains idempotent during guarded-entry migr
   }));
   expect(state.installed).toBe(true);
   expect(state.counts).toEqual({click:1, result:1});
+});
+
+test('MAIN-world persistent click guard rejects sensitive URLs using the shared URL policy', async ({
+  page, extensionWorker
+}) => {
+  const policyUrls = [
+    'https://example.com/bible/John.3.16',
+    'https://example.com/medical-records',
+    'https://example.com/account?next=payments',
+    'https://chase.com/',
+    'https://www.hdfcbank.com/netbanking',
+    'https://example.com/tamil-study',
+    'https://example.com/?q=ordinary+bible+study',
+    'chrome://extensions/',
+    'chrome://settings/',
+    'https://example.com/path?value=medical%20records'
+  ];
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>MAIN-world sensitive gate</title></head><body>gate</body></html>'
+  }));
+  await page.goto('https://example.com/safe-source-page', {waitUntil:'domcontentloaded'});
+  await extensionWorker.evaluate(async tabId => {
+    await chrome.scripting.executeScript({
+      target:{tabId},
+      world:'MAIN',
+      files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js']
+    });
+  }, page.context().pages().length ? await extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,lastFocusedWindow:true});
+    return tab.id;
+  }) : null);
+
+  const mainWorldResults = await page.evaluate(urls =>
+    urls.map(url => window.__blbIsSensitiveSiteUrlMainWorldV1(url)), policyUrls);
+  const sharedPolicyResults = await extensionWorker.evaluate(urls =>
+    urls.map(url => BLBShared.isSensitiveSiteUrl(url)), policyUrls);
+  expect(mainWorldResults).toEqual(sharedPolicyResults);
+  expect(mainWorldResults).toEqual([false,true,true,true,true,true,false,false,true,true]);
+
+  // A same-origin navigation to a sensitive path must not install the
+  // MAIN-world click listeners even though the persistent registration's
+  // origin match still fires at document_start.
+  await page.goto('https://example.com/medical-records', {waitUntil:'domcontentloaded'});
+  const [{id:tabId}] = await extensionWorker.evaluate(async () =>
+    chrome.tabs.query({active:true,lastFocusedWindow:true})
+  );
+  await extensionWorker.evaluate(async tabId => {
+    await chrome.scripting.executeScript({
+      target:{tabId},
+      world:'MAIN',
+      files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js']
+    });
+  }, tabId);
+  const sensitivePageState = await page.evaluate(() => ({
+    classifierAvailable:typeof window.__blbIsSensitiveSiteUrlMainWorldV1 === 'function',
+    classifiedSensitive:window.__blbIsSensitiveSiteUrlMainWorldV1(location.href),
+    clickGuardInstalled:window.__blbSourcePassageClickGuardInstalled === true
+  }));
+  expect(sensitivePageState).toEqual({
+    classifierAvailable:true,
+    classifiedSensitive:true,
+    clickGuardInstalled:false
+  });
 });
 
