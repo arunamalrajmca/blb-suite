@@ -72,12 +72,12 @@ jobs:
       - name: Verify user-visible actions on legacy baseline
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/baseline-unpacked-build
-        run: npx playwright test tests/browser/extension-reference-actions.spec.js --workers=1
+        run: npx playwright test tests/browser/extension-reference-actions.spec.js tests/browser/guarded-entry-early-interaction.spec.js --workers=1
 
       - name: Verify user-visible actions on guarded build
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
-        run: npx playwright test tests/browser/extension-reference-actions.spec.js --workers=1
+        run: npx playwright test tests/browser/extension-reference-actions.spec.js tests/browser/guarded-entry-early-interaction.spec.js --workers=1
 
       - name: Install Google Chrome Stable
         run: npx playwright install --with-deps chrome
