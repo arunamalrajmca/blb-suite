@@ -6,13 +6,23 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-test('persistent dynamic registration survives a full Chromium process restart', async ({extensionPath}) => {
-  const profilePath = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-guarded-browser-restart-'));
-  const suffix = Date.now().toString(36);
-  // Avoid the disposable worker's test-only onInstalled cleanup prefix, which
-  // intentionally unregisters blb-suite-runtime-* IDs during extension setup.
-  const registrationId = 'blb-suite-full-restart-' + suffix;
-  const markerFile = 'guarded-entry-full-restart-' + suffix + '.js';
+test('native MV3 persistent registration survives a full Chromium process restart', async () => {
+  const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-guarded-browser-restart-'));
+  const profilePath = path.join(rootPath, 'profile');
+  const extensionPath = path.join(rootPath, 'extension');
+  const registrationId = 'native-full-restart-' + Date.now().toString(36);
+  const markerFile = 'restart-marker.js';
+
+  fs.mkdirSync(extensionPath, {recursive:true});
+  fs.writeFileSync(path.join(extensionPath, 'manifest.json'), JSON.stringify({
+    manifest_version:3,
+    name:'Native registration persistence fixture',
+    version:'1.0.0',
+    permissions:['scripting'],
+    host_permissions:['https://example.com/*'],
+    background:{service_worker:'background.js'}
+  }, null, 2));
+  fs.writeFileSync(path.join(extensionPath, 'background.js'), '// Minimal worker: no install cleanup or registration reconciliation.\n');
   fs.writeFileSync(path.join(extensionPath, markerFile),
     'globalThis.__blbFullBrowserRestartMarker = "persisted-registration-ran";');
 
@@ -29,6 +39,7 @@ test('persistent dynamic registration survives a full Chromium process restart',
   });
 
   let context;
+  let extensionId;
   try {
     // First Chromium process: register a real persistent MV3 content script.
     context = await launch();
@@ -37,10 +48,9 @@ test('persistent dynamic registration survives a full Chromium process restart',
       item.url().startsWith('chrome-extension://')
     );
     expect(worker).toBeTruthy();
-    const extensionId = new URL(worker.url()).host;
+    extensionId = new URL(worker.url()).host;
 
     await worker.evaluate(async ({registrationId, markerFile}) => {
-      await chrome.scripting.unregisterContentScripts({ids:[registrationId]}).catch(() => {});
       await chrome.scripting.registerContentScripts([{
         id:registrationId,
         matches:['https://example.com/*'],
@@ -59,7 +69,7 @@ test('persistent dynamic registration survives a full Chromium process restart',
     await context.close();
     context = null;
 
-    // Second Chromium process reuses the same profile and extension directory.
+    // Second Chromium process reuses the exact same profile and extension path.
     context = await launch();
     await expect.poll(() => context.serviceWorkers().some(item =>
       item.url() === 'chrome-extension://' + extensionId + '/background.js'
@@ -69,16 +79,12 @@ test('persistent dynamic registration survives a full Chromium process restart',
     );
     expect(worker).toBeTruthy();
 
-    // Chromium may finish restoring persistent registrations after the
-    // extension worker becomes observable. Wait for the API state, not just
-    // the worker process, before asserting persistence.
     await expect.poll(async () => worker.evaluate(async registrationId => {
       const registrations = await chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
       return registrations.length;
     }, registrationId), {timeout:20000}).toBe(1);
-    const persisted = await worker.evaluate(async registrationId => {
-      return chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
-    }, registrationId);
+    const persisted = await worker.evaluate(async registrationId =>
+      chrome.scripting.getRegisteredContentScripts({ids:[registrationId]}), registrationId);
     expect(persisted[0].js).toEqual([markerFile]);
 
     const page = await context.newPage();
@@ -109,6 +115,6 @@ test('persistent dynamic registration survives a full Chromium process restart',
       }
       await context.close().catch(() => {});
     }
-    fs.rmSync(profilePath, {recursive:true, force:true});
+    fs.rmSync(rootPath, {recursive:true, force:true});
   }
 });
