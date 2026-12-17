@@ -69,10 +69,16 @@ test('persistent dynamic registration survives a full Chromium process restart',
     );
     expect(worker).toBeTruthy();
 
+    // Chromium may finish restoring persistent registrations after the
+    // extension worker becomes observable. Wait for the API state, not just
+    // the worker process, before asserting persistence.
+    await expect.poll(async () => worker.evaluate(async registrationId => {
+      const registrations = await chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
+      return registrations.length;
+    }, registrationId), {timeout:20000}).toBe(1);
     const persisted = await worker.evaluate(async registrationId => {
       return chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
     }, registrationId);
-    expect(persisted).toHaveLength(1);
     expect(persisted[0].js).toEqual([markerFile]);
 
     const page = await context.newPage();
