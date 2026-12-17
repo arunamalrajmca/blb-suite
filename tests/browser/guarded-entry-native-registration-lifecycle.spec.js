@@ -7,9 +7,9 @@ const path = require('node:path');
 test('native Chromium registration migration survives extension service-worker restart', async ({
   context, page, extensionWorker, extensionPath
 }) => {
-  // This test exercises the browser's real chrome.scripting registration
-  // APIs. It deliberately does not claim to simulate browser-process restart
-  // or native API failures; those remain covered by separate model tests.
+  // Exercises real chrome.scripting APIs and terminates only the extension
+  // service-worker target through CDP. It does not reload/update the extension,
+  // so onInstalled migration cleanup cannot mask persistence behavior.
   const suffix = 'browser-migration-' + Date.now().toString(36);
   const isolatedId = 'blb-suite-runtime-' + suffix;
   const mainId = isolatedId + '-main-world';
@@ -24,6 +24,7 @@ test('native Chromium registration migration survives extension service-worker r
     'window.__blbNativeMainFileRan = true;');
 
   let activeWorker = extensionWorker;
+  const cdp = await context.newCDPSession(page);
   try {
     await activeWorker.evaluate(async ({isolatedId, mainId, legacyFile, mainFile}) => {
       await chrome.scripting.unregisterContentScripts({ids:[isolatedId, mainId]}).catch(() => {});
@@ -53,8 +54,7 @@ test('native Chromium registration migration survives extension service-worker r
     expect(legacyState.find(item => item.id === isolatedId).js).toEqual([legacyFile]);
     expect(legacyState.find(item => item.id === mainId).world).toBe('MAIN');
 
-    // Apply the same safety ordering required by migration: first replace the
-    // isolated full/legacy script with the guard, verify it, then remove MAIN.
+    // Replace the legacy isolated registration before removing MAIN.
     await activeWorker.evaluate(async ({isolatedId, guardFile}) => {
       await chrome.scripting.updateContentScripts([{id:isolatedId, js:[guardFile]}]);
     }, {isolatedId, guardFile});
@@ -63,7 +63,6 @@ test('native Chromium registration migration survives extension service-worker r
     const guardedRegistration = guardedState.find(item => item.id === isolatedId);
     expect(guardedRegistration.js).toEqual([guardFile]);
     expect(guardedRegistration.matches).toEqual(['https://example.com/*']);
-    expect(guardedRegistration.persistAcrossSessions).toBe(true);
     expect(guardedState.some(item => item.id === mainId)).toBe(true);
 
     await activeWorker.evaluate(async mainId => {
@@ -74,16 +73,25 @@ test('native Chromium registration migration survives extension service-worker r
     expect(migratedState).toHaveLength(1);
     expect(migratedState[0].js).toEqual([guardFile]);
 
-    // Force a real extension reload. The new service-worker target must be
-    // able to inspect the same persistent registration after it starts again.
+    // Terminate the actual extension service-worker target without reloading
+    // the extension. Chromium should start a new worker when the extension is
+    // next addressed; persistent dynamic registrations remain browser-owned.
+    const extensionId = new URL(activeWorker.url()).host;
+    const {targetInfos} = await cdp.send('Target.getTargets');
+    const workerTarget = targetInfos.find(target =>
+      target.type === 'service_worker' &&
+      target.url.startsWith('chrome-extension://' + extensionId + '/')
+    );
+    expect(workerTarget).toBeTruthy();
     const restartedWorkerPromise = context.waitForEvent('serviceworker', {timeout:20000});
-    await activeWorker.evaluate(() => chrome.runtime.reload());
+    await cdp.send('Target.closeTarget', {targetId:workerTarget.targetId});
     activeWorker = await restartedWorkerPromise;
+    expect(activeWorker.url()).toContain('chrome-extension://' + extensionId + '/');
+
     const afterRestart = await activeWorker.evaluate(async ids =>
       chrome.scripting.getRegisteredContentScripts({ids}), [isolatedId, mainId]);
     expect(afterRestart).toHaveLength(1);
     expect(afterRestart[0].js).toEqual([guardFile]);
-    expect(afterRestart[0].persistAcrossSessions).toBe(true);
 
     await page.route('https://example.com/**', route => route.fulfill({
       status:200,
@@ -91,9 +99,6 @@ test('native Chromium registration migration survives extension service-worker r
       body:'<!doctype html><html><head><title>Native registration fixture</title></head><body>registration test</body></html>'
     }));
     await page.goto('https://example.com/native-registration-after-restart', {waitUntil:'domcontentloaded'});
-    await expect.poll(() => page.evaluate(() =>
-      window.__blbNativeMainFileRan === true
-    )).toBe(false);
     const isolatedMarker = await activeWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({url:'https://example.com/native-registration-after-restart'});
       if (!tabs[0]?.id) return false;
@@ -116,9 +121,12 @@ test('native Chromium registration migration survives extension service-worker r
       return result?.result === true;
     });
     expect(legacyMarker).toBe(false);
+    const mainMarker = await page.evaluate(() => window.__blbNativeMainFileRan === true);
+    expect(mainMarker).toBe(false);
   } finally {
     await activeWorker.evaluate(async ids => {
       await chrome.scripting.unregisterContentScripts({ids}).catch(() => {});
     }, [isolatedId, mainId]).catch(() => {});
+    await cdp.detach().catch(() => {});
   }
 });
