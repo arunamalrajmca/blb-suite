@@ -10,17 +10,24 @@ For eligible documents, the guard sends one extension runtime message. The backg
 
 ## Current validation
 
-Manual Brave testing of the earlier disposable MV3 build passed for:
-- Ordinary pages, including example.com, Wikipedia, and Python.org.
-- Sensitive URL indicators in the path, query, and fragment.
-- Same-tab navigation into and back out of a sensitive URL.
-- Extension reload, full Brave restart, master toggle OFF/ON, and host-permission revoke/regrant.
-- All 11 configured MAIN-world click-guard sites, including the BibleRef test after granting that site's host permission.
+Manual Brave testing of the **corrected disposable MV3 build** has now passed:
+- Browser restart with the configured Christianity.com tab restored, followed by a successful Bible-link redirect.
+- Extension reload recovery on an already-open configured tab.
+- Same-tab navigation into a sensitive URL and back to an eligible Christianity.com page.
+- Background service-worker wake-up after at least 60 seconds idle.
+- Host-permission revoke and regrant.
+- Master toggle OFF/ON.
+- Bible-link click behavior on all configured MAIN-world collector sites tested, including Christianity.com, BibleRef, Crossway, GotQuestions, Enduring Word, OpenBible.info, Church of Jesus Christ, Mercy House Ministry, Rediscover Bible, Sarata, SagacityWeb, and Crosswalk.
+- Ordinary-page popup readiness on example.com, with no checking message observed.
+- First-use Christianity.com MAIN-world click behavior, with no noticeable delay reported.
+- Sensitive URL checks for path, query, and fragment indicators.
 - Popup language classification on English and multilingual pages.
 
-**Important test-build correction:** a focused review found that the earlier disposable builder routed persistent registrations through the guard but left the production current-tab recovery/direct-injection path on the original feature bundle. That meant an already-open eligible tab could bypass the guard during startup or extension-update recovery. The builder has now been corrected so all dynamic-host activation paths use the guard; the trusted background bridge retains the original feature-file resolver and injects the real bundle only after validation. Static BLB manifest coverage remains unchanged. The previous manual results do not validate this corrected builder path; a fresh artifact and focused Brave retest are required.
+These are user-observed Brave smoke-test results, not automated Chrome Stable claims or instrumented timing measurements.
 
-The automated Chromium timing experiment previously recorded five guard-to-feature samples: **4.2–40.2 ms**, with a **13.1 ms median**. These samples measure guard-to-feature injection, not navigation-to-first-working-action. The user's Brave observation was that popup readiness felt like only a few milliseconds; it was not a timed measurement.
+**Important test-build correction:** a focused review found that the earlier disposable builder routed persistent registrations through the guard but left the production current-tab recovery/direct-injection path on the original feature bundle. That meant an already-open eligible tab could bypass the guard during startup or extension-update recovery. The builder has now been corrected so all dynamic-host activation paths use the guard; the trusted background bridge retains the original feature-file resolver and injects the real bundle only after validation. Static BLB manifest coverage remains unchanged. The corrected artifact has now passed the manual recovery and site tests listed above.
+
+The automated Chromium timing experiment recorded five guard-to-feature samples: **4.2–40.2 ms**, with a **13.1 ms median**. These samples measure guard-to-feature injection, not navigation-to-first-working-action. The recent Brave checks found no noticeable delay, but they were qualitative rather than timed measurements.
 
 ## Why this is still only a prototype
 
