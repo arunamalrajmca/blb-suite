@@ -7,18 +7,12 @@ on:
     paths:
       - '.github/workflows/focused-chrome-stable-popup-cdp.yml'
       - 'tests/browser/fixtures.js'
-  pull_request:
-    branches:
-      - experiment/guarded-content-entry-prototype
-    paths:
-      - '.github/workflows/focused-chrome-stable-popup-cdp.yml'
-      - 'tests/browser/fixtures.js'
 
 permissions:
   contents: read
 
 concurrency:
-  group: focused-chrome-stable-popup-cdp
+  group: focused-chrome-stable-popup-cdp-push
   cancel-in-progress: true
 
 jobs:
