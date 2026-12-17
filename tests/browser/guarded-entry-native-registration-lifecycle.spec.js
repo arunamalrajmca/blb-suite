@@ -230,16 +230,16 @@ test('MAIN-world persistent click guard rejects sensitive URLs using the shared 
     body:'<!doctype html><html><head><title>MAIN-world sensitive gate</title></head><body>gate</body></html>'
   }));
   await page.goto('https://example.com/safe-source-page', {waitUntil:'domcontentloaded'});
+  const [{id:safeTabId}] = await extensionWorker.evaluate(async () =>
+    chrome.tabs.query({active:true,lastFocusedWindow:true})
+  );
   await extensionWorker.evaluate(async tabId => {
     await chrome.scripting.executeScript({
       target:{tabId},
       world:'MAIN',
       files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js']
     });
-  }, page.context().pages().length ? await extensionWorker.evaluate(async () => {
-    const [tab] = await chrome.tabs.query({active:true,lastFocusedWindow:true});
-    return tab.id;
-  }) : null);
+  }, safeTabId);
 
   const mainWorldResults = await page.evaluate(urls =>
     urls.map(url => window.__blbIsSensitiveSiteUrlMainWorldV1(url)), policyUrls);
