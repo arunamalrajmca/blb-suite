@@ -415,7 +415,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
                     expression: "({readyState:document.readyState,hasRuntime:typeof chrome !== 'undefined' && !!chrome.runtime && typeof chrome.runtime.sendMessage === 'function'})",
                     returnByValue: true
                   });
-                  const value = probe.result?.value;
+                  const value = probe.result?.result?.value;
                   if (value?.readyState === 'complete' && value?.hasRuntime) pageState = value;
                   else if (probe.exceptionDetails) {
                     console.log('BLB_CHROME_POPUP_READINESS_EXCEPTION ' + JSON.stringify(probe.exceptionDetails));
@@ -433,7 +433,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
                 returnByValue: true
               });
               console.log('BLB_CHROME_WORKER_WAKE_RESPONSE ' + JSON.stringify(wake));
-              if (wake.exceptionDetails || wake.result?.value?.ok !== true) {
+              if (wake.exceptionDetails || wake.result?.result?.value?.ok !== true) {
                 throw new Error('Chrome popup runtime message did not resolve successfully');
               }
             } finally {
