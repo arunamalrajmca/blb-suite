@@ -1,0 +1,75 @@
+const { test, expect } = require('./fixtures');
+
+const cases = [
+  {
+    name: 'GotQuestions source-page collector',
+    url: 'https://www.gotquestions.org/get-right-with-God.html',
+    origin: 'https://www.gotquestions.org'
+  },
+  {
+    name: 'BibleRef redirect-only page',
+    url: 'https://www.bibleref.com/bible-questions.html',
+    origin: 'https://www.bibleref.com'
+  },
+  {
+    name: 'Christianity.com source-page collector',
+    url: 'https://www.christianity.com/bible/niv/romans/8',
+    origin: 'https://www.christianity.com'
+  }
+];
+
+test('guarded entry loads the shared URL policy once and reports no duplicate-declaration console errors', async ({
+  page, context, extensionWorker, extensionStorage
+}) => {
+  const extensionErrors = [];
+  page.on('console', message => {
+    if (message.type() === 'error') extensionErrors.push(message.text());
+  });
+  page.on('pageerror', error => extensionErrors.push(error.stack || error.message));
+
+  await extensionStorage.set({
+    masterEnabled: true,
+    redirectEnabled: true,
+    pageSelectionButtonSites: {
+      'gotquestions.org': true,
+      'christianity.com': true
+    },
+    doubleClickBlbSites: {
+      'gotquestions.org': true,
+      'christianity.com': true
+    }
+  });
+
+  for (const item of cases) {
+    await page.route(item.origin + '/**', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><html><head><title>Guarded-entry fixture</title></head><body><p>John 3:16</p></body></html>'
+    }));
+    await page.goto(item.url, { waitUntil: 'domcontentloaded' });
+
+    await expect.poll(async () => extensionWorker.evaluate(async url => {
+      const tabs = await chrome.tabs.query({url});
+      if (!tabs[0]?.id) return null;
+      const [result] = await chrome.scripting.executeScript({
+        target: {tabId: tabs[0].id, frameIds: [0]},
+        world: 'ISOLATED',
+        func: () => ({
+          sharedPolicyLoaded: Boolean(globalThis.BLBShared),
+          guardRequested: globalThis.__blbSuiteGuardedEntryRequestedV1 === true,
+          contentBundleStarted: window.__blbSuiteContentScriptFileExecutedV3 === true
+        })
+      });
+      return result?.result || null;
+    }, item.url), { message: item.name + ' did not finish guarded activation' }).toMatchObject({
+      sharedPolicyLoaded: true,
+      guardRequested: true,
+      contentBundleStarted: true
+    });
+  }
+
+  const duplicateErrors = extensionErrors.filter(message =>
+    /Identifier ['"]BLB_SENSITIVE_SITE_URL_KEYWORDS['"] has already been declared/.test(message)
+  );
+  expect(duplicateErrors, extensionErrors.join('\\n')).toEqual([]);
+});
