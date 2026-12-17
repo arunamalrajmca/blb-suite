@@ -25,6 +25,82 @@ async function createLiveSelectionForPageButton(page, paragraphId) {
   }, paragraphId);
 }
 
+test('production registration reconciliation upgrades a persisted legacy MAIN-world script list', async ({
+  page, extensionWorker
+}) => {
+  const siteUrl = 'https://www.christianity.com/';
+  await page.route('https://www.christianity.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>Registration migration fixture</title></head><body>migration</body></html>'
+  }));
+  await page.goto(siteUrl, {waitUntil:'domcontentloaded'});
+  let result;
+  try {
+    result = await extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,lastFocusedWindow:true});
+    if (!tab?.id || !BLBSourcePageCollectorSites?.['christianity.com']?.mainWorldClickGuard) {
+      throw new Error('Christianity.com MAIN-world collector configuration is unavailable');
+    }
+    const pattern = originPatternForUrl(tab.url);
+    const hostname = new URL(tab.url).hostname.toLowerCase().replace(/^www\./, '');
+    const collectorConfig = BLBSourcePageCollectorSites?.[hostname];
+    const id = runtimeContentScriptIdForPattern(pattern);
+    const mainId = id + '-main-world';
+    await chrome.scripting.unregisterContentScripts({ids:[id, mainId]}).catch(() => {});
+    await chrome.scripting.registerContentScripts([{
+      id:mainId,
+      matches:[pattern],
+      js:['redirect-christianity-main-world.js'],
+      runAt:'document_start',
+      world:'MAIN',
+      persistAcrossSessions:true
+    }]);
+    const before = await chrome.scripting.getRegisteredContentScripts({ids:[mainId]});
+    if (before.length !== 1 || before[0].js[0] !== 'redirect-christianity-main-world.js') {
+      throw new Error('Failed to seed the legacy MAIN-world registration');
+    }
+    const updated = await registerRuntimeContentScriptForPattern(
+      tab,
+      ['content.js'],
+      async () => true
+    );
+    const after = await chrome.scripting.getRegisteredContentScripts({ids:[id, mainId]});
+    return {
+      updated,
+      debug:{
+        tabUrl:tab.url,
+        pattern,
+        filesHasContent:BLB_CONTENT_SCRIPT_FILES.includes('content.js'),
+        collectorConfig,
+        mainId,
+        before,
+        after
+      },
+      registrations:after.map(item => ({
+        id:item.id,
+        js:item.js,
+        world:item.world,
+        matches:item.matches
+      }))
+    };
+    });
+    expect(result.updated).toBe(true);
+    const main = result.registrations.find(item => item.id.endsWith('-main-world'));
+    expect(main, JSON.stringify(result.debug)).toBeTruthy();
+    expect(main.js).toEqual([
+      'sensitive-site-url-main-world.js',
+      'redirect-christianity-main-world.js'
+    ]);
+    expect(main.matches).toEqual(['https://www.christianity.com/*']);
+  } finally {
+    await extensionWorker.evaluate(async () => {
+      const pattern = 'https://www.christianity.com/*';
+      await unregisterRuntimeContentScriptForPattern(pattern);
+    }).catch(() => {});
+  }
+});
+
 test('MV3 service worker starts', async ({ context, extensionId }) => {
   expect(extensionId).toMatch(/^[a-z]{32}$/);
   expect(context.serviceWorkers().length).toBeGreaterThan(0);
@@ -2802,81 +2878,5 @@ test('guarded dynamic entry runs in Chromium without injecting features on sensi
     await extensionWorker.evaluate(async () => {
       await chrome.scripting.unregisterContentScripts({ ids:['blb-guarded-entry-browser-experiment'] }).catch(() => {});
     });
-  }
-});
-
-test('production registration reconciliation upgrades a persisted legacy MAIN-world script list', async ({
-  page, extensionWorker
-}) => {
-  const siteUrl = 'https://www.christianity.com/';
-  await page.route('https://www.christianity.com/**', route => route.fulfill({
-    status:200,
-    contentType:'text/html',
-    body:'<!doctype html><html><head><title>Registration migration fixture</title></head><body>migration</body></html>'
-  }));
-  await page.goto(siteUrl, {waitUntil:'domcontentloaded'});
-  let result;
-  try {
-    result = await extensionWorker.evaluate(async () => {
-    const [tab] = await chrome.tabs.query({active:true,lastFocusedWindow:true});
-    if (!tab?.id || !BLBSourcePageCollectorSites?.['christianity.com']?.mainWorldClickGuard) {
-      throw new Error('Christianity.com MAIN-world collector configuration is unavailable');
-    }
-    const pattern = originPatternForUrl(tab.url);
-    const hostname = new URL(tab.url).hostname.toLowerCase().replace(/^www\./, '');
-    const collectorConfig = BLBSourcePageCollectorSites?.[hostname];
-    const id = runtimeContentScriptIdForPattern(pattern);
-    const mainId = id + '-main-world';
-    await chrome.scripting.unregisterContentScripts({ids:[id, mainId]}).catch(() => {});
-    await chrome.scripting.registerContentScripts([{
-      id:mainId,
-      matches:[pattern],
-      js:['redirect-christianity-main-world.js'],
-      runAt:'document_start',
-      world:'MAIN',
-      persistAcrossSessions:true
-    }]);
-    const before = await chrome.scripting.getRegisteredContentScripts({ids:[mainId]});
-    if (before.length !== 1 || before[0].js[0] !== 'redirect-christianity-main-world.js') {
-      throw new Error('Failed to seed the legacy MAIN-world registration');
-    }
-    const updated = await registerRuntimeContentScriptForPattern(
-      tab,
-      ['content.js'],
-      async () => true
-    );
-    const after = await chrome.scripting.getRegisteredContentScripts({ids:[id, mainId]});
-    return {
-      updated,
-      debug:{
-        tabUrl:tab.url,
-        pattern,
-        filesHasContent:BLB_CONTENT_SCRIPT_FILES.includes('content.js'),
-        collectorConfig,
-        mainId,
-        before,
-        after
-      },
-      registrations:after.map(item => ({
-        id:item.id,
-        js:item.js,
-        world:item.world,
-        matches:item.matches
-      }))
-    };
-    });
-    expect(result.updated).toBe(true);
-    const main = result.registrations.find(item => item.id.endsWith('-main-world'));
-    expect(main, JSON.stringify(result.debug)).toBeTruthy();
-    expect(main.js).toEqual([
-      'sensitive-site-url-main-world.js',
-      'redirect-christianity-main-world.js'
-    ]);
-    expect(main.matches).toEqual(['https://www.christianity.com/*']);
-  } finally {
-    await extensionWorker.evaluate(async () => {
-      const pattern = 'https://www.christianity.com/*';
-      await unregisterRuntimeContentScriptForPattern(pattern);
-    }).catch(() => {});
   }
 });
