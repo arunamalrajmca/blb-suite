@@ -6,15 +6,6 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-async function waitForExtensionWorker(context, extensionId) {
-  const workerUrl = 'chrome-extension://' + extensionId + '/';
-  await expect.poll(
-    () => context.serviceWorkers().some(worker => worker.url().startsWith(workerUrl)),
-    {timeout:20000, message:'extension service worker should be available for ' + extensionId}
-  ).toBe(true);
-  return context.serviceWorkers().find(worker => worker.url().startsWith(workerUrl));
-}
-
 test('persistent content-script registration survives a full Chromium process restart', async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-native-browser-restart-'));
   const profilePath = path.join(tempRoot, 'profile');
@@ -27,11 +18,11 @@ test('persistent content-script registration survives a full Chromium process re
     manifest_version:3,
     name:'KJV Scripture Tools native persistence fixture',
     version:'1.0.0',
-    permissions:['scripting'],
+    permissions:['scripting','tabs'],
     host_permissions:['https://example.com/*'],
-    background:{service_worker:'background.js'}
+    action:{default_popup:'popup.html'}
   }));
-  fs.writeFileSync(path.join(extensionPath, 'background.js'), '// Native persistence fixture worker.\\n');
+  fs.writeFileSync(path.join(extensionPath, 'popup.html'), '<!doctype html><html><body>native persistence fixture</body></html>');
   fs.writeFileSync(scriptPath, 'globalThis.__blbNativeBrowserRestartRan = true;');
 
   const launch = () => chromium.launchPersistentContext(profilePath, {
@@ -46,14 +37,17 @@ test('persistent content-script registration survives a full Chromium process re
   });
 
   let context;
+  let extensionPage;
   try {
     context = await launch();
     const browser = context.browser();
     const cdp = await browser.newBrowserCDPSession();
     const {id:extensionId} = await cdp.send('Extensions.loadUnpacked', {path:extensionPath});
     await cdp.detach();
-    let worker = await waitForExtensionWorker(context, extensionId);
-    await worker.evaluate(async ({registrationId, scriptFile}) => {
+
+    extensionPage = await context.newPage();
+    await extensionPage.goto('chrome-extension://' + extensionId + '/popup.html');
+    await extensionPage.evaluate(async ({registrationId, scriptFile}) => {
       await chrome.scripting.registerContentScripts([{
         id:registrationId,
         matches:['https://example.com/*'],
@@ -63,7 +57,7 @@ test('persistent content-script registration survives a full Chromium process re
         world:'ISOLATED'
       }]);
     }, {registrationId, scriptFile});
-    const beforeRestart = await worker.evaluate(id =>
+    const beforeRestart = await extensionPage.evaluate(id =>
       chrome.scripting.getRegisteredContentScripts({ids:[id]}), registrationId);
     expect(beforeRestart).toHaveLength(1);
     expect(beforeRestart[0].js).toEqual([scriptFile]);
@@ -72,25 +66,26 @@ test('persistent content-script registration survives a full Chromium process re
     // The second launch is a new Chromium process, not a worker-only restart.
     await context.close();
     context = null;
+    extensionPage = null;
 
     context = await launch();
-    worker = await waitForExtensionWorker(context, extensionId);
-    expect(new URL(worker.url()).host).toBe(extensionId);
-    const afterRestart = await worker.evaluate(id =>
+    extensionPage = await context.newPage();
+    await extensionPage.goto('chrome-extension://' + extensionId + '/popup.html');
+    const afterRestart = await extensionPage.evaluate(id =>
       chrome.scripting.getRegisteredContentScripts({ids:[id]}), registrationId);
     expect(afterRestart, 'persisted registrations after full browser restart').toHaveLength(1);
     expect(afterRestart[0].js).toEqual([scriptFile]);
     expect(afterRestart[0].matches).toEqual(['https://example.com/*']);
     expect(afterRestart[0].runAt).toBe('document_start');
 
-    const page = await context.newPage();
-    await page.route('https://example.com/**', route => route.fulfill({
+    const sitePage = await context.newPage();
+    await sitePage.route('https://example.com/**', route => route.fulfill({
       status:200,
       contentType:'text/html',
       body:'<!doctype html><html><body>browser restart fixture</body></html>'
     }));
-    await page.goto('https://example.com/native-browser-restart', {waitUntil:'domcontentloaded'});
-    const marker = await worker.evaluate(async () => {
+    await sitePage.goto('https://example.com/native-browser-restart', {waitUntil:'domcontentloaded'});
+    const marker = await extensionPage.evaluate(async () => {
       const [tab] = await chrome.tabs.query({url:'https://example.com/native-browser-restart'});
       const [result] = await chrome.scripting.executeScript({
         target:{tabId:tab.id},
@@ -101,13 +96,10 @@ test('persistent content-script registration survives a full Chromium process re
     });
     expect(marker).toBe(true);
   } finally {
-    if (context) {
-      const worker = context.serviceWorkers()[0];
-      if (worker) {
-        await worker.evaluate(id => chrome.scripting.unregisterContentScripts({ids:[id]}), registrationId).catch(() => {});
-      }
-      await context.close().catch(() => {});
+    if (extensionPage) {
+      await extensionPage.evaluate(id => chrome.scripting.unregisterContentScripts({ids:[id]}), registrationId).catch(() => {});
     }
+    if (context) await context.close().catch(() => {});
     fs.rmSync(tempRoot, {recursive:true, force:true});
   }
 });
