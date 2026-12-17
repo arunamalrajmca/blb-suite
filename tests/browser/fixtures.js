@@ -348,40 +348,24 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
     });
 
     // Chrome Stable on CI can launch without exposing the extension worker.
-    // Capture Chrome's own extension diagnostics before the test fixture waits
-    // for the worker and times out, so this remains a test-only investigation.
+    // Keep diagnostics bounded and independent of privileged chrome:// pages.
     if (browserChannel === 'chrome' && headfulExtensionTests) {
       const browserEvents = [];
       context.on('serviceworker', worker => browserEvents.push({ type: 'serviceworker', url: worker.url() }));
       context.on('page', page => {
         page.on('pageerror', error => browserEvents.push({ type: 'pageerror', message: error.message }));
+        page.on('console', message => {
+          if (message.type() === 'error') browserEvents.push({ type: 'console-error', message: message.text() });
+        });
       });
-      const diagnosticPage = await context.newPage();
-      await diagnosticPage.goto('chrome://extensions', { waitUntil: 'domcontentloaded' }).catch(error => {
-        browserEvents.push({ type: 'extensions-page-error', message: error.message });
-      });
-      await diagnosticPage.waitForTimeout(1500);
-      const extensionDiagnostics = await diagnosticPage.evaluate(() => {
-        const rows = [];
-        const visit = root => {
-          if (!root) return;
-          if (root.innerText && /KJV Scripture Tools|BLB Suite|error|service worker/i.test(root.innerText)) {
-            rows.push(root.innerText.slice(0, 3000));
-          }
-          for (const node of root.querySelectorAll('*')) {
-            if (node.shadowRoot) visit(node.shadowRoot);
-          }
-        };
-        visit(document);
-        return { title: document.title, bodyText: document.body?.innerText?.slice(0, 5000) || '', shadowText: rows.slice(0, 20) };
-      }).catch(error => ({ inspectionError: error.message }));
-      console.log('BLB_CHROME_EXTENSION_DIAGNOSTICS ' + JSON.stringify({
-        browserVersion: await diagnosticPage.evaluate(() => navigator.userAgent).catch(() => 'unavailable'),
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      process.stderr.write('BLB_CHROME_EXTENSION_DIAGNOSTICS ' + JSON.stringify({
+        browserChannel,
+        headfulExtensionTests,
         serviceWorkers: context.serviceWorkers().map(worker => worker.url()),
-        browserEvents,
-        extensionDiagnostics
-      }));
-      await diagnosticPage.close();
+        pages: context.pages().map(page => page.url()),
+        browserEvents
+      }) + '\\n');
     }
     await use(context);
     const closeStartedAt = process.hrtime.bigint();
