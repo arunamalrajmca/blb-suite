@@ -55,6 +55,7 @@ jobs:
         run: |
           npm install --prefer-online --no-audit --no-fund
           npx playwright install --with-deps chromium
+          npx playwright install chrome
 
       - name: Detect guarded-entry console errors on affected sites
         env:
