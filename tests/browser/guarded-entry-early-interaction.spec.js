@@ -73,18 +73,18 @@ test('double-click reference during guarded activation is compared with baseline
   expect((await readIsolatedState())?.baselineReady).toBe(false);
   await expect.poll(passageIsOpen, {timeout:1200, intervals:[25,50,100]}).toBe(false);
 
-  // The bundle should become ready after the deliberate delay, but the missed
-  // physical gesture must not be replayed or silently converted into success.
+  // The delayed feature bundle must receive the original physical gesture
+  // after activation and open the same passage as the baseline.
   await expect.poll(async () => (await readIsolatedState())?.baselineReady, {
     timeout:6000, intervals:[50,100,200]
   }).toBe(true);
-  expect(await passageIsOpen()).toBe(false);
+  await expect.poll(passageIsOpen, {timeout:5000, intervals:[25,50,100]}).toBe(true);
 
-  console.log('BLB_EARLY_INTERACTION_GAP_CONFIRMED ' + JSON.stringify({
+  console.log('BLB_EARLY_INTERACTION_GUARDED_REPLAY_SUCCESS ' + JSON.stringify({
     activationDelayMs,
     actionElapsedMs:Date.now()-startedAt,
     featureBundleReadyAfterClick:true,
-    passageOpened:false,
-    conclusion:'The guarded build missed an interaction made before asynchronous feature activation.'
+    passageOpened:true,
+    conclusion:'The guarded build replayed the captured physical gesture after feature activation.'
   }));
 });
