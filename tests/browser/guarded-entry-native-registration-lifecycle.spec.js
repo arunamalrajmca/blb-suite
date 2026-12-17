@@ -1,0 +1,124 @@
+'use strict';
+
+const {test, expect} = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('native Chromium registration migration survives extension service-worker restart', async ({
+  context, page, extensionWorker, extensionPath
+}) => {
+  // This test exercises the browser's real chrome.scripting registration
+  // APIs. It deliberately does not claim to simulate browser-process restart
+  // or native API failures; those remain covered by separate model tests.
+  const suffix = 'browser-migration-' + Date.now().toString(36);
+  const isolatedId = 'blb-suite-runtime-' + suffix;
+  const mainId = isolatedId + '-main-world';
+  const legacyFile = 'guarded-entry-native-legacy-' + suffix + '.js';
+  const guardFile = 'guarded-entry-native-guard-' + suffix + '.js';
+  const mainFile = 'guarded-entry-native-main-' + suffix + '.js';
+  fs.writeFileSync(path.join(extensionPath, legacyFile),
+    'globalThis.__blbNativeLegacyFileRan = true;');
+  fs.writeFileSync(path.join(extensionPath, guardFile),
+    'globalThis.__blbNativeGuardFileRan = true;');
+  fs.writeFileSync(path.join(extensionPath, mainFile),
+    'window.__blbNativeMainFileRan = true;');
+
+  let activeWorker = extensionWorker;
+  try {
+    await activeWorker.evaluate(async ({isolatedId, mainId, legacyFile, mainFile}) => {
+      await chrome.scripting.unregisterContentScripts({ids:[isolatedId, mainId]}).catch(() => {});
+      await chrome.scripting.registerContentScripts([
+        {
+          id:isolatedId,
+          matches:['https://example.com/*'],
+          js:[legacyFile],
+          runAt:'document_start',
+          persistAcrossSessions:true,
+          world:'ISOLATED'
+        },
+        {
+          id:mainId,
+          matches:['https://example.com/*'],
+          js:[mainFile],
+          runAt:'document_start',
+          persistAcrossSessions:true,
+          world:'MAIN'
+        }
+      ]);
+    }, {isolatedId, mainId, legacyFile, mainFile});
+
+    const legacyState = await activeWorker.evaluate(async ids =>
+      chrome.scripting.getRegisteredContentScripts({ids}), [isolatedId, mainId]);
+    expect(legacyState).toHaveLength(2);
+    expect(legacyState.find(item => item.id === isolatedId).js).toEqual([legacyFile]);
+    expect(legacyState.find(item => item.id === mainId).world).toBe('MAIN');
+
+    // Apply the same safety ordering required by migration: first replace the
+    // isolated full/legacy script with the guard, verify it, then remove MAIN.
+    await activeWorker.evaluate(async ({isolatedId, guardFile}) => {
+      await chrome.scripting.updateContentScripts([{id:isolatedId, js:[guardFile]}]);
+    }, {isolatedId, guardFile});
+    const guardedState = await activeWorker.evaluate(async ids =>
+      chrome.scripting.getRegisteredContentScripts({ids}), [isolatedId, mainId]);
+    const guardedRegistration = guardedState.find(item => item.id === isolatedId);
+    expect(guardedRegistration.js).toEqual([guardFile]);
+    expect(guardedRegistration.matches).toEqual(['https://example.com/*']);
+    expect(guardedRegistration.persistAcrossSessions).toBe(true);
+    expect(guardedState.some(item => item.id === mainId)).toBe(true);
+
+    await activeWorker.evaluate(async mainId => {
+      await chrome.scripting.unregisterContentScripts({ids:[mainId]});
+    }, mainId);
+    const migratedState = await activeWorker.evaluate(async ids =>
+      chrome.scripting.getRegisteredContentScripts({ids}), [isolatedId, mainId]);
+    expect(migratedState).toHaveLength(1);
+    expect(migratedState[0].js).toEqual([guardFile]);
+
+    // Force a real extension reload. The new service-worker target must be
+    // able to inspect the same persistent registration after it starts again.
+    const restartedWorkerPromise = context.waitForEvent('serviceworker', {timeout:20000});
+    await activeWorker.evaluate(() => chrome.runtime.reload());
+    activeWorker = await restartedWorkerPromise;
+    const afterRestart = await activeWorker.evaluate(async ids =>
+      chrome.scripting.getRegisteredContentScripts({ids}), [isolatedId, mainId]);
+    expect(afterRestart).toHaveLength(1);
+    expect(afterRestart[0].js).toEqual([guardFile]);
+    expect(afterRestart[0].persistAcrossSessions).toBe(true);
+
+    await page.route('https://example.com/**', route => route.fulfill({
+      status:200,
+      contentType:'text/html',
+      body:'<!doctype html><html><head><title>Native registration fixture</title></head><body>registration test</body></html>'
+    }));
+    await page.goto('https://example.com/native-registration-after-restart', {waitUntil:'domcontentloaded'});
+    await expect.poll(() => page.evaluate(() =>
+      window.__blbNativeMainFileRan === true
+    )).toBe(false);
+    const isolatedMarker = await activeWorker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({url:'https://example.com/native-registration-after-restart'});
+      if (!tabs[0]?.id) return false;
+      const [result] = await chrome.scripting.executeScript({
+        target:{tabId:tabs[0].id},
+        world:'ISOLATED',
+        func:() => globalThis.__blbNativeGuardFileRan === true
+      });
+      return result?.result === true;
+    });
+    expect(isolatedMarker).toBe(true);
+    const legacyMarker = await activeWorker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({url:'https://example.com/native-registration-after-restart'});
+      if (!tabs[0]?.id) return false;
+      const [result] = await chrome.scripting.executeScript({
+        target:{tabId:tabs[0].id},
+        world:'ISOLATED',
+        func:() => globalThis.__blbNativeLegacyFileRan === true
+      });
+      return result?.result === true;
+    });
+    expect(legacyMarker).toBe(false);
+  } finally {
+    await activeWorker.evaluate(async ids => {
+      await chrome.scripting.unregisterContentScripts({ids}).catch(() => {});
+    }, [isolatedId, mainId]).catch(() => {});
+  }
+});
