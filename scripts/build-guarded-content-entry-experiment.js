@@ -91,6 +91,38 @@ contentScriptFilesForTab = function(tab, data) {
     activationWrapper + activationAnchor,
     'dynamic activation resolver');
 
+  // Prevent the current-document fallback from evaluating regex-patterns.js
+  // again when the persistent guard registration has already loaded it.
+  const guardedFallbackAnchor = `        } else {
+          // Redirect-only handlers are intentionally injected independently
+          // from the core bundle and may be refreshed while a core bundle is
+          // resident. Keep their established tab-targeted activation path.
+          await chrome.scripting.executeScript({target:{tabId},files:injectionFiles});
+        }`;
+  const guardedFallbackReplacement = `        } else {
+          // The registered guard may already have evaluated regex-patterns.js
+          // in this isolated world before the current-tab fallback runs.
+          // Probe the same document first so fallback never redeclares its
+          // top-level lexical constants.
+          const [policyProbe] = await chrome.scripting.executeScript({
+            target:{tabId},
+            world:'ISOLATED',
+            func:() => Boolean(globalThis.BLBShared &&
+              typeof globalThis.BLBShared.isSensitiveSiteUrl === 'function')
+          });
+          const fallbackFiles = policyProbe?.result
+            ? injectionFiles.filter(file => file !== 'regex-patterns.js')
+            : injectionFiles;
+          // Redirect-only handlers are intentionally injected independently
+          // from the core bundle and may be refreshed while a core bundle is
+          // resident. Keep their established tab-targeted activation path.
+          if (fallbackFiles.length) {
+            await chrome.scripting.executeScript({target:{tabId},files:fallbackFiles});
+          }
+        }`;
+  background = replaceExactlyOnce(background, guardedFallbackAnchor,
+    guardedFallbackReplacement, 'guarded-entry current-document fallback');
+
   const workerBridge = `
 \n// TEST BUILD ONLY: bridge guarded entry requests into the real background policy.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
