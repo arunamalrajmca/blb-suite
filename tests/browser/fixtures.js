@@ -420,7 +420,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
               while (!pageState && Date.now() < loadDeadline) {
                 try {
                   const probe = await sendToPopup('Runtime.evaluate', {
-                    expression: "({readyState:document.readyState,href:location.href,chromeType:typeof chrome,runtimeType:typeof chrome?.runtime,runtimeId:chrome?.runtime?.id || null,sendMessageType:typeof chrome?.runtime?.sendMessage,runtimeKeys:chrome?.runtime ? Object.keys(chrome.runtime).slice(0,30) : []})",
+                    expression: "({readyState:document.readyState,href:location.href,title:document.title,bodyText:(document.body?.innerText || '').slice(0,1200),bodyHtml:(document.body?.innerHTML || '').slice(0,1200),chromeType:typeof chrome,runtimeType:typeof chrome?.runtime,runtimeId:chrome?.runtime?.id || null,sendMessageType:typeof chrome?.runtime?.sendMessage,runtimeKeys:chrome?.runtime ? Object.keys(chrome.runtime).slice(0,30) : []})",
                     returnByValue: true
                   });
                   const value = probe.result?.value;
