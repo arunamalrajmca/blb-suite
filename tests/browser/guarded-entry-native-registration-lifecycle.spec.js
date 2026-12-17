@@ -274,3 +274,49 @@ test('MAIN-world persistent click guard rejects sensitive URLs using the shared 
   });
 });
 
+test('legacy MAIN-world registration fails closed until sensitive URL bootstrap is present', async ({
+  page, extensionWorker
+}) => {
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>Legacy MAIN-world registration</title></head><body>migration</body></html>'
+  }));
+  await page.goto('https://example.com/ordinary-bible-study', {waitUntil:'domcontentloaded'});
+  const [{id:tabId}] = await extensionWorker.evaluate(async () =>
+    chrome.tabs.query({active:true,lastFocusedWindow:true})
+  );
+
+  // Existing persisted registrations from the previous build reference only
+  // redirect-christianity-main-world.js. The new guard must fail closed rather
+  // than install listeners when the safety bootstrap is not present.
+  await extensionWorker.evaluate(async tabId => {
+    await chrome.scripting.executeScript({
+      target:{tabId},
+      world:'MAIN',
+      files:['redirect-christianity-main-world.js']
+    });
+  }, tabId);
+  let state = await page.evaluate(() => ({
+    installed:window.__blbSourcePassageClickGuardInstalled === true,
+    classifier:typeof window.__blbIsSensitiveSiteUrlMainWorldV1,
+    clickListeners:window.__blbMainWorldListenerInstallCounts?.click ?? 0
+  }));
+  expect(state).toEqual({installed:false,classifier:'undefined',clickListeners:0});
+
+  // The new registration order loads the safety bootstrap before the guard.
+  await extensionWorker.evaluate(async tabId => {
+    await chrome.scripting.executeScript({
+      target:{tabId},
+      world:'MAIN',
+      files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js']
+    });
+  }, tabId);
+  state = await page.evaluate(() => ({
+    installed:window.__blbSourcePassageClickGuardInstalled === true,
+    classifier:typeof window.__blbIsSensitiveSiteUrlMainWorldV1,
+    clickListeners:window.__blbMainWorldListenerInstallCounts?.click ?? 0
+  }));
+  expect(state).toEqual({installed:true,classifier:'function',clickListeners:1});
+});
+
