@@ -3,6 +3,11 @@
 // content script to handle a candidate passage and cancels native navigation
 // only when that script confirms a valid BLB destination.
 (() => {
+  // Persistent MAIN-world registrations are origin-wide. Reclassify the live
+  // URL at document_start so sensitive paths/queries on an otherwise supported
+  // host never receive the click guard.
+  const isSensitive = globalThis.__blbIsSensitiveSiteUrlMainWorldV1;
+  if (typeof isSensitive !== 'function' || isSensitive(location.href)) return;
   if (window.__blbSourcePassageClickGuardInstalled) return;
   window.__blbSourcePassageClickGuardInstalled = true;
 
