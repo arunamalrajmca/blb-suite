@@ -36,8 +36,8 @@ function buildGuardedEntryExtension(outputPath = defaultOutput) {
     const filePath = path.join(output, fileName);
     if (!fs.existsSync(filePath)) throw new Error('Missing content-script file for timing instrumentation: ' + fileName);
     const source = fs.readFileSync(filePath, 'utf8');
-    const start = "globalThis.__blbGuardedFileTimingStartV1 = performance.now();\\n";
-    const end = "\\nglobalThis.__blbGuardedFileTimingsV1 = globalThis.__blbGuardedFileTimingsV1 || []; globalThis.__blbGuardedFileTimingsV1.push({file:" + JSON.stringify(fileName) + ", durationMs:Number((performance.now() - globalThis.__blbGuardedFileTimingStartV1).toFixed(3))});\\n";
+    const start = "globalThis.__blbGuardedFileTimingStartV1 = performance.now();\n";
+    const end = "\nglobalThis.__blbGuardedFileTimingsV1 = globalThis.__blbGuardedFileTimingsV1 || []; globalThis.__blbGuardedFileTimingsV1.push({file:" + JSON.stringify(fileName) + ", durationMs:Number((performance.now() - globalThis.__blbGuardedFileTimingStartV1).toFixed(3))});\n";
     fs.writeFileSync(filePath, start + source + end);
   }
 
