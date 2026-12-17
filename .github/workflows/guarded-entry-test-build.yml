@@ -47,6 +47,16 @@ jobs:
       - name: Build legacy baseline test extension
         run: node scripts/build-guarded-content-entry-baseline.js
 
+      - name: Install Playwright test dependencies
+        run: |
+          npm install --prefer-online --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Detect guarded-entry console errors on affected sites
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
+        run: npx playwright test tests/browser/guarded-content-entry-console-errors.spec.js --workers=1
+
       - name: Verify both unpacked extension structures
         run: |
           test -f experiments/guarded-content-entry-prototype/unpacked-build/manifest.json
