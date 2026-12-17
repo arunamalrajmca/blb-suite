@@ -222,10 +222,42 @@ jobs:
           fi
           FOCUSED_SPECS="$(printf '%s\n' "${FOCUSED[@]}" | sort -u | paste -sd, -)"
           echo "focused_specs=$FOCUSED_SPECS" >> "$GITHUB_OUTPUT"
+  lifecycle-fast-gate:
+    name: BROWSER E2E — fast lifecycle failure gate
+    needs: change-detection
+    if: ${{ (needs.change-detection.outputs.browser_e2e_required == 'true' || github.event_name == 'workflow_dispatch') && needs.change-detection.outputs.extension_spec_required == 'true' && (contains(needs.change-detection.outputs.changed_specs, 'tests/browser/extension-lifecycle.spec.js') || contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-lifecycle.spec.js')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+      - name: Run the previously failing lifecycle test first
+        run: >-
+          npx playwright test tests/browser/extension-lifecycle.spec.js
+          --grep "The King's Bible click redirect listener is removed when the content bundle is replaced"
+          --workers=1 --max-failures=1
+
   verse-context-regression:
     name: BROWSER E2E — generic verse-context gate
-    needs: change-detection
-    if: ${{ (needs.change-detection.outputs.browser_e2e_required == 'true' || github.event_name == 'workflow_dispatch') && needs.change-detection.outputs.extension_spec_required == 'true' && (needs.change-detection.outputs.full_browser_suite == 'true' || contains(needs.change-detection.outputs.changed_specs, 'tests/browser/extension-reference-actions.spec.js')) && !contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-reference-actions.spec.js') }}
+    needs: [change-detection, lifecycle-fast-gate]
+    if: ${{ always() && (needs.lifecycle-fast-gate.result == 'success' || needs.lifecycle-fast-gate.result == 'skipped') && (needs.change-detection.outputs.browser_e2e_required == 'true' || github.event_name == 'workflow_dispatch') && needs.change-detection.outputs.extension_spec_required == 'true' && (needs.change-detection.outputs.full_browser_suite == 'true' || contains(needs.change-detection.outputs.changed_specs, 'tests/browser/extension-reference-actions.spec.js')) && !contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-reference-actions.spec.js') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -285,9 +317,9 @@ jobs:
 
   browser-e2e:
     name: BROWSER E2E — References — ${{ matrix.group }}
-    # Reference-matrix batches are independent of the generic verse-context gate.
-    needs: [change-detection]
-    if: ${{ needs.change-detection.outputs.reference_matrix_required == 'true' && (needs.change-detection.outputs.browser_e2e_required == 'true' || github.event_name == 'workflow_dispatch') }}
+    # Wait for the targeted lifecycle test before allocating the wider matrix.
+    needs: [change-detection, lifecycle-fast-gate]
+    if: ${{ always() && (needs.lifecycle-fast-gate.result == 'success' || needs.lifecycle-fast-gate.result == 'skipped') && needs.change-detection.outputs.reference_matrix_required == 'true' && (needs.change-detection.outputs.browser_e2e_required == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -411,7 +443,8 @@ jobs:
     # These feature/lifecycle checks use isolated runners and do not depend on reference-matrix state.
     needs:
       - change-detection
-    if: ${{ (needs.change-detection.outputs.browser_e2e_required == 'true' || github.event_name == 'workflow_dispatch') && needs.change-detection.outputs.extension_spec_required == 'true' && (needs.change-detection.outputs.full_browser_suite == 'true' || contains(needs.change-detection.outputs.changed_specs, 'tests/browser/extension-reference-actions.spec.js') || contains(needs.change-detection.outputs.changed_specs, 'tests/browser/extension-lifecycle.spec.js')) && !contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-reference-actions.spec.js') && !contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-lifecycle.spec.js') }}
+      - lifecycle-fast-gate
+    if: ${{ always() && (needs.lifecycle-fast-gate.result == 'success' || needs.lifecycle-fast-gate.result == 'skipped') && (needs.change-detection.outputs.browser_e2e_required == 'true' || github.event_name == 'workflow_dispatch') && needs.change-detection.outputs.extension_spec_required == 'true' && (needs.change-detection.outputs.full_browser_suite == 'true' || contains(needs.change-detection.outputs.changed_specs, 'tests/browser/extension-reference-actions.spec.js') || contains(needs.change-detection.outputs.changed_specs, 'tests/browser/extension-lifecycle.spec.js')) && !contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-reference-actions.spec.js') && !contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-lifecycle.spec.js') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -479,8 +512,8 @@ jobs:
 
   grouped-browser-e2e:
     name: BROWSER E2E — FEATURE GROUPS
-    needs: change-detection
-    if: ${{ always() && needs.change-detection.result == 'success' }}
+    needs: [change-detection, lifecycle-fast-gate]
+    if: ${{ always() && needs.change-detection.result == 'success' && (needs.lifecycle-fast-gate.result == 'success' || needs.lifecycle-fast-gate.result == 'skipped') }}
     uses: ./.github/workflows/browser-e2e-groups.yml
     with:
       full_browser_suite: ${{ needs.change-detection.outputs.full_browser_suite }}
@@ -498,6 +531,7 @@ jobs:
     name: browser-e2e
     needs:
       - change-detection
+      - lifecycle-fast-gate
       - verse-context-regression
       - browser-e2e
       - browser-e2e-features
@@ -519,6 +553,8 @@ jobs:
           TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EVENT_NAME: ${{ github.event_name }}
           CHANGE_RESULT: ${{ needs.change-detection.result }}
+          LIFECYCLE_GATE_RESULT: ${{ needs.lifecycle-fast-gate.result }}
+          LIFECYCLE_GATE_EXPECTED: ${{ contains(needs.change-detection.outputs.changed_specs, 'tests/browser/extension-lifecycle.spec.js') || contains(needs.change-detection.outputs.changed_browser_specs, 'tests/browser/extension-lifecycle.spec.js') }}
           REFERENCE_REQUIRED: ${{ needs.change-detection.outputs.browser_e2e_required }}
           EXTENSION_SPEC_REQUIRED: ${{ needs.change-detection.outputs.extension_spec_required }}
           FULL_BROWSER_SUITE: ${{ needs.change-detection.outputs.full_browser_suite }}
@@ -541,6 +577,11 @@ jobs:
           if [[ "$CHANGE_RESULT" != "success" ]]; then
             failed=1
             reasons+=("change detection: $CHANGE_RESULT")
+          fi
+
+          if [[ "$LIFECYCLE_GATE_EXPECTED" == "true" && "$LIFECYCLE_GATE_RESULT" != "success" ]]; then
+            failed=1
+            reasons+=("targeted lifecycle fast gate was required but was $LIFECYCLE_GATE_RESULT")
           fi
 
           if [[ "$GROUPS_RESULT" != "success" && "$GROUPS_RESULT" != "not_required" ]]; then
@@ -636,8 +677,8 @@ jobs:
 
   focused-test-only-behavior:
     name: Focused behavior tests (test-only edits)
-    needs: change-detection
-    if: ${{ github.event_name == 'pull_request' && ((needs.change-detection.outputs.runtime_changed == 'false' && needs.change-detection.outputs.full_browser_suite == 'false' && needs.change-detection.outputs.changed_specs == '' && needs.change-detection.outputs.focused_specs != '')) }}
+    needs: [change-detection, lifecycle-fast-gate]
+    if: ${{ always() && (needs.lifecycle-fast-gate.result == 'success' || needs.lifecycle-fast-gate.result == 'skipped') && github.event_name == 'pull_request' && ((needs.change-detection.outputs.runtime_changed == 'false' && needs.change-detection.outputs.full_browser_suite == 'false' && needs.change-detection.outputs.changed_specs == '' && needs.change-detection.outputs.focused_specs != '')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
