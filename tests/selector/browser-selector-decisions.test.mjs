@@ -55,6 +55,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "extension/popup.js");
   put(root, "extension/popup.html");
   put(root, "extension/redirect-scripttagger.js");
+  put(root, "extension/sensitive-site-url-main-world.js");
   put(root, "extension/omnibox-search-helpers.js");
   put(root, "extension/multiverse-copy.js");
   put(root, "extension/multiverse-handoff.js");
@@ -290,6 +291,17 @@ test("draggable-button source selects the focused spec that exercises drag, rest
     assert.match(output, /changed_specs=tests\/browser\/blb-draggable-button\.spec\.js/);
     assert.match(output, /group_a_required=true/);
     assert.match(output, /group_b_required=false/);
+  });
+});
+
+test("MAIN-world sensitive URL policy changes select redirect browser coverage", () => {
+  withFixture((root, base) => {
+    commitChange(root, "extension/sensitive-site-url-main-world.js", "// sensitive URL policy changed\\n");
+    const output = select(root, base);
+    assert.match(output, /full_browser_suite=false/);
+    assert.match(output, /reference_required=true/);
+    assert.match(output, /group_a_required=true/);
+    assert.match(output, /study_sessions_required=false/);
   });
 });
 
