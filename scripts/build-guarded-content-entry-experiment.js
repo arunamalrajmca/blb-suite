@@ -27,6 +27,28 @@ function buildGuardedEntryExtension(outputPath = defaultOutput) {
   const guardTarget = path.join(output, 'guarded-content-entry.js');
   fs.copyFileSync(guardSource, guardTarget);
 
+  // Test-build-only readiness markers. They write navigation-relative
+  // performance.now() values to the document root so Brave DevTools can read
+  // them after the page is interactive. Production extension files are untouched.
+  fs.writeFileSync(path.join(output, 'guarded-entry-isolated-ready.js'), `
+(() => {
+  const root = document.documentElement;
+  if (!root) return;
+  root.dataset.blbGuardedIsolatedReadyMs = performance.now().toFixed(3);
+  console.info('[Guarded-entry timing] isolated feature bundle ready at',
+    root.dataset.blbGuardedIsolatedReadyMs, 'ms after navigation start');
+})();
+`);
+  fs.writeFileSync(path.join(output, 'guarded-entry-main-ready.js'), `
+(() => {
+  const root = document.documentElement;
+  if (!root) return;
+  root.dataset.blbGuardedMainReadyMs = performance.now().toFixed(3);
+  console.info('[Guarded-entry timing] MAIN-world collector ready at',
+    root.dataset.blbGuardedMainReadyMs, 'ms after navigation start');
+})();
+`);
+
   const backgroundPath = path.join(output, 'background.js');
   let background = fs.readFileSync(backgroundPath, 'utf8');
   const registrationAnchor = 'async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_SCRIPT_FILES, permissionCheck = hasHostAccessForTab) {';
@@ -73,13 +95,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const files = guardedEntryOriginalContentScriptFilesForTab(tab, settings);
     if (!files.length) return {ok:false, reason:'no-feature-files'};
     const target = {tabId:tab.id, documentIds:[sender.documentId]};
-    await chrome.scripting.executeScript({target, files, world:'ISOLATED'});
+    await chrome.scripting.executeScript({target, files:[...files, 'guarded-entry-isolated-ready.js'], world:'ISOLATED'});
     let hostname = '';
     try { hostname = new URL(sender.url).hostname.toLowerCase().replace(/^www\\./, ''); } catch (_) {}
     const collector = globalThis.BLBSourcePageCollectorSites?.[hostname];
     if (collector?.mainWorldClickGuard === true && files.includes('content.js')) {
       await chrome.scripting.executeScript({
-        target, files:['redirect-christianity-main-world.js'], world:'MAIN'
+        target, files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'], world:'MAIN'
       });
     }
     return {ok:true, isolatedFileCount:files.length};
