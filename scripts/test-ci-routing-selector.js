@@ -295,6 +295,7 @@ try {
   write('extension/blb-verse-link-navigation.js');
   write('extension/redirect-bibleref-ranges.js');
   write('extension/redirect-christianity-main-world.js');
+  write('extension/sensitive-site-url-main-world.js');
   write('extension/redirect-scripttagger.js');
   write('extension/popup.html');
   write('extension/popup.js');
