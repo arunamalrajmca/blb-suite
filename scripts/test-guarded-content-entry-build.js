@@ -19,6 +19,9 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.equal(manifest.background.service_worker, 'background.js');
     assert.equal(fs.existsSync(path.join(output, 'regex-patterns.js')), true);
     assert.ok(worker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js']"));
+    assert.ok(worker.includes("startsWith('blb-suite-runtime-')"));
+    assert.ok(worker.includes("chrome.scripting.unregisterContentScripts({ids:staleIds})"));
+    assert.ok(worker.includes('await reconcileRuntimeContentScriptRegistrations()'));
     assert.ok(worker.includes('guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab'));
     assert.ok(worker.includes('contentScriptFilesForTab = function(tab, data)'));
     assert.ok(worker.includes("return ['regex-patterns.js', 'guarded-content-entry.js']"));
