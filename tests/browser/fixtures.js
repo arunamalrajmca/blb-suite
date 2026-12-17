@@ -407,22 +407,35 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
             try {
               await sendToPopup('Page.enable');
               await sendToPopup('Runtime.enable');
-              const loadDeadline = Date.now() + 10000;
-              let wake = null;
-              while (!wake && Date.now() < loadDeadline) {
+              const loadDeadline = Date.now() + 15000;
+              let pageState = null;
+              while (!pageState && Date.now() < loadDeadline) {
                 try {
-                  wake = await sendToPopup('Runtime.evaluate', {
-                    expression: "chrome.runtime.sendMessage({type:'blbSuiteGetStudyAutoStopMinutes'}).then(value => ({ok:true,value}), error => ({ok:false,error:String(error)}))",
-                    awaitPromise: true,
+                  const probe = await sendToPopup('Runtime.evaluate', {
+                    expression: "({readyState:document.readyState,hasRuntime:typeof chrome !== 'undefined' && !!chrome.runtime && typeof chrome.runtime.sendMessage === 'function'})",
                     returnByValue: true
                   });
+                  const value = probe.result?.value;
+                  if (value?.readyState === 'complete' && value?.hasRuntime) pageState = value;
+                  else if (probe.exceptionDetails) {
+                    console.log('BLB_CHROME_POPUP_READINESS_EXCEPTION ' + JSON.stringify(probe.exceptionDetails));
+                  }
                 } catch (error) {
                   if (!/context|execution|cannot find/i.test(String(error))) throw error;
-                  await new Promise(resolve => setTimeout(resolve, 100));
                 }
+                if (!pageState) await new Promise(resolve => setTimeout(resolve, 100));
               }
-              if (!wake) throw new Error('Chrome popup execution context did not become ready');
-              console.log('BLB_CHROME_WORKER_WAKE_MESSAGE ' + JSON.stringify(wake.result?.value ?? null));
+              if (!pageState) throw new Error('Chrome popup document/runtime did not become ready before worker wake');
+              console.log('BLB_CHROME_POPUP_READY ' + JSON.stringify(pageState));
+              const wake = await sendToPopup('Runtime.evaluate', {
+                expression: "chrome.runtime.sendMessage({type:'blbSuiteGetStudyAutoStopMinutes'}).then(value => ({ok:true,value}), error => ({ok:false,error:String(error)}))",
+                awaitPromise: true,
+                returnByValue: true
+              });
+              console.log('BLB_CHROME_WORKER_WAKE_RESPONSE ' + JSON.stringify(wake));
+              if (wake.exceptionDetails || wake.result?.value?.ok !== true) {
+                throw new Error('Chrome popup runtime message did not resolve successfully');
+              }
             } finally {
               await browserCdp.send('Target.detachFromTarget', { sessionId }).catch(() => {});
             }
