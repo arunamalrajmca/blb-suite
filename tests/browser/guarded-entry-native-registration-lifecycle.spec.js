@@ -54,7 +54,22 @@ test('native Chromium registration migration survives extension service-worker r
     expect(legacyState.find(item => item.id === isolatedId).js).toEqual([legacyFile]);
     expect(legacyState.find(item => item.id === mainId).world).toBe('MAIN');
 
-    // Replace the legacy isolated registration before removing MAIN.
+    // Exercise a real Chromium API failure before the successful migration.
+    // A missing extension file must reject the update and leave both legacy
+    // registrations intact; MAIN cleanup must not run on this partial failure.
+    await expect(activeWorker.evaluate(async isolatedId => {
+      await chrome.scripting.updateContentScripts([{
+        id:isolatedId,
+        js:['guarded-entry-native-missing-' + isolatedId + '.js']
+      }]);
+    }, isolatedId)).rejects.toThrow();
+    const afterRejectedUpdate = await activeWorker.evaluate(async ids =>
+      chrome.scripting.getRegisteredContentScripts({ids}), [isolatedId, mainId]);
+    expect(afterRejectedUpdate).toHaveLength(2);
+    expect(afterRejectedUpdate.find(item => item.id === isolatedId).js).toEqual([legacyFile]);
+    expect(afterRejectedUpdate.find(item => item.id === mainId).world).toBe('MAIN');
+
+    // Retry with a valid guard file, then remove MAIN only after verification.
     await activeWorker.evaluate(async ({isolatedId, guardFile}) => {
       await chrome.scripting.updateContentScripts([{id:isolatedId, js:[guardFile]}]);
     }, {isolatedId, guardFile});
