@@ -355,6 +355,25 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
       try {
         const loaded = await browserCdp.send('Extensions.loadUnpacked', { path: extensionPath });
         console.log('BLB_CHROME_EXTENSION_LOADED ' + JSON.stringify({ id: loaded.id, extensionPath }));
+        // Extensions.loadUnpacked registers the extension but Chrome may defer
+        // starting its MV3 worker until the extension is actively used. Open
+        // its popup page and send a harmless runtime message to wake the worker
+        // before Playwright's serviceworker fixture waits for it.
+        const workerEvent = context.waitForEvent('serviceworker', { timeout: 20000 });
+        const wakePage = await context.newPage();
+        try {
+          await wakePage.goto(`chrome-extension://${loaded.id}/popup.html`);
+          await wakePage.evaluate(async () => {
+            try { await chrome.runtime.sendMessage({ type: '__blbPlaywrightWakeWorker' }); } catch (_) {}
+          });
+          const worker = context.serviceWorkers()[0] || await workerEvent;
+          console.log('BLB_CHROME_WORKER_WAKE ' + JSON.stringify({
+            workerUrl: worker.url(),
+            serviceWorkers: context.serviceWorkers().map(item => item.url())
+          }));
+        } finally {
+          await wakePage.close();
+        }
       } finally {
         await browserCdp.detach();
       }
