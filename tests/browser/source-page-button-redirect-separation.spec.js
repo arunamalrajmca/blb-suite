@@ -970,7 +970,7 @@ test('same-tab redirect re-enable restores source-page buttons on every register
     if (mainWorldClickGuard) {
       expect(guardState.mainWorld).toMatchObject({
         matches:[originPattern],
-        js:['redirect-christianity-main-world.js'],
+        js:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'],
         runAt:'document_start',
         world:'MAIN',
         persistAcrossSessions:true
