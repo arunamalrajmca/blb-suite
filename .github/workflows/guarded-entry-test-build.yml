@@ -65,6 +65,11 @@ jobs:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
         run: npx playwright test tests/browser/guarded-entry-native-registration-lifecycle.spec.js --workers=1
 
+      - name: Verify persistent registrations across full browser restart
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
+        run: npx playwright test tests/browser/guarded-entry-native-browser-restart.spec.js --workers=1
+
       - name: Verify both unpacked extension structures
         run: |
           test -f experiments/guarded-content-entry-prototype/unpacked-build/manifest.json
