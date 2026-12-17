@@ -413,15 +413,15 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
               while (!pageState && Date.now() < loadDeadline) {
                 try {
                   const probe = await sendToPopup('Runtime.evaluate', {
-                    expression: "({readyState:document.readyState,hasRuntime:typeof chrome !== 'undefined' && !!chrome.runtime && typeof chrome.runtime.sendMessage === 'function'})",
+                    expression: "({readyState:document.readyState,href:location.href,chromeType:typeof chrome,runtimeType:typeof chrome?.runtime,runtimeId:chrome?.runtime?.id || null,sendMessageType:typeof chrome?.runtime?.sendMessage,runtimeKeys:chrome?.runtime ? Object.keys(chrome.runtime).slice(0,30) : []})",
                     returnByValue: true
                   });
-                  const value = probe.result?.result?.value;
+                  const value = probe.result?.value;
                   lastReadinessProbe = {
                     result: probe.result || null,
                     exceptionDetails: probe.exceptionDetails || null
                   };
-                  if (value?.readyState === 'complete' && value?.hasRuntime) pageState = value;
+                  if (value?.readyState === 'complete' && value?.sendMessageType === 'function') pageState = value;
                   else if (probe.exceptionDetails) {
                     console.log('BLB_CHROME_POPUP_READINESS_EXCEPTION ' + JSON.stringify(probe.exceptionDetails));
                   }
@@ -442,7 +442,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
                 returnByValue: true
               });
               console.log('BLB_CHROME_WORKER_WAKE_RESPONSE ' + JSON.stringify(wake));
-              if (wake.exceptionDetails || wake.result?.result?.value?.ok !== true) {
+              if (wake.exceptionDetails || wake.result?.value?.ok !== true) {
                 throw new Error('Chrome popup runtime message did not resolve successfully');
               }
             } finally {
