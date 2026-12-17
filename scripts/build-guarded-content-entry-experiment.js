@@ -30,7 +30,7 @@ function buildGuardedEntryExtension(outputPath = defaultOutput) {
   const sourceBackground = fs.readFileSync(path.join(output, 'background.js'), 'utf8');
   const bundleMatch = sourceBackground.match(/const BLB_CONTENT_SCRIPT_FILES = \[([\s\S]*?)\n\];/);
   if (!bundleMatch) throw new Error('Unable to locate the full content-script bundle for timing instrumentation');
-  const instrumentedFiles = [...bundleMatch[1].matchAll(/'([^']+\\.js)'/g)].map(match => match[1]);
+  const instrumentedFiles = [...bundleMatch[1].matchAll(/'([^']+\.js)'/g)].map(match => match[1]);
   instrumentedFiles.push('redirect-scripttagger.js', 'redirect-bibleref-ranges.js');
   for (const fileName of new Set(instrumentedFiles)) {
     const filePath = path.join(output, fileName);
