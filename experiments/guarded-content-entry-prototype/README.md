@@ -29,7 +29,7 @@ These are user-observed Brave smoke-test results, not automated Chrome Stable cl
 
 The automated Chromium timing experiment recorded five guard-to-feature samples: **4.2–40.2 ms**, with a **13.1 ms median**. These samples measure guard-to-feature injection, not navigation-to-first-working-action. The recent Brave checks found no noticeable delay, but they were qualitative rather than timed measurements.
 
-**New disposable timing instrumentation:** the test builder now appends a marker after the isolated feature bundle and, where applicable, after the MAIN-world collector. Each marker records `performance.now()` (milliseconds from that document's navigation time origin) in the document root:
+**Automated manual-runner UI:** the disposable build includes `guarded-entry-benchmark.html`. Open it from the extension's Extensions details page (or use the extension URL `chrome-extension://<extension-id>/guarded-entry-benchmark.html`). It lists open HTTP/HTTPS tabs; select only tabs safe to reload, optionally tick **Expect MAIN-world marker**, choose 10 samples, and start. It reloads selected tabs sequentially, waits for readiness markers, and exports `guarded-entry-timing.csv`. A timeout is recorded as a missing sample, not silently discarded. This tool uses the existing `tabs` permission and adds no production permission or behavior.\n\n**New disposable timing instrumentation:** the test builder now appends a marker after the isolated feature bundle and, where applicable, after the MAIN-world collector. Each marker records `performance.now()` (milliseconds from that document's navigation time origin) in the document root:
 - `document.documentElement.dataset.blbGuardedIsolatedReadyMs`
 - `document.documentElement.dataset.blbGuardedMainReadyMs`
 

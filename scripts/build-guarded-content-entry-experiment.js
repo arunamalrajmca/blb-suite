@@ -120,6 +120,122 @@ chrome.runtime.onInstalled.addListener(() => {
   background += workerBridge;
   fs.writeFileSync(backgroundPath, background);
 
+
+  // Test-build-only benchmark UI. It reloads only tabs the user explicitly
+  // selects, one at a time, and exports navigation-relative marker readings.
+  fs.writeFileSync(path.join(output, 'guarded-entry-benchmark.html'), \`<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Guarded-entry timing benchmark</title>
+<style>
+body{font:14px system-ui,sans-serif;max-width:900px;margin:28px auto;padding:0 18px;color:#202124}
+button,input{font:inherit;padding:7px 10px;margin:4px}button{cursor:pointer}
+.site{border:1px solid #ccc;border-radius:8px;padding:10px;margin:8px 0}
+small{color:#555}.actions{margin:14px 0}#status{white-space:pre-wrap;background:#f4f4f4;padding:10px;border-radius:6px}
+</style>
+<h1>Guarded-entry timing benchmark</h1>
+<p>Select only tabs you are willing to reload. Selected tabs run sequentially; the page does not navigate or reload any unselected tab.</p>
+<div class="actions"><button id="refresh">Refresh open tabs</button> Samples per tab: <input id="count" type="number" min="1" max="30" value="10" style="width:65px"></div>
+<div id="tabs">Loading tabs…</div>
+<div class="actions"><button id="start">Start selected benchmark</button><button id="stop" disabled>Stop after current sample</button></div>
+<div id="status" role="status">Choose tabs, then start.</div>
+<button id="csv" disabled>Download CSV</button>
+<script src="guarded-entry-benchmark.js"></script></html>\`);
+  fs.writeFileSync(path.join(output, 'guarded-entry-benchmark.js'), \`'use strict';
+const tabsRoot=document.getElementById('tabs'),statusNode=document.getElementById('status');
+const startButton=document.getElementById('start'),stopButton=document.getElementById('stop'),csvButton=document.getElementById('csv');
+let running=false,stopRequested=false,rows=[],pending=null;
+function say(s){statusNode.textContent=s;}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function loadTabs(){
+  const tabs=await chrome.tabs.query({});
+  const eligible=tabs.filter(t=>t.id!==undefined&&/^https?:\\/\\//i.test(t.url||''));
+  tabsRoot.innerHTML=eligible.map(t=>'<div class="site"><label><input type="checkbox" class="pick" data-id="'+t.id+'"> <b>'+esc(t.title||t.url)+'</b></label><br><small>'+esc(t.url)+'</small><br><label><input type="checkbox" class="main" data-id="'+t.id+'"> Expect MAIN-world marker</label></div>').join('')||'No open HTTP/HTTPS tabs found.';
+}
+document.getElementById('refresh').addEventListener('click',()=>loadTabs().catch(e=>say(String(e))));
+chrome.runtime.onMessage.addListener((message,sender)=>{
+  if(message?.type!=='blbSuiteGuardedTimingReportV1'||!pending||sender.tab?.id!==pending.tabId)return;
+  if(message.url!==pending.url)return;
+  pending.resolve({message,senderTabId:sender.tab.id});
+});
+function waitForReport(tabId,url,timeoutMs=20000){
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{if(pending?.resolve===finish)pending=null;reject(new Error('Timed out waiting for timing markers: '+url));},timeoutMs);
+    function finish(value){clearTimeout(timer);if(pending?.resolve===finish)pending=null;resolve(value);}
+    pending={tabId,url,resolve:finish};
+  });
+}
+async function run(){
+  if(running)return;
+  const count=Math.max(1,Math.min(30,Number(document.getElementById('count').value)||10));
+  const chosen=[...document.querySelectorAll('.pick:checked')].map(el=>{
+    const id=Number(el.dataset.id),main=document.querySelector('.main[data-id="'+id+'"]')?.checked||false;
+    return {id,main};
+  });
+  if(!chosen.length){say('Select at least one tab.');return;}
+  running=true;stopRequested=false;rows=[];csvButton.disabled=true;startButton.disabled=true;stopButton.disabled=false;
+  try{
+    for(const item of chosen){
+      const tab=await chrome.tabs.get(item.id);
+      for(let n=1;n<=count;n++){
+        if(stopRequested)break;
+        const current=await chrome.tabs.get(item.id);
+        const url=current.url;
+        say('Running '+url+' — sample '+n+' of '+count+'. The selected tab is being reloaded.');
+        const reportPromise=waitForReport(item.id,url);
+        await chrome.tabs.reload(item.id);
+        try{
+          const {message}=await reportPromise;
+          rows.push({url:message.url,navigationStart:message.navigationStart,isolatedReadyMs:message.isolatedReadyMs,mainWorldReadyMs:message.mainWorldReadyMs,expectedMain:item.main?'yes':'no',sample:n,status:'ok'});
+          say('Captured '+rows.length+' sample(s). Latest: isolated '+message.isolatedReadyMs+' ms; MAIN '+(message.mainWorldReadyMs??'not present')+'.');
+        }catch(error){
+          rows.push({url,navigationStart:'',isolatedReadyMs:'',mainWorldReadyMs:'',expectedMain:item.main?'yes':'no',sample:n,status:'timeout'});
+          say(String(error));
+        }
+      }
+      if(stopRequested)break;
+    }
+  }finally{
+    running=false;startButton.disabled=false;stopButton.disabled=true;csvButton.disabled=rows.length===0;
+    say('Finished. Captured '+rows.length+' sample(s). Download the CSV to review the measurements.');
+  }
+}
+startButton.addEventListener('click',()=>run().catch(e=>say('Benchmark error: '+String(e))));
+stopButton.addEventListener('click',()=>{stopRequested=true;say('Stop requested; waiting for the current sample to finish.');});
+csvButton.addEventListener('click',()=>{
+  const cols=['url','sample','navigationStart','isolatedReadyMs','mainWorldReadyMs','expectedMain','status'];
+  const csv=[cols.join(','),...rows.map(row=>cols.map(k=>'"'+String(row[k]??'').replace(/"/g,'""')+'"').join(','))].join('\\r\\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='guarded-entry-timing.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+loadTabs().catch(e=>say(String(e)));
+\`);
+  fs.writeFileSync(path.join(output, 'guarded-entry-timing-reporter.js'), \`(() => {
+  const root=document.documentElement;
+  if(!root||globalThis.__blbTimingReporterInstalledV1)return;
+  globalThis.__blbTimingReporterInstalledV1=true;
+  const started=performance.now(),deadline=started+2500;
+  const send=()=>{
+    if(globalThis.__blbTimingReportSentV1)return;
+    const isolated=root.dataset.blbGuardedIsolatedReadyMs;
+    if(isolated==null)return;
+    const main=root.dataset.blbGuardedMainReadyMs;
+    if(main==null&&performance.now()<deadline)return;
+    globalThis.__blbTimingReportSentV1=true;
+    try{chrome.runtime.sendMessage({
+      type:'blbSuiteGuardedTimingReportV1',url:location.href,navigationStart:performance.timeOrigin,
+      isolatedReadyMs:Number(isolated),mainWorldReadyMs:main==null?null:Number(main)
+    });}catch(_){}
+  };
+  const observer=new MutationObserver(send);
+  observer.observe(root,{attributes:true,attributeFilter:['data-blb-guarded-main-ready-ms','data-blb-guarded-isolated-ready-ms']});
+  const timer=setInterval(()=>{
+    send();
+    if(globalThis.__blbTimingReportSentV1){clearInterval(timer);observer.disconnect();}
+  },50);
+  setTimeout(()=>{send();if(globalThis.__blbTimingReportSentV1){clearInterval(timer);observer.disconnect();}},2600);
+  send();
+})();\`);
+
   const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
   if (manifest.background?.service_worker !== 'background.js') {
     throw new Error('Unexpected service-worker entry; refusing to build an unverified experiment');
