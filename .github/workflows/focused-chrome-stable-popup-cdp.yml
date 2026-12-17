@@ -1,0 +1,44 @@
+name: Focused Chrome Stable popup CDP check
+
+on:
+  push:
+    branches:
+      - test/chrome-stable-popup-cdp-98c524c
+    paths:
+      - '.github/workflows/focused-chrome-stable-popup-cdp.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: focused-chrome-stable-popup-cdp
+  cancel-in-progress: true
+
+jobs:
+  chrome-stable-popup-cdp:
+    name: Chrome Stable popup readiness and guarded-entry checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out tested commit
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install test dependencies
+        run: |
+          npm install --prefer-online --no-audit --no-fund
+          npx playwright install --with-deps chrome
+
+      - name: Build guarded-entry test extension
+        run: node scripts/build-guarded-content-entry-experiment.js
+
+      - name: Run focused Chrome Stable popup and guarded-entry test
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
+          BLB_PLAYWRIGHT_CHANNEL: chrome
+          BLB_HEADFUL_EXTENSION_TESTS: '1'
+        run: xvfb-run -a npx playwright test tests/browser/guarded-content-entry-console-errors.spec.js --workers=1 --max-failures=1
