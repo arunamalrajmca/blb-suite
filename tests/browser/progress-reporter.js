@@ -1,4 +1,13 @@
 class ProgressReporter {
+  // Playwright captures fixture stdout and only forwards it through reporter hooks.
+  // Surface the guarded-entry diagnostics while keeping unrelated browser output quiet.
+  onStdOut(chunk) {
+    const output = chunk.toString();
+    if (output.includes('BLB_CHROME_') || output.includes('BLB_FIXTURE_PROFILE')) {
+      process.stdout.write(output);
+    }
+  }
+
   onBegin(config, suite) {
     this.total = suite.allTests().length;
     this.aggregateProgress = process.env.BLB_PERF_AGGREGATE_PROGRESS === '1';
