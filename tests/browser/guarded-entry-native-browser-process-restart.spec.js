@@ -9,7 +9,9 @@ const path = require('node:path');
 test('persistent dynamic registration survives a full Chromium process restart', async ({extensionPath}) => {
   const profilePath = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-guarded-browser-restart-'));
   const suffix = Date.now().toString(36);
-  // Avoid the disposable worker's test-only onInstalled cleanup prefix, which\n  // intentionally unregisters blb-suite-runtime-* IDs during extension setup.\n  const registrationId = 'blb-suite-full-restart-' + suffix;
+  // Avoid the disposable worker's test-only onInstalled cleanup prefix, which
+  // intentionally unregisters blb-suite-runtime-* IDs during extension setup.
+  const registrationId = 'blb-suite-full-restart-' + suffix;
   const markerFile = 'guarded-entry-full-restart-' + suffix + '.js';
   fs.writeFileSync(path.join(extensionPath, markerFile),
     'globalThis.__blbFullBrowserRestartMarker = "persisted-registration-ran";');
