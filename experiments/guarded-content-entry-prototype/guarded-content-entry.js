@@ -14,12 +14,26 @@
   // The background handler must independently validate sender.url and the
   // live tab before injecting any feature script.
   globalThis.__blbSuiteGuardedEntryRequestedV1 = true;
+  const guardStartedAt = globalThis.performance?.now?.() ?? 0;
   try {
     const request = globalThis.chrome?.runtime?.sendMessage?.({
       type: 'blbSuiteGuardedContentEntryRequestV1'
     });
-    if (request && typeof request.catch === 'function') {
-      request.catch(() => {
+    if (request && typeof request.then === 'function') {
+      request.then(response => {
+        const root = globalThis.document?.documentElement;
+        if (!root) return;
+        const now = globalThis.performance?.now?.() ?? guardStartedAt;
+        root.dataset.blbGuardedBridgeRoundTripMs = (now - guardStartedAt).toFixed(3);
+        if (response?.timing) {
+          for (const [key, value] of Object.entries(response.timing)) {
+            if (Number.isFinite(value)) root.dataset['blbGuarded' + key] = value.toFixed(3);
+          }
+        }
+        if (response?.ok === false) {
+          root.dataset.blbGuardedEntryResponseReason = String(response.reason || 'rejected');
+        }
+      }).catch(() => {
         // Fail closed: never fall back to direct script injection.
         globalThis.__blbSuiteGuardedEntryRequestFailedV1 = true;
       });
