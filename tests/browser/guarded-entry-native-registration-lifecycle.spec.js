@@ -85,8 +85,13 @@ test('native Chromium registration migration survives extension service-worker r
     expect(workerTarget).toBeTruthy();
     const restartedWorkerPromise = context.waitForEvent('serviceworker', {timeout:20000});
     await cdp.send('Target.closeTarget', {targetId:workerTarget.targetId});
+    // Closing a worker does not itself enqueue extension work. Open the
+    // extension popup to generate a genuine extension-origin wake event.
+    const wakePage = await context.newPage();
+    await wakePage.goto('chrome-extension://' + extensionId + '/popup.html');
     activeWorker = await restartedWorkerPromise;
     expect(activeWorker.url()).toContain('chrome-extension://' + extensionId + '/');
+    await wakePage.close();
 
     const afterRestart = await activeWorker.evaluate(async ids =>
       chrome.scripting.getRegisteredContentScripts({ids}), [isolatedId, mainId]);
