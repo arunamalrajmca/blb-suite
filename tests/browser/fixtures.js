@@ -330,6 +330,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
   }, { scope: 'worker' }],
   context: async ({ extensionPath }, use) => {
     const launchStartedAt = process.hrtime.bigint();
+    console.log('BLB_CHROME_LAUNCH_BEGIN ' + JSON.stringify({ channel: browserChannel, headful: headfulExtensionTests, extensionPath }));
     const context = await chromium.launchPersistentContext('', {
       channel: browserChannel,
       headless: !headfulExtensionTests,
@@ -341,6 +342,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         '--no-default-browser-check'
       ]
     });
+    console.log('BLB_CHROME_LAUNCH_COMPLETE ' + JSON.stringify({ pages: context.pages().map(page => page.url()), serviceWorkers: context.serviceWorkers().map(worker => worker.url()) }));
     profileFixture('persistent-context-launch', launchStartedAt, {
       channel: browserChannel,
       headful: headfulExtensionTests,
@@ -359,7 +361,7 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         });
       });
       await new Promise(resolve => setTimeout(resolve, 5000));
-      process.stderr.write('BLB_CHROME_EXTENSION_DIAGNOSTICS ' + JSON.stringify({
+      console.log('BLB_CHROME_EXTENSION_DIAGNOSTICS ' + JSON.stringify({
         browserChannel,
         headfulExtensionTests,
         serviceWorkers: context.serviceWorkers().map(worker => worker.url()),
@@ -375,14 +377,14 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
   extensionId: async ({ context }, use) => {
     const workerStartedAt = process.hrtime.bigint();
     let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent('serviceworker');
+    if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 20000 });
     profileFixture('service-worker-readiness', workerStartedAt, { fixture: 'extensionId' });
     await use(worker.url().split('/')[2]);
   },
   extensionWorker: async ({ context }, use) => {
     const workerStartedAt = process.hrtime.bigint();
     let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent('serviceworker');
+    if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 20000 });
     profileFixture('service-worker-readiness', workerStartedAt, { fixture: 'extensionWorker' });
     await use(worker);
   },
