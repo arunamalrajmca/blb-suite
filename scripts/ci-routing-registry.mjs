@@ -293,8 +293,7 @@ export const separatelyManagedSpecs = new Set(["tests/browser/multiverse-tab-reu
   "tests/browser/content-script-bundle-path-profile.spec.js",
   "tests/browser/background-worker-startup-initializers.spec.js", "tests/browser/kjv-corpus-memory.spec.js", "tests/browser/native-prerender-activation.spec.js", "tests/browser/native-pdf-context-menu-x11.spec.js",
   "tests/browser/guarded-content-entry-console-errors.spec.js",
-  "tests/browser/guarded-entry-native-registration-lifecycle.spec.js",
-  "tests/browser/guarded-entry-native-browser-restart.spec.js"]);
+  "tests/browser/guarded-entry-native-registration-lifecycle.spec.js"]);
 export const studySessionSpecs = new Set(["tests/browser/feature-lifecycle-regressions.spec.js",
   "tests/browser/study-backup-restore.spec.js",
   "tests/browser/study-reference-capture.spec.js",
