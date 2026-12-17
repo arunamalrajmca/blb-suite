@@ -29,6 +29,20 @@ These are user-observed Brave smoke-test results, not automated Chrome Stable cl
 
 The automated Chromium timing experiment recorded five guard-to-feature samples: **4.2–40.2 ms**, with a **13.1 ms median**. These samples measure guard-to-feature injection, not navigation-to-first-working-action. The recent Brave checks found no noticeable delay, but they were qualitative rather than timed measurements.
 
+**New disposable timing instrumentation:** the test builder now appends a marker after the isolated feature bundle and, where applicable, after the MAIN-world collector. Each marker records `performance.now()` (milliseconds from that document's navigation time origin) in the document root:
+- `document.documentElement.dataset.blbGuardedIsolatedReadyMs`
+- `document.documentElement.dataset.blbGuardedMainReadyMs`
+
+These markers are test-build-only and do not modify production files. In Brave DevTools on a freshly navigated configured page, read the available value with:
+```js
+({
+  navigationStart: performance.timeOrigin,
+  isolatedReadyMs: document.documentElement?.dataset.blbGuardedIsolatedReadyMs ?? null,
+  mainWorldReadyMs: document.documentElement?.dataset.blbGuardedMainReadyMs ?? null
+})
+```
+The values are elapsed milliseconds from navigation start, not a stopwatch estimate. On an ordinary configured site, expect the isolated value; on a configured MAIN-world collector site, expect both. Repeat each case at least 10 times using fresh navigations and report all values, including missing values. Do not compare runs made before the page's marker appears; wait for the marker after each navigation.
+
 ## Why this is still only a prototype
 
 - The guard plus shared URL policy still executes on restricted URLs; the full feature bundle does not.
@@ -44,7 +58,7 @@ The automated Chromium timing experiment recorded five guard-to-feature samples:
 2. Prove safe migration and recovery with real Chrome/Brave persistent registrations, including partial failure and worker/browser restart.
 3. Resolve and explicitly accept the non-atomic MAIN-world cleanup transition before any production rollout.
 4. Verify real-browser navigation races and permission lifecycle behavior against the latest disposable build.
-5. Obtain repeatable navigation-to-first-working-action measurements on a normal configured site and a MAIN-world collector site. Do not retain a production optimization unless measured results justify it.
+5. Collect at least 10 navigation-relative isolated-ready measurements on an ordinary configured site and at least 10 isolated-ready plus MAIN-ready measurements on a MAIN-world collector site using the new disposable markers. Review distributions and missing-marker cases; do not retain a production optimization unless measured results justify it.
 
 ## Disposable Brave test build
 
