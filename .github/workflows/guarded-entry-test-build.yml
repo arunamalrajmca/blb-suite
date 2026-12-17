@@ -12,6 +12,8 @@ on:
       - 'scripts/test-guarded-content-entry-build.js'
       - 'scripts/build-guarded-content-entry-baseline.js'
       - 'scripts/test-guarded-content-entry-baseline.js'
+      - 'tests/browser/guarded-content-entry-console-errors.spec.js'
+      - 'tests/browser/fixtures.js'
       - '.github/workflows/guarded-entry-test-build.yml'
 
 permissions:
