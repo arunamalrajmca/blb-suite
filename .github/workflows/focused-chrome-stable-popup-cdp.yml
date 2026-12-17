@@ -3,7 +3,7 @@ name: Focused Chrome Stable popup CDP check
 on:
   pull_request:
     branches:
-      - main
+      - experiment/guarded-content-entry-prototype
     paths:
       - '.github/workflows/focused-chrome-stable-popup-cdp.yml'
 
