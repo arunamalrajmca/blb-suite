@@ -21,6 +21,13 @@ const cases = [
     expectsMainWorld: true
   },
   {
+    name: 'YouVersion candidate MAIN-world click guard',
+    url: 'https://www.youversion.com/bible/',
+    origin: 'https://www.youversion.com',
+    expectsFeatureBundle: true,
+    expectsMainWorld: true
+  },
+  {
     name: 'Christianity.com source-page collector',
     url: 'https://www.christianity.com/bible/niv/romans/8',
     origin: 'https://www.christianity.com',
