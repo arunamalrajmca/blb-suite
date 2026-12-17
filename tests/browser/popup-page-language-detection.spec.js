@@ -16,6 +16,9 @@ test('English pages remain eligible for the normal popup', async ({ page, extens
   expect(await classify(page, {lang:'en', text:'English page content'})).toBe(false);
   const multilingualNotice = 'English documentation notice العربية 中文 Français Español';
   expect(await classify(page, {lang:'en', text:multilingualNotice})).toBe(false);
+  // Without lang metadata, separate small translated fragments must not be
+  // combined into a false non-English classification.
+  expect(await classify(page, {lang:'', text:multilingualNotice})).toBe(false);
 });
 
 test('declared non-English pages are treated as sensitive', async ({ page, extensionId }) => {
