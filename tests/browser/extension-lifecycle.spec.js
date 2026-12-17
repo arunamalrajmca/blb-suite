@@ -1964,11 +1964,11 @@ test("The King's Bible click redirect listener is removed when the content bundl
   );
   expect(Number.isInteger(tabId)).toBe(true);
 
-  const dispatchReferenceClick = () => extensionWorker.evaluate(async id => {
+  const dispatchReferenceClick = (restoreOriginal = false) => extensionWorker.evaluate(async ({id, restoreOriginal}) => {
     const [result] = await chrome.scripting.executeScript({
       target:{tabId:id},
       world:'ISOLATED',
-      func:() => {
+      func:(shouldRestoreOriginal) => {
         globalThis.__blbKingsBibleRedirectMessages ||= [];
         if (!globalThis.__blbKingsBibleRedirectOriginalSendMessage) {
           globalThis.__blbKingsBibleRedirectOriginalSendMessage = chrome.runtime.sendMessage;
@@ -1985,14 +1985,23 @@ test("The King's Bible click redirect listener is removed when the content bundl
           cancelable:true,
           button:0
         }));
-        return {
+        const result = {
           calls:globalThis.__blbKingsBibleRedirectMessages.length-before,
           urls:globalThis.__blbKingsBibleRedirectMessages.slice(before)
         };
-      }
+        // The disabled handler deliberately leaves the anchor's native
+        // navigation intact. Restore the mock before that navigation tears
+        // down this document; do not make a later worker call into a dead frame.
+        if (shouldRestoreOriginal && globalThis.__blbKingsBibleRedirectOriginalSendMessage) {
+          chrome.runtime.sendMessage = globalThis.__blbKingsBibleRedirectOriginalSendMessage;
+          delete globalThis.__blbKingsBibleRedirectOriginalSendMessage;
+        }
+        return result;
+      },
+      args:[restoreOriginal]
     });
     return result.result;
-  }, tabId);
+  }, {id:tabId, restoreOriginal});
 
   const initial = await dispatchReferenceClick();
   expect(initial.calls).toBe(1);
@@ -2006,19 +2015,9 @@ test("The King's Bible click redirect listener is removed when the content bundl
 
   // The replaced bundle's handler must not retain its old enabled snapshot.
   // The new bundle sees OFF, so the click must remain native and unopened.
-  const afterDisable = await dispatchReferenceClick();
+  const afterDisable = await dispatchReferenceClick(true);
   expect(afterDisable).toEqual({calls:0,urls:[]});
 
-  await extensionWorker.evaluate(async id => {
-    const [result] = await chrome.scripting.executeScript({
-      target:{tabId:id},world:'ISOLATED',
-      func:() => {
-        chrome.runtime.sendMessage = globalThis.__blbKingsBibleRedirectOriginalSendMessage;
-        delete globalThis.__blbKingsBibleRedirectOriginalSendMessage;
-      }
-    });
-    return result?.result;
-  }, tabId);
 });
 
 test('content settings listener is replaced exactly once on repeated bundle reinjection', async ({
