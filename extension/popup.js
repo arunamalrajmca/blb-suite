@@ -100,8 +100,29 @@ function isNonEnglishPage(snapshot = {}) {
   const text = String(snapshot.text || '').slice(0, 4000);
   const letters = text.match(/\p{L}/gu) || [];
   if (letters.length < 20) return false;
-  const nonLatinLetters = text.match(/[\u0B80-\u0BFF\u0900-\u097F\u0980-\u09FF\u0C00-\u0C7F\u0D00-\u0D7F\u0E00-\u0E7F\u0600-\u06FF\u0590-\u05FF\u0400-\u04FF\u0370-\u03FF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/g) || [];
-  return nonLatinLetters.length >= 20 && nonLatinLetters.length / letters.length >= 0.2;
+  // Score each writing system independently. Combining short Arabic, CJK,
+  // Cyrillic, and other translated fragments can falsely classify an English
+  // page as non-English (for example, documentation pages with translated
+  // notices). Japanese scripts are grouped together because they are commonly
+  // used in the same text; other systems remain independent.
+  const scriptPatterns = [
+    /[\u0B80-\u0BFF]/g, // Tamil
+    /[\u0900-\u097F]/g, // Devanagari
+    /[\u0980-\u09FF]/g, // Bengali
+    /[\u0C00-\u0C7F]/g, // Telugu
+    /[\u0D00-\u0D7F]/g, // Malayalam
+    /[\u0E00-\u0E7F]/g, // Thai
+    /[\u0600-\u06FF]/g, // Arabic
+    /[\u0590-\u05FF]/g, // Hebrew
+    /[\u0400-\u04FF]/g, // Cyrillic
+    /[\u0370-\u03FF]/g, // Greek
+    /[\u4E00-\u9FFF\u3040-\u30FF]/g, // Han and Japanese kana
+    /[\uAC00-\uD7AF]/g // Korean
+  ];
+  const dominantScriptCount = Math.max(0, ...scriptPatterns.map(pattern =>
+    (text.match(pattern) || []).length
+  ));
+  return dominantScriptCount >= 20 && dominantScriptCount / letters.length >= 0.2;
 }
 
 globalThis.BLBPopupPageLanguage = Object.freeze({isNonEnglishPage, isChristianRelatedUrl});
