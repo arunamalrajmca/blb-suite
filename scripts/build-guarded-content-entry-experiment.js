@@ -142,12 +142,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-// A newly installed/updated test build converts persisted legacy registrations.
-// The real production reconciliation and permission lifecycle remain in use.
-chrome.runtime.onInstalled.addListener(() => {
-  reconcileRuntimeContentScriptRegistrations().catch(error =>
-    console.warn('Guarded-entry experiment registration migration is pending:', String(error))
-  );
+// A newly installed/updated test build must remove persisted registrations
+// created by earlier experimental builds before rebuilding the lightweight
+// guard-only registrations. Production reconciliation and permission checks
+// remain authoritative after this test-build-only cleanup.
+chrome.runtime.onInstalled.addListener(async () => {
+  try {
+    const registrations = await chrome.scripting.getRegisteredContentScripts();
+    const staleIds = registrations
+      .filter(script => String(script.id || '').startsWith('blb-suite-runtime-'))
+      .map(script => script.id);
+    if (staleIds.length) {
+      await chrome.scripting.unregisterContentScripts({ids:staleIds});
+    }
+    await reconcileRuntimeContentScriptRegistrations();
+  } catch (error) {
+    console.warn('Guarded-entry experiment registration migration is pending:', String(error));
+  }
 });
 `;
   background += workerBridge;
