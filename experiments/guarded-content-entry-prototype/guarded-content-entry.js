@@ -27,7 +27,7 @@
         root.dataset.blbGuardedBridgeRoundTripMs = (now - guardStartedAt).toFixed(3);
         if (response?.timing) {
           for (const [key, value] of Object.entries(response.timing)) {
-            if (Number.isFinite(value)) root.dataset['blbGuarded' + key] = value.toFixed(3);
+            if (Number.isFinite(value)) root.dataset['blbGuarded' + key[0].toUpperCase() + key.slice(1)] = value.toFixed(3);
           }
         }
         if (response?.ok === false) {
