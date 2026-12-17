@@ -382,13 +382,13 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
       registrations:after.map(item => ({
         id:item.id,
         js:item.js,
-        world:item.world || 'ISOLATED',
+        world:item.world,
         matches:item.matches
       }))
     };
     });
     expect(result.updated).toBe(true);
-    const main = result.registrations.find(item => item.world === 'MAIN');
+    const main = result.registrations.find(item => item.id.endsWith('-main-world'));
     expect(main).toBeTruthy();
     expect(main.js).toEqual([
       'sensitive-site-url-main-world.js',
