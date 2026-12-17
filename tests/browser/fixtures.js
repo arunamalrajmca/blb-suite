@@ -375,24 +375,56 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           await browserCdp.send('Target.activateTarget', { targetId: wakeTargetId });
           console.log('BLB_CHROME_POPUP_TARGET_ACTIVATED ' + JSON.stringify({ targetId: wakeTargetId }));
           try {
-            let popupPage = context.pages().find(page => page.url() === `chrome-extension://${loaded.id}/popup.html`);
-            const popupDeadline = Date.now() + 10000;
-            while (!popupPage && Date.now() < popupDeadline) {
-              await new Promise(resolve => setTimeout(resolve, 50));
-              popupPage = context.pages().find(page => page.url() === `chrome-extension://${loaded.id}/popup.html`);
-            }
-            if (!popupPage) throw new Error('Chrome did not expose the loaded extension popup page to Playwright');
-            await popupPage.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
-            const popupCdp = await context.newCDPSession(popupPage);
-            try {
-              const wake = await popupCdp.send('Runtime.evaluate', {
-                expression: "chrome.runtime.sendMessage({type:'blbSuiteGetStudyAutoStopMinutes'}).then(value => ({ok:true,value}), error => ({ok:false,error:String(error)}))",
-                awaitPromise: true,
-                returnByValue: true
+            // The target created through the browser-level CDP session is not
+            // guaranteed to appear in Playwright's BrowserContext.pages(). Attach
+            // directly to that target using the non-flattened Target protocol.
+            const attached = await browserCdp.send('Target.attachToTarget', {
+              targetId: wakeTargetId,
+              flatten: false
+            });
+            const sessionId = attached.sessionId;
+            let nextCommandId = 1;
+            const sendToPopup = async (method, params = {}) => {
+              const id = nextCommandId++;
+              const response = new Promise((resolve, reject) => {
+                const onMessage = event => {
+                  if (event.sessionId !== sessionId) return;
+                  let payload;
+                  try { payload = JSON.parse(event.message); } catch (_) { return; }
+                  if (payload.id !== id) return;
+                  browserCdp.off('Target.receivedMessageFromTarget', onMessage);
+                  if (payload.error) reject(new Error(payload.error.message || method + ' failed'));
+                  else resolve(payload.result || {});
+                };
+                browserCdp.on('Target.receivedMessageFromTarget', onMessage);
               });
-              console.log('BLB_CHROME_WORKER_WAKE_MESSAGE ' + JSON.stringify(wake.result?.result?.value ?? null));
+              await browserCdp.send('Target.sendMessageToTarget', {
+                sessionId,
+                message: JSON.stringify({ id, method, params })
+              });
+              return response;
+            };
+            try {
+              await sendToPopup('Page.enable');
+              await sendToPopup('Runtime.enable');
+              const loadDeadline = Date.now() + 10000;
+              let wake = null;
+              while (!wake && Date.now() < loadDeadline) {
+                try {
+                  wake = await sendToPopup('Runtime.evaluate', {
+                    expression: "chrome.runtime.sendMessage({type:'blbSuiteGetStudyAutoStopMinutes'}).then(value => ({ok:true,value}), error => ({ok:false,error:String(error)}))",
+                    awaitPromise: true,
+                    returnByValue: true
+                  });
+                } catch (error) {
+                  if (!/context|execution|cannot find/i.test(String(error))) throw error;
+                  await new Promise(resolve => setTimeout(resolve, 100));
+                }
+              }
+              if (!wake) throw new Error('Chrome popup execution context did not become ready');
+              console.log('BLB_CHROME_WORKER_WAKE_MESSAGE ' + JSON.stringify(wake.result?.value ?? null));
             } finally {
-              await popupCdp.detach();
+              await browserCdp.send('Target.detachFromTarget', { sessionId }).catch(() => {});
             }
             worker = await workerEvent;
           } catch (error) {
