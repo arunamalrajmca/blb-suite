@@ -35,12 +35,12 @@ test('double-click reference during guarded activation is compared with baseline
     return injected?.result || null;
   });
 
-  await expect.poll(readIsolatedState, {timeout:10000, intervals:[25,50,100]})
-    .toMatchObject({baselineReady:true});
+  await expect.poll(async () => {
+    const state = await readIsolatedState();
+    return Boolean(state && (state.baselineReady || state.guardedRequest));
+  }, {timeout:10000, intervals:[25,50,100]}).toBe(true);
+
   const stateBeforeClick = await readIsolatedState();
-  const isGuarded = !stateBeforeClick.baselineReady && stateBeforeClick.guardedRequest;
-  // Baseline and guarded variants have different markers; determine the
-  // variant from the extension's own isolated-world state.
   const guardedBuild = stateBeforeClick.guardedRequest;
   expect(stateBeforeClick.baselineReady || guardedBuild).toBe(true);
 
