@@ -24,7 +24,10 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.ok(worker.includes("return ['regex-patterns.js', 'guarded-content-entry.js']"));
     assert.ok(worker.includes('const files = guardedEntryOriginalContentScriptFilesForTab(tab, settings)'));
     assert.ok(worker.includes('chrome.runtime.onMessage.addListener'));
-    assert.ok(worker.includes("chrome.scripting.executeScript({target, files, world:'ISOLATED'})"));
+    assert.ok(worker.includes("chrome.scripting.executeScript({target, files:[...files, 'guarded-entry-isolated-ready.js'], world:'ISOLATED'})"));
+    assert.ok(worker.includes("files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"));
+    assert.match(fs.readFileSync(path.join(output, 'guarded-entry-isolated-ready.js'), 'utf8'), /blbGuardedIsolatedReadyMs/);
+    assert.match(fs.readFileSync(path.join(output, 'guarded-entry-main-ready.js'), 'utf8'), /blbGuardedMainReadyMs/);
     assert.ok(worker.includes('documentIds:[sender.documentId]'));
     assert.ok(worker.includes('isSensitiveSiteUrl(sender.url)'));
     assert.ok(worker.includes('chrome.runtime.onInstalled.addListener'));
