@@ -66,6 +66,9 @@ contentScriptFilesForTab = function(tab, data) {
     worker = worker.replaceAll(mainInjectionAnchor,
       "files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],");
 
+    // Persist the instrumented worker into the disposable copy before verification.
+    fs.writeFileSync(workerPath, worker);
+
     const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
     if (manifest.background?.service_worker !== 'background.js') {
       throw new Error('Unexpected service-worker entry; refusing to build an unverified baseline');
