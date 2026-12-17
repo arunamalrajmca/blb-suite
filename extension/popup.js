@@ -92,7 +92,8 @@ function deriveSiteCaption(siteKey) {
 
 function isNonEnglishPage(snapshot = {}) {
   const language = String(snapshot.lang || '').trim().toLowerCase().split(/[-_]/)[0];
-  if (language && language !== 'en' && language !== 'und' && language !== 'mul' && language !== 'zxx') return true;
+  if (language === 'en') return false;
+  if (language && language !== 'und' && language !== 'mul' && language !== 'zxx') return true;
 
   // When the page omits its language declaration, detect common non-Latin
   // writing systems from a small, bounded sample of visible page text.
@@ -119,10 +120,12 @@ async function inspectActivePageLanguage(tab, hasHostAccess) {
       func:() => {
         const lang = document.documentElement?.getAttribute('lang') || '';
         const primaryLanguage = lang.trim().toLowerCase().split(/[-_]/)[0];
-        // A declared non-English language is decisive. Avoid walking page text
-        // on these sites; that DOM scan is needed only when language is absent
-        // or declared English.
-        if (primaryLanguage && !['en', 'und', 'mul', 'zxx'].includes(primaryLanguage)) {
+        // An explicit English declaration is authoritative, even when the
+        // page includes translated notices or multilingual footer content.
+        // A declared non-English language is also decisive. Only inspect text
+        // when the language is absent or explicitly ambiguous.
+        if (primaryLanguage === 'en' ||
+            (primaryLanguage && !['und', 'mul', 'zxx'].includes(primaryLanguage))) {
           return {lang, text:''};
         }
         const parts = [document.title || '', document.querySelector('meta[name="description" i]')?.content || ''];
