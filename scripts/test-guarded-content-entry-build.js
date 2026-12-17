@@ -20,6 +20,7 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.equal(manifest.background.service_worker, 'background.js');
     assert.equal(fs.existsSync(path.join(output, 'regex-patterns.js')), true);
     assert.match(collectorSites, /"biblestudytools\.com": \{ id:"biblestudytools", mainWorldClickGuard:true \}/);
+    assert.match(collectorSites, /"youversion\.com": \{ id:"youversion", mainWorldClickGuard:true \}/);
     assert.ok(worker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js']"));
     assert.ok(worker.includes("startsWith('blb-suite-runtime-')"));
     assert.ok(worker.includes("chrome.scripting.unregisterContentScripts({ids:staleIds})"));
