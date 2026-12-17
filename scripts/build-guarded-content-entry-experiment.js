@@ -95,7 +95,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const files = guardedEntryOriginalContentScriptFilesForTab(tab, settings);
     if (!files.length) return {ok:false, reason:'no-feature-files'};
     const target = {tabId:tab.id, documentIds:[sender.documentId]};
-    await chrome.scripting.executeScript({target, files:[...files, 'guarded-entry-isolated-ready.js'], world:'ISOLATED'});
+    await chrome.scripting.executeScript({target, files:[...files, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'});
     let hostname = '';
     try { hostname = new URL(sender.url).hostname.toLowerCase().replace(/^www\\./, ''); } catch (_) {}
     const collector = globalThis.BLBSourcePageCollectorSites?.[hostname];
