@@ -84,27 +84,38 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return {ok:false, reason:'untrusted-sender'};
     }
     if (isSensitiveSiteUrl(sender.url)) return {ok:false, reason:'sensitive-document'};
+    const timing = {};
+    let stageStarted = performance.now();
     const tab = {...sender.tab, url:sender.url};
     const settings = await chrome.storage.local.get({
       masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false
     });
+    timing.settingsMs = performance.now() - stageStarted;
+    stageStarted = performance.now();
     if (settings.masterEnabled === false || !(await hasHostAccessForTab(tab)) ||
         !(await shouldInjectContentScriptForTab(tab, settings))) {
-      return {ok:false, reason:'not-eligible'};
+      timing.eligibilityMs = performance.now() - stageStarted;
+      return {ok:false, reason:'not-eligible', timing};
     }
+    timing.eligibilityMs = performance.now() - stageStarted;
     const files = guardedEntryOriginalContentScriptFilesForTab(tab, settings);
-    if (!files.length) return {ok:false, reason:'no-feature-files'};
+    if (!files.length) return {ok:false, reason:'no-feature-files', timing};
     const target = {tabId:tab.id, documentIds:[sender.documentId]};
+    stageStarted = performance.now();
     await chrome.scripting.executeScript({target, files:[...files, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'});
+    timing.isolatedInjectionMs = performance.now() - stageStarted;
     let hostname = '';
     try { hostname = new URL(sender.url).hostname.toLowerCase().replace(/^www\\./, ''); } catch (_) {}
     const collector = globalThis.BLBSourcePageCollectorSites?.[hostname];
+    timing.mainInjectionMs = 0;
     if (collector?.mainWorldClickGuard === true && files.includes('content.js')) {
+      stageStarted = performance.now();
       await chrome.scripting.executeScript({
         target, files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'], world:'MAIN'
       });
+      timing.mainInjectionMs = performance.now() - stageStarted;
     }
-    return {ok:true, isolatedFileCount:files.length};
+    return {ok:true, isolatedFileCount:files.length, timing};
   })().then(sendResponse, error => sendResponse({ok:false, reason:'activation-error', message:String(error)}));
   return true;
 });
@@ -185,7 +196,7 @@ async function run(){
         await chrome.tabs.reload(item.id);
         try{
           const {message}=await reportPromise;
-          rows.push({url:message.url,navigationStart:message.navigationStart,isolatedReadyMs:message.isolatedReadyMs,mainWorldReadyMs:message.mainWorldReadyMs,expectedMain:item.main?'yes':'no',sample:n,status:'ok'});
+          rows.push({url:message.url,navigationStart:message.navigationStart,isolatedReadyMs:message.isolatedReadyMs,mainWorldReadyMs:message.mainWorldReadyMs,guardToResponseMs:message.guardToResponseMs,settingsMs:message.settingsMs,eligibilityMs:message.eligibilityMs,isolatedInjectionMs:message.isolatedInjectionMs,mainInjectionMs:message.mainInjectionMs,expectedMain:item.main?'yes':'no',sample:n,status:'ok'});
           say('Captured '+rows.length+' sample(s). Latest: isolated '+message.isolatedReadyMs+' ms; MAIN '+(message.mainWorldReadyMs??'not present')+'.');
         }catch(error){
           rows.push({url,navigationStart:'',isolatedReadyMs:'',mainWorldReadyMs:'',expectedMain:item.main?'yes':'no',sample:n,status:'timeout'});
@@ -202,7 +213,7 @@ async function run(){
 startButton.addEventListener('click',()=>run().catch(e=>say('Benchmark error: '+String(e))));
 stopButton.addEventListener('click',()=>{stopRequested=true;say('Stop requested; waiting for the current sample to finish.');});
 csvButton.addEventListener('click',()=>{
-  const cols=['url','sample','navigationStart','isolatedReadyMs','mainWorldReadyMs','expectedMain','status'];
+  const cols=['url','sample','navigationStart','isolatedReadyMs','mainWorldReadyMs','guardToResponseMs','settingsMs','eligibilityMs','isolatedInjectionMs','mainInjectionMs','expectedMain','status'];
   const csv=[cols.join(','),...rows.map(row=>cols.map(k=>'"'+String(row[k]??'').replace(/"/g,'""')+'"').join(','))].join('\\r\\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='guarded-entry-timing.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -219,15 +230,22 @@ loadTabs().catch(e=>say(String(e)));
     const isolated=root.dataset.blbGuardedIsolatedReadyMs;
     if(isolated==null)return;
     const main=root.dataset.blbGuardedMainReadyMs;
+    const bridge=root.dataset.blbGuardedBridgeRoundTripMs;
+    if(bridge==null&&performance.now()<deadline)return;
     if(main==null&&performance.now()<deadline)return;
     globalThis.__blbTimingReportSentV1=true;
     try{chrome.runtime.sendMessage({
       type:'blbSuiteGuardedTimingReportV1',url:location.href,navigationStart:performance.timeOrigin,
-      isolatedReadyMs:Number(isolated),mainWorldReadyMs:main==null?null:Number(main)
+      isolatedReadyMs:Number(isolated),mainWorldReadyMs:main==null?null:Number(main),
+      guardToResponseMs:bridge==null?null:Number(bridge),
+      settingsMs:Number(root.dataset.blbGuardedSettingsMs),
+      eligibilityMs:Number(root.dataset.blbGuardedEligibilityMs),
+      isolatedInjectionMs:Number(root.dataset.blbGuardedIsolatedInjectionMs),
+      mainInjectionMs:Number(root.dataset.blbGuardedMainInjectionMs)
     });}catch(_){}
   };
   const observer=new MutationObserver(send);
-  observer.observe(root,{attributes:true,attributeFilter:['data-blb-guarded-main-ready-ms','data-blb-guarded-isolated-ready-ms']});
+  observer.observe(root,{attributes:true});
   const timer=setInterval(()=>{
     send();
     if(globalThis.__blbTimingReportSentV1){clearInterval(timer);observer.disconnect();}
