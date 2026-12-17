@@ -24,6 +24,19 @@ function buildGuardedEntryExtension(outputPath = defaultOutput) {
   fs.rmSync(output, {recursive:true, force:true});
   fs.cpSync(sourceExtension, output, {recursive:true});
 
+  // TEST BUILD ONLY: temporarily evaluate Bible Study Tools as a candidate
+  // MAIN-world click-guard host. The repository's production registry remains
+  // unchanged; this entry exists only in the disposable unpacked copy.
+  const collectorSitesPath = path.join(output, 'source-page-collector-sites.js');
+  let collectorSites = fs.readFileSync(collectorSitesPath, 'utf8');
+  const collectorRegistryAnchor = 'globalThis.BLBSourcePageCollectorSites = Object.freeze({';
+  if (collectorSites.split(collectorRegistryAnchor).length !== 2) {
+    throw new Error('Unable to locate the source-page collector registry for candidate-host testing');
+  }
+  collectorSites = collectorSites.replace(collectorRegistryAnchor,
+    collectorRegistryAnchor + '\\n  "biblestudytools.com": { id:"biblestudytools", mainWorldClickGuard:true },');
+  fs.writeFileSync(collectorSitesPath, collectorSites);
+
   // TEST BUILD ONLY: instrument synchronous execution time for each feature
   // file in the copied extension. This does not modify repository production
   // sources and preserves the original script order and shared global scope.
