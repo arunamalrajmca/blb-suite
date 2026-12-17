@@ -57,14 +57,14 @@ contentScriptFilesForTab = function(tab, data) {
     worker = replaceOnce(worker, resolverAnchor, baselineResolver + resolverAnchor, 'content-script resolver');
 
     worker = replaceOnce(worker,
-      "const mainWorldFiles = ['redirect-christianity-main-world.js'];",
-      "const mainWorldFiles = ['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'];",
+      "const mainWorldFiles = ['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'];",
+      "const mainWorldFiles = ['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'];",
       'persistent MAIN-world files');
-    const mainInjectionAnchor = "files:['redirect-christianity-main-world.js'],";
+    const mainInjectionAnchor = "files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'],";
     const mainInjectionCount = worker.split(mainInjectionAnchor).length - 1;
     if (mainInjectionCount < 1) throw new Error('Expected current-tab MAIN-world injection anchor');
     worker = worker.replaceAll(mainInjectionAnchor,
-      "files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],");
+      "files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],");
 
     // Persist the instrumented worker into the disposable copy before verification.
     fs.writeFileSync(workerPath, worker);
