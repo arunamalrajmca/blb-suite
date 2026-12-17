@@ -32,6 +32,11 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.ok(worker.includes('isSensitiveSiteUrl(sender.url)'));
     assert.ok(worker.includes('chrome.runtime.onInstalled.addListener'));
     assert.match(guard, /blbSuiteGuardedContentEntryRequestV1/);
+    assert.match(guard, /blbGuardedBridgeRoundTripMs/);
+    assert.match(worker, /timing\.settingsMs/);
+    assert.match(worker, /timing\.eligibilityMs/);
+    assert.match(worker, /timing\.isolatedInjectionMs/);
+    assert.match(worker, /timing\.mainInjectionMs/);
     const benchmark = fs.readFileSync(path.join(output, 'guarded-entry-benchmark.js'), 'utf8');
     const reporter = fs.readFileSync(path.join(output, 'guarded-entry-timing-reporter.js'), 'utf8');
     assert.equal(fs.existsSync(path.join(output, 'guarded-entry-benchmark.html')), true);
@@ -39,6 +44,8 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.match(benchmark, /chrome\.tabs\.reload/);
     assert.match(benchmark, /blbSuiteGuardedTimingReportV1/);
     assert.match(benchmark, /text\/csv/);
+    assert.match(benchmark, /guardToResponseMs/);
+    assert.match(benchmark, /isolatedInjectionMs/);
     assert.match(reporter, /blbGuardedMainReadyMs/);
     assert.match(reporter, /blbSuiteGuardedTimingReportV1/);
     assert.equal(result.output, output);
