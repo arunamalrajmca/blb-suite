@@ -18,19 +18,31 @@ test('double-click reference during guarded activation is compared with baseline
   }));
   await page.goto('https://example.com/early-interaction-race', {waitUntil:'domcontentloaded'});
 
-  // The baseline marker means the full listener bundle is ready. The guarded
-  // marker means only the lightweight entry has requested async activation.
-  await expect.poll(() => page.evaluate(() => (
-    window.__blbSuiteContentScriptLoadedV2 === true ||
-    window.__blbSuiteGuardedEntryRequestedV1 === true
-  ))).toBe(true);
+  // Content scripts and the lightweight guard run in Chromium's ISOLATED
+  // world. Read their markers there; page.evaluate() sees the page's MAIN
+  // world and cannot observe isolated-world globals.
+  const readIsolatedState = () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true, currentWindow:true});
+    if (!tab?.id) return null;
+    const [injected] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      world:'ISOLATED',
+      func:() => ({
+        baselineReady:window.__blbSuiteContentScriptLoadedV2 === true,
+        guardedRequest:window.__blbSuiteGuardedEntryRequestedV1 === true
+      })
+    });
+    return injected?.result || null;
+  });
 
-  const stateBeforeClick = await page.evaluate(() => ({
-    baselineReady:window.__blbSuiteContentScriptLoadedV2 === true,
-    guardedRequest:window.__blbSuiteGuardedEntryRequestedV1 === true
-  }));
+  await expect.poll(readIsolatedState, {timeout:10000, intervals:[25,50,100]})
+    .toMatchObject({baselineReady:true});
+  const stateBeforeClick = await readIsolatedState();
   const isGuarded = !stateBeforeClick.baselineReady && stateBeforeClick.guardedRequest;
-  expect(stateBeforeClick.baselineReady || isGuarded).toBe(true);
+  // Baseline and guarded variants have different markers; determine the
+  // variant from the extension's own isolated-world state.
+  const guardedBuild = stateBeforeClick.guardedRequest;
+  expect(stateBeforeClick.baselineReady || guardedBuild).toBe(true);
 
   const startedAt = Date.now();
   await page.locator('#early-ref').dblclick();
@@ -46,7 +58,7 @@ test('double-click reference during guarded activation is compared with baseline
     });
   });
 
-  if (!isGuarded) {
+  if (!guardedBuild) {
     await expect.poll(passageIsOpen, {timeout:5000, intervals:[25,50,100]}).toBe(true);
     console.log('BLB_EARLY_INTERACTION_BASELINE_SUCCESS ' + JSON.stringify({
       activationDelayMs:0,
@@ -58,15 +70,14 @@ test('double-click reference during guarded activation is compared with baseline
 
   // Confirm the click happened while the test-only delay was still holding
   // back feature injection; this avoids mistaking a broken delay for a pass.
-  expect(await page.evaluate(() => window.__blbSuiteContentScriptLoadedV2 === true))
-    .toBe(false);
+  expect((await readIsolatedState())?.baselineReady).toBe(false);
   await expect.poll(passageIsOpen, {timeout:1200, intervals:[25,50,100]}).toBe(false);
 
   // The bundle should become ready after the deliberate delay, but the missed
   // physical gesture must not be replayed or silently converted into success.
-  await expect.poll(() => page.evaluate(() =>
-    window.__blbSuiteContentScriptLoadedV2 === true
-  ), {timeout:6000, intervals:[50,100,200]}).toBe(true);
+  await expect.poll(async () => (await readIsolatedState())?.baselineReady, {
+    timeout:6000, intervals:[50,100,200]
+  }).toBe(true);
   expect(await passageIsOpen()).toBe(false);
 
   console.log('BLB_EARLY_INTERACTION_GAP_CONFIRMED ' + JSON.stringify({
