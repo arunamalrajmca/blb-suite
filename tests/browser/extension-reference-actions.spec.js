@@ -1083,7 +1083,13 @@ test.describe('core user-visible E2E', () => {
       persistAcrossSessions:true,
       runAt:'document_start'
     });
-    expect(registration.files).toContain('content.js');
+    const registeredFiles = registration.files || [];
+    const usesGuardedEntry = registeredFiles.includes('regex-patterns.js')
+      && registeredFiles.includes('guarded-content-entry.js');
+    expect(
+      registeredFiles.includes('content.js') || usesGuardedEntry,
+      'X.com registration must use either the baseline feature bundle or the guarded entry pair'
+    ).toBe(true);
 
     const readIsolatedActivation = () => extensionWorker.evaluate(async id => {
       const [injected] = await chrome.scripting.executeScript({
