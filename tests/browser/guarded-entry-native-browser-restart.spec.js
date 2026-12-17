@@ -27,9 +27,8 @@ test('persistent content-script registration survives a full Chromium process re
 
   const launch = () => chromium.launchPersistentContext(profilePath, {
     channel:'chromium',
-    headless:true,
+    headless:false,
     args:[
-      '--headless=new',
       '--disable-extensions-except=' + extensionPath,
       '--load-extension=' + extensionPath,
       '--no-first-run',
