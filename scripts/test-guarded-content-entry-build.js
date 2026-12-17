@@ -48,6 +48,10 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.match(benchmark, /isolatedInjectionMs/);
     assert.match(reporter, /blbGuardedMainReadyMs/);
     assert.match(reporter, /blbSuiteGuardedTimingReportV1/);
+    assert.match(reporter, /__blbGuardedFileTimingsV1/);
+    assert.match(benchmark, /fileTimings/);
+    assert.match(fs.readFileSync(path.join(output, 'content.js'), 'utf8'), /__blbGuardedFileTimingStartV1/);
+    assert.match(fs.readFileSync(path.join(output, 'kjv-corpus-word-index.js'), 'utf8'), /__blbGuardedFileTimingsV1/);
     assert.equal(result.output, output);
     assert.ok(result.workerBytes > 0);
   } finally {
