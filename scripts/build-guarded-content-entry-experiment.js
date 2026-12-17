@@ -34,6 +34,24 @@ function buildGuardedEntryExtension(outputPath = defaultOutput) {
     registrationAnchor + "\n  // TEST BUILD ONLY: persistent dynamic registrations load the lightweight guard.\n  files = ['regex-patterns.js', 'guarded-content-entry.js'];",
     'runtime registration function');
 
+  // Route every dynamic-host activation path, including current-tab recovery
+  // and direct executeScript fallback, through the guard. Preserve the original
+  // resolver for the trusted background message handler so it can inject the
+  // actual feature files after independently validating the requesting document.
+  const activationAnchor = 'function isHttpPageUrl(url) {';
+  const activationWrapper = `const guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab;
+contentScriptFilesForTab = function(tab, data) {
+  const files = guardedEntryOriginalContentScriptFilesForTab(tab, data);
+  if (!files.length || !isHttpPageUrl(tab?.url) ||
+      normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME) return files;
+  return ['regex-patterns.js', 'guarded-content-entry.js'];
+};
+
+`;
+  background = replaceExactlyOnce(background, activationAnchor,
+    activationWrapper + activationAnchor,
+    'dynamic activation resolver');
+
   const workerBridge = `
 \n// TEST BUILD ONLY: bridge guarded entry requests into the real background policy.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -52,7 +70,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         !(await shouldInjectContentScriptForTab(tab, settings))) {
       return {ok:false, reason:'not-eligible'};
     }
-    const files = contentScriptFilesForTab(tab, settings);
+    const files = guardedEntryOriginalContentScriptFilesForTab(tab, settings);
     if (!files.length) return {ok:false, reason:'no-feature-files'};
     const target = {tabId:tab.id, documentIds:[sender.documentId]};
     await chrome.scripting.executeScript({target, files, world:'ISOLATED'});
@@ -86,8 +104,10 @@ chrome.runtime.onInstalled.addListener(() => {
   }
   const builtWorker = fs.readFileSync(backgroundPath, 'utf8');
   if (!builtWorker.includes('blbSuiteGuardedContentEntryRequestV1') ||
-      !builtWorker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js']")) {
-    throw new Error('Guarded-entry bridge was not installed in the test worker');
+      !builtWorker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js']") ||
+      !builtWorker.includes('guardedEntryOriginalContentScriptFilesForTab') ||
+      !builtWorker.includes("return ['regex-patterns.js', 'guarded-content-entry.js']")) {
+    throw new Error('Guarded-entry bridge was not installed across all dynamic activation paths');
   }
   return {output, manifestVersion:manifest.version, workerBytes:Buffer.byteLength(builtWorker)};
 }
