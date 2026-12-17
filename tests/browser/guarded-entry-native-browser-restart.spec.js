@@ -26,7 +26,7 @@ test('persistent content-script registration survives a full Chromium process re
   fs.writeFileSync(scriptPath, 'globalThis.__blbNativeBrowserRestartRan = true;');
 
   const launch = () => chromium.launchPersistentContext(profilePath, {
-    channel:'chromium',
+    channel:'chrome',
     headless:false,
     args:[
       '--disable-extensions-except=' + extensionPath,
