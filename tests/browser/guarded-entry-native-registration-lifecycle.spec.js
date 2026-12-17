@@ -277,6 +277,16 @@ test('MAIN-world persistent click guard rejects sensitive URLs using the shared 
 test('legacy MAIN-world registration fails closed until sensitive URL bootstrap is present', async ({
   page, extensionWorker
 }) => {
+  await page.addInitScript(() => {
+    const original = window.addEventListener;
+    const counts = {click:0, result:0};
+    window.addEventListener = function(type, ...args) {
+      if (type === 'click') counts.click += 1;
+      if (type === 'blb-suite-source-passage-result') counts.result += 1;
+      return original.call(this, type, ...args);
+    };
+    window.__blbMainWorldListenerInstallCounts = counts;
+  });
   await page.route('https://example.com/**', route => route.fulfill({
     status:200,
     contentType:'text/html',
@@ -300,9 +310,10 @@ test('legacy MAIN-world registration fails closed until sensitive URL bootstrap 
   let state = await page.evaluate(() => ({
     installed:window.__blbSourcePassageClickGuardInstalled === true,
     classifier:typeof window.__blbIsSensitiveSiteUrlMainWorldV1,
-    clickListeners:window.__blbMainWorldListenerInstallCounts?.click ?? 0
+    clickListeners:window.__blbMainWorldListenerInstallCounts.click,
+    resultListeners:window.__blbMainWorldListenerInstallCounts.result
   }));
-  expect(state).toEqual({installed:false,classifier:'undefined',clickListeners:0});
+  expect(state).toEqual({installed:false,classifier:'undefined',clickListeners:0,resultListeners:0});
 
   // The new registration order loads the safety bootstrap before the guard.
   await extensionWorker.evaluate(async tabId => {
@@ -317,6 +328,6 @@ test('legacy MAIN-world registration fails closed until sensitive URL bootstrap 
     classifier:typeof window.__blbIsSensitiveSiteUrlMainWorldV1,
     clickListeners:window.__blbMainWorldListenerInstallCounts?.click ?? 0
   }));
-  expect(state).toEqual({installed:true,classifier:'function',clickListeners:1});
+  expect(state).toEqual({installed:true,classifier:'function',clickListeners:1,resultListeners:1});
 });
 
