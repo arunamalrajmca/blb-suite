@@ -326,7 +326,8 @@ test('legacy MAIN-world registration fails closed until sensitive URL bootstrap 
   state = await page.evaluate(() => ({
     installed:window.__blbSourcePassageClickGuardInstalled === true,
     classifier:typeof window.__blbIsSensitiveSiteUrlMainWorldV1,
-    clickListeners:window.__blbMainWorldListenerInstallCounts?.click ?? 0
+    clickListeners:window.__blbMainWorldListenerInstallCounts.click,
+    resultListeners:window.__blbMainWorldListenerInstallCounts.result
   }));
   expect(state).toEqual({installed:true,classifier:'function',clickListeners:1,resultListeners:1});
 });
