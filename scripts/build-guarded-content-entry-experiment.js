@@ -123,7 +123,7 @@ chrome.runtime.onInstalled.addListener(() => {
 
   // Test-build-only benchmark UI. It reloads only tabs the user explicitly
   // selects, one at a time, and exports navigation-relative marker readings.
-  fs.writeFileSync(path.join(output, 'guarded-entry-benchmark.html'), \`<!doctype html>
+  fs.writeFileSync(path.join(output, 'guarded-entry-benchmark.html'), `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Guarded-entry timing benchmark</title>
 <style>
@@ -139,8 +139,8 @@ small{color:#555}.actions{margin:14px 0}#status{white-space:pre-wrap;background:
 <div class="actions"><button id="start">Start selected benchmark</button><button id="stop" disabled>Stop after current sample</button></div>
 <div id="status" role="status">Choose tabs, then start.</div>
 <button id="csv" disabled>Download CSV</button>
-<script src="guarded-entry-benchmark.js"></script></html>\`);
-  fs.writeFileSync(path.join(output, 'guarded-entry-benchmark.js'), \`'use strict';
+<script src="guarded-entry-benchmark.js"></script></html>`);
+  fs.writeFileSync(path.join(output, 'guarded-entry-benchmark.js'), `'use strict';
 const tabsRoot=document.getElementById('tabs'),statusNode=document.getElementById('status');
 const startButton=document.getElementById('start'),stopButton=document.getElementById('stop'),csvButton=document.getElementById('csv');
 let running=false,stopRequested=false,rows=[],pending=null;
@@ -208,8 +208,8 @@ csvButton.addEventListener('click',()=>{
   a.href=url;a.download='guarded-entry-timing.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 loadTabs().catch(e=>say(String(e)));
-\`);
-  fs.writeFileSync(path.join(output, 'guarded-entry-timing-reporter.js'), \`(() => {
+`);
+  fs.writeFileSync(path.join(output, 'guarded-entry-timing-reporter.js'), `(() => {
   const root=document.documentElement;
   if(!root||globalThis.__blbTimingReporterInstalledV1)return;
   globalThis.__blbTimingReporterInstalledV1=true;
@@ -234,7 +234,7 @@ loadTabs().catch(e=>say(String(e)));
   },50);
   setTimeout(()=>{send();if(globalThis.__blbTimingReportSentV1){clearInterval(timer);observer.disconnect();}},2600);
   send();
-})();\`);
+})();`);
 
   const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
   if (manifest.background?.service_worker !== 'background.js') {
