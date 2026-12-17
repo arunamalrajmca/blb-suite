@@ -36,6 +36,21 @@ In an unpacked Chromium extension build, compare current injection against this 
 Measure from navigation commit to first working Show on BLB / Double-click action, plus guard-to-feature injection latency. Keep existing behavior if the delay is material or any navigation/registration race remains. Do not merge or enable this prototype without those browser checks and performance evidence.
 
 
+## Download the Brave test build without running commands
+
+The branch now includes a GitHub Actions workflow named **Guarded-entry Brave test build**. It runs automatically when relevant files change on this experiment branch and can also be started manually from the Actions tab using **Run workflow**.
+
+After the workflow succeeds:
+
+1. Open the repository's **Actions** tab.
+2. Select **Guarded-entry Brave test build** and open the latest successful run for this branch.
+3. Under **Artifacts**, download `guarded-entry-brave-test-build`.
+4. Extract `guarded-entry-brave-test.zip`. It contains the `unpacked-build` folder.
+5. In Brave, open `brave://extensions`, temporarily disable the normal KJV Scripture Tools extension, enable Developer mode, and choose **Load unpacked**.
+6. Select the extracted `unpacked-build` folder.
+
+The artifact is a test-only extension, not a store/release build. Keep it separate from the production extension. The workflow validates the builder and packages the output; it does not replace the required manual Brave behavior tests.
+
 ## Build a real unpacked test extension for Brave or Chrome
 
 The previous lifecycle model uses mocked Chrome APIs. To move beyond that limitation without touching production files, use the disposable builder. It copies `extension/` to a separate output directory, adds the guard script, and patches only that copied background worker so the existing dynamic-registration and permission lifecycle call the guarded entry. The copied worker handles the guard message using the real `contentScriptFilesForTab`, `shouldInjectContentScriptForTab`, host-permission checks, and document-ID-targeted `chrome.scripting.executeScript`.
