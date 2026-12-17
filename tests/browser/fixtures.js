@@ -369,11 +369,31 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           });
           wakeTargetId = target.targetId;
           // Target.createTarget opens the extension popup as a background tab.
-          // Activate it so Chrome runs the popup page and its normal
-          // blbSuiteGetStudyUiState message wakes the MV3 service worker.
+          // Activate it, then explicitly send a harmless extension message from
+          // that page. Merely opening the popup does not guarantee its async
+          // initialization has reached a runtime message before Chrome idles it.
           await browserCdp.send('Target.activateTarget', { targetId: wakeTargetId });
           console.log('BLB_CHROME_POPUP_TARGET_ACTIVATED ' + JSON.stringify({ targetId: wakeTargetId }));
           try {
+            let popupPage = context.pages().find(page => page.url() === `chrome-extension://${loaded.id}/popup.html`);
+            const popupDeadline = Date.now() + 10000;
+            while (!popupPage && Date.now() < popupDeadline) {
+              await new Promise(resolve => setTimeout(resolve, 50));
+              popupPage = context.pages().find(page => page.url() === `chrome-extension://${loaded.id}/popup.html`);
+            }
+            if (!popupPage) throw new Error('Chrome did not expose the loaded extension popup page to Playwright');
+            await popupPage.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
+            const popupCdp = await context.newCDPSession(popupPage);
+            try {
+              const wake = await popupCdp.send('Runtime.evaluate', {
+                expression: "chrome.runtime.sendMessage({type:'blbSuiteGetStudyAutoStopMinutes'}).then(value => ({ok:true,value}), error => ({ok:false,error:String(error)}))",
+                awaitPromise: true,
+                returnByValue: true
+              });
+              console.log('BLB_CHROME_WORKER_WAKE_MESSAGE ' + JSON.stringify(wake.result?.result?.value ?? null));
+            } finally {
+              await popupCdp.detach();
+            }
             worker = await workerEvent;
           } catch (error) {
             const targets = await browserCdp.send('Target.getTargets');
