@@ -6,6 +6,15 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+async function waitForExtensionWorker(context, extensionId) {
+  const workerUrl = 'chrome-extension://' + extensionId + '/';
+  await expect.poll(
+    () => context.serviceWorkers().some(worker => worker.url().startsWith(workerUrl)),
+    {timeout:20000, message:'extension service worker should be available for ' + extensionId}
+  ).toBe(true);
+  return context.serviceWorkers().find(worker => worker.url().startsWith(workerUrl));
+}
+
 test('persistent content-script registration survives a full Chromium process restart', async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-native-browser-restart-'));
   const profilePath = path.join(tempRoot, 'profile');
@@ -43,8 +52,7 @@ test('persistent content-script registration survives a full Chromium process re
     const cdp = await browser.newBrowserCDPSession();
     const {id:extensionId} = await cdp.send('Extensions.loadUnpacked', {path:extensionPath});
     await cdp.detach();
-    let worker = context.serviceWorkers().find(item => item.url().startsWith('chrome-extension://' + extensionId + '/')) ||
-      await context.waitForEvent('serviceworker', item => item.url().startsWith('chrome-extension://' + extensionId + '/'));
+    let worker = await waitForExtensionWorker(context, extensionId);
     await worker.evaluate(async ({registrationId, scriptFile}) => {
       await chrome.scripting.registerContentScripts([{
         id:registrationId,
@@ -66,8 +74,7 @@ test('persistent content-script registration survives a full Chromium process re
     context = null;
 
     context = await launch();
-    worker = context.serviceWorkers().find(item => item.url().startsWith('chrome-extension://' + extensionId + '/')) ||
-      await context.waitForEvent('serviceworker', item => item.url().startsWith('chrome-extension://' + extensionId + '/'));
+    worker = await waitForExtensionWorker(context, extensionId);
     expect(new URL(worker.url()).host).toBe(extensionId);
     const afterRestart = await worker.evaluate(id =>
       chrome.scripting.getRegisteredContentScripts({ids:[id]}), registrationId);
