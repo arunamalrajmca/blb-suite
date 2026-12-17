@@ -26,13 +26,15 @@ test('native MV3 persistent registration survives a full Chromium process restar
   fs.writeFileSync(path.join(extensionPath, markerFile),
     'globalThis.__blbFullBrowserRestartMarker = "persisted-registration-ran";');
 
-  const launch = () => chromium.launchPersistentContext(profilePath, {
+  const launch = (loadUnpackedExtension = true) => chromium.launchPersistentContext(profilePath, {
     channel:'chromium',
     headless:true,
     args:[
       '--headless=new',
-      '--disable-extensions-except=' + extensionPath,
-      '--load-extension=' + extensionPath,
+      ...(loadUnpackedExtension ? [
+        '--disable-extensions-except=' + extensionPath,
+        '--load-extension=' + extensionPath
+      ] : []),
       '--no-first-run',
       '--no-default-browser-check'
     ]
@@ -70,7 +72,9 @@ test('native MV3 persistent registration survives a full Chromium process restar
     context = null;
 
     // Second Chromium process reuses the exact same profile and extension path.
-    context = await launch();
+    // Do not pass --load-extension again: the second process must use the
+    // extension installation retained by the same browser profile.
+    context = await launch(false);
     await expect.poll(() => context.serviceWorkers().some(item =>
       item.url() === 'chrome-extension://' + extensionId + '/background.js'
     ), {timeout:20000}).toBe(true);
