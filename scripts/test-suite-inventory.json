@@ -1270,6 +1270,25 @@
         }
       ],
       "gap": "Direct integration coverage verifies the extracted worker API, grant/revocation behavior, durable opt-in commits, and tab activation; finer branch-level coverage is not yet measured."
+    },
+    {
+      "path": "extension/sensitive-site-url-main-world.js",
+      "coverageLevel": "direct-integration",
+      "testFiles": [
+        {
+          "path": "tests/browser/guarded-entry-native-registration-lifecycle.spec.js",
+          "requiredText": [
+            "MAIN-world persistent click guard rejects sensitive URLs using the shared URL policy"
+          ]
+        },
+        {
+          "path": "tests/browser/guarded-entry-native-registration-lifecycle.spec.js",
+          "requiredText": [
+            "legacy MAIN-world registration fails closed until sensitive URL bootstrap is present"
+          ]
+        }
+      ],
+      "gap": "Direct integration behavior is mapped; finer branch-level coverage is not yet measured."
     }
   ]
 }
