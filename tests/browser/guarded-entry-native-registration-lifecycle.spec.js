@@ -157,3 +157,55 @@ test('native Chromium registration migration survives extension service-worker r
     await cdp.detach().catch(() => {});
   }
 });
+
+test('legacy MAIN-world click guard remains idempotent during guarded-entry migration overlap', async ({
+  page, extensionWorker
+}) => {
+  // During migration, the old persistent MAIN registration may still run
+  // while the guarded bridge injects the same collector. The production
+  // collector's page-world marker must prevent duplicate event listeners
+  // regardless of which execution arrives first.
+  await page.addInitScript(() => {
+    const original = window.addEventListener;
+    const counts = {click:0, result:0};
+    window.addEventListener = function(type, ...args) {
+      if (type === 'click') counts.click += 1;
+      if (type === 'blb-suite-source-passage-result') counts.result += 1;
+      return original.call(this, type, ...args);
+    };
+    window.__blbMainWorldListenerInstallCounts = counts;
+  });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>MAIN-world migration overlap</title></head><body><a href="https://example.com/bible/John.3.16">John 3:16</a></body></html>'
+  }));
+  await page.goto('https://example.com/main-world-migration-overlap', {waitUntil:'domcontentloaded'});
+  const [{id:tabId}] = await extensionWorker.evaluate(async () =>
+    chrome.tabs.query({active:true,lastFocusedWindow:true})
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+
+  await extensionWorker.evaluate(async tabId => {
+    // Simulate the old persisted registration and the new guarded bridge
+    // both executing the same MAIN-world file on one document.
+    await chrome.scripting.executeScript({
+      target:{tabId},
+      world:'MAIN',
+      files:['redirect-christianity-main-world.js']
+    });
+    await chrome.scripting.executeScript({
+      target:{tabId},
+      world:'MAIN',
+      files:['redirect-christianity-main-world.js']
+    });
+  }, tabId);
+
+  const state = await page.evaluate(() => ({
+    installed:window.__blbSourcePassageClickGuardInstalled === true,
+    counts:window.__blbMainWorldListenerInstallCounts
+  }));
+  expect(state.installed).toBe(true);
+  expect(state.counts).toEqual({click:1, result:1});
+});
+
