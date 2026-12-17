@@ -106,17 +106,13 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
 
-    // Close the PDF thumbnail sidebar with a real pointer click. Leaving it
-    // open shifts the rendered page and its selectable text about 150px right.
-    // The toolbar hamburger is centered about 125px below the X11 window origin
-    // (the browser tab/address chrome occupies the first ~96px). Clicking at
-    // 115px can miss the control, leaving the thumbnail sidebar open and
-    // shifting the PDF text 150px right of the selection coordinates below.
-    execFileSync('xdotool', ['mousemove','--sync',String(windowSize.X + 32),String(windowSize.Y + 125)]);
-    execFileSync('xdotool', ['click','--clearmodifiers','1']);
-    await pdfPage.waitForTimeout(350);
-
-    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
+    // Chromium opens the native PDF viewer with its thumbnail sidebar visible
+    // in this X11 fixture. The PDF page is therefore centered in the remaining
+    // viewport, about 150px right of the browser-window center. Do not try to
+    // toggle the sidebar with a guessed toolbar coordinate: window decorations
+    // and browser chrome make that click unreliable across CI display sizes.
+    const sidebarOffsetX = 150;
+    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2) + sidebarOffsetX;
     // The captured native viewer screenshot places the glyph at y≈675 in an
     // 851px window. Use absolute X11 screen coordinates; --window sends
     // synthetic events that Chromium's PDF text layer ignores.
