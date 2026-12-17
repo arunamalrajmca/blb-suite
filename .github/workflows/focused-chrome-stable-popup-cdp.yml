@@ -1,6 +1,12 @@
 name: Focused Chrome Stable popup CDP check
 
 on:
+  push:
+    branches:
+      - test/chrome-stable-popup-cdp-98c524c
+    paths:
+      - '.github/workflows/focused-chrome-stable-popup-cdp.yml'
+      - 'tests/browser/fixtures.js'
   pull_request:
     branches:
       - experiment/guarded-content-entry-prototype
