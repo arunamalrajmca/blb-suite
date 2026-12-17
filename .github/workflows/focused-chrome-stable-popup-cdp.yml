@@ -6,6 +6,7 @@ on:
       - experiment/guarded-content-entry-prototype
     paths:
       - '.github/workflows/focused-chrome-stable-popup-cdp.yml'
+      - 'tests/browser/fixtures.js'
 
 permissions:
   contents: read
