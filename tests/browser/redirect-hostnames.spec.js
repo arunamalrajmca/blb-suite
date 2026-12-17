@@ -444,6 +444,7 @@ test.describe('real-browser source URL redirect regressions', () => {
         location.reload();
       });
     });
+    await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     await page.locator('#bible-passage span').click();
     await expect.poll(() => page.evaluate(() => window.__openedBlbUrl || null)).toBe(targetUrl);
@@ -477,6 +478,7 @@ test.describe('real-browser source URL redirect regressions', () => {
         document.body.innerHTML = '<article><p>Keep this article open.</p><a id="passage" href="/bible-reference">John 3:16</a></article>';
         document.addEventListener('click', () => { window.__nativeClickRan = true; location.reload(); });
       });
+      await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
       await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
       await page.locator('#passage').click();
       await expect.poll(() => page.evaluate(() => window.__openedBlbUrl || null)).toBe(targetUrl);
@@ -502,6 +504,7 @@ test.describe('real-browser source URL redirect regressions', () => {
         }));
       });
     });
+    await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     const cases = [
       {
@@ -540,6 +543,7 @@ test.describe('real-browser source URL redirect regressions', () => {
     await loadProductionRedirect(page, 'https://www.christianity.com/faith/bible-study/article.html');
     await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => false);' });
     await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+    await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     const result = await page.evaluate(() => {
       // The disabled guard must leave the click alone. Prevent the browser's
@@ -563,6 +567,7 @@ test.describe('real-browser source URL redirect regressions', () => {
     await loadProductionRedirect(page, 'https://www.christianity.com/faith/bible-study/article.html');
     await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
     await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+    await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     const results = await page.evaluate(() => {
       document.body.innerHTML = [
@@ -782,6 +787,7 @@ test.describe('real-browser source URL redirect regressions', () => {
     await loadProductionRedirect(page, 'https://www.christianity.com/faith/bible-study/article.html');
     await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
     await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+    await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     const results = await page.evaluate(() => {
       document.body.innerHTML = [
@@ -830,6 +836,7 @@ test.describe('real-browser source URL redirect regressions', () => {
       await loadProductionRedirect(page, source.url);
       await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => false);' });
       await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+      await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
       await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
       const result = await page.evaluate(({href,label}) => {
         document.body.innerHTML = '';
@@ -881,6 +888,7 @@ test.describe('real-browser source URL redirect regressions', () => {
       await loadProductionRedirect(page, source.url);
       await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
       await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+      await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
       await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
       const result = await page.evaluate(() => {
         document.body.innerHTML = [
@@ -1068,6 +1076,7 @@ test('ChurchofJesusChrist and Mercy House individual verse clicks open the exact
     await loadProductionRedirect(page, source.pageUrl);
     await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
     await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+    await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     const result = await page.evaluate(({href,label}) => {
       document.body.innerHTML = '';
@@ -1128,6 +1137,7 @@ test('OpenBible, Crossway and Sarata individual verse links open the exact BLB K
     await loadProductionRedirect(page, source.pageUrl);
     await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
     await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+    await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
     await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
     const result = await page.evaluate(({href,label}) => {
       document.body.innerHTML = '';
