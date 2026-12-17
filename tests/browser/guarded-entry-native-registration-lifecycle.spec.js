@@ -356,6 +356,8 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
       throw new Error('Christianity.com MAIN-world collector configuration is unavailable');
     }
     const pattern = originPatternForUrl(tab.url);
+    const hostname = new URL(tab.url).hostname.toLowerCase().replace(/^www\\./, '');
+    const collectorConfig = BLBSourcePageCollectorSites?.[hostname];
     const id = runtimeContentScriptIdForPattern(pattern);
     const mainId = id + '-main-world';
     await chrome.scripting.unregisterContentScripts({ids:[id, mainId]}).catch(() => {});
