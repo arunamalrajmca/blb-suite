@@ -10,13 +10,15 @@ For eligible documents, the guard sends one extension runtime message. The backg
 
 ## Current validation
 
-Manual Brave testing of the disposable MV3 build has passed for:
+Manual Brave testing of the earlier disposable MV3 build passed for:
 - Ordinary pages, including example.com, Wikipedia, and Python.org.
 - Sensitive URL indicators in the path, query, and fragment.
 - Same-tab navigation into and back out of a sensitive URL.
 - Extension reload, full Brave restart, master toggle OFF/ON, and host-permission revoke/regrant.
 - All 11 configured MAIN-world click-guard sites, including the BibleRef test after granting that site's host permission.
 - Popup language classification on English and multilingual pages.
+
+**Important test-build correction:** a focused review found that the earlier disposable builder routed persistent registrations through the guard but left the production current-tab recovery/direct-injection path on the original feature bundle. That meant an already-open eligible tab could bypass the guard during startup or extension-update recovery. The builder has now been corrected so all dynamic-host activation paths use the guard; the trusted background bridge retains the original feature-file resolver and injects the real bundle only after validation. Static BLB manifest coverage remains unchanged. The previous manual results do not validate this corrected builder path; a fresh artifact and focused Brave retest are required.
 
 The automated Chromium timing experiment previously recorded five guard-to-feature samples: **4.2–40.2 ms**, with a **13.1 ms median**. These samples measure guard-to-feature injection, not navigation-to-first-working-action. The user's Brave observation was that popup readiness felt like only a few milliseconds; it was not a timed measurement.
 
@@ -28,14 +30,14 @@ The automated Chromium timing experiment previously recorded five guard-to-featu
 - Isolated-world and MAIN-world registrations cannot be changed atomically. The migration simulation reports and retries incomplete cleanup, but cannot eliminate the transition window.
 - The static manifest-matched BLB/PDF/HTML bundle is not changed by the guarded-entry prototype.
 - The persistent-registration and lifecycle integration tests use mocked Chrome APIs. They are not a real browser/service-worker restart test.
-- The disposable builder patches only a copied background worker. It does not make the production background worker use the guard.
 
 ## Remaining production blockers
 
-1. Prove safe migration and recovery with real Chrome/Brave persistent registrations, including partial failure and worker/browser restart.
-2. Resolve and explicitly accept the non-atomic MAIN-world cleanup transition before any production rollout.
-3. Verify real-browser navigation races and permission lifecycle behavior against the latest disposable build.
-4. Obtain repeatable navigation-to-first-working-action measurements on a normal configured site and a MAIN-world collector site. Do not retain a production optimization unless measured results justify it.
+1. Rebuild and manually retest the corrected current-tab recovery path, including browser restart and extension-update recovery on an already-open configured host.
+2. Prove safe migration and recovery with real Chrome/Brave persistent registrations, including partial failure and worker/browser restart.
+3. Resolve and explicitly accept the non-atomic MAIN-world cleanup transition before any production rollout.
+4. Verify real-browser navigation races and permission lifecycle behavior against the latest disposable build.
+5. Obtain repeatable navigation-to-first-working-action measurements on a normal configured site and a MAIN-world collector site. Do not retain a production optimization unless measured results justify it.
 
 ## Disposable Brave test build
 
@@ -53,7 +55,7 @@ Its default output is:
 experiments/guarded-content-entry-prototype/unpacked-build/
 ```
 
-The builder refuses output paths inside `extension/`. It copies the production extension, adds the guard, and patches only the copied worker to use existing eligibility, permission, feature-selection, and document-ID-targeted injection helpers.
+The builder refuses output paths inside `extension/`. It copies the production extension, routes dynamic-host registration and current-tab recovery through the lightweight guard, and patches only the copied worker. The background message handler uses the original feature resolver and existing eligibility, permission, and document-ID-targeted injection helpers.
 
 ## Validation commands
 
