@@ -6,6 +6,15 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+async function waitForExtensionWorker(context, extensionId) {
+  const workerUrl = 'chrome-extension://' + extensionId + '/';
+  await expect.poll(
+    () => context.serviceWorkers().some(worker => worker.url().startsWith(workerUrl)),
+    {timeout:20000, message:'extension service worker should be available for ' + extensionId}
+  ).toBe(true);
+  return context.serviceWorkers().find(worker => worker.url().startsWith(workerUrl));
+}
+
 test('persistent content-script registration survives a full Chromium process restart', async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-native-browser-restart-'));
   const profilePath = path.join(tempRoot, 'profile');
@@ -25,9 +34,9 @@ test('persistent content-script registration survives a full Chromium process re
   fs.writeFileSync(path.join(extensionPath, 'background.js'), `
 const registrationId = ${JSON.stringify(registrationId)};
 const scriptFile = ${JSON.stringify(scriptFile)};
-async function inspectRegistration() {
+async function inspectRegistration(storageKey) {
   const scripts = await chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
-  await chrome.storage.local.set({restartRegistrationCount:scripts.length});
+  await chrome.storage.local.set({[storageKey]:scripts.length});
 }
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.scripting.registerContentScripts([{
@@ -38,11 +47,11 @@ chrome.runtime.onInstalled.addListener(async () => {
     persistAcrossSessions:true,
     world:'MAIN'
   }]);
-  const scripts = await chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
-  await chrome.storage.local.set({registrationCount:scripts.length});
+  await inspectRegistration('registrationCount');
 });
 chrome.runtime.onStartup.addListener(() => {
-  inspectRegistration().catch(error => console.error('Restart registration inspection failed:', String(error)));
+  inspectRegistration('restartRegistrationCount').catch(error =>
+    console.error('Restart registration inspection failed:', String(error)));
 });
 `);
   fs.writeFileSync(scriptPath, 'window.__blbNativeBrowserRestartRan = true;');
@@ -57,37 +66,28 @@ chrome.runtime.onStartup.addListener(() => {
       '--no-default-browser-check'
     ]
   });
-  const readExtensionStorage = async (cdp, extensionId, key) => {
-    const result = await cdp.send('Extensions.getStorageItems', {
-      id:extensionId,
-      storageArea:'local',
-      keys:[key]
-    });
-    return result.data?.[key] ?? null;
-  };
 
   let context;
-  let cdp;
   try {
     context = await launch();
-    cdp = await context.browser().newBrowserCDPSession();
+    const cdp = await context.browser().newBrowserCDPSession();
     const {id:extensionId} = await cdp.send('Extensions.loadUnpacked', {path:extensionPath});
+    await cdp.detach();
+    let worker = await waitForExtensionWorker(context, extensionId);
     await expect.poll(
-      () => readExtensionStorage(cdp, extensionId, 'registrationCount'),
+      () => worker.evaluate(async () => (await chrome.storage.local.get('registrationCount')).registrationCount),
       {timeout:20000, message:'extension should register the persistent script on install'}
     ).toBe(1);
 
     // Close the persistent context completely, then reopen the same profile.
     // The second launch is a new Chromium process, not a worker-only restart.
-    await cdp.detach();
-    cdp = null;
     await context.close();
     context = null;
 
     context = await launch();
-    cdp = await context.browser().newBrowserCDPSession();
+    worker = await waitForExtensionWorker(context, extensionId);
     await expect.poll(
-      () => readExtensionStorage(cdp, extensionId, 'restartRegistrationCount'),
+      () => worker.evaluate(async () => (await chrome.storage.local.get('restartRegistrationCount')).restartRegistrationCount),
       {timeout:20000, message:'extension startup should observe the persisted registration'}
     ).toBe(1);
 
@@ -103,7 +103,6 @@ chrome.runtime.onStartup.addListener(() => {
       {timeout:10000, message:'persisted content script should execute after browser restart'}
     ).toBe(true);
   } finally {
-    if (cdp) await cdp.detach().catch(() => {});
     if (context) await context.close().catch(() => {});
     fs.rmSync(tempRoot, {recursive:true, force:true});
   }
