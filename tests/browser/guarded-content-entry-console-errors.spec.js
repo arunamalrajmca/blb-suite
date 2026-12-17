@@ -14,6 +14,13 @@ const cases = [
     expectsFeatureBundle: false
   },
   {
+    name: 'Bible Study Tools candidate MAIN-world click guard',
+    url: 'https://www.biblestudytools.com/bible/',
+    origin: 'https://www.biblestudytools.com',
+    expectsFeatureBundle: true,
+    expectsMainWorld: true
+  },
+  {
     name: 'Christianity.com source-page collector',
     url: 'https://www.christianity.com/bible/niv/romans/8',
     origin: 'https://www.christianity.com',
@@ -68,6 +75,11 @@ test('guarded entry loads the shared URL policy once and reports no duplicate-de
       sharedPolicyLoaded: true,
       guardRequested: true
     });
+    if (item.expectsMainWorld) {
+      await expect.poll(async () => page.evaluate(() =>
+        document.documentElement?.dataset.blbGuardedMainReadyMs != null
+      ), { message: item.name + ' MAIN-world collector did not initialize' }).toBe(true);
+    }
     if (item.expectsFeatureBundle) {
       await expect.poll(async () => extensionWorker.evaluate(async url => {
         const tabs = await chrome.tabs.query({url});
