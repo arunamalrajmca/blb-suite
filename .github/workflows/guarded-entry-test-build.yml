@@ -13,6 +13,7 @@ on:
       - 'scripts/build-guarded-content-entry-baseline.js'
       - 'scripts/test-guarded-content-entry-baseline.js'
       - 'tests/browser/guarded-content-entry-console-errors.spec.js'
+      - 'tests/browser/guarded-entry-native-registration-lifecycle.spec.js'
       - 'tests/browser/fixtures.js'
       - '.github/workflows/guarded-entry-test-build.yml'
 
@@ -58,6 +59,11 @@ jobs:
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
         run: npx playwright test tests/browser/guarded-content-entry-console-errors.spec.js --workers=1
+
+      - name: Verify native registration migration and worker restart
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
+        run: npx playwright test tests/browser/guarded-entry-native-registration-lifecycle.spec.js --workers=1
 
       - name: Verify both unpacked extension structures
         run: |
