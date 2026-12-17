@@ -1,0 +1,61 @@
+name: Guarded-entry Brave test build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/guarded-content-entry-prototype
+    paths:
+      - 'extension/**'
+      - 'experiments/guarded-content-entry-prototype/**'
+      - 'scripts/build-guarded-content-entry-experiment.js'
+      - 'scripts/test-guarded-content-entry-build.js'
+      - '.github/workflows/guarded-entry-test-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guarded-entry-test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and validate disposable unpacked extension
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out experimental branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate disposable builder
+        run: node --test scripts/test-guarded-content-entry-build.js
+
+      - name: Build unpacked test extension
+        run: node scripts/build-guarded-content-entry-experiment.js
+
+      - name: Verify unpacked extension structure
+        run: |
+          test -f experiments/guarded-content-entry-prototype/unpacked-build/manifest.json
+          test -f experiments/guarded-content-entry-prototype/unpacked-build/background.js
+          test -f experiments/guarded-content-entry-prototype/unpacked-build/guarded-content-entry.js
+          node -e "const m=require('./experiments/guarded-content-entry-prototype/unpacked-build/manifest.json'); if(m.manifest_version!==3) process.exit(1); console.log('Manifest v'+m.manifest_version+' verified')"
+
+      - name: Package Brave Load unpacked folder
+        run: |
+          cd experiments/guarded-content-entry-prototype
+          zip -qr guarded-entry-brave-test.zip unpacked-build
+
+      - name: Upload downloadable Brave test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: guarded-entry-brave-test-build
+          path: experiments/guarded-content-entry-prototype/guarded-entry-brave-test.zip
+          if-no-files-found: error
+          retention-days: 14
