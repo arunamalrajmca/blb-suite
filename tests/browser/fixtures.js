@@ -336,12 +336,29 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
       headless: !headfulExtensionTests,
       args: [
         ...(headfulExtensionTests ? [] : ['--headless=new']),
-        `--disable-extensions-except=${extensionPath}`,
-        `--load-extension=${extensionPath}`,
+        ...(browserChannel === 'chrome'
+          ? ['--enable-unsafe-extension-debugging']
+          : [
+              `--disable-extensions-except=${extensionPath}`,
+              `--load-extension=${extensionPath}`
+            ]),
         '--no-first-run',
         '--no-default-browser-check'
       ]
     });
+    if (browserChannel === 'chrome') {
+      // Branded Chrome 137+ ignores --load-extension. Use the supported
+      // Extensions.loadUnpacked CDP command over Playwright's debugging pipe.
+      const browser = context.browser();
+      if (!browser) throw new Error('Persistent Chrome context did not expose its browser CDP connection');
+      const browserCdp = await browser.newBrowserCDPSession();
+      try {
+        const loaded = await browserCdp.send('Extensions.loadUnpacked', { path: extensionPath });
+        console.log('BLB_CHROME_EXTENSION_LOADED ' + JSON.stringify({ id: loaded.id, extensionPath }));
+      } finally {
+        await browserCdp.detach();
+      }
+    }
     console.log('BLB_CHROME_LAUNCH_COMPLETE ' + JSON.stringify({ pages: context.pages().map(page => page.url()), serviceWorkers: context.serviceWorkers().map(worker => worker.url()) }));
     profileFixture('persistent-context-launch', launchStartedAt, {
       channel: browserChannel,
