@@ -178,6 +178,39 @@ async function loadSourcePageMultiVerse(page, sourceUrl, enabled = true) {
 }
 
 test.describe('real-browser source URL redirect regressions', () => {
+  test('MAIN-world sensitive URL gate stays in parity with the canonical isolated-world policy', async ({ page }) => {
+    await page.setContent('<!doctype html><title>Sensitive URL policy parity</title>');
+    await page.addScriptTag({ content: read('extension/regex-patterns.js') });
+    await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
+    const urls = [
+      'https://example.com/article',
+      'https://example.com/tamil/article',
+      'https://example.com/article?next=tamizh',
+      'https://example.com/article#irctc',
+      'https://www.hdfcbank.com/personal',
+      'https://sub.bank.in/login',
+      'https://www.healthcare.gov/',
+      'https://www.christianity.com/wiki/bible/john-3.html',
+      'https://www.google.com/search?q=Scripture+about+God#sv=opaque-tax-lab-generative-entity-viewer',
+      'https://chrome.google.com/webstore/devconsole/123',
+      'chrome://extensions/',
+      'chrome://settings/',
+      'https://github.com/arunamalrajmca/blb-suite',
+      'https://www.amazon.in/',
+      'https://translate.google.com/',
+      'https://www.mayoclinic.org/patient-care',
+      'https://www.irctc.co.in/nget/train-search',
+      'https://example.com/insurance/claim',
+      'https://example.com/bible-study/'
+    ];
+    const results = await page.evaluate(values => values.map(url => ({
+      url,
+      isolated:BLBShared.isSensitiveSiteUrl(url),
+      mainWorld:globalThis.__blbIsSensitiveSiteUrlMainWorldV1(url)
+    })), urls);
+    expect(results.filter(item => item.isolated !== item.mainWorld), JSON.stringify(results, null, 2)).toEqual([]);
+  });
+
   test('sensitive URL classification ignores opaque Google Search fragments and matches gallery hostname', async ({ page }) => {
     await page.setContent('<!doctype html><title>Google Search classification harness</title>');
     await page.addScriptTag({ content: read('extension/regex-patterns.js') });
