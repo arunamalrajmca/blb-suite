@@ -34,7 +34,7 @@ function buildGuardedEntryExtension(outputPath = defaultOutput) {
     throw new Error('Unable to locate the source-page collector registry for candidate-host testing');
   }
   collectorSites = collectorSites.replace(collectorRegistryAnchor,
-    collectorRegistryAnchor + '\n  "biblestudytools.com": { id:"biblestudytools", mainWorldClickGuard:true },');
+    collectorRegistryAnchor + '\n  "biblestudytools.com": { id:"biblestudytools", mainWorldClickGuard:true },\n  "youversion.com": { id:"youversion", mainWorldClickGuard:true },');
   fs.writeFileSync(collectorSitesPath, collectorSites);
 
   // TEST BUILD ONLY: instrument synchronous execution time for each feature
