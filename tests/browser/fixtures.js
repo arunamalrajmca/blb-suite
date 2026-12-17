@@ -368,6 +368,11 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
             url: `chrome-extension://${loaded.id}/popup.html`
           });
           wakeTargetId = target.targetId;
+          // Target.createTarget opens the extension popup as a background tab.
+          // Activate it so Chrome runs the popup page and its normal
+          // blbSuiteGetStudyUiState message wakes the MV3 service worker.
+          await browserCdp.send('Target.activateTarget', { targetId: wakeTargetId });
+          console.log('BLB_CHROME_POPUP_TARGET_ACTIVATED ' + JSON.stringify({ targetId: wakeTargetId }));
           try {
             worker = await workerEvent;
           } catch (error) {
