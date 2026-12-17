@@ -11,9 +11,48 @@
   const currentUrl = String(globalThis.location?.href || '');
   if (!currentUrl || globalThis.BLBShared.isSensitiveSiteUrl(currentUrl)) return;
 
+  // Preserve physical double-clicks while the feature bundle is being
+  // activated asynchronously. Do not cancel the page's event: queue a small
+  // immutable gesture snapshot and call the extension's own handler directly
+  // once the real feature listener has been installed.
+  const pendingDoubleClicks = [];
+  const maxPendingDoubleClicks = 4;
+  const captureDoubleClick = event => {
+    if (!event || !event.target || !globalThis.document?.documentElement?.contains(event.target)) return;
+    const selection = String(globalThis.getSelection?.()?.toString?.() || '');
+    pendingDoubleClicks.push({
+      target:event.target,
+      clientX:Number(event.clientX) || 0,
+      clientY:Number(event.clientY) || 0,
+      detail:Number(event.detail) || 2,
+      selection
+    });
+    if (pendingDoubleClicks.length > maxPendingDoubleClicks) pendingDoubleClicks.shift();
+  };
+  globalThis.document?.addEventListener?.('dblclick', captureDoubleClick, true);
+
+  const replayPendingDoubleClicks = () => {
+    globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
+    const handler = globalThis.__blbSuiteDoubleClickBoundV2;
+    if (typeof handler !== 'function') return;
+    for (const snapshot of pendingDoubleClicks.splice(0)) {
+      if (!snapshot.target?.isConnected) continue;
+      try {
+        handler({
+          type:'dblclick',
+          target:snapshot.target,
+          clientX:snapshot.clientX,
+          clientY:snapshot.clientY,
+          detail:snapshot.detail,
+          __blbSelectionSnapshot:snapshot.selection
+        });
+      } catch (_) {}
+    }
+  };
+
   // A page can navigate between the guard check and background dispatch.
-  // The background handler must independently validate sender.url and the
-  // live tab before injecting any feature script.
+  // The background handler independently validates sender.url and the live
+  // tab before injecting any feature script.
   globalThis.__blbSuiteGuardedEntryRequestedV1 = true;
   const guardStartedAt = globalThis.performance?.now?.() ?? 0;
   try {
@@ -31,15 +70,24 @@
             if (Number.isFinite(value)) root.dataset['blbGuarded' + key[0].toUpperCase() + key.slice(1)] = value.toFixed(3);
           }
         }
-        if (response?.ok === false) {
-          root.dataset.blbGuardedEntryResponseReason = String(response.reason || 'rejected');
+        if (response?.ok === true) replayPendingDoubleClicks();
+        else {
+          pendingDoubleClicks.length = 0;
+          globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
+          root.dataset.blbGuardedEntryResponseReason = String(response?.reason || 'rejected');
         }
       }).catch(() => {
+        pendingDoubleClicks.length = 0;
+        globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
         // Fail closed: never fall back to direct script injection.
         globalThis.__blbSuiteGuardedEntryRequestFailedV1 = true;
       });
+    } else {
+      globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
     }
   } catch (_) {
+    pendingDoubleClicks.length = 0;
+    globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
     globalThis.__blbSuiteGuardedEntryRequestFailedV1 = true;
   }
 })();
