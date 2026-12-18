@@ -1,7 +1,6 @@
 'use strict';
 
 const {test, expect} = require('./fixtures');
-const {waitForBlbTabPath} = require('./extension-test-helpers');
 
 const scenarios = [
   // Use a known English Christian site: generic/demo hosts can be hidden by
@@ -31,8 +30,7 @@ async function clearSiteChoices(extensionWorker, host) {
 test('fresh feature toggles activate both actions without a page reload when site access is already granted', async ({
   context, page, extensionId, extensionWorker
 }) => {
-  // Two host scenarios each exercise both actions and bounded async activation.
-  // Keep the overall test budget above their combined worst-case polling time.
+  // Two host scenarios exercise both actions with bounded async activation.
   test.setTimeout(180000);
   for (const scenario of scenarios) {
     const {host, url} = scenario;
@@ -199,7 +197,16 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // Use Playwright's real pointer click, matching the established
       // passing Show on BLB browser tests.
       await showButton.click();
-      await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
+      await expect.poll(() => extensionWorker.evaluate(async () => {
+        const tabs = await chrome.tabs.query({});
+        return tabs.some(tab => {
+          try {
+            const parsed = new URL(tab.pendingUrl || tab.url || '');
+            return parsed.hostname === 'www.blueletterbible.org' &&
+              parsed.pathname === '/kjv/jhn/3/16/';
+          } catch (_) { return false; }
+        });
+      }), {timeout:10000, intervals:[50,100,200]}).toBe(true);
 
       // Supply of Grace can display a first-visit intro overlay. It is
       // unrelated to the extension and intercepts pointer input, so dismiss
@@ -274,3 +281,5 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await popup.close();
       await page.goto('about:blank').catch(() => {});
     }
+  }
+});
