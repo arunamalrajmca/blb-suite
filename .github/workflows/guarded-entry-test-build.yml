@@ -102,7 +102,7 @@ jobs:
           fi
           # Baseline work is needed only when its builder, production source,
           # or a shared baseline test/harness input changed.
-          if [[ "$run_baseline" == true ]] || printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$)'; then
+          if [[ "$run_baseline" == true ]] || printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$|\.github/workflows/guarded-entry-test-build\.yml$)'; then
             echo 'run_baseline=true' >> "$GITHUB_OUTPUT"
             echo 'Baseline comparison required by this push or manual dispatch.'
           else
@@ -233,6 +233,11 @@ jobs:
           if [[ "$test_status" -eq 0 ]]; then
             echo "::warning::The historical pre-fix routing variant passed the automated first-interaction test. The original live-browser regression is not reproduced by this harness; no red-to-green proof is claimed."
             echo "regression_reproduced=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Historical pre-fix first-interaction result"
+              echo "Result: **NOT REPRODUCED** — the historical routing variant passed the automated first-interaction test."
+              echo "The live-browser regression therefore remains unproven by this automated harness."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if ! grep -Fq 'BLB_FIRST_INTERACTION_DIAGNOSTICS' "$log_file"; then
@@ -244,10 +249,19 @@ jobs:
              ! grep -Fq '"stage":"open-destination-enter"' "$log_file"; then
             echo "PASS: historical pre-fix routing failed before the full feature handler processed the first interaction."
             echo "regression_reproduced=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Historical pre-fix first-interaction result"
+              echo "Result: **REPRODUCED** — the historical routing variant failed before the full feature handler processed the first interaction."
+              echo "The legacy baseline and corrected guarded build must both pass the same first-interaction test."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "::warning::The historical variant failed, but diagnostics show the feature handler or destination flow ran. This is not unambiguous guard-entry regression evidence."
           echo "regression_reproduced=false" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Historical pre-fix first-interaction result"
+            echo "Result: **INCONCLUSIVE** — the historical variant failed, but diagnostics do not isolate the guarded-entry failure."
+          } >> "$GITHUB_STEP_SUMMARY"
           exit 0
 
       - name: Compare early interaction on guarded build
