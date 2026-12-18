@@ -299,6 +299,12 @@ test('fresh feature toggles activate both actions without a page reload when sit
             event.stage === 'open-destination-enter' && event.url === 'https://www.blueletterbible.org/kjv/jhn/3/16/'
           )
         ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
+        await expect.poll(async () => extensionWorker.evaluate(async () =>
+          (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace.some(event =>
+            (event.stage === 'create-call' || event.stage === 'create-result') &&
+            event.target === 'https://www.blueletterbible.org/kjv/jhn/3/16/'
+          )
+        ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
         firstDestinationReached = true;
       } catch (_) {
         // Preserve diagnostics below; the historical regression may mean no
