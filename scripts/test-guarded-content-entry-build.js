@@ -91,6 +91,9 @@ test('current-tab guard ablation recreates the pre-fix resolver while preserving
     const worker = fs.readFileSync(path.join(output, 'background.js'), 'utf8');
     assert.match(worker, /contentScriptFilesForTab = function\(tab, data\)/);
     assert.match(worker, /return \['regex-patterns\.js', 'guarded-content-entry\.js'\]/);
+    assert.doesNotMatch(worker, /if \(Array\.isArray\(files\) && files\.includes\('content\.js'\)\)/,
+      'historical registration wrapper replaced every runtime registration unconditionally');
+    assert.ok(worker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js'];"));
     assert.ok(worker.includes('guardedEntryOriginalContentScriptFilesForTab(tab, settings)'),
       'the bridge must retain the original full feature resolver');
   } finally {
