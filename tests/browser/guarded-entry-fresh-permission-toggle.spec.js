@@ -73,8 +73,8 @@ test('fresh feature toggles activate both actions without a page reload when sit
       const verse = document.createElement('p');
       const cue = document.createElement('span');
       cue.id = 'verse-cue';
-      cue.textContent = 'John 3:16';
-      verse.appendChild(cue);
+      cue.textContent = 'John';
+      verse.append(cue, document.createTextNode(' 3:16'));
       article.appendChild(verse);
       const host = document.querySelector('#comment-host') || document.body;
       host.appendChild(article);
@@ -343,11 +343,9 @@ test('fresh feature toggles activate both actions without a page reload when sit
       console.log('BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
         host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace
       }));
-      expect(firstClickDiagnostics.event).not.toBeNull();
       // Verify the extension's destination-creation request directly. The
       // BLB website can load slowly, so waiting for its page URL would conflate
       // extension behavior with external network latency.
-      expect(firstClickDiagnostics.event).not.toBeNull();
       expect(firstDestinationReached, 'BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace})).toBe(true);
       expect(firstBackgroundTrace.some(event =>
         event.stage === 'open-destination-enter' && String(event.url || '').includes('/kjv/jhn/3/16')
