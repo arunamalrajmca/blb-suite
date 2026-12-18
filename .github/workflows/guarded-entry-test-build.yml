@@ -69,12 +69,12 @@ jobs:
       - name: Verify fresh permissions and toggles on legacy baseline
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/baseline-unpacked-build
-        run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
+        run: npx playwright test --test-dir=tests/browser --test-match='**/guarded-entry-fresh-permission-toggle.spec.js' --workers=1
 
       - name: Verify fresh permissions and toggles on guarded build
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
-        run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
+        run: npx playwright test --test-dir=tests/browser --test-match='**/guarded-entry-fresh-permission-toggle.spec.js' --workers=1
 
       - name: Detect guarded-entry console errors on affected sites
         env:
