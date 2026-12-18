@@ -22,6 +22,7 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.match(collectorSites, /"biblestudytools\.com": \{ id:"biblestudytools", mainWorldClickGuard:true \}/);
     assert.match(collectorSites, /"youversion\.com": \{ id:"youversion", mainWorldClickGuard:true \}/);
     assert.ok(worker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js']"));
+    assert.ok(worker.includes("if (Array.isArray(files) && files.includes('content.js'))"));
     assert.ok(worker.includes("startsWith('blb-suite-runtime-')"));
     assert.ok(worker.includes("chrome.scripting.unregisterContentScripts({ids:staleIds})"));
     assert.ok(worker.includes('await reconcileRuntimeContentScriptRegistrations()'));
