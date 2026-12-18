@@ -213,17 +213,23 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
   let background = fs.readFileSync(backgroundPath, 'utf8');
   // TEST BUILD ONLY: expose successful current-tab MAIN-world activation
   // in the same way the bridge reports it for guarded future navigations.
-  const currentMainWorldFiles = "files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'],";
-  const legacyMainWorldFiles = "files:['redirect-christianity-main-world.js'],";
-  if (background.includes(currentMainWorldFiles)) {
-    background = replaceExactlyOnce(background, currentMainWorldFiles,
+  const mainWorldMarkerVariants = [
+    ["files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'],",
       "files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],",
-      'current-tab MAIN-world readiness marker');
-  } else {
-    background = replaceExactlyOnce(background, legacyMainWorldFiles,
+      'current MAIN-world readiness marker'],
+    ["files:['redirect-christianity-main-world.js'],",
       "files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],",
-      'legacy current-tab MAIN-world readiness marker');
+      'legacy MAIN-world readiness marker']
+  ];
+  let mainWorldMarkerCount = 0;
+  for (const [before, after, label] of mainWorldMarkerVariants) {
+    const count = background.split(before).length - 1;
+    if (count) {
+      background = background.replaceAll(before, after);
+      mainWorldMarkerCount += count;
+    }
   }
+  if (!mainWorldMarkerCount) throw new Error('No current-tab MAIN-world injection path found for test readiness marker');
   // TEST BUILD ONLY: trace the actual BLB tab-reuse/create decision in the
   // service worker. Persist the trace so worker suspension cannot erase it.
   const tabManagerAnchor = `async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) {
