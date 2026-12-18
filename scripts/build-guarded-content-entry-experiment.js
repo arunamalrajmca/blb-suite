@@ -311,8 +311,10 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
   background = replaceExactlyOnce(background, destinationAnchor, destinationReplacement,
     'test-only destination entry trace');
   const registrationAnchor = 'async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_SCRIPT_FILES, permissionCheck = hasHostAccessForTab) {';
-  background = replaceExactlyOnce(background, registrationAnchor,
-    registrationAnchor + "\n  // TEST BUILD ONLY: only registrations that would load the full feature bundle\n  // are replaced by the lightweight guard. Redirect-only hosts keep their\n  // small direct scripts because there is no heavy feature bundle to defer.\n  if (Array.isArray(files) && files.includes('content.js')) {\n    files = ['regex-patterns.js', 'guarded-content-entry.js'];\n  }",
+  const registrationWrapper = options.guardCurrentTabActivation
+    ? registrationAnchor + "\\n  // TEST BUILD ONLY: reproduce the historical pre-fix registration wrapper.\\n  files = ['regex-patterns.js', 'guarded-content-entry.js'];"
+    : registrationAnchor + "\\n  // TEST BUILD ONLY: only registrations that would load the full feature bundle\\n  // are replaced by the lightweight guard. Redirect-only hosts keep their\\n  // small direct scripts because there is no heavy feature bundle to defer.\\n  if (Array.isArray(files) && files.includes('content.js')) {\\n    files = ['regex-patterns.js', 'guarded-content-entry.js'];\\n  }";
+  background = replaceExactlyOnce(background, registrationAnchor, registrationWrapper,
     'runtime registration function');
 
   // Keep the normal resolver for current-document activation. When the
@@ -333,10 +335,9 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
     const legacyActivationResolver = `const guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab;
 contentScriptFilesForTab = function(tab, data) {
   const files = guardedEntryOriginalContentScriptFilesForTab(tab, data);
-  if (Array.isArray(files) && files.includes('content.js')) {
-    return ['regex-patterns.js', 'guarded-content-entry.js'];
-  }
-  return files;
+  if (!files.length || !isHttpPageUrl(tab?.url) ||
+      normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME) return files;
+  return ['regex-patterns.js', 'guarded-content-entry.js'];
 };
 
 `;
