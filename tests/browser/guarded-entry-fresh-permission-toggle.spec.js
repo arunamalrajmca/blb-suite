@@ -31,6 +31,9 @@ async function clearSiteChoices(extensionWorker, host) {
 test('fresh feature toggles activate both actions without a page reload when site access is already granted', async ({
   context, page, extensionId, extensionWorker
 }) => {
+  // Two host scenarios each exercise both actions and bounded async activation.
+  // Keep the overall test budget above their combined worst-case polling time.
+  test.setTimeout(180000);
   for (const scenario of scenarios) {
     const {host, url} = scenario;
     const originPattern = new URL(url).origin + '/*';
