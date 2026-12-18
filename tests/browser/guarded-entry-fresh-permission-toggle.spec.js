@@ -1,6 +1,7 @@
 'use strict';
 
 const {test, expect} = require('./fixtures');
+const {waitForBlbTabPath} = require('./extension-test-helpers');
 
 const scenarios = [
   // Use a known English Christian site: generic/demo hosts can be hidden by
@@ -182,16 +183,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // Use Playwright's real pointer click, matching the established
       // passing Show on BLB browser tests.
       await showButton.click();
-      await expect.poll(() => extensionWorker.evaluate(async () => {
-        const tabs = await chrome.tabs.query({});
-        return tabs.some(tab => {
-          try {
-            const parsed = new URL(tab.pendingUrl || tab.url || '');
-            return parsed.hostname === 'www.blueletterbible.org' &&
-              parsed.pathname === '/kjv/jhn/3/16/';
-          } catch (_) { return false; }
-        });
-      }), {timeout:10000, intervals:[50,100,200]}).toBe(true);
+      await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
 
       // Supply of Grace can display a first-visit intro overlay. It is
       // unrelated to the extension and intercepts pointer input, so dismiss
