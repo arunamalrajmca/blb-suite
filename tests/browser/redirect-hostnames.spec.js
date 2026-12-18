@@ -230,6 +230,9 @@ test('source-page collector stops collecting after a sensitive SPA route transit
 test('source-page collector does not show a delayed status after an in-flight action enters a sensitive route', async ({ page }) => {
   await loadSourcePageMultiVerse(page, 'https://www.crosswalk.com/faith/source-article');
   await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend',
+      '<a href="https://www.blueletterbible.org/kjv/jhn/3/16/">John 3:16</a>'
+    );
     window.__multiVerseRequests = [];
     window.__resolveMultiVerseRequest = null;
     chrome.runtime.sendMessage = message => {
