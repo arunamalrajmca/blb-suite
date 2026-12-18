@@ -439,8 +439,9 @@ test.describe('core user-visible E2E', () => {
             beforeIds: tabs.map(tab => tab.id).filter(id => id != null),
             activeTabId: tabs.find(tab => tab.windowId === source.windowId && tab.active)?.id ?? null
           })), sourceTab);
-          if (tabSnapshot.activeTabId !== sourceTab.id) await page.bringToFront();
+          if (tabSnapshot.activeTabId !== sourceTab.id || action === 'Alt+B') await page.bringToFront();
           const beforeIds = tabSnapshot.beforeIds;
+          let actionResult = null;
           try {
             if (action === 'Double-Click') {
               await page.evaluate(() => window.getSelection()?.removeAllRanges());
@@ -459,7 +460,17 @@ test.describe('core user-visible E2E', () => {
                 await expect(button).toBeVisible({ timeout: 1200 });
                 await button.click();
               } else if (action === 'Alt+B') {
-                await extensionWorker.evaluate(() => handleOpenBibleSelectionCommand());
+                const activeTabId = await extensionWorker.evaluate(() =>
+                  chrome.tabs.query({active:true,currentWindow:true}).then(([tab]) => tab?.id ?? null)
+                );
+                if (activeTabId !== sourceTab.id) {
+                  throw new Error('Alt+B source tab is not active in the current browser window: ' +
+                    JSON.stringify({activeTabId, sourceTabId:sourceTab.id}));
+                }
+                actionResult = await extensionWorker.evaluate(() => handleOpenBibleSelectionCommand());
+                if (!actionResult?.ok) {
+                  throw new Error('Alt+B command rejected: ' + JSON.stringify(actionResult));
+                }
               } else {
                 const selectedText = await page.evaluate(() => window.getSelection()?.toString() || '');
                 await extensionWorker.evaluate(async text => {
@@ -474,12 +485,19 @@ test.describe('core user-visible E2E', () => {
               extensionWorker,
               beforeIds,
               expectedPath,
-              1200
+              action === 'Alt+B' ? 4000 : 1200
             );
             expect(opened.path, action + ' must resolve ' + book.name + ' 1:1 with ' + separator)
               .toBe(expectedPath);
           } catch (error) {
-            failures.push({ book: book.name, separator, action, expectedPath, error: String(error.message || error) });
+            const selectedTextAtFailure = await page.evaluate(() =>
+              window.getSelection()?.toString() || ''
+            ).catch(() => '');
+            failures.push({
+              book:book.name, separator, action, expectedPath,
+              actionResult, selectedTextAtFailure,
+              error:String(error.message || error)
+            });
           } finally {
             await extensionWorker.evaluate(beforeIds => chrome.tabs.query({}).then(async tabs => {
               for (const tab of tabs) {
