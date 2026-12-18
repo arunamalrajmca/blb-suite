@@ -387,6 +387,11 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         window.addEventListener("popstate", handleSourceRouteChange);
         window.addEventListener("hashchange", handleSourceRouteChange);
         window.addEventListener("pageshow", handleSourceRouteChange);
+        const navigationApi = globalThis.navigation;
+        if (navigationApi?.addEventListener) {
+          navigationApi.addEventListener("navigate", handleSourceRouteChange);
+          cleanupCallbacks.push(() => navigationApi.removeEventListener("navigate", handleSourceRouteChange));
+        }
         cleanupCallbacks.push(() => window.removeEventListener("popstate", handleSourceRouteChange));
         cleanupCallbacks.push(() => window.removeEventListener("hashchange", handleSourceRouteChange));
         cleanupCallbacks.push(() => window.removeEventListener("pageshow", handleSourceRouteChange));
