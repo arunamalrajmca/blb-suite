@@ -458,6 +458,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const settings = await chrome.storage.local.get({
       masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false,
       guardedEntryTestDelayMs:0,
+      guardedEntryTestPreInjectionDelayMs:0,
       guardedEntryTestMainWorldFailure:false,
       guardedEntryTestOptionalRedirectFailure:false
     });
@@ -498,8 +499,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // checks are pending. Re-read them immediately before choosing the bundle.
     const latestSettings = await chrome.storage.local.get({
       masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false,
-      guardedEntryTestDelayMs:0, guardedEntryTestMainWorldFailure:false,
-      guardedEntryTestOptionalRedirectFailure:false
+      guardedEntryTestDelayMs:0, guardedEntryTestPreInjectionDelayMs:0,
+      guardedEntryTestMainWorldFailure:false, guardedEntryTestOptionalRedirectFailure:false
     });
     if (latestSettings.masterEnabled === false ||
         !(await hasHostAccessForTab(liveTab)) ||
@@ -520,6 +521,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!primaryFiles.length) return {ok:false, reason:'no-feature-files-after-guard', timing};
     // Keep optional redirect scripts independent: their failure must not make
     // the core selection bundle or its first interaction fail atomically.
+    // TEST BUILD ONLY: hold after every asynchronous eligibility check so
+    // the browser regression can change history.pushState immediately before
+    // the final URL probe and prove no feature file is injected.
+    const preInjectionDelayMs = Number(latestSettings.guardedEntryTestPreInjectionDelayMs);
+    if (Number.isFinite(preInjectionDelayMs) && preInjectionDelayMs > 0) {
+      await chrome.storage.local.set({guardedEntryTestPreInjectionDelayStartedAt:Date.now()});
+      await new Promise(resolve => setTimeout(resolve, Math.min(preInjectionDelayMs, 10000)));
+      await chrome.storage.local.set({guardedEntryTestPreInjectionDelayCompletedAt:Date.now()});
+    }
     // Narrow the SPA race window further immediately before the first feature
     // file is evaluated; the documentId alone does not detect history.pushState.
     const [preInjectionUrlProbe] = await chrome.scripting.executeScript({
