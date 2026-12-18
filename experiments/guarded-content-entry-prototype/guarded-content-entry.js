@@ -150,8 +150,11 @@
         currentHandler({
           type:'dblclick',
           target:replayTarget,
-          clientX:snapshot.clientX,
-          clientY:snapshot.clientY,
+          // A cloned context target is authoritative for replay. Do not
+          // let the old screen coordinates resolve against the mutated live
+          // node and overwrite the original selected token.
+          clientX:snapshot.replayTarget ? undefined : snapshot.clientX,
+          clientY:snapshot.replayTarget ? undefined : snapshot.clientY,
           detail:snapshot.detail,
           __blbSelectionSnapshot:snapshot.selection
         });
