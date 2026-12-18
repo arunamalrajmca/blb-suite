@@ -28,6 +28,7 @@ This path is independent of the dynamic ordinary-site registration path.
 - `contentScriptFilesForTab()` selects the full 22-file bundle for full-feature/collector hosts, or the two-file redirect-only bundle when only global redirect handling is needed.
 - Sensitive URLs return no scripts.
 - Registration is persistent and reconciled after settings, permission, startup, and extension-update changes.
+- The final registration path re-reads settings and requires `masterEnabled !== false`, current host permission, and current tab eligibility before retaining a registration. The extension-update reconciliation also exits without activating tabs when the master switch is OFF.
 - Current-tab injection and refresh handshakes provide recovery when persistent registration or an existing content context is unavailable.
 
 ### Content bundle lifecycle
