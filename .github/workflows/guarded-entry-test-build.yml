@@ -245,6 +245,7 @@ jobs:
             exit 1
           fi
           if grep -Fq '"gateState":null' "$log_file" &&
+             grep -Fq '"doubleClickComplete":null' "$log_file" &&
              ! grep -Fq '"stage":"selection-message"' "$log_file" &&
              ! grep -Fq '"stage":"open-destination-enter"' "$log_file"; then
             echo "PASS: historical pre-fix routing failed before the full feature handler processed the first interaction."
