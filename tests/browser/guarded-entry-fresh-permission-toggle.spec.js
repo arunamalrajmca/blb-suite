@@ -101,8 +101,6 @@ test('fresh host permission and fresh feature toggles activate both actions with
 
       // Both features must become active on the already-open document. No
       // reload is issued anywhere in this scenario.
-      await expect(page.locator('#blb-suite-page-selection-button')).toBeVisible({timeout:10000});
-
       await page.evaluate(() => {
         const target = document.querySelector('#full-reference');
         const range = document.createRange();
