@@ -261,6 +261,37 @@ test('fresh feature toggles activate both actions without a page reload when sit
         }).map(tab => tab.id).filter(Number.isInteger);
         if (destinationIds.length) await chrome.tabs.remove(destinationIds);
       });
+      await extensionWorker.evaluate(() => {
+        if (!globalThis.__blbFreshToggleTabOperations) {
+          globalThis.__blbFreshToggleTabOperations = [];
+          const originalCreate = chrome.tabs.create.bind(chrome.tabs);
+          chrome.tabs.create = async properties => {
+            const entry = {operation:'create', properties};
+            globalThis.__blbFreshToggleTabOperations.push(entry);
+            try {
+              const result = await originalCreate(properties);
+              entry.result = {id:result?.id, url:result?.url, pendingUrl:result?.pendingUrl};
+              return result;
+            } catch (error) {
+              entry.error = String(error);
+              throw error;
+            }
+          };
+          const originalUpdate = chrome.tabs.update.bind(chrome.tabs);
+          chrome.tabs.update = async (tabId, properties) => {
+            const entry = {operation:'update', tabId, properties};
+            globalThis.__blbFreshToggleTabOperations.push(entry);
+            try {
+              const result = await originalUpdate(tabId, properties);
+              entry.result = {id:result?.id, url:result?.url, pendingUrl:result?.pendingUrl};
+              return result;
+            } catch (error) {
+              entry.error = String(error);
+              throw error;
+            }
+          };
+        }
+      });
       await page.evaluate(() => {
         window.__blbFreshToggleDblClickEvent = null;
         document.addEventListener('dblclick', event => {
@@ -276,6 +307,10 @@ test('fresh feature toggles activate both actions without a page reload when sit
         return root?.hasAttribute('data-blb-verse-context-response') ||
           root?.hasAttribute('data-blb-verse-context-send-error');
       }, null, {timeout:3000, polling:'raf'}).catch(() => {});
+      const tabOperations = await extensionWorker.evaluate(() =>
+        globalThis.__blbFreshToggleTabOperations || []
+      );
+      console.log('BLB_FRESH_TOGGLE_TAB_OPERATIONS ' + JSON.stringify(tabOperations));
       const dblClickDiagnostics = await page.evaluate(() => {
         const root = document.querySelector('#fresh-toggle-article');
         return {
