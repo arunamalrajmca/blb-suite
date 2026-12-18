@@ -290,6 +290,7 @@ test('double-click reference during guarded activation is compared with baseline
     body:'<!doctype html><html><head><title>Early interaction race</title></head><body><article class="article-content"><p>Chapter reference: John 3.</p><p><span id="early-ref">verse</span> 16.</p></article></body></html>'
   }));
   await page.goto('https://example.com/early-interaction-race', {waitUntil:'domcontentloaded'});
+  const navigationStartEpochMs = await page.evaluate(() => performance.timeOrigin);
 
   // Content scripts and the lightweight guard run in Chromium's ISOLATED
   // world. Read their markers there; page.evaluate() sees the page's MAIN
@@ -324,6 +325,7 @@ test('double-click reference during guarded activation is compared with baseline
   }
 
   const startedAt = Date.now();
+  const navigationToGestureMs = Number((startedAt - navigationStartEpochMs).toFixed(3));
   // Simulate a social-feed comment component replacing its text node after
   // the physical gesture but before a delayed guarded replay can run.
   await page.evaluate(() => {
@@ -358,7 +360,9 @@ test('double-click reference during guarded activation is compared with baseline
     await expect.poll(passageIsOpen, {timeout:5000, intervals:[25,50,100]}).toBe(true);
     console.log('BLB_EARLY_INTERACTION_BASELINE_SUCCESS ' + JSON.stringify({
       activationDelayMs:0,
+      navigationToGestureMs,
       actionElapsedMs:Date.now()-startedAt,
+      navigationToDestinationMs:Number((Date.now()-navigationStartEpochMs).toFixed(3)),
       destination:'/kjv/jhn/3/16/'
     }));
     return;
@@ -379,7 +383,9 @@ test('double-click reference during guarded activation is compared with baseline
 
   console.log('BLB_EARLY_INTERACTION_GUARDED_REPLAY_SUCCESS ' + JSON.stringify({
     featureReadyDelayMs,
+    navigationToGestureMs,
     actionElapsedMs:Date.now()-startedAt,
+    navigationToDestinationMs:Number((Date.now()-navigationStartEpochMs).toFixed(3)),
     featureBundleReadyAfterClick:true,
     passageOpened:true,
     conclusion:'The guarded build replayed the captured physical gesture after feature activation.'
