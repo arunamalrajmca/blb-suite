@@ -131,7 +131,8 @@ test('replayed double-click uses its captured selection if a live social-comment
       world:'ISOLATED',
       func:() => ({
         requested:globalThis.__blbSuiteGuardedEntryRequestedV1 === true,
-        handlerReady:typeof globalThis.__blbSuiteDoubleClickBoundV2 === 'function'
+        handlerReady:document.documentElement?.getAttribute('data-blb-test-double-click-handler-ready') === 'true',
+        selectionSnapshot:document.documentElement?.dataset?.blbGuardedSelectionSnapshot || ''
       })
     });
     return probe?.result || null;
@@ -159,6 +160,9 @@ test('replayed double-click uses its captured selection if a live social-comment
   }).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__selectionAtPhysicalGesture), {
     timeout:1000, intervals:[20,50,100]
+  }).toBe('verse');
+  await expect.poll(async () => (await readIsolatedState())?.selectionSnapshot, {
+    timeout:2000, intervals:[20,50,100]
   }).toBe('verse');
   const passageIsOpen = () => extensionWorker.evaluate(async () => {
     const tabs = await chrome.tabs.query({});
