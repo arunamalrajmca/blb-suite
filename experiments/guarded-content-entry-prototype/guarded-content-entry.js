@@ -137,6 +137,9 @@
             if (Number.isFinite(value)) root.dataset['blbGuarded' + key[0].toUpperCase() + key.slice(1)] = value.toFixed(3);
           }
         }
+        if (response?.optionalRedirectInjectionError) {
+          root.dataset.blbGuardedOptionalRedirectInjectionError = String(response.optionalRedirectInjectionError);
+        }
         if (response?.mainWorldInjectionError) {
           root.dataset.blbGuardedMainWorldInjectionError = String(response.mainWorldInjectionError);
         }
