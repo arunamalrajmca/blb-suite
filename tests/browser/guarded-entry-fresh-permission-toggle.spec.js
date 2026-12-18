@@ -116,7 +116,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         selection.removeAllRanges();
         selection.addRange(range);
       });
-      await page.dispatchEvent('body', 'mouseup');
+      await page.evaluate(() => document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true, cancelable:true})));
       const showButton = page.locator('#blb-suite-page-selection-button');
       await expect(showButton).toBeVisible({timeout:10000});
       // Use the actual button handler without a second pointer sequence.
