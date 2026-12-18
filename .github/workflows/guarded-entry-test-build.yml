@@ -67,6 +67,7 @@ jobs:
         shell: bash
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           git fetch origin "$DEFAULT_BRANCH" --depth=1
@@ -75,7 +76,8 @@ jobs:
           # Compare baseline only when its builder, production source, or a
           # shared baseline test/harness input changes. Guard-only experiments
           # do not need to rebuild or rerun the unchanged control.
-          if printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$)'; then
+          # A manual workflow dispatch is the explicit full-comparison path.
+          if [[ "$EVENT_NAME" == 'workflow_dispatch' ]] || printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$)'; then
             echo 'run_baseline=true' >> "$GITHUB_OUTPUT"
             echo 'Baseline comparison required by changed files.'
           else
