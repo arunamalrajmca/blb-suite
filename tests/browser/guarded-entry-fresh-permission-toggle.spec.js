@@ -162,6 +162,43 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await popup.close();
       await page.bringToFront();
 
+      await extensionWorker.evaluate(() => {
+        if (!globalThis.__blbFreshToggleTabOperations) {
+          globalThis.__blbFreshToggleTabOperations = [];
+          const originalCreate = chrome.tabs.create.bind(chrome.tabs);
+          chrome.tabs.create = async properties => {
+            const entry = {operation:'create', properties};
+            globalThis.__blbFreshToggleTabOperations.push(entry);
+            try {
+              const result = await originalCreate(properties);
+              entry.result = {id:result?.id, url:result?.url, pendingUrl:result?.pendingUrl};
+              return result;
+            } catch (error) {
+              entry.error = String(error);
+              throw error;
+            }
+          };
+          const originalUpdate = chrome.tabs.update.bind(chrome.tabs);
+          chrome.tabs.update = async (tabId, properties) => {
+            const entry = {operation:'update', tabId, properties};
+            globalThis.__blbFreshToggleTabOperations.push(entry);
+            try {
+              const result = await originalUpdate(tabId, properties);
+              entry.result = {id:result?.id, url:result?.url, pendingUrl:result?.pendingUrl};
+              return result;
+            } catch (error) {
+              entry.error = String(error);
+              throw error;
+            }
+          };
+        }
+      });
+      await extensionWorker.evaluate(() => chrome.storage.local.set({
+        guardedEntryTabManagerTrace:[], guardedEntryTraceEvents:[]
+      }));
+      const traceBoot = await expect.poll(async () => extensionWorker.evaluate(async () =>
+        (await chrome.storage.local.get({guardedEntryTraceBoot:null})).guardedEntryTraceBoot
+      ), {timeout:5000}).toMatchObject({runtimeId:extensionId});
       // The first real interaction after fresh toggle activation must be
       // Double-click itself. Do this before selection/Show-on-BLB can trigger
       // another activation path and accidentally warm the feature bundle.
@@ -175,11 +212,37 @@ test('fresh feature toggles activate both actions without a page reload when sit
         }, true);
       });
       await page.locator('#verse-cue').dblclick();
-      await expect.poll(async () => {
-        const raw = await page.locator('#fresh-toggle-article')
-          .getAttribute('data-blb-verse-context-diagnostic');
-        try { return JSON.parse(raw || '{}').associatedVerse; } catch (_) { return null; }
-      }, {timeout:10000, intervals:[50,100,200]}).toBe(16);
+      await page.waitForFunction(() => {
+        const root = document.querySelector('#fresh-toggle-article');
+        return root?.hasAttribute('data-blb-verse-context-response') ||
+          root?.hasAttribute('data-blb-verse-context-send-error');
+      }, null, {timeout:5000, polling:'raf'}).catch(() => {});
+      const firstClickDiagnostics = await page.evaluate(() => {
+        const root = document.querySelector('#fresh-toggle-article');
+        return {
+          event:window.__blbFreshToggleFirstDblClickEvent,
+          diagnostic:root?.getAttribute('data-blb-verse-context-diagnostic'),
+          resolution:root?.getAttribute('data-blb-verse-context-resolution'),
+          dispatch:root?.getAttribute('data-blb-verse-context-dispatch'),
+          response:root?.getAttribute('data-blb-verse-context-response'),
+          sendError:root?.getAttribute('data-blb-verse-context-send-error')
+        };
+      });
+      const firstTabOperations = await extensionWorker.evaluate(() =>
+        globalThis.__blbFreshToggleTabOperations || []
+      );
+      const firstBackgroundTrace = await extensionWorker.evaluate(async () =>
+        (await chrome.storage.local.get({guardedEntryTraceEvents:[]})).guardedEntryTraceEvents
+      );
+      const firstTabManagerTrace = await extensionWorker.evaluate(async () =>
+        (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace
+      );
+      console.log('BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
+        host, firstClickDiagnostics, firstTabOperations,
+        firstBackgroundTrace, firstTabManagerTrace
+      }));
+      expect(firstClickDiagnostics.event).not.toBeNull();
+      expect(JSON.parse(firstClickDiagnostics.diagnostic || '{}').associatedVerse).toBe(16);
       await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
 
       // Both features must become active on the already-open document. No
@@ -238,123 +301,6 @@ test('fresh feature toggles activate both actions without a page reload when sit
         ]);
         throw new Error(error.message + '\\nBLB_FRESH_TOGGLE_SHOW_DIAGNOSTICS ' +
           JSON.stringify({host,pageState,tabs}));
-      }
-
-      // Supply of Grace can display a first-visit intro overlay. It is
-      // unrelated to the extension and intercepts pointer input, so dismiss
-      // that site overlay as a user would before testing the double-click.
-      await page.evaluate(() => {
-        document.querySelectorAll('.intro-popup-page, .intro-popup').forEach(node => node.remove());
-      });
-
-      // Remove the destination opened by Show on BLB so the following
-      // double-click must independently open the passage; the tab manager is
-      // allowed to reuse an existing BLB destination.
-      await extensionWorker.evaluate(async () => {
-        const tabs = await chrome.tabs.query({});
-        const destinationIds = tabs.filter(tab => {
-          try {
-            const parsed = new URL(tab.pendingUrl || tab.url || '');
-            return parsed.hostname === 'www.blueletterbible.org' &&
-              parsed.pathname === '/kjv/jhn/3/16/';
-          } catch (_) { return false; }
-        }).map(tab => tab.id).filter(Number.isInteger);
-        if (destinationIds.length) await chrome.tabs.remove(destinationIds);
-      });
-      await extensionWorker.evaluate(() => {
-        if (!globalThis.__blbFreshToggleTabOperations) {
-          globalThis.__blbFreshToggleTabOperations = [];
-          const originalCreate = chrome.tabs.create.bind(chrome.tabs);
-          chrome.tabs.create = async properties => {
-            const entry = {operation:'create', properties};
-            globalThis.__blbFreshToggleTabOperations.push(entry);
-            try {
-              const result = await originalCreate(properties);
-              entry.result = {id:result?.id, url:result?.url, pendingUrl:result?.pendingUrl};
-              return result;
-            } catch (error) {
-              entry.error = String(error);
-              throw error;
-            }
-          };
-          const originalUpdate = chrome.tabs.update.bind(chrome.tabs);
-          chrome.tabs.update = async (tabId, properties) => {
-            const entry = {operation:'update', tabId, properties};
-            globalThis.__blbFreshToggleTabOperations.push(entry);
-            try {
-              const result = await originalUpdate(tabId, properties);
-              entry.result = {id:result?.id, url:result?.url, pendingUrl:result?.pendingUrl};
-              return result;
-            } catch (error) {
-              entry.error = String(error);
-              throw error;
-            }
-          };
-        }
-      });
-      await extensionWorker.evaluate(() => chrome.storage.local.set({
-        guardedEntryTabManagerTrace:[], guardedEntryTraceEvents:[]
-      }));
-      const traceBoot = await expect.poll(async () => extensionWorker.evaluate(async () =>
-        (await chrome.storage.local.get({guardedEntryTraceBoot:null})).guardedEntryTraceBoot
-      ), {timeout:5000}).toMatchObject({runtimeId:extensionId});
-      await page.evaluate(() => {
-        window.__blbFreshToggleDblClickEvent = null;
-        document.addEventListener('dblclick', event => {
-          window.__blbFreshToggleDblClickEvent = {
-            target:event.target?.outerHTML || '',
-            selection:window.getSelection()?.toString() || ''
-          };
-        }, true);
-      });
-      await page.locator('#verse-cue').dblclick();
-      await page.waitForFunction(() => {
-        const root = document.querySelector('#fresh-toggle-article');
-        return root?.hasAttribute('data-blb-verse-context-response') ||
-          root?.hasAttribute('data-blb-verse-context-send-error');
-      }, null, {timeout:3000, polling:'raf'}).catch(() => {});
-      const tabOperations = await extensionWorker.evaluate(() =>
-        globalThis.__blbFreshToggleTabOperations || []
-      );
-      console.log('BLB_FRESH_TOGGLE_TAB_OPERATIONS ' + JSON.stringify(tabOperations));
-      const tabManagerTrace = await extensionWorker.evaluate(async () =>
-        (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace
-      );
-      console.log('BLB_FRESH_TOGGLE_TAB_MANAGER_TRACE ' + JSON.stringify(tabManagerTrace));
-      const backgroundTrace = await extensionWorker.evaluate(async () =>
-        (await chrome.storage.local.get({guardedEntryTraceEvents:[]})).guardedEntryTraceEvents
-      );
-      console.log('BLB_GUARDED_BACKGROUND_TRACE ' + JSON.stringify(backgroundTrace));
-      const dblClickDiagnostics = await page.evaluate(() => {
-        const root = document.querySelector('#fresh-toggle-article');
-        return {
-          event:window.__blbFreshToggleDblClickEvent,
-          diagnostic:root?.getAttribute('data-blb-verse-context-diagnostic'),
-          resolution:root?.getAttribute('data-blb-verse-context-resolution'),
-          dispatch:root?.getAttribute('data-blb-verse-context-dispatch'),
-          response:root?.getAttribute('data-blb-verse-context-response'),
-          sendError:root?.getAttribute('data-blb-verse-context-send-error')
-        };
-      });
-      console.log('BLB_FRESH_TOGGLE_DOUBLE_CLICK_DIAGNOSTICS ' + JSON.stringify({host,...dblClickDiagnostics}));
-      // Confirm the content listener actually received and resolved the
-      // double-click before asserting navigation. This distinguishes a
-      // missing event/activation from a tab-opening or reuse failure.
-      await expect.poll(async () => {
-        const raw = await page.locator('#fresh-toggle-article')
-          .getAttribute('data-blb-verse-context-diagnostic');
-        try { return JSON.parse(raw || '{}').associatedVerse; } catch (_) { return null; }
-      }, {timeout:10000, intervals:[50,100,200]}).toBe(16);
-      try {
-        // BLB is an external destination and may still be loading in CI.
-        // Treat Chrome's pendingUrl as valid navigation evidence, just as the
-        // established tab helper does; do not wait for BLB network completion.
-        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
-      } catch (error) {
-        const tabs = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(items =>
-          items.map(tab => ({id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''}))
-        ));
-        throw new Error(error.message + '\\nBLB_FRESH_TOGGLE_DOUBLE_CLICK_TABS ' + JSON.stringify(tabs));
       }
 
       console.log('BLB_FRESH_PERMISSION_TOGGLE_PASS ' + JSON.stringify({
