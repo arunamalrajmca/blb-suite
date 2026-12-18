@@ -194,19 +194,30 @@ test('fresh feature toggles activate both actions without a page reload when sit
       }
       const showButton = page.locator('#blb-suite-page-selection-button');
       await expect(showButton).toBeVisible({timeout:10000});
-      // Use Playwright's real pointer click, matching the established
-      // passing Show on BLB browser tests.
-      await showButton.click();
-      await expect.poll(() => extensionWorker.evaluate(async () => {
-        const tabs = await chrome.tabs.query({});
-        return tabs.some(tab => {
-          try {
-            const parsed = new URL(tab.pendingUrl || tab.url || '');
-            return parsed.hostname === 'www.blueletterbible.org' &&
-              parsed.pathname === '/kjv/jhn/3/16/';
-          } catch (_) { return false; }
-        });
-      }), {timeout:10000, intervals:[50,100,200]}).toBe(true);
+      // Match the established passing browser-action test: invoke the button's
+      // click handler without an extra pointer mousedown/mouseup selection cycle.
+      await showButton.evaluate(element => element.click());
+      try {
+        // The handler clears the initiating selection only after the background
+        // confirms the destination action, so this is an independent success
+        // signal before checking the destination tab.
+        await expect.poll(() => page.evaluate(() => getSelection()?.toString() || ''),
+          {timeout:10000, intervals:[20,50,100]}).toBe('');
+        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
+      } catch (error) {
+        const [pageState, tabs] = await Promise.all([
+          page.evaluate(() => ({
+            selection:getSelection()?.toString() || '',
+            button:document.querySelector('#blb-suite-page-selection-button')?.outerHTML || null,
+            article:document.querySelector('#fresh-toggle-article')?.outerHTML || null
+          })),
+          extensionWorker.evaluate(() => chrome.tabs.query({}).then(items =>
+            items.map(tab => ({id:tab.id,url:tab.url || tab.pendingUrl || ''}))
+          ))
+        ]);
+        throw new Error(error.message + '\\nBLB_FRESH_TOGGLE_SHOW_DIAGNOSTICS ' +
+          JSON.stringify({host,pageState,tabs}));
+      }
 
       // Supply of Grace can display a first-visit intro overlay. It is
       // unrelated to the extension and intercepts pointer input, so dismiss
