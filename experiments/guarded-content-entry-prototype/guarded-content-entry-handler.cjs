@@ -6,6 +6,7 @@ function createGuardedContentEntryHandler({
   extensionId,
   isSensitiveSiteUrl,
   getSettings,
+  getCurrentUrl = async tab => tab?.url || '',
   shouldInjectContentScriptForTab,
   hasHostAccessForTab,
   contentScriptFilesForTab,
@@ -27,10 +28,30 @@ function createGuardedContentEntryHandler({
       return {ok:false, reason:'not-eligible'};
     }
 
+    // SPA history changes retain the same documentId and sender.url is only
+    // the URL at message dispatch. Re-read the live document URL after awaits.
+    const liveUrl = String(await getCurrentUrl(tab) || '');
+    if (!liveUrl || isSensitiveSiteUrl(liveUrl)) {
+      return {ok:false, reason:'sensitive-document'};
+    }
+    let originalOrigin = '', liveOrigin = '';
+    try {
+      originalOrigin = new URL(sender.url).origin;
+      liveOrigin = new URL(liveUrl).origin;
+    } catch (_) {}
+    if (!originalOrigin || liveOrigin !== originalOrigin) {
+      return {ok:false, reason:'document-url-changed'};
+    }
+    const liveTab = {...tab, url:liveUrl};
+    if (!(await hasHostAccessForTab(liveTab)) ||
+        !(await shouldInjectContentScriptForTab(liveTab, settings))) {
+      return {ok:false, reason:'not-eligible'};
+    }
+
     // Use documentIds, not only tabId: a navigation after the request must
     // never cause the previous document's request to inject into a new page.
     const target = {tabId:tab.id, documentIds:[sender.documentId]};
-    const files = contentScriptFilesForTab({...tab, url:sender.url}, settings);
+    const files = contentScriptFilesForTab(liveTab, settings);
     if (!Array.isArray(files) || files.length === 0) return {ok:false, reason:'no-feature-files'};
 
     await executeScript({target, files, world:'ISOLATED'});
