@@ -179,10 +179,9 @@ test('fresh feature toggles activate both actions without a page reload when sit
       }), {timeout:10000, intervals:[50,100,200]}).toBe('/kjv/jhn/3/16/');
       const showButton = page.locator('#blb-suite-page-selection-button');
       await expect(showButton).toBeVisible({timeout:10000});
-      // Use the actual button handler without a second pointer sequence.
-      // Pointer-clicking the floating button dispatches another mouseup and
-      // can replace the selection context being tested.
-      await showButton.evaluate(element => element.click());
+      // Use Playwright's real pointer click, matching the established
+      // passing Show on BLB browser tests.
+      await showButton.click();
       await expect.poll(() => extensionWorker.evaluate(async () => {
         const tabs = await chrome.tabs.query({});
         return tabs.some(tab => {
