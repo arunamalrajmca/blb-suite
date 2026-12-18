@@ -273,7 +273,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
           dispatch:root?.getAttribute('data-blb-verse-context-dispatch'),
           response:root?.getAttribute('data-blb-verse-context-response'),
           sendError:root?.getAttribute('data-blb-verse-context-send-error'),
-          gateState:root?.getAttribute('data-blb-guarded-double-click-gates')
+          gateState:document.documentElement?.getAttribute('data-blb-guarded-double-click-gates')
         };
       });
       const firstStoredChoices = await extensionWorker.evaluate(async host => {
