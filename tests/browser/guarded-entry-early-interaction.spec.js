@@ -296,7 +296,15 @@ test('double-click reference during guarded activation is compared with baseline
   // world. Read their markers there; page.evaluate() sees the page's MAIN
   // world and cannot observe isolated-world globals.
   const readIsolatedState = () => extensionWorker.evaluate(async () => {
-    const [tab] = await chrome.tabs.query({active:true, currentWindow:true});
+    // Chrome Stable's CDP-loaded extension can leave its wake-up popup target
+    // as the active tab in the worker's current window. Locate the actual test
+    // document by URL instead of assuming tabs.query(active,currentWindow)
+    // refers to the Playwright page under test.
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find(candidate => {
+      const url = String(candidate.url || candidate.pendingUrl || '');
+      return url.startsWith('https://example.com/main-world-injection-failure');
+    });
     if (!tab?.id) return null;
     const [injected] = await chrome.scripting.executeScript({
       target:{tabId:tab.id},
