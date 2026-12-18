@@ -280,23 +280,15 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
     registrationAnchor + "\n  // TEST BUILD ONLY: persistent dynamic registrations load the lightweight guard.\n  files = ['regex-patterns.js', 'guarded-content-entry.js'];",
     'runtime registration function');
 
-  // Route every dynamic-host activation path, including current-tab recovery
-  // and direct executeScript fallback, through the guard. Preserve the original
-  // resolver for the trusted background message handler so it can inject the
-  // actual feature files after independently validating the requesting document.
+  // Keep the normal resolver for current-document activation. When the
+  // user explicitly enables a site feature on an already-open page, inject
+  // that feature bundle directly so the first interaction does not depend on
+  // a second asynchronous guard-to-worker round-trip. The registration wrapper
+  // above still installs only the lightweight guard for future navigations.
   const activationAnchor = 'function isHttpPageUrl(url) {';
-  const activationWrapper = `const guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab;
-contentScriptFilesForTab = function(tab, data) {
-  const files = guardedEntryOriginalContentScriptFilesForTab(tab, data);
-  if (!files.length || !isHttpPageUrl(tab?.url) ||
-      normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME) return files;
-  return ['regex-patterns.js', 'guarded-content-entry.js'];
-};
-
-`;
   background = replaceExactlyOnce(background, activationAnchor,
-    activationWrapper + activationAnchor,
-    'dynamic activation resolver');
+    'const guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab;\\n\\n' + activationAnchor,
+    'original dynamic activation resolver');
 
   // Prevent the current-document fallback from evaluating regex-patterns.js
   // again when the persistent guard registration has already loaded it.
@@ -559,8 +551,8 @@ loadTabs().catch(e=>say(String(e)));
   if (!builtWorker.includes('blbSuiteGuardedContentEntryRequestV1') ||
       !builtWorker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js']") ||
       !builtWorker.includes('guardedEntryOriginalContentScriptFilesForTab') ||
-      !builtWorker.includes("return ['regex-patterns.js', 'guarded-content-entry.js']")) {
-    throw new Error('Guarded-entry bridge was not installed across all dynamic activation paths');
+      builtWorker.includes('contentScriptFilesForTab = function(tab, data)')) {
+    throw new Error('Guarded future-navigation registration or direct current-tab activation contract is invalid');
   }
   for (const requiredTrace of [
     'guardedEntryTraceBoot',
