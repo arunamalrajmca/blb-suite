@@ -211,6 +211,18 @@ async function loadSourcePageMultiVerse(page, sourceUrl, enabled = true) {
   if (enabled) await page.waitForSelector('button[id$="-multiverse"]');
 }
 
+test('source-page collector stops collecting after a sensitive SPA route transition', async ({ page }) => {
+  await loadSourcePageMultiVerse(page, 'https://www.crosswalk.com/faith/source-article');
+  await expect(page.locator('button[id$="-multiverse"]')).toBeVisible();
+  await page.evaluate(() => history.pushState({}, '', '/medical-record'));
+  await page.locator('button[id$="-multiverse"]').click();
+  const state = await page.evaluate(() => ({
+    requestCount:(window.__multiVerseRequests || []).length,
+    buttonPresent:!!document.querySelector('button[id$="-multiverse"]')
+  }));
+  expect(state).toEqual({requestCount:0,buttonPresent:false});
+});
+
 test.describe('real-browser source URL redirect regressions', () => {
   test('MAIN-world sensitive URL gate stays in parity with the canonical isolated-world policy', async ({ page }) => {
     await page.setContent('<!doctype html><title>Sensitive URL policy parity</title>');
