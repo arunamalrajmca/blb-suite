@@ -96,3 +96,71 @@ test('double-click reference during guarded activation is compared with baseline
     conclusion:'The guarded build replayed the captured physical gesture after feature activation.'
   }));
 });
+
+
+test('first double-click is replayed when MAIN-world collector injection fails after isolated activation', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  test.setTimeout(45000);
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'example.com':true},
+    doubleClickBlbSites:{'example.com':true},
+    guardedEntryTestDelayMs:0,
+    guardedEntryTestFeatureReadyDelayMs:1800,
+    guardedEntryTestMainWorldFailure:true
+  });
+
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>Partial guarded activation</title></head><body><article class="article-content"><p>Chapter reference: John 3.</p><p><span id="early-ref">verse</span> 16.</p></article></body></html>'
+  }));
+  await page.goto('https://example.com/main-world-injection-failure', {waitUntil:'domcontentloaded'});
+
+  const readIsolatedState = () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true, currentWindow:true});
+    if (!tab?.id) return null;
+    const [injected] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      world:'ISOLATED',
+      func:() => ({
+        doubleClickHandlerReady:typeof window.__blbSuiteDoubleClickBoundV2 === 'function',
+        guardedRequest:window.__blbSuiteGuardedEntryRequestedV1 === true
+      })
+    });
+    return injected?.result || null;
+  });
+
+  await expect.poll(async () => (await readIsolatedState())?.guardedRequest, {
+    timeout:10000, intervals:[25,50,100]
+  }).toBe(true);
+  expect((await readIsolatedState())?.doubleClickHandlerReady).toBe(false);
+
+  await page.locator('#early-ref').dblclick();
+  await expect.poll(() => page.locator('html').getAttribute(
+    'data-blb-guarded-main-world-injection-error'
+  ), {timeout:5000, intervals:[25,50,100]}).toContain('Forced MAIN-world injection failure fixture');
+
+  await expect.poll(async () => (await readIsolatedState())?.doubleClickHandlerReady, {
+    timeout:10000, intervals:[25,50,100]
+  }).toBe(true);
+
+  const passageIsOpen = async () => extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.some(tab => {
+      try {
+        const url = new URL(String(tab.url || tab.pendingUrl || ''));
+        return url.hostname === 'www.blueletterbible.org' &&
+          url.pathname.startsWith('/kjv/jhn/3/16');
+      } catch (_) { return false; }
+    });
+  });
+  await expect.poll(passageIsOpen, {timeout:10000, intervals:[25,50,100]}).toBe(true);
+  console.log('BLB_PARTIAL_ACTIVATION_REPLAY_PASS ' + JSON.stringify({
+    mainWorldInjectionFailed:true,
+    isolatedHandlerReady:true,
+    originalGestureReplayed:true,
+    destination:'/kjv/jhn/3/16/'
+  }));
+});
