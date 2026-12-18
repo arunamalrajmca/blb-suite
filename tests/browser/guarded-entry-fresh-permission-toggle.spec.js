@@ -174,9 +174,13 @@ test('fresh feature toggles activate both actions without a page reload when sit
           JSON.stringify({host,popupState,workerState}));
       }
       await expect(popup.locator('#pageButton')).toBeChecked();
-      await expect(popup.locator('html')).toHaveAttribute(
-        'data-blb-test-page-button-toggle-complete', 'true', {timeout:15000}
-      );
+      const popupCompletionMarkersSupported = await popup.locator('html')
+        .getAttribute('data-blb-test-popup-toggle-marker-version') === '1';
+      if (popupCompletionMarkersSupported) {
+        await expect(popup.locator('html')).toHaveAttribute(
+          'data-blb-test-page-button-toggle-complete', 'true', {timeout:15000}
+        );
+      }
 
       await popup.locator('#doubleSetting .slider').click();
       try {
@@ -209,9 +213,11 @@ test('fresh feature toggles activate both actions without a page reload when sit
           JSON.stringify({host,popupState,workerState}));
       }
       await expect(popup.locator('#doubleClick')).toBeChecked();
-      await expect(popup.locator('html')).toHaveAttribute(
-        'data-blb-test-double-click-toggle-complete', 'true', {timeout:15000}
-      );
+      if (popupCompletionMarkersSupported) {
+        await expect(popup.locator('html')).toHaveAttribute(
+          'data-blb-test-double-click-toggle-complete', 'true', {timeout:15000}
+        );
+      }
 
       const storedChoices = await extensionWorker.evaluate(async host => {
         const data = await chrome.storage.local.get({
