@@ -80,7 +80,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       const host = document.querySelector('#comment-host') || document.body;
       host.appendChild(article);
     });
-    await expect(page.locator('#verse-cue')).toHaveText('verse');
+    await expect(page.locator('#verse-cue')).toHaveText('John 3:16');
 
     const popup = await context.newPage();
     try {
