@@ -27,7 +27,7 @@
   const captureDoubleClick = event => {
     if (typeof globalThis.__blbSuiteDoubleClickBoundV2 === 'function') return;
     if (!event || !event.target || !globalThis.document?.documentElement?.contains(event.target)) return;
-    const target = event.target instanceof Element ? event.target : null;
+    const target = event.target?.nodeType === 1 ? event.target : null;
     let replayTarget = null;
     let contextText = '';
     if (target) {
@@ -53,7 +53,7 @@
             if (current === contextBlock) {
               let clonedTarget = clone;
               for (const index of path) clonedTarget = clonedTarget?.childNodes?.[index] || null;
-              if (clonedTarget instanceof Element) {
+              if (clonedTarget?.nodeType === 1) {
                 replayTarget = clonedTarget;
                 contextText = originalContextText.replace(/\s+/g, ' ').trim();
               }
