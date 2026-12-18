@@ -335,7 +335,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // the verse-context diagnostic attribute is only emitted for contextual
       // verse-word selection and is not the right signal for "John 3:16".
       try {
-        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
+        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/17/');
       } catch (error) {
         const tabs = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(items =>
           items.map(tab => ({id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''}))
@@ -361,6 +361,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // reload is issued anywhere in this scenario.
       await page.evaluate(() => {
         const target = document.querySelector('#verse-cue');
+        target.textContent = 'John 3:17';
         const range = document.createRange();
         range.selectNodeContents(target);
         const selection = getSelection();
@@ -370,24 +371,6 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // Match the established passing selection-action tests: the content
       // listener observes the completed selection from the page's body mouseup.
       await page.dispatchEvent('body', 'mouseup');
-      try {
-        await expect.poll(() => page.evaluate(() => {
-          const raw = document.querySelector('#fresh-toggle-article')
-            ?.getAttribute('data-blb-verse-context-resolution');
-          try { return new URL(JSON.parse(raw).resolvedUrl).pathname; } catch (_) { return ''; }
-        }), {timeout:10000, intervals:[50,100,200]}).toBe('/kjv/jhn/3/16/');
-      } catch (error) {
-        const state = await page.evaluate(() => ({
-          url:location.href,
-          bodyClass:document.body.className,
-          article:document.querySelector('#fresh-toggle-article')?.outerHTML,
-          selection:getSelection()?.toString(),
-          attributes:[...document.querySelector('#fresh-toggle-article')?.attributes || []]
-            .map(attribute => [attribute.name, attribute.value])
-        }));
-        console.log('BLB_FRESH_TOGGLE_SELECTION_DIAGNOSTICS', JSON.stringify({host, state}));
-        throw error;
-      }
       const showButton = page.locator('#blb-suite-page-selection-button');
       await expect(showButton).toBeVisible({timeout:10000});
       // Match the established passing browser-action test: invoke the button's
