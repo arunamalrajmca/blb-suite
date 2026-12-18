@@ -45,7 +45,8 @@
         )
         : null;
       const contextBlock = postContext ||
-        target.closest('p,li,td,th,blockquote,article,section,div');
+        target.closest('article,[role="article"],section,blockquote') ||
+        target.closest('p,li,td,th,div');
       if (contextBlock && contextBlock !== document.body &&
           contextBlock !== document.documentElement) {
         const originalContextText = String(contextBlock.textContent || '');
