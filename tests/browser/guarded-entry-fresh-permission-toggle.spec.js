@@ -6,6 +6,7 @@ const scenarios = [
   // Use a known English Christian site: generic/demo hosts can be hidden by
   // the popup's language classifier, which is unrelated to fresh-toggle
   // activation and would make this harness assert the wrong behavior.
+  {host:'gracelifebiblechurch.com', url:'https://gracelifebiblechurch.com/the-art-of-spiritual-bodybuilding-learning-to-be-kindly-affectionate/'},
   {host:'supplyofgrace.com', url:'https://www.supplyofgrace.com/'}
 ];
 
