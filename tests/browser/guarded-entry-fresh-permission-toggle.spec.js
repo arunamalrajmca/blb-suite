@@ -36,6 +36,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
     // specifically about the first-use feature-toggle activation race, not
     // Chrome's native permission prompt UI. Clear both saved choices before
     // each site trial so both toggles are genuinely enabled afresh.
+    await extensionWorker.evaluate(() => chrome.storage.local.set({masterEnabled:true}));
     await clearSiteChoices(extensionWorker, host);
     const permissionGranted = await extensionWorker.evaluate(pattern =>
       chrome.permissions.contains({origins:[pattern]}), originPattern);
@@ -43,9 +44,28 @@ test('fresh feature toggles activate both actions without a page reload when sit
     await page.route(url, route => route.fulfill({
       status:200,
       contentType:'text/html',
-      body:'<!doctype html><html lang="en"><head><title>Fresh permission toggle test</title></head><body><article id="fresh-toggle-article" class="article-content"><p>Chapter reference: John 3.</p><p><span id="verse-cue">verse</span> 16.</p></article></body></html>'
+      body:'<!doctype html><html lang="en"><head><title>Fresh permission toggle test</title></head><body></body></html>'
     }));
     await page.goto(url, {waitUntil:'domcontentloaded'});
+    await expect(page.locator('body')).toBeVisible();
+    await page.waitForTimeout(1000);
+    // Match the established browser-action fixture: append the article only
+    // after the site's document and content script have finished loading.
+    await page.evaluate(() => {
+      const article = document.createElement('article');
+      article.id = 'fresh-toggle-article';
+      article.className = 'article-content';
+      const chapter = document.createElement('p');
+      chapter.textContent = 'Chapter reference: John 3.';
+      const verse = document.createElement('p');
+      const cue = document.createElement('span');
+      cue.id = 'verse-cue';
+      cue.textContent = 'verse';
+      verse.appendChild(cue);
+      verse.appendChild(document.createTextNode(' 16.'));
+      article.append(chapter, verse);
+      document.body.appendChild(article);
+    });
     await expect(page.locator('#verse-cue')).toHaveText('verse');
 
     const popup = await context.newPage();
@@ -118,7 +138,9 @@ test('fresh feature toggles activate both actions without a page reload when sit
       });
       // Match the established passing selection-action tests: the content
       // listener observes the completed selection from the page's body mouseup.
-      await page.dispatchEvent('body', 'mouseup');
+      await page.locator('#verse-cue').evaluate(element => {
+        element.dispatchEvent(new MouseEvent('mouseup', {bubbles:true, cancelable:true, view:window}));
+      });
       await expect.poll(() => page.evaluate(() => {
         const raw = document.querySelector('#fresh-toggle-article')
           ?.getAttribute('data-blb-verse-context-resolution');
