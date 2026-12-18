@@ -3,9 +3,9 @@
 const {test, expect} = require('./fixtures');
 
 const scenarios = [
-  {host:'example.com', url:'https://example.com/fresh-toggle-activation'},
-  {host:'gov.scot', url:'https://www.gov.scot/fresh-toggle-activation'},
-  {host:'supplyofgrace.com', url:'https://www.supplyofgrace.com/fresh-toggle-activation'}
+  {host:'example.com', url:'https://example.com/'},
+  {host:'gov.scot', url:'https://www.gov.scot/'},
+  {host:'supplyofgrace.com', url:'https://www.supplyofgrace.com/'}
 ];
 
 async function clearSiteChoices(extensionWorker, host) {
@@ -41,11 +41,6 @@ test('fresh feature toggles activate both actions without a page reload when sit
     const permissionGranted = await extensionWorker.evaluate(pattern =>
       chrome.permissions.contains({origins:[pattern]}), originPattern);
     expect(permissionGranted).toBe(true);
-    await page.route(url, route => route.fulfill({
-      status:200,
-      contentType:'text/html',
-      body:'<!doctype html><html lang="en"><head><title>Fresh permission toggle test</title></head><body></body></html>'
-    }));
     await page.goto(url, {waitUntil:'domcontentloaded'});
     await expect(page.locator('body')).toBeVisible();
     await page.waitForTimeout(1000);
