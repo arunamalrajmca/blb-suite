@@ -73,7 +73,7 @@ test('measures navigation-to-first-working Double-click action over fresh docume
       }), { timeout: 10000, intervals: [25, 50, 100, 200] }).toBe(true);
       elapsedMs = Number((await page.evaluate(() => performance.now())).toFixed(3));
     } catch (error) {
-      failure = String(error?.message || error).split('\\n')[0];
+      failure = String(error?.message || error).split('\n')[0];
     }
     samples.push({ sample, navigationPath: path, navigationStart, navigationToFirstWorkingActionMs: elapsedMs, failure });
   }
