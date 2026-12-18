@@ -73,9 +73,24 @@ The existing `guarded-entry-benchmark.html` remains available for 10-sample isol
 - The static manifest-matched BLB/PDF/HTML bundle is not changed by the guarded-entry prototype.
 - The persistent-registration and lifecycle integration tests use mocked Chrome APIs. They are not a real browser/service-worker restart test.
 
+## Latest first-action results — 2026-12-18
+
+The benchmark artifact from workflow [#50343328798](https://github.com/arunamalrajmca/blb-suite/actions/runs/50343328798) contains 10 fresh-navigation samples per build for each action. Both benchmark steps succeeded and uploaded all raw samples (10/10 successful per case; no failures or timeouts).
+
+| First action | Legacy baseline median / p95 | Guarded build median / p95 |
+|---|---:|---:|
+| Ordinary-site first Double-click | 191.6 / 389.8 ms | 199.9 / 399.4 ms |
+| Christianity.com MAIN-world Bible-link click | 157.1 / 195.6 ms | 174.6 / 193.9 ms |
+
+The guarded medians were 8.3 ms slower for ordinary-site Double-click and 17.5 ms slower for the Christianity.com click. The ordinary-site p95 was 9.6 ms slower; Christianity.com p95 was 1.7 ms faster. This is a single same-run Chromium CI comparison, not a promise about latency on user hardware. It shows a modest median overhead with no first-action failures; the small sample and CI runner variability should be considered.
+
+The benchmark run's overall workflow initially failed in a separate Chrome Stable migration-test setup because the test attempted to create a MAIN-world registration ID that could already exist. The test was corrected to update the current registration in place. The corrected full guarded-build workflow [#50344535943](https://github.com/arunamalrajmca/blb-suite/actions/runs/50344535943) then completed successfully, including the Chrome Stable guarded-build, first-interaction/fresh-toggle, and extension-update recovery checks. Its baseline comparison was intentionally skipped because that commit changed only the migration test. The raw benchmark JSON remains in artifact `guarded-entry-first-action-benchmark-results` from run #50343328798.
+
+The manually verified candidate is preserved separately at commit `b57aa9004c010fc718a515eebd2aad7505062b92` on branch `snapshot/pr-1449-brave-chrome-7of7-2026-12-18`. PR #1449 has been restored to that commit. The 17 benchmark/test-harness follow-up commits remain on `experiment/guarded-entry-first-action-benchmark`; no production extension files changed after the snapshot.
+
 ## Remaining production blockers
 
-1. Complete and review the repeatable navigation-to-first-working-action comparison on the legacy baseline and guarded build. The new workflow measures 10 first Double-click actions on an ordinary configured site and 10 first Christianity.com Bible-link actions through the MAIN-world guard per build. The run must pass and both distributions must be reviewed. The existing isolated-ready and MAIN-world-ready markers remain supporting diagnostics only; do not treat readiness timings as first-action timings.
+1. Decide whether the measured median overhead is acceptable for the target hardware. The current CI comparison had no action failures, and p95 was mixed (slightly slower for ordinary-site Double-click, slightly faster for Christianity.com). Repeat the benchmark on a second full baseline/guarded run if a stronger cross-run performance conclusion is needed. The existing isolated-ready and MAIN-world-ready markers remain supporting diagnostics only; do not treat readiness timings as first-action timings.
 
 ## Disposable Brave test build
 
