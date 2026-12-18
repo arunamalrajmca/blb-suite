@@ -194,8 +194,14 @@ test('fresh feature toggles activate both actions without a page reload when sit
         (await chrome.storage.local.get({guardedEntryTraceBoot:null})).guardedEntryTraceBoot
       );
       const traceEnabled = traceBoot?.runtimeId === extensionId;
+      const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
+        String(process.env.BLB_EXTENSION_PATH || '')
+      );
       if (traceBoot && !traceEnabled) {
         throw new Error('Diagnostic startup marker belongs to a different extension worker');
+      }
+      if (!isLegacyBaseline && !traceEnabled) {
+        throw new Error('Guarded test build did not write its diagnostic startup marker');
       }
       console.log('BLB_GUARDED_TRACE_CAPABILITY ' + JSON.stringify({
         extensionId, traceEnabled, traceRuntimeId:traceBoot?.runtimeId || null
