@@ -87,6 +87,43 @@ function buildGuardedEntryExtension(outputPath = defaultOutput, options = {}) {
     fs.writeFileSync(popupPath, popup);
   }
 
+  // TEST BUILD ONLY: expose when the popup's asynchronous feature-toggle
+  // handler has completed its background activation handshake. This lets the
+  // browser test close the popup at the same observable point as a completed
+  // user action, rather than racing only the earlier storage write.
+  const popupPath = path.join(output, 'popup.js');
+  let popupSource = fs.readFileSync(popupPath, 'utf8');
+  const popupToggleMarkers = [
+    [
+      `async function handlePageButtonToggle(on) {
+  await setIndependentSiteFeature('pageButton', on);
+}`,
+      `async function handlePageButtonToggle(on) {
+  try { await setIndependentSiteFeature('pageButton', on); }
+  finally {
+    try { document.documentElement?.setAttribute('data-blb-test-page-button-toggle-complete', String(on)); } catch (_) {}
+  }
+}`,
+      'page-button toggle completion marker'
+    ],
+    [
+      `async function handleDoubleClickToggle(on) {
+  await setIndependentSiteFeature('doubleClick', on);
+}`,
+      `async function handleDoubleClickToggle(on) {
+  try { await setIndependentSiteFeature('doubleClick', on); }
+  finally {
+    try { document.documentElement?.setAttribute('data-blb-test-double-click-toggle-complete', String(on)); } catch (_) {}
+  }
+}`,
+      'double-click toggle completion marker'
+    ]
+  ];
+  for (const [before, after, label] of popupToggleMarkers) {
+    popupSource = replaceExactlyOnce(popupSource, before, after, label);
+  }
+  fs.writeFileSync(popupPath, popupSource);
+
   // TEST BUILD ONLY: temporarily evaluate Bible Study Tools as a candidate
   // MAIN-world click-guard host. The repository's production registry remains
   // unchanged; this entry exists only in the disposable unpacked copy.
