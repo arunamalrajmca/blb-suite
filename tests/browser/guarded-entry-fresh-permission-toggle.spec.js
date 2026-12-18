@@ -1,6 +1,7 @@
 'use strict';
 
 const {test, expect} = require('./fixtures');
+const {waitForBlbTabPath} = require('./extension-test-helpers');
 
 const scenarios = [
   // Use a known English Christian site: generic/demo hosts can be hidden by
