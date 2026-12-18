@@ -83,6 +83,21 @@ test('refuses to write the experiment over the production extension directory', 
 });
 
 
+test('current-tab guard ablation recreates the pre-fix resolver while preserving the corrected default', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-guarded-entry-current-tab-ablation-'));
+  const output = path.join(root, 'legacy-current-tab-guard');
+  try {
+    buildGuardedEntryExtension(output, {guardCurrentTabActivation:true});
+    const worker = fs.readFileSync(path.join(output, 'background.js'), 'utf8');
+    assert.match(worker, /contentScriptFilesForTab = function\(tab, data\)/);
+    assert.match(worker, /return \['regex-patterns\.js', 'guarded-content-entry\.js'\]/);
+    assert.ok(worker.includes('guardedEntryOriginalContentScriptFilesForTab(tab, settings)'),
+      'the bridge must retain the original full feature resolver');
+  } finally {
+    fs.rmSync(root, {recursive:true, force:true});
+  }
+});
+
 test('MAIN-world policy ablation restores a coherent legacy file order and guard', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-guarded-entry-main-world-ablation-'));
   const output = path.join(root, 'unpacked');
