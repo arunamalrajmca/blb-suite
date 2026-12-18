@@ -190,6 +190,14 @@ test('fresh feature toggles activate both actions without a page reload when sit
         if (destinationIds.length) await chrome.tabs.remove(destinationIds);
       });
       await page.locator('#verse-cue').dblclick();
+      // Confirm the content listener actually received and resolved the
+      // double-click before asserting navigation. This distinguishes a
+      // missing event/activation from a tab-opening or reuse failure.
+      await expect.poll(async () => {
+        const raw = await page.locator('#fresh-toggle-article')
+          .getAttribute('data-blb-verse-context-diagnostic');
+        try { return JSON.parse(raw || '{}').associatedVerse; } catch (_) { return null; }
+      }, {timeout:10000, intervals:[50,100,200]}).toBe(16);
       await expect.poll(() => extensionWorker.evaluate(async () => {
         const tabs = await chrome.tabs.query({});
         return tabs.some(tab => {
