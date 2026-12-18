@@ -303,7 +303,7 @@ test('double-click reference during guarded activation is compared with baseline
     const tabs = await chrome.tabs.query({});
     const tab = tabs.find(candidate => {
       const url = String(candidate.url || candidate.pendingUrl || '');
-      return url.startsWith('https://example.com/main-world-injection-failure');
+      return url.startsWith('https://example.com/early-interaction-race');
     });
     if (!tab?.id) return null;
     const [injected] = await chrome.scripting.executeScript({
@@ -426,7 +426,13 @@ test('first double-click is replayed when MAIN-world collector injection fails a
   await page.goto('https://example.com/main-world-injection-failure', {waitUntil:'domcontentloaded'});
 
   const readIsolatedState = () => extensionWorker.evaluate(async () => {
-    const [tab] = await chrome.tabs.query({active:true, currentWindow:true});
+    // Chrome Stable may leave the extension wake-up popup active. Resolve the
+    // exact test document rather than assuming the active tab is the page.
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find(candidate => {
+      const url = String(candidate.url || candidate.pendingUrl || '');
+      return url.startsWith('https://example.com/main-world-injection-failure');
+    });
     if (!tab?.id) return null;
     const [injected] = await chrome.scripting.executeScript({
       target:{tabId:tab.id},
