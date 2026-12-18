@@ -105,6 +105,27 @@ test('measures navigation-to-first-working MAIN-world Bible-link action over fre
     guardedEntryTestFeatureReadyDelayMs: 0
   });
 
+  await page.route('https://www.christianity.com/**', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html',
+    body: '<!doctype html><html><head><title>MAIN-world first action benchmark</title></head><body><article><p>Read this passage:</p><a id="first-main-action-ref" href="https://www.christianity.com/bible/esv/john/3-16?ref=benchmark">John 3:16</a></article></body></html>'
+  }));
+
+  // Establish the supported collector host on an already-open tab, exactly as
+  // enabling a site feature does. The persistent registration is then tested
+  // on subsequent fresh documents rather than assumed to exist globally.
+  await page.goto('https://www.christianity.com/first-action-benchmark-warmup', { waitUntil: 'domcontentloaded' });
+  const warmupTabId = await extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return tab?.id ?? null;
+  });
+  expect(warmupTabId).not.toBeNull();
+  const activated = await extensionWorker.evaluate(async tabId => {
+    if (typeof ensureContentScriptInTabWithRetry !== 'function') return false;
+    return await ensureContentScriptInTabWithRetry(tabId);
+  }, warmupTabId);
+  expect(activated, 'Christianity.com should register its isolated and MAIN-world feature scripts').toBe(true);
+
   await expect.poll(() => extensionWorker.evaluate(async () => {
     const registrations = await chrome.scripting.getRegisteredContentScripts();
     return registrations.some(registration =>
@@ -113,12 +134,6 @@ test('measures navigation-to-first-working MAIN-world Bible-link action over fre
       (registration.js || []).includes('redirect-christianity-main-world.js')
     );
   }), { timeout: 15000, intervals: [50, 100, 200] }).toBe(true);
-
-  await page.route('https://www.christianity.com/**', route => route.fulfill({
-    status: 200,
-    contentType: 'text/html',
-    body: '<!doctype html><html><head><title>MAIN-world first action benchmark</title></head><body><article><p>Read this passage:</p><a id="first-main-action-ref" href="https://www.christianity.com/bible/esv/john/3-16?ref=benchmark">John 3:16</a></article></body></html>'
-  }));
 
   const samples = [];
   for (let sample = 1; sample <= SAMPLE_COUNT; sample++) {
