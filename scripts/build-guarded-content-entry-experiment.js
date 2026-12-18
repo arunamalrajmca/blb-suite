@@ -178,6 +178,57 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
 
   const backgroundPath = path.join(output, 'background.js');
   let background = fs.readFileSync(backgroundPath, 'utf8');
+  // TEST BUILD ONLY: trace the actual BLB tab-reuse/create decision in the
+  // service worker. Persist the trace so worker suspension cannot erase it.
+  const tabManagerAnchor = `async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) {
+  const target = String(url || '');
+  const key = canonicalBlbTabKey(target);
+`;
+  const tabManagerReplacement = `async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) {
+  const target = String(url || '');
+  const key = canonicalBlbTabKey(target);
+  const trace = async entry => {
+    try {
+      const stored = await chrome.storage.local.get({guardedEntryTabManagerTrace:[]});
+      const rows = Array.isArray(stored.guardedEntryTabManagerTrace) ? stored.guardedEntryTabManagerTrace : [];
+      rows.push({at:Date.now(), target, key, ...entry});
+      await chrome.storage.local.set({guardedEntryTabManagerTrace:rows.slice(-100)});
+    } catch (_) {}
+  };
+  await trace({stage:'enter',active:!!active,forceNew:!!forceNew,rememberedId:blbLogicalTabRegistry.get(key) ?? null});
+`;
+  background = replaceExactlyOnce(background, tabManagerAnchor, tabManagerReplacement,
+    'test-only BLB tab-manager trace');
+  const createAnchor = `  const created = await chrome.tabs.create({url:target, active:!!active});
+  if (created?.id != null) {
+`;
+  const createReplacement = `  await trace({stage:'create-call',active:!!active});
+  const created = await chrome.tabs.create({url:target, active:!!active});
+  await trace({stage:'create-result',id:created?.id ?? null,url:created?.url || '',pendingUrl:created?.pendingUrl || ''});
+  if (created?.id != null) {
+`;
+  background = replaceExactlyOnce(background, createAnchor, createReplacement,
+    'test-only BLB tab create trace');
+  const reusedAnchor = `    if (remembered?.id != null && rememberedIsBlbTab) {
+      return {tab: remembered, reused: true};
+    }
+`;
+  const reusedReplacement = `    if (remembered?.id != null && rememberedIsBlbTab) {
+      await trace({stage:'reuse-remembered',id:remembered.id,url:rememberedUrl});
+      return {tab: remembered, reused: true};
+    }
+`;
+  background = replaceExactlyOnce(background, reusedAnchor, reusedReplacement,
+    'test-only remembered-tab trace');
+  const queryAnchor = `      const liveTabs = await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
+      const existing = liveTabs.find(t => canonicalBlbTabKey(t?.pendingUrl || t?.url || '') === key);
+`;
+  const queryReplacement = `      const liveTabs = await chrome.tabs.query({url:'https://www.blueletterbible.org/*'});
+      const existing = liveTabs.find(t => canonicalBlbTabKey(t?.pendingUrl || t?.url || '') === key);
+      await trace({stage:'query-result',tabs:liveTabs.map(t=>({id:t.id,url:t.url || '',pendingUrl:t.pendingUrl || ''})),matched:existing ? {id:existing.id,url:existing.url || '',pendingUrl:existing.pendingUrl || ''} : null});
+`;
+  background = replaceExactlyOnce(background, queryAnchor, queryReplacement,
+    'test-only BLB query trace');
   const registrationAnchor = 'async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_SCRIPT_FILES, permissionCheck = hasHostAccessForTab) {';
   background = replaceExactlyOnce(background, registrationAnchor,
     registrationAnchor + "\n  // TEST BUILD ONLY: persistent dynamic registrations load the lightweight guard.\n  files = ['regex-patterns.js', 'guarded-content-entry.js'];",
