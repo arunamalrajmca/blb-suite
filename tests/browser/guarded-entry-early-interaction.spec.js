@@ -181,9 +181,17 @@ test('replayed double-click uses its captured selection if a live social-comment
       } catch (_) { return false; }
     });
   });
-  await expect.poll(readIsolatedState, {
-    timeout:8000, intervals:[50,100,200]
-  }).toMatchObject({contentLoaded:true,handlerReady:true,sensitive:false});
+  let lastReplayState = null;
+  try {
+    await expect.poll(async () => {
+      lastReplayState = await readIsolatedState();
+      return lastReplayState;
+    }, {timeout:8000, intervals:[50,100,200]}).toMatchObject({
+      contentLoaded:true,handlerReady:true,sensitive:false
+    });
+  } catch (error) {
+    throw new Error(`Double-click handler did not become ready: ${JSON.stringify(lastReplayState)}; ${error.message}`);
+  }
   await expect.poll(passageIsOpen, {timeout:8000, intervals:[25,50,100]}).toBe(true);
 });
 
