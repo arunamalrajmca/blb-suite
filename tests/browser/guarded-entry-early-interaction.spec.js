@@ -3,6 +3,10 @@ const { test, expect } = require('./fixtures');
 test('does not inject the feature bundle when an SPA enters a sensitive route during bridge delay', async ({
   page, extensionStorage, extensionWorker
 }) => {
+  const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
+    String(process.env.BLB_EXTENSION_PATH || '')
+  );
+  test.skip(isLegacyBaseline, 'The SPA bridge race exists only in the guarded entry path.');
   test.setTimeout(30000);
   await extensionStorage.set({
     masterEnabled:true,
@@ -45,6 +49,10 @@ test('does not inject the feature bundle when an SPA enters a sensitive route du
 test('does not inject features when the master toggle turns OFF during bridge delay', async ({
   page, extensionStorage, extensionWorker
 }) => {
+  const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
+    String(process.env.BLB_EXTENSION_PATH || '')
+  );
+  test.skip(isLegacyBaseline, 'The guarded bridge settings race does not exist on the legacy baseline.');
   test.setTimeout(30000);
   await extensionStorage.set({
     masterEnabled:true,
