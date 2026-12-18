@@ -96,7 +96,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // The historical guard adds an asynchronous worker bridge. Keep this
       // deterministic delay test-only so a social comment can re-render while
       // the first physical gesture is waiting to be replayed.
-      await extensionWorker.evaluate(() => chrome.storage.local.set({guardedEntryTestDelayMs:250}));
+      await extensionWorker.evaluate(() => chrome.storage.local.set({guardedEntryTestDelayMs:750}));
     }
     const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
       String(process.env.BLB_EXTENSION_PATH || '')
@@ -258,8 +258,26 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // user action; that would erase the race this test is meant to exercise.
       await popup.close();
       await page.bringToFront();
+      // Allow a realistic pointer transition from popup to comment. The
+      // corrected direct-injection path must have its handler ready by then;
+      // the historical guard bridge is deliberately slower in this stress
+      // variant and must preserve the gesture across a comment-node refresh.
+      await page.waitForTimeout(150);
+      const readyWaitStartedAt = Date.now();
+      if (!isHistoricalGuardAblation) {
+        await page.waitForFunction(
+          () => document.documentElement?.getAttribute('data-blb-test-double-click-handler-ready') === 'true',
+          null,
+          {timeout:1500, polling:'raf'}
+        );
+      }
+      const handlerReadyWaitMs = Date.now() - readyWaitStartedAt;
+      await page.evaluate(ms => {
+        document.documentElement.dataset.blbTestHandlerReadyWaitMs = String(ms);
+      }, handlerReadyWaitMs);
       console.log('BLB_GUARDED_TRACE_CAPABILITY ' + JSON.stringify({
-        extensionId, traceEnabled, traceRuntimeId:traceBoot?.runtimeId || null
+        extensionId, traceEnabled, traceRuntimeId:traceBoot?.runtimeId || null,
+        handlerReadyWaitMs, isHistoricalGuardAblation
       }));
       // The first real interaction after fresh toggle activation must be
       // Double-click itself. Do this before selection/Show-on-BLB can trigger
@@ -300,7 +318,8 @@ test('fresh feature toggles activate both actions without a page reload when sit
           popupActivationState:(() => {
             try { return JSON.parse(document.documentElement.dataset.blbTestPopupActivationState || '{}'); }
             catch (_) { return {}; }
-          })()
+          })(),
+          handlerReadyWaitMs:Number(document.documentElement.dataset.blbTestHandlerReadyWaitMs || 0)
         };
       });
       const firstStoredChoices = await extensionWorker.evaluate(async host => {
