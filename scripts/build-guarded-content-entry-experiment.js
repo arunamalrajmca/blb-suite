@@ -69,8 +69,7 @@ function buildGuardedEntryExtension(outputPath = defaultOutput) {
   const selection = normalizeSelectionText(window.getSelection ? window.getSelection().toString() : '');`;
   contentSource = replaceExactlyOnce(contentSource, selectionAnchor, selectionReplacement,
     'double-click selection snapshot hook');
-  const featureReadyAnchor = `// Install a lightweight capture listener immediately on eligible pages.
-if (location.hostname !== BLB_HOSTNAME && !isSensitiveSiteUrl(location.href)) {`;
+  const featureReadyAnchor = `// Install a lightweight capture listener immediately on eligible pages.`;
   const featureReadyReplacement = `// Test-build-only delay to reproduce a slow asynchronous feature initializer.
 const guardedFeatureReadyDelayMs = Number((await chrome.storage.local.get({
   guardedEntryTestFeatureReadyDelayMs:0
@@ -79,8 +78,7 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
   await new Promise(resolve => setTimeout(resolve, Math.min(guardedFeatureReadyDelayMs, 5000)));
 }
 
-// Install a lightweight capture listener immediately on eligible pages.
-if (location.hostname !== BLB_HOSTNAME && !isSensitiveSiteUrl(location.href)) {`;
+// Install a lightweight capture listener immediately on eligible pages.`;
   contentSource = replaceExactlyOnce(contentSource, featureReadyAnchor, featureReadyReplacement,
     'test-only feature-readiness delay');
   fs.writeFileSync(contentPath, contentSource);
