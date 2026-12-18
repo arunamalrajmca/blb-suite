@@ -259,6 +259,7 @@ jobs:
           NODE
 
       - name: Benchmark first working action on guarded build
+        if: steps.baseline_scope.outputs.run_baseline == 'true'
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
         shell: bash
@@ -290,6 +291,7 @@ jobs:
           NODE
 
       - name: Upload first-action benchmark raw samples
+        if: steps.baseline_scope.outputs.run_baseline == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: guarded-entry-first-action-benchmark-results
