@@ -250,7 +250,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if ! grep -Fq 'BLB_FIRST_INTERACTION_DIAGNOSTICS' "$log_file"; then
+          if ! grep -Fq 'BLB_FRESH_TOGGLE_FIRST_INTERACTION_DIAGNOSTICS' "$log_file"; then
             echo "::error::The historical variant failed before reaching the first-interaction assertion; this is not valid regression evidence."
             exit 1
           fi
