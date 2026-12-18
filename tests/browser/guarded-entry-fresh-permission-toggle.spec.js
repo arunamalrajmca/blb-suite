@@ -43,7 +43,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
     await page.route(url, route => route.fulfill({
       status:200,
       contentType:'text/html',
-      body:'<!doctype html><html lang="en"><head><title>Fresh permission toggle test</title></head><body><article class="article-content"><p>Chapter reference: John 3.</p><p><span id="verse-cue">verse</span> 16.</p><p><span id="full-reference">John 3:16</span></p></article></body></html>'
+      body:'<!doctype html><html lang="en"><head><title>Fresh permission toggle test</title></head><body><article id="fresh-toggle-article" class="article-content"><p>Chapter reference: John 3.</p><p><span id="verse-cue">verse</span> 16.</p><p><span id="full-reference">John 3:16</span></p></article></body></html>'
     }));
     await page.goto(url, {waitUntil:'domcontentloaded'});
     await expect(page.locator('#verse-cue')).toHaveText('verse');
@@ -116,7 +116,15 @@ test('fresh feature toggles activate both actions without a page reload when sit
         selection.removeAllRanges();
         selection.addRange(range);
       });
-      await page.evaluate(() => document.dispatchEvent(new MouseEvent('mouseup', {bubbles:true, cancelable:true})));
+      await page.evaluate(() => {
+        const target = document.querySelector('#full-reference');
+        target.dispatchEvent(new MouseEvent('mouseup', {bubbles:true, cancelable:true}));
+      });
+      await expect.poll(() => page.evaluate(() => {
+        const raw = document.querySelector('#fresh-toggle-article')
+          ?.getAttribute('data-blb-verse-context-resolution');
+        try { return new URL(JSON.parse(raw).resolvedUrl).pathname; } catch (_) { return ''; }
+      }), {timeout:10000, intervals:[50,100,200]}).toBe('/kjv/jhn/3/16/');
       const showButton = page.locator('#blb-suite-page-selection-button');
       await expect(showButton).toBeVisible({timeout:10000});
       // Use the actual button handler without a second pointer sequence.
