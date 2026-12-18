@@ -89,6 +89,27 @@ test('fresh feature toggles activate both actions without a page reload when sit
       (await chrome.storage.local.get({guardedEntryTraceBoot:null})).guardedEntryTraceBoot
     );
     const traceEnabled = traceBoot?.runtimeId === extensionId;
+    const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
+      String(process.env.BLB_EXTENSION_PATH || '')
+    );
+    if (traceBoot && !traceEnabled) {
+      throw new Error('Diagnostic startup marker belongs to a different extension worker');
+    }
+    if (!isLegacyBaseline && !traceEnabled) {
+      throw new Error('Guarded test build did not write its diagnostic startup marker');
+    }
+    // Install the observer before toggling so no setup work is needed between
+    // popup closure and the first real double-click.
+    await page.evaluate(() => {
+      window.__blbFreshToggleFirstDblClickEvent = null;
+      document.addEventListener('dblclick', event => {
+        window.__blbFreshToggleFirstDblClickEvent = {
+          target:event.target?.outerHTML || '',
+          selection:window.getSelection()?.toString() || '',
+          handlerReady:typeof window.__blbSuiteDoubleClickBoundV2 === 'function'
+        };
+      }, true);
+    });
 
     const popup = await context.newPage();
     try {
@@ -199,11 +220,8 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // A native browser-action popup closes after the user changes settings.
       // This harness hosts popup.html in a separate tab, so close that tab and
       // restore the website as foreground before testing real input events.
-      await popup.close();
-      // The service-worker active-tab override exists only to make the
-      // popup-as-tab harness target the underlying site while the popup is
-      // open. Restore the real Chrome API before the user action so the
-      // background destination manager exercises unmodified tab queries.
+      // Restore the worker's real tab query before closing the popup. The
+      // popup page retains its own test-only active-tab mapping until destroyed.
       await extensionWorker.evaluate(() => {
         const originalQuery = globalThis.__blbFreshToggleOriginalTabsQuery;
         if (typeof originalQuery === 'function') {
@@ -211,40 +229,17 @@ test('fresh feature toggles activate both actions without a page reload when sit
           delete globalThis.__blbFreshToggleOriginalTabsQuery;
         }
       });
+      // Close immediately after the two durable choices are written. Do not
+      // wait for activation completion or inspect readiness before the first
+      // user action; that would erase the race this test is meant to exercise.
+      await popup.close();
       await page.bringToFront();
-
-      const popupActivationState = await page.evaluate(() => {
-        try { return JSON.parse(document.documentElement.dataset.blbTestPopupActivationState || '{}'); }
-        catch (_) { return {}; }
-      });
-      const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
-        String(process.env.BLB_EXTENSION_PATH || '')
-      );
-      console.log('BLB_FIRST_INTERACTION_READY_STATE ' + JSON.stringify({
-        host, isLegacyBaseline, popupActivationState,
-        handlerReady:await page.evaluate(() => typeof window.__blbSuiteDoubleClickBoundV2 === 'function')
-      }));
-      if (traceBoot && !traceEnabled) {
-        throw new Error('Diagnostic startup marker belongs to a different extension worker');
-      }
-      if (!isLegacyBaseline && !traceEnabled) {
-        throw new Error('Guarded test build did not write its diagnostic startup marker');
-      }
       console.log('BLB_GUARDED_TRACE_CAPABILITY ' + JSON.stringify({
         extensionId, traceEnabled, traceRuntimeId:traceBoot?.runtimeId || null
       }));
       // The first real interaction after fresh toggle activation must be
       // Double-click itself. Do this before selection/Show-on-BLB can trigger
       // another activation path and accidentally warm the feature bundle.
-      await page.evaluate(() => {
-        window.__blbFreshToggleFirstDblClickEvent = null;
-        document.addEventListener('dblclick', event => {
-          window.__blbFreshToggleFirstDblClickEvent = {
-            target:event.target?.outerHTML || '',
-            selection:window.getSelection()?.toString() || ''
-          };
-        }, true);
-      });
       await page.locator('#verse-cue').dblclick({position:{x:5,y:8}});
       const firstDestinationUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
       let firstDestinationReached = false;
