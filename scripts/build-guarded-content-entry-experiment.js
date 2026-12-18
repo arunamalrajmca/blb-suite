@@ -272,7 +272,7 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
       "files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],",
       'current MAIN-world readiness marker'],
     ["files:['redirect-christianity-main-world.js'],",
-      "files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],",
+      "files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],",
       'legacy MAIN-world readiness marker']
   ];
   let mainWorldMarkerCount = 0;
@@ -463,19 +463,53 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return {ok:false, reason:'not-eligible', timing};
     }
     timing.eligibilityMs = performance.now() - stageStarted;
-    const files = guardedEntryOriginalContentScriptFilesForTab(tab, settings);
+    // A same-document SPA transition keeps documentId stable and does not
+    // update sender.url. Read the actual document URL after async policy checks.
+    const target = {tabId:tab.id, documentIds:[sender.documentId]};
+    const [liveUrlProbe] = await chrome.scripting.executeScript({
+      target, world:'ISOLATED', func:() => String(globalThis.location?.href || '')
+    });
+    const liveUrl = String(liveUrlProbe?.result || '');
+    let originalOrigin = '', liveOrigin = '';
+    try {
+      originalOrigin = new URL(sender.url).origin;
+      liveOrigin = new URL(liveUrl).origin;
+    } catch (_) {}
+    if (!liveUrl || isSensitiveSiteUrl(liveUrl)) {
+      return {ok:false, reason:'sensitive-document', timing};
+    }
+    if (!originalOrigin || liveOrigin !== originalOrigin) {
+      return {ok:false, reason:'document-url-changed', timing};
+    }
+    const liveTab = {...tab, url:liveUrl};
+    if (!(await hasHostAccessForTab(liveTab)) ||
+        !(await shouldInjectContentScriptForTab(liveTab, settings))) {
+      return {ok:false, reason:'not-eligible', timing};
+    }
+    const files = guardedEntryOriginalContentScriptFilesForTab(liveTab, settings);
     if (!files.length) return {ok:false, reason:'no-feature-files', timing};
     // regex-patterns.js already ran with the registered guard in this isolated
     // world. Re-evaluating its top-level lexical declarations throws a
     // SyntaxError, so inject only the remaining feature files here.
     const injectionFiles = files.filter(file => file !== 'regex-patterns.js');
     if (!injectionFiles.length) return {ok:false, reason:'no-feature-files-after-guard', timing};
-    const target = {tabId:tab.id, documentIds:[sender.documentId]};
+    // Narrow the SPA race window further immediately before the first feature
+    // file is evaluated; the documentId alone does not detect history.pushState.
+    const [preInjectionUrlProbe] = await chrome.scripting.executeScript({
+      target, world:'ISOLATED', func:() => String(globalThis.location?.href || '')
+    });
+    const preInjectionUrl = String(preInjectionUrlProbe?.result || '');
+    let preInjectionOrigin = '';
+    try { preInjectionOrigin = new URL(preInjectionUrl).origin; } catch (_) {}
+    if (!preInjectionUrl || isSensitiveSiteUrl(preInjectionUrl) ||
+        preInjectionOrigin !== originalOrigin) {
+      return {ok:false, reason:'sensitive-document-or-navigation', timing};
+    }
     stageStarted = performance.now();
     await chrome.scripting.executeScript({target, files:[...injectionFiles, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'});
     timing.isolatedInjectionMs = performance.now() - stageStarted;
     let hostname = '';
-    try { hostname = new URL(sender.url).hostname.toLowerCase().replace(/^www\\./, ''); } catch (_) {}
+    try { hostname = new URL(preInjectionUrl).hostname.toLowerCase().replace(/^www\\./, ''); } catch (_) {}
     const collector = globalThis.BLBSourcePageCollectorSites?.[hostname];
     timing.mainInjectionMs = 0;
     if ((collector?.mainWorldClickGuard === true || settings.guardedEntryTestMainWorldFailure === true) &&
