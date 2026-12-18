@@ -26,6 +26,7 @@ on:
       - 'tests/browser/guarded-entry-native-registration-lifecycle.spec.js'
       - 'tests/browser/extension-lifecycle.spec.js'
       - 'tests/browser/guarded-entry-early-interaction.spec.js'
+      - 'tests/browser/guarded-entry-first-action-benchmark.spec.js'
       - 'tests/browser/guarded-entry-fresh-permission-toggle.spec.js'
       - 'tests/browser/redirect-hostnames.spec.js'
       - 'tests/browser/source-page-collector-behavior.spec.js'
@@ -104,7 +105,7 @@ jobs:
           fi
           # Baseline work is needed only when its builder, production source,
           # or a shared baseline test/harness input changed.
-          if [[ "$run_baseline" == true ]] || printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$|\.github/workflows/guarded-entry-test-build\.yml$)'; then
+          if [[ "$run_baseline" == true ]] || printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-first-action-benchmark|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$|\.github/workflows/guarded-entry-test-build\.yml$)'; then
             echo 'run_baseline=true' >> "$GITHUB_OUTPUT"
             echo 'Baseline comparison required by this push or manual dispatch.'
           else
@@ -226,6 +227,47 @@ jobs:
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/baseline-unpacked-build
         run: npx playwright test tests/browser/guarded-entry-early-interaction.spec.js --workers=1
+
+      - name: Benchmark first working action on legacy baseline
+        if: steps.baseline_scope.outputs.run_baseline == 'true'
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/baseline-unpacked-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="$RUNNER_TEMP/first-action-baseline.log"
+          npx playwright test tests/browser/guarded-entry-first-action-benchmark.spec.js --workers=1 --reporter=line 2>&1 | tee "$log_file"
+          node - "$log_file" "$GITHUB_STEP_SUMMARY" <<'NODE'
+          const fs = require('node:fs');
+          const log = fs.readFileSync(process.argv[2], 'utf8');
+          const line = log.split('\\n').find(row => row.includes('BLB_FIRST_ACTION_BENCHMARK '));
+          if (!line) throw new Error('Baseline benchmark report missing');
+          const report = JSON.parse(line.slice(line.indexOf('BLB_FIRST_ACTION_BENCHMARK ') + 27));
+          fs.appendFileSync(process.argv[3], '### First-action benchmark — legacy baseline\\n\\n' +
+            '- Successful samples: ' + report.successfulSamples + '/' + report.sampleCount + '\\n' +
+            '- Median navigation-to-action: ' + report.medianMs + ' ms\\n' +
+            '- p95 navigation-to-action: ' + report.p95Ms + ' ms\\n\\n');
+          NODE
+
+      - name: Benchmark first working action on guarded build
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="$RUNNER_TEMP/first-action-guarded.log"
+          npx playwright test tests/browser/guarded-entry-first-action-benchmark.spec.js --workers=1 --reporter=line 2>&1 | tee "$log_file"
+          node - "$log_file" "$GITHUB_STEP_SUMMARY" <<'NODE'
+          const fs = require('node:fs');
+          const log = fs.readFileSync(process.argv[2], 'utf8');
+          const line = log.split('\\n').find(row => row.includes('BLB_FIRST_ACTION_BENCHMARK '));
+          if (!line) throw new Error('Guarded benchmark report missing');
+          const report = JSON.parse(line.slice(line.indexOf('BLB_FIRST_ACTION_BENCHMARK ') + 27));
+          fs.appendFileSync(process.argv[3], '### First-action benchmark — guarded entry\\n\\n' +
+            '- Successful samples: ' + report.successfulSamples + '/' + report.sampleCount + '\\n' +
+            '- Median navigation-to-action: ' + report.medianMs + ' ms\\n' +
+            '- p95 navigation-to-action: ' + report.p95Ms + ' ms\\n\\n');
+          NODE
 
       - name: Assess first-interaction regression on historical pre-fix routing
         if: steps.baseline_scope.outputs.run_baseline == 'true'
