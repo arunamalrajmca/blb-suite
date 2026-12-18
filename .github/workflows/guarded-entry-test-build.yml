@@ -20,6 +20,8 @@ on:
       - 'scripts/build-guarded-content-entry-baseline.js'
       - 'scripts/test-guarded-content-entry-baseline.js'
       - 'scripts/test-guarded-content-entry-prototype.js'
+      - 'scripts/test-guarded-content-entry-lifecycle-integration.js'
+      - 'scripts/test-guarded-content-entry-migration.js'
       - 'tests/browser/guarded-content-entry-console-errors.spec.js'
       - 'tests/browser/guarded-entry-native-registration-lifecycle.spec.js'
       - 'tests/browser/guarded-entry-early-interaction.spec.js'
@@ -64,6 +66,8 @@ jobs:
           node --test scripts/test-guarded-content-entry-build.js
           node --test scripts/test-guarded-content-entry-baseline.js
           node --test scripts/test-guarded-content-entry-prototype.js
+          node --test scripts/test-guarded-content-entry-lifecycle-integration.js
+          node --test scripts/test-guarded-content-entry-migration.js
 
       - name: Build guarded-entry test extension
         run: node scripts/build-guarded-content-entry-experiment.js
