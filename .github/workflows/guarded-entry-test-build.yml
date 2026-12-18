@@ -75,7 +75,7 @@ jobs:
           # Compare baseline only when its builder, production source, or a
           # shared baseline test/harness input changes. Guard-only experiments
           # do not need to rebuild or rerun the unchanged control.
-          if printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$)'; then
+          if printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$)'; then
             echo 'run_baseline=true' >> "$GITHUB_OUTPUT"
             echo 'Baseline comparison required by changed files.'
           else
