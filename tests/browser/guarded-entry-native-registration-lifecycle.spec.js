@@ -222,7 +222,10 @@ test('MAIN-world persistent click guard rejects sensitive URLs using the shared 
     'https://example.com/?q=ordinary+bible+study',
     'chrome://extensions/',
     'chrome://settings/',
-    'https://example.com/path?value=medical%20records'
+    'https://example.com/path?value=medical%20records',
+    'https://example.com/#tamil',
+    'https://example.com/#payments',
+    'https://example.com/path?next=tamizh'
   ];
   const generatedPolicyUrls = await extensionWorker.evaluate(() => [
     ...BLBShared.sensitiveSiteUrlKeywords.map(keyword => 'https://example.com/' + keyword),
@@ -252,6 +255,7 @@ test('MAIN-world persistent click guard rejects sensitive URLs using the shared 
     urls.map(url => BLBShared.isSensitiveSiteUrl(url)), policyUrls);
   expect(mainWorldResults).toEqual(sharedPolicyResults);
   expect(mainWorldResults.slice(0,10)).toEqual([false,true,true,true,true,true,false,false,true,true]);
+  expect(mainWorldResults.slice(10,13)).toEqual([true,false,true]);
 
   // A same-origin navigation to a sensitive path must not install the
   // MAIN-world click listeners even though the persistent registration's
