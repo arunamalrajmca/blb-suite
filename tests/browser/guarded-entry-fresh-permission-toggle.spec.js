@@ -291,6 +291,19 @@ test('fresh feature toggles activate both actions without a page reload when sit
         }, true);
       });
       await page.locator('#verse-cue').dblclick({position:{x:5,y:8}});
+      const firstDestinationUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
+      let firstDestinationReached = false;
+      try {
+        await expect.poll(async () => extensionWorker.evaluate(async () =>
+          (await chrome.storage.local.get({guardedEntryTraceEvents:[]})).guardedEntryTraceEvents.some(event =>
+            event.stage === 'open-destination-enter' && event.url === 'https://www.blueletterbible.org/kjv/jhn/3/16/'
+          )
+        ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
+        firstDestinationReached = true;
+      } catch (_) {
+        // Preserve diagnostics below; the historical regression may mean no
+        // feature handler reached the background on this first interaction.
+      }
       const firstClickDiagnostics = await page.evaluate(() => {
         const root = document.querySelector('#fresh-toggle-article');
         return {
@@ -328,8 +341,8 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // Verify the extension's destination-creation request directly. The
       // BLB website can load slowly, so waiting for its page URL would conflate
       // extension behavior with external network latency.
-      const firstDestinationUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
       expect(firstClickDiagnostics.event).not.toBeNull();
+      expect(firstDestinationReached).toBe(true);
       expect(firstBackgroundTrace.some(event =>
         event.stage === 'open-destination-enter' && event.url === firstDestinationUrl
       )).toBe(true);
