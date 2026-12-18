@@ -132,6 +132,22 @@ function buildGuardedEntryExtension(outputPath = defaultOutput, options = {}) {
   const selection = normalizeSelectionText(window.getSelection ? window.getSelection().toString() : '');`;
   contentSource = replaceExactlyOnce(contentSource, selectionAnchor, selectionReplacement,
     'double-click selection snapshot hook');
+  const gateStateAnchor = `function handleDoubleClickBlb(event) {
+  try {
+    if (contentBundleDisposed) return;`;
+  const gateStateReplacement = `function handleDoubleClickBlb(event) {
+  try {
+    // TEST BUILD ONLY: expose the exact feature gates observed by the first
+    // physical gesture. Production content.js is not modified.
+    try {
+      document.documentElement?.setAttribute('data-blb-guarded-double-click-gates', JSON.stringify({
+        suiteSettingsReady, doubleClickSettingsReady, suiteEnabled,
+        siteHostAccessRevoked, doubleClickBlbEnabled
+      }));
+    } catch (_) {}
+    if (contentBundleDisposed) return;`;
+  contentSource = replaceExactlyOnce(contentSource, gateStateAnchor, gateStateReplacement,
+    'test-only first-interaction feature-gate diagnostic');
   const featureReadyAnchor = `// Install a lightweight capture listener immediately on eligible pages.`;
   const featureReadyReplacement = `// Test-build-only delay to reproduce a slow asynchronous feature initializer.
 const guardedFeatureReadyDelayMs = Number((await chrome.storage.local.get({
