@@ -75,7 +75,7 @@ The existing `guarded-entry-benchmark.html` remains available for 10-sample isol
 
 ## Remaining production blockers
 
-1. Complete and review the repeatable navigation-to-first-working-action comparison on the legacy baseline and guarded build. The new 10-sample ordinary-site benchmark is now part of the workflow; the run must pass and its distributions must be reviewed. Also collect the existing isolated-ready and MAIN-world-ready marker samples on a MAIN-world collector site. Do not treat readiness timings as first-action timings.
+1. Complete and review the repeatable navigation-to-first-working-action comparison on the legacy baseline and guarded build. The new workflow measures 10 first Double-click actions on an ordinary configured site and 10 first Christianity.com Bible-link actions through the MAIN-world guard per build. The run must pass and both distributions must be reviewed. The existing isolated-ready and MAIN-world-ready markers remain supporting diagnostics only; do not treat readiness timings as first-action timings.
 
 ## Disposable Brave test build
 
