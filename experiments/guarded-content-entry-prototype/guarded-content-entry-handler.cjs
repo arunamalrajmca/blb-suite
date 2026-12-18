@@ -10,6 +10,7 @@ function createGuardedContentEntryHandler({
   shouldInjectContentScriptForTab,
   hasHostAccessForTab,
   contentScriptFilesForTab,
+  getOptionalRedirectFiles = () => [],
   getCollectorMainWorldFiles = () => [],
   executeScript
 }) {
@@ -58,8 +59,18 @@ function createGuardedContentEntryHandler({
     const files = contentScriptFilesForTab(liveTab, latestSettings);
     if (!Array.isArray(files) || files.length === 0) return {ok:false, reason:'no-feature-files'};
 
-    await executeScript({target, files, world:'ISOLATED'});
-    const mainWorldFiles = getCollectorMainWorldFiles({...tab, url:sender.url}, files);
+    const optionalRedirectFiles = getOptionalRedirectFiles(files);
+    const primaryFiles = files.filter(file => !optionalRedirectFiles.includes(file));
+    await executeScript({target, files:primaryFiles, world:'ISOLATED'});
+    let optionalRedirectInjectionError = null;
+    if (optionalRedirectFiles.length) {
+      try {
+        await executeScript({target, files:optionalRedirectFiles, world:'ISOLATED'});
+      } catch (error) {
+        optionalRedirectInjectionError = String(error?.message || error);
+      }
+    }
+    const mainWorldFiles = getCollectorMainWorldFiles({...tab, url:liveUrl}, files);
     let mainWorldInjectionError = null;
     if (Array.isArray(mainWorldFiles) && mainWorldFiles.length) {
       try {
@@ -73,6 +84,7 @@ function createGuardedContentEntryHandler({
     return {
       ok:true,
       isolatedFileCount:files.length,
+      optionalRedirectInjectionError,
       mainWorldFileCount:mainWorldFiles.length,
       mainWorldInjectionError
     };
