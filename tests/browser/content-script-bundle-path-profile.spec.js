@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const sampleCount = Number(process.env.BLB_CONTENT_BUNDLE_PATH_SAMPLES || 31);
+const manifestSampleCount = Number(process.env.BLB_BLB_MANIFEST_PROFILE_SAMPLES || 31);
 const outputPath = path.resolve(
   process.env.BLB_CONTENT_BUNDLE_PATH_OUTPUT ||
   path.join(__dirname, '../../test-results/content-script-bundle-path-profile.jsonl')
