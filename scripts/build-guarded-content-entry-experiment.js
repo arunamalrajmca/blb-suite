@@ -234,7 +234,7 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
   background = `void chrome.storage.local.set({guardedEntryTraceBoot:{at:Date.now(),runtimeId:chrome.runtime.id}}).catch(()=>{});\n` + background;
   const traceListenerAnchor = `chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;`;
   background = replaceExactlyOnce(background, traceListenerAnchor,
-    `async function __blbGuardedEntryTrace(stage, detail = {}) {\\n  try {\\n    const stored = await chrome.storage.local.get({guardedEntryTraceEvents:[]});\\n    const rows = Array.isArray(stored.guardedEntryTraceEvents) ? stored.guardedEntryTraceEvents : [];\\n    rows.push({at:Date.now(),stage,...detail});\\n    await chrome.storage.local.set({guardedEntryTraceEvents:rows.slice(-100)});\\n  } catch (error) { console.warn('[BLB guarded trace storage failed]', stage, String(error)); }\\n}\\n\\n` + traceListenerAnchor,
+    `async function __blbGuardedEntryTrace(stage, detail = {}) {\n  try {\n    const stored = await chrome.storage.local.get({guardedEntryTraceEvents:[]});\n    const rows = Array.isArray(stored.guardedEntryTraceEvents) ? stored.guardedEntryTraceEvents : [];\n    rows.push({at:Date.now(),stage,...detail});\n    await chrome.storage.local.set({guardedEntryTraceEvents:rows.slice(-100)});\n  } catch (error) { console.warn('[BLB guarded trace storage failed]', stage, String(error)); }\n}\n\n` + traceListenerAnchor,
     'test-only durable diagnostic helper');
   // TEST BUILD ONLY: trace the full first-Double-click message path. Console
   // records are intentionally used alongside storage so a failed storage
