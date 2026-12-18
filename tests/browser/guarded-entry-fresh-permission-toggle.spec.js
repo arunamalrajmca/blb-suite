@@ -4,11 +4,12 @@ const {test, expect} = require('./fixtures');
 const {waitForBlbTabPath} = require('./extension-test-helpers');
 
 const scenarios = [
-  // Use a known English Christian site: generic/demo hosts can be hidden by
-  // the popup's language classifier, which is unrelated to fresh-toggle
-  // activation and would make this harness assert the wrong behavior.
+  // Preserve the known English-site coverage and add the exact social-feed
+  // origins where the guarded artifact previously lost Bible-reference actions.
   {host:'gracelifebiblechurch.com', url:'https://gracelifebiblechurch.com/the-art-of-spiritual-bodybuilding-learning-to-be-kindly-affectionate/'},
-  {host:'supplyofgrace.com', url:'https://www.supplyofgrace.com/'}
+  {host:'supplyofgrace.com', url:'https://www.supplyofgrace.com/'},
+  {host:'youtube.com', kind:'youtube', url:'https://www.youtube.com/watch?v=guarded-entry-regression'},
+  {host:'instagram.com', kind:'instagram', url:'https://www.instagram.com/p/guarded-entry-regression/'}
 ];
 
 async function clearSiteChoices(extensionWorker, host) {
@@ -49,10 +50,17 @@ test('fresh feature toggles activate both actions without a page reload when sit
     // Keep the real site URL/origin (and its real extension permission
     // matching) while serving deterministic local document content. CI must
     // not depend on the external church website being reachable or stable.
+    const pageTitle = scenario.kind === 'youtube' ? 'YouTube comments' :
+      scenario.kind === 'instagram' ? 'Instagram post' : 'Grace Life Bible Church';
+    const pageBody = scenario.kind === 'youtube'
+      ? '<ytd-app><ytd-watch-flexy><ytd-comments><ytd-comment-thread-renderer><ytd-comment-view-model><div id="comment-host"><div id="content-text" class="style-scope ytd-comment-view-model">English YouTube comment content.</div></div></ytd-comment-view-model></ytd-comment-thread-renderer></ytd-comments></ytd-watch-flexy></ytd-app>'
+      : scenario.kind === 'instagram'
+        ? '<main><article><div id="comment-host" role="article"><div dir="auto">English Instagram caption content.</div></div></article></main>'
+        : '<main><h1>Grace Life Bible Church</h1><p>English article content for the fresh-toggle activation regression.</p></main>';
     await page.route(url, route => route.fulfill({
       status:200,
       contentType:'text/html',
-      body:'<!doctype html><html lang="en"><head><title>Grace Life Bible Church</title></head><body><main><h1>Grace Life Bible Church</h1><p>English article content for the fresh-toggle activation regression.</p></main></body></html>'
+      body:'<!doctype html><html lang="en"><head><title>' + pageTitle + '</title></head><body>' + pageBody + '</body></html>'
     }));
     await page.goto(url, {waitUntil:'domcontentloaded'});
     await expect(page.locator('body')).toBeVisible();
@@ -72,7 +80,8 @@ test('fresh feature toggles activate both actions without a page reload when sit
       verse.appendChild(cue);
       verse.appendChild(document.createTextNode(' 16.'));
       article.append(chapter, verse);
-      document.body.appendChild(article);
+      const host = document.querySelector('#comment-host') || document.body;
+      host.appendChild(article);
     });
     await expect(page.locator('#verse-cue')).toHaveText('verse');
 
@@ -237,6 +246,21 @@ test('fresh feature toggles activate both actions without a page reload when sit
       const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
         String(process.env.BLB_EXTENSION_PATH || '')
       );
+      if (isLegacyBaseline) {
+        // The baseline injects the complete bundle directly. Wait for that
+        // injection to finish before measuring the user's first post-toggle
+        // interaction; otherwise CI can click during the baseline's own
+        // asynchronous registration/injection window and create a false red.
+        await page.waitForFunction(
+          () => typeof window.__blbSuiteDoubleClickBoundV2 === 'function',
+          null,
+          {timeout:8000, polling:'raf'}
+        );
+      }
+      console.log('BLB_FIRST_INTERACTION_READY_STATE ' + JSON.stringify({
+        host, isLegacyBaseline,
+        handlerReady:await page.evaluate(() => typeof window.__blbSuiteDoubleClickBoundV2 === 'function')
+      }));
       if (traceBoot && !traceEnabled) {
         throw new Error('Diagnostic startup marker belongs to a different extension worker');
       }
