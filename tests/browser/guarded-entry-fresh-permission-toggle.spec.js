@@ -173,11 +173,24 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // Match the established passing selection-action tests: the content
       // listener observes the completed selection from the page's body mouseup.
       await page.dispatchEvent('body', 'mouseup');
-      await expect.poll(() => page.evaluate(() => {
-        const raw = document.querySelector('#fresh-toggle-article')
-          ?.getAttribute('data-blb-verse-context-resolution');
-        try { return new URL(JSON.parse(raw).resolvedUrl).pathname; } catch (_) { return ''; }
-      }), {timeout:10000, intervals:[50,100,200]}).toBe('/kjv/jhn/3/16/');
+      try {
+        await expect.poll(() => page.evaluate(() => {
+          const raw = document.querySelector('#fresh-toggle-article')
+            ?.getAttribute('data-blb-verse-context-resolution');
+          try { return new URL(JSON.parse(raw).resolvedUrl).pathname; } catch (_) { return ''; }
+        }), {timeout:10000, intervals:[50,100,200]}).toBe('/kjv/jhn/3/16/');
+      } catch (error) {
+        const state = await page.evaluate(() => ({
+          url:location.href,
+          bodyClass:document.body.className,
+          article:document.querySelector('#fresh-toggle-article')?.outerHTML,
+          selection:getSelection()?.toString(),
+          attributes:[...document.querySelector('#fresh-toggle-article')?.attributes || []]
+            .map(attribute => [attribute.name, attribute.value])
+        }));
+        console.log('BLB_FRESH_TOGGLE_SELECTION_DIAGNOSTICS', JSON.stringify({host, state}));
+        throw error;
+      }
       const showButton = page.locator('#blb-suite-page-selection-button');
       await expect(showButton).toBeVisible({timeout:10000});
       // Use Playwright's real pointer click, matching the established
@@ -258,5 +271,3 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await popup.close();
       await page.goto('about:blank').catch(() => {});
     }
-  }
-});
