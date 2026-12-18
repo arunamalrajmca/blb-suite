@@ -2301,10 +2301,10 @@ test('profile statically matched BLB content bundle with master switch ON and OF
   const summaries = {};
   for (const scenario of scenarios) {
     const records = measurements.filter(item => item.scenario === scenario.name);
-    expect(records.length, 'sample count for ' + scenario.name).toBe(sampleCount);
+    expect(records.length, 'sample count for ' + scenario.name).toBe(manifestSampleCount);
     const sampledActivations = records.filter(item => item.extensionSampleCount > 0).length;
     expect(sampledActivations, 'extension CPU samples for ' + scenario.name)
-      .toBeGreaterThanOrEqual(Math.ceil(sampleCount * 0.9));
+      .toBeGreaterThanOrEqual(Math.ceil(manifestSampleCount * 0.9));
     summaries[scenario.name] = {
       samples: records.length,
       sampledActivations,
