@@ -386,8 +386,10 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         const handleSourceRouteChange = () => scheduleSourceButtonCheck();
         window.addEventListener("popstate", handleSourceRouteChange);
         window.addEventListener("hashchange", handleSourceRouteChange);
+        window.addEventListener("pageshow", handleSourceRouteChange);
         cleanupCallbacks.push(() => window.removeEventListener("popstate", handleSourceRouteChange));
         cleanupCallbacks.push(() => window.removeEventListener("hashchange", handleSourceRouteChange));
+        cleanupCallbacks.push(() => window.removeEventListener("pageshow", handleSourceRouteChange));
         const sourceBodyObserver = new MutationObserver(scheduleSourceButtonCheck);
         cleanupCallbacks.push(() => sourceBodyObserver.disconnect());
         const startSourceBodyObserver = () => {
