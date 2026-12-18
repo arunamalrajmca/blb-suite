@@ -70,6 +70,11 @@ jobs:
       - name: Build isolated production-change ablation variants
         run: node scripts/build-guarded-entry-ablation-matrix.js
 
+      - name: Install Playwright test dependencies
+        run: |
+          npm install --prefer-online --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
       - name: Verify fresh-toggle activation with background production change reverted
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-background-reverted
@@ -84,11 +89,6 @@ jobs:
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-both-reverted
         run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
-
-      - name: Install Playwright test dependencies
-        run: |
-          npm install --prefer-online --no-audit --no-fund
-          npx playwright install --with-deps chromium
 
       - name: Verify fresh-toggle test syntax and discovery
         run: |
