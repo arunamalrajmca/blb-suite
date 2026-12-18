@@ -2,6 +2,12 @@ name: Guarded-entry Brave test build
 
 on:
   workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 'Experimental branch to build and test'
+        required: true
+        default: 'experiment/guarded-content-entry-prototype'
+        type: string
   push:
     branches:
       - experiment/guarded-content-entry-prototype
@@ -36,7 +42,7 @@ jobs:
       - name: Check out experimental branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ inputs.source_ref || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
