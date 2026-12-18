@@ -79,6 +79,14 @@ const focusedSourcePageRuntimeChange = changed.filter(path =>
   && changed.includes("extension/background.js")
   && changed.includes("tests/browser/source-page-button-redirect-separation.spec.js")
   && changed.includes("tests/browser/scripttagger-global-injection.spec.js");
+// Popup language-detection edits can use the language-specific regression only
+// when popup.js is the sole changed runtime file and that exact spec changes too.
+// Other popup changes retain the complete popup feature map (including Study UI).
+const focusedPopupLanguageChange = changed.filter(path =>
+  !ignoredNonRuntime(path) && !browserSpecPattern.test(path)
+).length === 1
+  && changed.includes("extension/popup.js")
+  && changed.includes("tests/browser/popup-page-language-detection.spec.js");
 const focusedStudyServiceAllowedSpecs = new Set([
   ...studySessionSpecs,
   "tests/browser/background-worker-startup-initializers.spec.js"
@@ -180,6 +188,10 @@ for (const path of changed) {
   if (path === "extension/background.js" && focusedSourcePageRuntimeChange) {
     specs.add("tests/browser/source-page-button-redirect-separation.spec.js");
     specs.add("tests/browser/scripttagger-global-injection.spec.js");
+    continue;
+  }
+  if (path === "extension/popup.js" && focusedPopupLanguageChange) {
+    specs.add("tests/browser/popup-page-language-detection.spec.js");
     continue;
   }
   const mapped = featureSpecs.find(group => group.paths.includes(path));
