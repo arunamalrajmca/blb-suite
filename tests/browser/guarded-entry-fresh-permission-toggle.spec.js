@@ -43,6 +43,14 @@ test('fresh feature toggles activate both actions without a page reload when sit
     const permissionGranted = await extensionWorker.evaluate(pattern =>
       chrome.permissions.contains({origins:[pattern]}), originPattern);
     expect(permissionGranted).toBe(true);
+    // Keep the real site URL/origin (and its real extension permission
+    // matching) while serving deterministic local document content. CI must
+    // not depend on the external church website being reachable or stable.
+    await page.route(url, route => route.fulfill({
+      status:200,
+      contentType:'text/html',
+      body:'<!doctype html><html lang="en"><head><title>Grace Life Bible Church</title></head><body><main><h1>Grace Life Bible Church</h1><p>English article content for the fresh-toggle activation regression.</p></main></body></html>'
+    }));
     await page.goto(url, {waitUntil:'domcontentloaded'});
     await expect(page.locator('body')).toBeVisible();
     await page.waitForTimeout(1000);
