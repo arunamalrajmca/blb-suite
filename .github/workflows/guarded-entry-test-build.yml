@@ -28,6 +28,7 @@ on:
       - 'tests/browser/guarded-entry-early-interaction.spec.js'
       - 'tests/browser/guarded-entry-fresh-permission-toggle.spec.js'
       - 'tests/browser/redirect-hostnames.spec.js'
+      - 'tests/browser/source-page-collector-behavior.spec.js'
       - 'tests/browser/extension-reference-actions.spec.js'
       - 'tests/browser/native-pdf-context-menu-x11.spec.js'
       - 'tests/browser/social-feed-selection-latency.spec.js'
