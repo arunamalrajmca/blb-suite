@@ -240,13 +240,17 @@ jobs:
           node - "$log_file" "$GITHUB_STEP_SUMMARY" <<'NODE'
           const fs = require('node:fs');
           const log = fs.readFileSync(process.argv[2], 'utf8');
-          const line = log.split('\n').find(row => row.includes('BLB_FIRST_ACTION_BENCHMARK '));
-          if (!line) throw new Error('Baseline benchmark report missing');
-          const report = JSON.parse(line.slice(line.indexOf('BLB_FIRST_ACTION_BENCHMARK ') + 27));
-          fs.appendFileSync(process.argv[3], '### First-action benchmark — legacy baseline\n\n' +
-            '- Successful samples: ' + report.successfulSamples + '/' + report.sampleCount + '\n' +
-            '- Median navigation-to-action: ' + report.medianMs + ' ms\n' +
-            '- p95 navigation-to-action: ' + report.p95Ms + ' ms\n\n');
+          const lines = log.split('\n').filter(row => row.includes('BLB_') && row.includes('_BENCHMARK '));
+          if (lines.length !== 2) throw new Error('Expected both baseline first-action benchmark reports; found ' + lines.length);
+          for (const line of lines) {
+            const marker = line.slice(line.indexOf('BLB_'), line.indexOf('BLB_')).split(' ')[0];
+            const reportStart = line.indexOf(marker + ' ');
+            const report = JSON.parse(line.slice(reportStart + marker.length + 1));
+            fs.appendFileSync(process.argv[3], '### ' + report.benchmark + ' — legacy baseline\n\n' +
+              '- Successful samples: ' + report.successfulSamples + '/' + report.sampleCount + '\n' +
+              '- Median navigation-to-action: ' + report.medianMs + ' ms\n' +
+              '- p95 navigation-to-action: ' + report.p95Ms + ' ms\n\n');
+          }
           NODE
 
       - name: Benchmark first working action on guarded build
@@ -260,13 +264,17 @@ jobs:
           node - "$log_file" "$GITHUB_STEP_SUMMARY" <<'NODE'
           const fs = require('node:fs');
           const log = fs.readFileSync(process.argv[2], 'utf8');
-          const line = log.split('\n').find(row => row.includes('BLB_FIRST_ACTION_BENCHMARK '));
-          if (!line) throw new Error('Guarded benchmark report missing');
-          const report = JSON.parse(line.slice(line.indexOf('BLB_FIRST_ACTION_BENCHMARK ') + 27));
-          fs.appendFileSync(process.argv[3], '### First-action benchmark — guarded entry\n\n' +
-            '- Successful samples: ' + report.successfulSamples + '/' + report.sampleCount + '\n' +
-            '- Median navigation-to-action: ' + report.medianMs + ' ms\n' +
-            '- p95 navigation-to-action: ' + report.p95Ms + ' ms\n\n');
+          const lines = log.split('\n').filter(row => row.includes('BLB_') && row.includes('_BENCHMARK '));
+          if (lines.length !== 2) throw new Error('Expected both guarded first-action benchmark reports; found ' + lines.length);
+          for (const line of lines) {
+            const marker = line.slice(line.indexOf('BLB_'), line.indexOf('BLB_')).split(' ')[0];
+            const reportStart = line.indexOf(marker + ' ');
+            const report = JSON.parse(line.slice(reportStart + marker.length + 1));
+            fs.appendFileSync(process.argv[3], '### ' + report.benchmark + ' — guarded entry\n\n' +
+              '- Successful samples: ' + report.successfulSamples + '/' + report.sampleCount + '\n' +
+              '- Median navigation-to-action: ' + report.medianMs + ' ms\n' +
+              '- p95 navigation-to-action: ' + report.p95Ms + ' ms\n\n');
+          }
           NODE
 
       - name: Assess first-interaction regression on historical pre-fix routing
