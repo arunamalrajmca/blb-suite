@@ -116,10 +116,9 @@ test('fresh feature toggles activate both actions without a page reload when sit
         selection.removeAllRanges();
         selection.addRange(range);
       });
-      await page.evaluate(() => {
-        const target = document.querySelector('#full-reference');
-        target.dispatchEvent(new MouseEvent('mouseup', {bubbles:true, cancelable:true}));
-      });
+      // Match the established passing selection-action tests: the content
+      // listener observes the completed selection from the page's body mouseup.
+      await page.dispatchEvent('body', 'mouseup');
       await expect.poll(() => page.evaluate(() => {
         const raw = document.querySelector('#fresh-toggle-article')
           ?.getAttribute('data-blb-verse-context-resolution');
