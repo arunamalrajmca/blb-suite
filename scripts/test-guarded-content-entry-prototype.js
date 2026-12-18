@@ -11,7 +11,7 @@ function fixture(overrides = {}) {
   const calls = [];
   const handler = createGuardedContentEntryHandler({
     extensionId:'extension-id',
-    isSensitiveSiteUrl:url => /tamil|tamizh|irctc/i.test(url),
+    isSensitiveSiteUrl:url => /tamil|tamizh|irctc|medical-record/i.test(url),
     getSettings:async () => ({masterEnabled:true}),
     shouldInjectContentScriptForTab:async () => true,
     hasHostAccessForTab:async () => true,
