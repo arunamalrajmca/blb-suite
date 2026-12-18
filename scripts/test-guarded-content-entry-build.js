@@ -58,6 +58,10 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.ok(worker.includes('chrome.runtime.onInstalled.addListener'));
     assert.match(guard, /blbSuiteGuardedContentEntryRequestV1/);
     assert.match(guard, /blbGuardedBridgeRoundTripMs/);
+    assert.match(guard, /document\.elementFromPoint\(snapshot\.clientX, snapshot\.clientY\)/,
+      'the current guard re-resolves a replaced social-comment target before replay');
+    assert.doesNotMatch(guard, /if \(!snapshot\.target\?\.isConnected\) continue;/,
+      'the current guard must not discard a gesture solely because its original node detached');
     assert.match(worker, /timing\.settingsMs/);
     assert.match(worker, /timing\.eligibilityMs/);
     assert.match(worker, /timing\.isolatedInjectionMs/);
@@ -96,6 +100,9 @@ test('current-tab guard ablation recreates the pre-fix resolver while preserving
   try {
     buildGuardedEntryExtension(output, {guardCurrentTabActivation:true});
     const worker = fs.readFileSync(path.join(output, 'background.js'), 'utf8');
+    const guard = fs.readFileSync(path.join(output, 'guarded-content-entry.js'), 'utf8');
+    assert.match(guard, /if \(!snapshot\.target\?\.isConnected\) continue;/,
+      'historical ablation must retain the old detached-target discard behavior');
     assert.match(worker, /contentScriptFilesForTab = function\(tab, data\)/);
     assert.match(worker, /return \['regex-patterns\.js', 'guarded-content-entry\.js'\]/);
     assert.match(worker,
