@@ -17,6 +17,13 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     const guard = fs.readFileSync(path.join(output, 'guarded-content-entry.js'), 'utf8');
     const collectorSites = fs.readFileSync(path.join(output, 'source-page-collector-sites.js'), 'utf8');
 
+    const content = fs.readFileSync(path.join(output, 'content.js'), 'utf8');
+    const popup = fs.readFileSync(path.join(output, 'popup.js'), 'utf8');
+    assert.match(content, /data-blb-test-double-click-handler-ready/);
+    assert.match(popup, /data-blb-test-popup-toggle-marker-version/);
+    assert.match(popup, /data-blb-test-page-button-toggle-complete/);
+    assert.match(popup, /data-blb-test-double-click-toggle-complete/);
+
     assert.equal(manifest.background.service_worker, 'background.js');
     assert.equal(fs.existsSync(path.join(output, 'regex-patterns.js')), true);
     assert.match(collectorSites, /"biblestudytools\.com": \{ id:"biblestudytools", mainWorldClickGuard:true \}/);
