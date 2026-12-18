@@ -81,8 +81,8 @@
           : null;
         if (!(pointTarget instanceof Element) ||
             pointTarget === document.body || pointTarget === document.documentElement) continue;
-        const originalText = String(originalTarget.textContent || '').replace(/\\s+/g, ' ').trim();
-        const pointText = String(pointTarget.textContent || '').replace(/\\s+/g, ' ').trim();
+        const originalText = String(originalTarget.textContent || '').replace(/\s+/g, ' ').trim();
+        const pointText = String(pointTarget.textContent || '').replace(/\s+/g, ' ').trim();
         if (originalText && pointText &&
             !pointText.includes(originalText) && !originalText.includes(pointText)) continue;
         replayTarget = pointTarget;
