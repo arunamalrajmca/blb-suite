@@ -1548,44 +1548,6 @@ jobs:
           test -s "$BLB_KINGS_BIBLE_CONCORDANCE_BUNDLE_OUTPUT"
           test -s "$BLB_SPECIAL_SOURCE_COLLECTOR_BUNDLE_OUTPUT"
           test -s "$BLB_STUDY_CAPTURE_PROFILE_OUTPUT"
-      - name: Profile static BLB manifest bundle with master switch ON and OFF
-        env:
-          BLB_BLB_MANIFEST_PROFILE_SAMPLES: 31
-          BLB_BLB_MANIFEST_PROFILE_OUTPUT: ${{ runner.temp }}/blb-manifest-content-profile.jsonl
-        run: |
-          npx playwright test tests/browser/blb-manifest-content-profile.spec.js --workers=1 --reporter=line
-          test -s "$BLB_BLB_MANIFEST_PROFILE_OUTPUT"
-      - name: Publish static BLB manifest bundle profile summary
-        if: always()
-        env:
-          PROFILE_PATH: ${{ runner.temp }}/blb-manifest-content-profile.jsonl
-        run: |
-          if [[ -f "$PROFILE_PATH" ]]; then
-            node <<'NODE'
-            const fs = require('node:fs');
-            const rows = fs.readFileSync(process.env.PROFILE_PATH, 'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse);
-            const item = rows.find(row => row.summary);
-            if (!item) process.exit(0);
-            const s = item.summary;
-            const lines = [
-              '## Static BLB manifest content-script profile',
-              '',
-              '| Master setting | Median sampled extension CPU | Median renderer used heap | Median navigation window |',
-              '|---|---:|---:|---:|',
-              ...Object.entries(s.summaries).map(([name, value]) =>
-                '| ' + name + ' | ' + value.medianSampledExtensionCpuMs + ' ms | ' +
-                value.medianRendererUsedHeapMiB + ' MiB | ' + value.medianElapsedMs + ' ms |'),
-              '',
-              'ON minus OFF median delta: CPU ' + s.masterOnMinusOffMedianDelta.sampledExtensionCpuMs +
-                ' ms; renderer used heap ' + s.masterOnMinusOffMedianDelta.rendererUsedHeapMiB +
-                ' MiB; elapsed ' + s.masterOnMinusOffMedianDelta.elapsedMs + ' ms.',
-              '',
-              'Both states load the same 22-file manifest bundle. Renderer heap includes page and isolated-world overhead; CPU values are statistical estimates.'
-            ];
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\\n') + '\\n');
-            console.log(lines.join('\\n'));
-            NODE
-          fi
       - name: Publish feature-specific bundle profile summary
         if: always()
         env:
@@ -1822,7 +1784,6 @@ jobs:
           name: blb-content-script-bundle-path-profile
           path: |
             ${{ runner.temp }}/content-script-bundle-path-profile.jsonl
-            ${{ runner.temp }}/blb-manifest-content-profile.jsonl
             ${{ runner.temp }}/source-page-collector-bundle-profile.jsonl
             ${{ runner.temp }}/webster-collector-bundle-profile.jsonl
             ${{ runner.temp }}/kings-bible-collector-bundle-profile.jsonl
