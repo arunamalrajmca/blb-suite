@@ -11,7 +11,7 @@
   const currentUrl = String(globalThis.location?.href || '');
   if (!currentUrl || globalThis.BLBShared.isSensitiveSiteUrl(currentUrl)) return;
 
-  const REQUEST_TIMEOUT_MS = 15000;
+  const REQUEST_TIMEOUT_MS = 30000;
   const HANDLER_READY_TIMEOUT_MS = 15000;
 
   const releaseRequestMarker = () => {
@@ -118,6 +118,9 @@
           for (const [key, value] of Object.entries(response.timing)) {
             if (Number.isFinite(value)) root.dataset['blbGuarded' + key[0].toUpperCase() + key.slice(1)] = value.toFixed(3);
           }
+        }
+        if (response?.mainWorldInjectionError) {
+          root.dataset.blbGuardedMainWorldInjectionError = String(response.mainWorldInjectionError);
         }
         if (response?.ok === true) void replayPendingDoubleClicks();
         else {
