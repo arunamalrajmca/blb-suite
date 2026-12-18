@@ -76,3 +76,21 @@ test('refuses to write the experiment over the production extension directory', 
   assert.throws(() => buildGuardedEntryExtension(path.resolve(__dirname, '../extension')),
     /outside the production extension directory/);
 });
+
+
+test('MAIN-world policy ablation restores a coherent legacy file order and guard', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-guarded-entry-main-world-ablation-'));
+  const output = path.join(root, 'unpacked');
+  try {
+    buildGuardedEntryExtension(output, {revertMainWorldPolicyBundle:true});
+    const background = fs.readFileSync(path.join(output, 'background.js'), 'utf8');
+    const redirect = fs.readFileSync(path.join(output, 'redirect-christianity-main-world.js'), 'utf8');
+    assert.ok(background.includes("const mainWorldFiles = ['redirect-christianity-main-world.js'];"));
+    assert.ok(background.includes("files:['redirect-christianity-main-world.js'],"));
+    assert.equal(background.includes('sensitive-site-url-main-world.js'), false);
+    assert.equal(redirect.includes('__blbIsSensitiveSiteUrlMainWorldV1'), false);
+    assert.equal(fs.existsSync(path.join(output, 'sensitive-site-url-main-world.js')), false);
+  } finally {
+    fs.rmSync(root, {recursive:true, force:true});
+  }
+});
