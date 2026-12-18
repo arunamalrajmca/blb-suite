@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - experiment/guarded-content-entry-prototype
+      - experiment/guarded-entry-first-action-benchmark
     paths:
       - 'extension/**'
       - 'experiments/guarded-content-entry-prototype/**'
