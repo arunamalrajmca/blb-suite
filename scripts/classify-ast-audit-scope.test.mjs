@@ -171,6 +171,29 @@ test("version-only package and extension manifest changes select no repository-w
   assert.deepEqual(selectAstAudits(["extension/manifest.json"]), ["repository", "owner", "unified", "executable_source"]);
 });
 
+test("PR #1449 selects production-relevant and changed-audit scopes without scanning disposable experiment sources", () => {
+  assert.deepEqual(selectAstAudits([
+    ".github/workflows/browser-e2e-groups.yml",
+    ".github/workflows/browser-e2e-reference.yml",
+    ".github/workflows/browser-tests.yml",
+    ".github/workflows/guarded-entry-test-build.yml",
+    "experiments/guarded-content-entry-prototype/guarded-content-entry.js",
+    "experiments/guarded-content-entry-prototype/guarded-content-entry-handler.cjs",
+    "extension/background.js",
+    "extension/popup.js",
+    "extension/redirect-christianity-main-world.js",
+    "extension/sensitive-site-url-main-world.js",
+    "scripts/ast-runtime-metaprogramming-uncertainty-audit.test.js",
+    "scripts/build-guarded-content-entry-baseline.js",
+    "scripts/build-guarded-content-entry-experiment.js",
+    "scripts/build-guarded-entry-ablation-matrix.js",
+    "scripts/validation-test-manifest.json",
+    "scripts/test-suite-inventory.json",
+    "tests/browser/guarded-entry-early-interaction.spec.js",
+    "tests/selector/browser-selector-decisions.test.mjs"
+  ]), ["owner", "cross_module", "runtime", "unified", "executable_source", "metaprogramming"]);
+});
+
 test("manual full audit selection runs every audit", () => {
   assert.equal(selectAstAudits([], { full: true }).length, 9);
 });
