@@ -536,7 +536,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       try {
         // TEST BUILD ONLY: exercise partial activation when isolated-world
         // injection succeeds but a collector's MAIN-world injection fails.
-        if (settings.guardedEntryTestMainWorldFailure === true) {
+        if (latestSettings.guardedEntryTestMainWorldFailure === true) {
           throw new Error('Forced MAIN-world injection failure fixture');
         }
         await chrome.scripting.executeScript({
