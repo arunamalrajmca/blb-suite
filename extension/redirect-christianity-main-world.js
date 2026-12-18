@@ -28,6 +28,9 @@
   window.addEventListener("click", event => {
     const currentClickGeneration = ++clickGeneration;
     pendingSourcePassageFallback = null;
+    // Persistent registrations survive same-document SPA route changes. Recheck
+    // the current URL for every click so a newly sensitive route is never intercepted.
+    if (isSensitive(location.href)) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey ||
         event.shiftKey || event.altKey) return;
 
