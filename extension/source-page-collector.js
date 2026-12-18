@@ -56,7 +56,7 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
     
         function collectSourcePageBibleReferences() {
           const refs = [];
-          if (isSensitiveCurrentPage()) return refs;
+          if (globalThis.BLBShared?.isSensitiveSiteUrl?.(location.href) === true) return refs;
           const seen = new Set();
 
           function parseSourceVerseUrl(href) {
