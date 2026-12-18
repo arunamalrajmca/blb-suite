@@ -117,7 +117,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         window.__blbFreshToggleFirstDblClickEvent = {
           target:target?.outerHTML || '',
           selection:window.getSelection()?.toString() || '',
-          handlerReady:typeof window.__blbSuiteDoubleClickBoundV2 === 'function',
+          handlerReady:document.documentElement?.getAttribute('data-blb-test-double-click-handler-ready') === 'true',
           targetReplaced:false
         };
         // Model a React-style social-comment refresh after the gesture. The
