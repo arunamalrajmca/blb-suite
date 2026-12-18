@@ -231,6 +231,7 @@ try {
     'tests/browser/guarded-content-entry-console-errors.spec.js',
     'tests/browser/guarded-entry-native-registration-lifecycle.spec.js',
     'tests/browser/guarded-entry-early-interaction.spec.js',
+    'tests/browser/guarded-entry-fresh-permission-toggle.spec.js',
     'tests/browser/study-session-popup-ui-regression.spec.js',
     'tests/browser/study-auto-stop-ui-state-regression.spec.js',
     'tests/browser/study-session-concurrency.spec.js',
