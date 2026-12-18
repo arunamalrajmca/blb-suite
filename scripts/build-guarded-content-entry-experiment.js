@@ -312,8 +312,8 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
     'test-only destination entry trace');
   const registrationAnchor = 'async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_SCRIPT_FILES, permissionCheck = hasHostAccessForTab) {';
   const registrationWrapper = options.guardCurrentTabActivation
-    ? registrationAnchor + "\\n  // TEST BUILD ONLY: reproduce the historical pre-fix registration wrapper.\\n  files = ['regex-patterns.js', 'guarded-content-entry.js'];"
-    : registrationAnchor + "\\n  // TEST BUILD ONLY: only registrations that would load the full feature bundle\\n  // are replaced by the lightweight guard. Redirect-only hosts keep their\\n  // small direct scripts because there is no heavy feature bundle to defer.\\n  if (Array.isArray(files) && files.includes('content.js')) {\\n    files = ['regex-patterns.js', 'guarded-content-entry.js'];\\n  }";
+    ? registrationAnchor + "\n  // TEST BUILD ONLY: reproduce the historical pre-fix registration wrapper.\n  files = ['regex-patterns.js', 'guarded-content-entry.js'];"
+    : registrationAnchor + "\n  // TEST BUILD ONLY: only registrations that would load the full feature bundle\n  // are replaced by the lightweight guard. Redirect-only hosts keep their\n  // small direct scripts because there is no heavy feature bundle to defer.\n  if (Array.isArray(files) && files.includes('content.js')) {\n    files = ['regex-patterns.js', 'guarded-content-entry.js'];\n  }";
   background = replaceExactlyOnce(background, registrationAnchor, registrationWrapper,
     'runtime registration function');
 
