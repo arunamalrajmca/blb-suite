@@ -54,12 +54,12 @@ The values are elapsed milliseconds from navigation start, not a stopwatch estim
 
 ## Navigation-to-first-working-action benchmark
 
-The focused Playwright benchmark `tests/browser/guarded-entry-first-action-benchmark.spec.js` performs 10 fresh navigations for each of two first actions:
+The focused Playwright benchmark `tests/browser/guarded-entry-first-action-benchmark.spec.js` performs 20 fresh navigations for each of two first actions (the recorded results below are from the earlier 10-sample run):
 
 - On an ordinary configured site, it dispatches the first Double-click gesture immediately after `DOMContentLoaded`, without waiting for the feature-ready marker, and measures until the John 3:16 destination is opened.
 - On Christianity.com, it clicks a Bible passage link immediately after `DOMContentLoaded` and measures the registered MAIN-world click guard plus isolated-world/background handoff until the John 3:16 destination is opened.
 
-Both paths report every sample, failures/timeouts, median, and p95. The **Guarded-entry Brave test build** workflow runs the same tests against the instrumented legacy baseline and guarded build in the same Chromium runner, and uploads the raw sample JSON as an artifact. This is a user-action measurement, unlike the guard-to-feature and isolated/MAIN readiness timings above. The tests are intentionally test-only and do not modify shipped extension code.
+Both paths report every sample, failures/timeouts, median, and p95. The current benchmark uses 20 samples per action per build to improve the stability of the comparison. The **Guarded-entry Brave test build** workflow runs the same tests against the instrumented legacy baseline and guarded build in the same Chromium runner, and uploads the raw sample JSON as an artifact. This is a user-action measurement, unlike the guard-to-feature and isolated/MAIN readiness timings above. The tests are intentionally test-only and do not modify shipped extension code.
 
 The existing `guarded-entry-benchmark.html` remains available for 10-sample isolated-ready and MAIN-world-ready timing on selected live tabs. Those readiness measurements are supporting diagnostics; they must not be described as first-action timings.
 
