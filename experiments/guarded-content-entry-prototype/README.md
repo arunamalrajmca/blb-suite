@@ -3,7 +3,7 @@
 **Experimental only; do not merge or roll out.** The guarded-entry runtime, bridge, migration logic, instrumentation, and test fixtures are disposable experiment code, but this PR does include four production-file changes that must be reviewed independently:
 
 - `extension/background.js`: loads the sensitive-URL MAIN-world policy bootstrap before the click-guard script for persistent registration and current-tab recovery injection.
-- `extension/redirect-christianity-main-world.js`: fails closed unless that policy bootstrap is present and the live URL is eligible.
+- `extension/redirect-christianity-main-world.js`: fails closed unless that policy bootstrap is present and the live URL is eligible; rechecks the URL on every click so same-document SPA navigation into a sensitive route cannot leave the guard active.
 - `extension/sensitive-site-url-main-world.js`: adds the self-contained MAIN-world sensitive-URL policy bootstrap.
 - `extension/popup.js`: improves non-English page detection so explicit English declarations are authoritative and different writing systems are not incorrectly combined into one score.
 
