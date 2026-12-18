@@ -26,7 +26,7 @@ function buildGuardedEntryExtension(outputPath = defaultOutput, options = {}) {
 
   // ABLATION ONLY: selectively restore the relevant production files to their
   // main-branch behavior inside this disposable copy. Never write to extension/.
-  if (options.revertBackgroundMainWorldBootstrap) {
+  if (options.revertMainWorldPolicyBundle) {
     const backgroundPath = path.join(output, 'background.js');
     let background = fs.readFileSync(backgroundPath, 'utf8');
     const currentFiles = "const mainWorldFiles = ['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'];";
@@ -40,6 +40,23 @@ function buildGuardedEntryExtension(outputPath = defaultOutput, options = {}) {
     if (recoveryCount !== 1) throw new Error('Expected exactly one current-tab MAIN-world recovery change; found ' + recoveryCount);
     background = background.replace(currentRecovery, legacyRecovery);
     fs.writeFileSync(backgroundPath, background);
+
+    // The registration-order change and MAIN-world sensitive-URL guard are a
+    // coupled production change. Revert all three files together so the
+    // ablation never creates an invalid hybrid where the redirect guard runs
+    // without its required policy bootstrap.
+    const redirectPath = path.join(output, 'redirect-christianity-main-world.js');
+    let redirect = fs.readFileSync(redirectPath, 'utf8');
+    const guardedPolicy = `  // Persistent MAIN-world registrations are origin-wide. Reclassify the live
+  // URL at document_start so sensitive paths/queries on an otherwise supported
+  // host never receive the click guard.
+  const isSensitive = globalThis.__blbIsSensitiveSiteUrlMainWorldV1;
+  if (typeof isSensitive !== 'function' || isSensitive(location.href)) return;
+`;
+    redirect = replaceExactlyOnce(redirect, guardedPolicy, '',
+      'MAIN-world sensitive-URL guard for policy ablation');
+    fs.writeFileSync(redirectPath, redirect);
+    fs.rmSync(path.join(output, 'sensitive-site-url-main-world.js'), {force:true});
   }
   if (options.revertPopupLanguageClassification) {
     const popupPath = path.join(output, 'popup.js');
