@@ -292,6 +292,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
           };
         }
       });
+      await extensionWorker.evaluate(() => chrome.storage.local.set({guardedEntryTabManagerTrace:[]}));
       await page.evaluate(() => {
         window.__blbFreshToggleDblClickEvent = null;
         document.addEventListener('dblclick', event => {
@@ -311,6 +312,10 @@ test('fresh feature toggles activate both actions without a page reload when sit
         globalThis.__blbFreshToggleTabOperations || []
       );
       console.log('BLB_FRESH_TOGGLE_TAB_OPERATIONS ' + JSON.stringify(tabOperations));
+      const tabManagerTrace = await extensionWorker.evaluate(async () =>
+        (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace
+      );
+      console.log('BLB_FRESH_TOGGLE_TAB_MANAGER_TRACE ' + JSON.stringify(tabManagerTrace));
       const dblClickDiagnostics = await page.evaluate(() => {
         const root = document.querySelector('#fresh-toggle-article');
         return {
