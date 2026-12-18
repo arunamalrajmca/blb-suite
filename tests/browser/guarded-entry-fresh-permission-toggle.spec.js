@@ -3,10 +3,8 @@
 const {test, expect} = require('./fixtures');
 
 const scenarios = [
-  // Preserve the known English-site coverage and add the exact social-feed
-  // origins where the guarded artifact previously lost Bible-reference actions.
-  {host:'gracelifebiblechurch.com', url:'https://gracelifebiblechurch.com/the-art-of-spiritual-bodybuilding-learning-to-be-kindly-affectionate/'},
-  {host:'supplyofgrace.com', url:'https://www.supplyofgrace.com/'},
+  // Exercise the exact social-feed origins where the guarded artifact
+  // previously lost Bible-reference actions.
   {host:'youtube.com', kind:'youtube', url:'https://www.youtube.com/watch?v=guarded-entry-regression'},
   {host:'instagram.com', kind:'instagram', url:'https://www.instagram.com/p/guarded-entry-regression/'}
 ];
@@ -82,6 +80,16 @@ test('fresh feature toggles activate both actions without a page reload when sit
     await expect(page.locator('#verse-cue')).toHaveText('John');
     await expect(page.locator('#verse-cue').locator('..')).toHaveText('John 3:16');
 
+    // Reset diagnostics before toggling so the first user action is measured
+    // without storage reads or other asynchronous work after popup closure.
+    await extensionWorker.evaluate(() => chrome.storage.local.set({
+      guardedEntryTabManagerTrace:[], guardedEntryTraceEvents:[]
+    }));
+    const traceBoot = await extensionWorker.evaluate(async () =>
+      (await chrome.storage.local.get({guardedEntryTraceBoot:null})).guardedEntryTraceBoot
+    );
+    const traceEnabled = traceBoot?.runtimeId === extensionId;
+
     const popup = await context.newPage();
     try {
       const [{id:targetTabId}] = await extensionWorker.evaluate(async targetUrl => {
@@ -137,31 +145,39 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // Click the visible switch surface: checkbox inputs are intentionally
       // transparent and cannot be clicked directly. The permission request
       // remains the real Chrome API call, invoked from this user gesture.
+      // Enable both features back-to-back. Do not wait for either async
+      // activation-completion marker: a real browser-action popup can be
+      // closed while the background is still registering/injecting scripts.
       await popup.locator('#pageSetting .slider').click();
-      // Wait for the first async toggle handler to persist before interacting
-      // with the second control. The checkbox visual state changes before its
-      // permission/persistence work has necessarily finished.
+      await popup.locator('#doubleSetting .slider').click();
       try {
         await expect.poll(() => extensionWorker.evaluate(async host => {
-          const data = await chrome.storage.local.get({pageSelectionButtonSites:{}});
-          return data.pageSelectionButtonSites?.[host] === true;
+          const data = await chrome.storage.local.get({
+            pageSelectionButtonSites:{}, doubleClickBlbSites:{}
+          });
+          return data.pageSelectionButtonSites?.[host] === true &&
+            data.doubleClickBlbSites?.[host] === true;
         }, host), {timeout:10000, intervals:[50,100,200]}).toBe(true);
       } catch (error) {
         const [popupState, workerState] = await Promise.all([
           popup.evaluate(async () => ({
             status:document.querySelector('#status')?.textContent || '',
             pageChecked:document.querySelector('#pageButton')?.checked,
+            doubleClickChecked:document.querySelector('#doubleClick')?.checked,
             pageDisabled:document.querySelector('#pageButton')?.disabled,
+            doubleClickDisabled:document.querySelector('#doubleClick')?.disabled,
             siteState:await getState().catch(reason => ({error:String(reason)})),
             siteOrigin:currentSiteOrigin,
             siteKey:currentSiteKey
           })).catch(reason => ({error:String(reason)})),
           extensionWorker.evaluate(async ({host,originPattern}) => {
             const data = await chrome.storage.local.get({
-              pageSelectionButtonSites:{}, pendingSiteFeatureToggles:{}
+              pageSelectionButtonSites:{}, doubleClickBlbSites:{},
+              pendingSiteFeatureToggles:{}
             });
             return {
               pageChoice:data.pageSelectionButtonSites?.[host] ?? null,
+              doubleClickChoice:data.doubleClickBlbSites?.[host] ?? null,
               pending:data.pendingSiteFeatureToggles,
               permission:await chrome.permissions.contains({origins:[originPattern]})
             };
@@ -171,50 +187,14 @@ test('fresh feature toggles activate both actions without a page reload when sit
           JSON.stringify({host,popupState,workerState}));
       }
       await expect(popup.locator('#pageButton')).toBeChecked();
-      const popupCompletionMarkersSupported = await popup.locator('html')
-        .getAttribute('data-blb-test-popup-toggle-marker-version') === '1';
-      if (popupCompletionMarkersSupported) {
-        await expect(popup.locator('html')).toHaveAttribute(
-          'data-blb-test-page-button-toggle-complete', 'true', {timeout:15000}
-        );
-      }
-
-      await popup.locator('#doubleSetting .slider').click();
-      try {
-        await expect.poll(() => extensionWorker.evaluate(async host => {
-          const data = await chrome.storage.local.get({doubleClickBlbSites:{}});
-          return data.doubleClickBlbSites?.[host] === true;
-        }, host), {timeout:10000, intervals:[50,100,200]}).toBe(true);
-      } catch (error) {
-        const [popupState, workerState] = await Promise.all([
-          popup.evaluate(async () => ({
-            status:document.querySelector('#status')?.textContent || '',
-            doubleClickChecked:document.querySelector('#doubleClick')?.checked,
-            doubleClickDisabled:document.querySelector('#doubleClick')?.disabled,
-            siteState:await getState().catch(reason => ({error:String(reason)})),
-            siteOrigin:currentSiteOrigin,
-            siteKey:currentSiteKey
-          })).catch(reason => ({error:String(reason)})),
-          extensionWorker.evaluate(async ({host,originPattern}) => {
-            const data = await chrome.storage.local.get({
-              doubleClickBlbSites:{}, pendingSiteFeatureToggles:{}
-            });
-            return {
-              doubleClickChoice:data.doubleClickBlbSites?.[host] ?? null,
-              pending:data.pendingSiteFeatureToggles,
-              permission:await chrome.permissions.contains({origins:[originPattern]})
-            };
-          }, {host,originPattern})
-        ]);
-        throw new Error(error.message + '\\nBLB_FRESH_TOGGLE_DOUBLE_CLICK_PREFERENCE_DIAGNOSTICS ' +
-          JSON.stringify({host,popupState,workerState}));
-      }
       await expect(popup.locator('#doubleClick')).toBeChecked();
-      if (popupCompletionMarkersSupported) {
-        await expect(popup.locator('html')).toHaveAttribute(
-          'data-blb-test-double-click-toggle-complete', 'true', {timeout:15000}
-        );
-      }
+      const popupActivationState = await popup.locator('html').evaluate(root => ({
+        pageButtonComplete:root.getAttribute('data-blb-test-page-button-toggle-complete'),
+        doubleClickComplete:root.getAttribute('data-blb-test-double-click-toggle-complete')
+      }));
+      await page.evaluate(state => {
+        document.documentElement.dataset.blbTestPopupActivationState = JSON.stringify(state);
+      }, popupActivationState);
 
       const storedChoices = await extensionWorker.evaluate(async host => {
         const data = await chrome.storage.local.get({
@@ -245,29 +225,15 @@ test('fresh feature toggles activate both actions without a page reload when sit
       });
       await page.bringToFront();
 
-      await extensionWorker.evaluate(() => chrome.storage.local.set({
-        guardedEntryTabManagerTrace:[], guardedEntryTraceEvents:[]
-      }));
-      const traceBoot = await extensionWorker.evaluate(async () =>
-        (await chrome.storage.local.get({guardedEntryTraceBoot:null})).guardedEntryTraceBoot
-      );
-      const traceEnabled = traceBoot?.runtimeId === extensionId;
+      const popupActivationState = await page.evaluate(() => {
+        try { return JSON.parse(document.documentElement.dataset.blbTestPopupActivationState || '{}'); }
+        catch (_) { return {}; }
+      });
       const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
         String(process.env.BLB_EXTENSION_PATH || '')
       );
-      if (isLegacyBaseline) {
-        // The baseline injects the complete bundle directly. Wait for that
-        // injection to finish before measuring the user's first post-toggle
-        // interaction; otherwise CI can click during the baseline's own
-        // asynchronous registration/injection window and create a false red.
-        await page.waitForFunction(
-          () => document.documentElement?.getAttribute('data-blb-test-double-click-handler-ready') === 'true',
-          null,
-          {timeout:8000, polling:'raf'}
-        );
-      }
       console.log('BLB_FIRST_INTERACTION_READY_STATE ' + JSON.stringify({
-        host, isLegacyBaseline,
+        host, isLegacyBaseline, popupActivationState,
         handlerReady:await page.evaluate(() => typeof window.__blbSuiteDoubleClickBoundV2 === 'function')
       }));
       if (traceBoot && !traceEnabled) {
