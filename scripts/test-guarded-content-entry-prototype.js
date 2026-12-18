@@ -87,15 +87,31 @@ test('ignores unrelated runtime messages', async () => {
 });
 
 const guardSource = fs.readFileSync(path.join(__dirname, '../experiments/guarded-content-entry-prototype/guarded-content-entry.js'), 'utf8');
-function runGuard({url='https://example.test/page', shared=true, sendMessage=() => Promise.resolve()} = {}) {
+function runGuard({url='https://example.test/page', shared=true, sendMessage=() => Promise.resolve(), handler=null, withDocument=false} = {}) {
   const messages = [];
+  const listeners = new Map();
+  const document = {
+    documentElement:{contains:() => true, dataset:{}},
+    addEventListener(type, listener) { listeners.set(type, listener); },
+    removeEventListener(type, listener) {
+      if (listeners.get(type) === listener) listeners.delete(type);
+    }
+  };
   const context = {
     location:{href:url},
     chrome:{runtime:{sendMessage(message){messages.push(message); return sendMessage(message);}}},
+    setTimeout,
+    clearTimeout,
+    performance:{now:() => Date.now()}
   };
+  if (withDocument) {
+    context.document = document;
+    context.getSelection = () => ({toString:() => 'verse'});
+  }
+  if (handler) context.__blbSuiteDoubleClickBoundV2 = handler;
   if (shared) context.BLBShared = {isSensitiveSiteUrl:value => /tamil|tamizh|irctc/i.test(value)};
   vm.runInNewContext(guardSource, context);
-  return {context,messages};
+  return {context,messages,document,listeners};
 }
 
 test('guard stops before requesting feature injection for sensitive query, path, and fragment URLs', () => {
@@ -124,9 +140,60 @@ test('guard requests one background activation for an eligible document and supp
   assert.equal(context.__blbSuiteGuardedEntryRequestedV1,true);
 });
 
-test('guard records a rejected background dispatch without falling back to direct injection', async () => {
-  const {context,messages} = runGuard({sendMessage:() => Promise.reject(new Error('worker unavailable'))});
+test('guard records a rejected background dispatch, releases its retry marker, and removes capture', async () => {
+  const {context,messages,listeners} = runGuard({
+    withDocument:true,
+    sendMessage:() => Promise.reject(new Error('worker unavailable'))
+  });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(messages.length,1);
   assert.equal(context.__blbSuiteGuardedEntryRequestFailedV1,true);
+  assert.equal(context.__blbSuiteGuardedEntryRequestedV1,undefined);
+  assert.equal(listeners.has('dblclick'),false);
+});
+
+test('guard replays a gesture captured before the real double-click handler is installed', async () => {
+  let resolveBridge;
+  let replayed = 0;
+  const {context,document,listeners} = runGuard({
+    withDocument:true,
+    sendMessage:() => new Promise(resolve => { resolveBridge = resolve; })
+  });
+  const target = {isConnected:true};
+  listeners.get('dblclick')({target,clientX:12,clientY:34,detail:2});
+  resolveBridge({ok:true});
+  await new Promise(resolve => setTimeout(resolve,10));
+  context.__blbSuiteDoubleClickBoundV2 = event => {
+    replayed++;
+    assert.equal(event.target,target);
+    assert.equal(event.__blbSelectionSnapshot,'verse');
+  };
+  await new Promise(resolve => setTimeout(resolve,100));
+  assert.equal(replayed,1);
+  assert.equal(document.documentElement.dataset.blbGuardedEntryHandlerReady,'true');
+  assert.equal(listeners.has('dblclick'),false);
+});
+
+test('guard does not queue and replay a double-click already handled by the installed listener', async () => {
+  let resolveBridge;
+  let handledNormally = 0;
+  let replayed = 0;
+  const handler = () => { handledNormally++; };
+  const {context,document,listeners} = runGuard({
+    withDocument:true,
+    handler,
+    sendMessage:() => new Promise(resolve => { resolveBridge = resolve; })
+  });
+  const target = {isConnected:true};
+  listeners.get('dblclick')({target,clientX:12,clientY:34,detail:2});
+  handler({type:'dblclick',target});
+  resolveBridge({ok:true});
+  await new Promise(resolve => setTimeout(resolve,80));
+  // The event was handled by the already-installed listener exactly once;
+  // the delayed bridge reply must not cause a second synthetic invocation.
+  assert.equal(handledNormally,1);
+  assert.equal(replayed,0);
+  assert.equal(context.__blbSuiteDoubleClickBoundV2,handler);
+  assert.equal(document.documentElement.dataset.blbGuardedEntryHandlerReady,'true');
+  assert.equal(listeners.has('dblclick'),false);
 });
