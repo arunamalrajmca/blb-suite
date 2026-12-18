@@ -71,6 +71,25 @@ test('fresh feature toggles activate both actions without a page reload when sit
       }, url);
       expect(Number.isInteger(targetTabId)).toBe(true);
 
+      // A real browser-action popup does not replace the active website tab.
+      // This test opens popup.html as a tab, so mirror that browser behavior in
+      // the service worker too: background activation must resolve the site
+      // tab, not the extension popup tab. Keep all non-active queries intact.
+      await extensionWorker.evaluate(target => {
+        if (!globalThis.__blbFreshToggleOriginalTabsQuery) {
+          globalThis.__blbFreshToggleOriginalTabsQuery = chrome.tabs.query.bind(chrome.tabs);
+        }
+        const originalQuery = globalThis.__blbFreshToggleOriginalTabsQuery;
+        chrome.tabs.query = (queryInfo, callback) => {
+          if (queryInfo?.active && queryInfo?.currentWindow) {
+            const result = Promise.resolve([target]);
+            if (typeof callback === 'function') result.then(callback);
+            return result;
+          }
+          return originalQuery(queryInfo, callback);
+        };
+      }, {id:targetTabId, url, title:'Fresh permission toggle test'});
+
       // Use the extension page as a popup surface, then redirect only its
       // active-tab query to the already-open site tab. Re-render after the
       // override so getState() reads the intended site's URL and permission.
