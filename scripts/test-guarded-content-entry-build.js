@@ -47,9 +47,15 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.ok(worker.includes("if (fallbackFiles.length)"));
     assert.ok(worker.includes("chrome.scripting.executeScript({target, files:[...injectionFiles, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'})"));
     assert.ok(worker.includes('chrome.runtime.onMessage.addListener'));
-    assert.ok(worker.includes("files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"));
-    assert.match(fs.readFileSync(path.join(output, 'guarded-entry-isolated-ready.js'), 'utf8'), /blbGuardedIsolatedReadyMs/);
-    assert.match(fs.readFileSync(path.join(output, 'guarded-entry-main-ready.js'), 'utf8'), /blbGuardedMainReadyMs/);
+    assert.ok(worker.includes("files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"));
+    const isolatedReadyMarker = fs.readFileSync(path.join(output, 'guarded-entry-isolated-ready.js'), 'utf8');
+    const mainReadyMarker = fs.readFileSync(path.join(output, 'guarded-entry-main-ready.js'), 'utf8');
+    assert.match(isolatedReadyMarker, /__blbSuiteContentScriptLoadedV2/);
+    assert.match(isolatedReadyMarker, /blbGuardedIsolatedReadyMs/);
+    assert.match(mainReadyMarker, /__blbSourcePassageClickGuardInstalled/);
+    assert.match(mainReadyMarker, /blbGuardedMainReadyMs/);
+    assert.ok(worker.includes('preInjectionUrlProbe'));
+    assert.ok(worker.includes('latestSettings.masterEnabled === false'));
     assert.ok(worker.includes('documentIds:[sender.documentId]'));
     assert.ok(worker.includes('guardedEntryTestMainWorldFailure'));
     assert.ok(worker.includes('Forced MAIN-world injection failure fixture'));
