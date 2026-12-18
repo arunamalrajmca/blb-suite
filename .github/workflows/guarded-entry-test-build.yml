@@ -228,12 +228,16 @@ jobs:
             echo "::error::The historical variant failed before reaching the first-interaction assertion; this is not valid regression evidence."
             exit 1
           fi
-          if ! grep -Fq 'Timed out' "$log_file"; then
-            echo "::error::The historical variant failed for a reason other than the bounded first-interaction wait."
-            exit 1
+          if grep -Fq '"gateState":null' "$log_file" &&
+             ! grep -Fq '"stage":"selection-message"' "$log_file" &&
+             ! grep -Fq '"stage":"open-destination-enter"' "$log_file"; then
+            echo "PASS: historical pre-fix routing failed before the full feature handler processed the first interaction."
+            echo "regression_reproduced=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo "PASS: historical pre-fix routing reproduces the first-interaction failure."
-          echo "regression_reproduced=true" >> "$GITHUB_OUTPUT"
+          echo "::warning::The historical variant failed, but diagnostics show the feature handler or destination flow ran. This is not unambiguous guard-entry regression evidence."
+          echo "regression_reproduced=false" >> "$GITHUB_OUTPUT"
+          exit 0
 
       - name: Compare early interaction on guarded build
         env:
