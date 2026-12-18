@@ -1,6 +1,7 @@
 const { test, expect } = require('./fixtures');
 
-const SAMPLE_COUNT = 10;
+// Use enough fresh navigations to compare medians and tail latency with less run-to-run noise.
+const SAMPLE_COUNT = 20;
 const isBaselineBuild = /baseline-unpacked-build[\\/]*$/.test(
   String(process.env.BLB_EXTENSION_PATH || '')
 );
