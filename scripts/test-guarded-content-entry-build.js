@@ -99,7 +99,7 @@ test('current-tab guard ablation recreates the pre-fix resolver while preserving
     assert.match(worker, /contentScriptFilesForTab = function\(tab, data\)/);
     assert.match(worker, /return \['regex-patterns\.js', 'guarded-content-entry\.js'\]/);
     assert.match(worker,
-      /if \(!files\.length \|\| !isHttpPageUrl\(tab\?\.url\) \|\| normalizeSiteHostname\(hostnameFromTabUrl\(tab\.url\)\) === BLB_HOSTNAME\) return files;/,
+      /if \(!files\.length \|\| !isHttpPageUrl\(tab\?\.url\) \|\|\s*normalizeSiteHostname\(hostnameFromTabUrl\(tab\.url\)\) === BLB_HOSTNAME\) return files;/,
       'historical resolver preserves non-HTTP and BLB exclusions');
     assert.match(worker,
       /async function registerRuntimeContentScriptForPattern\([^\n]+\) \{\s*files = \['regex-patterns\.js', 'guarded-content-entry\.js'\];/,
