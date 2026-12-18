@@ -45,7 +45,7 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.ok(worker.includes("const [policyProbe] = await chrome.scripting.executeScript"));
     assert.ok(worker.includes("const fallbackFiles = policyProbe?.result"));
     assert.ok(worker.includes("if (fallbackFiles.length)"));
-    assert.ok(worker.includes("chrome.scripting.executeScript({target, files:[...injectionFiles, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'})"));
+    assert.ok(worker.includes("chrome.scripting.executeScript({target, files:[...primaryFiles, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'})"));
     assert.ok(worker.includes('chrome.runtime.onMessage.addListener'));
     assert.ok(worker.includes("files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"));
     const isolatedReadyMarker = fs.readFileSync(path.join(output, 'guarded-entry-isolated-ready.js'), 'utf8');
