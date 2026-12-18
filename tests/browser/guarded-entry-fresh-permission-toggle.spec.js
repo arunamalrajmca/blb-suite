@@ -341,14 +341,14 @@ test('fresh feature toggles activate both actions without a page reload when sit
           ? Number((firstActionAtEpochMs - navigationStartEpochMs).toFixed(3)) : null,
         handlerReadyAtGesture:firstClickDiagnostics.handlerReadyAtGesture
       };
-      console.log('BLB_FIRST_ACTION_TIMING ' + JSON.stringify({host,...firstActionTiming}));
-      console.log('BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
+      console.log('BLB_FRESH_TOGGLE_FIRST_ACTION_TIMING ' + JSON.stringify({host,...firstActionTiming}));
+      console.log('BLB_FRESH_TOGGLE_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
         host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace
       }));
       // Verify the extension's destination-creation request directly. The
       // BLB website can load slowly, so waiting for its page URL would conflate
       // extension behavior with external network latency.
-      expect(firstDestinationReached, 'BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace})).toBe(true);
+      expect(firstDestinationReached, 'BLB_FRESH_TOGGLE_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace})).toBe(true);
       expect(firstBackgroundTrace.some(event =>
         event.stage === 'open-destination-enter' && String(event.url || '').includes('/kjv/jhn/3/16')
       )).toBe(true);
