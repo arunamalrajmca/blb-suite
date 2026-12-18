@@ -196,18 +196,6 @@ test('fresh feature toggles activate both actions without a page reload when sit
         document.documentElement.dataset.blbTestPopupActivationState = JSON.stringify(state);
       }, popupActivationState);
 
-      const storedChoices = await extensionWorker.evaluate(async host => {
-        const data = await chrome.storage.local.get({
-          pageSelectionButtonSites:{},
-          doubleClickBlbSites:{}
-        });
-        return {
-          pageButton:data.pageSelectionButtonSites?.[host] === true,
-          doubleClick:data.doubleClickBlbSites?.[host] === true
-        };
-      }, host);
-      expect(storedChoices).toEqual({pageButton:true,doubleClick:true});
-
       // A native browser-action popup closes after the user changes settings.
       // This harness hosts popup.html in a separate tab, so close that tab and
       // restore the website as foreground before testing real input events.
@@ -286,7 +274,11 @@ test('fresh feature toggles activate both actions without a page reload when sit
           dispatch:root?.getAttribute('data-blb-verse-context-dispatch'),
           response:root?.getAttribute('data-blb-verse-context-response'),
           sendError:root?.getAttribute('data-blb-verse-context-send-error'),
-          gateState:document.documentElement?.getAttribute('data-blb-guarded-double-click-gates')
+          gateState:document.documentElement?.getAttribute('data-blb-guarded-double-click-gates'),
+          popupActivationState:(() => {
+            try { return JSON.parse(document.documentElement.dataset.blbTestPopupActivationState || '{}'); }
+            catch (_) { return {}; }
+          })()
         };
       });
       const firstStoredChoices = await extensionWorker.evaluate(async host => {
