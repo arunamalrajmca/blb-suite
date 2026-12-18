@@ -449,6 +449,34 @@ try {
   assert(result.values.changed_specs.includes('site-feature-defaults.spec.js'));
   console.log('PASS: popup feature selects its mapped regression coverage');
 
+  // Popup language detection is isolated only when popup.js is the sole runtime
+  // change and its dedicated regression is updated in the same diff.
+  resetScenario(base);
+  write('extension/popup.js', '// isolated popup language detection change\\n');
+  write('tests/browser/popup-page-language-detection.spec.js', '// matching popup language regression\\n');
+  commit('change popup language detection with its focused regression');
+  result = selectorResult(base);
+  assertValue(result, 'full_browser_suite', false, 'isolated popup language detection');
+  assert(result.values.changed_specs.includes('tests/browser/popup-page-language-detection.spec.js'));
+  assert(!result.values.changed_specs.includes('tests/browser/study-session-popup-ui-regression.spec.js'),
+    'isolated popup language detection must not run unrelated Study Sessions tests');
+  assert(!result.values.changed_specs.includes('tests/browser/study-auto-stop-ui-state-regression.spec.js'),
+    'isolated popup language detection must not run unrelated Study Sessions tests');
+  assert(!result.values.changed_specs.includes('tests/browser/study-backup-restore.spec.js'),
+    'isolated popup language detection must not run unrelated Study Sessions tests');
+  assertValue(result, 'study_sessions_required', false, 'isolated popup language detection');
+  console.log('PASS: isolated popup language detection selects only its focused regression');
+
+  // Any additional runtime change disables the popup-only shortcut.
+  resetScenario(base);
+  write('extension/popup.js', '// popup language change\\n');
+  write('extension/background.js', '// unrelated background runtime change\\n');
+  write('tests/browser/popup-page-language-detection.spec.js', '// matching popup language regression\\n');
+  commit('mix popup language and background runtime changes');
+  result = selectorResult(base);
+  assertValue(result, 'full_browser_suite', true, 'mixed popup and background runtime');
+  console.log('PASS: mixed popup/background changes retain broad coverage');
+
   // Newly extracted feature modules select their established focused browser coverage.
   const extractedFeatureCases = [
     ['extension/multiverse-copy.js', 'e2e-core-user-actions.spec.js'],
