@@ -94,7 +94,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         }
         const originalQuery = globalThis.__blbFreshToggleOriginalTabsQuery;
         chrome.tabs.query = (queryInfo, callback) => {
-          if (queryInfo?.active && queryInfo?.currentWindow) {
+          if (queryInfo?.active && (queryInfo?.currentWindow || queryInfo?.lastFocusedWindow)) {
             const result = Promise.resolve([target]);
             if (typeof callback === 'function') result.then(callback);
             return result;
@@ -114,7 +114,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await popup.evaluate(async target => {
         const originalQuery = chrome.tabs.query.bind(chrome.tabs);
         chrome.tabs.query = (queryInfo, callback) => {
-          if (queryInfo?.active && queryInfo?.currentWindow) {
+          if (queryInfo?.active && (queryInfo?.currentWindow || queryInfo?.lastFocusedWindow)) {
             const result = Promise.resolve([target]);
             if (typeof callback === 'function') result.then(callback);
             return result;
