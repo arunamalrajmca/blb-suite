@@ -272,9 +272,22 @@ test('fresh feature toggles activate both actions without a page reload when sit
           resolution:root?.getAttribute('data-blb-verse-context-resolution'),
           dispatch:root?.getAttribute('data-blb-verse-context-dispatch'),
           response:root?.getAttribute('data-blb-verse-context-response'),
-          sendError:root?.getAttribute('data-blb-verse-context-send-error')
+          sendError:root?.getAttribute('data-blb-verse-context-send-error'),
+          gateState:root?.getAttribute('data-blb-guarded-double-click-gates')
         };
       });
+      const firstStoredChoices = await extensionWorker.evaluate(async host => {
+        const data = await chrome.storage.local.get({
+          masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{},
+          siteHostAccessRevokedSites:{}
+        });
+        return {
+          masterEnabled:data.masterEnabled,
+          pageButton:data.pageSelectionButtonSites?.[host] === true,
+          doubleClick:data.doubleClickBlbSites?.[host] === true,
+          revoked:data.siteHostAccessRevokedSites?.[host] === true
+        };
+      }, host);
       const firstBackgroundTrace = await extensionWorker.evaluate(async () =>
         (await chrome.storage.local.get({guardedEntryTraceEvents:[]})).guardedEntryTraceEvents
       );
@@ -282,7 +295,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace
       );
       console.log('BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
-        host, firstClickDiagnostics, firstBackgroundTrace, firstTabManagerTrace
+        host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace
       }));
       expect(firstClickDiagnostics.event).not.toBeNull();
       expect(JSON.parse(firstClickDiagnostics.diagnostic || '{}').associatedVerse).toBe(16);
@@ -295,6 +308,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         throw new Error(error.message + '\\nBLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
           host,
           firstClickDiagnostics,
+          firstStoredChoices,
           firstBackgroundTrace,
           firstTabManagerTrace,
           tabs
