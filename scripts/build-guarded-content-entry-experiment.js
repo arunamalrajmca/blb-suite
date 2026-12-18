@@ -287,7 +287,7 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
   // above still installs only the lightweight guard for future navigations.
   const activationAnchor = 'function isHttpPageUrl(url) {';
   background = replaceExactlyOnce(background, activationAnchor,
-    'const guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab;\\n\\n' + activationAnchor,
+    'const guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab;\n\n' + activationAnchor,
     'original dynamic activation resolver');
 
   // Prevent the current-document fallback from evaluating regex-patterns.js
