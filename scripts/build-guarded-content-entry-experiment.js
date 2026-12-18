@@ -45,7 +45,7 @@ function buildGuardedEntryExtension(outputPath = defaultOutput, options = {}) {
     const popupPath = path.join(output, 'popup.js');
     let popup = fs.readFileSync(popupPath, 'utf8');
     const start = popup.indexOf('function isNonEnglishPage(snapshot = {}) {');
-    const end = popup.indexOf('\\nglobalThis.BLBPopupPageLanguage', start);
+    const end = popup.indexOf('\nglobalThis.BLBPopupPageLanguage', start);
     if (start < 0 || end < 0) throw new Error('Unable to locate popup language classifier for ablation');
     const legacyClassifier = `function isNonEnglishPage(snapshot = {}) {
   const language = String(snapshot.lang || '').trim().toLowerCase().split(/[-_]/)[0];
