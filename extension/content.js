@@ -4054,6 +4054,24 @@ function handleDoubleClickBlb(event) {
         const contextualReference=(isNumberedListSerial && standaloneBook
           ? standaloneBook
           : (isStandaloneNumericBook ? standaloneBook : (blockContext||standaloneBook)));
+        if (isVerseContextWord) {
+          try {
+            const cueRoot = contextualTarget instanceof Element
+              ? contextualTarget.closest(
+                '[data-ad-comet-preview="message"], [role="article"], article, main, [role="main"], ' +
+                '[itemprop="articleBody"], .dt-post-body, .body.markup, .available-content, .post-content, ' +
+                '.entry-content, .article-body, .article-content, .content-body'
+              )
+              : null;
+            cueRoot?.setAttribute('data-blb-verse-context-dispatch', JSON.stringify({
+              hasBlockContext:!!blockContext,
+              blockContext:blockContext || null,
+              hasContextualReference:!!contextualReference,
+              contextualReference:contextualReference || null,
+              selectedText:selection
+            }));
+          } catch (_) {}
+        }
         if (!contextualReference) {
           // Numbered-book suffix candidates without a valid adjacent prefix
           // must not be mistaken for Bible references. If the suffix is also
