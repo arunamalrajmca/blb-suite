@@ -143,6 +143,12 @@ test('fresh feature toggles activate both actions without a page reload when sit
       }, host);
       expect(storedChoices).toEqual({pageButton:true,doubleClick:true});
 
+      // A native browser-action popup closes after the user changes settings.
+      // This harness hosts popup.html in a separate tab, so close that tab and
+      // restore the website as foreground before testing real input events.
+      await popup.close();
+      await page.bringToFront();
+
       // Both features must become active on the already-open document. No
       // reload is issued anywhere in this scenario.
       await page.evaluate(() => {
