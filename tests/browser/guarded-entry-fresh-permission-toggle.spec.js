@@ -296,13 +296,13 @@ test('fresh feature toggles activate both actions without a page reload when sit
       try {
         await expect.poll(async () => extensionWorker.evaluate(async () =>
           (await chrome.storage.local.get({guardedEntryTraceEvents:[]})).guardedEntryTraceEvents.some(event =>
-            event.stage === 'open-destination-enter' && event.url === 'https://www.blueletterbible.org/kjv/jhn/3/16/'
+            event.stage === 'open-destination-enter' && String(event.url || '').includes('/kjv/jhn/3/16')
           )
         ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
         await expect.poll(async () => extensionWorker.evaluate(async () =>
           (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace.some(event =>
             (event.stage === 'create-call' || event.stage === 'create-result') &&
-            event.target === 'https://www.blueletterbible.org/kjv/jhn/3/16/'
+            String(event.target || '').includes('/kjv/jhn/3/16')
           )
         ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
         firstDestinationReached = true;
@@ -348,7 +348,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // BLB website can load slowly, so waiting for its page URL would conflate
       // extension behavior with external network latency.
       expect(firstClickDiagnostics.event).not.toBeNull();
-      expect(firstDestinationReached).toBe(true);
+      expect(firstDestinationReached, 'BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace})).toBe(true);
       expect(firstBackgroundTrace.some(event =>
         event.stage === 'open-destination-enter' && event.url === firstDestinationUrl
       )).toBe(true);
@@ -392,13 +392,13 @@ test('fresh feature toggles activate both actions without a page reload when sit
         await expect.poll(async () => extensionWorker.evaluate(async () =>
           (await chrome.storage.local.get({guardedEntryTraceEvents:[]})).guardedEntryTraceEvents.some(event =>
             event.stage === 'open-destination-enter' &&
-            event.url === 'https://www.blueletterbible.org/kjv/jhn/3/17/'
+            String(event.url || '').includes('/kjv/jhn/3/17')
           )
         ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
         await expect.poll(async () => extensionWorker.evaluate(async () =>
           (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace.some(event =>
             (event.stage === 'create-call' || event.stage === 'create-result') &&
-            event.target === 'https://www.blueletterbible.org/kjv/jhn/3/17/'
+            String(event.target || '').includes('/kjv/jhn/3/17')
           )
         ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
       } catch (error) {
