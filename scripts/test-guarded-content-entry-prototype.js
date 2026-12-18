@@ -69,6 +69,39 @@ test('rejects a SPA transition to a sensitive route while asynchronous eligibili
   assert.equal(calls.length,0);
 });
 
+test('rechecks the live URL after the final asynchronous eligibility check and before injection', async () => {
+  let currentUrl = 'https://example.test/page';
+  let urlReads = 0;
+  let eligibilityChecks = 0;
+  let releaseFinalEligibility;
+  let signalFinalEligibilityStarted;
+  const finalEligibilityGate = new Promise(resolve => { releaseFinalEligibility = resolve; });
+  const finalEligibilityStarted = new Promise(resolve => { signalFinalEligibilityStarted = resolve; });
+  const {handler,calls,sender} = fixture({
+    getCurrentUrl:async () => {
+      urlReads += 1;
+      if (urlReads === 1) return 'https://example.test/page';
+      if (urlReads === 2) return 'https://example.test/ordinary-spa-route';
+      return currentUrl;
+    },
+    shouldInjectContentScriptForTab:async () => {
+      eligibilityChecks += 1;
+      if (eligibilityChecks === 3) {
+        signalFinalEligibilityStarted();
+        await finalEligibilityGate;
+      }
+      return true;
+    }
+  });
+  const pending = handler({type:'blbSuiteGuardedContentEntryRequestV1'},sender);
+  await finalEligibilityStarted;
+  currentUrl = 'https://example.test/medical-record';
+  releaseFinalEligibility();
+  const result = await pending;
+  assert.equal(result.reason,'sensitive-document');
+  assert.equal(calls.length,0);
+});
+
 test('injects the selected isolated bundle and separate MAIN-world collector into the requesting document', async () => {
   const {handler,calls,sender} = fixture();
   const result = await handler({type:'blbSuiteGuardedContentEntryRequestV1'},sender);
