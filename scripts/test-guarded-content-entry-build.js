@@ -39,6 +39,9 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.match(fs.readFileSync(path.join(output, 'guarded-entry-isolated-ready.js'), 'utf8'), /blbGuardedIsolatedReadyMs/);
     assert.match(fs.readFileSync(path.join(output, 'guarded-entry-main-ready.js'), 'utf8'), /blbGuardedMainReadyMs/);
     assert.ok(worker.includes('documentIds:[sender.documentId]'));
+    assert.ok(worker.includes('guardedEntryTestMainWorldFailure'));
+    assert.ok(worker.includes('Forced MAIN-world injection failure fixture'));
+    assert.ok(worker.includes('mainWorldInjectionError:timing.mainWorldInjectionError || null'));
     assert.ok(worker.includes('isSensitiveSiteUrl(sender.url)'));
     assert.ok(worker.includes('chrome.runtime.onInstalled.addListener'));
     assert.match(guard, /blbSuiteGuardedContentEntryRequestV1/);
