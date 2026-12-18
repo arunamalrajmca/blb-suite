@@ -1,5 +1,47 @@
 const { test, expect } = require('./fixtures');
 
+test('does not inject the feature bundle when an SPA enters a sensitive route during bridge delay', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  test.setTimeout(30000);
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'example.com':true},
+    doubleClickBlbSites:{'example.com':true},
+    guardedEntryTestDelayMs:1500
+  });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>SPA URL eligibility race</title></head><body><p id="safe">John 3:16</p></body></html>'
+  }));
+  await page.goto('https://example.com/safe-source', {waitUntil:'domcontentloaded'});
+  const readGuardState = () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return null;
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      world:'ISOLATED',
+      func:() => ({
+        guardRequested:globalThis.__blbSuiteGuardedEntryRequestedV1 === true,
+        featureLoaded:globalThis.__blbSuiteContentScriptLoadedV2 === true,
+        responseReason:document.documentElement?.dataset?.blbGuardedEntryResponseReason || ''
+      })
+    });
+    return probe?.result || null;
+  });
+  await expect.poll(async () => (await readGuardState())?.guardRequested, {
+    timeout:8000, intervals:[25,50,100]
+  }).toBe(true);
+  await page.evaluate(() => history.pushState({}, '', '/medical-record'));
+  await expect.poll(async () => (await readGuardState())?.responseReason, {
+    timeout:10000, intervals:[50,100,200]
+  }).toBe('sensitive-document');
+  const state = await readGuardState();
+  expect(state.featureLoaded).toBe(false);
+  expect(new URL(page.url()).pathname).toBe('/medical-record');
+});
+
 test('double-click reference during guarded activation is compared with baseline', async ({
   page, extensionStorage, extensionWorker
 }) => {
