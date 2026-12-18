@@ -207,7 +207,32 @@ test('fresh feature toggles activate both actions without a page reload when sit
         }).map(tab => tab.id).filter(Number.isInteger);
         if (destinationIds.length) await chrome.tabs.remove(destinationIds);
       });
+      await page.evaluate(() => {
+        window.__blbFreshToggleDblClickEvent = null;
+        document.addEventListener('dblclick', event => {
+          window.__blbFreshToggleDblClickEvent = {
+            target:event.target?.outerHTML || '',
+            selection:window.getSelection()?.toString() || ''
+          };
+        }, true);
+      });
       await page.locator('#verse-cue').dblclick();
+      await page.waitForFunction(() => {
+        const root = document.querySelector('#fresh-toggle-article');
+        return root?.hasAttribute('data-blb-verse-context-response') ||
+          root?.hasAttribute('data-blb-verse-context-send-error');
+      }, null, {timeout:3000, polling:'raf'}).catch(() => {});
+      const dblClickDiagnostics = await page.evaluate(() => {
+        const root = document.querySelector('#fresh-toggle-article');
+        return {
+          event:window.__blbFreshToggleDblClickEvent,
+          diagnostic:root?.getAttribute('data-blb-verse-context-diagnostic'),
+          resolution:root?.getAttribute('data-blb-verse-context-resolution'),
+          response:root?.getAttribute('data-blb-verse-context-response'),
+          sendError:root?.getAttribute('data-blb-verse-context-send-error')
+        };
+      });
+      console.log('BLB_FRESH_TOGGLE_DOUBLE_CLICK_DIAGNOSTICS ' + JSON.stringify({host,...dblClickDiagnostics}));
       // Confirm the content listener actually received and resolved the
       // double-click before asserting navigation. This distinguishes a
       // missing event/activation from a tab-opening or reuse failure.
