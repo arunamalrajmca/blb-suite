@@ -56,6 +56,10 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.match(mainReadyMarker, /blbGuardedMainReadyMs/);
     assert.ok(worker.includes('preInjectionUrlProbe'));
     assert.ok(worker.includes('latestSettings.masterEnabled === false'));
+    assert.ok(worker.includes('const optionalRedirectFiles = injectionFiles.filter(file =>'));
+    assert.ok(worker.includes('const primaryFiles = injectionFiles.filter(file => !optionalRedirectFiles.includes(file)'));
+    assert.ok(worker.includes('optionalRedirectInjectionError'));
+    assert.ok(worker.includes('Forced optional redirect injection failure fixture'));
     assert.ok(worker.includes('documentIds:[sender.documentId]'));
     assert.ok(worker.includes('guardedEntryTestMainWorldFailure'));
     assert.ok(worker.includes('Forced MAIN-world injection failure fixture'));
