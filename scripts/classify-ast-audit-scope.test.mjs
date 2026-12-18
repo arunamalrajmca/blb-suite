@@ -130,12 +130,16 @@ test("disposable guarded-entry experiment sources rely on their focused builder 
   for (const path of [
     "experiments/guarded-content-entry-prototype/guarded-content-entry.js",
     "experiments/guarded-content-entry-prototype/guarded-content-entry-handler.cjs",
-    "experiments/guarded-content-entry-prototype/registration-migration.cjs"
+    "experiments/guarded-content-entry-prototype/registration-migration.cjs",
+    "scripts/build-guarded-content-entry-baseline.js",
+    "scripts/build-guarded-content-entry-experiment.js",
+    "scripts/build-guarded-entry-ablation-matrix.js"
   ]) assert.deepEqual(selectAstAudits([path]), [], path);
 
   // Shipped extension sources in the same PR still receive the relevant audits.
   assert.deepEqual(selectAstAudits([
     "experiments/guarded-content-entry-prototype/guarded-content-entry.js",
+    "scripts/build-guarded-content-entry-experiment.js",
     "extension/background.js"
   ]), ["owner", "runtime", "unified", "executable_source"]);
 });
