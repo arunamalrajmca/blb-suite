@@ -106,14 +106,11 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
 
-    // The captured PDF viewer has its thumbnail sidebar closed and the text
-    // centered in the browser window. Keep the pointer aligned with that
-    // observed position; an extra sidebar offset misses the selectable text.
-    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
-    // The captured native viewer screenshot places the glyph at y≈675 in an
-    // 851px window. Use absolute X11 screen coordinates; --window sends
-    // synthetic events that Chromium's PDF text layer ignores.
-    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
+    // The native viewer keeps its thumbnail sidebar open, shifting the page
+    // and selectable text about 150px right of the browser-window center.
+    // The captured page places the text near y≈689 in an 851px window.
+    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2) + 150;
+    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.81);
     const selectionStartX = centerX - 80;
     const selectionEndX = centerX + 70;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
