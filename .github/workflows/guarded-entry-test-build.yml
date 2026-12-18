@@ -243,7 +243,9 @@ jobs:
           const lines = log.split('\n').filter(row => row.includes('BLB_') && row.includes('_BENCHMARK '));
           if (lines.length !== 2) throw new Error('Expected both baseline first-action benchmark reports; found ' + lines.length);
           for (const line of lines) {
-            const marker = line.slice(line.indexOf('BLB_'), line.indexOf('BLB_')).split(' ')[0];
+            const marker = line.includes('BLB_MAIN_WORLD_FIRST_ACTION_BENCHMARK ')
+              ? 'BLB_MAIN_WORLD_FIRST_ACTION_BENCHMARK'
+              : 'BLB_FIRST_ACTION_BENCHMARK';
             const reportStart = line.indexOf(marker + ' ');
             const report = JSON.parse(line.slice(reportStart + marker.length + 1));
             fs.appendFileSync(process.argv[3], '### ' + report.benchmark + ' — legacy baseline\n\n' +
@@ -267,7 +269,9 @@ jobs:
           const lines = log.split('\n').filter(row => row.includes('BLB_') && row.includes('_BENCHMARK '));
           if (lines.length !== 2) throw new Error('Expected both guarded first-action benchmark reports; found ' + lines.length);
           for (const line of lines) {
-            const marker = line.slice(line.indexOf('BLB_'), line.indexOf('BLB_')).split(' ')[0];
+            const marker = line.includes('BLB_MAIN_WORLD_FIRST_ACTION_BENCHMARK ')
+              ? 'BLB_MAIN_WORLD_FIRST_ACTION_BENCHMARK'
+              : 'BLB_FIRST_ACTION_BENCHMARK';
             const reportStart = line.indexOf(marker + ' ');
             const report = JSON.parse(line.slice(reportStart + marker.length + 1));
             fs.appendFileSync(process.argv[3], '### ' + report.benchmark + ' — guarded entry\n\n' +
