@@ -127,6 +127,28 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
 // Install a lightweight capture listener immediately on eligible pages.`;
   contentSource = replaceExactlyOnce(contentSource, featureReadyAnchor, featureReadyReplacement,
     'test-only feature-readiness delay');
+  const contextDispatchAnchor = `        const contextualReference=(isNumberedListSerial && standaloneBook
+          ? standaloneBook
+          : (isStandaloneNumericBook ? standaloneBook : (blockContext||standaloneBook)));
+        if (!contextualReference) {`;
+  const contextDispatchReplacement = `        const contextualReference=(isNumberedListSerial && standaloneBook
+          ? standaloneBook
+          : (isStandaloneNumericBook ? standaloneBook : (blockContext||standaloneBook)));
+        if (isVerseContextWord) {
+          try {
+            const cueRoot = contextualTarget instanceof Element
+              ? contextualTarget.closest('[data-ad-comet-preview="message"], [role="article"], article, main, [role="main"], [itemprop="articleBody"], .dt-post-body, .body.markup, .available-content, .post-content, .entry-content, .article-body, .article-content, .content-body')
+              : null;
+            cueRoot?.setAttribute('data-blb-verse-context-dispatch', JSON.stringify({
+              hasBlockContext:!!blockContext, blockContext:blockContext || null,
+              hasContextualReference:!!contextualReference, contextualReference:contextualReference || null,
+              selectedText:selection
+            }));
+          } catch (_) {}
+        }
+        if (!contextualReference) {`;
+  contentSource = replaceExactlyOnce(contentSource, contextDispatchAnchor, contextDispatchReplacement,
+    'test-only verse-context dispatch diagnostic');
   fs.writeFileSync(contentPath, contentSource);
 
   const guardTarget = path.join(output, 'guarded-content-entry.js');
