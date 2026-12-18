@@ -60,6 +60,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       body:'<!doctype html><html lang="en"><head><title>' + pageTitle + '</title></head><body>' + pageBody + '</body></html>'
     }));
     await page.goto(url, {waitUntil:'domcontentloaded'});
+    const navigationStartEpochMs = await page.evaluate(() => performance.timeOrigin);
     await expect(page.locator('body')).toBeVisible();
     await page.waitForTimeout(1000);
     // Match the established browser-action fixture: append the article only
@@ -258,26 +259,15 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // user action; that would erase the race this test is meant to exercise.
       await popup.close();
       await page.bringToFront();
-      // Allow a realistic pointer transition from popup to comment. The
-      // corrected direct-injection path must have its handler ready by then;
-      // the historical guard bridge is deliberately slower in this stress
-      // variant and must preserve the gesture across a comment-node refresh.
+      // Allow only the normal pointer transition from popup to comment. Do
+      // not wait for handler readiness: the first physical gesture must work
+      // even if the feature initializer is still completing.
       await page.waitForTimeout(150);
-      const readyWaitStartedAt = Date.now();
-      if (!isHistoricalGuardAblation) {
-        await page.waitForFunction(
-          () => document.documentElement?.getAttribute('data-blb-test-double-click-handler-ready') === 'true',
-          null,
-          {timeout:1500, polling:'raf'}
-        );
-      }
-      const handlerReadyWaitMs = Date.now() - readyWaitStartedAt;
-      await page.evaluate(ms => {
-        document.documentElement.dataset.blbTestHandlerReadyWaitMs = String(ms);
-      }, handlerReadyWaitMs);
+      const firstGestureAtEpochMs = Date.now();
+      const navigationToGestureMs = Number((firstGestureAtEpochMs - navigationStartEpochMs).toFixed(3));
       console.log('BLB_GUARDED_TRACE_CAPABILITY ' + JSON.stringify({
         extensionId, traceEnabled, traceRuntimeId:traceBoot?.runtimeId || null,
-        handlerReadyWaitMs, isHistoricalGuardAblation
+        navigationToGestureMs, isHistoricalGuardAblation
       }));
       // The first real interaction after fresh toggle activation must be
       // Double-click itself. Do this before selection/Show-on-BLB can trigger
@@ -319,7 +309,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
             try { return JSON.parse(document.documentElement.dataset.blbTestPopupActivationState || '{}'); }
             catch (_) { return {}; }
           })(),
-          handlerReadyWaitMs:Number(document.documentElement.dataset.blbTestHandlerReadyWaitMs || 0)
+          handlerReadyAtGesture:window.__blbFreshToggleFirstDblClickEvent?.handlerReady === true
         };
       });
       const firstStoredChoices = await extensionWorker.evaluate(async host => {
@@ -340,6 +330,18 @@ test('fresh feature toggles activate both actions without a page reload when sit
       const firstTabManagerTrace = await extensionWorker.evaluate(async () =>
         (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace
       );
+      const firstActionAtEpochMs = firstBackgroundTrace.find(event =>
+        event.stage === 'open-destination-enter' && String(event.url || '').includes('/kjv/jhn/3/16')
+      )?.at || null;
+      const firstActionTiming = {
+        navigationToGestureMs,
+        gestureToFirstActionMs:firstActionAtEpochMs
+          ? Number((firstActionAtEpochMs - firstGestureAtEpochMs).toFixed(3)) : null,
+        navigationToFirstActionMs:firstActionAtEpochMs
+          ? Number((firstActionAtEpochMs - navigationStartEpochMs).toFixed(3)) : null,
+        handlerReadyAtGesture:firstClickDiagnostics.handlerReadyAtGesture
+      };
+      console.log('BLB_FIRST_ACTION_TIMING ' + JSON.stringify({host,...firstActionTiming}));
       console.log('BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
         host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace
       }));
