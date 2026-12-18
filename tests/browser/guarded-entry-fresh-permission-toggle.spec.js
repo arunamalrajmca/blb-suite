@@ -119,7 +119,10 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await page.dispatchEvent('body', 'mouseup');
       const showButton = page.locator('#blb-suite-page-selection-button');
       await expect(showButton).toBeVisible({timeout:10000});
-      await showButton.click();
+      // Use the actual button handler without a second pointer sequence.
+      // Pointer-clicking the floating button dispatches another mouseup and
+      // can replace the selection context being tested.
+      await showButton.evaluate(element => element.click());
       await expect.poll(() => extensionWorker.evaluate(async () => {
         const tabs = await chrome.tabs.query({});
         return tabs.some(tab => {
