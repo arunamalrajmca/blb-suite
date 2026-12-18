@@ -126,6 +126,20 @@ test("non-test JavaScript changes still select repository-wide source consumers"
   assert.deepEqual(selectAstAudits(["scripts/example.js"]), nonExtensionJs);
 });
 
+test("disposable guarded-entry experiment sources rely on their focused builder and browser tests", () => {
+  for (const path of [
+    "experiments/guarded-content-entry-prototype/guarded-content-entry.js",
+    "experiments/guarded-content-entry-prototype/guarded-content-entry-handler.cjs",
+    "experiments/guarded-content-entry-prototype/registration-migration.cjs"
+  ]) assert.deepEqual(selectAstAudits([path]), [], path);
+
+  // Shipped extension sources in the same PR still receive the relevant audits.
+  assert.deepEqual(selectAstAudits([
+    "experiments/guarded-content-entry-prototype/guarded-content-entry.js",
+    "extension/background.js"
+  ]), ["owner", "runtime", "unified", "executable_source"]);
+});
+
 
 test("standalone HTML and JSON changes select the consumers that inspect those inputs", () => {
   assert.deepEqual(selectAstAudits(["docs/reference.html"]), ["repository"]);
