@@ -3,8 +3,9 @@
 const {test, expect} = require('./fixtures');
 
 const scenarios = [
-  {host:'example.com', url:'https://example.com/'},
-  {host:'gov.scot', url:'https://www.gov.scot/'},
+  // Use a known English Christian site: generic/demo hosts can be hidden by
+  // the popup's language classifier, which is unrelated to fresh-toggle
+  // activation and would make this harness assert the wrong behavior.
   {host:'supplyofgrace.com', url:'https://www.supplyofgrace.com/'}
 ];
 
