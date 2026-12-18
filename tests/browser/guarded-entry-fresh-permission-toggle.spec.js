@@ -331,8 +331,9 @@ test('fresh feature toggles activate both actions without a page reload when sit
         host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace
       }));
       expect(firstClickDiagnostics.event).not.toBeNull();
-      const firstResolution = JSON.parse(firstClickDiagnostics.resolution || '{}');
-      expect(firstResolution.resolvedUrl).toBe('https://www.blueletterbible.org/kjv/jhn/3/16/');
+      // Explicit references are asserted by the resulting KJV tab below;
+      // the verse-context diagnostic attribute is only emitted for contextual
+      // verse-word selection and is not the right signal for "John 3:16".
       try {
         await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
       } catch (error) {
