@@ -37,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: guarded-entry-test-build-${{ github.ref }}
+  group: guarded-entry-test-build-${{ github.ref }}-${{ github.sha }}
   # Do not cancel a valid comparison run merely because a follow-up commit lands.
   cancel-in-progress: false
 
