@@ -187,37 +187,6 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await popup.close();
       await page.bringToFront();
 
-      await extensionWorker.evaluate(() => {
-        if (!globalThis.__blbFreshToggleTabOperations) {
-          globalThis.__blbFreshToggleTabOperations = [];
-          const originalCreate = chrome.tabs.create.bind(chrome.tabs);
-          chrome.tabs.create = async properties => {
-            const entry = {operation:'create', properties};
-            globalThis.__blbFreshToggleTabOperations.push(entry);
-            try {
-              const result = await originalCreate(properties);
-              entry.result = {id:result?.id, url:result?.url, pendingUrl:result?.pendingUrl};
-              return result;
-            } catch (error) {
-              entry.error = String(error);
-              throw error;
-            }
-          };
-          const originalUpdate = chrome.tabs.update.bind(chrome.tabs);
-          chrome.tabs.update = async (tabId, properties) => {
-            const entry = {operation:'update', tabId, properties};
-            globalThis.__blbFreshToggleTabOperations.push(entry);
-            try {
-              const result = await originalUpdate(tabId, properties);
-              entry.result = {id:result?.id, url:result?.url, pendingUrl:result?.pendingUrl};
-              return result;
-            } catch (error) {
-              entry.error = String(error);
-              throw error;
-            }
-          };
-        }
-      });
       await extensionWorker.evaluate(() => chrome.storage.local.set({
         guardedEntryTabManagerTrace:[], guardedEntryTraceEvents:[]
       }));
@@ -253,9 +222,6 @@ test('fresh feature toggles activate both actions without a page reload when sit
           sendError:root?.getAttribute('data-blb-verse-context-send-error')
         };
       });
-      const firstTabOperations = await extensionWorker.evaluate(() =>
-        globalThis.__blbFreshToggleTabOperations || []
-      );
       const firstBackgroundTrace = await extensionWorker.evaluate(async () =>
         (await chrome.storage.local.get({guardedEntryTraceEvents:[]})).guardedEntryTraceEvents
       );
@@ -263,8 +229,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace
       );
       console.log('BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
-        host, firstClickDiagnostics, firstTabOperations,
-        firstBackgroundTrace, firstTabManagerTrace
+        host, firstClickDiagnostics, firstBackgroundTrace, firstTabManagerTrace
       }));
       expect(firstClickDiagnostics.event).not.toBeNull();
       expect(JSON.parse(firstClickDiagnostics.diagnostic || '{}').associatedVerse).toBe(16);
