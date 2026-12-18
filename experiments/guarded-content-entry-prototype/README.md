@@ -75,24 +75,26 @@ The existing `guarded-entry-benchmark.html` remains available for 10-sample isol
 
 ## Latest first-action results — 2026-12-18
 
-A 20-sample follow-up comparison was completed in workflow [#50347723533](https://github.com/arunamalrajmca/blb-suite/actions/runs/50347723533). Both benchmark steps succeeded and uploaded the raw JSON artifact `guarded-entry-first-action-benchmark-results`: 20/20 successful actions for each build and scenario, with no failures or timeouts.
+Two independent 20-sample baseline/guarded comparisons completed in workflow run [#50347723533](https://github.com/arunamalrajmca/blb-suite/actions/runs/50347723533). The first and rerun attempts each produced a separate raw JSON artifact. All four comparisons had 20/20 successful actions per scenario/build, with no failures or timeouts.
 
-| First action | Legacy baseline median / p95 | Guarded build median / p95 | Median change |
-|---|---:|---:|---:|
-| Ordinary-site first Double-click | 136.6 / 177.8 ms | 186.0 / 205.6 ms | +49.4 ms |
-| Christianity.com MAIN-world Bible-link click | 122.4 / 142.6 ms | 140.8 / 164.1 ms | +18.4 ms |
+| First action | Run | Legacy baseline median / p95 | Guarded build median / p95 | Median / p95 change |
+|---|---|---:|---:|---:|
+| Ordinary-site first Double-click | A | 136.6 / 177.8 ms | 186.0 / 205.6 ms | +49.4 / +27.8 ms |
+| Ordinary-site first Double-click | B | 131.1 / 190.1 ms | 161.9 / 194.8 ms | +30.8 / +4.7 ms |
+| Christianity.com MAIN-world Bible-link click | A | 122.4 / 142.6 ms | 140.8 / 164.1 ms | +18.4 / +21.5 ms |
+| Christianity.com MAIN-world Bible-link click | B | 119.3 / 132.9 ms | 129.6 / 143.0 ms | +10.3 / +10.1 ms |
 
-The p95 changes were +27.8 ms for ordinary-site Double-click and +21.5 ms for the Christianity.com click. This indicates measurable first-action overhead in the guarded build, particularly on the ordinary-site path. These are same-run Chromium CI measurements, not latency promises for user hardware.
+Both runs show a measurable median increase in the guarded build. Across the two runs, ordinary-site median overhead was 30.8–49.4 ms; Christianity.com median overhead was 10.3–18.4 ms. The p95 overhead was 4.7–27.8 ms ordinary-site and 10.1–21.5 ms Christianity.com. The second run was better than the first, but neither scenario showed a performance win. This is a CI Chromium comparison, not a latency guarantee for user hardware; it is evidence of modest but real first-action overhead, most pronounced for ordinary-site Double-click.
 
-For context, the earlier 10-sample run [#50343328798](https://github.com/arunamalrajmca/blb-suite/actions/runs/50343328798) reported smaller median differences (+8.3 ms ordinary-site and +17.5 ms Christianity.com). The variation between runs means the result should not yet be treated as a stable performance estimate. The current 20-sample workflow has completed its benchmark steps; the remaining Chrome Stable checks are still running. Repeat the same 20-sample job once it finishes to check cross-run consistency before making a performance decision.
+Raw JSON artifacts are `guarded-entry-first-action-benchmark-results` from run [#50347723533](https://github.com/arunamalrajmca/blb-suite/actions/runs/50347723533). The earlier 10-sample run [#50343328798](https://github.com/arunamalrajmca/blb-suite/actions/runs/50343328798) showed smaller deltas and is retained as historical context, not used as the main conclusion.
 
-The initial 10-sample run's overall workflow failed in a separate Chrome Stable migration-test setup because it attempted to create a MAIN-world registration ID that could already exist. That test-only race was corrected; the corrected full guarded-build workflow [#50344535943](https://github.com/arunamalrajmca/blb-suite/actions/runs/50344535943) completed successfully, including Chrome Stable guarded-build, first-interaction/fresh-toggle, and extension-update recovery checks. Its baseline comparison was intentionally skipped because that commit changed only the migration test.
+The corrected full guarded-build workflow [#50344535943](https://github.com/arunamalrajmca/blb-suite/actions/runs/50344535943) completed successfully, including Chrome Stable guarded-build, first-interaction/fresh-toggle, and extension-update recovery checks. The baseline comparison in that migration-test-only run was intentionally skipped.
 
-The manually verified candidate is preserved at commit `b57aa9004c010fc718a515eebd2aad7505062b92` on branch `snapshot/pr-1449-brave-chrome-7of7-2026-12-18`. PR #1449 has been restored to that commit. The 20 benchmark/test-harness follow-up commits remain on `experiment/guarded-entry-first-action-benchmark`; no production extension files changed after the snapshot.
+The manually verified candidate is preserved at commit `b57aa9004c010fc718a515eebd2aad7505062b92` on branch `snapshot/pr-1449-brave-chrome-7of7-2026-12-18`. PR #1449 has been restored to that commit. The benchmark/test-harness follow-up commits remain on `experiment/guarded-entry-first-action-benchmark`; no production extension files changed after the snapshot.
 
 ## Remaining production blockers
 
-1. Establish a stable performance estimate from a second 20-sample baseline/guarded run. The current 20-sample comparison shows +49.4 ms median / +27.8 ms p95 for ordinary-site Double-click and +18.4 ms median / +21.5 ms p95 for Christianity.com. The earlier 10-sample run showed a smaller ordinary-site delta, so do not treat the result as settled until the repeated run is reviewed. The existing isolated-ready and MAIN-world-ready markers remain supporting diagnostics only; do not treat readiness timings as first-action timings.
+1. Investigate whether the measured first-action overhead can be reduced without weakening the URL/document/permission checks or losing the first gesture. Two independent 20-sample runs both show median overhead (ordinary-site +30.8 to +49.4 ms; Christianity.com +10.3 to +18.4 ms). Any optimization must be measured against the same paired baseline and guarded scenarios. The existing isolated-ready and MAIN-world-ready markers remain supporting diagnostics only; do not treat readiness timings as first-action timings.
 
 ## Disposable Brave test build
 
