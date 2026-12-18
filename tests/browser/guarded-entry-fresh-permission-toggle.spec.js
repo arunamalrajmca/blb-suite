@@ -61,23 +61,15 @@ test('fresh host permission and fresh feature toggles activate both actions with
       // Route active-tab lookups to the site tab underneath it, as Chrome's
       // action popup does, while preserving the real permissions API and
       // real checkbox change handlers.
+      await popup.addInitScript(({targetTabId, url}) => {
+        globalThis.__BLB_TEST_ACTIVE_TAB__ = {
+          id:targetTabId, url, title:'Fresh permission toggle test'
+        };
+      }, {targetTabId, url});
       await popup.goto('chrome-extension://' + extensionId + '/popup.html');
       await expect.poll(() => popup.locator('body').evaluate(body =>
         !body.classList.contains('popup-loading')
       )).toBe(true);
-      await popup.evaluate(async ({targetTabId, url}) => {
-        const nativeQuery = chrome.tabs.query.bind(chrome.tabs);
-        Object.defineProperty(chrome.tabs, 'query', {
-          configurable:true,
-          value:query => query?.active
-            ? Promise.resolve([{id:targetTabId, url, title:'Fresh permission toggle test'}])
-            : nativeQuery(query)
-        });
-        // The popup initially saw its own extension tab as active. Re-render
-        // after routing the active-tab lookup to the open test page, as the
-        // existing popup UI tests do for their synthetic active-tab fixture.
-        render(await getState());
-      }, {targetTabId, url});
       await expect(popup.locator('#pageSetting')).toBeVisible();
       await expect(popup.locator('#doubleSetting')).toBeVisible();
       await expect(popup.locator('#pageButton')).not.toBeChecked();
