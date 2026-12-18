@@ -155,9 +155,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       });
       // Match the established passing selection-action tests: the content
       // listener observes the completed selection from the page's body mouseup.
-      await page.locator('#verse-cue').evaluate(element => {
-        element.dispatchEvent(new MouseEvent('mouseup', {bubbles:true, cancelable:true, view:window}));
-      });
+      await page.dispatchEvent('body', 'mouseup');
       await expect.poll(() => page.evaluate(() => {
         const raw = document.querySelector('#fresh-toggle-article')
           ?.getAttribute('data-blb-verse-context-resolution');
