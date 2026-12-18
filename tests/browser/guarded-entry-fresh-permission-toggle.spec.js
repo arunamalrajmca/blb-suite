@@ -185,6 +185,13 @@ test('fresh feature toggles activate both actions without a page reload when sit
         });
       }), {timeout:10000, intervals:[50,100,200]}).toBe(true);
 
+      // Supply of Grace can display a first-visit intro overlay. It is
+      // unrelated to the extension and intercepts pointer input, so dismiss
+      // that site overlay as a user would before testing the double-click.
+      await page.evaluate(() => {
+        document.querySelector('.intro-popup-page')?.remove();
+      });
+
       // Remove the destination opened by Show on BLB so the following
       // double-click must independently open the passage; the tab manager is
       // allowed to reuse an existing BLB destination.
