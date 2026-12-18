@@ -89,6 +89,15 @@ test('fresh feature toggles activate both actions without a page reload when sit
       (await chrome.storage.local.get({guardedEntryTraceBoot:null})).guardedEntryTraceBoot
     );
     const traceEnabled = traceBoot?.runtimeId === extensionId;
+    const isHistoricalGuardAblation = /legacy-current-tab-guard[\\/]*$/.test(
+      String(process.env.BLB_EXTENSION_PATH || '')
+    );
+    if (isHistoricalGuardAblation) {
+      // The historical guard adds an asynchronous worker bridge. Keep this
+      // deterministic delay test-only so a social comment can re-render while
+      // the first physical gesture is waiting to be replayed.
+      await extensionWorker.evaluate(() => chrome.storage.local.set({guardedEntryTestDelayMs:250}));
+    }
     const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
       String(process.env.BLB_EXTENSION_PATH || '')
     );
@@ -103,11 +112,26 @@ test('fresh feature toggles activate both actions without a page reload when sit
     await page.evaluate(() => {
       window.__blbFreshToggleFirstDblClickEvent = null;
       document.addEventListener('dblclick', event => {
+        const target = event.target?.closest?.('#verse-cue') || event.target;
         window.__blbFreshToggleFirstDblClickEvent = {
-          target:event.target?.outerHTML || '',
+          target:target?.outerHTML || '',
           selection:window.getSelection()?.toString() || '',
-          handlerReady:typeof window.__blbSuiteDoubleClickBoundV2 === 'function'
+          handlerReady:typeof window.__blbSuiteDoubleClickBoundV2 === 'function',
+          targetReplaced:false
         };
+        // Model a React-style social-comment refresh after the gesture. The
+        // baseline/current direct handler sees the connected target; the
+        // historical guard must not discard the queued gesture when that
+        // original comment node is replaced during its asynchronous bridge.
+        if (target instanceof Element && target.matches('#verse-cue')) {
+          const replacement = target.cloneNode(true);
+          globalThis.setTimeout(() => {
+            if (target.isConnected) target.replaceWith(replacement);
+            if (window.__blbFreshToggleFirstDblClickEvent) {
+              window.__blbFreshToggleFirstDblClickEvent.targetReplaced = !target.isConnected;
+            }
+          }, 100);
+        }
       }, true);
     });
 
@@ -241,6 +265,9 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // Double-click itself. Do this before selection/Show-on-BLB can trigger
       // another activation path and accidentally warm the feature bundle.
       await page.locator('#verse-cue').dblclick({position:{x:5,y:8}});
+      await expect.poll(() => page.evaluate(() =>
+        window.__blbFreshToggleFirstDblClickEvent?.targetReplaced === true
+      ), {timeout:2000, intervals:[20,50,100]}).toBe(true);
       const firstDestinationUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
       let firstDestinationReached = false;
       try {
