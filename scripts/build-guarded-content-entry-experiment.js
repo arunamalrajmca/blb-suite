@@ -458,7 +458,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const settings = await chrome.storage.local.get({
       masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false,
       guardedEntryTestDelayMs:0,
-      guardedEntryTestMainWorldFailure:false
+      guardedEntryTestMainWorldFailure:false,
+      guardedEntryTestOptionalRedirectFailure:false
     });
     // TEST BUILD ONLY: deterministic delay for early-interaction parity tests.
     // Production background.js is never modified by this builder.
@@ -497,7 +498,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // checks are pending. Re-read them immediately before choosing the bundle.
     const latestSettings = await chrome.storage.local.get({
       masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false,
-      guardedEntryTestDelayMs:0, guardedEntryTestMainWorldFailure:false
+      guardedEntryTestDelayMs:0, guardedEntryTestMainWorldFailure:false,
+      guardedEntryTestOptionalRedirectFailure:false
     });
     if (latestSettings.masterEnabled === false ||
         !(await hasHostAccessForTab(liveTab)) ||
@@ -510,7 +512,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // world. Re-evaluating its top-level lexical declarations throws a
     // SyntaxError, so inject only the remaining feature files here.
     const injectionFiles = files.filter(file => file !== 'regex-patterns.js');
-    if (!injectionFiles.length) return {ok:false, reason:'no-feature-files-after-guard', timing};
+    const optionalRedirectFiles = injectionFiles.filter(file =>
+      SCRIPT_TAGGER_CONTENT_SCRIPT_FILES.includes(file) ||
+      BIBLEREF_RANGE_CONTENT_SCRIPT_FILES.includes(file)
+    );
+    const primaryFiles = injectionFiles.filter(file => !optionalRedirectFiles.includes(file));
+    if (!primaryFiles.length) return {ok:false, reason:'no-feature-files-after-guard', timing};
+    // Keep optional redirect scripts independent: their failure must not make
+    // the core selection bundle or its first interaction fail atomically.
     // Narrow the SPA race window further immediately before the first feature
     // file is evaluated; the documentId alone does not detect history.pushState.
     const [preInjectionUrlProbe] = await chrome.scripting.executeScript({
@@ -524,8 +533,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return {ok:false, reason:'sensitive-document-or-navigation', timing};
     }
     stageStarted = performance.now();
-    await chrome.scripting.executeScript({target, files:[...injectionFiles, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'});
+    await chrome.scripting.executeScript({target, files:[...primaryFiles, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js'], world:'ISOLATED'});
     timing.isolatedInjectionMs = performance.now() - stageStarted;
+    let optionalRedirectInjectionError = null;
+    timing.optionalRedirectInjectionMs = 0;
+    if (optionalRedirectFiles.length) {
+      stageStarted = performance.now();
+      try {
+        if (latestSettings.guardedEntryTestOptionalRedirectFailure === true) {
+          throw new Error('Forced optional redirect injection failure fixture');
+        }
+        await chrome.scripting.executeScript({target, files:optionalRedirectFiles, world:'ISOLATED'});
+      } catch (error) {
+        optionalRedirectInjectionError = String(error?.message || error);
+        timing.optionalRedirectInjectionError = optionalRedirectInjectionError;
+      }
+      timing.optionalRedirectInjectionMs = performance.now() - stageStarted;
+    }
     let hostname = '';
     try { hostname = new URL(preInjectionUrl).hostname.toLowerCase().replace(/^www\\./, ''); } catch (_) {}
     const collector = globalThis.BLBSourcePageCollectorSites?.[hostname];
@@ -552,6 +576,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return {
       ok:true,
       isolatedFileCount:files.length,
+      optionalRedirectInjectionError,
       mainWorldInjectionError:timing.mainWorldInjectionError || null,
       timing
     };
