@@ -28,6 +28,8 @@ const testHosts = [
   'https://blueletterbible.org/*',
   'https://www.gov.scot/*',
   'https://www.facebook.com/*',
+  'https://www.youtube.com/*',
+  'https://www.instagram.com/*',
   'https://rediscover.bible/*',
   'https://www.rediscover.bible/*',
   'https://sagacityweb.com/*',
