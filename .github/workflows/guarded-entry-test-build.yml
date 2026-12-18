@@ -68,18 +68,32 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          git fetch origin "$DEFAULT_BRANCH" --depth=1
-          changed_files="$(git diff --name-only "origin/$DEFAULT_BRANCH...HEAD")"
+          if [[ "$EVENT_NAME" == 'workflow_dispatch' ]]; then
+            git fetch origin "$DEFAULT_BRANCH" --depth=1
+            changed_files="$(git diff --name-only "origin/$DEFAULT_BRANCH...HEAD")"
+            run_baseline=true
+            echo 'Manual dispatch: running the full baseline comparison.'
+          else
+            # For pushes, inspect only the newly pushed commit range. Comparing
+            # against main would include all historical PR changes and rerun
+            # baseline on every guarded-only fix.
+            if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+              git fetch origin "$DEFAULT_BRANCH" --depth=1
+              changed_files="$(git diff --name-only "origin/$DEFAULT_BRANCH...HEAD")"
+            else
+              changed_files="$(git diff --name-only "$BEFORE_SHA" HEAD)"
+            fi
+            run_baseline=false
+          fi
           printf '%s\n' "$changed_files"
-          # Compare baseline only when its builder, production source, or a
-          # shared baseline test/harness input changes. Guard-only experiments
-          # do not need to rebuild or rerun the unchanged control.
-          # A manual workflow dispatch is the explicit full-comparison path.
-          if [[ "$EVENT_NAME" == 'workflow_dispatch' ]] || printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$)'; then
+          # Baseline work is needed only when its builder, production source,
+          # or a shared baseline test/harness input changed.
+          if [[ "$run_baseline" == true ]] || printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$)'; then
             echo 'run_baseline=true' >> "$GITHUB_OUTPUT"
-            echo 'Baseline comparison required by changed files.'
+            echo 'Baseline comparison required by this push or manual dispatch.'
           else
             echo 'run_baseline=false' >> "$GITHUB_OUTPUT"
             echo 'Guarded-only changes: skip baseline rebuild and comparison.'
