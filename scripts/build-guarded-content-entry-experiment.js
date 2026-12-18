@@ -482,11 +482,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return {ok:false, reason:'document-url-changed', timing};
     }
     const liveTab = {...tab, url:liveUrl};
-    if (!(await hasHostAccessForTab(liveTab)) ||
-        !(await shouldInjectContentScriptForTab(liveTab, settings))) {
+    // Master/per-site preferences can change while the original permission
+    // checks are pending. Re-read them immediately before choosing the bundle.
+    const latestSettings = await chrome.storage.local.get({
+      masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false,
+      guardedEntryTestDelayMs:0, guardedEntryTestMainWorldFailure:false
+    });
+    if (latestSettings.masterEnabled === false ||
+        !(await hasHostAccessForTab(liveTab)) ||
+        !(await shouldInjectContentScriptForTab(liveTab, latestSettings))) {
       return {ok:false, reason:'not-eligible', timing};
     }
-    const files = guardedEntryOriginalContentScriptFilesForTab(liveTab, settings);
+    const files = guardedEntryOriginalContentScriptFilesForTab(liveTab, latestSettings);
     if (!files.length) return {ok:false, reason:'no-feature-files', timing};
     // regex-patterns.js already ran with the registered guard in this isolated
     // world. Re-evaluating its top-level lexical declarations throws a
@@ -512,7 +519,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     try { hostname = new URL(preInjectionUrl).hostname.toLowerCase().replace(/^www\\./, ''); } catch (_) {}
     const collector = globalThis.BLBSourcePageCollectorSites?.[hostname];
     timing.mainInjectionMs = 0;
-    if ((collector?.mainWorldClickGuard === true || settings.guardedEntryTestMainWorldFailure === true) &&
+    if ((collector?.mainWorldClickGuard === true || latestSettings.guardedEntryTestMainWorldFailure === true) &&
         files.includes('content.js')) {
       stageStarted = performance.now();
       try {
