@@ -1,5 +1,15 @@
 const { test, expect } = require('./fixtures');
 
+async function waitForGuardRegistration(extensionWorker, host='example.com') {
+  await expect.poll(async () => extensionWorker.evaluate(async ({host}) => {
+    const scripts = await chrome.scripting.getRegisteredContentScripts();
+    return scripts.some(script =>
+      (script.matches || []).some(match => String(match).includes(host)) &&
+      (script.js || []).includes('guarded-content-entry.js')
+    );
+  }, {host}), {timeout:10000, intervals:[50,100,200]}).toBe(true);
+}
+
 test('does not inject the feature bundle when an SPA enters a sensitive route during bridge delay', async ({
   page, extensionStorage, extensionWorker
 }) => {
@@ -14,6 +24,7 @@ test('does not inject the feature bundle when an SPA enters a sensitive route du
     doubleClickBlbSites:{'example.com':true},
     guardedEntryTestDelayMs:1500
   });
+  await waitForGuardRegistration(extensionWorker);
   await page.route('https://example.com/**', route => route.fulfill({
     status:200,
     contentType:'text/html',
@@ -60,6 +71,7 @@ test('does not inject features when the master toggle turns OFF during bridge de
     doubleClickBlbSites:{'example.com':true},
     guardedEntryTestDelayMs:6000
   });
+  await waitForGuardRegistration(extensionWorker);
   await page.route('https://example.com/**', route => route.fulfill({
     status:200,
     contentType:'text/html',
