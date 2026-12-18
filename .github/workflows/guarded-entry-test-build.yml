@@ -75,7 +75,7 @@ jobs:
         run: |
           set -o pipefail
           node --check tests/browser/guarded-entry-fresh-permission-toggle.spec.js
-          npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --list | tee /tmp/blb-fresh-toggle-tests.txt
+          npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --list --reporter=list | tee /tmp/blb-fresh-toggle-tests.txt
           grep -F 'fresh feature toggles activate both actions without a page reload' /tmp/blb-fresh-toggle-tests.txt
 
       - name: Verify fresh permissions and toggles on legacy baseline
