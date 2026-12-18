@@ -43,7 +43,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
     await page.route(url, route => route.fulfill({
       status:200,
       contentType:'text/html',
-      body:'<!doctype html><html lang="en"><head><title>Fresh permission toggle test</title></head><body><article id="fresh-toggle-article" class="article-content"><p>Chapter reference: John 3.</p><p><span id="verse-cue">verse</span> 16.</p><p><span id="full-reference">John 3:16</span></p></article></body></html>'
+      body:'<!doctype html><html lang="en"><head><title>Fresh permission toggle test</title></head><body><article id="fresh-toggle-article" class="article-content"><p>Chapter reference: John 3.</p><p><span id="verse-cue">verse</span> 16.</p></article></body></html>'
     }));
     await page.goto(url, {waitUntil:'domcontentloaded'});
     await expect(page.locator('#verse-cue')).toHaveText('verse');
@@ -109,7 +109,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // Both features must become active on the already-open document. No
       // reload is issued anywhere in this scenario.
       await page.evaluate(() => {
-        const target = document.querySelector('#full-reference');
+        const target = document.querySelector('#verse-cue');
         const range = document.createRange();
         range.selectNodeContents(target);
         const selection = getSelection();
