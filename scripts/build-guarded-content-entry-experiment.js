@@ -325,6 +325,25 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
     'const guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab;\n\n' + activationAnchor,
     'original dynamic activation resolver');
 
+  // REGRESSION ABLATION ONLY: reproduce the earlier implementation that
+  // routed already-open/current-tab activation through the lightweight guard.
+  // This variant exists solely to prove the first-interaction regression red.
+  if (options.guardCurrentTabActivation) {
+    const directActivationResolver = 'const guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab;\n\n';
+    const legacyActivationResolver = `const guardedEntryOriginalContentScriptFilesForTab = contentScriptFilesForTab;
+contentScriptFilesForTab = function(tab, data) {
+  const files = guardedEntryOriginalContentScriptFilesForTab(tab, data);
+  if (Array.isArray(files) && files.includes('content.js')) {
+    return ['regex-patterns.js', 'guarded-content-entry.js'];
+  }
+  return files;
+};
+
+`;
+    background = replaceExactlyOnce(background, directActivationResolver,
+      legacyActivationResolver, 'pre-fix current-tab guarded resolver');
+  }
+
   // Prevent the current-document fallback from evaluating regex-patterns.js
   // again when the persistent guard registration has already loaded it.
   const guardedFallbackAnchor = `        } else {
