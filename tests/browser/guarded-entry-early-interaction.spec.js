@@ -132,7 +132,7 @@ test('replayed double-click uses its captured selection if a live social-comment
       world:'ISOLATED',
       func:() => ({
         requested:globalThis.__blbSuiteGuardedEntryRequestedV1 === true,
-        handlerReady:document.documentElement?.getAttribute('data-blb-test-double-click-handler-ready') === 'true',
+        handlerReady:typeof window.__blbSuiteDoubleClickBoundV2 === 'function',
         selectionSnapshot:document.documentElement?.dataset?.blbGuardedSelectionSnapshot || ''
       })
     });
