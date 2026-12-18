@@ -52,6 +52,14 @@ These markers are test-build-only and do not modify production files. In Brave D
 ```
 The values are elapsed milliseconds from navigation start, not a stopwatch estimate. On an ordinary configured site, expect the isolated value; on a configured MAIN-world collector site, expect both. Repeat each case at least 10 times using fresh navigations and report all values, including missing values. Do not compare runs made before the page's marker appears; wait for the marker after each navigation.
 
+## Navigation-to-first-working-action benchmark
+
+The focused Playwright benchmark `tests/browser/guarded-entry-first-action-benchmark.spec.js` performs 10 fresh navigations on an ordinary configured site. On each document it dispatches the first Double-click gesture immediately after `DOMContentLoaded`, without waiting for the feature-ready marker, and records navigation-relative time until the John 3:16 destination is opened. It reports every sample, failures/timeouts, median, and p95.
+
+The **Guarded-entry Brave test build** workflow runs this same benchmark against the instrumented legacy baseline and the guarded build in the same Chromium runner. Its step summary reports the two distributions. This is a user-action measurement, unlike the guard-to-feature and isolated/MAIN readiness timings above. The test is intentionally test-only and does not modify shipped extension code.
+
+The existing `guarded-entry-benchmark.html` remains available for 10-sample isolated-ready and MAIN-world-ready timing on selected live tabs. Those readiness measurements are supporting diagnostics; they must not be described as first-action timings.
+
 ## Why this is still only a prototype
 
 - The guard plus shared URL policy still executes on restricted URLs; the full feature bundle does not.
@@ -64,11 +72,7 @@ The values are elapsed milliseconds from navigation start, not a stopwatch estim
 
 ## Remaining production blockers
 
-1. Rebuild and manually retest the corrected current-tab recovery path, including browser restart and extension-update recovery on an already-open configured host.
-2. Prove safe migration and recovery with real Chrome/Brave persistent registrations, including partial failure and worker/browser restart.
-3. Resolve and explicitly accept the non-atomic MAIN-world cleanup transition before any production rollout.
-4. Verify real-browser navigation races and permission lifecycle behavior against the latest disposable build.
-5. Collect at least 10 navigation-relative isolated-ready measurements on an ordinary configured site and at least 10 isolated-ready plus MAIN-ready measurements on a MAIN-world collector site using the new disposable markers. Review distributions and missing-marker cases; do not retain a production optimization unless measured results justify it.
+1. Complete and review the repeatable navigation-to-first-working-action comparison on the legacy baseline and guarded build. The new 10-sample ordinary-site benchmark is now part of the workflow; the run must pass and its distributions must be reviewed. Also collect the existing isolated-ready and MAIN-world-ready marker samples on a MAIN-world collector site. Do not treat readiness timings as first-action timings.
 
 ## Disposable Brave test build
 
