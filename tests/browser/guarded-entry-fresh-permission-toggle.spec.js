@@ -291,7 +291,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
           };
         }, true);
       });
-      await page.locator('#verse-cue').dblclick();
+      await page.locator('#verse-cue').dblclick({position:{x:5,y:8}});
       await page.waitForFunction(() => {
         const root = document.querySelector('#fresh-toggle-article');
         return root?.hasAttribute('data-blb-verse-context-response') ||
