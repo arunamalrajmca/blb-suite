@@ -180,6 +180,7 @@ test('guard records a rejected background dispatch, releases its retry marker, a
 test('guard replays a gesture captured before the real double-click handler is installed', async () => {
   let resolveBridge;
   let replayed = 0;
+  let replayedEvent = null;
   const {context,document,listeners} = runGuard({
     withDocument:true,
     sendMessage:() => new Promise(resolve => { resolveBridge = resolve; })
@@ -190,11 +191,12 @@ test('guard replays a gesture captured before the real double-click handler is i
   await new Promise(resolve => setTimeout(resolve,10));
   context.__blbSuiteDoubleClickBoundV2 = event => {
     replayed++;
-    assert.equal(event.target,target);
-    assert.equal(event.__blbSelectionSnapshot,'verse');
+    replayedEvent = event;
   };
   await new Promise(resolve => setTimeout(resolve,100));
   assert.equal(replayed,1);
+  assert.equal(replayedEvent.target,target);
+  assert.equal(replayedEvent.__blbSelectionSnapshot,'verse');
   assert.equal(document.documentElement.dataset.blbGuardedEntryHandlerReady,'true');
   assert.equal(listeners.has('dblclick'),false);
 });
