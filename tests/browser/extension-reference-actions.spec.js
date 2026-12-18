@@ -3049,33 +3049,42 @@ test.describe('core user-visible E2E', () => {
   });
 
   test('Double-click generic numbered aliases and Roman prefixes — every numbered family', async ({ page, context, extensionStorage, extensionWorker }) => {
-    test.setTimeout(240000);
+    test.setTimeout(120000);
     const numbered = await extensionWorker.evaluate(() => BOOKS
       .filter(book => /^[123] /.test(book.name))
       .map(book => ({ name: book.name, urlKey: book.urlKey })));
     expect(numbered.length).toBeGreaterThan(0);
 
+    // Keep resolver coverage exhaustive for every numbered canonical book and
+    // both prefix styles, but perform real browser gestures once per distinct
+    // numbered family. The previous book × prefix × token × chapter/verse
+    // matrix repeated the same adjacent-context behavior hundreds of times.
+    const families = [...new Set(numbered.map(book => book.name.slice(2).toLowerCase()))];
     for (const book of numbered) {
       const n = Number(book.name[0]);
       const roman = ['I', 'II', 'III'][n - 1];
-      const remainder = book.name.slice(2);
-      const forms = [
-        { label: `${roman} ${remainder}`, tokens: [roman, remainder] },
-        { label: `${n} ${remainder}`, tokens: [String(n), remainder] }
-      ];
+      for (const prefix of [String(n), roman]) {
+        const resolved = await extensionWorker.evaluate(value => {
+          const match = resolveBibleBook(value);
+          return match ? match.urlKey : null;
+        }, `${prefix} ${book.name.slice(2)}`);
+        expect(resolved, `${prefix} ${book.name.slice(2)} must resolve to ${book.name}`).toBe(book.urlKey);
+      }
+    }
 
-      for (const form of forms) {
+    for (const family of families) {
+      const book = numbered.find(item => item.name.slice(2).toLowerCase() === family);
+      const n = Number(book.name[0]);
+      const prefixes = [String(n), ['I', 'II', 'III'][n - 1]];
+      for (const prefix of prefixes) {
         await setupDoubleClickReferencePage(
           page, extensionStorage,
-          `<p id="ref">${form.tokens.map((token, i) => `<span class="book-token" data-index="${i}">${token}</span>`).join(' ')} <span class="chapter">1</span>:<span class="verse">1</span></p>`
+          `<p id="ref"><span class="book-prefix">${prefix}</span> <span class="book-suffix">${book.name.slice(2)}</span> <span class="chapter">1</span>:<span class="verse">1</span></p>`
         );
         const expectedPath = `/kjv/${book.urlKey}/1/1/`;
-        for (let i = 0; i < form.tokens.length; i++) {
-          await assertDoubleClickPath(page, context, extensionWorker, `#ref .book-token[data-index="${i}"]`, expectedPath);
-        }
-        for (const selector of ['#ref .chapter', '#ref .verse']) {
-          await assertDoubleClickPath(page, context, extensionWorker, selector, expectedPath);
-        }
+        // Exercise both sides of the adjacent numbered-book expression.
+        await assertDoubleClickPath(page, context, extensionWorker, '#ref .book-prefix', expectedPath);
+        await assertDoubleClickPath(page, context, extensionWorker, '#ref .book-suffix', expectedPath);
       }
     }
   });
