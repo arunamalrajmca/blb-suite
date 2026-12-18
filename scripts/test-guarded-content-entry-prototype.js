@@ -79,6 +79,22 @@ test('injects the selected isolated bundle and separate MAIN-world collector int
   assert.deepEqual(calls[1].files,['collector-main.js']);
 });
 
+test('optional redirect-script failure does not block the primary feature bundle or MAIN collector', async () => {
+  const {handler,calls,sender} = fixture({
+    getOptionalRedirectFiles:() => ['b.js'],
+    executeScript:async args => {
+      calls.push(args);
+      if (args.files.includes('b.js')) throw new Error('optional redirect unavailable');
+    }
+  });
+  const result = await handler({type:'blbSuiteGuardedContentEntryRequestV1'},sender);
+  assert.equal(result.ok,true);
+  assert.equal(result.optionalRedirectInjectionError,'optional redirect unavailable');
+  assert.deepEqual(calls.map(call => call.world),['ISOLATED','ISOLATED','MAIN']);
+  assert.deepEqual(calls[0].files,['a.js']);
+  assert.deepEqual(calls[1].files,['b.js']);
+});
+
 test('preserves isolated activation when optional MAIN-world collector injection fails', async () => {
   const {handler,calls,sender} = fixture({
     executeScript:async args => {
