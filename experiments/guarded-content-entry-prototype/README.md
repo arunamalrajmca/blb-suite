@@ -56,6 +56,7 @@ The values are elapsed milliseconds from navigation start, not a stopwatch estim
 
 - The guard plus shared URL policy still executes on restricted URLs; the full feature bundle does not.
 - The runtime message and background decision add asynchronous delay before feature listeners become available.
+- The live-URL probes substantially narrow same-document SPA races, but `history.pushState` and `chrome.scripting.executeScript` are not atomic. A very small post-probe transition window remains; the action-level sensitive URL checks are defense in depth, not proof of a zero-injection guarantee.
 - The current registration system is persistent and host-wide. Migration must replace existing registrations and remove stale MAIN-world registrations safely.
 - Isolated-world and MAIN-world registrations cannot be changed atomically. The migration simulation reports and retries incomplete cleanup, but cannot eliminate the transition window.
 - The static manifest-matched BLB/PDF/HTML bundle is not changed by the guarded-entry prototype.
