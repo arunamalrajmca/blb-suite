@@ -36,7 +36,7 @@
       // same post. Preserve that containing post, not just the cue paragraph.
       // Other gestures use the smallest semantic block to limit clone cost.
       const targetToken = String(target.textContent || '').trim();
-      const isVerseCue = /^(?:verse|verses|v\\.?)$/i.test(selection.trim() || targetToken);
+      const isVerseCue = /^(?:verse|verses|v\.?)$/i.test(selection.trim() || targetToken);
       const postContext = isVerseCue
         ? target.closest(
           '[data-ad-comet-preview="message"], [role="article"], article, main, [role="main"], ' +
