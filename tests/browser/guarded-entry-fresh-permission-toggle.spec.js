@@ -264,7 +264,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         // interaction; otherwise CI can click during the baseline's own
         // asynchronous registration/injection window and create a false red.
         await page.waitForFunction(
-          () => typeof window.__blbSuiteDoubleClickBoundV2 === 'function',
+          () => document.documentElement?.getAttribute('data-blb-test-double-click-handler-ready') === 'true',
           null,
           {timeout:8000, polling:'raf'}
         );
