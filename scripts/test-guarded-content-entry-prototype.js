@@ -49,6 +49,26 @@ test('rejects untrusted, subframe, or document-less senders', async () => {
   }
 });
 
+test('rejects a SPA transition to a sensitive route while asynchronous eligibility checks are pending', async () => {
+  let liveUrl = 'https://example.test/page';
+  let releasePermission;
+  const permissionGate = new Promise(resolve => { releasePermission = resolve; });
+  const {handler,calls,sender} = fixture({
+    getCurrentUrl:async () => liveUrl,
+    hasHostAccessForTab:async () => {
+      await permissionGate;
+      return true;
+    }
+  });
+  const pending = handler({type:'blbSuiteGuardedContentEntryRequestV1'},sender);
+  await new Promise(resolve => setImmediate(resolve));
+  liveUrl = 'https://example.test/medical-record';
+  releasePermission();
+  const result = await pending;
+  assert.equal(result.reason,'sensitive-document');
+  assert.equal(calls.length,0);
+});
+
 test('injects the selected isolated bundle and separate MAIN-world collector into the requesting document', async () => {
   const {handler,calls,sender} = fixture();
   const result = await handler({type:'blbSuiteGuardedContentEntryRequestV1'},sender);
