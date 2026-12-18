@@ -605,7 +605,8 @@ loadTabs().catch(e=>say(String(e)));
   if (!builtWorker.includes('blbSuiteGuardedContentEntryRequestV1') ||
       !builtWorker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js']") ||
       !builtWorker.includes('guardedEntryOriginalContentScriptFilesForTab') ||
-      builtWorker.includes('contentScriptFilesForTab = function(tab, data)')) {
+      (!options.guardCurrentTabActivation && builtWorker.includes('contentScriptFilesForTab = function(tab, data)')) ||
+      (options.guardCurrentTabActivation && !builtWorker.includes('contentScriptFilesForTab = function(tab, data)'))) {
     throw new Error('Guarded future-navigation registration or direct current-tab activation contract is invalid');
   }
   for (const requiredTrace of [
