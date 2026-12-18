@@ -53,10 +53,40 @@ function createGuardedContentEntryHandler({
       return {ok:false, reason:'not-eligible'};
     }
 
+    // Re-read after every asynchronous settings/permission/eligibility check.
+    // A same-document SPA route can change while those promises are pending.
+    const finalUrl = String(await getCurrentUrl(tab) || '');
+    if (!finalUrl || isSensitiveSiteUrl(finalUrl)) {
+      return {ok:false, reason:'sensitive-document'};
+    }
+    let finalOrigin = '';
+    try { finalOrigin = new URL(finalUrl).origin; } catch (_) {}
+    if (!finalOrigin || finalOrigin !== originalOrigin) {
+      return {ok:false, reason:'document-url-changed'};
+    }
+    const finalTab = {...tab, url:finalUrl};
+    if (finalUrl !== liveUrl &&
+        !(await shouldInjectContentScriptForTab(finalTab, latestSettings))) {
+      return {ok:false, reason:'not-eligible'};
+    }
+
+    // If the eligibility recheck above awaited, confirm the same URL still
+    // owns the document immediately before selecting files and injecting.
+    const injectionUrl = String(await getCurrentUrl(tab) || '');
+    if (!injectionUrl || isSensitiveSiteUrl(injectionUrl)) {
+      return {ok:false, reason:'sensitive-document'};
+    }
+    let injectionOrigin = '';
+    try { injectionOrigin = new URL(injectionUrl).origin; } catch (_) {}
+    if (!injectionOrigin || injectionOrigin !== originalOrigin || injectionUrl !== finalUrl) {
+      return {ok:false, reason:'document-url-changed'};
+    }
+    const injectionTab = {...tab, url:injectionUrl};
+
     // Use documentIds, not only tabId: a navigation after the request must
     // never cause the previous document's request to inject into a new page.
     const target = {tabId:tab.id, documentIds:[sender.documentId]};
-    const files = contentScriptFilesForTab(liveTab, latestSettings);
+    const files = contentScriptFilesForTab(injectionTab, latestSettings);
     if (!Array.isArray(files) || files.length === 0) return {ok:false, reason:'no-feature-files'};
 
     const optionalRedirectFiles = getOptionalRedirectFiles(files);
@@ -70,7 +100,7 @@ function createGuardedContentEntryHandler({
         optionalRedirectInjectionError = String(error?.message || error);
       }
     }
-    const mainWorldFiles = getCollectorMainWorldFiles({...tab, url:liveUrl}, files);
+    const mainWorldFiles = getCollectorMainWorldFiles(injectionTab, files);
     let mainWorldInjectionError = null;
     if (Array.isArray(mainWorldFiles) && mainWorldFiles.length) {
       try {
