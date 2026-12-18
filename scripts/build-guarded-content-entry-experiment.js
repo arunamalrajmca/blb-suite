@@ -16,13 +16,59 @@ function replaceExactlyOnce(source, before, after, label) {
   return source.replace(before, after);
 }
 
-function buildGuardedEntryExtension(outputPath = defaultOutput) {
+function buildGuardedEntryExtension(outputPath = defaultOutput, options = {}) {
   const output = path.resolve(outputPath);
   if (output === sourceExtension || output.startsWith(sourceExtension + path.sep)) {
     throw new Error('Output must be outside the production extension directory');
   }
   fs.rmSync(output, {recursive:true, force:true});
   fs.cpSync(sourceExtension, output, {recursive:true});
+
+  // ABLATION ONLY: selectively restore the relevant production files to their
+  // main-branch behavior inside this disposable copy. Never write to extension/.
+  if (options.revertBackgroundMainWorldBootstrap) {
+    const backgroundPath = path.join(output, 'background.js');
+    let background = fs.readFileSync(backgroundPath, 'utf8');
+    const currentFiles = "const mainWorldFiles = ['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'];";
+    const legacyFiles = "const mainWorldFiles = ['redirect-christianity-main-world.js'];";
+    const count = background.split(currentFiles).length - 1;
+    if (count !== 1) throw new Error('Expected exactly one persistent MAIN-world file-order change; found ' + count);
+    background = background.replace(currentFiles, legacyFiles);
+    const currentRecovery = "files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'],";
+    const legacyRecovery = "files:['redirect-christianity-main-world.js'],";
+    const recoveryCount = background.split(currentRecovery).length - 1;
+    if (recoveryCount !== 1) throw new Error('Expected exactly one current-tab MAIN-world recovery change; found ' + recoveryCount);
+    background = background.replace(currentRecovery, legacyRecovery);
+    fs.writeFileSync(backgroundPath, background);
+  }
+  if (options.revertPopupLanguageClassification) {
+    const popupPath = path.join(output, 'popup.js');
+    let popup = fs.readFileSync(popupPath, 'utf8');
+    const start = popup.indexOf('function isNonEnglishPage(snapshot = {}) {');
+    const end = popup.indexOf('\\nglobalThis.BLBPopupPageLanguage', start);
+    if (start < 0 || end < 0) throw new Error('Unable to locate popup language classifier for ablation');
+    const legacyClassifier = `function isNonEnglishPage(snapshot = {}) {
+  const language = String(snapshot.lang || '').trim().toLowerCase().split(/[-_]/)[0];
+  if (language && language !== 'en' && language !== 'und' && language !== 'mul' && language !== 'zxx') return true;
+
+  // When the page omits its language declaration, detect common non-Latin
+  // writing systems from a small, bounded sample of visible page text.
+  const text = String(snapshot.text || '').slice(0, 4000);
+  const letters = text.match(/\\p{L}/gu) || [];
+  if (letters.length < 20) return false;
+  const nonLatinLetters = text.match(/[\\u0B80-\\u0BFF\\u0900-\\u097F\\u0980-\\u09FF\\u0C00-\\u0C7F\\u0D00-\\u0D7F\\u0E00-\\u0E7F\\u0600-\\u06FF\\u0590-\\u05FF\\u0400-\\u04FF\\u0370-\\u03FF\\u4E00-\\u9FFF\\u3040-\\u30FF\\uAC00-\\uD7AF]/g) || [];
+  return nonLatinLetters.length >= 20 && nonLatinLetters.length / letters.length >= 0.2;
+}
+`;
+    popup = popup.slice(0, start) + legacyClassifier + popup.slice(end + 1);
+    const currentInspection = `if (primaryLanguage === 'en' ||
+            (primaryLanguage && !['und', 'mul', 'zxx'].includes(primaryLanguage))) {`;
+    const legacyInspection = `if (primaryLanguage && !['en', 'und', 'mul', 'zxx'].includes(primaryLanguage)) {`;
+    const inspectionCount = popup.split(currentInspection).length - 1;
+    if (inspectionCount !== 1) throw new Error('Expected exactly one popup language-inspection change; found ' + inspectionCount);
+    popup = popup.replace(currentInspection, legacyInspection);
+    fs.writeFileSync(popupPath, popup);
+  }
 
   // TEST BUILD ONLY: temporarily evaluate Bible Study Tools as a candidate
   // MAIN-world click-guard host. The repository's production registry remains
