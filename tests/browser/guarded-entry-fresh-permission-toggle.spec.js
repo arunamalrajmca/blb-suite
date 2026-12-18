@@ -1,7 +1,6 @@
 'use strict';
 
 const {test, expect} = require('./fixtures');
-const {waitForBlbTabPath} = require('./extension-test-helpers');
 
 const scenarios = [
   // Preserve the known English-site coverage and add the exact social-feed
@@ -292,11 +291,6 @@ test('fresh feature toggles activate both actions without a page reload when sit
         }, true);
       });
       await page.locator('#verse-cue').dblclick({position:{x:5,y:8}});
-      await page.waitForFunction(() => {
-        const root = document.querySelector('#fresh-toggle-article');
-        return root?.hasAttribute('data-blb-verse-context-response') ||
-          root?.hasAttribute('data-blb-verse-context-send-error');
-      }, null, {timeout:5000, polling:'raf'}).catch(() => {});
       const firstClickDiagnostics = await page.evaluate(() => {
         const root = document.querySelector('#fresh-toggle-article');
         return {
@@ -331,24 +325,18 @@ test('fresh feature toggles activate both actions without a page reload when sit
         host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace
       }));
       expect(firstClickDiagnostics.event).not.toBeNull();
-      // Explicit references are asserted by the resulting KJV tab below;
-      // the verse-context diagnostic attribute is only emitted for contextual
-      // verse-word selection and is not the right signal for "John 3:16".
-      try {
-        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/17/', 20000);
-      } catch (error) {
-        const tabs = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(items =>
-          items.map(tab => ({id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''}))
-        ));
-        throw new Error(error.message + '\\nBLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
-          host,
-          firstClickDiagnostics,
-          firstStoredChoices,
-          firstBackgroundTrace,
-          firstTabManagerTrace,
-          tabs
-        }));
-      }
+      // Verify the extension's destination-creation request directly. The
+      // BLB website can load slowly, so waiting for its page URL would conflate
+      // extension behavior with external network latency.
+      const firstDestinationUrl = 'https://www.blueletterbible.org/kjv/jhn/3/16/';
+      expect(firstClickDiagnostics.event).not.toBeNull();
+      expect(firstBackgroundTrace.some(event =>
+        event.stage === 'open-destination-enter' && event.url === firstDestinationUrl
+      )).toBe(true);
+      expect(firstTabManagerTrace.some(event =>
+        (event.stage === 'create-call' || event.stage === 'create-result') &&
+        event.target === firstDestinationUrl
+      )).toBe(true);
 
       // Double-click may activate an already-existing BLB tab. Return to
       // the source page before simulating a fresh selection for Show on BLB;
@@ -382,7 +370,18 @@ test('fresh feature toggles activate both actions without a page reload when sit
         // signal before checking the destination tab.
         await expect.poll(() => page.evaluate(() => getSelection()?.toString() || ''),
           {timeout:10000, intervals:[20,50,100]}).toBe('');
-        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/', 20000);
+        await expect.poll(async () => extensionWorker.evaluate(async () =>
+          (await chrome.storage.local.get({guardedEntryTraceEvents:[]})).guardedEntryTraceEvents.some(event =>
+            event.stage === 'open-destination-enter' &&
+            event.url === 'https://www.blueletterbible.org/kjv/jhn/3/17/'
+          )
+        ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
+        await expect.poll(async () => extensionWorker.evaluate(async () =>
+          (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace.some(event =>
+            (event.stage === 'create-call' || event.stage === 'create-result') &&
+            event.target === 'https://www.blueletterbible.org/kjv/jhn/3/17/'
+          )
+        ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
       } catch (error) {
         const [pageState, tabs] = await Promise.all([
           page.evaluate(() => ({
