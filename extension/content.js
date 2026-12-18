@@ -371,7 +371,10 @@ function parseMercyHouseBibleLink(href) {
 // resolver confirms that the link maps to a valid KJV passage.
 function installChristianityLinkRedirect(isEnabled) {
   const handleSourcePassageClick = event => {
-    if (!isEnabled()) return;
+    // MAIN-world click interception is not a security boundary: page scripts
+    // can dispatch the same custom event directly. Recheck the live URL here
+    // so a same-document SPA transition to a sensitive route stays inert.
+    if (!isEnabled() || isSensitiveSiteUrl(location.href)) return;
     // A string detail crosses Chrome's MAIN/ISOLATED world boundary
     // without exposing a page-owned object to the extension world.
     let detail = null;
