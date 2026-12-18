@@ -2174,12 +2174,11 @@ test('profile statically matched BLB content bundle with master switch ON and OF
   context, extensionStorage, extensionWorker, extensionId
 }) => {
   test.setTimeout(10 * 60 * 1000);
-  if (!Number.isInteger(manifestSampleCount) || sampleCount < 11) {
+  if (!Number.isInteger(manifestSampleCount) || manifestSampleCount < 11) {
     throw new Error('BLB_BLB_MANIFEST_PROFILE_SAMPLES must be an integer of at least 11');
   }
 
-  fs.mkdirSync(path.dirname(manifestOutputPath), { recursive: true });
-  fs.writeFileSync(outputPath, '');
+  // The existing feature-bundle test created this shared artifact; append the BLB manifest measurements.
 
   const page = await context.newPage();
   const pageErrors = [];
@@ -2208,7 +2207,7 @@ test('profile statically matched BLB content bundle with master switch ON and OF
     await cdp.send('Profiler.enable');
     await cdp.send('HeapProfiler.enable');
 
-    for (let sample = 1; sample <= sampleCount; sample++) {
+    for (let sample = 1; sample <= manifestSampleCount; sample++) {
       const offset = (sample - 1) % scenarios.length;
       const ordered = [...scenarios.slice(offset), ...scenarios.slice(0, offset)];
       for (const scenario of ordered) {
