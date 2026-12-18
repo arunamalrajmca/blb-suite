@@ -90,7 +90,7 @@ Raw JSON artifacts are `guarded-entry-first-action-benchmark-results` from run [
 
 The corrected full guarded-build workflow [#50344535943](https://github.com/arunamalrajmca/blb-suite/actions/runs/50344535943) completed successfully, including Chrome Stable guarded-build, first-interaction/fresh-toggle, and extension-update recovery checks. The baseline comparison in that migration-test-only run was intentionally skipped.
 
-The manually verified candidate is preserved at commit `b57aa9004c010fc718a515eebd2aad7505062b92` on branch `snapshot/pr-1449-brave-chrome-7of7-2026-12-18`. PR #1449 has been restored to that commit. The benchmark/test-harness follow-up commits remain on `experiment/guarded-entry-first-action-benchmark`; no production extension files changed after the snapshot.
+The manually verified candidate is preserved at commit `b57aa9004c010fc718a515eebd2aad7505062b92` on branch `snapshot/pr-1449-brave-chrome-7of7-2026-12-18`. PR #1449 has been restored to that commit. The 23 benchmark/test-harness follow-up commits remain on `experiment/guarded-entry-first-action-benchmark`; no production extension files changed after the snapshot.
 
 ## Remaining production blockers
 
