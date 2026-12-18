@@ -47,20 +47,27 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
     const collectorConfig = BLBSourcePageCollectorSites?.[hostname];
     const id = runtimeContentScriptIdForPattern(pattern);
     const mainId = id + '-main-world';
-    const existingRegistrations = await chrome.scripting.getRegisteredContentScripts({ids:[id, mainId]});
-    if (existingRegistrations.length) {
-      await chrome.scripting.unregisterContentScripts({
-        ids:existingRegistrations.map(script => script.id)
-      });
+
+    // The background may register this host concurrently with the test's
+    // first tab navigation. Establish the current registration through the
+    // production helper, then downgrade its MAIN-world JS list in place.
+    // Updating an existing registration avoids a check-then-register race
+    // that can produce a duplicate script ID in Chrome Stable.
+    const initiallyRegistered = await ensureRuntimeContentScriptRegistered(tab, ['content.js']);
+    if (!initiallyRegistered) {
+      throw new Error('Could not establish the current Christianity.com registrations');
     }
-    await chrome.scripting.registerContentScripts([{
-      id:mainId,
-      matches:[pattern],
+    const existingMain = await chrome.scripting.getRegisteredContentScripts({ids:[mainId]});
+    if (existingMain.length !== 1) {
+      throw new Error('Expected the current Christianity.com MAIN-world registration');
+    }
+    await chrome.scripting.updateContentScripts({
+      ids:[mainId],
       js:['redirect-christianity-main-world.js'],
       runAt:'document_start',
       world:'MAIN',
       persistAcrossSessions:true
-    }]);
+    });
     const before = await chrome.scripting.getRegisteredContentScripts({ids:[mainId]});
     if (before.length !== 1 || before[0].js[0] !== 'redirect-christianity-main-world.js') {
       throw new Error('Failed to seed the legacy MAIN-world registration');
