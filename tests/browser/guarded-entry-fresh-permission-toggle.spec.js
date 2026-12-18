@@ -189,7 +189,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // unrelated to the extension and intercepts pointer input, so dismiss
       // that site overlay as a user would before testing the double-click.
       await page.evaluate(() => {
-        document.querySelector('.intro-popup-page')?.remove();
+        document.querySelectorAll('.intro-popup-page, .intro-popup').forEach(node => node.remove());
       });
 
       // Remove the destination opened by Show on BLB so the following
