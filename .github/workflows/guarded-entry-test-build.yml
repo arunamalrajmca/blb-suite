@@ -89,6 +89,17 @@ jobs:
             run_baseline=false
           fi
           printf '%s\n' "$changed_files"
+          # Baseline first-interaction comparisons are narrower than the
+          # full user-visible reference-action suite. A change to the guarded
+          # entry tests alone must not launch the large reference-action suite
+          # on both baseline and guarded builds.
+          if [[ "$EVENT_NAME" == 'workflow_dispatch' ]] || printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(extension-reference-actions|extension-lifecycle)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package(-lock)?\.json$)'; then
+            echo 'run_reference_actions=true' >> "$GITHUB_OUTPUT"
+            echo 'User-visible reference-action suite required by production or shared browser-harness changes.'
+          else
+            echo 'run_reference_actions=false' >> "$GITHUB_OUTPUT"
+            echo 'Guarded-entry-only or unrelated test changes: skip broad reference-action suite.'
+          fi
           # Baseline work is needed only when its builder, production source,
           # or a shared baseline test/harness input changed.
           if [[ "$run_baseline" == true ]] || printf '%s\n' "$changed_files" | grep -Eq '^(extension/|scripts/build-guarded-content-entry-(baseline|experiment)\.js$|scripts/test-guarded-content-entry-baseline\.js$|tests/browser/(guarded-entry-early-interaction|guarded-entry-fresh-permission-toggle|extension-reference-actions)\.spec\.js$|tests/browser/(fixtures|extension-test-helpers|progress-reporter)\.js$|playwright\.config\.js$|package\.json$)'; then
@@ -245,12 +256,13 @@ jobs:
         run: npx playwright test tests/browser/guarded-entry-early-interaction.spec.js --workers=1
 
       - name: Verify user-visible actions on legacy baseline
-        if: steps.baseline_scope.outputs.run_baseline == 'true'
+        if: steps.baseline_scope.outputs.run_baseline == 'true' && steps.baseline_scope.outputs.run_reference_actions == 'true'
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/baseline-unpacked-build
         run: npx playwright test tests/browser/extension-reference-actions.spec.js --workers=1
 
       - name: Verify user-visible actions on guarded build
+        if: steps.baseline_scope.outputs.run_reference_actions == 'true'
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
         run: npx playwright test tests/browser/extension-reference-actions.spec.js --workers=1
