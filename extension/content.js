@@ -3633,13 +3633,14 @@ function isNumberedListSerialDoubleClick(selectionText, event) {
 }
 
 function getDoubleClickSelection(event) {
-  // A guarded replay carries the text selected at the original physical
-  // gesture. Prefer that snapshot because social feeds can clear the native
-  // Range or mutate a still-connected comment node before replay.
-  const replaySnapshot = normalizeSelectionText(event?.__blbSelectionSnapshot || '');
-  if (replaySnapshot) return replaySnapshot;
   const selection = normalizeSelectionText(window.getSelection ? window.getSelection().toString() : '');
   if (selection) return selection;
+
+  // A guarded replay carries the text selected at the original physical
+  // gesture. Use it when the native Range has since been cleared by a
+  // re-rendering social feed or a comment node mutation.
+  const replaySnapshot = normalizeSelectionText(event?.__blbSelectionSnapshot || '');
+  if (replaySnapshot) return replaySnapshot;
 
   // Chromium can deliver dblclick before the native Range is populated. Use
   // the exact token under the physical gesture rather than trusting a
