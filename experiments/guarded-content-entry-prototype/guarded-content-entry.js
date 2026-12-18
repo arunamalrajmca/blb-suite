@@ -27,8 +27,45 @@
   const captureDoubleClick = event => {
     if (typeof globalThis.__blbSuiteDoubleClickBoundV2 === 'function') return;
     if (!event || !event.target || !globalThis.document?.documentElement?.contains(event.target)) return;
+    const target = event.target instanceof Element ? event.target : null;
+    let replayTarget = null;
+    let contextText = '';
+    if (target) {
+      // Preserve the smallest useful semantic block at gesture time. A social
+      // feed can mutate the selected node while the background bridge starts;
+      // retaining only the selected word is insufficient for contextual refs
+      // such as "John 3. verse 16.".
+      const contextBlock = target.closest('p,li,td,th,blockquote,article,section,div');
+      if (contextBlock && contextBlock !== document.body &&
+          contextBlock !== document.documentElement) {
+        const originalContextText = String(contextBlock.textContent || '');
+        if (originalContextText.length <= 8000) {
+          try {
+            const clone = contextBlock.cloneNode(true);
+            const path = [];
+            let current = target;
+            while (current && current !== contextBlock) {
+              const parent = current.parentNode;
+              if (!parent) { path.length = 0; break; }
+              path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+              current = parent;
+            }
+            if (current === contextBlock) {
+              let clonedTarget = clone;
+              for (const index of path) clonedTarget = clonedTarget?.childNodes?.[index] || null;
+              if (clonedTarget instanceof Element) {
+                replayTarget = clonedTarget;
+                contextText = originalContextText.replace(/\\s+/g, ' ').trim();
+              }
+            }
+          } catch (_) {}
+        }
+      }
+    }
     const snapshot = {
       target:event.target,
+      replayTarget,
+      contextText,
       clientX:Number(event.clientX) || 0,
       clientY:Number(event.clientY) || 0,
       detail:Number(event.detail) || 2,
@@ -40,6 +77,7 @@
       try {
         if (globalThis.document?.documentElement) {
           globalThis.document.documentElement.dataset.blbGuardedSelectionSnapshot = snapshot.selection;
+          globalThis.document.documentElement.dataset.blbGuardedSelectionContextSnapshot = snapshot.contextText;
         }
       } catch (_) {}
     };
@@ -88,7 +126,7 @@
     for (const snapshot of pendingDoubleClicks.splice(0)) {
       const originalTarget = snapshot.target;
       if (!originalTarget) continue;
-      let replayTarget = originalTarget;
+      let replayTarget = snapshot.replayTarget || originalTarget;
       if (!originalTarget.isConnected) {
         // Social feeds may replace a comment node while the background bridge
         // injects the full feature bundle. Re-resolve the target at the
@@ -103,7 +141,7 @@
         const pointText = String(pointTarget.textContent || '').replace(/\s+/g, ' ').trim();
         if (originalText && pointText &&
             !pointText.includes(originalText) && !originalText.includes(pointText)) continue;
-        replayTarget = pointTarget;
+        if (!snapshot.replayTarget) replayTarget = pointTarget;
       }
       // A handler may have been replaced during bundle reinitialization.
       const currentHandler = globalThis.__blbSuiteDoubleClickBoundV2;
