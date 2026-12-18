@@ -123,6 +123,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/guarded-content-entry-console-errors.spec.js", "const { test } = require('./fixtures');\\n");
   put(root, "tests/browser/guarded-entry-native-registration-lifecycle.spec.js", "const { test } = require('./fixtures');\\n");
   put(root, "tests/browser/guarded-entry-early-interaction.spec.js", "const { test, expect } = require('./fixtures');\\n");
+  put(root, "tests/browser/guarded-entry-fresh-permission-toggle.spec.js", "const { test, expect } = require('./fixtures');\\n");
   put(root, "tests/browser/redirect-hostnames.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kings-bible-collector-behavior.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/known-host-extension.spec.js", "import { test } from '@playwright/test';\n");
