@@ -1,14 +1,15 @@
 # Guarded dynamic content-entry prototype
 
-**Experimental only; do not merge or roll out.** The guarded-entry runtime, bridge, migration logic, instrumentation, and test fixtures are disposable experiment code, but this PR does include five production-file changes that must be reviewed independently:
+**Experimental only; do not merge or roll out.** The guarded-entry runtime, bridge, migration logic, instrumentation, and test fixtures are disposable experiment code, but this PR does include six production-file changes that must be reviewed independently:
 
 - `extension/background.js`: loads the sensitive-URL MAIN-world policy bootstrap before the click-guard script for persistent registration and current-tab recovery injection.
 - `extension/redirect-christianity-main-world.js`: fails closed unless that policy bootstrap is present and the live URL is eligible; rechecks the URL on every click so same-document SPA navigation into a sensitive route cannot leave the guard active.
 - `extension/content.js`: the isolated source-passage listener independently rechecks the live URL, so page scripts cannot bypass the MAIN-world sensitive-route guard by dispatching its custom event after a same-document SPA transition. Delayed Double-click replay also falls back to the selection snapshot captured at the physical gesture when the native Range has been cleared, protecting against social-feed comments that mutate in place before replay.
+- `extension/source-page-collector.js`: the MultiVerse collection button and its action now recheck the live URL and remove the control when a sensitive SPA route is detected, so an already-active collector cannot continue collecting from that route.
 - `extension/sensitive-site-url-main-world.js`: adds the self-contained MAIN-world sensitive-URL policy bootstrap.
 - `extension/popup.js`: improves non-English page detection so explicit English declarations are authoritative and different writing systems are not incorrectly combined into one score.
 
-The production manifest is unchanged. The guarded-entry worker/bridge and deferred activation flow are applied only to a disposable copy by the test builder; they are not production-ready. The popup change is covered by focused tests and was manually checked in Brave. The the MAIN-world/background and source-passage listener changes require continued lifecycle, URL-policy parity, and real-browser migration review before any production decision.
+The production manifest is unchanged. The guarded-entry worker/bridge and deferred activation flow are applied only to a disposable copy by the test builder; they are not production-ready. The popup change is covered by focused tests and was manually checked in Brave. The the MAIN-world/background, source-passage listener, and source-page collector changes require continued lifecycle, URL-policy parity, and real-browser migration review before any production decision.
 
 ## Hypothesis
 
