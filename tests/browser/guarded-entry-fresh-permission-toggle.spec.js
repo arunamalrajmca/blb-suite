@@ -162,6 +162,26 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await popup.close();
       await page.bringToFront();
 
+      // The first real interaction after fresh toggle activation must be
+      // Double-click itself. Do this before selection/Show-on-BLB can trigger
+      // another activation path and accidentally warm the feature bundle.
+      await page.evaluate(() => {
+        window.__blbFreshToggleFirstDblClickEvent = null;
+        document.addEventListener('dblclick', event => {
+          window.__blbFreshToggleFirstDblClickEvent = {
+            target:event.target?.outerHTML || '',
+            selection:window.getSelection()?.toString() || ''
+          };
+        }, true);
+      });
+      await page.locator('#verse-cue').dblclick();
+      await expect.poll(async () => {
+        const raw = await page.locator('#fresh-toggle-article')
+          .getAttribute('data-blb-verse-context-diagnostic');
+        try { return JSON.parse(raw || '{}').associatedVerse; } catch (_) { return null; }
+      }, {timeout:10000, intervals:[50,100,200]}).toBe(16);
+      await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
+
       // Both features must become active on the already-open document. No
       // reload is issued anywhere in this scenario.
       await page.evaluate(() => {
