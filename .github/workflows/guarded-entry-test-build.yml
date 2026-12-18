@@ -242,17 +242,20 @@ jobs:
           const log = fs.readFileSync(process.argv[2], 'utf8');
           const lines = log.split('\n').filter(row => row.includes('BLB_') && row.includes('_BENCHMARK '));
           if (lines.length !== 2) throw new Error('Expected both baseline first-action benchmark reports; found ' + lines.length);
-          for (const line of lines) {
+          const reports = lines.map(line => {
             const marker = line.includes('BLB_MAIN_WORLD_FIRST_ACTION_BENCHMARK ')
               ? 'BLB_MAIN_WORLD_FIRST_ACTION_BENCHMARK'
               : 'BLB_FIRST_ACTION_BENCHMARK';
             const reportStart = line.indexOf(marker + ' ');
-            const report = JSON.parse(line.slice(reportStart + marker.length + 1));
+            return JSON.parse(line.slice(reportStart + marker.length + 1));
+          });
+          for (const report of reports) {
             fs.appendFileSync(process.argv[3], '### ' + report.benchmark + ' — legacy baseline\n\n' +
               '- Successful samples: ' + report.successfulSamples + '/' + report.sampleCount + '\n' +
               '- Median navigation-to-action: ' + report.medianMs + ' ms\n' +
               '- p95 navigation-to-action: ' + report.p95Ms + ' ms\n\n');
           }
+          fs.writeFileSync('first-action-benchmark-results.json', JSON.stringify({baseline:reports}, null, 2) + '\n');
           NODE
 
       - name: Benchmark first working action on guarded build
@@ -268,18 +271,31 @@ jobs:
           const log = fs.readFileSync(process.argv[2], 'utf8');
           const lines = log.split('\n').filter(row => row.includes('BLB_') && row.includes('_BENCHMARK '));
           if (lines.length !== 2) throw new Error('Expected both guarded first-action benchmark reports; found ' + lines.length);
-          for (const line of lines) {
+          const reports = lines.map(line => {
             const marker = line.includes('BLB_MAIN_WORLD_FIRST_ACTION_BENCHMARK ')
               ? 'BLB_MAIN_WORLD_FIRST_ACTION_BENCHMARK'
               : 'BLB_FIRST_ACTION_BENCHMARK';
             const reportStart = line.indexOf(marker + ' ');
-            const report = JSON.parse(line.slice(reportStart + marker.length + 1));
+            return JSON.parse(line.slice(reportStart + marker.length + 1));
+          });
+          for (const report of reports) {
             fs.appendFileSync(process.argv[3], '### ' + report.benchmark + ' — guarded entry\n\n' +
               '- Successful samples: ' + report.successfulSamples + '/' + report.sampleCount + '\n' +
               '- Median navigation-to-action: ' + report.medianMs + ' ms\n' +
               '- p95 navigation-to-action: ' + report.p95Ms + ' ms\n\n');
           }
+          const results = JSON.parse(fs.readFileSync('first-action-benchmark-results.json', 'utf8'));
+          results.guarded = reports;
+          fs.writeFileSync('first-action-benchmark-results.json', JSON.stringify(results, null, 2) + '\n');
           NODE
+
+      - name: Upload first-action benchmark raw samples
+        uses: actions/upload-artifact@v4
+        with:
+          name: guarded-entry-first-action-benchmark-results
+          path: first-action-benchmark-results.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Assess first-interaction regression on historical pre-fix routing
         if: steps.baseline_scope.outputs.run_baseline == 'true'
