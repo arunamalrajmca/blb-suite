@@ -9,7 +9,7 @@
 - `extension/sensitive-site-url-main-world.js`: adds the self-contained MAIN-world sensitive-URL policy bootstrap.
 - `extension/popup.js`: improves non-English page detection so explicit English declarations are authoritative and different writing systems are not incorrectly combined into one score.
 
-The production manifest is unchanged. The guarded-entry worker/bridge and deferred activation flow are applied only to a disposable copy by the test builder; they are not production-ready. The popup change is covered by focused tests and was manually checked in Brave. The the MAIN-world/background, source-passage listener, and source-page collector changes require continued lifecycle, URL-policy parity, and real-browser migration review before any production decision.
+The production manifest is unchanged. The guarded-entry worker/bridge and deferred activation flow are applied only to a disposable copy by the test builder; they are not production-ready. The popup change is covered by focused tests and was manually checked in Brave. The MAIN-world/background, source-passage listener, and source-page collector changes require continued lifecycle, URL-policy parity, and real-browser migration review before any production decision.
 
 ## Hypothesis
 
