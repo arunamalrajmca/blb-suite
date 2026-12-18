@@ -86,7 +86,7 @@ The guarded medians were 8.3 ms slower for ordinary-site Double-click and 17.5 m
 
 The benchmark run's overall workflow initially failed in a separate Chrome Stable migration-test setup because the test attempted to create a MAIN-world registration ID that could already exist. The test was corrected to update the current registration in place. The corrected full guarded-build workflow [#50344535943](https://github.com/arunamalrajmca/blb-suite/actions/runs/50344535943) then completed successfully, including the Chrome Stable guarded-build, first-interaction/fresh-toggle, and extension-update recovery checks. Its baseline comparison was intentionally skipped because that commit changed only the migration test. The raw benchmark JSON remains in artifact `guarded-entry-first-action-benchmark-results` from run #50343328798.
 
-The manually verified candidate is preserved separately at commit `b57aa9004c010fc718a515eebd2aad7505062b92` on branch `snapshot/pr-1449-brave-chrome-7of7-2026-12-18`. PR #1449 has been restored to that commit. The 17 benchmark/test-harness follow-up commits remain on `experiment/guarded-entry-first-action-benchmark`; no production extension files changed after the snapshot.
+The manually verified candidate is preserved separately at commit `b57aa9004c010fc718a515eebd2aad7505062b92` on branch `snapshot/pr-1449-brave-chrome-7of7-2026-12-18`. PR #1449 has been restored to that commit. The 20 benchmark/test-harness follow-up commits remain on `experiment/guarded-entry-first-action-benchmark`; no production extension files changed after the snapshot.
 
 ## Remaining production blockers
 
