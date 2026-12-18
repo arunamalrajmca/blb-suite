@@ -167,6 +167,35 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await expect(popup.locator('#pageButton')).toBeChecked();
 
       await popup.locator('#doubleSetting .slider').click();
+      try {
+        await expect.poll(() => extensionWorker.evaluate(async host => {
+          const data = await chrome.storage.local.get({doubleClickBlbSites:{}});
+          return data.doubleClickBlbSites?.[host] === true;
+        }, host), {timeout:10000, intervals:[50,100,200]}).toBe(true);
+      } catch (error) {
+        const [popupState, workerState] = await Promise.all([
+          popup.evaluate(async () => ({
+            status:document.querySelector('#status')?.textContent || '',
+            doubleClickChecked:document.querySelector('#doubleClick')?.checked,
+            doubleClickDisabled:document.querySelector('#doubleClick')?.disabled,
+            siteState:await getState().catch(reason => ({error:String(reason)})),
+            siteOrigin:currentSiteOrigin,
+            siteKey:currentSiteKey
+          })).catch(reason => ({error:String(reason)})),
+          extensionWorker.evaluate(async ({host,originPattern}) => {
+            const data = await chrome.storage.local.get({
+              doubleClickBlbSites:{}, pendingSiteFeatureToggles:{}
+            });
+            return {
+              doubleClickChoice:data.doubleClickBlbSites?.[host] ?? null,
+              pending:data.pendingSiteFeatureToggles,
+              permission:await chrome.permissions.contains({origins:[originPattern]})
+            };
+          }, {host,originPattern})
+        ]);
+        throw new Error(error.message + '\\nBLB_FRESH_TOGGLE_DOUBLE_CLICK_PREFERENCE_DIAGNOSTICS ' +
+          JSON.stringify({host,popupState,workerState}));
+      }
       await expect(popup.locator('#doubleClick')).toBeChecked();
 
       const storedChoices = await extensionWorker.evaluate(async host => {
