@@ -130,12 +130,19 @@ test('replayed double-click uses its captured selection if a live social-comment
       target:{tabId:tab.id},
       world:'ISOLATED',
       func:() => ({
-        requested:globalThis.__blbSuiteGuardedEntryRequestedV1 === true,
+        requested:window.__blbSuiteGuardedEntryRequestedV1 === true,
+        contentLoaded:window.__blbSuiteContentScriptLoadedV2 === true,
         handlerReady:typeof window.__blbSuiteDoubleClickBoundV2 === 'function',
+        sensitive:typeof globalThis.BLBShared?.isSensitiveSiteUrl === 'function'
+          ? globalThis.BLBShared.isSensitiveSiteUrl(location.href)
+          : null,
         selectionSnapshot:document.documentElement?.dataset?.blbGuardedSelectionSnapshot || ''
       })
     });
-    return probe?.result || null;
+    const storedSettings = await chrome.storage.local.get([
+      'masterEnabled','pageSelectionButtonSites','doubleClickBlbSites'
+    ]);
+    return {...(probe?.result || {}),storedSettings,tabUrl:tab.url};
   });
   await expect.poll(async () => (await readIsolatedState())?.requested, {
     timeout:8000, intervals:[25,50,100]
@@ -174,9 +181,9 @@ test('replayed double-click uses its captured selection if a live social-comment
       } catch (_) { return false; }
     });
   });
-  await expect.poll(async () => (await readIsolatedState())?.handlerReady, {
+  await expect.poll(readIsolatedState, {
     timeout:8000, intervals:[50,100,200]
-  }).toBe(true);
+  }).toMatchObject({contentLoaded:true,handlerReady:true,sensitive:false});
   await expect.poll(passageIsOpen, {timeout:8000, intervals:[25,50,100]}).toBe(true);
 });
 
