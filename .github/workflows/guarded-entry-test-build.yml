@@ -111,6 +111,16 @@ jobs:
       - name: Build guarded-entry test extension
         run: node scripts/build-guarded-content-entry-experiment.js
 
+      - name: Build pre-fix current-tab guard regression ablation
+        run: |
+          node - <<'NODE'
+          const path = require('node:path');
+          const {buildGuardedEntryExtension} = require('./scripts/build-guarded-content-entry-experiment');
+          const output = path.join(process.cwd(), 'experiments/guarded-content-entry-prototype/legacy-current-tab-guard');
+          const result = buildGuardedEntryExtension(output, {guardCurrentTabActivation:true});
+          console.log('Built pre-fix current-tab guard ablation:', result.output);
+          NODE
+
       - name: Build legacy baseline test extension
         if: steps.baseline_scope.outputs.run_baseline == 'true'
         run: node scripts/build-guarded-content-entry-baseline.js
@@ -195,6 +205,33 @@ jobs:
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/baseline-unpacked-build
         run: npx playwright test tests/browser/guarded-entry-early-interaction.spec.js --workers=1
+
+      - name: Prove the pre-fix current-tab guard reproduces the first-interaction regression
+        if: steps.baseline_scope.outputs.run_baseline == 'true'
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/legacy-current-tab-guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="$RUNNER_TEMP/guarded-entry-expected-red.log"
+          set +e
+          npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1 --reporter=line > "$log_file" 2>&1
+          test_status=$?
+          set -e
+          cat "$log_file"
+          if [[ "$test_status" -eq 0 ]]; then
+            echo "::error::The pre-fix current-tab guard unexpectedly passed; the original regression was not reproduced."
+            exit 1
+          fi
+          if ! grep -Fq 'BLB_FIRST_INTERACTION_DIAGNOSTICS' "$log_file"; then
+            echo "::error::The expected-red run failed before reaching the first-interaction assertion; this is not valid regression proof."
+            exit 1
+          fi
+          if ! grep -Fq 'Timed out' "$log_file"; then
+            echo "::error::The expected-red run did not fail on the bounded first-interaction wait."
+            exit 1
+          fi
+          echo "PASS: pre-fix current-tab guard reproduces the first-interaction failure."
 
       - name: Compare early interaction on guarded build
         env:
