@@ -26,6 +26,10 @@ on:
       - 'tests/browser/native-pdf-context-menu-x11.spec.js'
       - 'tests/browser/social-feed-selection-latency.spec.js'
       - 'tests/browser/fixtures.js'
+      - 'tests/browser/extension-test-helpers.js'
+      - 'tests/browser/progress-reporter.js'
+      - 'playwright.config.js'
+      - 'package.json'
       - '.github/workflows/guarded-entry-test-build.yml'
 
 permissions:
@@ -33,7 +37,8 @@ permissions:
 
 concurrency:
   group: guarded-entry-test-build-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel a valid comparison run merely because a follow-up commit lands.
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -66,15 +71,22 @@ jobs:
           npm install --prefer-online --no-audit --no-fund
           npx playwright install --with-deps chromium
 
+      - name: Verify fresh-toggle test syntax and discovery
+        run: |
+          set -o pipefail
+          node --check tests/browser/guarded-entry-fresh-permission-toggle.spec.js
+          npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --list | tee /tmp/blb-fresh-toggle-tests.txt
+          grep -F 'fresh feature toggles activate both actions without a page reload' /tmp/blb-fresh-toggle-tests.txt
+
       - name: Verify fresh permissions and toggles on legacy baseline
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/baseline-unpacked-build
-        run: npx playwright test --grep='fresh feature toggles activate both actions' --workers=1
+        run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
 
       - name: Verify fresh permissions and toggles on guarded build
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/unpacked-build
-        run: npx playwright test --grep='fresh feature toggles activate both actions' --workers=1
+        run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
 
       - name: Detect guarded-entry console errors on affected sites
         env:
