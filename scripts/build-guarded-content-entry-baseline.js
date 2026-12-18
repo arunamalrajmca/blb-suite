@@ -41,6 +41,35 @@ function buildBaselineExtension(outputPath = defaultOutput) {
       fs.copyFileSync(path.join(template, file), path.join(output, file));
     }
 
+    // CONTROL BUILD ONLY: expose the same popup completion markers as the
+    // guarded test build so the harness waits for the real activation response.
+    const popupPath = path.join(output, 'popup.js');
+    let popupSource = fs.readFileSync(popupPath, 'utf8');
+    popupSource = "try { document.documentElement?.setAttribute('data-blb-test-popup-toggle-marker-version', '1'); } catch (_) {}\\n" + popupSource;
+    popupSource = replaceOnce(popupSource,
+      `async function handlePageButtonToggle(on) {
+  await setIndependentSiteFeature('pageButton', on);
+}`,
+      `async function handlePageButtonToggle(on) {
+  try { await setIndependentSiteFeature('pageButton', on); }
+  finally {
+    try { document.documentElement?.setAttribute('data-blb-test-page-button-toggle-complete', String(on)); } catch (_) {}
+  }
+}`,
+      'baseline page-button toggle completion marker');
+    popupSource = replaceOnce(popupSource,
+      `async function handleDoubleClickToggle(on) {
+  await setIndependentSiteFeature('doubleClick', on);
+}`,
+      `async function handleDoubleClickToggle(on) {
+  try { await setIndependentSiteFeature('doubleClick', on); }
+  finally {
+    try { document.documentElement?.setAttribute('data-blb-test-double-click-toggle-complete', String(on)); } catch (_) {}
+  }
+}`,
+      'baseline double-click toggle completion marker');
+    fs.writeFileSync(popupPath, popupSource);
+
     const workerPath = path.join(output, 'background.js');
     let worker = fs.readFileSync(workerPath, 'utf8');
     const resolverAnchor = 'function isHttpPageUrl(url) {';
