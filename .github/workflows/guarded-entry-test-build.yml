@@ -77,7 +77,7 @@ jobs:
       - name: Syntax-check every generated background worker
         run: |
           node --check experiments/guarded-content-entry-prototype/unpacked-build/background.js
-          node --check experiments/guarded-content-entry-prototype/ablation-background-reverted/background.js
+          node --check experiments/guarded-content-entry-prototype/ablation-main-world-policy-reverted/background.js
           node --check experiments/guarded-content-entry-prototype/ablation-popup-reverted/background.js
           node --check experiments/guarded-content-entry-prototype/ablation-both-reverted/background.js
 
@@ -86,9 +86,9 @@ jobs:
           npm install --prefer-online --no-audit --no-fund
           npx playwright install --with-deps chromium
 
-      - name: Verify fresh-toggle activation with background production change reverted
+      - name: Verify fresh-toggle activation with MAIN-world policy bundle reverted
         env:
-          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-background-reverted
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-main-world-policy-reverted
         run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
 
       - name: Verify fresh-toggle activation with popup production change reverted
@@ -96,7 +96,7 @@ jobs:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-popup-reverted
         run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
 
-      - name: Verify fresh-toggle activation with both production changes reverted
+      - name: Verify fresh-toggle activation with MAIN-world policy and popup changes reverted
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-both-reverted
         run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
