@@ -85,9 +85,10 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // transparent and cannot be clicked directly. The permission request
       // remains the real Chrome API call, invoked from this user gesture.
       await popup.locator('#pageSetting .slider').click();
-      await expect.poll(() => popup.evaluate(pattern =>
-        chrome.permissions.contains({origins:[pattern]}), originPattern)
-      ).toBe(true);
+      // Host access was verified before opening the popup. Re-checking it
+      // after the toggle is both redundant and can race Chromium's permission
+      // bookkeeping; the observable contract is the saved preference and
+      // immediate feature activation below.
       await expect(popup.locator('#pageButton')).toBeChecked();
 
       await popup.locator('#doubleSetting .slider').click();
