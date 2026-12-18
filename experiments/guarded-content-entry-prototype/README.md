@@ -1,6 +1,13 @@
 # Guarded dynamic content-entry prototype
 
-**Experimental only.** The guarded-entry work is isolated from the production background worker and manifest. One related production change is included in this branch: `extension/popup.js` now avoids false non-English warnings on multilingual English pages and skips page-language inspection for Christian-related URLs. That popup change is covered by focused tests and was manually checked in Brave. The disposable builder copies the extension and wires the guarded entry into a test-only version of the MV3 background worker.
+**Experimental only; do not merge or roll out.** The guarded-entry runtime, bridge, migration logic, instrumentation, and test fixtures are disposable experiment code, but this PR does include four production-file changes that must be reviewed independently:
+
+- `extension/background.js`: loads the sensitive-URL MAIN-world policy bootstrap before the click-guard script for persistent registration and current-tab recovery injection.
+- `extension/redirect-christianity-main-world.js`: fails closed unless that policy bootstrap is present and the live URL is eligible.
+- `extension/sensitive-site-url-main-world.js`: adds the self-contained MAIN-world sensitive-URL policy bootstrap.
+- `extension/popup.js`: improves non-English page detection so explicit English declarations are authoritative and different writing systems are not incorrectly combined into one score.
+
+The production manifest is unchanged. The guarded-entry worker/bridge and deferred activation flow are applied only to a disposable copy by the test builder; they are not production-ready. The popup change is covered by focused tests and was manually checked in Brave. The three MAIN-world/background changes require continued lifecycle, URL-policy parity, and real-browser migration review before any production decision.
 
 ## Hypothesis
 
