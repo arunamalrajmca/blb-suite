@@ -175,14 +175,31 @@ test('fresh feature toggles activate both actions without a page reload when sit
         });
       }), {timeout:10000, intervals:[50,100,200]}).toBe(true);
 
+      // Remove the destination opened by Show on BLB so the following
+      // double-click must independently open the passage; the tab manager is
+      // allowed to reuse an existing BLB destination.
+      await extensionWorker.evaluate(async () => {
+        const tabs = await chrome.tabs.query({});
+        const destinationIds = tabs.filter(tab => {
+          try {
+            const parsed = new URL(tab.url || '');
+            return parsed.hostname === 'www.blueletterbible.org' &&
+              parsed.pathname === '/kjv/jhn/3/16/';
+          } catch (_) { return false; }
+        }).map(tab => tab.id).filter(Number.isInteger);
+        if (destinationIds.length) await chrome.tabs.remove(destinationIds);
+      });
       await page.locator('#verse-cue').dblclick();
       await expect.poll(() => extensionWorker.evaluate(async () => {
         const tabs = await chrome.tabs.query({});
-        return tabs.filter(tab => {
-          try { return new URL(tab.url || '').pathname === '/kjv/jhn/3/16/'; }
-          catch (_) { return false; }
-        }).length;
-      }), {timeout:10000, intervals:[50,100,200]}).toBeGreaterThanOrEqual(2);
+        return tabs.some(tab => {
+          try {
+            const parsed = new URL(tab.url || '');
+            return parsed.hostname === 'www.blueletterbible.org' &&
+              parsed.pathname === '/kjv/jhn/3/16/';
+          } catch (_) { return false; }
+        });
+      }), {timeout:10000, intervals:[50,100,200]}).toBe(true);
 
       console.log('BLB_FRESH_PERMISSION_TOGGLE_PASS ' + JSON.stringify({
         host, pageButton:true, doubleClick:true, pageReloads:0
