@@ -57,6 +57,70 @@ test('does not inject the feature bundle when an SPA enters a sensitive route du
   expect(new URL(page.url()).pathname).toBe('/medical-record');
 });
 
+test('final URL probe rejects a sensitive SPA route entered after eligibility checks', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
+    String(process.env.BLB_EXTENSION_PATH || '')
+  );
+  test.skip(isLegacyBaseline, 'The final guarded-entry URL probe exists only in the guarded build.');
+  test.setTimeout(30000);
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'example.com':true},
+    doubleClickBlbSites:{'example.com':true},
+    guardedEntryTestDelayMs:0,
+    guardedEntryTestPreInjectionDelayMs:1500,
+    guardedEntryTestPreInjectionDelayStartedAt:0,
+    guardedEntryTestPreInjectionDelayCompletedAt:0
+  });
+  await waitForGuardRegistration(extensionWorker);
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>Final URL probe race</title></head><body><p>John 3:16</p></body></html>'
+  }));
+  await page.goto('https://example.com/final-url-probe', {waitUntil:'domcontentloaded'});
+  const readGuardState = () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return null;
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      world:'ISOLATED',
+      func:() => ({
+        guardRequested:globalThis.__blbSuiteGuardedEntryRequestedV1 === true,
+        featureLoaded:globalThis.__blbSuiteContentScriptLoadedV2 === true,
+        responseReason:document.documentElement?.dataset?.blbGuardedEntryResponseReason || ''
+      })
+    });
+    return probe?.result || null;
+  });
+  const readPreInjectionDelayStartedAt = () => extensionWorker.evaluate(async () => {
+    const stored = await chrome.storage.local.get('guardedEntryTestPreInjectionDelayStartedAt');
+    return Number(stored.guardedEntryTestPreInjectionDelayStartedAt || 0);
+  });
+  const readPreInjectionDelayCompletedAt = () => extensionWorker.evaluate(async () => {
+    const stored = await chrome.storage.local.get('guardedEntryTestPreInjectionDelayCompletedAt');
+    return Number(stored.guardedEntryTestPreInjectionDelayCompletedAt || 0);
+  });
+  await expect.poll(async () => (await readGuardState())?.guardRequested, {
+    timeout:8000, intervals:[25,50,100]
+  }).toBe(true);
+  await expect.poll(readPreInjectionDelayStartedAt, {
+    timeout:8000, intervals:[25,50,100]
+  }).toBeGreaterThan(0);
+  await page.evaluate(() => history.pushState({}, '', '/medical-record'));
+  await expect.poll(readPreInjectionDelayCompletedAt, {
+    timeout:8000, intervals:[25,50,100]
+  }).toBeGreaterThan(0);
+  await expect.poll(async () => (await readGuardState())?.responseReason, {
+    timeout:8000, intervals:[25,50,100]
+  }).toBe('sensitive-document');
+  const state = await readGuardState();
+  expect(state.featureLoaded).toBe(false);
+  expect(new URL(page.url()).pathname).toBe('/medical-record');
+});
+
 test('does not inject features when the master toggle turns OFF during bridge delay', async ({
   page, extensionStorage, extensionWorker
 }) => {
