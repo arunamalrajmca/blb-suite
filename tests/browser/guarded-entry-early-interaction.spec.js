@@ -136,7 +136,8 @@ test('replayed double-click uses its captured selection if a live social-comment
         sensitive:typeof globalThis.BLBShared?.isSensitiveSiteUrl === 'function'
           ? globalThis.BLBShared.isSensitiveSiteUrl(location.href)
           : null,
-        selectionSnapshot:document.documentElement?.dataset?.blbGuardedSelectionSnapshot || ''
+        selectionSnapshot:document.documentElement?.dataset?.blbGuardedSelectionSnapshot || '',
+        selectionContextSnapshot:document.documentElement?.dataset?.blbGuardedSelectionContextSnapshot || ''
       })
     });
     const storedSettings = await chrome.storage.local.get([
@@ -171,6 +172,9 @@ test('replayed double-click uses its captured selection if a live social-comment
   await expect.poll(async () => (await readIsolatedState())?.selectionSnapshot, {
     timeout:2000, intervals:[20,50,100]
   }).toBe('verse');
+  await expect.poll(async () => (await readIsolatedState())?.selectionContextSnapshot, {
+    timeout:2000, intervals:[20,50,100]
+  }).toBe('Chapter reference: John 3. verse 16.');
   const passageIsOpen = () => extensionWorker.evaluate(async () => {
     const tabs = await chrome.tabs.query({});
     return tabs.some(tab => {
