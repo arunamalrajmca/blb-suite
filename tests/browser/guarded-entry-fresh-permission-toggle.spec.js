@@ -71,15 +71,12 @@ test('fresh feature toggles activate both actions without a page reload when sit
       const article = document.createElement('article');
       article.id = 'fresh-toggle-article';
       article.className = 'article-content';
-      const chapter = document.createElement('p');
-      chapter.textContent = 'Chapter reference: John 3.';
       const verse = document.createElement('p');
       const cue = document.createElement('span');
       cue.id = 'verse-cue';
-      cue.textContent = 'verse';
+      cue.textContent = 'John 3:16';
       verse.appendChild(cue);
-      verse.appendChild(document.createTextNode(' 16.'));
-      article.append(chapter, verse);
+      article.appendChild(verse);
       const host = document.querySelector('#comment-host') || document.body;
       host.appendChild(article);
     });
