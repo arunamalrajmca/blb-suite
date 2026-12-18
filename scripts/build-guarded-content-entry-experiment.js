@@ -280,7 +280,7 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
       "files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],",
       'current MAIN-world readiness marker'],
     ["files:['redirect-christianity-main-world.js'],",
-      "files:['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],",
+      "files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'],",
       'legacy MAIN-world readiness marker']
   ];
   let mainWorldMarkerCount = 0;
