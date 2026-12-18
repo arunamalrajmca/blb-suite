@@ -13,7 +13,7 @@ The production manifest is unchanged. The guarded-entry worker/bridge and deferr
 
 For dynamically registered site features, register only `regex-patterns.js` plus `guarded-content-entry.js` at `document_start`. The guard checks the complete document URL with the existing `BLBShared.isSensitiveSiteUrl()` policy. Sensitive documents return before requesting feature injection.
 
-For eligible documents, the guard sends one extension runtime message. The background handler independently validates the extension sender, top frame, exact document ID, sender URL, host permission, master toggle, and current feature eligibility. It then injects the existing feature file list into that exact document. If required, the MAIN-world collector is injected separately after the same validation.
+For eligible documents, the guard sends one extension runtime message. The background handler independently validates the extension sender, top frame, exact document ID, sender URL, host permission, master toggle, and current feature eligibility. After asynchronous checks it re-reads the live document URL (including same-document SPA changes), rejects sensitive or cross-origin transitions, and re-reads the latest master/per-site settings immediately before injection. It then injects the existing feature file list into that exact document. If required, the MAIN-world collector is injected separately after the same validation.
 
 ## Current validation
 
@@ -94,6 +94,6 @@ node scripts/test-guarded-content-entry-lifecycle-integration.js
 node scripts/test-guarded-content-entry-build.js
 ```
 
-The migration model covers existing isolated- and MAIN-world registrations, failure states, retries, and idempotent recovery. The lifecycle model composes migration and request handling across simulated restarts, permission changes, toggles, and document navigation. Both are test harnesses, not live Chrome API integration tests.
+The migration model covers existing isolated- and MAIN-world registrations, failure states, retries, and idempotent recovery. The lifecycle model composes migration and request handling across simulated restarts, permission changes, toggles, and document navigation. Handler tests also cover a sensitive SPA transition while permission checks are pending and a master-toggle OFF transition during activation; the disposable Chromium browser suite exercises those races against the generated background bridge. These are test-build validations, not live production Chrome API migration tests.
 
 **Do not merge this PR or copy the generated worker into production.** Keep it draft until the production blockers above are closed and the performance evidence is sufficient.
