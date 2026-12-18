@@ -117,6 +117,17 @@ test('rechecks feature eligibility and host access before injecting', async () =
   }
 });
 
+test('re-reads settings so a master-toggle OFF during activation prevents injection', async () => {
+  let reads = 0;
+  const {handler,calls,sender} = fixture({
+    getSettings:async () => ({masterEnabled:++reads === 1})
+  });
+  const result = await handler({type:'blbSuiteGuardedContentEntryRequestV1'},sender);
+  assert.equal(reads,2);
+  assert.equal(result.reason,'not-eligible');
+  assert.equal(calls.length,0);
+});
+
 test('fails closed when there are no eligible feature files', async () => {
   const {handler,calls,sender} = fixture({contentScriptFilesForTab:() => []});
   const result = await handler({type:'blbSuiteGuardedContentEntryRequestV1'},sender);
