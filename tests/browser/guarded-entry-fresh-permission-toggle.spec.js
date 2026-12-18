@@ -57,19 +57,26 @@ test('fresh host permission and fresh feature toggles activate both actions with
       }, url);
       expect(Number.isInteger(targetTabId)).toBe(true);
 
-      // A normal extension page is used as the popup surface in automation.
-      // Route active-tab lookups to the site tab underneath it, as Chrome's
-      // action popup does, while preserving the real permissions API and
-      // real checkbox change handlers.
-      await popup.addInitScript(({targetTabId, url}) => {
-        globalThis.__BLB_TEST_ACTIVE_TAB__ = {
-          id:targetTabId, url, title:'Fresh permission toggle test'
-        };
-      }, {targetTabId, url});
+      // Use the extension page as a popup surface, then redirect only its
+      // active-tab query to the already-open site tab. Re-render after the
+      // override so getState() reads the intended site's URL and permission.
+      // The real permissions API and popup event handlers remain untouched.
       await popup.goto('chrome-extension://' + extensionId + '/popup.html');
       await expect.poll(() => popup.locator('body').evaluate(body =>
         !body.classList.contains('popup-loading')
       )).toBe(true);
+      await popup.evaluate(async target => {
+        const originalQuery = chrome.tabs.query.bind(chrome.tabs);
+        chrome.tabs.query = (queryInfo, callback) => {
+          if (queryInfo?.active && queryInfo?.currentWindow) {
+            const result = Promise.resolve([target]);
+            if (typeof callback === 'function') result.then(callback);
+            return result;
+          }
+          return originalQuery(queryInfo, callback);
+        };
+        render(await getState());
+      }, {id:targetTabId, url, title:'Fresh permission toggle test'});
       await expect(popup.locator('#pageSetting')).toBeVisible();
       await expect(popup.locator('#doubleSetting')).toBeVisible();
       await expect(popup.locator('#pageButton')).not.toBeChecked();
