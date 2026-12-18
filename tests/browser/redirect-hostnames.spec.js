@@ -227,6 +227,30 @@ test('source-page collector stops collecting after a sensitive SPA route transit
   expect(state).toEqual({requestCount:0,buttonPresent:false});
 });
 
+test('source-page collector does not show a delayed status after an in-flight action enters a sensitive route', async ({ page }) => {
+  await loadSourcePageMultiVerse(page, 'https://www.crosswalk.com/faith/source-article');
+  await page.evaluate(() => {
+    window.__multiVerseRequests = [];
+    window.__resolveMultiVerseRequest = null;
+    chrome.runtime.sendMessage = message => {
+      window.__multiVerseRequests.push(message);
+      return new Promise(resolve => { window.__resolveMultiVerseRequest = resolve; });
+    };
+  });
+  await page.locator('button[id$="-multiverse"]').click();
+  await expect.poll(() => page.evaluate(() => typeof window.__resolveMultiVerseRequest)).toBe('function');
+  await page.evaluate(() => history.pushState({}, '', '/medical-record'));
+  await expect(page.locator('button[id$="-multiverse"]')).toHaveCount(0);
+  await page.evaluate(() => window.__resolveMultiVerseRequest?.({ok:true}));
+  await expect.poll(() => page.locator('[id$="-multiverse-status"]').count()).toBe(0);
+  const state = await page.evaluate(() => ({
+    requestCount:(window.__multiVerseRequests || []).length,
+    buttonPresent:!!document.querySelector('button[id$="-multiverse"]'),
+    statusPresent:!!document.querySelector('[id$="-multiverse-status"]')
+  }));
+  expect(state).toEqual({requestCount:1,buttonPresent:false,statusPresent:false});
+});
+
 test.describe('real-browser source URL redirect regressions', () => {
   test('MAIN-world sensitive URL gate stays in parity with the canonical isolated-world policy', async ({ page }) => {
     await page.setContent('<!doctype html><title>Sensitive URL policy parity</title>');
