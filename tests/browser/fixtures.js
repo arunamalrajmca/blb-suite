@@ -313,7 +313,17 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
       const manifestStartedAt = process.hrtime.bigint();
       const manifestPath = path.join(extensionPath, 'manifest.json');
       const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      manifest.host_permissions = [...new Set([...(manifest.host_permissions || []), ...testHosts])];
+      const optionalTestHostPermissions = process.env.BLB_OPTIONAL_TEST_HOST_PERMISSIONS === '1';
+      manifest.host_permissions = [...new Set([
+        ...(manifest.host_permissions || []),
+        ...(optionalTestHostPermissions ? [] : testHosts)
+      ])];
+      if (optionalTestHostPermissions) {
+        manifest.optional_host_permissions = [...new Set([
+          ...(manifest.optional_host_permissions || []),
+          ...testHosts
+        ])];
+      }
       // Test hosts receive permissions, not synthetic manifest content-script
       // matches. Production injects these sites through persisted runtime
       // registrations plus current-document recovery; adding every test host
