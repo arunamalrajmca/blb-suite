@@ -11,13 +11,21 @@
   const currentUrl = String(globalThis.location?.href || '');
   if (!currentUrl || globalThis.BLBShared.isSensitiveSiteUrl(currentUrl)) return;
 
-  // Preserve physical double-clicks while the feature bundle is being
-  // activated asynchronously. Do not cancel the page's event: queue a small
-  // immutable gesture snapshot and call the extension's own handler directly
-  // once the real feature listener has been installed.
+  const REQUEST_TIMEOUT_MS = 15000;
+  const HANDLER_READY_TIMEOUT_MS = 15000;
+
+  const releaseRequestMarker = () => {
+    try { delete globalThis.__blbSuiteGuardedEntryRequestedV1; }
+    catch (_) { globalThis.__blbSuiteGuardedEntryRequestedV1 = false; }
+  };
+
+  // Preserve physical double-clicks only while the real handler is absent.
+  // If it is already installed, its document listener will process this same
+  // event; queueing it here would replay it a second time after the bridge reply.
   const pendingDoubleClicks = [];
   const maxPendingDoubleClicks = 4;
   const captureDoubleClick = event => {
+    if (typeof globalThis.__blbSuiteDoubleClickBoundV2 === 'function') return;
     if (!event || !event.target || !globalThis.document?.documentElement?.contains(event.target)) return;
     const selection = String(globalThis.getSelection?.()?.toString?.() || '');
     pendingDoubleClicks.push({
@@ -31,23 +39,29 @@
   };
   globalThis.document?.addEventListener?.('dblclick', captureDoubleClick, true);
 
+  const removeCaptureListener = () => {
+    globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
+  };
+
   const replayPendingDoubleClicks = async () => {
-    // chrome.scripting.executeScript() resolves when content.js has evaluated,
-    // not when its asynchronous initializer has installed the real listener.
-    // Keep capturing physical gestures until that listener is actually ready.
-    const readyDeadline = (globalThis.performance?.now?.() ?? 0) + 5000;
+    // executeScript resolves after content.js evaluation, not necessarily after
+    // its asynchronous initializer installs the real listener. Retain gestures
+    // until that listener is ready, including on slower/low-resource devices.
+    const readyDeadline = (globalThis.performance?.now?.() ?? 0) + HANDLER_READY_TIMEOUT_MS;
     let handler = globalThis.__blbSuiteDoubleClickBoundV2;
     while (typeof handler !== 'function' &&
            (globalThis.performance?.now?.() ?? readyDeadline) < readyDeadline) {
       await new Promise(resolve => globalThis.setTimeout(resolve, 50));
       handler = globalThis.__blbSuiteDoubleClickBoundV2;
     }
-    globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
+    removeCaptureListener();
     if (typeof handler !== 'function') {
       pendingDoubleClicks.length = 0;
+      releaseRequestMarker();
       try {
         globalThis.document.documentElement.dataset.blbGuardedEntryHandlerReady = 'false';
       } catch (_) {}
+      globalThis.__blbSuiteGuardedEntryRequestFailedV1 = true;
       return;
     }
     try {
@@ -55,8 +69,11 @@
     } catch (_) {}
     for (const snapshot of pendingDoubleClicks.splice(0)) {
       if (!snapshot.target?.isConnected) continue;
+      // A handler may have been replaced during bundle reinitialization.
+      const currentHandler = globalThis.__blbSuiteDoubleClickBoundV2;
+      if (typeof currentHandler !== 'function') break;
       try {
-        handler({
+        currentHandler({
           type:'dblclick',
           target:snapshot.target,
           clientX:snapshot.clientX,
@@ -68,19 +85,33 @@
     }
   };
 
-  // A page can navigate between the guard check and background dispatch.
-  // The background handler independently validates sender.url and the live
-  // tab before injecting any feature script.
+  // The background independently validates sender URL, top frame, document
+  // identity, host permission, master toggle, and feature eligibility.
   globalThis.__blbSuiteGuardedEntryRequestedV1 = true;
   const guardStartedAt = globalThis.performance?.now?.() ?? 0;
+  let requestTimeoutId = null;
   try {
     const request = globalThis.chrome?.runtime?.sendMessage?.({
       type: 'blbSuiteGuardedContentEntryRequestV1'
     });
     if (request && typeof request.then === 'function') {
-      request.then(response => {
+      const boundedRequest = Promise.race([
+        Promise.resolve(request),
+        new Promise((_, reject) => {
+          requestTimeoutId = globalThis.setTimeout(
+            () => reject(new Error('Guarded-entry background response timed out')),
+            REQUEST_TIMEOUT_MS
+          );
+        })
+      ]);
+      boundedRequest.then(response => {
         const root = globalThis.document?.documentElement;
-        if (!root) return;
+        if (!root) {
+          pendingDoubleClicks.length = 0;
+          removeCaptureListener();
+          releaseRequestMarker();
+          return;
+        }
         const now = globalThis.performance?.now?.() ?? guardStartedAt;
         root.dataset.blbGuardedBridgeRoundTripMs = (now - guardStartedAt).toFixed(3);
         if (response?.timing) {
@@ -91,21 +122,28 @@
         if (response?.ok === true) void replayPendingDoubleClicks();
         else {
           pendingDoubleClicks.length = 0;
-          globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
+          removeCaptureListener();
+          releaseRequestMarker();
           root.dataset.blbGuardedEntryResponseReason = String(response?.reason || 'rejected');
         }
       }).catch(() => {
         pendingDoubleClicks.length = 0;
-        globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
-        // Fail closed: never fall back to direct script injection.
+        removeCaptureListener();
+        releaseRequestMarker();
+        // Fail closed and permit a later guarded reinjection to retry the bridge.
         globalThis.__blbSuiteGuardedEntryRequestFailedV1 = true;
+      }).finally(() => {
+        if (requestTimeoutId !== null) globalThis.clearTimeout(requestTimeoutId);
       });
     } else {
-      globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
+      pendingDoubleClicks.length = 0;
+      removeCaptureListener();
+      releaseRequestMarker();
     }
   } catch (_) {
     pendingDoubleClicks.length = 0;
-    globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
+    removeCaptureListener();
+    releaseRequestMarker();
     globalThis.__blbSuiteGuardedEntryRequestFailedV1 = true;
   }
 })();
