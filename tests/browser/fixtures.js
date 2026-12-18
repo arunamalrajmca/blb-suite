@@ -324,6 +324,22 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           ...testHosts
         ])];
       }
+      if (optionalTestHostPermissions) {
+        // The automated popup page is opened as an extension tab, unlike the
+        // browser action popup (which overlays the active website tab). Supply
+        // the website tab explicitly to popup state lookup in this disposable
+        // fixture only, so the real popup controls execute with the correct
+        // origin and request the actual optional host permission.
+        const popupPath = path.join(extensionPath, 'popup.js');
+        let popup = fs.readFileSync(popupPath, 'utf8');
+        const activeTabLookup = '    chrome.tabs.query({active:true, currentWindow:true}),';
+        const testAwareLookup = '    (globalThis.__BLB_TEST_ACTIVE_TAB__ ? Promise.resolve([globalThis.__BLB_TEST_ACTIVE_TAB__]) : chrome.tabs.query({active:true, currentWindow:true})),';
+        if (popup.split(activeTabLookup).length !== 2) {
+          throw new Error('Unable to add fresh-permission test active-tab binding');
+        }
+        popup = popup.replace(activeTabLookup, testAwareLookup);
+        fs.writeFileSync(popupPath, popup);
+      }
       // Test hosts receive permissions, not synthetic manifest content-script
       // matches. Production injects these sites through persisted runtime
       // registrations plus current-document recovery; adding every test host
