@@ -33,14 +33,38 @@ test('native redirect hostname lists stay normalized and in sync', () => {
   expect(content).toMatch(/REDIRECT_HOSTS\.has\(location\.hostname\.toLowerCase\(\)\.replace\(\/\^www\\\.\/\s*,\s*['"]['"]\)\)/);
 });
 
-test('isolated source-passage listener independently rejects sensitive SPA routes', () => {
+test('isolated source-passage listener rejects page-dispatched requests after a sensitive SPA transition', async ({ page }) => {
   const content = fs.readFileSync(path.join(root, 'extension/content.js'), 'utf8');
   const start = content.indexOf('function installChristianityLinkRedirect(isEnabled) {');
   const end = content.indexOf('const redirectBibleSite =', start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   const listener = content.slice(start, end);
-  expect(listener).toMatch(/if\s*\(!isEnabled\(\)\s*\|\|\s*isSensitiveSiteUrl\(location\.href\)\)\s*return;/);
+  await page.route('https://www.crosswalk.com/**', route =>
+    route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Source event guard</title>'})
+  );
+  await page.goto('https://www.crosswalk.com/faith/article');
+  await page.addScriptTag({content:`
+    function isSensitiveSiteUrl(url) { return /medical-record/i.test(String(url)); }
+    function christianityBibleLinkTarget() { return null; }
+    function parseRef() { return {book:'John',chapter:3,from:16,to:null}; }
+    function blbUrl() { return 'https://www.blueletterbible.org/kjv/jhn/3/16/'; }
+    function openBlbDestinationFromContent() {
+      window.__sourcePassageOpenCount = (window.__sourcePassageOpenCount || 0) + 1;
+      return Promise.resolve(true);
+    }
+    ${listener}
+    installChristianityLinkRedirect(() => true);
+  `});
+  const dispatchRequest = () => page.evaluate(() => window.dispatchEvent(new CustomEvent(
+    'blb-suite-source-passage-click',
+    {detail:JSON.stringify({href:'https://www.crosswalk.com/faith/john-3.html',label:'John 3:16',requestId:'test'})}
+  )));
+  await dispatchRequest();
+  await expect.poll(() => page.evaluate(() => window.__sourcePassageOpenCount || 0)).toBe(1);
+  await page.evaluate(() => history.pushState({}, '', '/medical-record'));
+  await dispatchRequest();
+  await expect.poll(() => page.evaluate(() => window.__sourcePassageOpenCount || 0)).toBe(1);
 });
 
 test('every production redirect hostname normalizes bare, www, and uppercase variants to its registered key', () => {
