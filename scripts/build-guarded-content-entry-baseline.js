@@ -70,6 +70,17 @@ function buildBaselineExtension(outputPath = defaultOutput) {
       'baseline double-click toggle completion marker');
     fs.writeFileSync(popupPath, popupSource);
 
+    const contentPath = path.join(output, 'content.js');
+    let contentSource = fs.readFileSync(contentPath, 'utf8');
+    const doubleClickBoundAnchor = 'doubleClickBound = true;';
+    const doubleClickBoundCount = contentSource.split(doubleClickBoundAnchor).length - 1;
+    if (doubleClickBoundCount !== 2) {
+      throw new Error('Expected two baseline Double-click listener binding sites; found ' + doubleClickBoundCount);
+    }
+    contentSource = contentSource.replaceAll(doubleClickBoundAnchor,
+      doubleClickBoundAnchor + "\\n    try { document.documentElement?.setAttribute('data-blb-test-double-click-handler-ready', 'true'); } catch (_) {}");
+    fs.writeFileSync(contentPath, contentSource);
+
     const workerPath = path.join(output, 'background.js');
     let worker = fs.readFileSync(workerPath, 'utf8');
     const resolverAnchor = 'function isHttpPageUrl(url) {';
