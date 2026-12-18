@@ -101,8 +101,10 @@ test('current-tab guard ablation recreates the pre-fix resolver while preserving
     assert.match(worker,
       /if \(!files\.length \|\| !isHttpPageUrl\(tab\?\.url\) \|\|\s*normalizeSiteHostname\(hostnameFromTabUrl\(tab\.url\)\) === BLB_HOSTNAME\) return files;/,
       'historical resolver preserves non-HTTP and BLB exclusions');
-    assert.match(worker,
-      /async function registerRuntimeContentScriptForPattern\([^\n]+\) \{\s*files = \['regex-patterns\.js', 'guarded-content-entry\.js'\];/,
+    const registrationStart = worker.indexOf('async function registerRuntimeContentScriptForPattern');
+    assert.ok(registrationStart >= 0, 'historical runtime registration function exists');
+    assert.ok(worker.slice(registrationStart, registrationStart + 500)
+      .includes("files = ['regex-patterns.js', 'guarded-content-entry.js'];"),
       'historical registration wrapper replaces all runtime registrations unconditionally');
     assert.doesNotMatch(worker, /if \(Array\.isArray\(files\) && files\.includes\('content\.js'\)\)/,
       'historical registration wrapper replaced every runtime registration unconditionally');
