@@ -214,8 +214,12 @@ async function loadSourcePageMultiVerse(page, sourceUrl, enabled = true) {
 test('source-page collector stops collecting after a sensitive SPA route transition', async ({ page }) => {
   await loadSourcePageMultiVerse(page, 'https://www.crosswalk.com/faith/source-article');
   await expect(page.locator('button[id$="-multiverse"]')).toBeVisible();
-  await page.evaluate(() => history.pushState({}, '', '/medical-record'));
-  await page.locator('button[id$="-multiverse"]').click();
+  await page.evaluate(() => {
+    window.__collectorButtonBeforeSensitiveRoute = document.querySelector('button[id$="-multiverse"]');
+    history.pushState({}, '', '/medical-record');
+  });
+  await expect(page.locator('button[id$="-multiverse"]')).toHaveCount(0);
+  await page.evaluate(() => window.__collectorButtonBeforeSensitiveRoute?.click());
   const state = await page.evaluate(() => ({
     requestCount:(window.__multiVerseRequests || []).length,
     buttonPresent:!!document.querySelector('button[id$="-multiverse"]')
