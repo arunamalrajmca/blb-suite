@@ -33,6 +33,16 @@ test('native redirect hostname lists stay normalized and in sync', () => {
   expect(content).toMatch(/REDIRECT_HOSTS\.has\(location\.hostname\.toLowerCase\(\)\.replace\(\/\^www\\\.\/\s*,\s*['"]['"]\)\)/);
 });
 
+test('isolated source-passage listener independently rejects sensitive SPA routes', () => {
+  const content = fs.readFileSync(path.join(root, 'extension/content.js'), 'utf8');
+  const start = content.indexOf('function installChristianityLinkRedirect(isEnabled) {');
+  const end = content.indexOf('const redirectBibleSite =', start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const listener = content.slice(start, end);
+  expect(listener).toMatch(/if\s*\(!isEnabled\(\)\s*\|\|\s*isSensitiveSiteUrl\(location\.href\)\)\s*return;/);
+});
+
 test('every production redirect hostname normalizes bare, www, and uppercase variants to its registered key', () => {
   const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
   const content = fs.readFileSync(path.join(root, 'extension/content.js'), 'utf8');
