@@ -63,6 +63,27 @@ test('disposable guarded-entry experiment sources and builders do not trigger pr
   }
 });
 
+test('disposable guarded-entry experiment sources and builders do not trigger production browser suites', () => {
+  for (const path of [
+    'experiments/guarded-content-entry-prototype/README.md',
+    'experiments/guarded-content-entry-prototype/guarded-content-entry-handler.cjs',
+    'experiments/guarded-content-entry-prototype/guarded-content-entry.js',
+    'experiments/guarded-content-entry-prototype/registration-migration.cjs',
+    'scripts/build-guarded-content-entry-baseline.js',
+    'scripts/build-guarded-content-entry-experiment.js',
+    'scripts/build-guarded-entry-ablation-matrix.js',
+    'scripts/test-guarded-content-entry-baseline.js',
+    'scripts/test-guarded-content-entry-build.js',
+    'scripts/test-guarded-content-entry-lifecycle-integration.js',
+    'scripts/test-guarded-content-entry-migration.js',
+    'scripts/test-guarded-content-entry-prototype.js'
+  ]) {
+    assert.equal(isNonRuntimePath(path), true, path);
+    assert.equal(requiresPackageValidation(path), false, path);
+    assert.equal(requiresPackageRegression(path), false, path);
+  }
+});
+
 test('runtime and regression-suite inputs still require package validation and package regressions', () => {
   for (const path of [
     'extension/background.js',
