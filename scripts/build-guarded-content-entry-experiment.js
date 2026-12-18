@@ -439,6 +439,9 @@ contentScriptFilesForTab = function(tab, data) {
   background = replaceExactlyOnce(background, guardedFallbackAnchor,
     guardedFallbackReplacement, 'guarded-entry current-document fallback');
 
+  const guardedBridgeMainWorldFiles = options.revertMainWorldPolicyBundle
+    ? "['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']"
+    : "['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js']";
   const workerBridge = `
 \n// TEST BUILD ONLY: bridge guarded entry requests into the real background policy.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -537,7 +540,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           throw new Error('Forced MAIN-world injection failure fixture');
         }
         await chrome.scripting.executeScript({
-          target, files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'], world:'MAIN'
+          target, files:${guardedBridgeMainWorldFiles}, world:'MAIN'
         });
       } catch (error) {
         // The isolated content bundle is already active. Preserve the first
