@@ -231,8 +231,8 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
     'test-only BLB query trace');
 
   // TEST BUILD ONLY: durable, stage-by-stage service-worker diagnostics.
-  background = `void chrome.storage.local.set({guardedEntryTraceBoot:{at:Date.now(),runtimeId:chrome.runtime.id}}).catch(()=>{});\\n` + background;
-  const traceListenerAnchor = `chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;`;
+  background = `void chrome.storage.local.set({guardedEntryTraceBoot:{at:Date.now(),runtimeId:chrome.runtime.id}}).catch(()=>{});\n` + background;
+  const traceListenerAnchor = `chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;`;
   background = replaceExactlyOnce(background, traceListenerAnchor,
     `async function __blbGuardedEntryTrace(stage, detail = {}) {\\n  try {\\n    const stored = await chrome.storage.local.get({guardedEntryTraceEvents:[]});\\n    const rows = Array.isArray(stored.guardedEntryTraceEvents) ? stored.guardedEntryTraceEvents : [];\\n    rows.push({at:Date.now(),stage,...detail});\\n    await chrome.storage.local.set({guardedEntryTraceEvents:rows.slice(-100)});\\n  } catch (error) { console.warn('[BLB guarded trace storage failed]', stage, String(error)); }\\n}\\n\\n` + traceListenerAnchor,
     'test-only durable diagnostic helper');
