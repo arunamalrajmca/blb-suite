@@ -52,7 +52,24 @@ test('double-click reference during guarded activation is compared with baseline
   }
 
   const startedAt = Date.now();
+  // Simulate a social-feed comment component replacing its text node after
+  // the physical gesture but before a delayed guarded replay can run.
+  await page.evaluate(() => {
+    window.__blbEarlyInteractionTargetReplaced = false;
+    document.addEventListener('dblclick', event => {
+      const target = event.target?.closest?.('#early-ref') || event.target;
+      if (!(target instanceof Element)) return;
+      const replacement = target.cloneNode(true);
+      globalThis.setTimeout(() => {
+        if (target.isConnected) target.replaceWith(replacement);
+        window.__blbEarlyInteractionTargetReplaced = !target.isConnected;
+      }, 100);
+    }, true);
+  });
   await page.locator('#early-ref').dblclick();
+  await expect.poll(() => page.evaluate(() =>
+    window.__blbEarlyInteractionTargetReplaced === true
+  ), {timeout:2000, intervals:[20,50,100]}).toBe(true);
 
   const passageIsOpen = async () => extensionWorker.evaluate(async () => {
     const tabs = await chrome.tabs.query({});
