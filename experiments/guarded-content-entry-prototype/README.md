@@ -4,7 +4,7 @@
 
 - `extension/background.js`: loads the sensitive-URL MAIN-world policy bootstrap before the click-guard script for persistent registration and current-tab recovery injection.
 - `extension/redirect-christianity-main-world.js`: fails closed unless that policy bootstrap is present and the live URL is eligible; rechecks the URL on every click so same-document SPA navigation into a sensitive route cannot leave the guard active.
-- `extension/content.js`: the isolated source-passage listener independently rechecks the live URL, so page scripts cannot bypass the MAIN-world sensitive-route guard by dispatching its custom event after a same-document SPA transition.
+- `extension/content.js`: the isolated source-passage listener independently rechecks the live URL, so page scripts cannot bypass the MAIN-world sensitive-route guard by dispatching its custom event after a same-document SPA transition. Delayed Double-click replay also prefers the selection snapshot captured at the physical gesture, protecting against social-feed comments that mutate in place and clear the native Range before replay.
 - `extension/sensitive-site-url-main-world.js`: adds the self-contained MAIN-world sensitive-URL policy bootstrap.
 - `extension/popup.js`: improves non-English page detection so explicit English declarations are authoritative and different writing systems are not incorrectly combined into one score.
 
