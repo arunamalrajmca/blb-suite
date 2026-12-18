@@ -192,7 +192,7 @@ function buildGuardedEntryExtension(outputPath = defaultOutput, options = {}) {
     throw new Error('Expected two Double-click listener binding sites; found ' + doubleClickBoundCount);
   }
   contentSource = contentSource.replaceAll(doubleClickBoundAnchor,
-    doubleClickBoundAnchor + "\\n    try { document.documentElement?.setAttribute('data-blb-test-double-click-handler-ready', 'true'); } catch (_) {}");
+    doubleClickBoundAnchor + "\n    try { document.documentElement?.setAttribute('data-blb-test-double-click-handler-ready', 'true'); } catch (_) {}");
   const featureReadyAnchor = `// Install a lightweight capture listener immediately on eligible pages.`;
   const featureReadyReplacement = `// Test-build-only delay to reproduce a slow asynchronous feature initializer.
 const guardedFeatureReadyDelayMs = Number((await chrome.storage.local.get({
