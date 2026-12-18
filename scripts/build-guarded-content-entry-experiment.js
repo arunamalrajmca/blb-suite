@@ -230,7 +230,16 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
   fs.writeFileSync(contentPath, contentSource);
 
   const guardTarget = path.join(output, 'guarded-content-entry.js');
-  fs.copyFileSync(guardSource, guardTarget);
+  let guardContent = fs.readFileSync(guardSource, 'utf8');
+  if (options.guardCurrentTabActivation) {
+    // Historical ablation: restore the old behavior that discarded a queued
+    // gesture when a social-feed comment node was replaced before replay.
+    guardContent = replaceExactlyOnce(guardContent,
+      '      const originalTarget = snapshot.target;',
+      '      if (!snapshot.target?.isConnected) continue;\\n      const originalTarget = snapshot.target;',
+      'historical detached-target replay behavior');
+  }
+  fs.writeFileSync(guardTarget, guardContent);
 
   // Test-build-only readiness markers. They write navigation-relative
   // performance.now() values to the document root so Brave DevTools can read
