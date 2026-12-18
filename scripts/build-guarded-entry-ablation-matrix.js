@@ -5,9 +5,9 @@ const {buildGuardedEntryExtension} = require('./build-guarded-content-entry-expe
 
 const root = path.resolve(__dirname, '../experiments/guarded-content-entry-prototype');
 const variants = [
-  {name:'ablation-background-reverted', options:{revertBackgroundMainWorldBootstrap:true}},
+  {name:'ablation-main-world-policy-reverted', options:{revertMainWorldPolicyBundle:true}},
   {name:'ablation-popup-reverted', options:{revertPopupLanguageClassification:true}},
-  {name:'ablation-both-reverted', options:{revertBackgroundMainWorldBootstrap:true, revertPopupLanguageClassification:true}}
+  {name:'ablation-both-reverted', options:{revertMainWorldPolicyBundle:true, revertPopupLanguageClassification:true}}
 ];
 
 for (const variant of variants) {
