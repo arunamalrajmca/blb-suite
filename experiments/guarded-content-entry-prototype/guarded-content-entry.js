@@ -31,10 +31,28 @@
   };
   globalThis.document?.addEventListener?.('dblclick', captureDoubleClick, true);
 
-  const replayPendingDoubleClicks = () => {
+  const replayPendingDoubleClicks = async () => {
+    // chrome.scripting.executeScript() resolves when content.js has evaluated,
+    // not when its asynchronous initializer has installed the real listener.
+    // Keep capturing physical gestures until that listener is actually ready.
+    const readyDeadline = (globalThis.performance?.now?.() ?? 0) + 5000;
+    let handler = globalThis.__blbSuiteDoubleClickBoundV2;
+    while (typeof handler !== 'function' &&
+           (globalThis.performance?.now?.() ?? readyDeadline) < readyDeadline) {
+      await new Promise(resolve => globalThis.setTimeout(resolve, 50));
+      handler = globalThis.__blbSuiteDoubleClickBoundV2;
+    }
     globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
-    const handler = globalThis.__blbSuiteDoubleClickBoundV2;
-    if (typeof handler !== 'function') return;
+    if (typeof handler !== 'function') {
+      pendingDoubleClicks.length = 0;
+      try {
+        globalThis.document.documentElement.dataset.blbGuardedEntryHandlerReady = 'false';
+      } catch (_) {}
+      return;
+    }
+    try {
+      globalThis.document.documentElement.dataset.blbGuardedEntryHandlerReady = 'true';
+    } catch (_) {}
     for (const snapshot of pendingDoubleClicks.splice(0)) {
       if (!snapshot.target?.isConnected) continue;
       try {
@@ -70,7 +88,7 @@
             if (Number.isFinite(value)) root.dataset['blbGuarded' + key[0].toUpperCase() + key.slice(1)] = value.toFixed(3);
           }
         }
-        if (response?.ok === true) replayPendingDoubleClicks();
+        if (response?.ok === true) void replayPendingDoubleClicks();
         else {
           pendingDoubleClicks.length = 0;
           globalThis.document?.removeEventListener?.('dblclick', captureDoubleClick, true);
