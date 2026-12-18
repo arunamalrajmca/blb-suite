@@ -53,6 +53,7 @@ const testHosts = [
   'https://www.crossway.org/*',
   'https://crossway.org/*',
   'https://sarata.com/*',
+  'https://gracelifebiblechurch.com/*',
   'https://www.supplyofgrace.com/*',
   'https://supplyofgrace.com/*',
   'https://sermonindex.net/*',
