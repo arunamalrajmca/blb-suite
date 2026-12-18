@@ -77,6 +77,12 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
     // They are not application/runtime source inputs for repository AST scanners.
     if (/^(?:tests|regression-suite)\//.test(path) && /\.(?:js|cjs|mjs)$/i.test(path)) continue;
 
+    // Disposable guarded-entry experiment sources have dedicated builder and
+    // browser coverage. They are not shipped application roots for repository
+    // AST reachability scans.
+    if (path.startsWith("experiments/guarded-content-entry-prototype/") &&
+        /\.(?:js|cjs|mjs)$/i.test(path)) continue;
+
     if (path.startsWith("extension/")) {
       if (/\.js$/i.test(path)) {
         add(selected, repoWideJs);
