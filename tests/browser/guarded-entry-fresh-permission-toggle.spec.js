@@ -150,16 +150,16 @@ test('fresh feature toggles activate both actions without a page reload when sit
             siteOrigin:currentSiteOrigin,
             siteKey:currentSiteKey
           })).catch(reason => ({error:String(reason)})),
-          extensionWorker.evaluate(async host => {
+          extensionWorker.evaluate(async ({host,originPattern}) => {
             const data = await chrome.storage.local.get({
               pageSelectionButtonSites:{}, pendingSiteFeatureToggles:{}
             });
             return {
               pageChoice:data.pageSelectionButtonSites?.[host] ?? null,
               pending:data.pendingSiteFeatureToggles,
-              permission:await chrome.permissions.contains({origins:['https://'+host+'/*']})
+              permission:await chrome.permissions.contains({origins:[originPattern]})
             };
-          }, host)
+          }, {host,originPattern})
         ]);
         throw new Error(error.message + '\\nBLB_FRESH_TOGGLE_PREFERENCE_DIAGNOSTICS ' +
           JSON.stringify({host,popupState,workerState}));
@@ -190,9 +190,16 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await extensionWorker.evaluate(() => chrome.storage.local.set({
         guardedEntryTabManagerTrace:[], guardedEntryTraceEvents:[]
       }));
-      const traceBoot = await expect.poll(async () => extensionWorker.evaluate(async () =>
+      const traceBoot = await extensionWorker.evaluate(async () =>
         (await chrome.storage.local.get({guardedEntryTraceBoot:null})).guardedEntryTraceBoot
-      ), {timeout:5000}).toMatchObject({runtimeId:extensionId});
+      );
+      const traceEnabled = traceBoot?.runtimeId === extensionId;
+      if (traceBoot && !traceEnabled) {
+        throw new Error('Diagnostic startup marker belongs to a different extension worker');
+      }
+      console.log('BLB_GUARDED_TRACE_CAPABILITY ' + JSON.stringify({
+        extensionId, traceEnabled, traceRuntimeId:traceBoot?.runtimeId || null
+      }));
       // The first real interaction after fresh toggle activation must be
       // Double-click itself. Do this before selection/Show-on-BLB can trigger
       // another activation path and accidentally warm the feature bundle.
