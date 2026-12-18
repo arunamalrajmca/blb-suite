@@ -14,6 +14,12 @@ test('builds an instrumented legacy baseline without guarded-entry activation', 
     buildBaselineExtension(output);
     const worker = fs.readFileSync(path.join(output, 'background.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
+    const content = fs.readFileSync(path.join(output, 'content.js'), 'utf8');
+    const popup = fs.readFileSync(path.join(output, 'popup.js'), 'utf8');
+    assert.match(content, /data-blb-test-double-click-handler-ready/);
+    assert.match(popup, /data-blb-test-popup-toggle-marker-version/);
+    assert.match(popup, /data-blb-test-page-button-toggle-complete/);
+    assert.match(popup, /data-blb-test-double-click-toggle-complete/);
     assert.equal(manifest.manifest_version, 3);
     assert.ok(worker.includes('baselineOriginalContentScriptFilesForTab'));
     assert.ok(worker.includes("return [...files, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js']"));
