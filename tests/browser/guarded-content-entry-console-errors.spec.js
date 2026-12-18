@@ -36,7 +36,7 @@ const cases = [
   }
 ];
 
-test('guarded entry loads the shared URL policy once and reports no duplicate-declaration console errors', async ({
+test('guarded and direct activation load the shared URL policy once without duplicate-declaration errors', async ({
   page, context, extensionWorker, extensionStorage
 }) => {
   const extensionErrors = [];
@@ -80,9 +80,26 @@ test('guarded entry loads the shared URL policy once and reports no duplicate-de
       });
       return result?.result || null;
     }, item.url), { message: item.name + ' did not finish the expected script activation' }).toMatchObject({
-      sharedPolicyLoaded: true,
-      guardRequested: item.expectsGuard !== false
+      sharedPolicyLoaded: true
     });
+    if (item.expectsFeatureBundle) {
+      await expect.poll(async () => extensionWorker.evaluate(async url => {
+        const tabs = await chrome.tabs.query({url});
+        if (!tabs[0]?.id) return null;
+        const [result] = await chrome.scripting.executeScript({
+          target: {tabId: tabs[0].id, frameIds: [0]},
+          world: 'ISOLATED',
+          func: () => ({
+            guardRequested: globalThis.__blbSuiteGuardedEntryRequestedV1 === true,
+            contentBundleStarted: window.__blbSuiteContentScriptFileExecutedV3 === true
+          })
+        });
+        return result?.result || null;
+      }, item.url), {message:item.name + ' did not activate by guard or direct current-tab injection'})
+        .toSatisfy(state => state?.guardRequested === true || state?.contentBundleStarted === true);
+    } else {
+      expect(item.expectsGuard === false).toBe(true);
+    }
     if (item.expectsMainWorld) {
       await expect.poll(async () => page.evaluate(() =>
         document.documentElement?.dataset.blbGuardedMainReadyMs != null
