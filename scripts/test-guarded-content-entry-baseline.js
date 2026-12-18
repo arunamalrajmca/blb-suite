@@ -20,6 +20,9 @@ test('builds an instrumented legacy baseline without guarded-entry activation', 
     assert.match(popup, /data-blb-test-popup-toggle-marker-version/);
     assert.match(popup, /data-blb-test-page-button-toggle-complete/);
     assert.match(popup, /data-blb-test-double-click-toggle-complete/);
+    assert.match(worker, /__blbGuardedEntryTrace/);
+    assert.match(worker, /open-destination-enter/);
+    assert.match(worker, /guardedEntryTabManagerTrace/);
     assert.equal(manifest.manifest_version, 3);
     assert.ok(worker.includes('baselineOriginalContentScriptFilesForTab'));
     assert.ok(worker.includes("return [...files, 'guarded-entry-isolated-ready.js', 'guarded-entry-timing-reporter.js']"));
