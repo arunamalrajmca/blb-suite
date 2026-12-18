@@ -527,6 +527,18 @@ loadTabs().catch(e=>say(String(e)));
       !builtWorker.includes("return ['regex-patterns.js', 'guarded-content-entry.js']")) {
     throw new Error('Guarded-entry bridge was not installed across all dynamic activation paths');
   }
+  for (const requiredTrace of [
+    'guardedEntryTraceBoot',
+    'async function __blbGuardedEntryTrace',
+    'selection-message',
+    'contextual-helper-call',
+    'contextual-helper-enter',
+    'open-destination-enter'
+  ]) {
+    if (!builtWorker.includes(requiredTrace)) {
+      throw new Error('Disposable background trace instrumentation is incomplete: ' + requiredTrace);
+    }
+  }
   return {output, manifestVersion:manifest.version, workerBytes:Buffer.byteLength(builtWorker)};
 }
 
