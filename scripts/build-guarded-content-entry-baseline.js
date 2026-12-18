@@ -96,6 +96,44 @@ contentScriptFilesForTab = function(tab, data) {
 `;
     worker = replaceOnce(worker, resolverAnchor, baselineResolver + resolverAnchor, 'content-script resolver');
 
+    // CONTROL BUILD ONLY: persist the same selection/destination diagnostics
+    // as the guarded build without enabling any guarded-entry behavior.
+    const traceListenerAnchor = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;";
+    worker = replaceOnce(worker, traceListenerAnchor,
+      "async function __blbGuardedEntryTrace(stage, detail = {}) {\n" +
+      "  try {\n" +
+      "    const stored = await chrome.storage.local.get({guardedEntryTraceEvents:[]});\n" +
+      "    const rows = Array.isArray(stored.guardedEntryTraceEvents) ? stored.guardedEntryTraceEvents : [];\n" +
+      "    rows.push({at:Date.now(),stage,...detail});\n" +
+      "    await chrome.storage.local.set({guardedEntryTraceEvents:rows.slice(-100)});\n" +
+      "  } catch (error) { console.warn('[BLB baseline trace storage failed]', stage, String(error)); }\n" +
+      "}\n\n" + traceListenerAnchor,
+      'baseline selection trace helper');
+    const messageBranchAnchor = "  if (message.type === 'blbSuiteOpenSelectionText' || message.type === 'blbSuiteOpenDoubleClickSelectionText') {\n    const isDoubleClickAction = message.type === 'blbSuiteOpenDoubleClickSelectionText';";
+    worker = replaceOnce(worker, messageBranchAnchor,
+      messageBranchAnchor + "\n    await __blbGuardedEntryTrace('selection-message', {type:message.type, senderUrl:sender?.url || '', tabId:sender?.tab?.id ?? null, text:String(message.text || ''), contextualUrl:message.contextualReference?.url || ''});",
+      'baseline selection message trace');
+    const helperContextAnchor = "  if (contextualRef?.url && combinedRefs.length === 0) {\n    const contextualRefs = [contextualRef];";
+    worker = replaceOnce(worker, helperContextAnchor,
+      "  if (contextualRef?.url && combinedRefs.length === 0) {\n    await __blbGuardedEntryTrace('contextual-helper-enter', {text, contextualUrl:contextualRef.url, combinedRefCount:combinedRefs.length});\n    const contextualRefs = [contextualRef];",
+      'baseline contextual helper trace');
+    const destinationAnchor = "async function openBlbDestination(url, activeIfNew = false, activateExisting = activeIfNew) {\n  const target = String(url || '');";
+    worker = replaceOnce(worker, destinationAnchor,
+      "async function openBlbDestination(url, activeIfNew = false, activateExisting = activeIfNew) {\n  await __blbGuardedEntryTrace('open-destination-enter', {url:String(url || ''), activeIfNew:!!activeIfNew, activateExisting:!!activateExisting});\n  const target = String(url || '');",
+      'baseline destination entry trace');
+    const tabManagerAnchor = "async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) {\n  const target = String(url || '');\n  const key = canonicalBlbTabKey(target);\n";
+    const tabManagerReplacement = "async function createBlbTabGeneric(url, active = true, {forceNew = false} = {}) {\n  const target = String(url || '');\n  const key = canonicalBlbTabKey(target);\n  const trace = async entry => {\n    try {\n      const stored = await chrome.storage.local.get({guardedEntryTabManagerTrace:[]});\n      const rows = Array.isArray(stored.guardedEntryTabManagerTrace) ? stored.guardedEntryTabManagerTrace : [];\n      rows.push({at:Date.now(), target, key, ...entry});\n      await chrome.storage.local.set({guardedEntryTabManagerTrace:rows.slice(-100)});\n    } catch (_) {}\n  };\n  await trace({stage:'enter',active:!!active,forceNew:!!forceNew,rememberedId:blbLogicalTabRegistry.get(key) ?? null});\n";
+    worker = replaceOnce(worker, tabManagerAnchor, tabManagerReplacement, 'baseline tab manager trace');
+    const createAnchor = "  const created = await chrome.tabs.create({url:target, active:!!active});\n  if (created?.id != null) {\n";
+    worker = replaceOnce(worker, createAnchor,
+      "  await trace({stage:'create-call',active:!!active});\n" + createAnchor.replace("  const created", "  const created") +
+      "  await trace({stage:'create-result',id:created?.id ?? null,url:created?.url || '',pendingUrl:created?.pendingUrl || ''});\n",
+      'baseline tab creation trace');
+    const reusedAnchor = "    if (remembered?.id != null && rememberedIsBlbTab) {\n      return {tab: remembered, reused: true};\n    }\n";
+    worker = replaceOnce(worker, reusedAnchor,
+      "    if (remembered?.id != null && rememberedIsBlbTab) {\n      await trace({stage:'reuse-remembered',id:remembered.id,url:rememberedUrl});\n      return {tab: remembered, reused: true};\n    }\n",
+      'baseline remembered tab trace');
+
     worker = replaceOnce(worker,
       "const mainWorldFiles = ['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js'];",
       "const mainWorldFiles = ['sensitive-site-url-main-world.js', 'redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'];",
