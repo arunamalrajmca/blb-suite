@@ -211,6 +211,31 @@ test.describe('real-browser source URL redirect regressions', () => {
     expect(results.filter(item => item.isolated !== item.mainWorld), JSON.stringify(results, null, 2)).toEqual([]);
   });
 
+  test('MAIN-world click guard rechecks sensitive URLs after same-document SPA navigation', async ({ page }) => {
+    const sourceUrl = 'https://www.crosswalk.com/faith/bible-study/example.html';
+    await page.route('https://www.crosswalk.com/**', route =>
+      route.fulfill({ status:200, contentType:'text/html', body:'<!doctype html><title>Crosswalk SPA policy</title>' })
+    );
+    await page.goto(sourceUrl);
+    await page.addScriptTag({ content: read('extension/sensitive-site-url-main-world.js') });
+    await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
+    await page.evaluate(() => {
+      history.pushState({}, '', '/medical-record');
+      window.__guardRequests = 0;
+      window.addEventListener('blb-suite-source-passage-click', event => {
+        window.__guardRequests++;
+        event.preventDefault();
+      }, true);
+      document.body.innerHTML = '<a href="javascript:void(0)">John 3:16</a>';
+    });
+    const result = await page.locator('a').evaluate(anchor => {
+      const event = new MouseEvent('click', { bubbles:true, cancelable:true, button:0 });
+      const notCanceled = anchor.dispatchEvent(event);
+      return { canceled:!notCanceled || event.defaultPrevented, requests:window.__guardRequests };
+    });
+    expect(result).toEqual({ canceled:false, requests:0 });
+  });
+
   test('sensitive URL classification ignores opaque Google Search fragments and matches gallery hostname', async ({ page }) => {
     await page.setContent('<!doctype html><title>Google Search classification harness</title>');
     await page.addScriptTag({ content: read('extension/regex-patterns.js') });
