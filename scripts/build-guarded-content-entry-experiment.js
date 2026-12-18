@@ -248,6 +248,10 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
 (() => {
   const root = document.documentElement;
   if (!root) return;
+  if (globalThis.__blbSuiteContentScriptLoadedV2 !== true) {
+    root.dataset.blbGuardedIsolatedReadyError = 'feature-bundle-not-loaded';
+    return;
+  }
   root.dataset.blbGuardedIsolatedReadyMs = performance.now().toFixed(3);
   console.info('[Guarded-entry timing] isolated feature bundle ready at',
     root.dataset.blbGuardedIsolatedReadyMs, 'ms after navigation start');
@@ -257,6 +261,10 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
 (() => {
   const root = document.documentElement;
   if (!root) return;
+  if (globalThis.__blbSourcePassageClickGuardInstalled !== true) {
+    root.dataset.blbGuardedMainReadyError = 'click-guard-not-installed';
+    return;
+  }
   root.dataset.blbGuardedMainReadyMs = performance.now().toFixed(3);
   console.info('[Guarded-entry timing] MAIN-world collector ready at',
     root.dataset.blbGuardedMainReadyMs, 'ms after navigation start');
