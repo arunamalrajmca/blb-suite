@@ -120,7 +120,7 @@ test('replayed double-click uses its captured selection if a live social-comment
   await page.route('https://example.com/**', route => route.fulfill({
     status:200,
     contentType:'text/html',
-    body:'<!doctype html><html><head><title>Selection snapshot replay</title></head><body><article class="article-content"><p>Chapter reference: John 3.</p><p><span id="early-ref">verse</span> 16.</p></article></body></html>'
+    body:'<!doctype html><html><head><title>Selection snapshot replay</title></head><body><article class="article-content"><p>Chapter reference: John 3. <span id="early-ref">verse</span> 16.</p></article></body></html>'
   }));
   await page.goto('https://example.com/selection-snapshot-replay', {waitUntil:'domcontentloaded'});
   const readIsolatedState = () => extensionWorker.evaluate(async () => {
