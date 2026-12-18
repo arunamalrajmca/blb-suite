@@ -68,14 +68,32 @@
       globalThis.document.documentElement.dataset.blbGuardedEntryHandlerReady = 'true';
     } catch (_) {}
     for (const snapshot of pendingDoubleClicks.splice(0)) {
-      if (!snapshot.target?.isConnected) continue;
+      const originalTarget = snapshot.target;
+      if (!originalTarget) continue;
+      let replayTarget = originalTarget;
+      if (!originalTarget.isConnected) {
+        // Social feeds may replace a comment node while the background bridge
+        // injects the full feature bundle. Re-resolve the target at the
+        // original pointer coordinates, but only replay if the replacement
+        // still contains the original target's text.
+        const pointTarget = Number.isFinite(snapshot.clientX) && Number.isFinite(snapshot.clientY)
+          ? globalThis.document.elementFromPoint(snapshot.clientX, snapshot.clientY)
+          : null;
+        if (!(pointTarget instanceof Element) ||
+            pointTarget === document.body || pointTarget === document.documentElement) continue;
+        const originalText = String(originalTarget.textContent || '').replace(/\\s+/g, ' ').trim();
+        const pointText = String(pointTarget.textContent || '').replace(/\\s+/g, ' ').trim();
+        if (originalText && pointText &&
+            !pointText.includes(originalText) && !originalText.includes(pointText)) continue;
+        replayTarget = pointTarget;
+      }
       // A handler may have been replaced during bundle reinitialization.
       const currentHandler = globalThis.__blbSuiteDoubleClickBoundV2;
       if (typeof currentHandler !== 'function') break;
       try {
         currentHandler({
           type:'dblclick',
-          target:snapshot.target,
+          target:replayTarget,
           clientX:snapshot.clientX,
           clientY:snapshot.clientY,
           detail:snapshot.detail,
