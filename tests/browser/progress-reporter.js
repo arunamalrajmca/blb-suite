@@ -3,7 +3,7 @@ class ProgressReporter {
   // Surface the guarded-entry diagnostics while keeping unrelated browser output quiet.
   onStdOut(chunk) {
     const output = chunk.toString();
-    if (output.includes('BLB_CHROME_') || output.includes('BLB_FIXTURE_PROFILE')) {
+    if (output.includes('BLB_CHROME_') || output.includes('BLB_FIXTURE_PROFILE') || output.includes('BLB_FRESH_TOGGLE_')) {
       process.stdout.write(output);
     }
   }
