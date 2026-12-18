@@ -78,7 +78,7 @@ function buildBaselineExtension(outputPath = defaultOutput) {
       throw new Error('Expected two baseline Double-click listener binding sites; found ' + doubleClickBoundCount);
     }
     contentSource = contentSource.replaceAll(doubleClickBoundAnchor,
-      doubleClickBoundAnchor + "\\n    try { document.documentElement?.setAttribute('data-blb-test-double-click-handler-ready', 'true'); } catch (_) {}");
+      doubleClickBoundAnchor + "\n    try { document.documentElement?.setAttribute('data-blb-test-double-click-handler-ready', 'true'); } catch (_) {}");
     fs.writeFileSync(contentPath, contentSource);
 
     const workerPath = path.join(output, 'background.js');
