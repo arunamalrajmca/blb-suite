@@ -44,9 +44,19 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
       if (sourceSite && !isSourceHomepage) {
         const buttonId = "blb-suite-" + sourceSite + "-multiverse";
         const statusId = "blb-suite-" + sourceSite + "-multiverse-status";
+        const isSensitiveCurrentPage = () =>
+          globalThis.BLBShared?.isSensitiveSiteUrl?.(location.href) === true;
+        const removeSourcePageMultiVerseButton = () => {
+          const button = document.getElementById(buttonId);
+          button?.__blbDragCleanup?.();
+          button?.remove();
+          document.getElementById(buttonId + "-reset-position")?.remove();
+          document.getElementById(statusId)?.remove();
+        };
     
         function collectSourcePageBibleReferences() {
           const refs = [];
+          if (isSensitiveCurrentPage()) return refs;
           const seen = new Set();
 
           function parseSourceVerseUrl(href) {
@@ -262,6 +272,10 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         }
     
         async function openSourcePageBibleReferencesInMultiVerse() {
+          if (!collectorActive || isSensitiveCurrentPage()) {
+            removeSourcePageMultiVerseButton();
+            return;
+          }
           const refs = collectSourcePageBibleReferences();
           if (!refs.length) {
             showSourcePageMultiVerseStatus("No linked Bible references found on this page.", true);
@@ -285,8 +299,14 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         }
     
         async function ensureSourcePageMultiVerseButton() {
-          if (!collectorActive || !(await isSuiteEnabled()) || !collectorActive ||
-              !isSuiteEnabledNow() || !document.body || document.getElementById(buttonId)) return;
+          if (!collectorActive) return;
+          if (isSensitiveCurrentPage()) {
+            removeSourcePageMultiVerseButton();
+            return;
+          }
+          if (!(await isSuiteEnabled()) || !collectorActive ||
+              !isSuiteEnabledNow() || isSensitiveCurrentPage() ||
+              !document.body || document.getElementById(buttonId)) return;
           const button = document.createElement("button");
           button.id = buttonId;
           button.type = "button";
@@ -296,6 +316,10 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
           const handleSourcePageMultiVerseButtonClick = event => {
             event.preventDefault();
             event.stopPropagation();
+            if (isSensitiveCurrentPage()) {
+              removeSourcePageMultiVerseButton();
+              return;
+            }
             openSourcePageBibleReferencesInMultiVerse();
           };
           button.addEventListener("click", handleSourcePageMultiVerseButtonClick);
@@ -352,9 +376,18 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
             sourceButtonCheckFrame = 0;
             sourceButtonCheckScheduled = false;
             if (!collectorActive) return;
+            if (isSensitiveCurrentPage()) {
+              removeSourcePageMultiVerseButton();
+              return;
+            }
             if (!document.getElementById(buttonId)) ensureSourcePageButtonWhenReady();
           });
         };
+        const handleSourceRouteChange = () => scheduleSourceButtonCheck();
+        window.addEventListener("popstate", handleSourceRouteChange);
+        window.addEventListener("hashchange", handleSourceRouteChange);
+        cleanupCallbacks.push(() => window.removeEventListener("popstate", handleSourceRouteChange));
+        cleanupCallbacks.push(() => window.removeEventListener("hashchange", handleSourceRouteChange));
         const sourceBodyObserver = new MutationObserver(scheduleSourceButtonCheck);
         cleanupCallbacks.push(() => sourceBodyObserver.disconnect());
         const startSourceBodyObserver = () => {
