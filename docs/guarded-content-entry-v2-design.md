@@ -74,6 +74,10 @@ The main remaining unconditional loading path is the manifest bundle on BLB and 
 7. Never inject into a destination that became ineligible or changed origin while an asynchronous permission/settings check was pending.
 8. Do not copy PR #1449 wholesale or merge it. Reuse only independently verified ideas.
 
+## Profiling execution order
+
+The BLB manifest master-switch profile is placed before the Study Sessions active/idle profile. A failure in the separate Study fixture must not prevent collection of the primary BLB measurements. The Study fixture remains independently reported and must not be silently skipped or classified as a production regression.
+
 ## Next decision gate
 
 Before touching production code:
