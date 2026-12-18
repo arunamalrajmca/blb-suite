@@ -47,7 +47,12 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
     const collectorConfig = BLBSourcePageCollectorSites?.[hostname];
     const id = runtimeContentScriptIdForPattern(pattern);
     const mainId = id + '-main-world';
-    await chrome.scripting.unregisterContentScripts({ids:[id, mainId]}).catch(() => {});
+    const existingRegistrations = await chrome.scripting.getRegisteredContentScripts({ids:[id, mainId]});
+    if (existingRegistrations.length) {
+      await chrome.scripting.unregisterContentScripts({
+        ids:existingRegistrations.map(script => script.id)
+      });
+    }
     await chrome.scripting.registerContentScripts([{
       id:mainId,
       matches:[pattern],
