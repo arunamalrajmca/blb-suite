@@ -35,10 +35,22 @@ function createGuardedContentEntryHandler({
 
     await executeScript({target, files, world:'ISOLATED'});
     const mainWorldFiles = getCollectorMainWorldFiles({...tab, url:sender.url}, files);
+    let mainWorldInjectionError = null;
     if (Array.isArray(mainWorldFiles) && mainWorldFiles.length) {
-      await executeScript({target, files:mainWorldFiles, world:'MAIN'});
+      try {
+        await executeScript({target, files:mainWorldFiles, world:'MAIN'});
+      } catch (error) {
+        // Isolated features are already active. Keep their original gesture
+        // replayable, while reporting that the collector world did not load.
+        mainWorldInjectionError = String(error?.message || error);
+      }
     }
-    return {ok:true, isolatedFileCount:files.length, mainWorldFileCount:mainWorldFiles.length};
+    return {
+      ok:true,
+      isolatedFileCount:files.length,
+      mainWorldFileCount:mainWorldFiles.length,
+      mainWorldInjectionError
+    };
   };
 }
 
