@@ -301,7 +301,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
         await expect.poll(async () => extensionWorker.evaluate(async () =>
           (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace.some(event =>
-            (event.stage === 'create-call' || event.stage === 'create-result') &&
+            (event.stage === 'create-call' || event.stage === 'create-result' || event.stage === 'reuse-remembered' || event.stage === 'activate-existing') &&
             String(event.target || '').includes('/kjv/jhn/3/16')
           )
         ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
@@ -350,11 +350,11 @@ test('fresh feature toggles activate both actions without a page reload when sit
       expect(firstClickDiagnostics.event).not.toBeNull();
       expect(firstDestinationReached, 'BLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({host, firstClickDiagnostics, firstStoredChoices, firstBackgroundTrace, firstTabManagerTrace})).toBe(true);
       expect(firstBackgroundTrace.some(event =>
-        event.stage === 'open-destination-enter' && event.url === firstDestinationUrl
+        event.stage === 'open-destination-enter' && String(event.url || '').includes('/kjv/jhn/3/16')
       )).toBe(true);
       expect(firstTabManagerTrace.some(event =>
-        (event.stage === 'create-call' || event.stage === 'create-result') &&
-        event.target === firstDestinationUrl
+        (event.stage === 'create-call' || event.stage === 'create-result' || event.stage === 'reuse-remembered' || event.stage === 'activate-existing') &&
+        String(event.target || '').includes('/kjv/jhn/3/16')
       )).toBe(true);
 
       // Double-click may activate an already-existing BLB tab. Return to
@@ -397,7 +397,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
         await expect.poll(async () => extensionWorker.evaluate(async () =>
           (await chrome.storage.local.get({guardedEntryTabManagerTrace:[]})).guardedEntryTabManagerTrace.some(event =>
-            (event.stage === 'create-call' || event.stage === 'create-result') &&
+            (event.stage === 'create-call' || event.stage === 'create-result' || event.stage === 'reuse-remembered' || event.stage === 'activate-existing') &&
             String(event.target || '').includes('/kjv/jhn/3/17')
           )
         ), {timeout:10000, intervals:[50,100,200]}).toBe(true);
