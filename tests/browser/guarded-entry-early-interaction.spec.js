@@ -1,5 +1,14 @@
 const { test, expect } = require('./fixtures');
 
+test.afterEach(async ({ extensionStorage }) => {
+  await extensionStorage.set({
+    guardedEntryTestDelayMs:0,
+    guardedEntryTestPreInjectionDelayMs:0,
+    guardedEntryTestPreInjectionDelayStartedAt:0,
+    guardedEntryTestPreInjectionDelayCompletedAt:0
+  });
+});
+
 async function waitForGuardRegistration(extensionWorker, host='example.com') {
   await expect.poll(async () => extensionWorker.evaluate(async ({host}) => {
     const scripts = await chrome.scripting.getRegisteredContentScripts();
@@ -115,7 +124,7 @@ test('final URL probe rejects a sensitive SPA route entered after eligibility ch
   }).toBeGreaterThan(0);
   await expect.poll(async () => (await readGuardState())?.responseReason, {
     timeout:8000, intervals:[25,50,100]
-  }).toBe('sensitive-document');
+  }).toBe('sensitive-document-or-navigation');
   const state = await readGuardState();
   expect(state.featureLoaded).toBe(false);
   expect(new URL(page.url()).pathname).toBe('/medical-record');
