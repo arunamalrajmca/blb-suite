@@ -117,6 +117,7 @@ test('replayed double-click uses its captured selection if a live social-comment
     guardedEntryTestDelayMs:0,
     guardedEntryTestFeatureReadyDelayMs:1800
   });
+  await waitForGuardRegistration(extensionWorker);
   await page.route('https://example.com/**', route => route.fulfill({
     status:200,
     contentType:'text/html',
