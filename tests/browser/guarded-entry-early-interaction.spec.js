@@ -12,7 +12,7 @@ test('does not inject the feature bundle when an SPA enters a sensitive route du
     masterEnabled:true,
     pageSelectionButtonSites:{'example.com':true},
     doubleClickBlbSites:{'example.com':true},
-    guardedEntryTestDelayMs:6000
+    guardedEntryTestDelayMs:1500
   });
   await page.route('https://example.com/**', route => route.fulfill({
     status:200,
@@ -58,7 +58,7 @@ test('does not inject features when the master toggle turns OFF during bridge de
     masterEnabled:true,
     pageSelectionButtonSites:{'example.com':true},
     doubleClickBlbSites:{'example.com':true},
-    guardedEntryTestDelayMs:1500
+    guardedEntryTestDelayMs:6000
   });
   await page.route('https://example.com/**', route => route.fulfill({
     status:200,
