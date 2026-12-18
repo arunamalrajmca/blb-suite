@@ -229,6 +229,29 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
 `;
   background = replaceExactlyOnce(background, queryAnchor, queryReplacement,
     'test-only BLB query trace');
+
+  // TEST BUILD ONLY: trace the full first-Double-click message path. Console
+  // records are intentionally used alongside storage so a failed storage
+  // instrumentation call cannot hide which handler branch was reached.
+  const messageBranchAnchor = `  if (message.type === 'blbSuiteOpenSelectionText' || message.type === 'blbSuiteOpenDoubleClickSelectionText') {\n    const isDoubleClickAction = message.type === 'blbSuiteOpenDoubleClickSelectionText';`;
+  const messageBranchReplacement = `  if (message.type === 'blbSuiteOpenSelectionText' || message.type === 'blbSuiteOpenDoubleClickSelectionText') {\n    const isDoubleClickAction = message.type === 'blbSuiteOpenDoubleClickSelectionText';\n    console.info('[BLB guarded trace] selection-message', JSON.stringify({type:message.type, senderUrl:sender?.url || '', tabId:sender?.tab?.id ?? null, frameId:sender?.frameId ?? null, documentId:sender?.documentId || '', text:String(message.text || ''), contextualUrl:message.contextualReference?.url || '', contextualRefs:Array.isArray(message.contextualReference?.refs) ? message.contextualReference.refs.length : 0, tabBehavior:message.tabBehavior || null}));`;
+  background = replaceExactlyOnce(background, messageBranchAnchor, messageBranchReplacement,
+    'test-only selection message trace');
+
+  const contextualDispatchAnchor = `        if (message.contextualReference?.url && doubleClickSelectedRefs.length < 2) {\n          await openSelectedPdfBibleRefs(text, behavior, message.contextualReference, expectedStudySessionId);\n          sendResponse({ok:true, contextual:true, actionSource:'double-click'});`;
+  const contextualDispatchReplacement = `        if (message.contextualReference?.url && doubleClickSelectedRefs.length < 2) {\n          console.info('[BLB guarded trace] contextual-helper-call', JSON.stringify({text, contextualUrl:message.contextualReference.url, selectedRefCount:doubleClickSelectedRefs.length}));\n          await openSelectedPdfBibleRefs(text, behavior, message.contextualReference, expectedStudySessionId);\n          console.info('[BLB guarded trace] contextual-helper-return', JSON.stringify({contextualUrl:message.contextualReference.url}));\n          sendResponse({ok:true, contextual:true, actionSource:'double-click'});`;
+  background = replaceExactlyOnce(background, contextualDispatchAnchor, contextualDispatchReplacement,
+    'test-only contextual helper dispatch trace');
+
+  const helperContextAnchor = `  if (contextualRef?.url && combinedRefs.length === 0) {\n    const contextualRefs = [contextualRef];`;
+  const helperContextReplacement = `  if (contextualRef?.url && combinedRefs.length === 0) {\n    console.info('[BLB guarded trace] contextual-helper-enter', JSON.stringify({text, contextualUrl:contextualRef.url, combinedRefCount:combinedRefs.length, activeIfNew:!!tabBehavior.activeIfNew, activateExisting:!!tabBehavior.activateExisting}));\n    const contextualRefs = [contextualRef];`;
+  background = replaceExactlyOnce(background, helperContextAnchor, helperContextReplacement,
+    'test-only contextual helper entry trace');
+
+  const destinationAnchor = `async function openBlbDestination(url, activeIfNew = false, activateExisting = activeIfNew) {\n  const target = String(url || '');`;
+  const destinationReplacement = `async function openBlbDestination(url, activeIfNew = false, activateExisting = activeIfNew) {\n  console.info('[BLB guarded trace] open-destination-enter', JSON.stringify({url:String(url || ''), activeIfNew:!!activeIfNew, activateExisting:!!activateExisting}));\n  const target = String(url || '');`;
+  background = replaceExactlyOnce(background, destinationAnchor, destinationReplacement,
+    'test-only destination entry trace');
   const registrationAnchor = 'async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_SCRIPT_FILES, permissionCheck = hasHostAccessForTab) {';
   background = replaceExactlyOnce(background, registrationAnchor,
     registrationAnchor + "\n  // TEST BUILD ONLY: persistent dynamic registrations load the lightweight guard.\n  files = ['regex-patterns.js', 'guarded-content-entry.js'];",
