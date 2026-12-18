@@ -236,7 +236,7 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
     // gesture when a social-feed comment node was replaced before replay.
     guardContent = replaceExactlyOnce(guardContent,
       '      const originalTarget = snapshot.target;',
-      '      if (!snapshot.target?.isConnected) continue;\\n      const originalTarget = snapshot.target;',
+      '      if (!snapshot.target?.isConnected) continue;\n      const originalTarget = snapshot.target;',
       'historical detached-target replay behavior');
   }
   fs.writeFileSync(guardTarget, guardContent);
