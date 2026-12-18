@@ -101,6 +101,10 @@ test('double-click reference during guarded activation is compared with baseline
 test('first double-click is replayed when MAIN-world collector injection fails after isolated activation', async ({
   page, extensionStorage, extensionWorker
 }) => {
+  const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
+    String(process.env.BLB_EXTENSION_PATH || '')
+  );
+  test.skip(isLegacyBaseline, 'This forced MAIN-world failure fixture requires the guarded test bridge.');
   test.setTimeout(45000);
   await extensionStorage.set({
     masterEnabled:true,
