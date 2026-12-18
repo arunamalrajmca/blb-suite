@@ -3,12 +3,13 @@ const { test, expect } = require('./fixtures');
 test('double-click reference during guarded activation is compared with baseline', async ({
   page, extensionStorage, extensionWorker
 }) => {
-  const activationDelayMs = 3000;
+  const featureReadyDelayMs = 1800;
   await extensionStorage.set({
     masterEnabled:true,
     pageSelectionButtonSites:{'example.com':true},
     doubleClickBlbSites:{'example.com':true},
-    guardedEntryTestDelayMs:activationDelayMs
+    guardedEntryTestDelayMs:0,
+    guardedEntryTestFeatureReadyDelayMs:featureReadyDelayMs
   });
 
   await page.route('https://example.com/**', route => route.fulfill({
@@ -29,6 +30,7 @@ test('double-click reference during guarded activation is compared with baseline
       world:'ISOLATED',
       func:() => ({
         baselineReady:window.__blbSuiteContentScriptLoadedV2 === true,
+        doubleClickHandlerReady:typeof window.__blbSuiteDoubleClickBoundV2 === 'function',
         guardedRequest:window.__blbSuiteGuardedEntryRequestedV1 === true
       })
     });
@@ -43,6 +45,11 @@ test('double-click reference during guarded activation is compared with baseline
   const stateBeforeClick = await readIsolatedState();
   const guardedBuild = stateBeforeClick.guardedRequest;
   expect(stateBeforeClick.baselineReady || guardedBuild).toBe(true);
+  if (!guardedBuild) {
+    await expect.poll(async () => (await readIsolatedState())?.doubleClickHandlerReady, {
+      timeout:10000, intervals:[25,50,100]
+    }).toBe(true);
+  }
 
   const startedAt = Date.now();
   await page.locator('#early-ref').dblclick();
@@ -68,20 +75,21 @@ test('double-click reference during guarded activation is compared with baseline
     return;
   }
 
-  // Confirm the click happened while the test-only delay was still holding
-  // back feature injection; this avoids mistaking a broken delay for a pass.
-  expect((await readIsolatedState())?.baselineReady).toBe(false);
+  // Confirm the physical click happened after content.js evaluated but while
+  // its asynchronous initializer was still holding back the real handler.
+  // This reproduces the narrower executeScript-vs-feature-readiness race.
+  expect((await readIsolatedState())?.doubleClickHandlerReady).toBe(false);
   await expect.poll(passageIsOpen, {timeout:1200, intervals:[25,50,100]}).toBe(false);
 
   // The delayed feature bundle must receive the original physical gesture
   // after activation and open the same passage as the baseline.
-  await expect.poll(async () => (await readIsolatedState())?.baselineReady, {
+  await expect.poll(async () => (await readIsolatedState())?.doubleClickHandlerReady, {
     timeout:6000, intervals:[50,100,200]
   }).toBe(true);
   await expect.poll(passageIsOpen, {timeout:5000, intervals:[25,50,100]}).toBe(true);
 
   console.log('BLB_EARLY_INTERACTION_GUARDED_REPLAY_SUCCESS ' + JSON.stringify({
-    activationDelayMs,
+    featureReadyDelayMs,
     actionElapsedMs:Date.now()-startedAt,
     featureBundleReadyAfterClick:true,
     passageOpened:true,
