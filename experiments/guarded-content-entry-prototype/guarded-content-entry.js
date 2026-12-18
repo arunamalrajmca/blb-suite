@@ -27,15 +27,24 @@
   const captureDoubleClick = event => {
     if (typeof globalThis.__blbSuiteDoubleClickBoundV2 === 'function') return;
     if (!event || !event.target || !globalThis.document?.documentElement?.contains(event.target)) return;
-    const selection = String(globalThis.getSelection?.()?.toString?.() || '');
-    pendingDoubleClicks.push({
+    const snapshot = {
       target:event.target,
       clientX:Number(event.clientX) || 0,
       clientY:Number(event.clientY) || 0,
       detail:Number(event.detail) || 2,
-      selection
-    });
+      selection:String(globalThis.getSelection?.()?.toString?.() || '')
+    };
+    pendingDoubleClicks.push(snapshot);
     if (pendingDoubleClicks.length > maxPendingDoubleClicks) pendingDoubleClicks.shift();
+    // Chromium may dispatch dblclick before the new native Range is exposed.
+    // Capture it once more after the event task, before a page re-render can
+    // clear the selection; the queued snapshot is intentionally mutable.
+    if (!snapshot.selection) {
+      globalThis.setTimeout?.(() => {
+        if (snapshot.selection) return;
+        snapshot.selection = String(globalThis.getSelection?.()?.toString?.() || '');
+      }, 0);
+    }
   };
   globalThis.document?.addEventListener?.('dblclick', captureDoubleClick, true);
 
