@@ -358,7 +358,7 @@ test('double-click reference during guarded activation is compared with baseline
 
   if (!guardedBuild) {
     await expect.poll(passageIsOpen, {timeout:5000, intervals:[25,50,100]}).toBe(true);
-    console.log('BLB_EARLY_INTERACTION_BASELINE_SUCCESS ' + JSON.stringify({
+    console.log('BLB_FRESH_TOGGLE_EARLY_INTERACTION_BASELINE_SUCCESS ' + JSON.stringify({
       activationDelayMs:0,
       navigationToGestureMs,
       actionElapsedMs:Date.now()-startedAt,
@@ -381,7 +381,7 @@ test('double-click reference during guarded activation is compared with baseline
   }).toBe(true);
   await expect.poll(passageIsOpen, {timeout:5000, intervals:[25,50,100]}).toBe(true);
 
-  console.log('BLB_EARLY_INTERACTION_GUARDED_REPLAY_SUCCESS ' + JSON.stringify({
+  console.log('BLB_FRESH_TOGGLE_EARLY_INTERACTION_GUARDED_REPLAY_SUCCESS ' + JSON.stringify({
     featureReadyDelayMs,
     navigationToGestureMs,
     actionElapsedMs:Date.now()-startedAt,
