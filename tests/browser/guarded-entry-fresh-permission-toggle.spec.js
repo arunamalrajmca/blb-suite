@@ -214,6 +214,17 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // This harness hosts popup.html in a separate tab, so close that tab and
       // restore the website as foreground before testing real input events.
       await popup.close();
+      // The service-worker active-tab override exists only to make the
+      // popup-as-tab harness target the underlying site while the popup is
+      // open. Restore the real Chrome API before the user action so the
+      // background destination manager exercises unmodified tab queries.
+      await extensionWorker.evaluate(() => {
+        const originalQuery = globalThis.__blbFreshToggleOriginalTabsQuery;
+        if (typeof originalQuery === 'function') {
+          chrome.tabs.query = originalQuery;
+          delete globalThis.__blbFreshToggleOriginalTabsQuery;
+        }
+      });
       await page.bringToFront();
 
       await extensionWorker.evaluate(() => chrome.storage.local.set({
