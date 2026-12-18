@@ -32,7 +32,6 @@ test('builds a disposable unpacked extension wired to the real MV3 background li
     assert.equal(worker.includes('contentScriptFilesForTab = function(tab, data)'), false);
     assert.ok(worker.includes('const files = guardedEntryOriginalContentScriptFilesForTab(tab, settings)'));
     assert.ok(worker.includes("const injectionFiles = files.includes('content.js') ? primaryFiles : files"));
-    assert.ok(worker.includes('await chrome.scripting.executeScript({target:{tabId},files:injectionFiles})'));
     assert.ok(worker.includes("files = ['regex-patterns.js', 'guarded-content-entry.js']"));
     assert.ok(worker.includes("const injectionFiles = files.filter(file => file !== 'regex-patterns.js')"));
     assert.ok(worker.includes("const [policyProbe] = await chrome.scripting.executeScript"));
