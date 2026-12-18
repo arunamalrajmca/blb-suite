@@ -379,6 +379,17 @@ if (Number.isFinite(guardedFeatureReadyDelayMs) && guardedFeatureReadyDelayMs > 
   background = replaceExactlyOnce(background, registrationAnchor, registrationWrapper,
     'runtime registration function');
 
+  // The guarded build replaces the persistent isolated-world full bundle with
+  // guarded-content-entry.js. Preserve the Christianity.com MAIN-world guard
+  // registration and current-tab injection paths when that replacement occurs.
+  const mainWorldCoreBundleAnchor = "collectorConfig?.mainWorldClickGuard === true && files.includes('content.js')";
+  const guardedMainWorldCoreBundleCheck = "collectorConfig?.mainWorldClickGuard === true && (files.includes('content.js') || files.includes('guarded-content-entry.js'))";
+  const mainWorldCoreBundleCheckCount = background.split(mainWorldCoreBundleAnchor).length - 1;
+  if (mainWorldCoreBundleCheckCount !== 2) {
+    throw new Error('Expected two MAIN-world core-bundle checks before guarded-entry replacement; found ' + mainWorldCoreBundleCheckCount);
+  }
+  background = background.replaceAll(mainWorldCoreBundleAnchor, guardedMainWorldCoreBundleCheck);
+
   // Keep the normal resolver for current-document activation. When the
   // user explicitly enables a site feature on an already-open page, inject
   // that feature bundle directly so the first interaction does not depend on
