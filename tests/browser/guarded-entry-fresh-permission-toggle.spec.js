@@ -233,7 +233,14 @@ test('fresh feature toggles activate both actions without a page reload when sit
       }));
       expect(firstClickDiagnostics.event).not.toBeNull();
       expect(JSON.parse(firstClickDiagnostics.diagnostic || '{}').associatedVerse).toBe(16);
-      await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
+      try {
+        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
+      } catch (error) {
+        const tabs = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(items =>
+          items.map(tab => ({id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''}))
+        ));
+        throw new Error(error.message + '\\nBLB_FIRST_INTERACTION_TABS ' + JSON.stringify(tabs));
+      }
 
       // Both features must become active on the already-open document. No
       // reload is issued anywhere in this scenario.
