@@ -36,6 +36,14 @@
     };
     pendingDoubleClicks.push(snapshot);
     if (pendingDoubleClicks.length > maxPendingDoubleClicks) pendingDoubleClicks.shift();
+    const publishSelectionSnapshot = () => {
+      try {
+        if (globalThis.document?.documentElement) {
+          globalThis.document.documentElement.dataset.blbGuardedSelectionSnapshot = snapshot.selection;
+        }
+      } catch (_) {}
+    };
+    publishSelectionSnapshot();
     // Chromium may dispatch dblclick before the new native Range is exposed.
     // Capture it once more after the event task, before a page re-render can
     // clear the selection; the queued snapshot is intentionally mutable.
@@ -43,6 +51,7 @@
       globalThis.setTimeout?.(() => {
         if (snapshot.selection) return;
         snapshot.selection = String(globalThis.getSelection?.()?.toString?.() || '');
+        publishSelectionSnapshot();
       }, 0);
     }
   };
