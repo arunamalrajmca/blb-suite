@@ -334,6 +334,10 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
     const context = await chromium.launchPersistentContext('', {
       channel: browserChannel,
       headless: !headfulExtensionTests,
+      // Playwright normally disables extensions in its default Chromium args.
+      // Chrome's Extensions.loadUnpacked can report an ID while that global
+      // disable switch still blocks every chrome-extension:// document.
+      ignoreDefaultArgs: browserChannel === 'chrome' ? ['--disable-extensions'] : [],
       args: [
         ...(headfulExtensionTests ? [] : ['--headless=new']),
         ...(browserChannel === 'chrome'
