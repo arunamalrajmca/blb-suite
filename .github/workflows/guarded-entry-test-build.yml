@@ -70,6 +70,13 @@ jobs:
       - name: Build isolated production-change ablation variants
         run: node scripts/build-guarded-entry-ablation-matrix.js
 
+      - name: Syntax-check every generated background worker
+        run: |
+          node --check experiments/guarded-content-entry-prototype/unpacked-build/background.js
+          node --check experiments/guarded-content-entry-prototype/ablation-background-reverted/background.js
+          node --check experiments/guarded-content-entry-prototype/ablation-popup-reverted/background.js
+          node --check experiments/guarded-content-entry-prototype/ablation-both-reverted/background.js
+
       - name: Install Playwright test dependencies
         run: |
           npm install --prefer-online --no-audit --no-fund
