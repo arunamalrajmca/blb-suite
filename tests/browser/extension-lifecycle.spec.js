@@ -61,13 +61,13 @@ test('production registration reconciliation upgrades a persisted legacy MAIN-wo
     if (existingMain.length !== 1) {
       throw new Error('Expected the current Christianity.com MAIN-world registration');
     }
-    await chrome.scripting.updateContentScripts({
-      ids:[mainId],
+    await chrome.scripting.updateContentScripts([{
+      id:mainId,
       js:['redirect-christianity-main-world.js'],
       runAt:'document_start',
       world:'MAIN',
       persistAcrossSessions:true
-    });
+    }]);
     const before = await chrome.scripting.getRegisteredContentScripts({ids:[mainId]});
     if (before.length !== 1 || before[0].js[0] !== 'redirect-christianity-main-world.js') {
       throw new Error('Failed to seed the legacy MAIN-world registration');
