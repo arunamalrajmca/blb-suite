@@ -42,6 +42,46 @@ test('does not inject the feature bundle when an SPA enters a sensitive route du
   expect(new URL(page.url()).pathname).toBe('/medical-record');
 });
 
+test('does not inject features when the master toggle turns OFF during bridge delay', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  test.setTimeout(30000);
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'example.com':true},
+    doubleClickBlbSites:{'example.com':true},
+    guardedEntryTestDelayMs:1500
+  });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>Toggle eligibility race</title></head><body><p>John 3:16</p></body></html>'
+  }));
+  await page.goto('https://example.com/toggle-race', {waitUntil:'domcontentloaded'});
+  const readState = () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return null;
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      world:'ISOLATED',
+      func:() => ({
+        requested:globalThis.__blbSuiteGuardedEntryRequestedV1 === true,
+        featureLoaded:globalThis.__blbSuiteContentScriptLoadedV2 === true,
+        reason:document.documentElement?.dataset?.blbGuardedEntryResponseReason || ''
+      })
+    });
+    return probe?.result || null;
+  });
+  await expect.poll(async () => (await readState())?.requested, {
+    timeout:8000, intervals:[25,50,100]
+  }).toBe(true);
+  await extensionStorage.set({masterEnabled:false});
+  await expect.poll(async () => (await readState())?.reason, {
+    timeout:10000, intervals:[50,100,200]
+  }).toBe('not-eligible');
+  expect((await readState()).featureLoaded).toBe(false);
+});
+
 test('double-click reference during guarded activation is compared with baseline', async ({
   page, extensionStorage, extensionWorker
 }) => {
