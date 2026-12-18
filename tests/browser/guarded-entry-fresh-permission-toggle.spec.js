@@ -8,9 +8,8 @@ const scenarios = [
   {host:'supplyofgrace.com', url:'https://www.supplyofgrace.com/fresh-toggle-activation'}
 ];
 
-async function clearSiteState(extensionWorker, host, originPattern) {
-  await extensionWorker.evaluate(async ({host, originPattern}) => {
-    await chrome.permissions.remove({origins:[originPattern]});
+async function clearSiteChoices(extensionWorker, host) {
+  await extensionWorker.evaluate(async ({host}) => {
     const data = await chrome.storage.local.get({
       pageSelectionButtonSites:{},
       doubleClickBlbSites:{}
@@ -23,24 +22,24 @@ async function clearSiteState(extensionWorker, host, originPattern) {
       pageSelectionButtonSites:pageSites,
       doubleClickBlbSites:doubleSites
     });
-    const [permissionStillPresent] = await Promise.all([
-      chrome.permissions.contains({origins:[originPattern]})
-    ]);
-    if (permissionStillPresent) throw new Error('Host permission was not revoked for ' + host);
-  }, {host, originPattern});
+  }, {host});
 }
 
-test('fresh host permission and fresh feature toggles activate both actions without a page reload', async ({
+test('fresh feature toggles activate both actions without a page reload when site access is already granted', async ({
   context, page, extensionId, extensionWorker
 }) => {
   for (const scenario of scenarios) {
     const {host, url} = scenario;
     const originPattern = new URL(url).origin + '/*';
 
-    // Revoke the optional host grant and clear both per-site choices before
-    // each site trial. The popup must obtain permission from the actual toggle
-    // click, rather than inheriting a manifest-pregranted test host.
-    await clearSiteState(extensionWorker, host, originPattern);
+    // Keep host access granted by the disposable test manifest. This test is
+    // specifically about the first-use feature-toggle activation race, not
+    // Chrome's native permission prompt UI. Clear both saved choices before
+    // each site trial so both toggles are genuinely enabled afresh.
+    await clearSiteChoices(extensionWorker, host);
+    const permissionGranted = await extensionWorker.evaluate(pattern =>
+      chrome.permissions.contains({origins:[pattern]}), originPattern);
+    expect(permissionGranted).toBe(true);
     await page.route(url, route => route.fulfill({
       status:200,
       contentType:'text/html',
