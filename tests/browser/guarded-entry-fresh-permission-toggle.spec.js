@@ -119,10 +119,13 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // transparent and cannot be clicked directly. The permission request
       // remains the real Chrome API call, invoked from this user gesture.
       await popup.locator('#pageSetting .slider').click();
-      // Host access was verified before opening the popup. Re-checking it
-      // after the toggle is both redundant and can race Chromium's permission
-      // bookkeeping; the observable contract is the saved preference and
-      // immediate feature activation below.
+      // Wait for the first async toggle handler to persist before interacting
+      // with the second control. The checkbox visual state changes before its
+      // permission/persistence work has necessarily finished.
+      await expect.poll(() => extensionWorker.evaluate(async host => {
+        const data = await chrome.storage.local.get({pageSelectionButtonSites:{}});
+        return data.pageSelectionButtonSites?.[host] === true;
+      }, host), {timeout:10000, intervals:[50,100,200]}).toBe(true);
       await expect(popup.locator('#pageButton')).toBeChecked();
 
       await popup.locator('#doubleSetting .slider').click();
