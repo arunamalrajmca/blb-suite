@@ -61,30 +61,38 @@ test('fresh host permission and fresh feature toggles activate both actions with
       // Route active-tab lookups to the site tab underneath it, as Chrome's
       // action popup does, while preserving the real permissions API and
       // real checkbox change handlers.
-      await popup.addInitScript(({targetTabId, url}) => {
-        const nativeQuery = chrome.tabs.query.bind(chrome.tabs);
-        chrome.tabs.query = query => {
-          if (query?.active && query?.currentWindow) {
-            return Promise.resolve([{id:targetTabId, url, title:'Fresh permission toggle test'}]);
-          }
-          return nativeQuery(query);
-        };
-      }, {targetTabId, url});
       await popup.goto('chrome-extension://' + extensionId + '/popup.html');
-      await expect(popup.locator('body')).not.toHaveClass(/popup-loading/);
+      await expect.poll(() => popup.locator('body').evaluate(body =>
+        !body.classList.contains('popup-loading')
+      )).toBe(true);
+      await popup.evaluate(async ({targetTabId, url}) => {
+        const nativeQuery = chrome.tabs.query.bind(chrome.tabs);
+        Object.defineProperty(chrome.tabs, 'query', {
+          configurable:true,
+          value:query => query?.active
+            ? Promise.resolve([{id:targetTabId, url, title:'Fresh permission toggle test'}])
+            : nativeQuery(query)
+        });
+        // The popup initially saw its own extension tab as active. Re-render
+        // after routing the active-tab lookup to the open test page, as the
+        // existing popup UI tests do for their synthetic active-tab fixture.
+        render(await getState());
+      }, {targetTabId, url});
+      await expect(popup.locator('#pageSetting')).toBeVisible();
+      await expect(popup.locator('#doubleSetting')).toBeVisible();
       await expect(popup.locator('#pageButton')).not.toBeChecked();
       await expect(popup.locator('#doubleClick')).not.toBeChecked();
 
-      // Each click runs chrome.permissions.request in the checkbox's original
-      // user-gesture call stack. The optional-host-permission fixture mode
-      // ensures this is a real grant, not a pre-existing manifest permission.
-      await popup.locator('#pageButton').check();
+      // Click the visible switch surface: checkbox inputs are intentionally
+      // transparent and cannot be clicked directly. The permission request
+      // remains the real Chrome API call, invoked from this user gesture.
+      await popup.locator('#pageSetting .slider').click();
       await expect.poll(() => popup.evaluate(pattern =>
         chrome.permissions.contains({origins:[pattern]}), originPattern)
       ).toBe(true);
       await expect(popup.locator('#pageButton')).toBeChecked();
 
-      await popup.locator('#doubleClick').check();
+      await popup.locator('#doubleSetting .slider').click();
       await expect(popup.locator('#doubleClick')).toBeChecked();
 
       const storedChoices = await extensionWorker.evaluate(async host => {
