@@ -234,7 +234,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         const tabs = await chrome.tabs.query({});
         const destinationIds = tabs.filter(tab => {
           try {
-            const parsed = new URL(tab.url || '');
+            const parsed = new URL(tab.pendingUrl || tab.url || '');
             return parsed.hostname === 'www.blueletterbible.org' &&
               parsed.pathname === '/kjv/jhn/3/16/';
           } catch (_) { return false; }
@@ -275,16 +275,17 @@ test('fresh feature toggles activate both actions without a page reload when sit
           .getAttribute('data-blb-verse-context-diagnostic');
         try { return JSON.parse(raw || '{}').associatedVerse; } catch (_) { return null; }
       }, {timeout:10000, intervals:[50,100,200]}).toBe(16);
-      await expect.poll(() => extensionWorker.evaluate(async () => {
-        const tabs = await chrome.tabs.query({});
-        return tabs.some(tab => {
-          try {
-            const parsed = new URL(tab.url || '');
-            return parsed.hostname === 'www.blueletterbible.org' &&
-              parsed.pathname === '/kjv/jhn/3/16/';
-          } catch (_) { return false; }
-        });
-      }), {timeout:10000, intervals:[50,100,200]}).toBe(true);
+      try {
+        // BLB is an external destination and may still be loading in CI.
+        // Treat Chrome's pendingUrl as valid navigation evidence, just as the
+        // established tab helper does; do not wait for BLB network completion.
+        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
+      } catch (error) {
+        const tabs = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(items =>
+          items.map(tab => ({id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''}))
+        ));
+        throw new Error(error.message + '\\nBLB_FRESH_TOGGLE_DOUBLE_CLICK_TABS ' + JSON.stringify(tabs));
+      }
 
       console.log('BLB_FRESH_PERMISSION_TOGGLE_PASS ' + JSON.stringify({
         host, pageButton:true, doubleClick:true, pageReloads:0
