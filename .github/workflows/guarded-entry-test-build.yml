@@ -101,6 +101,16 @@ jobs:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-both-reverted
         run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
 
+      - name: Verify collector activation with MAIN-world policy bundle reverted
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-main-world-policy-reverted
+        run: npx playwright test tests/browser/guarded-content-entry-console-errors.spec.js --workers=1
+
+      - name: Verify collector activation with MAIN-world policy and popup reverted
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-both-reverted
+        run: npx playwright test tests/browser/guarded-content-entry-console-errors.spec.js --workers=1
+
       - name: Verify fresh-toggle test syntax and discovery
         run: |
           set -o pipefail
