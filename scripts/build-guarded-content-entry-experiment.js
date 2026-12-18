@@ -93,6 +93,7 @@ function buildGuardedEntryExtension(outputPath = defaultOutput, options = {}) {
   // user action, rather than racing only the earlier storage write.
   const popupPath = path.join(output, 'popup.js');
   let popupSource = fs.readFileSync(popupPath, 'utf8');
+  popupSource = "try { document.documentElement?.setAttribute('data-blb-test-popup-toggle-marker-version', '1'); } catch (_) {}\\n" + popupSource;
   const popupToggleMarkers = [
     [
       `async function handlePageButtonToggle(on) {
