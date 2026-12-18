@@ -301,6 +301,13 @@ test('fresh feature toggles activate both actions without a page reload when sit
         }));
       }
 
+      // Double-click may activate an already-existing BLB tab. Return to
+      // the source page before simulating a fresh selection for Show on BLB;
+      // background-page animation frames and selection observers are throttled.
+      await page.bringToFront();
+      await expect.poll(() => page.evaluate(() => document.visibilityState))
+        .toBe('visible');
+
       // Both features must become active on the already-open document. No
       // reload is issued anywhere in this scenario.
       await page.evaluate(() => {
