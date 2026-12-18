@@ -55,7 +55,7 @@
               for (const index of path) clonedTarget = clonedTarget?.childNodes?.[index] || null;
               if (clonedTarget instanceof Element) {
                 replayTarget = clonedTarget;
-                contextText = originalContextText.replace(/\\s+/g, ' ').trim();
+                contextText = originalContextText.replace(/\s+/g, ' ').trim();
               }
             }
           } catch (_) {}
