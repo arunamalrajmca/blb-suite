@@ -77,13 +77,13 @@ The main remaining unconditional loading path is the manifest bundle on BLB and 
 
 Before touching production code:
 
-1. Establish a matched baseline for startup work on manifest-matched BLB/local pages with the master switch ON and OFF.
-2. Confirm whether the OFF-state bundle cost is material on supported low-resource devices.
-3. Design the smallest guard/activation protocol only if the measured saving warrants the extra lifecycle path.
-4. Add tests for initial load, master OFF-to-ON and ON-to-OFF, reload, extension update, file access, and existing BLB navigation before implementation.
+1. Run the new 31-pair BLB-origin profile comparing the statically matched 22-file bundle with the global master switch ON and OFF.
+2. Review CPU attribution and renderer-heap deltas alongside the existing ordinary-site and Study active/idle profiles.
+3. Treat the profile as a desktop Chromium diagnostic, not proof of savings on low-resource devices; only proceed if it shows a material avoidable cost.
+4. If justified, design the smallest guard/activation protocol and add initial-load, master OFF-to-ON/ON-to-OFF, reload, extension-update, file-access, and existing BLB-navigation tests before production implementation.
 
 If the measured opportunity is negligible, stop rather than add a more complex loading architecture without a user-visible advantage.
 
 ## Change classification
 
-This branch currently contains documentation only. No extension runtime files, manifest entries, permissions, settings, or production behavior have been changed.
+This branch contains architecture documentation and test-only profiling code. No extension runtime files, manifest entries, permissions, settings, or production behavior have been changed.
