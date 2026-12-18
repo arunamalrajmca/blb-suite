@@ -11,7 +11,8 @@ const cases = [
     name: 'BibleRef redirect-only page',
     url: 'https://www.bibleref.com/bible-questions.html',
     origin: 'https://www.bibleref.com',
-    expectsFeatureBundle: false
+    expectsFeatureBundle: false,
+    expectsGuard: false
   },
   {
     name: 'Bible Study Tools candidate MAIN-world click guard',
@@ -78,9 +79,9 @@ test('guarded entry loads the shared URL policy once and reports no duplicate-de
         })
       });
       return result?.result || null;
-    }, item.url), { message: item.name + ' did not finish guarded activation' }).toMatchObject({
+    }, item.url), { message: item.name + ' did not finish the expected script activation' }).toMatchObject({
       sharedPolicyLoaded: true,
-      guardRequested: true
+      guardRequested: item.expectsGuard !== false
     });
     if (item.expectsMainWorld) {
       await expect.poll(async () => page.evaluate(() =>
