@@ -317,6 +317,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
           event:window.__blbFreshToggleDblClickEvent,
           diagnostic:root?.getAttribute('data-blb-verse-context-diagnostic'),
           resolution:root?.getAttribute('data-blb-verse-context-resolution'),
+          dispatch:root?.getAttribute('data-blb-verse-context-dispatch'),
           response:root?.getAttribute('data-blb-verse-context-response'),
           sendError:root?.getAttribute('data-blb-verse-context-send-error')
         };
