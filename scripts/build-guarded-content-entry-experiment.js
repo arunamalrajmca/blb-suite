@@ -328,7 +328,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const tab = {...sender.tab, url:sender.url};
     const settings = await chrome.storage.local.get({
       masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false,
-      guardedEntryTestDelayMs:0
+      guardedEntryTestDelayMs:0,
+      guardedEntryTestMainWorldFailure:false
     });
     // TEST BUILD ONLY: deterministic delay for early-interaction parity tests.
     // Production background.js is never modified by this builder.
@@ -359,14 +360,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     try { hostname = new URL(sender.url).hostname.toLowerCase().replace(/^www\\./, ''); } catch (_) {}
     const collector = globalThis.BLBSourcePageCollectorSites?.[hostname];
     timing.mainInjectionMs = 0;
-    if (collector?.mainWorldClickGuard === true && files.includes('content.js')) {
+    if ((collector?.mainWorldClickGuard === true || settings.guardedEntryTestMainWorldFailure === true) &&
+        files.includes('content.js')) {
       stageStarted = performance.now();
-      await chrome.scripting.executeScript({
-        target, files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'], world:'MAIN'
-      });
+      try {
+        // TEST BUILD ONLY: exercise partial activation when isolated-world
+        // injection succeeds but a collector's MAIN-world injection fails.
+        if (settings.guardedEntryTestMainWorldFailure === true) {
+          throw new Error('Forced MAIN-world injection failure fixture');
+        }
+        await chrome.scripting.executeScript({
+          target, files:['redirect-christianity-main-world.js', 'guarded-entry-main-ready.js'], world:'MAIN'
+        });
+      } catch (error) {
+        // The isolated content bundle is already active. Preserve the first
+        // user gesture for that bundle while surfacing the collector failure.
+        timing.mainWorldInjectionError = String(error?.message || error);
+      }
       timing.mainInjectionMs = performance.now() - stageStarted;
     }
-    return {ok:true, isolatedFileCount:files.length, timing};
+    return {
+      ok:true,
+      isolatedFileCount:files.length,
+      mainWorldInjectionError:timing.mainWorldInjectionError || null,
+      timing
+    };
   })().then(sendResponse, error => sendResponse({ok:false, reason:'activation-error', message:String(error)}));
   return true;
 });
