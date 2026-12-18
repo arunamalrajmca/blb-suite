@@ -135,7 +135,7 @@
         const pointTarget = Number.isFinite(snapshot.clientX) && Number.isFinite(snapshot.clientY)
           ? globalThis.document.elementFromPoint(snapshot.clientX, snapshot.clientY)
           : null;
-        if (!(pointTarget instanceof Element) ||
+        if (!pointTarget || pointTarget.nodeType !== 1 ||
             pointTarget === document.body || pointTarget === document.documentElement) continue;
         const originalText = String(originalTarget.textContent || '').replace(/\s+/g, ' ').trim();
         const pointText = String(pointTarget.textContent || '').replace(/\s+/g, ' ').trim();
