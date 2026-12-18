@@ -281,7 +281,13 @@ test('fresh feature toggles activate both actions without a page reload when sit
         const tabs = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(items =>
           items.map(tab => ({id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''}))
         ));
-        throw new Error(error.message + '\\nBLB_FIRST_INTERACTION_TABS ' + JSON.stringify(tabs));
+        throw new Error(error.message + '\\nBLB_FIRST_INTERACTION_DIAGNOSTICS ' + JSON.stringify({
+          host,
+          firstClickDiagnostics,
+          firstBackgroundTrace,
+          firstTabManagerTrace,
+          tabs
+        }));
       }
 
       // Both features must become active on the already-open document. No
