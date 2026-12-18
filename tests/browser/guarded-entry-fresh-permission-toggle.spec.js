@@ -170,8 +170,11 @@ test('fresh feature toggles activate both actions without a page reload when sit
       await expect.poll(() => extensionWorker.evaluate(async () => {
         const tabs = await chrome.tabs.query({});
         return tabs.some(tab => {
-          try { return new URL(tab.url || '').pathname === '/kjv/jhn/3/16/'; }
-          catch (_) { return false; }
+          try {
+            const parsed = new URL(tab.pendingUrl || tab.url || '');
+            return parsed.hostname === 'www.blueletterbible.org' &&
+              parsed.pathname === '/kjv/jhn/3/16/';
+          } catch (_) { return false; }
         });
       }), {timeout:10000, intervals:[50,100,200]}).toBe(true);
 
