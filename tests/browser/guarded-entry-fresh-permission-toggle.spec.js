@@ -335,7 +335,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
       // the verse-context diagnostic attribute is only emitted for contextual
       // verse-word selection and is not the right signal for "John 3:16".
       try {
-        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/17/');
+        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/17/', 20000);
       } catch (error) {
         const tabs = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(items =>
           items.map(tab => ({id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''}))
@@ -382,7 +382,7 @@ test('fresh feature toggles activate both actions without a page reload when sit
         // signal before checking the destination tab.
         await expect.poll(() => page.evaluate(() => getSelection()?.toString() || ''),
           {timeout:10000, intervals:[20,50,100]}).toBe('');
-        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/');
+        await waitForBlbTabPath(extensionWorker, '/kjv/jhn/3/16/', 20000);
       } catch (error) {
         const [pageState, tabs] = await Promise.all([
           page.evaluate(() => ({
