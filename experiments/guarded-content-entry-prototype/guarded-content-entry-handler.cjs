@@ -43,15 +43,19 @@ function createGuardedContentEntryHandler({
       return {ok:false, reason:'document-url-changed'};
     }
     const liveTab = {...tab, url:liveUrl};
-    if (!(await hasHostAccessForTab(liveTab)) ||
-        !(await shouldInjectContentScriptForTab(liveTab, settings))) {
+    // Settings may change while the original permission/eligibility promises
+    // are pending. Re-read them before injection so OFF always wins.
+    const latestSettings = await getSettings();
+    if (latestSettings?.masterEnabled === false ||
+        !(await hasHostAccessForTab(liveTab)) ||
+        !(await shouldInjectContentScriptForTab(liveTab, latestSettings))) {
       return {ok:false, reason:'not-eligible'};
     }
 
     // Use documentIds, not only tabId: a navigation after the request must
     // never cause the previous document's request to inject into a new page.
     const target = {tabId:tab.id, documentIds:[sender.documentId]};
-    const files = contentScriptFilesForTab(liveTab, settings);
+    const files = contentScriptFilesForTab(liveTab, latestSettings);
     if (!Array.isArray(files) || files.length === 0) return {ok:false, reason:'no-feature-files'};
 
     await executeScript({target, files, world:'ISOLATED'});
