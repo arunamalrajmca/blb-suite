@@ -15,6 +15,7 @@ on:
       - 'extension/**'
       - 'experiments/guarded-content-entry-prototype/**'
       - 'scripts/build-guarded-content-entry-experiment.js'
+      - 'scripts/build-guarded-entry-ablation-matrix.js'
       - 'scripts/test-guarded-content-entry-build.js'
       - 'scripts/build-guarded-content-entry-baseline.js'
       - 'scripts/test-guarded-content-entry-baseline.js'
@@ -65,6 +66,24 @@ jobs:
 
       - name: Build legacy baseline test extension
         run: node scripts/build-guarded-content-entry-baseline.js
+
+      - name: Build isolated production-change ablation variants
+        run: node scripts/build-guarded-entry-ablation-matrix.js
+
+      - name: Verify fresh-toggle activation with background production change reverted
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-background-reverted
+        run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
+
+      - name: Verify fresh-toggle activation with popup production change reverted
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-popup-reverted
+        run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
+
+      - name: Verify fresh-toggle activation with both production changes reverted
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/experiments/guarded-content-entry-prototype/ablation-both-reverted
+        run: npx playwright test tests/browser/guarded-entry-fresh-permission-toggle.spec.js --workers=1
 
       - name: Install Playwright test dependencies
         run: |
