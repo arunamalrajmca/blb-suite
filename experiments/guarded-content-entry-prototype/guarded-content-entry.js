@@ -28,14 +28,24 @@
     if (typeof globalThis.__blbSuiteDoubleClickBoundV2 === 'function') return;
     if (!event || !event.target || !globalThis.document?.documentElement?.contains(event.target)) return;
     const target = event.target?.nodeType === 1 ? event.target : null;
+    const selection = String(globalThis.getSelection?.()?.toString?.() || '');
     let replayTarget = null;
     let contextText = '';
     if (target) {
-      // Preserve the smallest useful semantic block at gesture time. A social
-      // feed can mutate the selected node while the background bridge starts;
-      // retaining only the selected word is insufficient for contextual refs
-      // such as "John 3. verse 16.".
-      const contextBlock = target.closest('p,li,td,th,blockquote,article,section,div');
+      // Verse cues can inherit a nearby number from another paragraph in the
+      // same post. Preserve that containing post, not just the cue paragraph.
+      // Other gestures use the smallest semantic block to limit clone cost.
+      const targetToken = String(target.textContent || '').trim();
+      const isVerseCue = /^(?:verse|verses|v\\.?)$/i.test(selection.trim() || targetToken);
+      const postContext = isVerseCue
+        ? target.closest(
+          '[data-ad-comet-preview="message"], [role="article"], article, main, [role="main"], ' +
+          '[itemprop="articleBody"], .dt-post-body, .body.markup, .available-content, .post-content, ' +
+          '.entry-content, .article-body, .article-content, .content-body'
+        )
+        : null;
+      const contextBlock = postContext ||
+        target.closest('p,li,td,th,blockquote,article,section,div');
       if (contextBlock && contextBlock !== document.body &&
           contextBlock !== document.documentElement) {
         const originalContextText = String(contextBlock.textContent || '');
@@ -69,7 +79,7 @@
       clientX:Number(event.clientX) || 0,
       clientY:Number(event.clientY) || 0,
       detail:Number(event.detail) || 2,
-      selection:String(globalThis.getSelection?.()?.toString?.() || '')
+      selection
     };
     pendingDoubleClicks.push(snapshot);
     if (pendingDoubleClicks.length > maxPendingDoubleClicks) pendingDoubleClicks.shift();
