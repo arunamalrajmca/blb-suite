@@ -82,6 +82,80 @@ test('does not inject features when the master toggle turns OFF during bridge de
   expect((await readState()).featureLoaded).toBe(false);
 });
 
+test('replayed double-click uses its captured selection if a live social-comment node mutates', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  const isLegacyBaseline = /baseline-unpacked-build[\\/]*$/.test(
+    String(process.env.BLB_EXTENSION_PATH || '')
+  );
+  test.skip(isLegacyBaseline, 'Captured selection replay is specific to the guarded entry path.');
+  test.setTimeout(30000);
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'example.com':true},
+    doubleClickBlbSites:{'example.com':true},
+    guardedEntryTestDelayMs:0,
+    guardedEntryTestFeatureReadyDelayMs:1800
+  });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html',
+    body:'<!doctype html><html><head><title>Selection snapshot replay</title></head><body><article class="article-content"><p>Chapter reference: John 3.</p><p><span id="early-ref">verse</span> 16.</p></article></body></html>'
+  }));
+  await page.goto('https://example.com/selection-snapshot-replay', {waitUntil:'domcontentloaded'});
+  const readIsolatedState = () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return null;
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      world:'ISOLATED',
+      func:() => ({
+        requested:globalThis.__blbSuiteGuardedEntryRequestedV1 === true,
+        handlerReady:typeof globalThis.__blbSuiteDoubleClickBoundV2 === 'function'
+      })
+    });
+    return probe?.result || null;
+  });
+  await expect.poll(async () => (await readIsolatedState())?.requested, {
+    timeout:8000, intervals:[25,50,100]
+  }).toBe(true);
+  await page.evaluate(() => {
+    window.__selectionAtPhysicalGesture = '';
+    window.__commentMutatedInPlace = false;
+    document.addEventListener('dblclick', event => {
+      const target = event.target?.closest?.('#early-ref');
+      if (!target) return;
+      window.__selectionAtPhysicalGesture = window.getSelection()?.toString() || '';
+      setTimeout(() => {
+        target.textContent = 'likes';
+        window.getSelection()?.removeAllRanges();
+        window.__commentMutatedInPlace = target.isConnected && target.textContent === 'likes';
+      }, 100);
+    }, true);
+  });
+  await page.locator('#early-ref').dblclick();
+  await expect.poll(() => page.evaluate(() => window.__commentMutatedInPlace), {
+    timeout:2000, intervals:[20,50,100]
+  }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__selectionAtPhysicalGesture), {
+    timeout:1000, intervals:[20,50,100]
+  }).toBe('verse');
+  const passageIsOpen = () => extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.some(tab => {
+      try {
+        const url = new URL(String(tab.url || tab.pendingUrl || ''));
+        return url.hostname === 'www.blueletterbible.org' &&
+          url.pathname.startsWith('/kjv/jhn/3/16');
+      } catch (_) { return false; }
+    });
+  });
+  await expect.poll(async () => (await readIsolatedState())?.handlerReady, {
+    timeout:8000, intervals:[50,100,200]
+  }).toBe(true);
+  await expect.poll(passageIsOpen, {timeout:8000, intervals:[25,50,100]}).toBe(true);
+});
+
 test('double-click reference during guarded activation is compared with baseline', async ({
   page, extensionStorage, extensionWorker
 }) => {
