@@ -45,7 +45,7 @@ function buildBaselineExtension(outputPath = defaultOutput) {
     // guarded test build so the harness waits for the real activation response.
     const popupPath = path.join(output, 'popup.js');
     let popupSource = fs.readFileSync(popupPath, 'utf8');
-    popupSource = "try { document.documentElement?.setAttribute('data-blb-test-popup-toggle-marker-version', '1'); } catch (_) {}\\n" + popupSource;
+    popupSource = "try { document.documentElement?.setAttribute('data-blb-test-popup-toggle-marker-version', '1'); } catch (_) {}\n" + popupSource;
     popupSource = replaceOnce(popupSource,
       `async function handlePageButtonToggle(on) {
   await setIndependentSiteFeature('pageButton', on);
