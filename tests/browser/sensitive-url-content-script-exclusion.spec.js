@@ -207,7 +207,7 @@ test('global redirect-only registration still activates on ordinary paths and ex
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       world: 'ISOLATED',
-      func: () => globalThis.__blbSuiteScriptTaggerRedirectLoaded === true
+      func: () => globalThis.__blbSuiteScriptTaggerRedirectReady === true
     });
     return result?.result === true;
   }, url);
