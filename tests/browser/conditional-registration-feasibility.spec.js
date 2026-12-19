@@ -269,7 +269,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     const readBundleState = () => worker.evaluate(async () => {
       const [tab] = await chrome.tabs.query({ url: 'https://www.blueletterbible.org/__blb_feasibility_bundle_unique__/' });
       if (!Number.isInteger(tab?.id)) return null;
-      const [result] = await chrome.scripting.executeScript({
+      const results = await chrome.scripting.executeScript({
         target: { tabId: tab.id, allFrames: true },
         world: 'ISOLATED',
         func: () => ({
