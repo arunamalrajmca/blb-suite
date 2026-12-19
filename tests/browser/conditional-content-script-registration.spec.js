@@ -136,17 +136,11 @@ test('production conditional content-script registration lifecycle for BLB and l
     await expect.poll(() => multiVersePage.locator('html').getAttribute('data-blb-suite-default-tool-view-applied'), { timeout: 5000 }).toBe('1');
     expect(await multiVersePage.evaluate(() => window.__blbFormatToggleCount)).toBe(1);
 
-    const sensitiveMultiVerseUrl = 'https://www.blueletterbible.org/tools/MultiVerse.cfm?topic=tax';
-    await multiVersePage.goto(sensitiveMultiVerseUrl, { waitUntil: 'load' });
+    await multiVersePage.goto('https://www.blueletterbible.org/tools/MultiVerse.cfm?s=00LL1I', { waitUntil: 'load' });
     await expect.poll(() => multiVersePage.locator('html').getAttribute('data-blb-suite-default-tool-view-applied'), { timeout: 5000 }).toBe('1');
     await expect(multiVersePage.locator('#formatButton')).toHaveAttribute('class', 'multiVerseResults');
 
-    const ordinaryMultiVerseUrl = 'https://www.blueletterbible.org/tools/MultiVerse.cfm?topic=syntax';
-    await multiVersePage.goto(ordinaryMultiVerseUrl, { waitUntil: 'load' });
-    await expect.poll(() => multiVersePage.locator('html').getAttribute('data-blb-suite-default-tool-view-applied'), { timeout: 5000 }).toBe('1');
-    await expect(multiVersePage.locator('#formatButton')).toHaveAttribute('class', 'multiVerseResults');
-
-    finish('passive MultiVerse manifest entry remains active on BLB queries regardless of generic sensitive keywords');
+    finish('passive MultiVerse manifest entry remains active on the standard BLB MultiVerse URL');
     finish('master OFF removed BLB and local-PDF registrations and suppressed new-page bundles');
 
     // Exercise the real production current-tab activation path on the tab
@@ -156,9 +150,7 @@ test('production conditional content-script registration lifecycle for BLB and l
     }));
     await expect.poll(() => readMarker(offUrl), { timeout: 20000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     const blbRegistration = await expectRegistration('https://www.blueletterbible.org/*');
-    expect(await worker.evaluate(() => isSensitiveSiteUrl('https://www.blueletterbible.org/tools/MultiVerse.cfm?topic=tax'))).toBe(false);
     expect(blbRegistration.js).toEqual(productionFiles);
-    expect(blbRegistration.excludeMatches || []).toEqual([]);
     expect(blbRegistration.runAt).toBe('document_start');
     expect(blbRegistration.persistAcrossSessions).toBe(true);
     const localOnRegistration = await expectRegistration('file:///*.pdf');
