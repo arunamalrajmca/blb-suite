@@ -39,7 +39,7 @@ test('persistent host registrations exclude sensitive path and query URLs before
   await page.goto(normalUrl, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => hasContentScriptExecuted(normalUrl), { timeout: 15000 }).toBe(true);
 
-  for (const ordinaryPath of ['syntax', 'label']) {
+  for (const ordinaryPath of ['syntax', 'label', 'hospitality', 'clinical', 'medicalization']) {
     const ordinaryFalsePositiveUrl = 'https://example.com/' + ordinaryPath + '/';
     await page.goto(ordinaryFalsePositiveUrl, { waitUntil: 'domcontentloaded' });
     await expect.poll(() => hasContentScriptExecuted(ordinaryFalsePositiveUrl), { timeout: 10000 }).toBe(true);
