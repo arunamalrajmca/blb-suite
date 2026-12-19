@@ -15,7 +15,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
   const localProbeId = 'blb-feasibility-local-file-probe';
   const existingTabProbeId = 'blb-feasibility-existing-tab-probe';
   const localHtmlPath = path.join(tempRoot, 'local-feasibility.html');
-  const total = 8;
+  const total = 7;
   let completed = 0;
   let context;
   let worker;
@@ -162,7 +162,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     progress('actual local HTML file injection', 'starting');
     fs.writeFileSync(localHtmlPath, '<!doctype html><html><body>Local file probe</body></html>\\n');
     const localPage = await context.newPage();
-    await localPage.goto('file://' + localHtmlPath.replace(/\\\\/g, '/'), { waitUntil: 'domcontentloaded' });
+    await localPage.goto('file://' + localHtmlPath.replace(/\\/g, '/'), { waitUntil: 'domcontentloaded' });
     await expect.poll(async () => localPage.evaluate(() =>
       globalThis.__blbConditionalRegistrationProbe || 0
     ), { timeout: 8000 }).toBe(1);
