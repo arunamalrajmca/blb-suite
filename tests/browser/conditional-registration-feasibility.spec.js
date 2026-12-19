@@ -41,6 +41,11 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     );
     if (!originalContentScript) throw new Error('Original manifest content-script entry containing content.js was not found');
     manifest.content_scripts = [];
+    const copiedContentScriptPath = path.join(extensionPath, 'content.js');
+    const copiedContentScriptSource = fs.readFileSync(copiedContentScriptPath, 'utf8');
+    fs.writeFileSync(copiedContentScriptPath,
+      "globalThis.__blbSuiteContentBundleEvaluationCountV1 = (globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0) + 1;\\n" + copiedContentScriptSource
+    );
     manifest.host_permissions = [...new Set([
       ...(manifest.host_permissions || []),
       'https://www.blueletterbible.org/*',
