@@ -2336,24 +2336,54 @@ const runtimeContentScriptRegistrationLocks = new Map();
 function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   // Match-pattern exclusions run before Chromium injects registered scripts.
   // The full JavaScript classifier cannot be represented as a match pattern,
-  // so cover its known path/query keywords here; hostname policy remains gated
-  // by the existing eligibility checks.
-  const match = String(pattern || '').match(/^(https?):\/\/([^/]+)\/\*$/);
+  // so cover its known path/query keywords with conservative boundary prefixes.
+  const match = String(pattern || '').match(/^(https?):\\/\\/([^/]+)\\/\\*$/);
   if (!match) return [];
   const [, scheme, hostname] = match;
   const keywords = new Set([
     ...(Array.isArray(BLBShared.sensitiveSiteUrlKeywords) ? BLBShared.sensitiveSiteUrlKeywords : []),
     'tamil', 'tamizh'
   ]);
+  const boundaryPrefixes = ['/', '=', '%20', '+'];
+  const boundarySuffixes = ['/', '-', '_', '.', '%20', '+', '&', '?', '='];
+  const shortBoundaryKeywords = new Set(['lab', 'claim', 'tax', 'legal']);
   const exclusions = new Set();
+
   for (const value of keywords) {
     const keyword = String(value || '').trim().toLowerCase();
     if (!keyword) continue;
-    for (const variant of new Set([
-      keyword, keyword.toUpperCase(),
-      keyword.replace(/-/g, '*'),
-      keyword.toUpperCase().replace(/-/g, '*')
-    ])) exclusions.add(`${scheme}://${hostname}/*${variant}*`);
+    const variants = new Set([keyword, keyword.toUpperCase()]);
+    if (keyword === 'personal-data') {
+      variants.add('personal*data');
+      variants.add('PERSONAL*DATA');
+    }
+
+    // These short words are common substrings of ordinary URLs (for example,
+    // "tax" in "syntax" and "lab" in "label"). Require a URL token boundary
+    // on both sides so normal pages are not unnecessarily excluded.
+    if (shortBoundaryKeywords.has(keyword)) {
+      for (const variant of variants) {
+        for (const prefix of boundaryPrefixes) {
+          for (const suffix of boundarySuffixes) {
+            exclusions.add(`${scheme}://${hostname}/*${prefix}${variant}${suffix}*`);
+          }
+          exclusions.add(`${scheme}://${hostname}/*${prefix}${variant}`);
+        }
+      }
+      continue;
+    }
+
+    // Other keywords require a token boundary before the word. The trailing
+    // wildcard covers path suffixes and query values, including encoded spaces.
+    if (keyword === 'tamil' || keyword === 'tamizh') {
+      for (const variant of variants) exclusions.add(`${scheme}://${hostname}/*${variant}*`);
+      continue;
+    }
+    for (const variant of variants) {
+      for (const prefix of boundaryPrefixes) {
+        exclusions.add(`${scheme}://${hostname}/*${prefix}${variant}*`);
+      }
+    }
   }
   return [...exclusions];
 }
