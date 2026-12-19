@@ -44,7 +44,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     ])];
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
     fs.writeFileSync(path.join(extensionPath, probeFile),
-      "globalThis.__blbConditionalRegistrationProbe = (globalThis.__blbConditionalRegistrationProbe || 0) + 1;\n");
+      "globalThis.__blbConditionalRegistrationProbe = (globalThis.__blbConditionalRegistrationProbe || 0) + 1;\nif (document.documentElement) document.documentElement.setAttribute('data-blb-conditional-probe', '1');\n");
     execFileSync(process.execPath, [
       path.resolve(__dirname, '../../scripts/generate-kjv-gzip-assets.cjs'),
       extensionPath
@@ -79,7 +79,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
       status: 200,
       contentType: 'text/html',
-      body: '<!doctype html><html><head><title>BLB registration feasibility</title></head><body><script>window.__probeAtFirstInlineScript = globalThis.__blbConditionalRegistrationProbe || 0;</script><main>John 3:16</main></body></html>'
+      body: '<!doctype html><html><head><title>BLB registration feasibility</title></head><body><script>window.__probeAtFirstInlineScript = document.documentElement.getAttribute("data-blb-conditional-probe") === "1" ? 1 : 0;</script><main>John 3:16</main></body></html>'
     }));
     await page.goto('https://www.blueletterbible.org/kjv/jhn/3/16/', { waitUntil: 'domcontentloaded' });
 
