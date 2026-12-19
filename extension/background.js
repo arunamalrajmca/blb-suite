@@ -2485,7 +2485,7 @@ async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_S
       await permissionCheck(tab) &&
       await shouldInjectContentScriptForTab(tab, latestSettings);
     if (!stillEligible) {
-      await unregisterRuntimeContentScriptForPattern(pattern);
+      await unregisterRuntimeContentScriptForPattern(pattern, {skipPendingRegistrationWait:true});
       return false;
     }
     return true;
@@ -2543,8 +2543,17 @@ async function ensureRuntimeContentScriptRegistered(tab, files = BLB_CONTENT_SCR
   }
 }
 
-async function unregisterRuntimeContentScriptForPattern(pattern) {
+async function unregisterRuntimeContentScriptForPattern(pattern, options = {}) {
   const id = runtimeContentScriptIdForPattern(pattern);
+  // Opt-out/revocation cleanup must wait for a registration already in flight
+  // before its final registry check. Otherwise a slower register/update (now
+  // carrying pre-injection exclusions) can finish after cleanup and leave a
+  // stale persistent registration behind. Registration's own post-check
+  // opts out of this wait to avoid waiting on itself.
+  if (options.skipPendingRegistrationWait !== true) {
+    const pendingRegistration = runtimeContentScriptRegistrationLocks.get(id);
+    if (pendingRegistration) await pendingRegistration.catch(() => {});
+  }
   if (!chrome.scripting?.getRegisteredContentScripts || !chrome.scripting?.unregisterContentScripts) {
     return false;
   }
