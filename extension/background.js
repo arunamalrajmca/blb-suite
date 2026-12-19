@@ -5693,10 +5693,11 @@ function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], op
     return null;
   }
 
-  // The relaxed two-word rule applies only when the complete selection is
-  // exactly two words. Accept any exact contiguous KJV pair, including common
-  // wording such as "of God"; never use this rule to mine pairs from prose.
-  if (words.length === 2) {
+  // Relaxed short-selection rules apply only when the complete selection
+  // contains exactly two or exactly three words. Accept any exact contiguous
+  // KJV phrase, including common wording such as "of God" or "came to pass";
+  // never use these rules to mine short fragments from longer prose.
+  if (words.length === 2 || words.length === 3) {
     const phrase = words.join(' ');
     if (isExcludedVerseWording(phrase) || !findExactKjvPhraseInLoadedCorpus(words)) {
       kjvPassageQueryCache.set(cacheKey, null);
