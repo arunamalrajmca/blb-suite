@@ -98,7 +98,7 @@ if (bibleRefFiles.length !== 1 || bibleRefFiles[0] !== 'redirect-bibleref-ranges
 } else pass('BibleRef range redirect remains a separate single-file bundle');
 
 const runtimeRegistrationStart = background.indexOf('async function registerRuntimeContentScriptForPattern(');
-const runtimeRegistrationEnd = background.indexOf('\\nasync function ensureRuntimeContentScriptRegistered(', runtimeRegistrationStart);
+const runtimeRegistrationEnd = background.indexOf('\nasync function ensureRuntimeContentScriptRegistered(', runtimeRegistrationStart);
 const runtimeRegistration = runtimeRegistrationStart >= 0 && runtimeRegistrationEnd > runtimeRegistrationStart
   ? background.slice(runtimeRegistrationStart, runtimeRegistrationEnd)
   : '';
@@ -109,7 +109,7 @@ if (!runtimeRegistration.includes("runAt:'document_start'") || !runtimeRegistrat
 }
 
 const localRegistrationStart = background.indexOf('async function reconcileLocalFileContentScriptRegistration(');
-const localRegistrationEnd = background.indexOf('\\nasync function reconcileRuntimeContentScriptRegistrationsNow', localRegistrationStart);
+const localRegistrationEnd = background.indexOf('\nasync function reconcileRuntimeContentScriptRegistrationsNow', localRegistrationStart);
 const localRegistration = localRegistrationStart >= 0 && localRegistrationEnd > localRegistrationStart
   ? background.slice(localRegistrationStart, localRegistrationEnd)
   : '';
