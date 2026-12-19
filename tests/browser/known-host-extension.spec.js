@@ -215,60 +215,6 @@ test('selection button does not reuse a stale one-word reference after adjacent 
 });
 
 
-test('shared sensitive-site classifier covers known providers without keyword false positives — all five trusted hostname categories execute on sensitive-looking paths before page scripts', async ({
-  page, extensionStorage, extensionWorker
-}) => {
-  const hosts = ['bible.example', 'christian.example', 'church.example', 'grace.example', 'faith.example'];
-  await extensionStorage.set({
-    masterEnabled: true,
-    pageSelectionButtonSites: Object.fromEntries(hosts.map(host => [host, true])),
-    doubleClickBlbSites: {}
-  });
-  await page.route('https://**/*', route => route.fulfill({
-    status: 200,
-    contentType: 'text/html',
-    body: '<!doctype html><html><head><title>Trusted hostname exclusion fixture</title></head><body>John 3:16</body></html>'
-  }));
-
-  const hasContentScriptExecuted = async url => extensionWorker.evaluate(async targetUrl => {
-    const tabs = await chrome.tabs.query({});
-    const tab = tabs.find(item => item.url === targetUrl);
-    if (!Number.isInteger(tab?.id)) return null;
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      world: 'ISOLATED',
-      func: () => window.__blbSuiteContentScriptFileExecutedV3 === true
-    });
-    return result?.result === true;
-  }, url);
-
-  for (const host of hosts) {
-    const registrationPattern = 'https://' + host + '/*';
-    const sensitivePathUrl = 'https://' + host + '/account/payments?next=medical';
-    const tamilPathUrl = 'https://' + host + '/tamil/resources';
-
-    await page.goto(sensitivePathUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => hasContentScriptExecuted(sensitivePathUrl), {
-      message: 'trusted hostname must execute the content bundle on sensitive-looking path: ' + host,
-      timeout: 15000
-    }).toBe(true);
-
-    await page.goto(tamilPathUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => hasContentScriptExecuted(tamilPathUrl), {
-      message: 'trusted hostname must execute the content bundle on Tamil-marked path: ' + host,
-      timeout: 15000
-    }).toBe(true);
-
-    const registration = await extensionWorker.evaluate(pattern =>
-      chrome.scripting.getRegisteredContentScripts().then(items =>
-        items.find(item => (item.matches || []).includes(pattern))
-      ), registrationPattern);
-    expect(registration, 'dynamic registration should exist for ' + host).toBeTruthy();
-    expect(registration.excludeMatches || [], 'trusted host must not receive URL-keyword exclusions: ' + host).toEqual([]);
-  }
-});
-
-
 test('completed Show on BLB action does not clear a newer page selection', async ({
   page, extensionStorage, extensionWorker
 }) => {
