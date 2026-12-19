@@ -2340,6 +2340,12 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   const match = String(pattern || '').match(/^(https?):\/\/([^/]+)\/\*$/);
   if (!match) return [];
   const [, scheme, hostname] = match;
+  // Blue Letter Bible is the extension's trusted destination. Do not suppress
+  // its own pages because a MultiVerse query happens to contain a generic
+  // sensitive keyword (for example, "payments" or "medical").
+  const normalizedHostname = hostname.toLowerCase().replace(/^\*\./, '');
+  if (normalizedHostname === 'blueletterbible.org' ||
+      normalizedHostname.endsWith('.blueletterbible.org')) return [];
   const keywords = new Set([
     ...(Array.isArray(BLBShared.sensitiveSiteUrlKeywords) ? BLBShared.sensitiveSiteUrlKeywords : []),
     'tamil', 'tamizh'
