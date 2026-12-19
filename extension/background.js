@@ -2102,6 +2102,17 @@ const BLB_CONTENT_SCRIPT_FILES = [
   'content.js'
 ];
 
+const BLB_RUNTIME_CONTENT_SCRIPT_PATTERNS = Object.freeze([
+  `https://${BLB_HOSTNAME}/*`,
+  `https://www.${BLB_HOSTNAME}/*`
+]);
+const LOCAL_FILE_RUNTIME_CONTENT_SCRIPT_PATTERN = 'file:///*';
+const LOCAL_FILE_CONTENT_SCRIPT_PATTERNS = Object.freeze([
+  'file:///*.pdf',
+  'file:///*.html',
+  'file:///*.htm'
+]);
+
 // Global ScriptTagger handling is deliberately isolated from the full Suite
 // bundle on ordinary sites. Known Bible translation hosts retain the full
 // bundle because they also need supported non-KJV-to-KJV page redirects.
@@ -2187,6 +2198,19 @@ async function hasHostAccessForTab(tab) {
   if (!pattern || !chrome.permissions?.contains) return false;
   try { return await chrome.permissions.contains({origins:[pattern]}); }
   catch (_) { return false; }
+}
+
+function isSupportedLocalFileUrl(url) {
+  const value = String(url || '');
+  return /^file:\/\//i.test(value) && /\.(?:pdf|html?|htm)(?:$|[?#])/i.test(value);
+}
+
+async function isLocalFileSchemeAccessAllowed() {
+  try {
+    return await chrome.extension.isAllowedFileSchemeAccess();
+  } catch (_) {
+    return false;
+  }
 }
 
 // Local files and Chromium's built-in PDF viewer use browser-managed file
@@ -2304,6 +2328,7 @@ function schedulePersistedRuntimeContentScriptAudit() {
 }
 
 const contentScriptInjectionLocks = new Map();
+const localFileContentScriptInjectionLocks = new Map();
 // Different tabs on the same origin can request the same persistent script
 // registration concurrently. Serialize by registration ID, not only by tab.
 const runtimeContentScriptRegistrationLocks = new Map();
