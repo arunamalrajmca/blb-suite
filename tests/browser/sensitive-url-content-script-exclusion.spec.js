@@ -10,6 +10,7 @@ test('persistent host registrations exclude sensitive path and query URLs before
     'https://example.com/account/?topic=tax',
     'https://example.com/account/?topic=tax%20claim',
     'https://example.com/account/?topic=medical%20record',
+    'https://example.com/account/?topic=medical+record',
     'https://example.com/articles/tamil-content/'
   ];
   await extensionStorage.set({
@@ -43,6 +44,7 @@ test('persistent host registrations exclude sensitive path and query URLs before
   expect(registration, 'example.com dynamic registration should exist').toBeTruthy();
   expect(registration.excludeMatches).toContain('https://example.com/*medical-record*');
   expect(registration.excludeMatches).toContain('https://example.com/*MEDICAL-RECORD*');
+  expect(registration.excludeMatches).toContain('https://example.com/*medical*record*');
   expect(registration.excludeMatches).toContain('https://example.com/*tax*');
   expect(registration.excludeMatches).toContain('https://example.com/*tamil*');
   expect(registration.excludeMatches).toContain('https://example.com/*tamizh*');
