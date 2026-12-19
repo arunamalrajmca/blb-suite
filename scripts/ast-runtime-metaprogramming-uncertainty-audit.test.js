@@ -345,6 +345,7 @@ test('proves the production Study and master-toggle Promise queue callback owner
   // These public wrappers receive only fixed data arguments from their callers.
   // Do not reintroduce arbitrary rest-argument forwarding that obscures whether
   // caller-controlled values can cross an internal callback boundary.
+  const productionSources = background + '\n' + studyService;
   const wrappers = [
     ['updateStudyAutoStopMinutes', 'value, refreshAlarm', 'updateStudyAutoStopMinutesUnlocked(value, refreshAlarm)'],
     ['startStudyTopicFromPopup', 'title, note = "", refreshAlarm', 'startStudyTopicFromPopupUnlocked(title, note, refreshAlarm)'],
@@ -362,9 +363,9 @@ test('proves the production Study and master-toggle Promise queue callback owner
   ];
   for (const [name, parameters, forwarded] of wrappers) {
     const signature = `function ${name}(${parameters})`;
-    assert.ok(background.includes(signature), `missing explicit wrapper signature: ${signature}`);
-    assert.ok(background.includes(forwarded), `missing fixed argument forwarding: ${forwarded}`);
-    assert.ok(!background.includes(`function ${name}(...args)`), `variadic wrapper reintroduced: ${name}`);
+    assert.ok(productionSources.includes(signature), `missing explicit wrapper signature: ${signature}`);
+    assert.ok(productionSources.includes(forwarded), `missing fixed argument forwarding: ${forwarded}`);
+    assert.ok(!productionSources.includes(`function ${name}(...args)`), `variadic wrapper reintroduced: ${name}`);
   }
 });
 
