@@ -433,20 +433,25 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(['KJV_PHRASE', 'KJV_REFERENCE_RANGE']).toContain(result.decisionType);
   });
 
-  test('standalone two-word KJV selections allow any exact contiguous pair, but longer selections do not emit two-word fragments', async ({ extensionWorker }) => {
+  test('standalone two- and three-word KJV selections allow any exact contiguous phrase', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
-      const standalone = await classifySelectionForBlb('of God');
+      const standalonePair = await classifySelectionForBlb('of God');
+      const standaloneTriple = await classifySelectionForBlb('came to pass');
       const longer = await classifySelectionForBlb('The word of God is quick and powerful');
       return {
-        standaloneType: standalone.type,
-        standaloneQuery: standalone.kjvPassageQuery,
+        pairType: standalonePair.type,
+        pairQuery: standalonePair.kjvPassageQuery,
+        tripleType: standaloneTriple.type,
+        tripleQuery: standaloneTriple.kjvPassageQuery,
         longerType: longer.type,
         longerQuery: longer.kjvPassageQuery
       };
     });
 
-    expect(result.standaloneType).toBe('KJV_PASSAGE');
-    expect(result.standaloneQuery).toBe('"of god"');
+    expect(result.pairType).toBe('KJV_PASSAGE');
+    expect(result.pairQuery).toBe('"of god"');
+    expect(result.tripleType).toBe('KJV_PASSAGE');
+    expect(result.tripleQuery).toBe('"came to pass"');
     expect(result.longerType).toBe('KJV_PASSAGE');
     expect(result.longerQuery).not.toBe('"of god"');
     expect(result.longerQuery).toContain('word of god');
