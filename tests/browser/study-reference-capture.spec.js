@@ -234,6 +234,14 @@ test('Study capture reinjection cancels obsolete DOM-ready callbacks', async ({
   page, context, extensionWorker
 }) => {
   await routeBlbFixture(context);
+  // Runtime registration is asynchronous now; wait until the BLB bundle is
+  // persistently registered before exercising document-start behavior.
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    (await chrome.scripting.getRegisteredContentScripts()).some(script =>
+      (script.matches || []).includes('https://www.blueletterbible.org/*') &&
+      (script.js || []).includes('content.js')
+    )
+  ), { timeout: 15000 }).toBe(true);
   await page.goto(blbOrigin + '/kjv/jhn/3/16/', { waitUntil: 'domcontentloaded' });
   const tabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
