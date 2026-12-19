@@ -2207,7 +2207,9 @@ function isSupportedLocalFileUrl(url) {
 
 async function isLocalFileSchemeAccessAllowed() {
   try {
-    return await chrome.extension.isAllowedFileSchemeAccess();
+    return await new Promise(resolve => {
+      chrome.extension.isAllowedFileSchemeAccess(allowed => resolve(allowed === true));
+    });
   } catch (_) {
     return false;
   }
@@ -7394,8 +7396,8 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     : tab;
   if ((changeInfo.url || changeInfo.status === 'complete') &&
       activationTab?.url && isHttpPageUrl(activationTab.url)) {
-    chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(async data => {
-      if (!(await shouldInjectContentScriptForTab(activationTab, data))) return null;
+    chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(async data => {
+      if (data.masterEnabled === false || !(await shouldInjectContentScriptForTab(activationTab, data))) return null;
       if (changeInfo.status === 'complete' && activationTab.url === tab?.url) {
         // A startup/master-toggle recovery can already be activating this tab
         // while its new BLB document is committing. Reusing that in-flight
