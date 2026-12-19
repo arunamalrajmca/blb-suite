@@ -156,6 +156,7 @@ test('production conditional content-script registration lifecycle for BLB and l
     }));
     await expect.poll(() => readMarker(offUrl), { timeout: 20000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     const blbRegistration = await expectRegistration('https://www.blueletterbible.org/*');
+    expect(await worker.evaluate(() => isSensitiveSiteUrl('https://www.blueletterbible.org/tools/MultiVerse.cfm?topic=tax'))).toBe(false);
     expect(blbRegistration.js).toEqual(productionFiles);
     expect(blbRegistration.excludeMatches || []).toEqual([]);
     expect(blbRegistration.runAt).toBe('document_start');
