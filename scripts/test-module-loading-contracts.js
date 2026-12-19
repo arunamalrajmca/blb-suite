@@ -335,7 +335,7 @@ if (!content.includes('BLBShared.hostnames.blb') || !background.includes('BLBSha
 
 const runtimeScriptReferences = new Set([
   'background.js',
-  ...((manifest.content_scripts || []).flatMap(entry => entry.js || []))
+  ...expectedContentScripts
 ]);
 for (const htmlFile of ['extension/popup.html', 'extension/Tutorial.html', 'extension/multiverse-post.html']) {
   const html = read(htmlFile);
