@@ -4449,6 +4449,10 @@ const contentSettingsCleanup = () => {
   sourcePassageClickCleanup = () => {};
   theKingsBibleClickCleanup();
   theKingsBibleClickCleanup = () => {};
+  for (const eventName of ['popstate', 'hashchange', 'pageshow']) {
+    window.removeEventListener(eventName, syncEffectiveMasterForCurrentRoute);
+  }
+  try { window.navigation?.removeEventListener?.('navigate', syncEffectiveMasterAfterNavigation); } catch (_) {}
   chrome.storage.onChanged.removeListener(handleContentSettingsChanged);
   chrome.runtime.onMessage.removeListener(contentScriptRefreshHandshakeListener);
   if (globalThis.__blbContentSettingsCleanup === contentSettingsCleanup) {
