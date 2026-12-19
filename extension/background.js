@@ -5693,7 +5693,23 @@ function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], op
     return null;
   }
 
-  // For a short selection, 2-word seeds preserve legitimate 2- and 3-word
+  // The relaxed two-word rule applies only when the complete selection is
+  // exactly two words. Accept any exact contiguous KJV pair, including common
+  // wording such as "of God"; never use this rule to mine pairs from prose.
+  if (words.length === 2) {
+    const phrase = words.join(' ');
+    if (isExcludedVerseWording(phrase) || !findExactKjvPhraseInLoadedCorpus(words)) {
+      kjvPassageQueryCache.set(cacheKey, null);
+      return null;
+    }
+    const query = makeQuotedCriteriaOrQuery([phrase]);
+    kjvPassageQueryCache.set(cacheKey, query);
+    return query;
+  }
+
+  // For selections longer than two words, require at least a 3-word match.
+  // This prevents ordinary prose from generating independent 2-word searches.
+  // For a short selection, 2-word seeds preserve legitimate 3-word phrase searches.
   // KJV phrase searches. For a long selection, use 4-word seeds first so an
   // ordinary article containing thousands of common 2-word combinations does
   // not cause a quadratic-style corpus comparison. A short-phrase fallback
@@ -5719,7 +5735,7 @@ function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], op
   let quoteMatch;
   while ((quoteMatch = quoteRe.exec(cacheKey))) {
     const quoteWords = normalizeKjvPassageWords(quoteMatch[1]);
-    if (quoteWords.length >= KJV_PASSAGE_MIN_WORDS) {
+    if (quoteWords.length >= 3) {
       const prefixWords = normalizeKjvPassageWords(cacheKey.slice(0, quoteMatch.index));
       quotedSegments.push({words:quoteWords, start:prefixWords.length});
     }
@@ -5808,7 +5824,7 @@ function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], op
       const matchText = String(match?.text || '').trim() || words.slice(match?.selectionStart || 0, match?.selectionEnd || 0).join(' ');
       const residualShortCandidate = allowResidualProseTerms && match && match.length === 2
         && isResidualProseShortKjvPhraseCandidate(normalizeKjvPassageWords(matchText));
-      if (match && match.length >= seedLength
+      if (match && match.length >= 3
           && (isMeaningfulShortKjvPassage(matchText, match.length) || residualShortCandidate)
           && !isExcludedVerseWording(matchText)) {
         matches.push({length:match.length, text:matchText, selectionStart:match.selectionStart, selectionEnd:match.selectionEnd, verseId:`${entry[0]}:${entry[1]}:${entry[2]}`});
