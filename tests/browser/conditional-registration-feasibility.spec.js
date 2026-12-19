@@ -50,7 +50,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     const copiedContentScriptPath = path.join(extensionPath, 'content.js');
     const copiedContentScriptSource = fs.readFileSync(copiedContentScriptPath, 'utf8');
     fs.writeFileSync(copiedContentScriptPath,
-      "const __blbEntryCount = (globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0) + 1; globalThis.__blbSuiteContentBundleEvaluationCountV1 = __blbEntryCount; const __blbEntryDetails = globalThis.__blbSuiteContentBundleEvaluationDetailsV1 || []; __blbEntryDetails.push({ countAtEntry: __blbEntryCount, href: location.href, timeOrigin: performance.timeOrigin, stack: new Error('bundle-entry').stack }); globalThis.__blbSuiteContentBundleEvaluationDetailsV1 = __blbEntryDetails;\n" + copiedContentScriptSource
+      "(() => { const __doc = document; const __count = (__doc.__blbSuiteBundleEvaluationCountV1 || 0) + 1; __doc.__blbSuiteBundleEvaluationCountV1 = __count; const __details = __doc.__blbSuiteBundleEvaluationDetailsV1 || []; __details.push({ countAtEntry: __count, href: location.href, timeOrigin: performance.timeOrigin, stack: new Error('bundle-entry').stack }); __doc.__blbSuiteBundleEvaluationDetailsV1 = __details; })();\n" + copiedContentScriptSource
     );
     manifest.host_permissions = [...new Set([
       ...(manifest.host_permissions || []),
@@ -276,7 +276,9 @@ test('conditional registration feasibility: BLB document_start and local-file ma
           contentFileExecuted: globalThis.__blbSuiteContentScriptFileExecutedV3 === true,
           contentInitializerReached: globalThis.__blbSuiteContentScriptLoadedV2 === true,
           bundleEvaluationCount: globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0,
-          bundleEvaluationDetails: globalThis.__blbSuiteContentBundleEvaluationDetailsV1 || []
+          bundleEvaluationDetails: globalThis.__blbSuiteContentBundleEvaluationDetailsV1 || [],
+          documentBundleEvaluationCount: document.__blbSuiteBundleEvaluationCountV1 || 0,
+          documentBundleEvaluationDetails: document.__blbSuiteBundleEvaluationDetailsV1 || []
         })
       });
       return {
@@ -288,7 +290,8 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       mainFrame: {
         contentFileExecuted: true,
         contentInitializerReached: true,
-        bundleEvaluationCount: 1
+        bundleEvaluationCount: 1,
+        documentBundleEvaluationCount: 1
       }
     }).catch(async error => {
       const registered = await worker.evaluate(async id => {
