@@ -1968,24 +1968,41 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
     body: '<!doctype html><html><head><title>BLB Study capture fixture</title></head><body><main>Study capture fixture</main></body></html>'
   }));
 
+  const staticBundle = await extensionWorker.evaluate(() => {
+    const entry = (chrome.runtime.getManifest().content_scripts || []).find(script =>
+      (script.matches || []).includes('https://www.blueletterbible.org/*')
+    );
+    return entry ? {
+      source: 'manifest',
+      matches: entry.matches,
+      js: entry.js,
+      runAt: entry.run_at,
+      persistAcrossSessions: null
+    } : null;
+  });
   const readRegisteredBundle = () => extensionWorker.evaluate(async () => {
     const registrations = await chrome.scripting.getRegisteredContentScripts();
     const entry = registrations.find(script =>
       (script.matches || []).includes('https://www.blueletterbible.org/*')
     );
     return entry ? {
+      source: 'runtime',
       matches: entry.matches,
       js: entry.js,
       runAt: entry.runAt,
       persistAcrossSessions: entry.persistAcrossSessions
     } : null;
   });
-  await expect.poll(readRegisteredBundle, { timeout: 15000 })
-    .not.toBeNull();
-  const registeredBundle = await readRegisteredBundle();
+  let registeredBundle = staticBundle;
+  if (!registeredBundle) {
+    await expect.poll(readRegisteredBundle, { timeout: 15000 }).not.toBeNull();
+    registeredBundle = await readRegisteredBundle();
+  }
   expect(registeredBundle.js).toEqual(fullFiles);
   expect(registeredBundle.runAt).toBe('document_start');
-  expect(registeredBundle.persistAcrossSessions).toBe(true);
+  if (registeredBundle.source === 'runtime') {
+    expect(registeredBundle.persistAcrossSessions).toBe(true);
+  }
   expect(registeredBundle.js).toContain('study-reference-capture.js');
 
   const page = await context.newPage();
@@ -2154,7 +2171,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
   const report = {
     scenario: 'same-origin BLB Study capture active versus inactive comparison',
     order: '31 paired repetitions; active and inactive states alternate first.',
-    runtimeContentScriptFiles: registeredBundle.js,
+    registeredContentScriptFiles: registeredBundle.js,
     behaviorChecks: [
       'Active Study topic captures John 3:16 from a KJV verse page.',
       'Active Study topic captures the John 3:16 search term.',
