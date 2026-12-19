@@ -13,14 +13,14 @@ The candidate removes the unconditional 22-file `manifest.content_scripts` entry
 - Master OFF removes the BLB and local-PDF registrations. The existing ordinary HTTP(S) site registration and redirect-only paths remain separate.
 - The manifest declares `file:///*` host access for the dynamic local-PDF registration; the browser's separate **Allow access to file URLs** toggle remains user-controlled.
 
-A production-background Chromium integration test in PR #1458 currently covers the 10-phase lifecycle, including existing-tab activation, document-start injection on new BLB/local-PDF navigations, sensitive-site exclusion, ordinary-site behavior, OFF cleanup, and browser-restart recovery. Real Brave and Chrome Stable permission/update verification is still required before merge.
+A production-background Chromium integration test in PR #1458 currently covers the 11-phase lifecycle, including existing-tab activation, document-start injection on new BLB/local-PDF navigations, sensitive-site exclusion, ordinary-site behavior, OFF cleanup, and browser-restart recovery. Real Brave and Chrome Stable permission/update verification is still required before merge.
 
 
 ## Findings
 
 ### 1. Historical baseline: two declarations of the same 22-file isolated-world bundle
 
-Before the PR #1458 candidate, the manifest's declarative bundle loaded at `document_start` on Blue Letter Bible pages and supported local PDF/HTML/HTM files. The service worker separately maintained `BLB_CONTENT_SCRIPT_FILES` for dynamically registered ordinary-site features. Those two arrays contained the same 22 files in the same order. The candidate removes the static declaration and keeps the service-worker array as the single source of truth.
+Before the PR #1458 candidate, the manifest's declarative bundle loaded at `document_start` on Blue Letter Bible pages and also matched local document URLs. That broad match did not make local HTML/HTM a supported configurable feature: the popup's local-document preference is intentionally PDF-only. The service worker separately maintained `BLB_CONTENT_SCRIPT_FILES` for dynamically registered ordinary-site features. Those two arrays contained the same 22 files in the same order. The candidate removes the static declaration and keeps the service-worker array as the single source of truth, with local runtime registration explicitly restricted to PDFs.
 
 The shared bundle is:
 
