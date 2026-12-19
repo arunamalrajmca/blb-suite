@@ -31,7 +31,16 @@ test('content-script coverage includes BLB and local HTML/PDF runtime patterns',
   const localMatches = [...background.slice(localStart, localEnd).matchAll(/'([^']+)'/g)].map(match => match[1]);
   assert.deepEqual(localMatches, ['file:///*.pdf','file:///*.html','file:///*.htm']);
   assert(background.includes('BLB_RUNTIME_CONTENT_SCRIPT_PATTERNS'), 'BLB HTTPS origins must use runtime registration');
-  assert.equal((m.content_scripts || []).length, 0, 'manifest must not load the full bundle unconditionally');
+  assert.deepEqual((m.content_scripts || []).map(entry => ({
+    matches: entry.matches, js: entry.js, run_at: entry.run_at
+  })), [{
+    matches: [
+      'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+      'https://blueletterbible.org/tools/MultiVerse.cfm*'
+    ],
+    js: ['multiverse-tool-view.js', 'multiverse-default-tool-view-entry.js'],
+    run_at: 'document_start'
+  }], 'manifest may retain only the passive exact-route MultiVerse entry, never the full bundle');
   assert(m.host_permissions.includes('file:///*'), 'file-scheme permission must be declared for dynamic local-file registration');
 });
 test('page-selection module load order is explicit in runtime injection', () => {
@@ -128,7 +137,10 @@ test('GitHub is a sensitive destination and must never receive runtime scripts',
 
 test('Rediscover, Sagacity, and TSK use optional access and dynamic injection only', () => {
   const m = JSON.parse(read('manifest.json'));
-  assert.equal((m.content_scripts || []).length, 0, 'configured source sites must use runtime registration, not permanent manifest matches');
+  assert.deepEqual((m.content_scripts || []).map(entry => entry.matches || []).flat(), [
+    'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+    'https://blueletterbible.org/tools/MultiVerse.cfm*'
+  ], 'configured source sites must use runtime registration; only the passive MultiVerse route is declarative');
   for (const host of ['rediscover.bible','www.rediscover.bible','sagacityweb.com','www.sagacityweb.com','thetreasuryofscriptureknowledge.com','www.thetreasuryofscriptureknowledge.com']) {
     assert(!m.host_permissions.includes(`https://${host}/*`), `${host} must not become a required host permission`);
   }
