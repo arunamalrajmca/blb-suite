@@ -736,7 +736,7 @@ jobs:
         with:
           name: blb-suite-focused-behavior-diagnostics
           path: |
-            test-results/selection-action-timing.json
+            test-results/
             playwright-report/
           if-no-files-found: ignore
           retention-days: 14
