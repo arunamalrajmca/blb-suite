@@ -371,7 +371,9 @@ function parseMercyHouseBibleLink(href) {
 // resolver confirms that the link maps to a valid KJV passage.
 function installChristianityLinkRedirect(isEnabled) {
   const handleSourcePassageClick = event => {
-    if (!isEnabled()) return;
+    // A supported SPA can navigate to a sensitive route without reinjecting
+    // the content script. Reclassify the live URL for every intercepted click.
+    if (!isEnabled() || isSensitiveSiteUrl(location.href)) return;
     // A string detail crosses Chrome's MAIN/ISOLATED world boundary
     // without exposing a page-owned object to the extension world.
     let detail = null;
