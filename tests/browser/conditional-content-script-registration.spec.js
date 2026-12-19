@@ -80,7 +80,7 @@ test('production conditional content-script registration lifecycle for BLB and l
       run_at: 'document_start',
       exclude_matches: expect.arrayContaining([
         'https://*.blueletterbible.org/tools/MultiVerse.cfm*=tax',
-        'https://*.blueletterbible.org/tools/MultiVerse.cfm*=medical*',
+        'https://*.blueletterbible.org/tools/MultiVerse.cfm*=medical-*',
         'https://*.blueletterbible.org/tools/MultiVerse.cfm*tamil*'
       ])
     }]);
