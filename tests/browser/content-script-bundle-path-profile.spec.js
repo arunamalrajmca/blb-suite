@@ -1968,16 +1968,23 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
     body: '<!doctype html><html><head><title>BLB Study capture fixture</title></head><body><main>Study capture fixture</main></body></html>'
   }));
 
-  const manifestScripts = await extensionWorker.evaluate(() => {
-    const manifest = chrome.runtime.getManifest();
-    const entry = (manifest.content_scripts || []).find(script =>
+  const registeredBundle = await extensionWorker.evaluate(async () => {
+    const registrations = await chrome.scripting.getRegisteredContentScripts();
+    const entry = registrations.find(script =>
       (script.matches || []).includes('https://www.blueletterbible.org/*')
     );
-    return entry ? { matches: entry.matches, js: entry.js } : null;
+    return entry ? {
+      matches: entry.matches,
+      js: entry.js,
+      runAt: entry.runAt,
+      persistAcrossSessions: entry.persistAcrossSessions
+    } : null;
   });
-  expect(manifestScripts, 'BLB pages should use the manifest content-script registration').not.toBeNull();
-  expect(manifestScripts.js).toEqual(fullFiles);
-  expect(manifestScripts.js).toContain('study-reference-capture.js');
+  expect(registeredBundle, 'BLB pages should use the persistent runtime content-script registration').not.toBeNull();
+  expect(registeredBundle.js).toEqual(fullFiles);
+  expect(registeredBundle.runAt).toBe('document_start');
+  expect(registeredBundle.persistAcrossSessions).toBe(true);
+  expect(registeredBundle.js).toContain('study-reference-capture.js');
 
   const page = await context.newPage();
   const pageErrors = [];
@@ -2154,7 +2161,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
       'Uncategorized/inactive Study state captures no references, search terms, or Strong entries.'
     ],
     caveats: [
-      'Both variants use the same production 22-file manifest content-script bundle; only Study topic state differs.',
+      'Both variants use the same production 22-file runtime content-script bundle; only Study topic state differs.',
       'V8 CPU samples measure renderer-side extension content-script work, not background service-worker CPU.',
       'Renderer heap includes page and isolated-world overhead; it is not extension-object-only memory.'
     ],
