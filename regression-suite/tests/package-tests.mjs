@@ -22,14 +22,16 @@ test('required HTTP/HTTPS host permissions', () => {
   assert(m.host_permissions.includes('file:///*'), 'file-scheme host permission must support dynamic local-file registration');
   assert(!m.host_permissions.includes('https://chatgpt.com/*'), 'ChatGPT access must not be required at install time');
 });
-test('content-script coverage includes BLB and local HTML/PDF runtime patterns', () => {
+test('content-script coverage includes BLB and PDF-only local runtime patterns', () => {
   const m = JSON.parse(read('manifest.json'));
   const background = read('background.js');
   const localStart = background.indexOf('const LOCAL_FILE_CONTENT_SCRIPT_PATTERNS = Object.freeze([');
   const localEnd = background.indexOf(']);', localStart);
   assert(localStart >= 0 && localEnd > localStart, 'local-file runtime match patterns missing');
   const localMatches = [...background.slice(localStart, localEnd).matchAll(/'([^']+)'/g)].map(match => match[1]);
-  assert.deepEqual(localMatches, ['file:///*.pdf','file:///*.html','file:///*.htm']);
+  assert.deepEqual(localMatches, ['file:///*.pdf']);
+  const localUrlCheck = background.match(/function isSupportedLocalFileUrl\(url\) \{[\s\S]*?\n\}/)?.[0] || '';
+  assert(localUrlCheck.includes('\\.pdf') && !/html|htm/i.test(localUrlCheck), 'local content-script eligibility must remain PDF-only');
   assert(background.includes('BLB_RUNTIME_CONTENT_SCRIPT_PATTERNS'), 'BLB HTTPS origins must use runtime registration');
   assert.deepEqual((m.content_scripts || []).map(entry => ({
     matches: entry.matches, js: entry.js, run_at: entry.run_at
