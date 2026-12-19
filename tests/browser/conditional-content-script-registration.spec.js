@@ -5,7 +5,7 @@ const { execFileSync } = require('child_process');
 const { pathToFileURL } = require('url');
 const { chromium, expect, test } = require('@playwright/test');
 
-test('production conditional content-script registration lifecycle for BLB and local files', async ({}, testInfo) => {
+test('production conditional content-script registration lifecycle for BLB and local PDFs', async ({}, testInfo) => {
   test.setTimeout(10 * 60 * 1000);
   const sourceExtensionPath = path.resolve(__dirname, '../../extension');
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-production-lifecycle-prototype-'));
@@ -104,8 +104,10 @@ test('production conditional content-script registration lifecycle for BLB and l
     await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get({ masterEnabled: null })).masterEnabled), { timeout: 10000 }).toBe(true);
     await expectRegistration('https://www.blueletterbible.org/*');
     await expectRegistration('https://blueletterbible.org/*');
-    const initialLocalRegistration = await expectRegistration('file:///*.html');
-    expect(initialLocalRegistration.matches).toEqual(expect.arrayContaining(['file:///*.pdf', 'file:///*.html', 'file:///*.htm']));
+    const initialLocalRegistration = await expectRegistration('file:///*.pdf');
+    expect(initialLocalRegistration.matches).toEqual(['file:///*.pdf']);
+    await expectNoRegistration('file:///*.pdf');
+    await expectNoRegistration('file:///*.htm');
     expect(initialLocalRegistration.js).toEqual(productionFiles);
     finish('production service worker started with initial BLB and local-file registrations settled');
 
@@ -115,13 +117,7 @@ test('production conditional content-script registration lifecycle for BLB and l
       doubleClickBlbSites: {}
     }));
     await expectNoRegistration('https://www.blueletterbible.org/*');
-    await expectNoRegistration('file:///*.html');
-    const localHtmlOffPath = path.join(tempRoot, 'local-master-off.html');
-    fs.writeFileSync(localHtmlOffPath, '<!doctype html><html><body>Local HTML while OFF</body></html>');
-    const localHtmlOffUrl = pathToFileURL(localHtmlOffPath).href;
-    const localFilePage = await context.newPage();
-    await localFilePage.goto(localHtmlOffUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => readMarker(localHtmlOffUrl), { timeout: 5000 }).toBeNull();
+    await expectNoRegistration('file:///*.pdf');
     const offUrl = 'https://www.blueletterbible.org/__conditional_lifecycle_master_off__/';
     const page = await context.newPage();
     await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
@@ -140,7 +136,7 @@ test('production conditional content-script registration lifecycle for BLB and l
     await expect.poll(() => multiVersePage.locator('html').getAttribute('data-blb-suite-default-tool-view-applied'), { timeout: 5000 }).toBe('1');
     expect(await multiVersePage.evaluate(() => window.__blbFormatToggleCount)).toBe(1);
     finish('passive MultiVerse manifest entry applied the default Tool View exactly once while master OFF');
-    finish('master OFF removed BLB/local-file registrations and suppressed both new-page bundles');
+    finish('master OFF removed BLB and local-PDF registrations and suppressed new-page bundles');
 
     // Exercise the real production current-tab activation path on the tab
     // that was already open while master was OFF.
@@ -148,14 +144,13 @@ test('production conditional content-script registration lifecycle for BLB and l
       masterEnabled: true, pageSelectionButtonSites: {}, doubleClickBlbSites: {}
     }));
     await expect.poll(() => readMarker(offUrl), { timeout: 20000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
-    await expect.poll(() => readMarker(localHtmlOffUrl), { timeout: 20000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     const blbRegistration = await expectRegistration('https://www.blueletterbible.org/*');
     expect(blbRegistration.js).toEqual(productionFiles);
     expect(blbRegistration.runAt).toBe('document_start');
     expect(blbRegistration.persistAcrossSessions).toBe(true);
-    const localOnRegistration = await expectRegistration('file:///*.html');
+    const localOnRegistration = await expectRegistration('file:///*.pdf');
     expect(localOnRegistration.persistAcrossSessions).toBe(true);
-    finish('master OFF-to-ON activated existing BLB/local tabs and registered the 22-file bundle persistently');
+    finish('master OFF-to-ON activated existing BLB tabs and registered the 22-file bundle persistently');
 
     const onUrl = 'https://www.blueletterbible.org/__conditional_lifecycle_master_on__/';
     await page.unroute('https://www.blueletterbible.org/**');
@@ -166,13 +161,8 @@ test('production conditional content-script registration lifecycle for BLB and l
     await page.goto(onUrl, { waitUntil: 'domcontentloaded' });
     await expect.poll(() => readMarker(onUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     expect(await page.evaluate(() => window.__bundlePresentAtFirstInlineScript)).toBe(true);
-    const localHtmlNextPath = path.join(tempRoot, 'local-master-on-next.html');
-    fs.writeFileSync(localHtmlNextPath, '<!doctype html><html><head><script>window.__bundlePresentAtFirstInlineScript = document.documentElement.getAttribute(\"data-blb-dynamic-bundle-at-document-start\") === \"1\";</script></head><body>Local HTML while ON</body></html>');
-    const localHtmlNextUrl = pathToFileURL(localHtmlNextPath).href;
-    await localFilePage.goto(localHtmlNextUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => readMarker(localHtmlNextUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
-    expect(await localFilePage.evaluate(() => window.__bundlePresentAtFirstInlineScript)).toBe(true);
-    finish('BLB and local HTML navigations received the full bundle before their first inline scripts');
+    finish('BLB navigation received the full bundle before its first inline script');
+
 
     await worker.evaluate(() => chrome.storage.local.set({
       pageSelectionButtonSites: { 'myaccount.google.com': true }
@@ -228,30 +218,26 @@ test('production conditional content-script registration lifecycle for BLB and l
     await expectNoRegistration('https://www.blueletterbible.org/*');
     await expectNoRegistration('https://example.com/*');
     await expectNoRegistration('file:///*.html');
+    await expectNoRegistration('file:///*.htm');
     const offAgainUrl = 'https://www.blueletterbible.org/__conditional_lifecycle_master_off_again__/';
     await page.goto(offAgainUrl, { waitUntil: 'domcontentloaded' });
     await expect.poll(() => readMarker(offAgainUrl), { timeout: 5000 }).toBeNull();
-    const localHtmlOffAgainPath = path.join(tempRoot, 'local-master-off-again.html');
-    fs.writeFileSync(localHtmlOffAgainPath, '<!doctype html><html><body>Local HTML after OFF</body></html>');
-    const localHtmlOffAgainUrl = pathToFileURL(localHtmlOffAgainPath).href;
-    await localFilePage.goto(localHtmlOffAgainUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => readMarker(localHtmlOffAgainUrl), { timeout: 5000 }).toBeNull();
     finish('master OFF removed BLB/local/ordinary registrations before future navigations');
 
     await worker.evaluate(() => chrome.storage.local.set({
       masterEnabled: true, pageSelectionButtonSites: {}, doubleClickBlbSites: {}
     }));
     await expectRegistration('https://www.blueletterbible.org/*');
-    await expectRegistration('file:///*.html');
+    await expectRegistration('file:///*.pdf');
     await context.close();
     context = null;
     worker = null;
     await launch();
     const restartRegistration = await expectRegistration('https://www.blueletterbible.org/*');
     expect(restartRegistration.js).toEqual(productionFiles);
-    const restartLocalRegistration = await expectRegistration('file:///*.html');
+    const restartLocalRegistration = await expectRegistration('file:///*.pdf');
     expect(restartLocalRegistration.js).toEqual(productionFiles);
-    finish('browser restart preserved or recovered persistent BLB and local-file registrations');
+    finish('browser restart preserved or recovered persistent BLB and local-PDF registrations');
 
     await testInfo.attach('conditional-registration-lifecycle-prototype.json', {
       body: JSON.stringify({
