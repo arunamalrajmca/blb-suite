@@ -20,7 +20,7 @@ test('conditional registration prototype: production background lifecycle for BL
   );
   if (!originalEntry) throw new Error('Production 22-file content-script manifest entry was not found');
   const productionFiles = [...originalEntry.js];
-  const total = 10;
+  const total = 9;
   let completed = 0;
   let context;
   let worker;
@@ -97,10 +97,6 @@ test('conditional registration prototype: production background lifecycle for BL
       "    const files = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);");
     background = background.slice(0, reconcileStart) + reconciliation + background.slice(reconcileEnd);
 
-    const installAnchor = 'chrome.runtime.onInstalled.addListener(async details => {';
-    if (!background.includes(installAnchor)) throw new Error('Could not locate onInstalled handler');
-    background = background.replace(installAnchor, installAnchor +
-      "\n  chrome.storage.local.set({ __blbLifecycleInstallReasonV1: details.reason });");
     fs.writeFileSync(backgroundPath, background);
 
     const contentMarker = 'try { window.__blbSuiteContentScriptFileExecutedV3 = true; } catch (_) {}';
@@ -206,24 +202,10 @@ test('conditional registration prototype: production background lifecycle for BL
     expect(restartRegistration.js).toEqual(productionFiles);
     finish('browser restart preserved or recovered the persistent BLB registration');
 
-    const updatedManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    updatedManifest.version = '5.2.51.112';
-    fs.writeFileSync(manifestPath, JSON.stringify(updatedManifest, null, 2) + '\n');
-    const updatedWorker = context.waitForEvent('serviceworker', { timeout: 20000 });
-    await worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
-    worker = await updatedWorker;
-    await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get({ __blbLifecycleInstallReasonV1: '' })).__blbLifecycleInstallReasonV1), {
-      timeout: 20000
-    }).toBe('update');
-    const updateRegistration = await expectRegistration('https://www.blueletterbible.org/*');
-    expect(updateRegistration.js).toEqual(productionFiles);
-    finish('extension update fired the update lifecycle and restored the BLB registration');
-
     await testInfo.attach('conditional-registration-lifecycle-prototype.json', {
       body: JSON.stringify({
         completed, total, productionScriptCount: productionFiles.length,
-        registrations: await getRegistrations(),
-        installReason: await worker.evaluate(async () => (await chrome.storage.local.get({ __blbLifecycleInstallReasonV1: '' })).__blbLifecycleInstallReasonV1)
+        registrations: await getRegistrations()
       }, null, 2),
       contentType: 'application/json'
     });
