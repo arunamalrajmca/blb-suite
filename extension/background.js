@@ -7628,17 +7628,31 @@ async function injectConfiguredTabsAfterExtensionUpdate() {
 
   const tabs = await chrome.tabs.query({});
   const eligibleTabs = [];
+  const eligibleLocalFileTabs = [];
+  const localFileAccessAllowed = await isLocalFileSchemeAccessAllowed();
   for (const tab of tabs) {
-    if (!tab?.id || !isHttpPageUrl(tab.url)) continue;
+    if (!tab?.id) continue;
+    if (isSupportedLocalFileUrl(tab.url)) {
+      if (localFileAccessAllowed) eligibleLocalFileTabs.push(tab);
+      continue;
+    }
+    if (!isHttpPageUrl(tab.url)) continue;
     if (await shouldInjectContentScriptForTab(tab, data)) eligibleTabs.push(tab);
   }
 
-  const outcomes = await Promise.all(eligibleTabs.map(async tab => ({
-    tabId:tab.id,
-    ok:await ensureContentScriptInTabWithRetry(tab.id, tab.url)
-  })));
+  const outcomes = await Promise.all([
+    ...eligibleTabs.map(async tab => ({
+      tabId:tab.id,
+      ok:await ensureContentScriptInTabWithRetry(tab.id, tab.url)
+    })),
+    ...eligibleLocalFileTabs.map(async tab => ({
+      tabId:tab.id,
+      ok:await ensureLocalFileContentScriptInTab(tab.id)
+    }))
+  ]);
+  const eligibleTabIds = [...eligibleTabs, ...eligibleLocalFileTabs].map(tab => tab.id);
   const result = {
-    eligibleTabIds:eligibleTabs.map(tab => tab.id),
+    eligibleTabIds,
     activatedTabIds:outcomes.filter(item => item.ok).map(item => item.tabId),
     failedTabIds:outcomes.filter(item => !item.ok).map(item => item.tabId)
   };
