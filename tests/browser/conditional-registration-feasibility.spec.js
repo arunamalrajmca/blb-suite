@@ -118,7 +118,8 @@ test('conditional registration prototype: production background lifecycle for BL
 
     await launch();
     await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get({ masterEnabled: null })).masterEnabled), { timeout: 10000 }).toBe(true);
-    finish('production service worker started with install defaults settled');
+    await expectRegistration('https://www.blueletterbible.org/*');
+    finish('production service worker started and initial BLB registration settled');
 
     await worker.evaluate(() => chrome.storage.local.set({
       masterEnabled: false,
