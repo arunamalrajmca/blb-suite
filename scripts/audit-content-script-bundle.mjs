@@ -96,7 +96,7 @@ if (JSON.stringify(expectedRuntimeFiles) !== JSON.stringify(runtimeFiles)) {
   pass('runtime bundle matches the approved 22-file dependency order');
 }
 
-for (const file of [...runtimeFiles, ...scriptTaggerFiles, ...bibleRefFiles, 'redirect-christianity-main-world.js']) {
+for (const file of [...runtimeFiles, ...scriptTaggerFiles, ...bibleRefFiles, ...manifestEntries.flatMap(entry => entry.js || []), 'redirect-christianity-main-world.js']) {
   if (!fs.existsSync(path.join(extension, file))) fail('referenced content-script file missing: ' + file);
 }
 if (process.exitCode !== 1) pass('all bundle and redirect script files exist');
