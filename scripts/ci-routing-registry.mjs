@@ -158,7 +158,7 @@ export const featureSpecs = [
     specs: ["tests/browser/e2e-core-user-actions.spec.js"]
   },
   {
-    paths: ["extension/multiverse-tool-view.js"],
+    paths: ["extension/multiverse-tool-view.js", "extension/multiverse-default-tool-view-entry.js"],
     specs: ["tests/browser/multiverse-tool-view.spec.js"]
   },
   {
