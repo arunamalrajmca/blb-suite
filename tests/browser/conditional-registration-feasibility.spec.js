@@ -113,10 +113,13 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       return item ? { matches: item.matches, js: item.js, runAt: item.runAt } : null;
     }, localProbeId);
     expect(localRegistration).toEqual({
-      matches: ['file:///*.pdf', 'file:///*.html', 'file:///*.htm'],
+      matches: ['file:///*.pdf', 'file:///*.html', 'file:///*.htm'].sort(),
       js: [probeFile],
       runAt: 'document_start'
     });
+    expect([...localRegistration.matches].sort()).toEqual([
+      'file:///*.pdf', 'file:///*.html', 'file:///*.htm'
+    ].sort());
     finish('local-file match patterns accepted by Chromium API');
   } finally {
     if (worker) {
