@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { execFileSync } = require('node:child_process');
 
 test('conditional registration feasibility: BLB document_start and local-file match patterns', async () => {
-  test.setTimeout(60000);
+  test.setTimeout(10 * 60 * 1000);
   const sourceExtensionPath = path.resolve(__dirname, '../../extension');
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-conditional-registration-'));
   const extensionPath = path.join(tempRoot, 'extension');
@@ -17,7 +17,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
   const existingTabProbeId = 'blb-feasibility-existing-tab-probe';
   const localHtmlPath = path.join(tempRoot, 'local-feasibility.html');
   const localPdfPath = path.join(tempRoot, 'local-feasibility.pdf');
-  const total = 9;
+  const total = 10;
   let completed = 0;
   let context;
   let worker;
@@ -305,6 +305,142 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     expect(originalContentScript.run_at).toBe('document_start');
     expect(bundlePageErrors).toEqual([]);
     finish('all 22 production content scripts dynamically registered in manifest order and initialized exactly once');
+
+    // Decision gate: compare a true no-content-script navigation against the
+    // exact same 22-file bundle, using paired alternating repetitions.
+    progress('31-pair no-script versus 22-file bundle profile', 'starting');
+    const profileCdp = await context.newCDPSession(bundlePage);
+    const profileExtensionId = await worker.evaluate(() => chrome.runtime.id);
+    const profileSamples = [];
+    const profileScenarios = [
+      { name: 'no content scripts', enabled: false },
+      { name: '22-file bundle', enabled: true }
+    ];
+    const profileRegistrationId = bundleRegistrationId;
+    const medianValue = values => {
+      const sorted = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+    };
+    try {
+      await profileCdp.send('Profiler.enable');
+      await profileCdp.send('HeapProfiler.enable');
+      for (let sample = 1; sample <= 31; sample++) {
+        const offset = (sample - 1) % profileScenarios.length;
+        const ordered = [...profileScenarios.slice(offset), ...profileScenarios.slice(0, offset)];
+        for (const scenario of ordered) {
+          const registered = await worker.evaluate(async ({ id, enabled, js }) => {
+            const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+            if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: [id] });
+            if (enabled) {
+              await chrome.scripting.registerContentScripts([{
+                id,
+                matches: ['https://www.blueletterbible.org/*'],
+                js,
+                runAt: 'document_start',
+                persistAcrossSessions: false
+              }]);
+            }
+            return (await chrome.scripting.getRegisteredContentScripts({ ids: [id] })).length === (enabled ? 1 : 0);
+          }, { id: profileRegistrationId, enabled: scenario.enabled, js: originalContentScript.js });
+          expect(registered, 'registration state for ' + scenario.name).toBe(true);
+
+          await profileCdp.send('Profiler.setSamplingInterval', { interval: 250 });
+          await profileCdp.send('Profiler.start');
+          const startedAt = Date.now();
+          await bundlePage.reload({ waitUntil: 'domcontentloaded' });
+          await bundlePage.waitForTimeout(250);
+          const stopped = await profileCdp.send('Profiler.stop');
+          const elapsedMs = Date.now() - startedAt;
+
+          const [profileTab] = await worker.evaluate(async url =>
+            chrome.tabs.query({ url }), bundlePage.url());
+          const [probe] = await worker.evaluate(async tabId => chrome.scripting.executeScript({
+            target: { tabId },
+            world: 'ISOLATED',
+            func: () => ({
+              fileExecuted: window.__blbSuiteContentScriptFileExecutedV3 === true,
+              initialized: window.__blbSuiteContentScriptLoadedV2 === true,
+              evaluationCount: globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0
+            })
+          }), profileTab.id);
+          const state = probe?.result || null;
+          if (scenario.enabled) {
+            expect(state, 'bundle should initialize for profile sample ' + sample).toMatchObject({
+              fileExecuted: true, initialized: true, evaluationCount: 1
+            });
+          } else {
+            expect(state, 'no-script state for profile sample ' + sample).toMatchObject({
+              fileExecuted: false, initialized: false, evaluationCount: 0
+            });
+          }
+
+          let extensionSampleCount = 0;
+          let sampledExtensionCpuUs = 0;
+          for (let index = 0; index < (stopped.profile.samples || []).length; index++) {
+            const node = stopped.profile.nodes.find(item => item.id === stopped.profile.samples[index]);
+            const url = node?.callFrame?.url || '';
+            if (!url.startsWith('chrome-extension://' + profileExtensionId + '/')) continue;
+            extensionSampleCount++;
+            sampledExtensionCpuUs += Number((stopped.profile.timeDeltas || [])[index] || 0);
+          }
+          await profileCdp.send('HeapProfiler.collectGarbage');
+          const heap = await profileCdp.send('Runtime.getHeapUsage');
+          const record = {
+            pair: sample,
+            scenario: scenario.name,
+            elapsedMs,
+            extensionSampleCount,
+            sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
+            rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
+            rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3))
+          };
+          profileSamples.push(record);
+          const completedSamples = profileSamples.length;
+          console.log('BLB_CONDITIONAL_REGISTRATION_PROFILE_PROGRESS ' + JSON.stringify({
+            completed: completedSamples, total: 62, remaining: 62 - completedSamples,
+            pair: sample, pairsTotal: 31, scenario: scenario.name
+          }));
+          console.log('BLB_CONDITIONAL_REGISTRATION_PROFILE_SAMPLE ' + JSON.stringify(record));
+        }
+      }
+    } finally {
+      await profileCdp.detach().catch(() => {});
+    }
+
+    const profileSummary = {};
+    for (const scenario of profileScenarios) {
+      const records = profileSamples.filter(record => record.scenario === scenario.name);
+      expect(records).toHaveLength(31);
+      profileSummary[scenario.name] = {
+        samples: records.length,
+        medianElapsedMs: Number(medianValue(records.map(record => record.elapsedMs)).toFixed(1)),
+        medianSampledExtensionCpuMs: Number(medianValue(records.map(record => record.sampledExtensionCpuMs)).toFixed(3)),
+        medianRendererUsedHeapMiB: Number(medianValue(records.map(record => record.rendererUsedHeapMiB)).toFixed(3)),
+        medianRendererTotalHeapMiB: Number(medianValue(records.map(record => record.rendererTotalHeapMiB)).toFixed(3))
+      };
+    }
+    const noScripts = profileSummary['no content scripts'];
+    const fullBundle = profileSummary['22-file bundle'];
+    const profileReport = {
+      scenario: 'synthetic BLB navigation with no registered content scripts versus exact 22-file dynamic bundle',
+      pairs: 31,
+      samples: 62,
+      summaries: profileSummary,
+      bundleMinusNoScripts: {
+        sampledExtensionCpuMs: Number((fullBundle.medianSampledExtensionCpuMs - noScripts.medianSampledExtensionCpuMs).toFixed(3)),
+        rendererUsedHeapMiB: Number((fullBundle.medianRendererUsedHeapMiB - noScripts.medianRendererUsedHeapMiB).toFixed(3)),
+        elapsedMs: Number((fullBundle.medianElapsedMs - noScripts.medianElapsedMs).toFixed(1))
+      },
+      caveats: [
+        'Synthetic BLB-origin fixture; not a full live BLB page.',
+        'CPU samples cover a fixed 250 ms post-navigation window and are statistical estimates.',
+        'Renderer heap includes page and isolated-world overhead, not extension-only allocations.',
+        'The no-script path excludes all content scripts; this is an upper-bound comparison, not a proposed production implementation.'
+      ]
+    };
+    console.log('BLB_CONDITIONAL_REGISTRATION_PROFILE_SUMMARY ' + JSON.stringify(profileReport));
+    finish('31 paired no-script versus 22-file bundle profile completed (62/62 samples)');
   } finally {
     if (worker) {
       await worker.evaluate(async ids => {
