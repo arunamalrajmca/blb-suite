@@ -53,5 +53,18 @@
   "optional_host_permissions": [
     "http://*/*",
     "https://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.blueletterbible.org/tools/MultiVerse.cfm*",
+        "https://blueletterbible.org/tools/MultiVerse.cfm*"
+      ],
+      "js": [
+        "multiverse-tool-view.js",
+        "multiverse-default-tool-view-entry.js"
+      ],
+      "run_at": "document_start"
+    }
   ]
 }
