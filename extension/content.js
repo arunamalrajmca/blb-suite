@@ -4297,7 +4297,7 @@ function syncEffectiveMasterForCurrentRoute() {
   if (location.hostname === 'webstersdictionary1828.com') {
     globalThis.BLBWebsterCollector?.ensureButton?.();
   }
-  if (sourceBibleRedirectEnabled && REDIRECT_HOSTS.has(location.hostname.toLowerCase().replace(/^www\\./, ''))) {
+  if (sourceBibleRedirectEnabled && REDIRECT_HOSTS.has(location.hostname.toLowerCase().replace(/^www\./, ''))) {
     void refreshSourceBibleRedirect();
   }
 }
