@@ -8,12 +8,12 @@
 The candidate removes the unconditional 22-file `manifest.content_scripts` entry and uses `BLB_CONTENT_SCRIPT_FILES` as the single ordered bundle declaration in the service worker.
 
 - Both BLB HTTPS origins are registered dynamically at `document_start` with `persistAcrossSessions: true`, only while the master switch is ON.
-- Local PDF/HTML/HTM patterns are registered dynamically only while the master switch is ON and `chrome.extension.isAllowedFileSchemeAccess()` reports that the user has enabled file-URL access.
-- Existing BLB and local-file tabs use a bounded refresh/injection handshake when the master switch is turned ON or registrations are recovered at startup/extension update.
-- Master OFF removes the BLB and local-file registrations. The existing ordinary HTTP(S) site registration and redirect-only paths remain separate.
-- The manifest declares `file:///*` host access for the dynamic local-file registration; the browser's separate **Allow access to file URLs** toggle remains user-controlled.
+- Local PDFs are registered dynamically only while the master switch is ON and `chrome.extension.isAllowedFileSchemeAccess()` reports that the user has enabled file-URL access.
+- Existing BLB and local-PDF tabs use a bounded refresh/injection handshake when the master switch is turned ON or registrations are recovered at startup/extension update.
+- Master OFF removes the BLB and local-PDF registrations. The existing ordinary HTTP(S) site registration and redirect-only paths remain separate.
+- The manifest declares `file:///*` host access for the dynamic local-PDF registration; the browser's separate **Allow access to file URLs** toggle remains user-controlled.
 
-A production-background Chromium integration test in PR #1458 currently covers the 10-phase lifecycle, including existing-tab activation, document-start injection on new BLB/local HTML/PDF navigations, sensitive-site exclusion, ordinary-site behavior, OFF cleanup, and browser-restart recovery. Real Brave and Chrome Stable permission/update verification is still required before merge.
+A production-background Chromium integration test in PR #1458 currently covers the 10-phase lifecycle, including existing-tab activation, document-start injection on new BLB/local-PDF navigations, sensitive-site exclusion, ordinary-site behavior, OFF cleanup, and browser-restart recovery. Real Brave and Chrome Stable permission/update verification is still required before merge.
 
 
 ## Findings
