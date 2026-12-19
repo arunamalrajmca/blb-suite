@@ -14,9 +14,10 @@ test('production conditional content-script registration lifecycle for BLB and l
   const manifestPath = path.join(extensionPath, 'manifest.json');
   const contentPath = path.join(extensionPath, 'content.js');
   const backgroundSource = fs.readFileSync(path.join(sourceExtensionPath, 'background.js'), 'utf8');
-  const bundleMatch = backgroundSource.match(/const BLB_CONTENT_SCRIPT_FILES = \[([\s\S]*?)\\];/);
-  if (!bundleMatch) throw new Error('Production BLB content-script file list was not found');
-  const productionFiles = [...bundleMatch[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
+  const bundleStart = backgroundSource.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
+  const bundleEnd = backgroundSource.indexOf('\n];', bundleStart);
+  if (bundleStart < 0 || bundleEnd <= bundleStart) throw new Error('Production BLB content-script file list was not found');
+  const productionFiles = [...backgroundSource.slice(bundleStart, bundleEnd).matchAll(/'([^']+)'/g)].map(match => match[1]);
   if (productionFiles.length !== 22 || !productionFiles.includes('content.js')) {
     throw new Error('Production full content-script bundle does not contain the expected 22 files');
   }
