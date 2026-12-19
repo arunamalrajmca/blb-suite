@@ -24,8 +24,9 @@ export const featureSpecs = [
     specs: ["tests/browser/audit-defect-regressions.spec.js"]
   },
   {
-    paths: ["extension/background.js"],
+    paths: ["extension/background.js", "extension/manifest.json"],
     specs: [
+      "tests/browser/conditional-registration-production-lifecycle-audit.spec.js",
       "tests/browser/popup-master-toggle-regression.spec.js",
   "tests/browser/popup-page-language-detection.spec.js",
       "tests/browser/master-toggle-four-action-recovery.spec.js",
@@ -207,7 +208,7 @@ export const featureSpecs = [
 ];
 
 
-export const mappedSpecs = new Set(["tests/browser/redirect-hostnames.spec.js",
+export const mappedSpecs = new Set(["tests/browser/conditional-registration-feasibility.spec.js", "tests/browser/conditional-registration-production-lifecycle-audit.spec.js", "tests/browser/redirect-hostnames.spec.js",
   "tests/browser/audit-defect-regressions.spec.js",
   "tests/browser/omnibox-boolean-operators.spec.js",
   "tests/browser/e2e-core-user-actions.spec.js",
