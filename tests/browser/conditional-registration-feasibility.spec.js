@@ -41,6 +41,12 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     );
     if (!originalContentScript) throw new Error('Original manifest content-script entry containing content.js was not found');
     manifest.content_scripts = [];
+    // Keep the production background worker out of this primitive test: its
+    // current BLB recovery path assumes manifest-static coverage and may
+    // inject a fallback bundle when that coverage is deliberately removed.
+    // Integration with the revised background lifecycle is tested separately.
+    manifest.background = { service_worker: 'feasibility-background.js' };
+    fs.writeFileSync(path.join(extensionPath, 'feasibility-background.js'), '// Test-only worker; registration is driven explicitly by this spec.\\n');
     const copiedContentScriptPath = path.join(extensionPath, 'content.js');
     const copiedContentScriptSource = fs.readFileSync(copiedContentScriptPath, 'utf8');
     fs.writeFileSync(copiedContentScriptPath,
