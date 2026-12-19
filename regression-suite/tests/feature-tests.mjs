@@ -78,7 +78,7 @@ test('MultiVerse native-copy enhancement remains wired', () => {
   assert(copyModule.includes('nativeMultiVerseCopyPending'), 'copy enhancement is not gated to BLB native Copy-button clicks');
   assert(copyModule.includes('"text/html"'), 'HTML clipboard payload is missing');
   const bundleStart = bg.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
-  const bundleEnd = bg.indexOf('\\n];', bundleStart);
+  const bundleEnd = bg.indexOf('\n];', bundleStart);
   assert(bundleStart >= 0 && bundleEnd > bundleStart, 'runtime content-script list missing');
   const scripts = [...bg.slice(bundleStart, bundleEnd).matchAll(/'([^']+\\.js)'/g)].map(match => match[1]);
   assert(scripts.includes('multiverse-copy.js') && scripts.indexOf('multiverse-copy.js') < scripts.indexOf('content.js'),
@@ -96,7 +96,7 @@ test('Source-page Bible-reference collector remains wired', () => {
   assert(collector.includes('collectSourcePageBibleReferences'), 'source-page reference collector missing');
   assert(collector.includes('blbSuiteOpenWebsterMultiVerse'), 'source-page MultiVerse opener missing');
   const bundleStart = bg.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
-  const bundleEnd = bg.indexOf('\\n];', bundleStart);
+  const bundleEnd = bg.indexOf('\n];', bundleStart);
   assert(bundleStart >= 0 && bundleEnd > bundleStart, 'runtime content-script list missing');
   const scripts = [...bg.slice(bundleStart, bundleEnd).matchAll(/'([^']+\\.js)'/g)].map(match => match[1]);
   assert(scripts.indexOf('source-page-collector-sites.js') >= 0
