@@ -79,7 +79,7 @@ test.describe("The King's Bible redirect regressions", () => {
 test.describe("The King's Bible entry-page click handling", () => {
   test('is restricted to entry routes and respects the redirect and master switches', () => {
     expect(contentSource).toMatch(/location\.hostname\?\.toLowerCase\(\)\.replace\(\/\^www\\\.\/\s*,\s*["']["']\) === ["']thekingsbible\.com["']/);
-    expect(contentSource).toMatch(/if \(!theKingsBibleRedirectEnabled \|\| !suiteEnabled\) return;/);
+    expect(contentSource).toMatch(/if \(!theKingsBibleRedirectEnabled \|\| !isSuiteEffectivelyEnabledNow\(\)\) return;/);
     expect(contentSource).toMatch(/if \(event\.defaultPrevented \|\| isModifiedLinkActivation\(event\)\) return;/);
     expect(contentSource).toContain('anchor.hasAttribute("download")');
   });

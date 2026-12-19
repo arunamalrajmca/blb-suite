@@ -484,7 +484,8 @@ test('source collectors recheck the current master gate after asynchronous initi
   const content = fs.readFileSync(path.resolve(__dirname, '../../extension/content.js'), 'utf8');
   const kings = fs.readFileSync(path.resolve(__dirname, '../../extension/kings-bible-collector.js'), 'utf8');
   const webster = fs.readFileSync(path.resolve(__dirname, '../../extension/webster-collector.js'), 'utf8');
-  expect(content).toContain('isSuiteEnabledNow: () => suiteEnabled');
+  expect(content).toContain('function isSuiteEffectivelyEnabledNow()');
+  expect(content).toContain('isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow()');
   expect(kings).toContain('isSuiteEnabledNow = isSuiteEnabled');
   expect(kings).toContain('!isSuiteEnabledNow()');
   expect(webster).toContain('if (!collectorActive || !(await isSuiteEnabled()) || !collectorActive || !isSuiteEnabledNow()) return;');

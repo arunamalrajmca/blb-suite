@@ -156,9 +156,15 @@ const suiteSettingsReadyPromise = chrome.storage.local.get({masterEnabled:true, 
   return suiteEnabled;
 });
 
+function isSuiteEffectivelyEnabledNow() {
+  // Sensitive routes always behave as though Master is OFF. Do not mutate the
+  // saved preference: ordinary routes resume the user's actual Master setting.
+  return suiteEnabled && !isSensitiveSiteUrl(location.href);
+}
+
 async function isSuiteEnabled() {
   if (!suiteSettingsReady) await suiteSettingsReadyPromise;
-  return suiteEnabled;
+  return isSuiteEffectivelyEnabledNow();
 }
 
 // Route Suite-owned BLB new-tab actions through the background single-owner
@@ -488,7 +494,7 @@ if (location.hostname?.toLowerCase().replace(/^www\./, "") === "thekingsbible.co
     const clickGeneration = ++theKingsBibleClickGeneration;
     const sourceDocumentUrl = location.href;
     if (event.defaultPrevented || isModifiedLinkActivation(event)) return;
-    if (!theKingsBibleRedirectEnabled || !suiteEnabled) return;
+    if (!theKingsBibleRedirectEnabled || !isSuiteEffectivelyEnabledNow()) return;
     const originalAnchor = event.target?.closest?.("a[href]") || null;
     const openTargetWithFallback = target => {
       const fallbackUrl = originalAnchor?.href || target;
@@ -659,7 +665,7 @@ let sourceBibleRedirectRefreshGeneration = 0;
 let sourceBibleRedirectAttempted = false;
 let sourcePassageClickCleanup = () => {};
 if (["christianity.com", "gotquestions.org", "crosswalk.com", "enduringword.com", "churchofjesuschrist.org", "mercyhouseministry.com", "openbible.info", "crossway.org", "sarata.com", "rediscover.bible", "sagacityweb.com"].includes(location.hostname.toLowerCase().replace(/^www\./, ""))) {
-  sourcePassageClickCleanup = installChristianityLinkRedirect(() => suiteEnabled && sourceBibleRedirectEnabled);
+  sourcePassageClickCleanup = installChristianityLinkRedirect(() => isSuiteEffectivelyEnabledNow() && sourceBibleRedirectEnabled);
 }
 
 // Keep initial source-URL redirects eligible when a page was opened while the
@@ -697,13 +703,13 @@ if (REDIRECT_HOSTS.has(location.hostname.toLowerCase().replace(/^www\./, ''))) {
 globalThis.BLBMultiVerseCopyModule?.initialize({
   BLBShared,
   resolveBibleBook,
-  isSuiteEnabled: () => suiteEnabled
+  isSuiteEnabled: () => isSuiteEffectivelyEnabledNow()
 });
 
 // Auto Hyperlinker behavior is isolated in a classic-script feature module.
 globalThis.BLBAutoHyperlinkerModule?.initialize({
   BLBShared,
-  isSuiteEnabledNow: () => suiteEnabled,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
   isSuiteEnabled,
   suiteSettingsReadyPromise
 });
@@ -715,7 +721,7 @@ if (location.hostname.endsWith(BLB_HOSTNAME) &&
   blbParsePopupNavigation = globalThis.BLBParsePopupModule?.initialize({
     BLB_HOSTNAME,
     BLBShared,
-    isSuiteEnabledNow: () => suiteEnabled,
+    isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
     isModifiedLinkActivation,
     openBlbDestinationFromContent
   });
@@ -724,7 +730,7 @@ if (location.hostname.endsWith(BLB_HOSTNAME) &&
 // BLB verse-link navigation is isolated in a classic-script feature module.
 const blbVerseLinkNavigation = globalThis.BLBVerseLinkNavigationModule?.initialize({
   BLB_HOSTNAME,
-  isSuiteEnabledNow: () => suiteEnabled,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
   isModifiedLinkActivation,
   openBlbDestinationFromContent,
   suiteSettingsReadyPromise
@@ -733,7 +739,7 @@ const blbVerseLinkNavigation = globalThis.BLBVerseLinkNavigationModule?.initiali
 // BLB MultiVerse tool-page navigation is isolated in a classic-script feature module.
 globalThis.BLBMultiVerseToolViewModule?.initialize({
   BLB_HOSTNAME,
-  isSuiteEnabledNow: () => suiteEnabled,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
   isModifiedLinkActivation,
   safeRuntimeSendMessage
 });
@@ -741,7 +747,7 @@ globalThis.BLBMultiVerseToolViewModule?.initialize({
 // Criteria Search navigation is isolated in a classic-script feature module.
 globalThis.BLBCriteriaSearchNavigationModule?.initialize({
   BLB_HOSTNAME,
-  isSuiteEnabledNow: () => suiteEnabled,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
   isModifiedLinkActivation,
   openBlbDestinationFromContent
 });
@@ -749,7 +755,7 @@ globalThis.BLBCriteriaSearchNavigationModule?.initialize({
 // Passive BLB new-tab targets are isolated in a classic-script feature module.
 const blbPassiveNewTabTargets = globalThis.BLBPassiveNewTabTargetsModule?.initialize({
   BLB_HOSTNAME,
-  isSuiteEnabledNow: () => suiteEnabled,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
   suiteSettingsReadyPromise
 });
 
@@ -764,7 +770,7 @@ globalThis.BLBKingsBibleCollector.initialize({
   resolveBibleReference,
   blbUrl,
   isSuiteEnabled,
-  isSuiteEnabledNow: () => suiteEnabled,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
   makeBlbMultiVerseButtonDraggable
 });
 
@@ -774,7 +780,7 @@ globalThis.BLBWebsterCollectorModule?.initialize({
   parseRef,
   blbUrl,
   isSuiteEnabled,
-  isSuiteEnabledNow: () => suiteEnabled,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
   suiteSettingsReadyPromise,
   getInitialRedirectEnabledSnapshot: () => (
     initialRedirectEnabledLoaded && !initialRedirectEnabledInvalidated
@@ -794,7 +800,7 @@ globalThis.BLBSourcePageCollectorModule?.initialize({
   blbUrl,
   formatSourceBibleBookName,
   isSuiteEnabled,
-  isSuiteEnabledNow: () => suiteEnabled,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
   makeBlbMultiVerseButtonDraggable
 });
 
@@ -802,7 +808,7 @@ globalThis.BLBSourcePageCollectorModule?.initialize({
 const blbMultiVerseHandoff = globalThis.BLBMultiVerseHandoffModule?.initialize({
   BLBShared,
   isSuiteEnabled,
-  isSuiteEnabledNow: () => suiteEnabled,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow(),
   resolveBibleBook
 });
 
@@ -812,7 +818,7 @@ const blbStudyReferenceCapture = globalThis.BLBStudyReferenceCaptureModule?.init
   BLB_HOSTNAME,
   normalizeSelectionText,
   isSuiteEnabled,
-  isSuiteEnabledNow: () => suiteEnabled
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow()
 });
 
 // ---------- Double-Click BLB ----------
@@ -3485,12 +3491,12 @@ function cancelPendingDoubleClickAnimationFrames() {
   pendingDoubleClickAnimationFrames.clear();
 }
 function scheduleDoubleClickDispatch(dispatch) {
-  if (contentBundleDisposed || !suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return null;
+  if (contentBundleDisposed || !isSuiteEffectivelyEnabledNow() || siteHostAccessRevoked || !doubleClickBlbEnabled) return null;
   const frameId = requestAnimationFrame(() => {
     pendingDoubleClickAnimationFrames.delete(frameId);
     // cancelAnimationFrame cannot retract a callback that has already been
     // dequeued. Recheck both bundle ownership and live feature eligibility.
-    if (contentBundleDisposed || !suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return;
+    if (contentBundleDisposed || !isSuiteEffectivelyEnabledNow() || siteHostAccessRevoked || !doubleClickBlbEnabled) return;
     dispatch();
   });
   pendingDoubleClickAnimationFrames.add(frameId);
@@ -3670,19 +3676,19 @@ function handleDoubleClickBlb(event) {
     if (!suiteSettingsReady || !doubleClickSettingsReady) {
       void ensureDoubleClickSettingsReady().then(() => {
         if (contentBundleDisposed) return;
-        if (suiteEnabled && !siteHostAccessRevoked && doubleClickBlbEnabled) {
+        if (isSuiteEffectivelyEnabledNow() && !siteHostAccessRevoked && doubleClickBlbEnabled) {
           handleDoubleClickBlb(event);
         }
       });
       return;
     }
-    if (!suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return;
+    if (!isSuiteEffectivelyEnabledNow() || siteHostAccessRevoked || !doubleClickBlbEnabled) return;
 
     const started=Date.now();
     const requestId=`dblclick-${Date.now()}-${++doubleClickRequestSequence}`;
     const dispatch=()=>{
       try {
-        if (contentBundleDisposed || !suiteEnabled || siteHostAccessRevoked || !doubleClickBlbEnabled) return false;
+        if (contentBundleDisposed || !isSuiteEffectivelyEnabledNow() || siteHostAccessRevoked || !doubleClickBlbEnabled) return false;
         // Re-read the native selection on every frame until Chromium commits
         // the current double-click. The physical event coordinates remain the
         // authoritative target while the Selection is settling.
@@ -4171,7 +4177,7 @@ async function refreshDoubleClickBlb(initialSitesSnapshot) {
   const generation = ++doubleClickSettingsRefreshGeneration;
   try {
     const siteKey = getPageSelectionSiteKey();
-    if (siteKey === BLB_HOSTNAME || isSensitiveSiteUrl(location.href) || !suiteEnabled || siteHostAccessRevoked || !siteKey) {
+    if (siteKey === BLB_HOSTNAME || !isSuiteEffectivelyEnabledNow() || siteHostAccessRevoked || !siteKey) {
       doubleClickBlbEnabled = false;
       disableDoubleClickBlb();
       return;
@@ -4182,7 +4188,7 @@ async function refreshDoubleClickBlb(initialSitesSnapshot) {
     if (contentBundleDisposed || generation !== doubleClickSettingsRefreshGeneration) return;
     // Permission revocation may occur while the storage read is pending. Recheck
     // the gate after awaiting so a stale enabled snapshot cannot restore listeners.
-    if (!suiteEnabled || siteHostAccessRevoked) {
+    if (!isSuiteEffectivelyEnabledNow() || siteHostAccessRevoked) {
       doubleClickBlbEnabled = false;
       disableDoubleClickBlb();
       return;
@@ -4251,13 +4257,60 @@ const blbPageSelectionButton = globalThis.BLBPageSelectionButtonModule.initializ
    isSensitiveSiteUrl: isSensitiveSiteUrl,
   refreshDoubleClickBlb: refreshDoubleClickBlb,
   suiteSettingsReadyPromise: suiteSettingsReadyPromise,
-  isSuiteEnabledNow: () => suiteEnabled && !siteHostAccessRevoked,
+  isSuiteEnabledNow: () => isSuiteEffectivelyEnabledNow() && !siteHostAccessRevoked,
   makeBlbMultiVerseButtonDraggable: makeBlbMultiVerseButtonDraggable,
   getPageSelectionSiteKey: getPageSelectionSiteKey,
   getInitialPageSelectionButtonSitesSnapshot: () => initialPageSelectionButtonSitesInvalidated
     ? undefined : initialPageSelectionButtonSitesSnapshot
 });
 
+
+ 
+// Re-evaluate active feature state after same-document navigation. This keeps
+// sensitive SPA routes equivalent to Master OFF without changing storage.
+function syncEffectiveMasterForCurrentRoute() {
+  if (contentBundleDisposed) return;
+  if (!isSuiteEffectivelyEnabledNow()) {
+    blbPassiveNewTabTargets?.refresh?.();
+    blbVerseLinkNavigation?.refresh?.();
+    blbParsePopupNavigation?.refresh?.();
+    blbStudyReferenceCapture?.refresh?.();
+    blbMultiVerseHandoff?.refresh?.();
+    blbPageSelectionButton.disable();
+    doubleClickBlbEnabled = false;
+    disableDoubleClickBlb();
+    const websterButton = document.getElementById('blb-suite-webster-multiverse');
+    websterButton?.__blbDragCleanup?.();
+    websterButton?.remove();
+    document.getElementById('blb-suite-webster-multiverse-reset-position')?.remove();
+    document.getElementById('blb-suite-webster-status')?.remove();
+    return;
+  }
+  blbPassiveNewTabTargets?.refresh?.();
+  blbVerseLinkNavigation?.refresh?.();
+  blbParsePopupNavigation?.refresh?.();
+  blbStudyReferenceCapture?.refresh?.();
+  blbMultiVerseHandoff?.refresh?.();
+  if (siteHostAccessRevoked) return;
+  blbPageSelectionButton.refresh();
+  void refreshDoubleClickBlb();
+  if (location.hostname === 'webstersdictionary1828.com') {
+    globalThis.BLBWebsterCollector?.ensureButton?.();
+  }
+  if (sourceBibleRedirectEnabled && REDIRECT_HOSTS.has(location.hostname.toLowerCase().replace(/^www\./, ''))) {
+    void refreshSourceBibleRedirect();
+  }
+}
+const syncEffectiveMasterAfterNavigation = () => setTimeout(syncEffectiveMasterForCurrentRoute, 0);
+for (const eventName of ['popstate', 'hashchange', 'pageshow']) {
+  window.addEventListener(eventName, syncEffectiveMasterForCurrentRoute);
+}
+try {
+  if (window.navigation?.addEventListener) {
+    window.navigation.addEventListener('navigate', syncEffectiveMasterAfterNavigation);
+    window.navigation.addEventListener('currententrychange', syncEffectiveMasterForCurrentRoute);
+  }
+} catch (_) {}
 
 function siteHostPermissionStorageKey() {
   try {
@@ -4407,6 +4460,13 @@ const contentSettingsCleanup = () => {
   sourcePassageClickCleanup = () => {};
   theKingsBibleClickCleanup();
   theKingsBibleClickCleanup = () => {};
+  for (const eventName of ['popstate', 'hashchange', 'pageshow']) {
+    window.removeEventListener(eventName, syncEffectiveMasterForCurrentRoute);
+  }
+  try {
+    window.navigation?.removeEventListener?.('navigate', syncEffectiveMasterAfterNavigation);
+    window.navigation?.removeEventListener?.('currententrychange', syncEffectiveMasterForCurrentRoute);
+  } catch (_) {}
   chrome.storage.onChanged.removeListener(handleContentSettingsChanged);
   chrome.runtime.onMessage.removeListener(contentScriptRefreshHandshakeListener);
   if (globalThis.__blbContentSettingsCleanup === contentSettingsCleanup) {

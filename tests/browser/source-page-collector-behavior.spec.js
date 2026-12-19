@@ -742,6 +742,7 @@ test('source-page MultiVerse status is not recreated by a pending request after 
   const statuses = [];
   const context = {
     collectorActive:true,
+    isSuiteEnabledNow:() => true,
     collectSourcePageBibleReferences:() => [{book:'John',chapter:3,from:16,to:16}],
     chrome:{runtime:{sendMessage:() => new Promise(resolve => { resolveResponse = resolve; })}},
     showSourcePageMultiVerseStatus:(...args) => statuses.push(args)
@@ -758,4 +759,65 @@ test('source-page MultiVerse status is not recreated by a pending request after 
   await pending;
 
   expect(statuses).toEqual([]);
+});
+
+
+test('source collector treats a sensitive SPA route as Master OFF and restores on return', async ({
+  page, context, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'dailyverses.net':true},
+    doubleClickBlbSites:{'dailyverses.net':true}
+  });
+  await context.route('https://www.dailyverses.net/**', route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><head><title>DailyVerses SPA fixture</title></head><body><main><h1>Daily verse</h1><a href="/john/3/16">John 3:16</a></main></body></html>'
+  }));
+  await page.goto('https://www.dailyverses.net/faith', {waitUntil:'domcontentloaded'});
+  const collector = page.locator('#blb-suite-dailyverses-multiverse');
+  await expect(collector).toBeVisible();
+
+  const tabId = await extensionWorker.evaluate(async () =>
+    (await chrome.tabs.query({url:'https://www.dailyverses.net/faith'}))[0]?.id
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},
+    world:'ISOLATED',
+    func:() => {
+      history.pushState({}, '', '/tamil-content.html');
+    }
+  }), tabId);
+
+  await expect(collector).toHaveCount(0);
+  const sensitiveState = await extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id}, world:'ISOLATED',
+      func:() => ({
+        doubleClickBound:typeof window.__blbSuiteDoubleClickBoundV2 === 'function'
+      })
+    });
+    return result.result;
+  }, tabId);
+  expect(sensitiveState.doubleClickBound).toBe(false);
+  const savedMaster = await extensionWorker.evaluate(async () => (await chrome.storage.local.get({masterEnabled:false})).masterEnabled);
+  expect(savedMaster).toBe(true);
+
+  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
+    target:{tabId:id},
+    world:'ISOLATED',
+    func:() => history.pushState({}, '', '/faith')
+  }), tabId);
+  await expect(collector).toBeVisible();
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [result] = await chrome.scripting.executeScript({
+      target:{tabId:id}, world:'ISOLATED',
+      func:() => typeof window.__blbSuiteDoubleClickBoundV2 === 'function'
+    });
+    return result.result;
+  }, tabId)).toBe(true);
+
 });
