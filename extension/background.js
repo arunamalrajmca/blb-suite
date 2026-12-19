@@ -2563,9 +2563,12 @@ async function reconcileLocalFileContentScriptRegistration(masterEnabled) {
     runAt:'document_start',
     persistAcrossSessions:true
   };
+  const existingMatches = Array.isArray(existing[0]?.matches) ? existing[0].matches : [];
+  const matchesAreCurrent = existingMatches.length === registration.matches.length &&
+    registration.matches.every(pattern => existingMatches.includes(pattern));
   try {
     if (existing.length && (
-      JSON.stringify(existing[0].matches || []) !== JSON.stringify(registration.matches) ||
+      !matchesAreCurrent ||
       JSON.stringify(existing[0].js || []) !== JSON.stringify(registration.js) ||
       existing[0].runAt !== registration.runAt ||
       existing[0].persistAcrossSessions !== true
@@ -3086,7 +3089,7 @@ async function ensureLocalFileContentScriptInTab(tabId) {
     // repeated tab events never evaluate the classic-script bundle twice.
     try {
       const response = await chrome.tabs.sendMessage(tabId, {type:'blbSuiteRefreshSiteFeatures'});
-      if (response?.ok === true) return true;
+      if (response?.ok === true) return Boolean(await getCurrentEligibleTab(expectedUrl));
     } catch (_) {}
 
     // Allow a document_start registration that is still initializing to
@@ -3136,7 +3139,7 @@ async function ensureLocalFileContentScriptInTab(tabId) {
       if (!tab) return false;
       try {
         const response = await chrome.tabs.sendMessage(tabId, {type:'blbSuiteRefreshSiteFeatures'});
-        if (response?.ok === true) return true;
+        if (response?.ok === true) return Boolean(await getCurrentEligibleTab(expectedUrl));
       } catch (_) {}
     }
     return false;
