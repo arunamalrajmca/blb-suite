@@ -2366,8 +2366,10 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
         for (const prefix of boundaryPrefixes) {
           for (const suffix of boundarySuffixes) {
             exclusions.add(`${scheme}://${hostname}/*${prefix}${variant}${suffix}*`);
+            if (prefix === '/') exclusions.add(`${scheme}://${hostname}/${variant}${suffix}*`);
           }
           exclusions.add(`${scheme}://${hostname}/*${prefix}${variant}`);
+          if (prefix === '/') exclusions.add(`${scheme}://${hostname}/${variant}`);
         }
       }
       continue;
