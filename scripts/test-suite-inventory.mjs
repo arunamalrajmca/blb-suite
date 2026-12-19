@@ -138,7 +138,7 @@ for (const declaration of runtimeBundleDeclarations) {
     fail('Runtime content-script bundle declaration is missing: ' + declaration);
     continue;
   }
-  runtimeContentScriptFiles.push(...[...match[1].matchAll(/['"]([^'"]+\\.js)['"]/g)].map(item => item[1]));
+  runtimeContentScriptFiles.push(...[...match[1].matchAll(/['"]([^'"]+\.js)['"]/g)].map(item => item[1]));
 }
 runtimeContentScriptFiles.push('redirect-christianity-main-world.js');
 const manifestModules = new Set([
