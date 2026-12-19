@@ -2338,7 +2338,7 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   // The full JavaScript classifier cannot be represented as a match pattern,
   // so cover its known path/query keywords here; hostname policy remains gated
   // by the existing eligibility checks.
-  const match = String(pattern || '').match(/^(https?):\\/\\/([^/]+)\\/\\*$/);
+  const match = String(pattern || '').match(/^(https?):\/\/([^/]+)\/\*$/);
   if (!match) return [];
   const [, scheme, hostname] = match;
   const keywords = new Set([
