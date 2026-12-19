@@ -13,7 +13,7 @@ const readRuntimeContentScriptFiles = () => {
   const start = background.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
   const end = background.indexOf('\n];', start);
   assert(start >= 0 && end > start, 'runtime content-script list missing');
-  return [...background.slice(start, end).matchAll(/'([^']+\\.js)'/g)].map(match => match[1]);
+  return [...background.slice(start, end).matchAll(/'([^']+\.js)'/g)].map(match => match[1]);
 };
 test('required HTTP/HTTPS host permissions', () => {
   const m = JSON.parse(read('manifest.json'));
