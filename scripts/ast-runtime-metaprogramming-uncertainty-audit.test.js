@@ -337,10 +337,10 @@ test('proves the production Study and master-toggle Promise queue callback owner
     !item.detail.includes('enqueueBlbTabCreation')
   ), JSON.stringify(queueCallbacks));
   assert.match(studyService,
-    /function runStudyMutation\\(operation\\)\\s*\\{\\s*const result = pendingStudyMutation\\.then\\(operation, operation\\);\\s*pendingStudyMutation = result\\.then\\(\\(\\) => undefined, \\(\\) => undefined\\);\\s*return result;\\s*\\}/
+    /function runStudyMutation\(operation\)\s*\{\s*const result = pendingStudyMutation\.then\(operation, operation\);\s*pendingStudyMutation = result\.then\(\(\) => undefined, \(\) => undefined\);\s*return result;\s*\}/
   );
-  assert.match(studyService, /function runMasterToggle\\(operation\\)\\s*\\{\\s*return runStudyMutation\\(operation\\);\\s*\\}/);
-  assert.match(background, /function runMasterToggle\\(operation\\)\\s*\\{\\s*return runStudyMutation\\(operation\\);\\s*\\}/);
+  assert.match(studyService, /function runMasterToggle\(operation\)\s*\{\s*return runStudyMutation\(operation\);\s*\}/);
+  assert.match(background, /function runMasterToggle\(operation\)\s*\{\s*return runStudyMutation\(operation\);\s*\}/);
 
   // These public wrappers receive only fixed data arguments from their callers.
   // Do not reintroduce arbitrary rest-argument forwarding that obscures whether
