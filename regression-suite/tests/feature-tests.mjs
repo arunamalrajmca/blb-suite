@@ -80,7 +80,7 @@ test('MultiVerse native-copy enhancement remains wired', () => {
   const bundleStart = bg.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
   const bundleEnd = bg.indexOf('\n];', bundleStart);
   assert(bundleStart >= 0 && bundleEnd > bundleStart, 'runtime content-script list missing');
-  const scripts = [...bg.slice(bundleStart, bundleEnd).matchAll(/'([^']+\\.js)'/g)].map(match => match[1]);
+  const scripts = [...bg.slice(bundleStart, bundleEnd).matchAll(/'([^']+\.js)'/g)].map(match => match[1]);
   assert(scripts.includes('multiverse-copy.js') && scripts.indexOf('multiverse-copy.js') < scripts.indexOf('content.js'),
     'runtime bundle must load MultiVerse copy module before content.js');
 });
@@ -98,7 +98,7 @@ test('Source-page Bible-reference collector remains wired', () => {
   const bundleStart = bg.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
   const bundleEnd = bg.indexOf('\n];', bundleStart);
   assert(bundleStart >= 0 && bundleEnd > bundleStart, 'runtime content-script list missing');
-  const scripts = [...bg.slice(bundleStart, bundleEnd).matchAll(/'([^']+\\.js)'/g)].map(match => match[1]);
+  const scripts = [...bg.slice(bundleStart, bundleEnd).matchAll(/'([^']+\.js)'/g)].map(match => match[1]);
   assert(scripts.indexOf('source-page-collector-sites.js') >= 0
       && scripts.indexOf('source-page-collector-sites.js') < scripts.indexOf('source-page-collector.js')
       && scripts.indexOf('source-page-collector.js') < scripts.indexOf('content.js'),
