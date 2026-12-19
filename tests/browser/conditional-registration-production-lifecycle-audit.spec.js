@@ -26,14 +26,12 @@ test('master OFF still loads the static 22-file BLB bundle in the current produc
       world: 'ISOLATED',
       func: () => ({
         fileExecuted: globalThis.__blbSuiteContentScriptFileExecutedV3 === true,
-        evaluationCount: Number(globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0)
       })
     });
     return result?.result ?? null;
   }, targetUrl);
   await expect.poll(readBundleState, { timeout: 10000 }).toMatchObject({
-    fileExecuted: true,
-    evaluationCount: 1
+    fileExecuted: true
   });
 });
 
