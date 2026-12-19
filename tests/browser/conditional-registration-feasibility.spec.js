@@ -36,6 +36,10 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     fs.cpSync(sourceExtensionPath, extensionPath, { recursive: true });
     const manifestPath = path.join(extensionPath, 'manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const originalContentScript = manifest.content_scripts?.find(entry =>
+      Array.isArray(entry.js) && entry.js.includes('content.js')
+    );
+    if (!originalContentScript) throw new Error('Original manifest content-script entry containing content.js was not found');
     manifest.content_scripts = [];
     manifest.host_permissions = [...new Set([
       ...(manifest.host_permissions || []),
