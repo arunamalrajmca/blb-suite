@@ -756,3 +756,39 @@ test('sensitive-site classifier blocks IRCTC and URLs containing Tamil markers',
     unrelated: false
   });
 });
+
+
+test('trusted Bible-related hostnames bypass sensitive URL keyword suppression', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    const trusted = ['bible.example', 'christian.example', 'church.example', 'grace.example', 'faith.example'];
+    const sensitivePaths = trusted.map(host => BLBShared.isSensitiveSiteUrl('https://' + host + '/account/payments?next=medical'));
+    const sensitiveTamil = trusted.map(host => BLBShared.isSensitiveSiteUrl('https://' + host + '/tamil/resources'));
+    return {
+      trusted: trusted.map(host => BLBShared.isTrustedBibleRelatedHostname(host)),
+      sensitivePaths,
+      sensitiveTamil,
+      ordinarySensitive: BLBShared.isSensitiveSiteUrl('https://example.com/account/payments?next=medical'),
+      stillSensitiveProvider: BLBShared.isSensitiveSiteUrl('https://mychart.com/account/profile')
+    };
+  });
+  expect(result.trusted).toEqual([true, true, true, true, true]);
+  expect(result.sensitivePaths).toEqual([false, false, false, false, false]);
+  expect(result.sensitiveTamil).toEqual([false, false, false, false, false]);
+  expect(result.ordinarySensitive).toBe(true);
+  expect(result.stillSensitiveProvider).toBe(true);
+});
+
+test('dynamic registration pre-injection exclusions follow the existing sensitive keyword policy', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => ({
+    ordinary: sensitiveUrlExclusionPatternsForMatchPattern('https://example.com/*'),
+    trustedBible: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.example/*'),
+    trustedFaith: sensitiveUrlExclusionPatternsForMatchPattern('https://faith.example/*'),
+    invalid: sensitiveUrlExclusionPatternsForMatchPattern('file:///*.pdf')
+  }));
+  expect(result.ordinary.length).toBeGreaterThan(0);
+  expect(result.ordinary).toContain('https://example.com/*/payments*');
+  expect(result.ordinary).toContain('https://example.com/*tamil*');
+  expect(result.trustedBible).toEqual([]);
+  expect(result.trustedFaith).toEqual([]);
+  expect(result.invalid).toEqual([]);
+});
