@@ -4308,6 +4308,7 @@ for (const eventName of ['popstate', 'hashchange', 'pageshow']) {
 try {
   if (window.navigation?.addEventListener) {
     window.navigation.addEventListener('navigate', syncEffectiveMasterAfterNavigation);
+    window.navigation.addEventListener('currententrychange', syncEffectiveMasterForCurrentRoute);
   }
 } catch (_) {}
 
@@ -4462,7 +4463,10 @@ const contentSettingsCleanup = () => {
   for (const eventName of ['popstate', 'hashchange', 'pageshow']) {
     window.removeEventListener(eventName, syncEffectiveMasterForCurrentRoute);
   }
-  try { window.navigation?.removeEventListener?.('navigate', syncEffectiveMasterAfterNavigation); } catch (_) {}
+  try {
+    window.navigation?.removeEventListener?.('navigate', syncEffectiveMasterAfterNavigation);
+    window.navigation?.removeEventListener?.('currententrychange', syncEffectiveMasterForCurrentRoute);
+  } catch (_) {}
   chrome.storage.onChanged.removeListener(handleContentSettingsChanged);
   chrome.runtime.onMessage.removeListener(contentScriptRefreshHandshakeListener);
   if (globalThis.__blbContentSettingsCleanup === contentSettingsCleanup) {
