@@ -787,10 +787,7 @@ test('source collector treats a sensitive SPA route as Master OFF and restores o
     target:{tabId:id},
     world:'ISOLATED',
     func:() => {
-      const original = BLBShared.isSensitiveSiteUrl;
-      BLBShared.isSensitiveSiteUrl = url => String(url || '').includes('/sensitive-route');
-      globalThis.__blbRestoreSensitivePredicate = () => { BLBShared.isSensitiveSiteUrl = original; };
-      history.pushState({}, '', '/sensitive-route');
+      history.pushState({}, '', '/tamil-content.html');
     }
   }), tabId);
 
