@@ -120,6 +120,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/native-pdf-context-menu-x11.spec.js", "const { test } = require('./fixtures');\\n");
   put(root, "tests/browser/message-port-forwarding.spec.js", "const { test, expect } = require('./fixtures');\\n");
   put(root, "tests/browser/conditional-content-script-registration.spec.js");
+  put(root, "tests/browser/sensitive-url-content-script-exclusion.spec.js");
   put(root, "tests/browser/redirect-hostnames.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kings-bible-collector-behavior.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/known-host-extension.spec.js", "import { test } from '@playwright/test';\n");
