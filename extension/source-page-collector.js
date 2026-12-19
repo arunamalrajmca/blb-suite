@@ -261,7 +261,19 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
           box._timer = setTimeout(() => box.remove(), 3500);
         }
     
+        function removeSourcePageMultiVerseButton() {
+          const button = document.getElementById(buttonId);
+          button?.__blbDragCleanup?.();
+          button?.remove();
+          document.getElementById(buttonId + "-reset-position")?.remove();
+          document.getElementById(statusId)?.remove();
+        }
+
         async function openSourcePageBibleReferencesInMultiVerse() {
+          if (!collectorActive || !isSuiteEnabledNow()) {
+            removeSourcePageMultiVerseButton();
+            return;
+          }
           const refs = collectSourcePageBibleReferences();
           if (!refs.length) {
             showSourcePageMultiVerseStatus("No linked Bible references found on this page.", true);
@@ -272,21 +284,31 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
               type: "blbSuiteOpenWebsterMultiVerse",
               refs
             });
-            if (!collectorActive) return;
+            if (!collectorActive || !isSuiteEnabledNow()) {
+              removeSourcePageMultiVerseButton();
+              return;
+            }
             if (!response?.ok) {
               showSourcePageMultiVerseStatus("Unable to open BLB MultiVerse.", true);
               return;
             }
             showSourcePageMultiVerseStatus(`Opening ${refs.length} Bible references in BLB MultiVerse…`);
           } catch (_) {
-            if (!collectorActive) return;
+            if (!collectorActive || !isSuiteEnabledNow()) {
+              removeSourcePageMultiVerseButton();
+              return;
+            }
             showSourcePageMultiVerseStatus("Unable to open BLB MultiVerse.", true);
           }
         }
     
         async function ensureSourcePageMultiVerseButton() {
-          if (!collectorActive || !(await isSuiteEnabled()) || !collectorActive ||
-              !isSuiteEnabledNow() || !document.body || document.getElementById(buttonId)) return;
+          if (!collectorActive) return;
+          if (!(await isSuiteEnabled()) || !collectorActive || !isSuiteEnabledNow()) {
+            removeSourcePageMultiVerseButton();
+            return;
+          }
+          if (!document.body || document.getElementById(buttonId)) return;
           const button = document.createElement("button");
           button.id = buttonId;
           button.type = "button";
@@ -310,6 +332,21 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
           });
         }
     
+        const syncSourcePageButtonForCurrentRoute = () => {
+          if (!collectorActive) return;
+          ensureSourcePageMultiVerseButton().catch(() => {});
+        };
+        for (const eventName of ["popstate", "hashchange", "pageshow"]) {
+          window.addEventListener(eventName, syncSourcePageButtonForCurrentRoute);
+          cleanupCallbacks.push(() => window.removeEventListener(eventName, syncSourcePageButtonForCurrentRoute));
+        }
+        try {
+          if (window.navigation?.addEventListener) {
+            window.navigation.addEventListener("navigate", syncSourcePageButtonForCurrentRoute);
+            cleanupCallbacks.push(() => window.navigation.removeEventListener("navigate", syncSourcePageButtonForCurrentRoute));
+          }
+        } catch (_) {}
+
         const ensureSourcePageButtonWhenReady = () => ensureSourcePageMultiVerseButton().catch(() => {});
         if (document.readyState === "loading") {
           addStartupListener("DOMContentLoaded", ensureSourcePageButtonWhenReady);
