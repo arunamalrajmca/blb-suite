@@ -13,10 +13,12 @@ test('Bible-related hostnames are never classified as sensitive or pre-injection
   const results = await extensionWorker.evaluate(hostnames => hostnames.map(hostname => ({
     hostname,
     sensitive: isSensitiveSiteHostname(hostname),
+    sensitiveUrl: isSensitiveSiteUrl('https://' + hostname + '/medical-records/?topic=tax'),
     exclusions: sensitiveUrlExclusionPatternsForMatchPattern('https://' + hostname + '/*')
   })), hosts);
   for (const result of results) {
     expect(result.sensitive, result.hostname).toBe(false);
+    expect(result.sensitiveUrl, result.hostname).toBe(false);
     expect(result.exclusions, result.hostname).toEqual([]);
   }
 });
