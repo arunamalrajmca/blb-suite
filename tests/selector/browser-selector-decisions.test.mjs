@@ -80,6 +80,8 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/study-session-concurrency.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/case-sensitive-routing-behavior.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kjv-corpus-lazy-loading.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/conditional-registration-feasibility.spec.js");
+  put(root, "tests/browser/conditional-registration-production-lifecycle-audit.spec.js");
   put(root, "tests/browser/explicit-reference-phrase-index-guard.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/omnibox-boolean-operators.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/e2e-core-user-actions.spec.js", "import { test } from '@playwright/test';\n");
