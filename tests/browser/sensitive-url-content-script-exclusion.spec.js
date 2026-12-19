@@ -76,9 +76,16 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
     doubleClickBlbSites: {},
     redirectEnabled: false
   });
+  await extensionWorker.evaluate(() => reconcileRuntimeContentScriptRegistrations());
+
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true },
+    doubleClickBlbSites: {},
+    redirectEnabled: false
+  });
 
   await extensionWorker.evaluate(async () => {
-    await reconcileRuntimeContentScriptRegistrations();
     const registrations = [
       {
         pattern: 'https://example.com/*',
@@ -91,6 +98,12 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
         id: runtimeContentScriptIdForPattern('https://www.christianity.com/*')
       }
     ];
+    const mainId = registrations[1].id + '-main-world';
+    await chrome.scripting.unregisterContentScripts({ids:[
+      registrations[0].id,
+      registrations[1].id,
+      mainId
+    ]}).catch(() => {});
     for (const item of registrations) {
       await chrome.scripting.registerContentScripts([{
         id: item.id,
@@ -100,7 +113,6 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
         persistAcrossSessions: true
       }]);
     }
-    const mainId = registrations[1].id + '-main-world';
     await chrome.scripting.registerContentScripts([{
       id: mainId,
       matches: [registrations[1].pattern],
@@ -109,7 +121,6 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
       world: 'MAIN',
       persistAcrossSessions: true
     }]);
-    await chrome.storage.local.set({ masterEnabled: true });
     await reconcileRuntimeContentScriptRegistrations();
   });
 
