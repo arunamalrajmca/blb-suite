@@ -2534,6 +2534,57 @@ async function unregisterRuntimeContentScriptForPattern(pattern) {
   return false;
 }
 
+async function reconcileLocalFileContentScriptRegistration(masterEnabled) {
+  const registrationId = runtimeContentScriptIdForPattern(LOCAL_FILE_RUNTIME_CONTENT_SCRIPT_PATTERN);
+  let existing = [];
+  try {
+    existing = await chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
+  } catch (error) {
+    console.warn('KJV Scripture Tools could not inspect local-file content-script registration:', String(error));
+    return false;
+  }
+
+  const shouldRegister = masterEnabled !== false && await isLocalFileSchemeAccessAllowed();
+  if (!shouldRegister) {
+    if (!existing.length) return true;
+    const removed = await unregisterRuntimeContentScriptForPattern(LOCAL_FILE_RUNTIME_CONTENT_SCRIPT_PATTERN);
+    if (!removed) {
+      console.warn('KJV Scripture Tools could not remove local-file content-script registration while disabled.');
+    }
+    return removed;
+  }
+
+  const registration = {
+    id:registrationId,
+    matches:[...LOCAL_FILE_CONTENT_SCRIPT_PATTERNS],
+    js:BLB_CONTENT_SCRIPT_FILES,
+    runAt:'document_start',
+    persistAcrossSessions:true
+  };
+  try {
+    if (existing.length && (
+      JSON.stringify(existing[0].matches || []) !== JSON.stringify(registration.matches) ||
+      JSON.stringify(existing[0].js || []) !== JSON.stringify(registration.js) ||
+      existing[0].runAt !== registration.runAt ||
+      existing[0].persistAcrossSessions !== true
+    )) {
+      await chrome.scripting.unregisterContentScripts({ids:[registrationId]});
+      existing = [];
+    }
+    if (!existing.length) {
+      await chrome.scripting.registerContentScripts([registration]);
+    }
+    return true;
+  } catch (error) {
+    console.warn('KJV Scripture Tools local-file content-script registration failed:', JSON.stringify({
+      matches:registration.matches,
+      fileAccessAllowed:true,
+      ...describeScriptInjectionError(error)
+    }));
+    return false;
+  }
+}
+
 async function reconcileRuntimeContentScriptRegistrationsNow() {
   const data = await chrome.storage.local.get({
     masterEnabled:true,
@@ -2550,6 +2601,9 @@ async function reconcileRuntimeContentScriptRegistrationsNow() {
   }
 
   const patterns = new Set();
+  if (data.masterEnabled !== false) {
+    for (const pattern of BLB_RUNTIME_CONTENT_SCRIPT_PATTERNS) patterns.add(pattern);
+  }
   for (const script of registrations) {
     const id = String(script?.id || '');
     if (!id.startsWith('blb-suite-runtime-')) continue;
@@ -2602,13 +2656,17 @@ async function reconcileRuntimeContentScriptRegistrationsNow() {
       return;
     }
 
-    const files = contentScriptFilesForTab(tab, data);
+    const configuredFiles = contentScriptFilesForTab(tab, data);
+    const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME;
+    const files = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);
     if (!files.length) {
       await unregisterRuntimeContentScriptForPattern(pattern);
       return;
     }
     await ensureRuntimeContentScriptRegistered(tab, files);
   }));
+
+  await reconcileLocalFileContentScriptRegistration(data.masterEnabled);
 }
 
 // Serialize settings-driven reconciliation. Rapid ON/OFF changes can otherwise
