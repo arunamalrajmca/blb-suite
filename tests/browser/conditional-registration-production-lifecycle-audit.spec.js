@@ -1,4 +1,5 @@
-const { test, expect } = require('./fixtures');
+const { test: extensionTest } = require('./fixtures');
+const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 
@@ -9,7 +10,7 @@ const contentScriptEntry = manifest.content_scripts?.find(entry =>
   Array.isArray(entry.js) && entry.js.includes('content.js')
 );
 
-test('master OFF still loads the static 22-file BLB bundle in the current production manifest', async ({ page, extensionStorage, extensionWorker }) => {
+extensionTest('master OFF still loads the static 22-file BLB bundle in the current production manifest', async ({ page, extensionStorage, extensionWorker }) => {
   await extensionStorage.set({ masterEnabled: false });
   const targetUrl = 'https://www.blueletterbible.org/__blb_master_off_static_bundle_audit__/';
   await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
