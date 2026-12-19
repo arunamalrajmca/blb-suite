@@ -59,13 +59,60 @@ test('persistent host registrations exclude sensitive path and query URLs before
   await expect.poll(() => hasContentScriptExecuted(normalUrl), { timeout: 10000 }).toBe(true);
 });
 
-test('registration reconciliation upgrades existing host registrations with sensitive URL exclusions', () => {
-  const background = require('node:fs').readFileSync(
-    require('node:path').resolve(__dirname, '../../extension/background.js'), 'utf8'
-  );
-  expect(background).toContain('sensitiveUrlExclusionPatternsForMatchPattern(pattern)');
-  expect(background).toContain('JSON.stringify(existing[0].excludeMatches || [])');
-  expect(background).toContain('JSON.stringify(registeredMain[0].excludeMatches || [])');
+test('registration reconciliation upgrades existing isolated and MAIN-world registrations', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true },
+    doubleClickBlbSites: {},
+    redirectEnabled: false
+  });
+
+  await extensionWorker.evaluate(async () => {
+    const registrations = [
+      {
+        pattern: 'https://example.com/*',
+        files: BLB_CONTENT_SCRIPT_FILES,
+        id: runtimeContentScriptIdForPattern('https://example.com/*')
+      },
+      {
+        pattern: 'https://www.christianity.com/*',
+        files: BLB_CONTENT_SCRIPT_FILES,
+        id: runtimeContentScriptIdForPattern('https://www.christianity.com/*')
+      }
+    ];
+    for (const item of registrations) {
+      await chrome.scripting.registerContentScripts([{
+        id: item.id,
+        matches: [item.pattern],
+        js: item.files,
+        runAt: 'document_start',
+        persistAcrossSessions: true
+      }]);
+    }
+    const mainId = registrations[1].id + '-main-world';
+    await chrome.scripting.registerContentScripts([{
+      id: mainId,
+      matches: [registrations[1].pattern],
+      js: ['redirect-christianity-main-world.js'],
+      runAt: 'document_start',
+      world: 'MAIN',
+      persistAcrossSessions: true
+    }]);
+    await reconcileRuntimeContentScriptRegistrations();
+  });
+
+  const registrations = await extensionWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
+  const isolated = registrations.find(item => (item.matches || []).includes('https://example.com/*'));
+  const christianity = registrations.find(item => (item.matches || []).includes('https://www.christianity.com/*') &&
+    !(item.world === 'MAIN'));
+  const mainWorld = registrations.find(item => String(item.id || '').endsWith('-main-world') &&
+    (item.matches || []).includes('https://www.christianity.com/*'));
+
+  expect(isolated?.excludeMatches).toContain('https://example.com/*medical-record*');
+  expect(christianity?.excludeMatches).toContain('https://www.christianity.com/*medical-record*');
+  expect(mainWorld?.excludeMatches).toContain('https://www.christianity.com/*medical-record*');
 });
 
 test('optional MAIN-world click guard also excludes sensitive URL paths', async ({
