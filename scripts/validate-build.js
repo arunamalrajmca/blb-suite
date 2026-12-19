@@ -67,7 +67,7 @@ if (!fs.existsSync(manifestPath)) {
       passiveMultiVerseEntry.exclude_matches.length === 0 ||
       passiveMultiVerseEntry.exclude_matches.length > 1000 ||
       !passiveMultiVerseEntry.exclude_matches.includes('https://*.blueletterbible.org/tools/MultiVerse.cfm*=tax') ||
-      !passiveMultiVerseEntry.exclude_matches.includes('https://*.blueletterbible.org/tools/MultiVerse.cfm*=medical*') ||
+      !passiveMultiVerseEntry.exclude_matches.includes('https://*.blueletterbible.org/tools/MultiVerse.cfm*=medical-*') ||
       !passiveMultiVerseEntry.exclude_matches.includes('https://*.blueletterbible.org/tools/MultiVerse.cfm*tamil*') ||
       passiveMultiVerseEntry.exclude_matches.includes('https://*.blueletterbible.org/tools/MultiVerse.cfm*tax*')) {
     fail('manifest must retain the minimal passive MultiVerse entry with bounded sensitive-query exclusions');
