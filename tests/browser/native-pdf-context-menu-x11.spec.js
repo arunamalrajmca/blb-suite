@@ -121,7 +121,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // PDF viewer may ignore a drag that begins just outside selectable text.
     // The PDF viewer maps a drag that starts on the right half of the first glyph
     // to the following character; begin on the left half of the J instead.
-    const selectionStartX = pageCenterX - 60;
+    const selectionStartX = pageCenterX - 74;
     const selectionEndX = pageCenterX + 70;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
