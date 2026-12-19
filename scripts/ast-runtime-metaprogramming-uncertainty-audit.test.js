@@ -14,6 +14,18 @@ function run(source) {
     return analyze(root);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
+
+function runProject(sources) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-meta-project-audit-'));
+  try {
+    for (const [relativePath, source] of Object.entries(sources)) {
+      const target = path.join(root, relativePath);
+      fs.mkdirSync(path.dirname(target), {recursive:true});
+      fs.writeFileSync(target, source);
+    }
+    return analyze(root);
+  } finally { fs.rmSync(root, {recursive:true, force:true}); }
+}
 function has(result, kind) { return result.observations.some(item => item.kind === kind); }
 
 test('reports Proxy construction and reflective property operations as uncertainty', () => {
@@ -304,7 +316,14 @@ test('keeps packaged JSON fallback tuple forwarding explicit and data-only', () 
 
 test('proves the production Study and master-toggle Promise queue callback owners', () => {
   const background = fs.readFileSync(path.resolve(__dirname, '../extension/background.js'), 'utf8');
-  const result = run(background);
+  const studyService = fs.readFileSync(path.resolve(__dirname, '../extension/study-session-service.js'), 'utf8');
+  // runStudyMutation is exported by the Study service and copied onto the
+  // background worker's globalThis. Analyze both production files together so
+  // callback ownership is resolved across that real module boundary.
+  const result = runProject({
+    'extension/background.js':background,
+    'extension/study-session-service.js':studyService
+  });
   assert.equal(result.parseErrors.length, 0, JSON.stringify(result.parseErrors));
   const unresolvedQueueCallbacks = result.observations.filter(item =>
     item.kind === 'higher-order-callback-boundary' &&
