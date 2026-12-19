@@ -195,6 +195,7 @@ try {
   run(['git', 'config', 'user.email', 'ci-routing@example.invalid']);
   const fixtures = [
     'tests/browser/conditional-content-script-registration.spec.js',
+    'tests/browser/sensitive-url-content-script-exclusion.spec.js',
     'tests/browser/redirect-hostnames.spec.js',
     
     'tests/browser/blb-non-kjv-redirect.spec.js',
