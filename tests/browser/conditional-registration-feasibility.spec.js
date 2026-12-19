@@ -5,6 +5,233 @@ const path = require('path');
 const { pathToFileURL } = require('node:url');
 const { execFileSync } = require('node:child_process');
 
+test('conditional registration prototype: production background lifecycle for BLB, sensitive and ordinary sites', async ({}, testInfo) => {
+  test.setTimeout(10 * 60 * 1000);
+  const sourceExtensionPath = path.resolve(__dirname, '../../extension');
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-production-lifecycle-prototype-'));
+  const extensionPath = path.join(tempRoot, 'extension');
+  const profilePath = path.join(tempRoot, 'profile');
+  const manifestPath = path.join(extensionPath, 'manifest.json');
+  const backgroundPath = path.join(extensionPath, 'background.js');
+  const contentPath = path.join(extensionPath, 'content.js');
+  const sourceManifest = JSON.parse(fs.readFileSync(path.join(sourceExtensionPath, 'manifest.json'), 'utf8'));
+  const originalEntry = sourceManifest.content_scripts?.find(entry =>
+    Array.isArray(entry.js) && entry.js.includes('content.js')
+  );
+  if (!originalEntry) throw new Error('Production 22-file content-script manifest entry was not found');
+  const productionFiles = [...originalEntry.js];
+  const total = 10;
+  let completed = 0;
+  let context;
+  let worker;
+
+  const progress = (phase, status) => console.log('BLB_CONDITIONAL_LIFECYCLE_PROTOTYPE ' + JSON.stringify({
+    completed, total, remaining: total - completed, phase, status
+  }));
+  const finish = phase => { completed += 1; progress(phase, 'passed'); };
+  const launch = async () => {
+    context = await chromium.launchPersistentContext(profilePath, {
+      channel: 'chromium',
+      headless: true,
+      args: [
+        '--disable-extensions-except=' + extensionPath,
+        '--load-extension=' + extensionPath,
+        '--no-first-run'
+      ]
+    });
+    worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker', { timeout: 15000 });
+  };
+  const getRegistrations = () => worker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
+  const readMarker = url => worker.evaluate(async targetUrl => {
+    const [tab] = await chrome.tabs.query({ url: targetUrl });
+    if (!Number.isInteger(tab?.id)) return null;
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id }, world: 'ISOLATED',
+      func: () => ({
+        fileExecuted: globalThis.__blbSuiteContentScriptFileExecutedV3 === true,
+        initialized: globalThis.__blbSuiteContentScriptLoadedV2 === true
+      })
+    });
+    return result?.result?.fileExecuted ? result.result : null;
+  }, url);
+  const expectRegistration = async pattern => {
+    await expect.poll(async () => (await getRegistrations()).some(item =>
+      (item.matches || []).includes(pattern)
+    ), { timeout: 15000 }).toBe(true);
+    return (await getRegistrations()).find(item => (item.matches || []).includes(pattern));
+  };
+  const expectNoRegistration = async pattern => {
+    await expect.poll(async () => (await getRegistrations()).some(item =>
+      (item.matches || []).includes(pattern)
+    ), { timeout: 15000 }).toBe(false);
+  };
+
+  try {
+    fs.cpSync(sourceExtensionPath, extensionPath, { recursive: true });
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifest.content_scripts = [];
+    manifest.host_permissions = [...new Set([
+      ...(manifest.host_permissions || []),
+      'https://example.com/*',
+      'https://myaccount.google.com/*'
+    ])];
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+
+    // Test-only adapter: use the real production reconciliation queue and
+    // registration helpers, but add BLB to the candidate patterns that the
+    // current manifest used to supply statically.
+    let background = fs.readFileSync(backgroundPath, 'utf8');
+    const reconcileStart = background.indexOf('async function reconcileRuntimeContentScriptRegistrationsNow()');
+    const reconcileEnd = background.indexOf('// Serialize settings-driven reconciliation', reconcileStart);
+    if (reconcileStart < 0 || reconcileEnd <= reconcileStart) throw new Error('Could not locate production reconciliation');
+    let reconciliation = background.slice(reconcileStart, reconcileEnd);
+    const patternAnchor = '  const patterns = new Set();';
+    if (!reconciliation.includes(patternAnchor)) throw new Error('Could not locate registration pattern set');
+    reconciliation = reconciliation.replace(patternAnchor, patternAnchor +
+      "\n  if (data.masterEnabled !== false) {\n    patterns.add('https://www.blueletterbible.org/*');\n    patterns.add('https://blueletterbible.org/*');\n  }");
+    const filesAnchor = '    const files = contentScriptFilesForTab(tab, data);';
+    if (!reconciliation.includes(filesAnchor)) throw new Error('Could not locate bundle selection');
+    reconciliation = reconciliation.replace(filesAnchor,
+      "    const configuredFiles = contentScriptFilesForTab(tab, data);\n" +
+      "    const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME;\n" +
+      "    const files = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);");
+    background = background.slice(0, reconcileStart) + reconciliation + background.slice(reconcileEnd);
+
+    const installAnchor = 'chrome.runtime.onInstalled.addListener(async details => {';
+    if (!background.includes(installAnchor)) throw new Error('Could not locate onInstalled handler');
+    background = background.replace(installAnchor, installAnchor +
+      "\n  globalThis.__blbLifecycleInstallReasonV1 = details.reason;");
+    fs.writeFileSync(backgroundPath, background);
+
+    const contentMarker = 'try { window.__blbSuiteContentScriptFileExecutedV3 = true; } catch (_) {}';
+    let content = fs.readFileSync(contentPath, 'utf8');
+    if (!content.includes(contentMarker)) throw new Error('Could not locate content-script entry marker');
+    content = content.replace(contentMarker, contentMarker +
+      "\ntry { document.documentElement?.setAttribute('data-blb-dynamic-bundle-at-document-start', '1'); } catch (_) {}");
+    fs.writeFileSync(contentPath, content);
+
+    execFileSync(process.execPath, [
+      path.resolve(__dirname, '../../scripts/generate-kjv-gzip-assets.cjs'),
+      extensionPath
+    ], { stdio: 'pipe' });
+    finish('prepared production worker with static manifest content scripts removed');
+
+    await launch();
+    finish('production service worker started');
+
+    await worker.evaluate(() => chrome.storage.local.set({
+      masterEnabled: false,
+      pageSelectionButtonSites: { 'myaccount.google.com': true },
+      doubleClickBlbSites: {}
+    }));
+    await expectNoRegistration('https://www.blueletterbible.org/*');
+    const offUrl = 'https://www.blueletterbible.org/__conditional_lifecycle_master_off__/';
+    const page = await context.newPage();
+    await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
+      status: 200, contentType: 'text/html',
+      body: '<!doctype html><html><head><title>Master OFF</title></head><body>John 3:16</body></html>'
+    }));
+    await page.goto(offUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => readMarker(offUrl), { timeout: 5000 }).toBeNull();
+    finish('master OFF left BLB unregistered and did not execute the bundle');
+
+    // Exercise the real production current-tab activation path on the tab
+    // that was already open while master was OFF.
+    await worker.evaluate(() => chrome.storage.local.set({
+      masterEnabled: true, pageSelectionButtonSites: {}, doubleClickBlbSites: {}
+    }));
+    await expect.poll(() => readMarker(offUrl), { timeout: 20000 }).toMatchObject({ fileExecuted: true });
+    const blbRegistration = await expectRegistration('https://www.blueletterbible.org/*');
+    expect(blbRegistration.js).toEqual(productionFiles);
+    expect(blbRegistration.runAt).toBe('document_start');
+    expect(blbRegistration.persistAcrossSessions).toBe(true);
+    finish('master OFF-to-ON activated the existing BLB tab and registered all 22 scripts persistently');
+
+    const onUrl = 'https://www.blueletterbible.org/__conditional_lifecycle_master_on__/';
+    await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
+      status: 200, contentType: 'text/html',
+      body: '<!doctype html><html><head><script>window.__bundlePresentAtFirstInlineScript = document.documentElement.getAttribute("data-blb-dynamic-bundle-at-document-start") === "1";</script></head><body>John 3:16</body></html>'
+    }));
+    await page.goto(onUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => readMarker(onUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true });
+    expect(await page.evaluate(() => window.__bundlePresentAtFirstInlineScript)).toBe(true);
+    finish('next BLB navigation received the full bundle before the first inline page script');
+
+    await worker.evaluate(() => chrome.storage.local.set({
+      pageSelectionButtonSites: { 'myaccount.google.com': true }
+    }));
+    await expectNoRegistration('https://myaccount.google.com/*');
+    const sensitivePage = await context.newPage();
+    await sensitivePage.route('https://myaccount.google.com/**', route => route.fulfill({
+      status: 200, contentType: 'text/html', body: '<!doctype html><html><body>Account fixture</body></html>'
+    }));
+    await sensitivePage.goto('https://myaccount.google.com/', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => readMarker('https://myaccount.google.com/'), { timeout: 5000 }).toBeNull();
+    finish('sensitive-site policy blocked both registration and script execution');
+
+    await worker.evaluate(() => chrome.storage.local.set({
+      pageSelectionButtonSites: { 'example.com': true }
+    }));
+    const ordinaryRegistration = await expectRegistration('https://example.com/*');
+    expect(ordinaryRegistration.js).toEqual(productionFiles);
+    const ordinaryPage = await context.newPage();
+    await ordinaryPage.route('https://example.com/**', route => route.fulfill({
+      status: 200, contentType: 'text/html', body: '<!doctype html><html><body>Ordinary site fixture</body></html>'
+    }));
+    const ordinaryUrl = 'https://example.com/conditional-registration/';
+    await ordinaryPage.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => readMarker(ordinaryUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true });
+    finish('ordinary-site registration and injection remained operational');
+
+    await worker.evaluate(() => chrome.storage.local.set({ masterEnabled: false }));
+    await expectNoRegistration('https://www.blueletterbible.org/*');
+    await expectNoRegistration('https://example.com/*');
+    const offAgainUrl = 'https://www.blueletterbible.org/__conditional_lifecycle_master_off_again__/';
+    await page.goto(offAgainUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => readMarker(offAgainUrl), { timeout: 5000 }).toBeNull();
+    finish('master OFF removed BLB and ordinary-site registrations before future navigations');
+
+    await worker.evaluate(() => chrome.storage.local.set({
+      masterEnabled: true, pageSelectionButtonSites: {}, doubleClickBlbSites: {}
+    }));
+    await expectRegistration('https://www.blueletterbible.org/*');
+    await context.close();
+    context = null;
+    worker = null;
+    await launch();
+    const restartRegistration = await expectRegistration('https://www.blueletterbible.org/*');
+    expect(restartRegistration.js).toEqual(productionFiles);
+    finish('browser restart preserved or recovered the persistent BLB registration');
+
+    const updatedManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    updatedManifest.version = '5.2.51.112';
+    fs.writeFileSync(manifestPath, JSON.stringify(updatedManifest, null, 2) + '\n');
+    await context.close();
+    context = null;
+    worker = null;
+    await launch();
+    await expect.poll(() => worker.evaluate(() => globalThis.__blbLifecycleInstallReasonV1 || ''), {
+      timeout: 20000
+    }).toBe('update');
+    const updateRegistration = await expectRegistration('https://www.blueletterbible.org/*');
+    expect(updateRegistration.js).toEqual(productionFiles);
+    finish('extension update fired the update lifecycle and restored the BLB registration');
+
+    await testInfo.attach('conditional-registration-lifecycle-prototype.json', {
+      body: JSON.stringify({
+        completed, total, productionScriptCount: productionFiles.length,
+        registrations: await getRegistrations(),
+        installReason: await worker.evaluate(() => globalThis.__blbLifecycleInstallReasonV1 || '')
+      }, null, 2),
+      contentType: 'application/json'
+    });
+  } finally {
+    if (context) await context.close().catch(() => {});
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+
 test('conditional registration feasibility: BLB document_start and local-file match patterns', async ({}, testInfo) => {
   test.setTimeout(10 * 60 * 1000);
   const sourceExtensionPath = path.resolve(__dirname, '../../extension');
