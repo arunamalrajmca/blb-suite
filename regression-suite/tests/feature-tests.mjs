@@ -72,7 +72,7 @@ test('Webster 1828 path remains wired', () => {
 });
 test('MultiVerse native-copy enhancement remains wired', () => {
   const content = read('content.js'), copyModule = read('multiverse-copy.js');
-  const manifest = JSON.parse(read('manifest.json')), bg = read('background.js');
+  const bg = read('background.js');
   assert(content.includes('BLBMultiVerseCopyModule?.initialize'), 'content script does not initialize MultiVerse copy module');
   assert(copyModule.includes('#copyButton, #copyByVerseButton'), 'native Copy buttons are not targeted');
   assert(copyModule.includes('nativeMultiVerseCopyPending'), 'copy enhancement is not gated to BLB native Copy-button clicks');
@@ -87,7 +87,7 @@ test('MultiVerse native-copy enhancement remains wired', () => {
 test('Source-page Bible-reference collector remains wired', () => {
   const content = read('content.js'), collector = read('source-page-collector.js');
   const registry = read('source-page-collector-sites.js');
-  const manifest = JSON.parse(read('manifest.json')), bg = read('background.js');
+  const bg = read('background.js');
   for (const host of ['christianity.com', 'gotquestions.org', 'crosswalk.com', 'enduringword.com', 'rediscover.bible', 'sagacityweb.com', 'thetreasuryofscriptureknowledge.com', 'dailyverses.net', 'churchofjesuschrist.org', 'mercyhouseministry.com', 'openbible.info', 'crossway.org', 'sarata.com', 'sermonindex.net', 'thekingsbible.com', 'webstersdictionary1828.com']) {
     assert(registry.includes(host), `source-page collector registry missing host: ${host}`);
   }
