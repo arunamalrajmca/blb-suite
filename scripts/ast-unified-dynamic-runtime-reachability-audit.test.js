@@ -10810,8 +10810,8 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
   const nonAsyncReturn = productionWorker
     .replace(storageThen,
       'chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(data => {')
-    .replace('if (!(await shouldInjectContentScriptForTab(activationTab, data))) return null;',
-      'if (!shouldInjectContentScriptForTab(activationTab, data)) return null;')
+    .replace('if (data.masterEnabled === false || !(await shouldInjectContentScriptForTab(activationTab, data))) return null;',
+      'if (data.masterEnabled === false || !shouldInjectContentScriptForTab(activationTab, data)) return null;')
     .replace('if (!files.length || !(await hasHostAccessForTab(activationTab))) return null;',
       'if (!files.length || !hasHostAccessForTab(activationTab)) return null;');
   const competingConsumer = productionWorker.replace(
