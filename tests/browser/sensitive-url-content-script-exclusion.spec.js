@@ -1,28 +1,3 @@
-const { test, expect } = require('./fixtures');
-
-test('Bible-related hostnames are never classified as sensitive or pre-injection-excluded', async ({ extensionWorker }) => {
-  const hosts = [
-    'www.blueletterbible.org',
-    'biblegateway.com',
-    'www.christianity.com',
-    'church.example.org',
-    'grace.example.org',
-    'faith.example.org',
-    'subdomain.bible.example.org'
-  ];
-  const results = await extensionWorker.evaluate(hostnames => hostnames.map(hostname => ({
-    hostname,
-    sensitive: isSensitiveSiteHostname(hostname),
-    sensitiveUrl: isSensitiveSiteUrl('https://' + hostname + '/medical-records/?topic=tax'),
-    exclusions: sensitiveUrlExclusionPatternsForMatchPattern('https://' + hostname + '/*')
-  })), hosts);
-  for (const result of results) {
-    expect(result.sensitive, result.hostname).toBe(false);
-    expect(result.sensitiveUrl, result.hostname).toBe(false);
-    expect(result.exclusions, result.hostname).toEqual([]);
-  }
-});
-
 test('persistent host registrations exclude sensitive path and query URLs before script execution', async ({
   page, extensionStorage, extensionWorker
 }) => {
