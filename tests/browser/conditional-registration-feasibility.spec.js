@@ -1,8 +1,7 @@
-const { test, expect } = require('./fixtures');
-
-// This spec deliberately removes the static manifest content-script entry from
-// the temporary Playwright extension copy. Production files remain untouched.
+// Set this before loading the shared fixture module so only this spec's
+// temporary extension copy omits the production static content-script entry.
 process.env.BLB_TEST_DISABLE_MANIFEST_CONTENT_SCRIPTS = '1';
+const { test, expect } = require('./fixtures');
 
 test('conditional registration feasibility: BLB document_start and local-file match patterns', async ({
   context, extensionWorker
