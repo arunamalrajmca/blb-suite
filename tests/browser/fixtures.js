@@ -24,6 +24,11 @@ const sourceExtensionPath = process.env.BLB_EXTENSION_PATH
 // runs may execute the base branch's workflow file, which can lag behind this PR.
 const testHosts = [
   'https://example.com/*',
+  'https://bible.example/*',
+  'https://christian.example/*',
+  'https://church.example/*',
+  'https://grace.example/*',
+  'https://faith.example/*',
   'https://blueletterbible.org/*',
   'https://www.gov.scot/*',
   'https://www.facebook.com/*',

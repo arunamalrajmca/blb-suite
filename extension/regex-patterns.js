@@ -56,6 +56,14 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
 // than scanning every curated domain for every ordinary page activation.
 const BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES);
 
+// Trusted Bible-related hosts bypass URL-path/query keyword suppression.
+// Curated sensitive-hostname rules remain intact.
+const BLB_TRUSTED_HOSTNAME_KEYWORDS = Object.freeze(['bible', 'christian', 'church', 'grace', 'faith']);
+function isTrustedBibleRelatedHostname(value) {
+  let host = String(value || '').trim().toLowerCase();
+
+  return BLB_TRUSTED_HOSTNAME_KEYWORDS.some(keyword => host.includes(keyword));
+}
 // A one-entry cache avoids repeating URL parsing for the same document URL
 // across independent startup feature gates. Exact-key comparison means a URL
 // change is always reclassified; memory use remains constant.
@@ -78,6 +86,8 @@ globalThis.BLBShared = Object.freeze({
   // Keep this list centralized so URL classification can be extended without
   // adding another inline regular expression.
   sensitiveSiteUrlKeywords: BLB_SENSITIVE_SITE_URL_KEYWORDS,
+  trustedHostnameKeywords: BLB_TRUSTED_HOSTNAME_KEYWORDS,
+  isTrustedBibleRelatedHostname,
   sensitiveSiteUrlKeywordPatterns: BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERNS,
   sensitiveSiteUrlKeywordPattern: BLB_SENSITIVE_SITE_URL_KEYWORD_PATTERN,
   // Curated domain suffixes cover providers whose hostnames do not reveal
@@ -109,8 +119,10 @@ globalThis.BLBShared = Object.freeze({
     // navigations and SPA URL changes are always reclassified.
     if (raw === lastSensitiveSiteUrlInput) return lastSensitiveSiteUrlResult;
     const result = (() => {
-      // Explicit URL substrings are checked across the full URL, including fragments.
-      if (/tamil|tamizh/i.test(raw)) return true;
+      // Trusted hosts bypass sensitive URL path/query keywords.
+      let trustedHost = false;
+      try { trustedHost = isTrustedBibleRelatedHostname(new URL(raw).hostname); } catch (_) {}
+      if (!trustedHost && /tamil|tamizh/i.test(raw)) return true;
       // Browser extension-management pages are intentionally excluded from the sensitive-site list.
       // Other browser-internal pages remain restricted.
       if (/^(?:chrome|brave):\/\/extensions(?:[/?#]|$)/i.test(raw)) return false;
@@ -122,7 +134,7 @@ globalThis.BLBShared = Object.freeze({
         // are client-side state and often contain opaque/base64 application payloads;
         // scanning them creates false positives on ordinary Google Search pages.
         const searchableParts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
-        const containsSensitiveKeyword = searchableParts.some(part => {
+        const containsSensitiveKeyword = !trustedHost && searchableParts.some(part => {
           const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
           return this.sensitiveSiteUrlKeywordPattern.test(normalized);
         });
