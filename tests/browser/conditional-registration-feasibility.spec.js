@@ -117,7 +117,8 @@ test('conditional registration prototype: production background lifecycle for BL
     finish('prepared production worker with static manifest content scripts removed');
 
     await launch();
-    finish('production service worker started');
+    await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get({ masterEnabled: null })).masterEnabled), { timeout: 10000 }).toBe(true);
+    finish('production service worker started with install defaults settled');
 
     await worker.evaluate(() => chrome.storage.local.set({
       masterEnabled: false,
