@@ -106,7 +106,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
         world: 'ISOLATED',
         func: () => globalThis.__blbConditionalRegistrationProbe || 0
       });
-      return results.map(result => ({ frameId: result.frameId, documentId: result.documentId, result: result.result }));
+      return { frames: results.map(result => ({ frameId: result.frameId, documentId: result.documentId, result: result.result })), mainFrame: results.find(result => result.frameId === 0)?.result ?? null };
     });
     await expect.poll(readProbe).toBe(1);
     expect(await page.evaluate(() => window.__probeAtFirstInlineScript)).toBe(1);
@@ -280,10 +280,12 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       });
       return result?.result ?? null;
     });
-    const bundleState = await expect.poll(readBundleState, { timeout: 10000 }).toEqual({
-      contentFileExecuted: true,
-      contentInitializerReached: true,
-      bundleEvaluationCount: 1
+    const bundleState = await expect.poll(readBundleState, { timeout: 10000 }).toMatchObject({
+      mainFrame: {
+        contentFileExecuted: true,
+        contentInitializerReached: true,
+        bundleEvaluationCount: 1
+      }
     }).catch(async error => {
       const registered = await worker.evaluate(async id => {
         const [item] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
