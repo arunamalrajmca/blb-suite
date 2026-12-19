@@ -1919,14 +1919,16 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
     searchTerms: [],
     notes: []
   });
-  const setSessionState = async title => {
+  const setSessionState = async (title, active = title !== 'Uncategorized') => {
     await extensionStorage.set({
       masterEnabled: true,
       redirectEnabled: false,
       pageSelectionButtonSites: {},
       doubleClickBlbSites: {},
       studySessions: [makeSession(title)],
-      currentStudySessionId: sessionId,
+      // Uncategorized is the inactive/default topic, never an active recording.
+      // getStudySessions() correctly clears a current ID that points to it.
+      currentStudySessionId: active ? sessionId : null,
       studyLastActivityAt: 0,
       studyAutoStopMinutes: 0
     });
@@ -1936,7 +1938,11 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
       studySessions: [],
       currentStudySessionId: null
     });
-    const current = saved.studySessions.find(session => session.id === saved.currentStudySessionId);
+    const current = saved.studySessions.find(session =>
+      session.id === saved.currentStudySessionId
+    ) || saved.studySessions.find(session =>
+      String(session.title || '').trim().toLowerCase() === 'uncategorized'
+    );
     return current ? {
       title: current.title,
       refs: current.refs || [],
@@ -1968,16 +1974,42 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
     body: '<!doctype html><html><head><title>BLB Study capture fixture</title></head><body><main>Study capture fixture</main></body></html>'
   }));
 
-  const manifestScripts = await extensionWorker.evaluate(() => {
-    const manifest = chrome.runtime.getManifest();
-    const entry = (manifest.content_scripts || []).find(script =>
+  const staticBundle = await extensionWorker.evaluate(() => {
+    const entry = (chrome.runtime.getManifest().content_scripts || []).find(script =>
       (script.matches || []).includes('https://www.blueletterbible.org/*')
     );
-    return entry ? { matches: entry.matches, js: entry.js } : null;
+    return entry ? {
+      source: 'manifest',
+      matches: entry.matches,
+      js: entry.js,
+      runAt: entry.run_at,
+      persistAcrossSessions: null
+    } : null;
   });
-  expect(manifestScripts, 'BLB pages should use the manifest content-script registration').not.toBeNull();
-  expect(manifestScripts.js).toEqual(fullFiles);
-  expect(manifestScripts.js).toContain('study-reference-capture.js');
+  const readRegisteredBundle = () => extensionWorker.evaluate(async () => {
+    const registrations = await chrome.scripting.getRegisteredContentScripts();
+    const entry = registrations.find(script =>
+      (script.matches || []).includes('https://www.blueletterbible.org/*')
+    );
+    return entry ? {
+      source: 'runtime',
+      matches: entry.matches,
+      js: entry.js,
+      runAt: entry.runAt,
+      persistAcrossSessions: entry.persistAcrossSessions
+    } : null;
+  });
+  let registeredBundle = staticBundle;
+  if (!registeredBundle) {
+    await expect.poll(readRegisteredBundle, { timeout: 15000 }).not.toBeNull();
+    registeredBundle = await readRegisteredBundle();
+  }
+  expect(registeredBundle.js).toEqual(fullFiles);
+  expect(registeredBundle.runAt).toBe('document_start');
+  if (registeredBundle.source === 'runtime') {
+    expect(registeredBundle.persistAcrossSessions).toBe(true);
+  }
+  expect(registeredBundle.js).toContain('study-reference-capture.js');
 
   const page = await context.newPage();
   const pageErrors = [];
@@ -2005,7 +2037,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
     for (let sample = 1; sample <= studyCaptureProfileSampleCount; sample++) {
       const orderedVariants = sample % 2 === 1 ? variants : [...variants].reverse();
       for (const variant of orderedVariants) {
-        await setSessionState(variant.title);
+        await setSessionState(variant.title, variant.active);
         await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
         await cdp.send('Profiler.start');
         const startedAt = Date.now();
@@ -2064,7 +2096,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
           sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
           rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
           rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3)),
-          registeredScriptFiles: manifestScripts.js,
+          registeredScriptFiles: registeredBundle.js,
           pageErrorCount: pageErrors.length,
           sampledCpuByFile: [...sampledCpuByFile.entries()]
             .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
@@ -2145,7 +2177,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
   const report = {
     scenario: 'same-origin BLB Study capture active versus inactive comparison',
     order: '31 paired repetitions; active and inactive states alternate first.',
-    manifestContentScriptFiles: fullFiles,
+    registeredContentScriptFiles: registeredBundle.js,
     behaviorChecks: [
       'Active Study topic captures John 3:16 from a KJV verse page.',
       'Active Study topic captures the John 3:16 search term.',
@@ -2154,7 +2186,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
       'Uncategorized/inactive Study state captures no references, search terms, or Strong entries.'
     ],
     caveats: [
-      'Both variants use the same production 22-file manifest content-script bundle; only Study topic state differs.',
+      'Both variants use the same production 22-file runtime content-script bundle; only Study topic state differs.',
       'V8 CPU samples measure renderer-side extension content-script work, not background service-worker CPU.',
       'Renderer heap includes page and isolated-world overhead; it is not extension-object-only memory.'
     ],

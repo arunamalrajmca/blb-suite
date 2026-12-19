@@ -119,6 +119,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/native-prerender-activation.spec.js", "const { test } = require('./fixtures');\\n");
   put(root, "tests/browser/native-pdf-context-menu-x11.spec.js", "const { test } = require('./fixtures');\\n");
   put(root, "tests/browser/message-port-forwarding.spec.js", "const { test, expect } = require('./fixtures');\\n");
+  put(root, "tests/browser/conditional-content-script-registration.spec.js");
   put(root, "tests/browser/redirect-hostnames.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kings-bible-collector-behavior.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/known-host-extension.spec.js", "import { test } from '@playwright/test';\n");
@@ -1057,6 +1058,7 @@ test("every protected shared-core path retains full browser coverage and all app
     "extension/book-aliases.js",
     "extension/kjv-corpus-original-case.js",
     "extension/manifest.json",
+    "extension/multiverse-default-tool-view-entry.js",
     "extension/case-sensitive-search-core.js",
     "extension/case-sensitive-routing.js",
     "tests/browser/fixtures.js"

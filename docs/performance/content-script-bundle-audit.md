@@ -1,13 +1,26 @@
-# Content-script bundle dependency audit
+# Content-script bundle dependency audit and conditional registration
 
 **Audit baseline:** `main` after PR #1192 (2026-12-10)  
-**Scope:** static manifest/runtime wiring and existing feature boundaries. No production runtime changes.
+**Scope:** historical bundle dependency analysis plus the conditional-registration candidate in PR #1458. The candidate changes when the complete bundle is loaded; it does not split the bundle into feature-specific chunks.
+
+## Current conditional-registration candidate (PR #1458)
+
+The candidate removes the unconditional 22-file `manifest.content_scripts` entry and uses `BLB_CONTENT_SCRIPT_FILES` as the single ordered bundle declaration in the service worker.
+
+- Both BLB HTTPS origins are registered dynamically at `document_start` with `persistAcrossSessions: true`, only while the master switch is ON.
+- Local PDFs are registered dynamically only while the master switch is ON and `chrome.extension.isAllowedFileSchemeAccess()` reports that the user has enabled file-URL access.
+- Existing BLB and local-PDF tabs use a bounded refresh/injection handshake when the master switch is turned ON or registrations are recovered at startup/extension update.
+- Master OFF removes the BLB and local-PDF registrations. The existing ordinary HTTP(S) site registration and redirect-only paths remain separate.
+- The manifest declares `file:///*` host access for the dynamic local-PDF registration; the browser's separate **Allow access to file URLs** toggle remains user-controlled.
+
+A production-background Chromium integration test in PR #1458 currently covers the 11-phase lifecycle, including existing-tab activation, document-start injection on new BLB/local-PDF navigations, sensitive-site exclusion, ordinary-site behavior, OFF cleanup, and browser-restart recovery. Real Brave and Chrome Stable permission/update verification is still required before merge.
+
 
 ## Findings
 
-### 1. There are two declarations of the same 22-file isolated-world bundle
+### 1. Historical baseline: two declarations of the same 22-file isolated-world bundle
 
-The manifest's declarative bundle is loaded at `document_start` on Blue Letter Bible pages and supported local PDF/HTML/HTM files. The service worker separately maintains `BLB_CONTENT_SCRIPT_FILES` for dynamically registered ordinary-site features. The two arrays currently contain the same 22 files in the same order.
+Before the PR #1458 candidate, the manifest's declarative bundle loaded at `document_start` on Blue Letter Bible pages and also matched local document URLs. That broad match did not make local HTML/HTM a supported configurable feature: the popup's local-document preference is intentionally PDF-only. The service worker separately maintained `BLB_CONTENT_SCRIPT_FILES` for dynamically registered ordinary-site features. Those two arrays contained the same 22 files in the same order. The candidate removes the static declaration and keeps the service-worker array as the single source of truth, with local runtime registration explicitly restricted to PDFs.
 
 The shared bundle is:
 
@@ -50,18 +63,19 @@ The existing retained-memory benchmark measures the complete activated bundle. I
 
 ### 4. Decision
 
-**Do not implement conditional loading from this audit alone.** The present architecture is not yet divided into independently initializable feature entry points. Removing files based on names or file size would risk missing shared globals, startup ordering, reinjection cleanup, and feature-toggle recovery on already-open tabs.
+**Do not split the 22-file bundle into feature-specific chunks from this audit.** The present architecture is not divided into independently initializable feature entry points. Removing files based on names or file size would risk missing shared globals, startup ordering, reinjection cleanup, and feature-toggle recovery on already-open tabs.
 
-A defensible optimization needs a separate design step: define explicit feature entry points and shared prerequisites, then add feature-isolated browser scenarios that verify both behavior and retained renderer heap. Only after those tests exist should a runtime-loading change be proposed.
+The conditional-registration candidate is deliberately narrower: it gates the complete ordered bundle on the master switch and page eligibility without claiming that individual feature files can be removed safely. Keep the 22-file dependency order intact unless a separate feature-isolation design proves otherwise.
 
 ## Automated guard added with this audit
 
-`scripts/audit-content-script-bundle.mjs` checks that:
+`scripts/audit-content-script-bundle.mjs` now checks that:
 
-1. The manifest and runtime-injected 22-file lists remain identical and ordered.
-2. Neither list contains duplicates and all referenced scripts exist.
-3. The two redirect-only scripts remain separately declared.
-4. Sensitive-site exclusion and redirect-only routing remain present in the dynamic selector.
-5. The conditional Christianity MAIN-world guard remains separately registered.
+1. The manifest has no unconditional static content-script bundle.
+2. The runtime 22-file list matches the approved dependency order, has no duplicates, and references existing files.
+3. Runtime registrations retain `document_start` and cross-session persistence.
+4. Local-PDF registration is gated by the browser's file-URL access setting.
+5. The two redirect-only scripts remain separately declared.
+6. Sensitive-site exclusion, redirect-only routing, and the conditional Christianity MAIN-world guard remain intact.
 
 This is a consistency guard, not proof that the 22 files are an optimal or minimal dependency set.

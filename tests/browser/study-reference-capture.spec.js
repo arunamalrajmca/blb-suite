@@ -100,6 +100,14 @@ test('Study capture retries a dropped runtime message and persists the passage',
     (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
   );
   expect(Number.isInteger(tabId)).toBe(true);
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => typeof globalThis.BLBStudyReferenceCaptureModule?.initialize === 'function'
+    });
+    return probe?.result === true;
+  }, tabId), { timeout: 10000 }).toBe(true);
 
   const result = await extensionWorker.evaluate(async id => {
     const [injected] = await chrome.scripting.executeScript({
@@ -234,6 +242,15 @@ test('Study capture reinjection cancels obsolete DOM-ready callbacks', async ({
   page, context, extensionWorker
 }) => {
   await routeBlbFixture(context);
+  // Runtime registration is asynchronous now; wait until the BLB bundle is
+  // persistently registered before exercising document-start behavior.
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    (await chrome.scripting.getRegisteredContentScripts()).some(script =>
+      (script.matches || []).includes('https://www.blueletterbible.org/*') &&
+      (script.js || []).includes('study-reference-capture.js') &&
+      (script.js || []).includes('content.js')
+    )
+  ), { timeout: 15000 }).toBe(true);
   await page.goto(blbOrigin + '/kjv/jhn/3/16/', { waitUntil: 'domcontentloaded' });
   const tabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
@@ -296,6 +313,13 @@ test('Study capture performs only the route-specific status check', async ({
     (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
   );
   expect(Number.isInteger(tabId)).toBe(true);
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:id}, world:'ISOLATED',
+      func:() => typeof globalThis.BLBStudyReferenceCaptureModule?.initialize === 'function'
+    });
+    return probe?.result === true;
+  }, tabId), { timeout:10000 }).toBe(true);
 
   const result = await extensionWorker.evaluate(async id => {
     const [injected] = await chrome.scripting.executeScript({
@@ -368,6 +392,13 @@ test('Study reference capture binds its delayed message to the session active at
     (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
   );
   expect(Number.isInteger(tabId)).toBe(true);
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:id}, world:'ISOLATED',
+      func:() => typeof globalThis.BLBStudyReferenceCaptureModule?.initialize === 'function'
+    });
+    return probe?.result === true;
+  }, tabId), { timeout:10000 }).toBe(true);
 
   const pending = await extensionWorker.evaluate(async id => {
     const [injected] = await chrome.scripting.executeScript({

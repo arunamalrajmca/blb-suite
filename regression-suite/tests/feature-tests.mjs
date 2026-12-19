@@ -72,19 +72,22 @@ test('Webster 1828 path remains wired', () => {
 });
 test('MultiVerse native-copy enhancement remains wired', () => {
   const content = read('content.js'), copyModule = read('multiverse-copy.js');
-  const manifest = JSON.parse(read('manifest.json')), bg = read('background.js');
+  const bg = read('background.js');
   assert(content.includes('BLBMultiVerseCopyModule?.initialize'), 'content script does not initialize MultiVerse copy module');
   assert(copyModule.includes('#copyButton, #copyByVerseButton'), 'native Copy buttons are not targeted');
   assert(copyModule.includes('nativeMultiVerseCopyPending'), 'copy enhancement is not gated to BLB native Copy-button clicks');
   assert(copyModule.includes('"text/html"'), 'HTML clipboard payload is missing');
-  const entry = (manifest.content_scripts || []).find(item => (item.js || []).includes('content.js'));
-  assert(entry && entry.js.indexOf('multiverse-copy.js') < entry.js.indexOf('content.js'), 'manifest must load MultiVerse copy module before content.js');
-  assert(bg.includes("'multiverse-copy.js'"), 'runtime injection list must include MultiVerse copy module');
+  const bundleStart = bg.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
+  const bundleEnd = bg.indexOf('\n];', bundleStart);
+  assert(bundleStart >= 0 && bundleEnd > bundleStart, 'runtime content-script list missing');
+  const scripts = [...bg.slice(bundleStart, bundleEnd).matchAll(/'([^']+\.js)'/g)].map(match => match[1]);
+  assert(scripts.includes('multiverse-copy.js') && scripts.indexOf('multiverse-copy.js') < scripts.indexOf('content.js'),
+    'runtime bundle must load MultiVerse copy module before content.js');
 });
 test('Source-page Bible-reference collector remains wired', () => {
   const content = read('content.js'), collector = read('source-page-collector.js');
   const registry = read('source-page-collector-sites.js');
-  const manifest = JSON.parse(read('manifest.json')), bg = read('background.js');
+  const bg = read('background.js');
   for (const host of ['christianity.com', 'gotquestions.org', 'crosswalk.com', 'enduringword.com', 'rediscover.bible', 'sagacityweb.com', 'thetreasuryofscriptureknowledge.com', 'dailyverses.net', 'churchofjesuschrist.org', 'mercyhouseministry.com', 'openbible.info', 'crossway.org', 'sarata.com', 'sermonindex.net', 'thekingsbible.com', 'webstersdictionary1828.com']) {
     assert(registry.includes(host), `source-page collector registry missing host: ${host}`);
   }
@@ -92,9 +95,14 @@ test('Source-page Bible-reference collector remains wired', () => {
   assert(content.includes('BLBSourcePageCollectorModule?.initialize'), 'content script does not initialize the source-page collector');
   assert(collector.includes('collectSourcePageBibleReferences'), 'source-page reference collector missing');
   assert(collector.includes('blbSuiteOpenWebsterMultiVerse'), 'source-page MultiVerse opener missing');
-  const entry = (manifest.content_scripts || []).find(item => (item.js || []).includes('content.js'));
-  assert(entry && entry.js.indexOf('source-page-collector-sites.js') < entry.js.indexOf('source-page-collector.js') && entry.js.indexOf('source-page-collector.js') < entry.js.indexOf('content.js'), 'manifest must load the shared site registry and collector before content.js');
-  assert(bg.includes("'source-page-collector-sites.js'") && bg.includes("'source-page-collector.js'"), 'runtime injection list must load the shared registry before the source-page collector');
+  const bundleStart = bg.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
+  const bundleEnd = bg.indexOf('\n];', bundleStart);
+  assert(bundleStart >= 0 && bundleEnd > bundleStart, 'runtime content-script list missing');
+  const scripts = [...bg.slice(bundleStart, bundleEnd).matchAll(/'([^']+\.js)'/g)].map(match => match[1]);
+  assert(scripts.indexOf('source-page-collector-sites.js') >= 0
+      && scripts.indexOf('source-page-collector-sites.js') < scripts.indexOf('source-page-collector.js')
+      && scripts.indexOf('source-page-collector.js') < scripts.indexOf('content.js'),
+    'runtime bundle must load the shared site registry and collector before content.js');
 });
 
 }

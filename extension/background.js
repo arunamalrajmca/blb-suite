@@ -2076,8 +2076,8 @@ async function openBlbHomeNoDuplicate(activeIfNew = true, activateExisting = act
 
 // Reopen the action popup on the newly focused guide tab where supported.
 const BLB_CONTENT_SCRIPT_FILES = [
-  // Runtime-injected pages need the shared constants before content.js runs,
-  // just like pages matched by manifest.content_scripts.
+  // Runtime-registered pages need the shared constants before content.js runs,
+  // preserving the original document_start dependency order.
   'regex-patterns.js',
   'kjv-corpus-word-index.js',
   'books.js',
@@ -2101,6 +2101,15 @@ const BLB_CONTENT_SCRIPT_FILES = [
   'multiverse-tool-view.js',
   'content.js'
 ];
+
+const BLB_RUNTIME_CONTENT_SCRIPT_PATTERNS = Object.freeze([
+  `https://${BLB_HOSTNAME}/*`,
+  `https://www.${BLB_HOSTNAME}/*`
+]);
+const LOCAL_FILE_RUNTIME_CONTENT_SCRIPT_PATTERN = 'file:///*';
+const LOCAL_FILE_CONTENT_SCRIPT_PATTERNS = Object.freeze([
+  'file:///*.pdf'
+]);
 
 // Global ScriptTagger handling is deliberately isolated from the full Suite
 // bundle on ordinary sites. Known Bible translation hosts retain the full
@@ -2189,9 +2198,24 @@ async function hasHostAccessForTab(tab) {
   catch (_) { return false; }
 }
 
-// Local files and Chromium's built-in PDF viewer use browser-managed file
-// access rather than optional HTTP(S) host permissions. Preserve their
-// existing selection workflows; enforce optional grants on ordinary web tabs.
+function isSupportedLocalFileUrl(url) {
+  const value = String(url || '');
+  return /^file:\/\//i.test(value) && /\.pdf(?:$|[?#])/i.test(value);
+}
+
+async function isLocalFileSchemeAccessAllowed() {
+  try {
+    return await new Promise(resolve => {
+      chrome.extension.isAllowedFileSchemeAccess(allowed => resolve(allowed === true));
+    });
+  } catch (_) {
+    return false;
+  }
+}
+
+// Local PDFs and Chromium's built-in PDF viewer use browser-managed file
+// access rather than optional HTTP(S) host permissions. Preserve the existing
+// PDF selection workflow; enforce optional grants on ordinary web tabs.
 async function hasSelectionActionPermissionForTab(tab) {
   const url = String(tab?.url || '');
   if (/^file:\/\//i.test(url) || isPdfViewerTab(tab)) return true;
@@ -2304,6 +2328,7 @@ function schedulePersistedRuntimeContentScriptAudit() {
 }
 
 const contentScriptInjectionLocks = new Map();
+const localFileContentScriptInjectionLocks = new Map();
 // Different tabs on the same origin can request the same persistent script
 // registration concurrently. Serialize by registration ID, not only by tab.
 const runtimeContentScriptRegistrationLocks = new Map();
@@ -2509,6 +2534,60 @@ async function unregisterRuntimeContentScriptForPattern(pattern) {
   return false;
 }
 
+async function reconcileLocalFileContentScriptRegistration(masterEnabled) {
+  const registrationId = runtimeContentScriptIdForPattern(LOCAL_FILE_RUNTIME_CONTENT_SCRIPT_PATTERN);
+  let existing = [];
+  try {
+    existing = await chrome.scripting.getRegisteredContentScripts({ids:[registrationId]});
+  } catch (error) {
+    console.warn('KJV Scripture Tools could not inspect local-file content-script registration:', String(error));
+    return false;
+  }
+
+  const shouldRegister = masterEnabled !== false && await isLocalFileSchemeAccessAllowed();
+  if (!shouldRegister) {
+    if (!existing.length) return true;
+    const removed = await unregisterRuntimeContentScriptForPattern(LOCAL_FILE_RUNTIME_CONTENT_SCRIPT_PATTERN);
+    if (!removed) {
+      console.warn('KJV Scripture Tools could not remove local-file content-script registration while disabled.');
+    }
+    return removed;
+  }
+
+  const registration = {
+    id:registrationId,
+    matches:[...LOCAL_FILE_CONTENT_SCRIPT_PATTERNS],
+    js:BLB_CONTENT_SCRIPT_FILES,
+    runAt:'document_start',
+    persistAcrossSessions:true
+  };
+  const existingMatches = Array.isArray(existing[0]?.matches) ? existing[0].matches : [];
+  const matchesAreCurrent = existingMatches.length === registration.matches.length &&
+    registration.matches.every(pattern => existingMatches.includes(pattern));
+  try {
+    if (existing.length && (
+      !matchesAreCurrent ||
+      JSON.stringify(existing[0].js || []) !== JSON.stringify(registration.js) ||
+      existing[0].runAt !== registration.runAt ||
+      existing[0].persistAcrossSessions !== true
+    )) {
+      await chrome.scripting.unregisterContentScripts({ids:[registrationId]});
+      existing = [];
+    }
+    if (!existing.length) {
+      await chrome.scripting.registerContentScripts([registration]);
+    }
+    return true;
+  } catch (error) {
+    console.warn('KJV Scripture Tools local-file content-script registration failed:', JSON.stringify({
+      matches:registration.matches,
+      fileAccessAllowed:true,
+      ...describeScriptInjectionError(error)
+    }));
+    return false;
+  }
+}
+
 async function reconcileRuntimeContentScriptRegistrationsNow() {
   const data = await chrome.storage.local.get({
     masterEnabled:true,
@@ -2525,6 +2604,9 @@ async function reconcileRuntimeContentScriptRegistrationsNow() {
   }
 
   const patterns = new Set();
+  if (data.masterEnabled !== false) {
+    for (const pattern of BLB_RUNTIME_CONTENT_SCRIPT_PATTERNS) patterns.add(pattern);
+  }
   for (const script of registrations) {
     const id = String(script?.id || '');
     if (!id.startsWith('blb-suite-runtime-')) continue;
@@ -2577,13 +2659,17 @@ async function reconcileRuntimeContentScriptRegistrationsNow() {
       return;
     }
 
-    const files = contentScriptFilesForTab(tab, data);
+    const configuredFiles = contentScriptFilesForTab(tab, data);
+    const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME;
+    const files = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);
     if (!files.length) {
       await unregisterRuntimeContentScriptForPattern(pattern);
       return;
     }
     await ensureRuntimeContentScriptRegistered(tab, files);
   }));
+
+  await reconcileLocalFileContentScriptRegistration(data.masterEnabled);
 }
 
 // Serialize settings-driven reconciliation. Rapid ON/OFF changes can otherwise
@@ -2640,8 +2726,9 @@ async function ensureContentScriptInTab(tabId) {
     if (!isHttpPageUrl(current?.url) || isSensitiveSiteUrl(current.url) ||
         originPatternForUrl(current.url) !== expectedOriginPattern ||
         (current.pendingUrl && originPatternForUrl(current.pendingUrl) !== expectedOriginPattern)) return false;
-    if (normalizeSiteHostname(hostnameFromTabUrl(current.url)) === BLB_HOSTNAME) return true;
-    const currentFiles = contentScriptFilesForTab(current, latestSettings);
+    const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(current.url)) === BLB_HOSTNAME;
+    const configuredFiles = contentScriptFilesForTab(current, latestSettings);
+    const currentFiles = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);
     if (!currentFiles.length) return false;
     const registrationReady = await ensureRuntimeContentScriptRegistered(current, currentFiles);
     if (registrationReady) return true;
@@ -2726,10 +2813,10 @@ async function ensureContentScriptInTab(tabId) {
       if (!tab) return false;
       const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME;
       const configuredFiles = contentScriptFilesForTab(tab, settings);
-      // BLB destinations already receive this bundle from manifest
-      // content_scripts. Reuse that static coverage instead of adding a
-      // duplicate dynamic registration; if an existing document has a stale
-      // extension context, inject the current static bundle into that tab.
+      // BLB is a first-party destination with an unconditional full bundle.
+      // Its static manifest entry has been replaced by persistent runtime
+      // registration, while the current-tab fallback still repairs documents
+      // that were already open when the master switch was enabled.
       const files = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);
       if (!files.length) return false;
       // Optional redirect handlers must never make the core selection bundle
@@ -2758,9 +2845,7 @@ async function ensureContentScriptInTab(tabId) {
         }
       };
 
-      const registrationReady = isBlbDestination
-        ? true
-        : await ensureRuntimeContentScriptRegistered(tab, files);
+      const registrationReady = await ensureRuntimeContentScriptRegistered(tab, files);
       tab = await getCurrentEligibleTab();
       if (!tab) return false;
       if (!registrationReady) {
@@ -2974,6 +3059,97 @@ async function ensureContentScriptInTabWithRetry(tabId, expectedUrl = '') {
     }
   }
   return false;
+}
+
+async function ensureLocalFileContentScriptInTab(tabId) {
+  if (!Number.isInteger(tabId) || tabId < 0) return false;
+  const previous = localFileContentScriptInjectionLocks.get(tabId) || Promise.resolve();
+  const operation = previous.catch(() => false).then(async () => {
+    const getCurrentEligibleTab = async expectedUrl => {
+      let current;
+      try { current = await chrome.tabs.get(tabId); } catch (_) { return null; }
+      if (!isSupportedLocalFileUrl(current?.url) || current.url !== expectedUrl) return null;
+      const settings = await chrome.storage.local.get({masterEnabled:true});
+      if (settings.masterEnabled === false || !(await isLocalFileSchemeAccessAllowed())) return null;
+      try { current = await chrome.tabs.get(tabId); } catch (_) { return null; }
+      if (!isSupportedLocalFileUrl(current?.url) || current.url !== expectedUrl) return null;
+      return current;
+    };
+
+    let tab;
+    try { tab = await chrome.tabs.get(tabId); } catch (_) { return false; }
+    if (!isSupportedLocalFileUrl(tab?.url)) return false;
+    const expectedUrl = tab.url;
+    if (!(await getCurrentEligibleTab(expectedUrl))) return false;
+
+    // A local PDF document may already have the bundle from a previous
+    // navigation or from the static-to-dynamic transition. Refresh first so
+    // repeated tab events never evaluate the classic-script bundle twice.
+    try {
+      const response = await chrome.tabs.sendMessage(tabId, {type:'blbSuiteRefreshSiteFeatures'});
+      if (response?.ok === true) return Boolean(await getCurrentEligibleTab(expectedUrl));
+    } catch (_) {}
+
+    // Allow a document_start registration that is still initializing to
+    // install its message listener before deciding that current-tab fallback
+    // injection is necessary.
+    await new Promise(resolve => setTimeout(resolve, 75));
+    tab = await getCurrentEligibleTab(expectedUrl);
+    if (!tab) return false;
+
+    let bundleAlreadyExecuted = false;
+    try {
+      const [probe] = await chrome.scripting.executeScript({
+        target:{tabId},
+        world:'ISOLATED',
+        func:() => window.__blbSuiteContentScriptFileExecutedV3 === true
+      });
+      bundleAlreadyExecuted = probe?.result === true;
+    } catch (error) {
+      if (isTabUnavailableError(error)) return false;
+      console.warn('KJV Scripture Tools could not inspect an existing local-file content bundle:', JSON.stringify({
+        tabId, tabUrl:expectedUrl, ...describeScriptInjectionError(error)
+      }));
+      return false;
+    }
+
+    if (!bundleAlreadyExecuted) {
+      tab = await getCurrentEligibleTab(expectedUrl);
+      if (!tab) return false;
+      try {
+        await chrome.scripting.executeScript({target:{tabId},files:BLB_CONTENT_SCRIPT_FILES});
+      } catch (error) {
+        if (isTabUnavailableError(error)) return false;
+        console.error('KJV Scripture Tools local-file content-script injection failed:', JSON.stringify({
+          tabId, tabUrl:expectedUrl, files:BLB_CONTENT_SCRIPT_FILES,
+          ...describeScriptInjectionError(error)
+        }));
+        return false;
+      }
+    }
+
+    // Content.js installs its refresh listener after asynchronous storage
+    // initialization. A bounded handshake prevents duplicate injection and
+    // avoids claiming success merely because executeScript returned.
+    for (let attempt = 0; attempt < 36; attempt++) {
+      if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 100));
+      tab = await getCurrentEligibleTab(expectedUrl);
+      if (!tab) return false;
+      try {
+        const response = await chrome.tabs.sendMessage(tabId, {type:'blbSuiteRefreshSiteFeatures'});
+        if (response?.ok === true) return Boolean(await getCurrentEligibleTab(expectedUrl));
+      } catch (_) {}
+    }
+    return false;
+  });
+  localFileContentScriptInjectionLocks.set(tabId, operation);
+  try {
+    return await operation;
+  } finally {
+    if (localFileContentScriptInjectionLocks.get(tabId) === operation) {
+      localFileContentScriptInjectionLocks.delete(tabId);
+    }
+  }
 }
 
 function isTrustedExtensionPageSender(sender, expectedPagePath = '') {
@@ -7180,9 +7356,9 @@ async function shouldInjectContentScriptForTab(tab, data) {
   const hasPageCollectorButton = Object.prototype.hasOwnProperty.call(
     globalThis.BLBSourcePageCollectorSites || {}, key
   );
-  // BLB is a manifest-matched first-party destination. Existing BLB tabs
-  // must be reactivated after extension updates even when the user has no
-  // per-site Show on BLB preference and global redirects are OFF.
+  // BLB is an unconditional first-party destination. Existing BLB tabs must
+  // be reactivated after extension updates even without a per-site Show on BLB
+  // preference and while global redirects are OFF.
   const explicitEnabled = !isSensitiveSiteUrl(tab.url) && (key === BLB_HOSTNAME || hasPageCollectorButton ||
     (pageSites[key] === true || doubleSites[key] === true));
 
@@ -7221,8 +7397,8 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     : tab;
   if ((changeInfo.url || changeInfo.status === 'complete') &&
       activationTab?.url && isHttpPageUrl(activationTab.url)) {
-    chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(async data => {
-      if (!(await shouldInjectContentScriptForTab(activationTab, data))) return null;
+    chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(async data => {
+      if (data.masterEnabled === false || !(await shouldInjectContentScriptForTab(activationTab, data))) return null;
       if (changeInfo.status === 'complete' && activationTab.url === tab?.url) {
         // A startup/master-toggle recovery can already be activating this tab
         // while its new BLB document is committing. Reusing that in-flight
@@ -7243,13 +7419,27 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         }
         return ensureContentScriptInTabWithRetry(tabId, tab.url);
       }
-      // BLB already has static manifest coverage; all other configured
-      // hosts need their persistent registration before the next navigation.
-      if (normalizeSiteHostname(hostnameFromTabUrl(activationTab.url)) === BLB_HOSTNAME) return null;
-      const files = contentScriptFilesForTab(activationTab, data);
+      const configuredFiles = contentScriptFilesForTab(activationTab, data);
+      const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(activationTab.url)) === BLB_HOSTNAME;
+      const files = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);
       if (!files.length || !(await hasHostAccessForTab(activationTab))) return null;
       return ensureRuntimeContentScriptRegistered(activationTab, files);
     }).catch(() => {});
+  }
+
+  // Local PDF URLs do not use optional HTTP(S) host permissions. Reconcile the
+  // shared PDF registration when a supported local PDF navigates,
+  // then refresh/inject the committed PDF tab only after it reaches complete.
+  if ((changeInfo.url || changeInfo.status === 'complete') &&
+      isSupportedLocalFileUrl(activationTab?.url)) {
+    reconcileRuntimeContentScriptRegistrations().catch(error => {
+      console.warn('KJV Scripture Tools local-file registration reconciliation failed:', String(error));
+    });
+    if (changeInfo.status === 'complete' && activationTab.url === tab?.url) {
+      ensureLocalFileContentScriptInTab(tabId).catch(error => {
+        console.warn('KJV Scripture Tools local-file tab activation failed:', String(error));
+      });
+    }
   }
 });
 
@@ -7455,17 +7645,31 @@ async function injectConfiguredTabsAfterExtensionUpdate() {
 
   const tabs = await chrome.tabs.query({});
   const eligibleTabs = [];
+  const eligibleLocalPdfTabs = [];
+  const localFileAccessAllowed = await isLocalFileSchemeAccessAllowed();
   for (const tab of tabs) {
-    if (!tab?.id || !isHttpPageUrl(tab.url)) continue;
+    if (!tab?.id) continue;
+    if (isSupportedLocalFileUrl(tab.url)) {
+      if (localFileAccessAllowed) eligibleLocalPdfTabs.push(tab);
+      continue;
+    }
+    if (!isHttpPageUrl(tab.url)) continue;
     if (await shouldInjectContentScriptForTab(tab, data)) eligibleTabs.push(tab);
   }
 
-  const outcomes = await Promise.all(eligibleTabs.map(async tab => ({
-    tabId:tab.id,
-    ok:await ensureContentScriptInTabWithRetry(tab.id, tab.url)
-  })));
+  const outcomes = await Promise.all([
+    ...eligibleTabs.map(async tab => ({
+      tabId:tab.id,
+      ok:await ensureContentScriptInTabWithRetry(tab.id, tab.url)
+    })),
+    ...eligibleLocalPdfTabs.map(async tab => ({
+      tabId:tab.id,
+      ok:await ensureLocalFileContentScriptInTab(tab.id)
+    }))
+  ]);
+  const eligibleTabIds = [...eligibleTabs, ...eligibleLocalPdfTabs].map(tab => tab.id);
   const result = {
-    eligibleTabIds:eligibleTabs.map(tab => tab.id),
+    eligibleTabIds,
     activatedTabIds:outcomes.filter(item => item.ok).map(item => item.tabId),
     failedTabIds:outcomes.filter(item => !item.ok).map(item => item.tabId)
   };
@@ -7606,9 +7810,11 @@ chrome.runtime.onInstalled.addListener(async details => {
     })
     .catch(() => {})).catch(() => {});
   if (details.reason === 'update') {
-    injectConfiguredTabsAfterExtensionUpdate().catch(error => {
-      console.error('KJV Scripture Tools extension-update tab reconciliation failed:', String(error));
-    });
+    reconcileRuntimeContentScriptRegistrations()
+      .then(() => injectConfiguredTabsAfterExtensionUpdate())
+      .catch(error => {
+        console.error('KJV Scripture Tools extension-update registration/tab reconciliation failed:', String(error));
+      });
   }
 });
 

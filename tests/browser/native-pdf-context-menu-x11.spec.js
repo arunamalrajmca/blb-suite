@@ -106,32 +106,33 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
 
-    // Close the PDF thumbnail sidebar with a real pointer click. Leaving it
-    // open shifts the rendered page and its selectable text about 150px right.
-    // The toolbar hamburger is centered about 125px below the X11 window origin
-    // (the browser tab/address chrome occupies the first ~96px). Clicking at
-    // 115px can miss the control, leaving the thumbnail sidebar open and
-    // shifting the PDF text 150px right of the selection coordinates below.
-    execFileSync('xdotool', ['mousemove','--sync',String(windowSize.X + 32),String(windowSize.Y + 125)]);
-    execFileSync('xdotool', ['click','--clearmodifiers','1']);
-    await pdfPage.waitForTimeout(350);
-
+    // Chromium opens its native PDF viewer with the thumbnail sidebar visible
+    // in this fresh X11 profile. Keep it open: clicking the browser-owned
+    // toolbar toggle is unreliable under X11 and can leave the text shifted.
+    // The open sidebar moves the rendered page center about 150px right of the
+    // browser-window center, so target the actual page center directly.
     const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
+    const pageCenterX = centerX + 150;
     // The captured native viewer screenshot places the glyph at y≈675 in an
     // 851px window. Use absolute X11 screen coordinates; --window sends
     // synthetic events that Chromium's PDF text layer ignores.
     const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
-    const selectionStartX = centerX - 80;
-    const selectionEndX = centerX + 70;
+    // Start on the first glyph rather than in the blank margin: the native
+    // PDF viewer may ignore a drag that begins just outside selectable text.
+    // The PDF viewer maps a drag that starts on the right half of the first glyph
+    // to the following character; begin on the left half of the J instead.
+    const selectionStartX = pageCenterX - 74;
+    const selectionEndX = pageCenterX + 70;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
+    execFileSync('sleep', ['0.1']);
     execFileSync('xdotool', ['mousedown','1']);
     // Send intermediate motion events while the button is held. A single
     // instantaneous jump can be missed by the native PDF text-selection layer.
-    for (let step = 1; step <= 12; step += 1) {
-      const x = Math.round(selectionStartX + (selectionEndX - selectionStartX) * step / 12);
+    for (let step = 1; step <= 20; step += 1) {
+      const x = Math.round(selectionStartX + (selectionEndX - selectionStartX) * step / 20);
       execFileSync('xdotool', ['mousemove','--sync',String(x),String(centerY)]);
-      execFileSync('sleep', ['0.03']);
+      execFileSync('sleep', ['0.05']);
     }
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(500);
@@ -157,7 +158,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       };
     });
     expect(nativeMenuSync).toEqual({eligible:true,synced:true});
-    execFileSync('xdotool', ['mousemove','--sync',String(centerX),String(centerY)]);
+    execFileSync('xdotool', ['mousemove','--sync',String(pageCenterX),String(centerY)]);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
     try {

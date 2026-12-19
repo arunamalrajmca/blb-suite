@@ -28,6 +28,7 @@ const expectedContentScripts = [
   'books.js',
   'book-aliases.js',
   'reference-core.js',
+  'source-page-collector-sites.js',
   'kings-bible-collector.js',
   'webster-collector.js',
   'source-page-collector.js',
@@ -45,29 +46,69 @@ const expectedContentScripts = [
   'multiverse-tool-view.js',
   'content.js'
 ];
-const contentEntry = (manifest.content_scripts || []).find(entry =>
-  (entry.js || []).includes('content.js')
-);
-if (!contentEntry) {
-  fail('manifest declares a content-script entry containing content.js');
+const background = read('extension/background.js');
+const runtimeBundleMatch = background.match(/const BLB_CONTENT_SCRIPT_FILES = \[([\s\S]*?)\];/);
+const runtimeFiles = runtimeBundleMatch
+  ? [...runtimeBundleMatch[1].matchAll(/['"]([^'"]+\.js)['"]/g)].map(match => match[1])
+  : [];
+if (!runtimeBundleMatch) {
+  fail('background declares the complete runtime content-script bundle');
 } else {
-  const actual = contentEntry.js;
-  const requiredPositions = expectedContentScripts.map(name => actual.indexOf(name));
+  const requiredPositions = expectedContentScripts.map(name => runtimeFiles.indexOf(name));
   if (requiredPositions.some(index => index < 0)
-      || requiredPositions.some((index, i) => i > 0 && index <= requiredPositions[i - 1])) {
-    fail('content-script dependencies are present and ordered before content.js: '
+      || requiredPositions.some((index, i) => i > 0 && index <= requiredPositions[i - 1])
+      || runtimeFiles.length !== expectedContentScripts.length) {
+    fail('runtime content-script dependencies are present exactly once and ordered before content.js: '
       + expectedContentScripts.join(' -> '));
   } else {
-    pass('content-script dependency order remains stable');
-  }
-  if (contentEntry.run_at !== 'document_start') {
-    fail('content script remains configured for document_start');
-  } else {
-    pass('content script initialization timing remains document_start');
+    pass('runtime content-script dependency order remains stable');
   }
 }
+const passiveMultiVerseEntries = manifest.content_scripts || [];
+const passiveMultiVerseEntry = passiveMultiVerseEntries.length === 1 ? passiveMultiVerseEntries[0] : null;
+if (!passiveMultiVerseEntry ||
+    JSON.stringify(passiveMultiVerseEntry.matches || []) !== JSON.stringify([
+      'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+      'https://blueletterbible.org/tools/MultiVerse.cfm*'
+    ]) ||
+    JSON.stringify(passiveMultiVerseEntry.js || []) !== JSON.stringify([
+      'multiverse-tool-view.js',
+      'multiverse-default-tool-view-entry.js'
+    ]) ||
+    passiveMultiVerseEntry.run_at !== 'document_start') {
+  fail('manifest retains only the exact-route passive MultiVerse Tool View entry, not the full bundle');
+} else {
+  pass('manifest keeps only the document-start passive MultiVerse Tool View entry while master is OFF');
+}
+if (!(manifest.host_permissions || []).includes('file:///*')) {
+  fail('manifest declares file-scheme host access for dynamic local-file registration');
+} else {
+  pass('manifest declares file-scheme host access for dynamic local-file registration');
+}
+const registrationStart = background.indexOf('async function registerRuntimeContentScriptForPattern(');
+const registrationEnd = background.indexOf('\nasync function ensureRuntimeContentScriptRegistered(', registrationStart);
+const registration = registrationStart >= 0 && registrationEnd > registrationStart
+  ? background.slice(registrationStart, registrationEnd)
+  : '';
+if (!registration.includes("runAt:'document_start'") || !registration.includes('persistAcrossSessions:true')) {
+  fail('runtime content-script registration retains document_start and cross-session persistence');
+} else {
+  pass('runtime content-script registration retains document_start and cross-session persistence');
+}
+const localRegistrationStart = background.indexOf('async function reconcileLocalFileContentScriptRegistration(');
+const localRegistrationEnd = background.indexOf('\nasync function reconcileRuntimeContentScriptRegistrationsNow', localRegistrationStart);
+const localRegistration = localRegistrationStart >= 0 && localRegistrationEnd > localRegistrationStart
+  ? background.slice(localRegistrationStart, localRegistrationEnd)
+  : '';
+if (!localRegistration.includes('LOCAL_FILE_CONTENT_SCRIPT_PATTERNS')
+    || !localRegistration.includes('isLocalFileSchemeAccessAllowed()')
+    || !localRegistration.includes('persistAcrossSessions:true')
+    || !localRegistration.includes("runAt:'document_start'")) {
+  fail('local-file runtime registration is gated by file access and retains document_start/persistence');
+} else {
+  pass('local-file runtime registration is gated by file access and persists across sessions');
+}
 
-const background = read('extension/background.js');
 const studySessionService = read('extension/study-session-service.js');
 const importMatch = background.match(/const BLB_BACKGROUND_STARTUP_IMPORTS = \[([\s\S]*?)\];/);
 if (!importMatch) {
@@ -260,12 +301,12 @@ if (!dynamicFilesMatch) {
   fail('runtime-injected content scripts declare their dependency list');
 } else {
   const dynamicFiles = [...dynamicFilesMatch[1].matchAll(/['\"]([^'\"]+\.js)['\"]/g)].map(match => match[1]);
-  if (!contentEntry || JSON.stringify(dynamicFiles) !== JSON.stringify(contentEntry.js || [])) {
-    fail('runtime-injected content scripts exactly match the manifest content-script list and order');
+  if (JSON.stringify(dynamicFiles) !== JSON.stringify(expectedContentScripts)) {
+    fail('runtime-injected content scripts exactly match the approved ordered bundle list');
   } else {
-    pass('runtime-injected content scripts exactly match the manifest list and order');
+    pass('runtime-injected content scripts exactly match the approved ordered bundle list');
   }
-  const requiredDynamic = ['regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js', 'reference-core.js', 'kings-bible-collector.js', 'webster-collector.js', 'source-page-collector.js', 'source-bible-redirect.js', 'multiverse-copy.js', 'study-reference-capture.js', 'criteria-search-navigation.js', 'blb-auto-hyperlinker.js', 'blb-passive-new-tab-targets.js', 'blb-draggable-button.js', 'blb-parse-popup.js', 'blb-verse-link-navigation.js', 'blb-page-selection-button.js', 'multiverse-handoff.js', 'multiverse-tool-view.js', 'content.js'];
+  const requiredDynamic = ['regex-patterns.js', 'kjv-corpus-word-index.js', 'books.js', 'book-aliases.js', 'reference-core.js', 'source-page-collector-sites.js', 'kings-bible-collector.js', 'webster-collector.js', 'source-page-collector.js', 'source-bible-redirect.js', 'multiverse-copy.js', 'study-reference-capture.js', 'criteria-search-navigation.js', 'blb-auto-hyperlinker.js', 'blb-passive-new-tab-targets.js', 'blb-draggable-button.js', 'blb-parse-popup.js', 'blb-verse-link-navigation.js', 'blb-page-selection-button.js', 'multiverse-handoff.js', 'multiverse-tool-view.js', 'content.js'];
   const positions = requiredDynamic.map(name => dynamicFiles.indexOf(name));
   if (positions.some(index => index < 0)
       || positions.some((index, i) => i > 0 && index <= positions[i - 1])) {
@@ -305,7 +346,8 @@ if (!content.includes('BLBShared.hostnames.blb') || !background.includes('BLBSha
 
 const runtimeScriptReferences = new Set([
   'background.js',
-  ...((manifest.content_scripts || []).flatMap(entry => entry.js || []))
+  ...expectedContentScripts,
+  ...passiveMultiVerseEntries.flatMap(entry => entry.js || [])
 ]);
 for (const htmlFile of ['extension/popup.html', 'extension/Tutorial.html', 'extension/multiverse-post.html']) {
   const html = read(htmlFile);

@@ -37,16 +37,35 @@ if (!fs.existsSync(manifestPath)) {
   if (!(m.permissions || []).includes('tabs')) fail('tabs permission missing');
   else pass('tabs permission present');
 
-  // Broad website access is intentionally optional.
-  // Keep only BLB as a required host; site features request optional access
-  // after the user enables them.
+  // Broad website access remains optional. BLB is required, and file-scheme
+  // host access is declared so local PDF/HTML scripts can be registered only
+  // when the user-controlled "Allow access to file URLs" setting is enabled.
   const hosts = m.host_permissions || [];
   if (hosts.includes('http://*/*') || hosts.includes('https://*/*')) {
     fail('broad wildcard host access must remain optional');
   } else if (!hosts.includes('https://www.blueletterbible.org/*')) {
     fail('required Blue Letter Bible host permission missing');
+  } else if (!hosts.includes('file:///*')) {
+    fail('file-scheme host permission missing for dynamic local-file registration');
   } else {
-    pass('required host access is limited to Blue Letter Bible');
+    pass('required host access is limited to BLB and gated local-file access');
+  }
+
+  const passiveMultiVerseEntries = m.content_scripts || [];
+  const passiveMultiVerseEntry = passiveMultiVerseEntries.length === 1 ? passiveMultiVerseEntries[0] : null;
+  if (!passiveMultiVerseEntry ||
+      JSON.stringify(passiveMultiVerseEntry.matches || []) !== JSON.stringify([
+        'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+        'https://blueletterbible.org/tools/MultiVerse.cfm*'
+      ]) ||
+      JSON.stringify(passiveMultiVerseEntry.js || []) !== JSON.stringify([
+        'multiverse-tool-view.js',
+        'multiverse-default-tool-view-entry.js'
+      ]) ||
+      passiveMultiVerseEntry.run_at !== 'document_start') {
+    fail('manifest must retain only the exact-route passive MultiVerse Tool View entry, not the full bundle');
+  } else {
+    pass('manifest retains only the minimal document-start MultiVerse Tool View entry');
   }
 
   const optionalHosts = m.optional_host_permissions || [];

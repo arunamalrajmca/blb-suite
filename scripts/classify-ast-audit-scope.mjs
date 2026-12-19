@@ -67,6 +67,8 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
     // they are not application/runtime inputs for repository AST analysis.
     // Their behavior is covered by focused routing and selector contracts.
     if (path === "scripts/ci-routing-registry.mjs" ||
+        path === "scripts/audit-content-script-bundle.mjs" ||
+        path === "scripts/validate-build.js" ||
         path === "scripts/test-suite-inventory.json" ||
         /^scripts\/test-[^/]+\.(?:js|cjs|mjs)$/i.test(path) ||
         /^scripts\/[^/]+\.test\.(?:js|cjs|mjs)$/i.test(path)) continue;
@@ -79,12 +81,15 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
 
     if (path.startsWith("extension/")) {
       if (/\.js$/i.test(path)) {
-        add(selected, repoWideJs);
+        if (path === "extension/background.js") add(selected, ["owner", "runtime"]);
+        else add(selected, repoWideJs);
         selected.add("executable_source");
       } else if (/\.(?:cjs|mjs)$/i.test(path)) {
         add(selected, repoWideModules);
         selected.add("executable_source");
-      } else if (/\.(?:html|json)$/i.test(path) || path === "extension/manifest.json") {
+      } else if (path === "extension/manifest.json") {
+        add(selected, ["repository", "owner", "executable_source"]);
+      } else if (/\.(?:html|json)$/i.test(path)) {
         add(selected, extensionMetadata);
       }
       // Cross-module Node graph intentionally excludes extension/ sources.

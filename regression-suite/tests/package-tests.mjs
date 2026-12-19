@@ -8,44 +8,54 @@ test('manifest JSON + MV3 + version', () => {
   assert.equal(m.version, expectedVersion);
   assert.equal(m.background?.service_worker, 'background.js');
 });
+const readRuntimeContentScriptFiles = () => {
+  const background = read('background.js');
+  const start = background.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
+  const end = background.indexOf('\n];', start);
+  assert(start >= 0 && end > start, 'runtime content-script list missing');
+  return [...background.slice(start, end).matchAll(/'([^']+\.js)'/g)].map(match => match[1]);
+};
 test('required HTTP/HTTPS host permissions', () => {
   const m = JSON.parse(read('manifest.json'));
-  assert.deepEqual(m.host_permissions, ['https://www.blueletterbible.org/*','https://blueletterbible.org/*']);
+  assert.deepEqual(m.host_permissions.filter(host => host.startsWith('http://') || host.startsWith('https://')),
+    ['https://www.blueletterbible.org/*','https://blueletterbible.org/*']);
+  assert(m.host_permissions.includes('file:///*'), 'file-scheme host permission must support dynamic local-file registration');
   assert(!m.host_permissions.includes('https://chatgpt.com/*'), 'ChatGPT access must not be required at install time');
 });
-test('content-script coverage includes web + local HTML/PDF', () => {
+test('content-script coverage includes BLB and PDF-only local runtime patterns', () => {
   const m = JSON.parse(read('manifest.json'));
-  const matches = m.content_scripts?.flatMap(x=>x.matches||[]) || [];
-  for (const expected of ['file:///*.pdf','file:///*.html','file:///*.htm']) assert(matches.includes(expected), expected);
-  assert(!matches.includes('http://*/*') && !matches.includes('https://*/*'), 'arbitrary HTTP/HTTPS hosts must not be permanent content-script matches');
-});
-test('page-selection module load order is explicit in manifest and runtime injection', () => {
-  const manifest = JSON.parse(read('manifest.json'));
-  const scripts = manifest.content_scripts.flatMap(item => item.js || []);
   const background = read('background.js');
-  const runtimeFilesStart = background.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
-  const runtimeFilesEnd = background.indexOf('\n];', runtimeFilesStart);
-  assert(runtimeFilesStart >= 0 && runtimeFilesEnd > runtimeFilesStart, 'runtime content-script list missing');
-  const runtimeFiles = background.slice(runtimeFilesStart, runtimeFilesEnd);
-  for (const list of [scripts.join('\n'), runtimeFiles.replace(/\/\/.*$/gm, '')]) {
-    assert(list.includes('blb-page-selection-button.js'), 'page-selection module missing from script list');
-    assert(list.indexOf('blb-page-selection-button.js') < list.indexOf('content.js'), 'page-selection module must load before content.js');
-  }
+  const localStart = background.indexOf('const LOCAL_FILE_CONTENT_SCRIPT_PATTERNS = Object.freeze([');
+  const localEnd = background.indexOf(']);', localStart);
+  assert(localStart >= 0 && localEnd > localStart, 'local-file runtime match patterns missing');
+  const localMatches = [...background.slice(localStart, localEnd).matchAll(/'([^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(localMatches, ['file:///*.pdf']);
+  const localUrlCheck = background.match(/function isSupportedLocalFileUrl\(url\) \{[\s\S]*?\n\}/)?.[0] || '';
+  assert(localUrlCheck.includes('\\.pdf') && !/html|htm/i.test(localUrlCheck), 'local content-script eligibility must remain PDF-only');
+  assert(background.includes('BLB_RUNTIME_CONTENT_SCRIPT_PATTERNS'), 'BLB HTTPS origins must use runtime registration');
+  assert.deepEqual((m.content_scripts || []).map(entry => ({
+    matches: entry.matches, js: entry.js, run_at: entry.run_at
+  })), [{
+    matches: [
+      'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+      'https://blueletterbible.org/tools/MultiVerse.cfm*'
+    ],
+    js: ['multiverse-tool-view.js', 'multiverse-default-tool-view-entry.js'],
+    run_at: 'document_start'
+  }], 'manifest may retain only the passive exact-route MultiVerse entry, never the full bundle');
+  assert(m.host_permissions.includes('file:///*'), 'file-scheme permission must be declared for dynamic local-file registration');
+});
+test('page-selection module load order is explicit in runtime injection', () => {
+  const scripts = readRuntimeContentScriptFiles();
+  assert(scripts.includes('blb-page-selection-button.js'), 'page-selection module missing from runtime script list');
+  assert(scripts.indexOf('blb-page-selection-button.js') < scripts.indexOf('content.js'), 'page-selection module must load before content.js');
   assert(read('blb-page-selection-button.js').includes('global.BLBPageSelectionButtonModule = { initialize }'), 'page-selection module registration missing');
 });
 
 test('MultiVerse hand-off module loads before content and retains pending-reference safeguards', () => {
-  const manifest = JSON.parse(read('manifest.json'));
-  const scripts = manifest.content_scripts.flatMap(item => item.js || []);
-  const background = read('background.js');
-  const runtimeStart = background.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
-  const runtimeEnd = background.indexOf('\n];', runtimeStart);
-  assert(runtimeStart >= 0 && runtimeEnd > runtimeStart, 'runtime content-script list missing');
-  const runtimeFiles = background.slice(runtimeStart, runtimeEnd).replace(/\/\/.*$/gm, '');
-  for (const list of [scripts.join('\n'), runtimeFiles]) {
-    assert(list.includes('multiverse-handoff.js'), 'MultiVerse hand-off module missing from script list');
-    assert(list.indexOf('multiverse-handoff.js') < list.indexOf('content.js'), 'MultiVerse hand-off must load before content.js');
-  }
+  const scripts = readRuntimeContentScriptFiles();
+  assert(scripts.includes('multiverse-handoff.js'), 'MultiVerse hand-off module missing from runtime script list');
+  assert(scripts.indexOf('multiverse-handoff.js') < scripts.indexOf('content.js'), 'MultiVerse hand-off must load before content.js');
   const handoff = read('multiverse-handoff.js');
   assert(handoff.includes('global.BLBMultiVerseHandoffModule = { initialize }'), 'MultiVerse hand-off module registration missing');
   assert(handoff.includes('blbSuiteGetPendingMultiVerseRefs') && handoff.includes('blbSuiteConsumePendingMultiVerseRefs'), 'pending MultiVerse reference hand-off is incomplete');
@@ -53,17 +63,9 @@ test('MultiVerse hand-off module loads before content and retains pending-refere
 });
 
 test('source Bible redirect module loads before content and preserves explicit dependencies', () => {
-  const manifest = JSON.parse(read('manifest.json'));
-  const scripts = manifest.content_scripts.flatMap(item => item.js || []);
-  const background = read('background.js');
-  const runtimeStart = background.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
-  const runtimeEnd = background.indexOf('\n];', runtimeStart);
-  assert(runtimeStart >= 0 && runtimeEnd > runtimeStart, 'runtime content-script list missing');
-  const runtimeFiles = background.slice(runtimeStart, runtimeEnd).split('\n').filter(line => !line.trim().startsWith('//')).join('\n');
-  for (const list of [scripts.join('\n'), runtimeFiles]) {
-    assert(list.includes('source-bible-redirect.js'), 'source Bible redirect module missing from script list');
-    assert(list.indexOf('source-bible-redirect.js') < list.indexOf('content.js'), 'source Bible redirect module must load before content.js');
-  }
+  const scripts = readRuntimeContentScriptFiles();
+  assert(scripts.includes('source-bible-redirect.js'), 'source Bible redirect module missing from runtime script list');
+  assert(scripts.indexOf('source-bible-redirect.js') < scripts.indexOf('content.js'), 'source Bible redirect module must load before content.js');
   const module = read('source-bible-redirect.js');
   assert(module.includes('global.BLBSourceBibleRedirectModule = { initialize }'), 'source Bible redirect module registration missing');
   for (const dependency of ['parseChristianityBibleLink', 'validateSourceBibleReference', 'parseRef', 'decodeSafe', 'blbUrl', 'openBlbDestinationFromContent']) {
@@ -73,7 +75,7 @@ test('source Bible redirect module loads before content and preserves explicit d
 
 test('manifest-referenced files exist', () => {
   const m = JSON.parse(read('manifest.json'));
-  const refs = [m.background?.service_worker, m.options_page, ...(m.content_scripts||[]).flatMap(x=>x.js||[]), ...Object.values(m.icons||{}), m.action?.default_popup].filter(Boolean);
+  const refs = [m.background?.service_worker, m.options_page, ...readRuntimeContentScriptFiles(), ...(m.content_scripts || []).flatMap(entry => entry.js || []), ...Object.values(m.icons||{}), m.action?.default_popup].filter(Boolean);
   for (const f of refs) assert(fs.existsSync(path.join(ROOT,f)), `missing ${f}`);
 });
 test('no optional host-permission regression', () => {
@@ -137,10 +139,12 @@ test('GitHub is a sensitive destination and must never receive runtime scripts',
 
 test('Rediscover, Sagacity, and TSK use optional access and dynamic injection only', () => {
   const m = JSON.parse(read('manifest.json'));
-  const matches = m.content_scripts?.flatMap(x=>x.matches||[]) || [];
+  assert.deepEqual((m.content_scripts || []).map(entry => entry.matches || []).flat(), [
+    'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+    'https://blueletterbible.org/tools/MultiVerse.cfm*'
+  ], 'configured source sites must use runtime registration; only the passive MultiVerse route is declarative');
   for (const host of ['rediscover.bible','www.rediscover.bible','sagacityweb.com','www.sagacityweb.com','thetreasuryofscriptureknowledge.com','www.thetreasuryofscriptureknowledge.com']) {
     assert(!m.host_permissions.includes(`https://${host}/*`), `${host} must not become a required host permission`);
-    assert(!matches.includes(`https://${host}/*`), `${host} must not become a permanent content-script match`);
   }
   assert(m.optional_host_permissions.includes('https://*/*'), 'existing optional HTTPS access must remain available');
 });
