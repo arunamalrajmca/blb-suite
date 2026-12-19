@@ -1919,14 +1919,16 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
     searchTerms: [],
     notes: []
   });
-  const setSessionState = async title => {
+  const setSessionState = async (title, active = title !== 'Uncategorized') => {
     await extensionStorage.set({
       masterEnabled: true,
       redirectEnabled: false,
       pageSelectionButtonSites: {},
       doubleClickBlbSites: {},
       studySessions: [makeSession(title)],
-      currentStudySessionId: sessionId,
+      // Uncategorized is the inactive/default topic, never an active recording.
+      // getStudySessions() correctly clears a current ID that points to it.
+      currentStudySessionId: active ? sessionId : null,
       studyLastActivityAt: 0,
       studyAutoStopMinutes: 0
     });
@@ -1936,7 +1938,11 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
       studySessions: [],
       currentStudySessionId: null
     });
-    const current = saved.studySessions.find(session => session.id === saved.currentStudySessionId);
+    const current = saved.studySessions.find(session =>
+      session.id === saved.currentStudySessionId
+    ) || saved.studySessions.find(session =>
+      String(session.title || '').trim().toLowerCase() === 'uncategorized'
+    );
     return current ? {
       title: current.title,
       refs: current.refs || [],
@@ -2031,7 +2037,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
     for (let sample = 1; sample <= studyCaptureProfileSampleCount; sample++) {
       const orderedVariants = sample % 2 === 1 ? variants : [...variants].reverse();
       for (const variant of orderedVariants) {
-        await setSessionState(variant.title);
+        await setSessionState(variant.title, variant.active);
         await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
         await cdp.send('Profiler.start');
         const startedAt = Date.now();
