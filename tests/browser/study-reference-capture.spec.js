@@ -100,6 +100,14 @@ test('Study capture retries a dropped runtime message and persists the passage',
     (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
   );
   expect(Number.isInteger(tabId)).toBe(true);
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => typeof globalThis.BLBStudyReferenceCaptureModule?.initialize === 'function'
+    });
+    return probe?.result === true;
+  }, tabId), { timeout: 10000 }).toBe(true);
 
   const result = await extensionWorker.evaluate(async id => {
     const [injected] = await chrome.scripting.executeScript({
@@ -239,6 +247,7 @@ test('Study capture reinjection cancels obsolete DOM-ready callbacks', async ({
   await expect.poll(async () => extensionWorker.evaluate(async () =>
     (await chrome.scripting.getRegisteredContentScripts()).some(script =>
       (script.matches || []).includes('https://www.blueletterbible.org/*') &&
+      (script.js || []).includes('study-reference-capture.js') &&
       (script.js || []).includes('content.js')
     )
   ), { timeout: 15000 }).toBe(true);
