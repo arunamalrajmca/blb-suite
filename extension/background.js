@@ -3058,6 +3058,97 @@ async function ensureContentScriptInTabWithRetry(tabId, expectedUrl = '') {
   return false;
 }
 
+async function ensureLocalFileContentScriptInTab(tabId) {
+  if (!Number.isInteger(tabId) || tabId < 0) return false;
+  const previous = localFileContentScriptInjectionLocks.get(tabId) || Promise.resolve();
+  const operation = previous.catch(() => false).then(async () => {
+    const getCurrentEligibleTab = async expectedUrl => {
+      let current;
+      try { current = await chrome.tabs.get(tabId); } catch (_) { return null; }
+      if (!isSupportedLocalFileUrl(current?.url) || current.url !== expectedUrl) return null;
+      const settings = await chrome.storage.local.get({masterEnabled:true});
+      if (settings.masterEnabled === false || !(await isLocalFileSchemeAccessAllowed())) return null;
+      try { current = await chrome.tabs.get(tabId); } catch (_) { return null; }
+      if (!isSupportedLocalFileUrl(current?.url) || current.url !== expectedUrl) return null;
+      return current;
+    };
+
+    let tab;
+    try { tab = await chrome.tabs.get(tabId); } catch (_) { return false; }
+    if (!isSupportedLocalFileUrl(tab?.url)) return false;
+    const expectedUrl = tab.url;
+    if (!(await getCurrentEligibleTab(expectedUrl))) return false;
+
+    // A local file document may already have the bundle from a previous
+    // navigation or from the static-to-dynamic transition. Refresh first so
+    // repeated tab events never evaluate the classic-script bundle twice.
+    try {
+      const response = await chrome.tabs.sendMessage(tabId, {type:'blbSuiteRefreshSiteFeatures'});
+      if (response?.ok === true) return true;
+    } catch (_) {}
+
+    // Allow a document_start registration that is still initializing to
+    // install its message listener before deciding that current-tab fallback
+    // injection is necessary.
+    await new Promise(resolve => setTimeout(resolve, 75));
+    tab = await getCurrentEligibleTab(expectedUrl);
+    if (!tab) return false;
+
+    let bundleAlreadyExecuted = false;
+    try {
+      const [probe] = await chrome.scripting.executeScript({
+        target:{tabId},
+        world:'ISOLATED',
+        func:() => window.__blbSuiteContentScriptFileExecutedV3 === true
+      });
+      bundleAlreadyExecuted = probe?.result === true;
+    } catch (error) {
+      if (isTabUnavailableError(error)) return false;
+      console.warn('KJV Scripture Tools could not inspect an existing local-file content bundle:', JSON.stringify({
+        tabId, tabUrl:expectedUrl, ...describeScriptInjectionError(error)
+      }));
+      return false;
+    }
+
+    if (!bundleAlreadyExecuted) {
+      tab = await getCurrentEligibleTab(expectedUrl);
+      if (!tab) return false;
+      try {
+        await chrome.scripting.executeScript({target:{tabId},files:BLB_CONTENT_SCRIPT_FILES});
+      } catch (error) {
+        if (isTabUnavailableError(error)) return false;
+        console.error('KJV Scripture Tools local-file content-script injection failed:', JSON.stringify({
+          tabId, tabUrl:expectedUrl, files:BLB_CONTENT_SCRIPT_FILES,
+          ...describeScriptInjectionError(error)
+        }));
+        return false;
+      }
+    }
+
+    // Content.js installs its refresh listener after asynchronous storage
+    // initialization. A bounded handshake prevents duplicate injection and
+    // avoids claiming success merely because executeScript returned.
+    for (let attempt = 0; attempt < 36; attempt++) {
+      if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 100));
+      tab = await getCurrentEligibleTab(expectedUrl);
+      if (!tab) return false;
+      try {
+        const response = await chrome.tabs.sendMessage(tabId, {type:'blbSuiteRefreshSiteFeatures'});
+        if (response?.ok === true) return true;
+      } catch (_) {}
+    }
+    return false;
+  });
+  localFileContentScriptInjectionLocks.set(tabId, operation);
+  try {
+    return await operation;
+  } finally {
+    if (localFileContentScriptInjectionLocks.get(tabId) === operation) {
+      localFileContentScriptInjectionLocks.delete(tabId);
+    }
+  }
+}
+
 function isTrustedExtensionPageSender(sender, expectedPagePath = '') {
   if (!sender || sender.id !== chrome.runtime.id || typeof sender.url !== 'string') return false;
   try {
