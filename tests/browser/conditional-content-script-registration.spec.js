@@ -247,3 +247,20 @@ test('production conditional content-script registration lifecycle for BLB and l
   }
 });
 
+test('extension update and browser startup recover dynamic registrations before tab activation', () => {
+  const background = fs.readFileSync(path.resolve(__dirname, '../../extension/background.js'), 'utf8');
+  const installedStart = background.indexOf('chrome.runtime.onInstalled.addListener(async details => {');
+  const installedEnd = background.indexOf('chrome.storage.onChanged.addListener', installedStart);
+  const installedHandler = background.slice(installedStart, installedEnd);
+  expect(installedStart).toBeGreaterThanOrEqual(0);
+  expect(installedHandler).toContain("if (details.reason === 'update')");
+  expect(installedHandler).toContain('reconcileRuntimeContentScriptRegistrations()');
+  expect(installedHandler).toContain('injectConfiguredTabsAfterExtensionUpdate()');
+
+  const startupStart = background.indexOf('async function recoverConfiguredTabsOnStartup()');
+  const startupEnd = background.indexOf('chrome.runtime.onStartup.addListener', startupStart);
+  const startupRecovery = background.slice(startupStart, startupEnd);
+  expect(startupStart).toBeGreaterThanOrEqual(0);
+  expect(startupRecovery).toContain('await reconcileRuntimeContentScriptRegistrations()');
+  expect(startupRecovery).toContain('return injectConfiguredTabsAfterExtensionUpdate()');
+});
