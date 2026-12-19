@@ -742,6 +742,7 @@ test('source-page MultiVerse status is not recreated by a pending request after 
   const statuses = [];
   const context = {
     collectorActive:true,
+    isSuiteEnabledNow:() => true,
     collectSourcePageBibleReferences:() => [{book:'John',chapter:3,from:16,to:16}],
     chrome:{runtime:{sendMessage:() => new Promise(resolve => { resolveResponse = resolve; })}},
     showSourcePageMultiVerseStatus:(...args) => statuses.push(args)
