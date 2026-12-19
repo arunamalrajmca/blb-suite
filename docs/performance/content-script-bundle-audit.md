@@ -74,7 +74,7 @@ The conditional-registration candidate is deliberately narrower: it gates the co
 1. The manifest has no unconditional static content-script bundle.
 2. The runtime 22-file list matches the approved dependency order, has no duplicates, and references existing files.
 3. Runtime registrations retain `document_start` and cross-session persistence.
-4. Local-file registration is gated by the browser's file-URL access setting.
+4. Local-PDF registration is gated by the browser's file-URL access setting.
 5. The two redirect-only scripts remain separately declared.
 6. Sensitive-site exclusion, redirect-only routing, and the conditional Christianity MAIN-world guard remain intact.
 
