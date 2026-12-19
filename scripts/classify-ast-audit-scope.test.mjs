@@ -29,9 +29,11 @@ test("module-format changes select only scanners that parse CJS/MJS files", () =
   assert.deepEqual(selectAstAudits(["scripts/classify-ast-audit-scope.test.mjs"]), []);
 });
 
-test("CI routing registries, browser selectors, change policies, and their test harnesses do not trigger repository-wide AST scans", () => {
+test("CI routing registries, bundle validators, build validators, browser selectors, and their test harnesses do not trigger repository-wide AST scans", () => {
   assert.deepEqual(selectAstAudits([
     "scripts/ci-routing-registry.mjs",
+    "scripts/audit-content-script-bundle.mjs",
+    "scripts/validate-build.js",
     "scripts/select-browser-specs.mjs",
     "scripts/classify-ci-changes.mjs",
     "scripts/ci-change-policy.mjs",
@@ -98,7 +100,7 @@ test("performance profiling workflow plus test-tooling changes do not launch rep
 
 test("extension JavaScript changes select lifecycle/runtime and executable-source audits, not unrelated whole-repository scanners", () => {
   assert.deepEqual(selectAstAudits(["extension/background.js"]),
-    ["owner", "runtime", "unified", "executable_source"]);
+    ["owner", "runtime", "executable_source"]);
 });
 
 test("extension module-format changes select lifecycle/runtime and executable-source audits", () => {
@@ -108,7 +110,7 @@ test("extension module-format changes select lifecycle/runtime and executable-so
 
 test("extension manifest and HTML changes select only metadata/execution-root consumers", () => {
   assert.deepEqual(selectAstAudits(["extension/manifest.json"]),
-    ["repository", "owner", "unified", "executable_source"]);
+    ["repository", "owner", "executable_source"]);
   assert.deepEqual(selectAstAudits(["extension/popup.html"]),
     ["repository", "owner", "unified", "executable_source"]);
 });
@@ -150,7 +152,7 @@ test("version-only package and extension manifest changes select no repository-w
     versionOnlyPaths: ["package.json", "extension/manifest.json"]
   }), []);
   assert.equal(selectAstAudits(["package.json"]).length, 9);
-  assert.deepEqual(selectAstAudits(["extension/manifest.json"]), ["repository", "owner", "unified", "executable_source"]);
+  assert.deepEqual(selectAstAudits(["extension/manifest.json"]), ["repository", "owner", "executable_source"]);
 });
 
 test("manual full audit selection runs every audit", () => {
