@@ -2076,8 +2076,8 @@ async function openBlbHomeNoDuplicate(activeIfNew = true, activateExisting = act
 
 // Reopen the action popup on the newly focused guide tab where supported.
 const BLB_CONTENT_SCRIPT_FILES = [
-  // Runtime-injected pages need the shared constants before content.js runs,
-  // just like pages matched by manifest.content_scripts.
+  // Runtime-registered pages need the shared constants before content.js runs,
+  // preserving the original document_start dependency order.
   'regex-patterns.js',
   'kjv-corpus-word-index.js',
   'books.js',
@@ -7353,9 +7353,9 @@ async function shouldInjectContentScriptForTab(tab, data) {
   const hasPageCollectorButton = Object.prototype.hasOwnProperty.call(
     globalThis.BLBSourcePageCollectorSites || {}, key
   );
-  // BLB is a manifest-matched first-party destination. Existing BLB tabs
-  // must be reactivated after extension updates even when the user has no
-  // per-site Show on BLB preference and global redirects are OFF.
+  // BLB is an unconditional first-party destination. Existing BLB tabs must
+  // be reactivated after extension updates even without a per-site Show on BLB
+  // preference and while global redirects are OFF.
   const explicitEnabled = !isSensitiveSiteUrl(tab.url) && (key === BLB_HOSTNAME || hasPageCollectorButton ||
     (pageSites[key] === true || doubleSites[key] === true));
 
