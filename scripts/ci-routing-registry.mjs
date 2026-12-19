@@ -27,6 +27,7 @@ export const featureSpecs = [
     paths: ["extension/background.js", "extension/manifest.json"],
     specs: [
       "tests/browser/conditional-content-script-registration.spec.js",
+      "tests/browser/sensitive-url-content-script-exclusion.spec.js",
       "tests/browser/popup-master-toggle-regression.spec.js",
   "tests/browser/popup-page-language-detection.spec.js",
       "tests/browser/master-toggle-four-action-recovery.spec.js",
@@ -209,6 +210,7 @@ export const featureSpecs = [
 
 
 export const mappedSpecs = new Set(["tests/browser/conditional-content-script-registration.spec.js", "tests/browser/redirect-hostnames.spec.js",
+  "tests/browser/sensitive-url-content-script-exclusion.spec.js",
   "tests/browser/audit-defect-regressions.spec.js",
   "tests/browser/omnibox-boolean-operators.spec.js",
   "tests/browser/e2e-core-user-actions.spec.js",
