@@ -64,10 +64,21 @@ if (!runtimeBundleMatch) {
     pass('runtime content-script dependency order remains stable');
   }
 }
-if ((manifest.content_scripts || []).length !== 0) {
-  fail('manifest no longer loads the full content-script bundle statically');
+const passiveMultiVerseEntries = manifest.content_scripts || [];
+const passiveMultiVerseEntry = passiveMultiVerseEntries.length === 1 ? passiveMultiVerseEntries[0] : null;
+if (!passiveMultiVerseEntry ||
+    JSON.stringify(passiveMultiVerseEntry.matches || []) !== JSON.stringify([
+      'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+      'https://blueletterbible.org/tools/MultiVerse.cfm*'
+    ]) ||
+    JSON.stringify(passiveMultiVerseEntry.js || []) !== JSON.stringify([
+      'multiverse-tool-view.js',
+      'multiverse-default-tool-view-entry.js'
+    ]) ||
+    passiveMultiVerseEntry.run_at !== 'document_start') {
+  fail('manifest retains only the exact-route passive MultiVerse Tool View entry, not the full bundle');
 } else {
-  pass('manifest has no unconditional static content-script entry');
+  pass('manifest keeps only the document-start passive MultiVerse Tool View entry while master is OFF');
 }
 if (!(manifest.host_permissions || []).includes('file:///*')) {
   fail('manifest declares file-scheme host access for dynamic local-file registration');
@@ -335,7 +346,8 @@ if (!content.includes('BLBShared.hostnames.blb') || !background.includes('BLBSha
 
 const runtimeScriptReferences = new Set([
   'background.js',
-  ...expectedContentScripts
+  ...expectedContentScripts,
+  ...passiveMultiVerseEntries.flatMap(entry => entry.js || [])
 ]);
 for (const htmlFile of ['extension/popup.html', 'extension/Tutorial.html', 'extension/multiverse-post.html']) {
   const html = read(htmlFile);
