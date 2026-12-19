@@ -2108,9 +2108,7 @@ const BLB_RUNTIME_CONTENT_SCRIPT_PATTERNS = Object.freeze([
 ]);
 const LOCAL_FILE_RUNTIME_CONTENT_SCRIPT_PATTERN = 'file:///*';
 const LOCAL_FILE_CONTENT_SCRIPT_PATTERNS = Object.freeze([
-  'file:///*.pdf',
-  'file:///*.html',
-  'file:///*.htm'
+  'file:///*.pdf'
 ]);
 
 // Global ScriptTagger handling is deliberately isolated from the full Suite
@@ -2202,7 +2200,7 @@ async function hasHostAccessForTab(tab) {
 
 function isSupportedLocalFileUrl(url) {
   const value = String(url || '');
-  return /^file:\/\//i.test(value) && /\.(?:pdf|html?|htm)(?:$|[?#])/i.test(value);
+  return /^file:\/\//i.test(value) && /\.pdf(?:$|[?#])/i.test(value);
 }
 
 async function isLocalFileSchemeAccessAllowed() {
@@ -2215,9 +2213,9 @@ async function isLocalFileSchemeAccessAllowed() {
   }
 }
 
-// Local files and Chromium's built-in PDF viewer use browser-managed file
-// access rather than optional HTTP(S) host permissions. Preserve their
-// existing selection workflows; enforce optional grants on ordinary web tabs.
+// Local PDFs and Chromium's built-in PDF viewer use browser-managed file
+// access rather than optional HTTP(S) host permissions. Preserve the existing
+// PDF selection workflow; enforce optional grants on ordinary web tabs.
 async function hasSelectionActionPermissionForTab(tab) {
   const url = String(tab?.url || '');
   if (/^file:\/\//i.test(url) || isPdfViewerTab(tab)) return true;
@@ -3084,7 +3082,7 @@ async function ensureLocalFileContentScriptInTab(tabId) {
     const expectedUrl = tab.url;
     if (!(await getCurrentEligibleTab(expectedUrl))) return false;
 
-    // A local file document may already have the bundle from a previous
+    // A local PDF document may already have the bundle from a previous
     // navigation or from the static-to-dynamic transition. Refresh first so
     // repeated tab events never evaluate the classic-script bundle twice.
     try {
@@ -7429,9 +7427,9 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     }).catch(() => {});
   }
 
-  // File URLs do not use optional HTTP(S) host permissions. Reconcile the
-  // shared local-file registration when a supported local document navigates,
-  // then refresh/inject the committed tab only after it reaches complete.
+  // Local PDF URLs do not use optional HTTP(S) host permissions. Reconcile the
+  // shared PDF registration when a supported local PDF navigates,
+  // then refresh/inject the committed PDF tab only after it reaches complete.
   if ((changeInfo.url || changeInfo.status === 'complete') &&
       isSupportedLocalFileUrl(activationTab?.url)) {
     reconcileRuntimeContentScriptRegistrations().catch(error => {
@@ -7647,12 +7645,12 @@ async function injectConfiguredTabsAfterExtensionUpdate() {
 
   const tabs = await chrome.tabs.query({});
   const eligibleTabs = [];
-  const eligibleLocalFileTabs = [];
+  const eligibleLocalPdfTabs = [];
   const localFileAccessAllowed = await isLocalFileSchemeAccessAllowed();
   for (const tab of tabs) {
     if (!tab?.id) continue;
     if (isSupportedLocalFileUrl(tab.url)) {
-      if (localFileAccessAllowed) eligibleLocalFileTabs.push(tab);
+      if (localFileAccessAllowed) eligibleLocalPdfTabs.push(tab);
       continue;
     }
     if (!isHttpPageUrl(tab.url)) continue;
@@ -7664,12 +7662,12 @@ async function injectConfiguredTabsAfterExtensionUpdate() {
       tabId:tab.id,
       ok:await ensureContentScriptInTabWithRetry(tab.id, tab.url)
     })),
-    ...eligibleLocalFileTabs.map(async tab => ({
+    ...eligibleLocalPdfTabs.map(async tab => ({
       tabId:tab.id,
       ok:await ensureLocalFileContentScriptInTab(tab.id)
     }))
   ]);
-  const eligibleTabIds = [...eligibleTabs, ...eligibleLocalFileTabs].map(tab => tab.id);
+  const eligibleTabIds = [...eligibleTabs, ...eligibleLocalPdfTabs].map(tab => tab.id);
   const result = {
     eligibleTabIds,
     activatedTabIds:outcomes.filter(item => item.ok).map(item => item.tabId),
