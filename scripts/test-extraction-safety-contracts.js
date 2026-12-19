@@ -33,7 +33,7 @@ try {
   const bundleEnd = runtimeBackground.indexOf('\n];', bundleStart);
   assert.ok(bundleStart >= 0 && bundleEnd > bundleStart,
     'background must declare the ordered runtime content-script bundle');
-  const scripts = [...runtimeBackground.slice(bundleStart, bundleEnd).matchAll(/'([^']+\\.js)'/g)]
+  const scripts = [...runtimeBackground.slice(bundleStart, bundleEnd).matchAll(/'([^']+\.js)'/g)]
     .map(match => match[1]);
   assert.equal((manifest.content_scripts || []).length, 0,
     'manifest must not declare an unconditional content-script bundle');
