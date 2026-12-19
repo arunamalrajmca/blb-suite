@@ -32,7 +32,7 @@ test('enabling global redirects activates BibleRef visible-range routing on an a
     const [result] = await chrome.scripting.executeScript({
       target:{tabId},
       world:'ISOLATED',
-      func:() => Boolean(globalThis.__blbSuiteBibleRefRangeRedirectLoaded)
+      func:() => globalThis.__blbSuiteBibleRefRangeRedirectReady === true
     });
     return result?.result === true;
   }, sourceTabId);
@@ -132,7 +132,7 @@ test('BibleRef range handler remains available but inert across OFF and ON chang
     const [result] = await chrome.scripting.executeScript({
       target:{tabId},
       world:'ISOLATED',
-      func:() => Boolean(globalThis.__blbSuiteBibleRefRangeRedirectLoaded)
+      func:() => globalThis.__blbSuiteBibleRefRangeRedirectReady === true
     });
     return result?.result === true;
   }, sourceTabId);
@@ -216,6 +216,14 @@ test('BibleRef range link falls back to its original destination when runtime me
   const sourceTabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
   );
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [{result}] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => globalThis.__blbSuiteBibleRefRangeRedirectReady === true
+    });
+    return result === true;
+  }, sourceTabId), {timeout:15000}).toBe(true);
   await extensionWorker.evaluate(async tabId => {
     await chrome.scripting.executeScript({
       target:{tabId},
@@ -260,6 +268,14 @@ test('BibleRef range link falls back when runtime messaging throws synchronously
   const sourceTabId = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
   );
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [{result}] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => globalThis.__blbSuiteBibleRefRangeRedirectReady === true
+    });
+    return result === true;
+  }, sourceTabId), {timeout:15000}).toBe(true);
   await extensionWorker.evaluate(async tabId => {
     await chrome.scripting.executeScript({
       target:{tabId},
@@ -288,6 +304,14 @@ test('BibleRef fallback does not override a newer same-document route change', a
   }));
   await page.goto('https://example.com/stale-bibleref', {waitUntil:'domcontentloaded'});
   const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [{result}] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => globalThis.__blbSuiteBibleRefRangeRedirectReady === true
+    });
+    return result === true;
+  }, tabId), {timeout:15000}).toBe(true);
   await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
     globalThis.__rejectDelayedRedirect = null;
     Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
@@ -353,6 +377,14 @@ test('BibleRef fallback does not override a newer click in the same document', a
   }));
   await page.goto('https://example.com/stale-bibleref-click', {waitUntil:'domcontentloaded'});
   const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [{result}] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => globalThis.__blbSuiteBibleRefRangeRedirectReady === true
+    });
+    return result === true;
+  }, tabId), {timeout:15000}).toBe(true);
   await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
     globalThis.__rejectDelayedRedirect = null;
     Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
