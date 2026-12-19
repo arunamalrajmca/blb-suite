@@ -289,7 +289,8 @@ test('conditional registration feasibility: BLB document_start and local-file ma
         const [item] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
         return item ? { id: item.id, js: item.js, matches: item.matches, runAt: item.runAt } : null;
       }, bundleRegistrationId);
-      const observed = await readBundleState();\n      throw new Error(error.message + '\\nObserved bundle state: ' + JSON.stringify(observed) + '\\nBundle registration diagnostic: ' + JSON.stringify(registered) + '\\nPage console errors: ' + JSON.stringify(bundleConsoleErrors) + '\\nPage errors: ' + JSON.stringify(bundlePageErrors));
+      const observed = await readBundleState();
+      throw new Error(error.message + '\\nObserved bundle state: ' + JSON.stringify(observed) + '\\nBundle registration diagnostic: ' + JSON.stringify(registered) + '\\nPage console errors: ' + JSON.stringify(bundleConsoleErrors) + '\\nPage errors: ' + JSON.stringify(bundlePageErrors));
     });
     expect(originalContentScript.js).toHaveLength(22);
     expect(originalContentScript.run_at).toBe('document_start');
