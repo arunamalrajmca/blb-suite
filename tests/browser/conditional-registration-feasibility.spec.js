@@ -149,6 +149,7 @@ test('conditional registration prototype: production background lifecycle for BL
     finish('master OFF-to-ON activated the existing BLB tab and registered all 22 scripts persistently');
 
     const onUrl = 'https://www.blueletterbible.org/__conditional_lifecycle_master_on__/';
+    await page.unroute('https://www.blueletterbible.org/**');
     await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
       status: 200, contentType: 'text/html',
       body: '<!doctype html><html><head><script>window.__bundlePresentAtFirstInlineScript = document.documentElement.getAttribute("data-blb-dynamic-bundle-at-document-start") === "1";</script></head><body>John 3:16</body></html>'
