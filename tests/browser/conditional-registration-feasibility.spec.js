@@ -20,7 +20,7 @@ test('conditional registration prototype: production background lifecycle for BL
   );
   if (!originalEntry) throw new Error('Production 22-file content-script manifest entry was not found');
   const productionFiles = [...originalEntry.js];
-  const total = 9;
+  const total = 10;
   let completed = 0;
   let context;
   let worker;
@@ -73,7 +73,8 @@ test('conditional registration prototype: production background lifecycle for BL
     manifest.host_permissions = [...new Set([
       ...(manifest.host_permissions || []),
       'https://example.com/*',
-      'https://myaccount.google.com/*'
+      'https://myaccount.google.com/*',
+      'file:///*'
     ])];
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
@@ -95,7 +96,114 @@ test('conditional registration prototype: production background lifecycle for BL
       "    const configuredFiles = contentScriptFilesForTab(tab, data);\n" +
       "    const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME;\n" +
       "    const files = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);");
+    const reconciliationClose = reconciliation.lastIndexOf('\n}');
+    if (reconciliationClose < 0) throw new Error('Could not locate end of production reconciliation');
+    reconciliation = reconciliation.slice(0, reconciliationClose) + `
+  const localFileRegistrationId = runtimeContentScriptIdForPattern('file:///*');
+  const localFilePatterns = ['file:///*.pdf', 'file:///*.html', 'file:///*.htm'];
+  const [existingLocalFileRegistration] = await chrome.scripting.getRegisteredContentScripts({
+    ids: [localFileRegistrationId]
+  });
+  if (data.masterEnabled !== false && await isLocalFileSchemeAccessAllowedForTest()) {
+    const localFileRegistration = {
+      id: localFileRegistrationId,
+      matches: localFilePatterns,
+      js: BLB_CONTENT_SCRIPT_FILES,
+      runAt: 'document_start',
+      persistAcrossSessions: true
+    };
+    if (!existingLocalFileRegistration) {
+      await chrome.scripting.registerContentScripts([localFileRegistration]);
+    } else if (JSON.stringify(existingLocalFileRegistration.js || []) !== JSON.stringify(BLB_CONTENT_SCRIPT_FILES) ||
+               existingLocalFileRegistration.persistAcrossSessions !== true) {
+      await chrome.scripting.updateContentScripts([{
+        id: localFileRegistrationId,
+        js: BLB_CONTENT_SCRIPT_FILES,
+        runAt: 'document_start',
+        persistAcrossSessions: true
+      }]);
+    }
+  } else if (existingLocalFileRegistration) {
+    await chrome.scripting.unregisterContentScripts({ ids: [localFileRegistrationId] });
+  }
+` + reconciliation.slice(reconciliationClose);
     background = background.slice(0, reconcileStart) + reconciliation + background.slice(reconcileEnd);
+
+    const fileHelper = `
+async function isLocalFileSchemeAccessAllowedForTest() {
+  try {
+    return await new Promise(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve));
+  } catch (_) {
+    return false;
+  }
+}
+
+async function activateLocalFileTabForTest(tabId) {
+  let tab;
+  try { tab = await chrome.tabs.get(tabId); } catch (_) { return false; }
+  if (!/^file:\\/\\//i.test(String(tab?.url || '')) ||
+      !/\\.(?:pdf|html?|htm)(?:$|[?#])/i.test(String(tab.url || ''))) return false;
+  const settings = await chrome.storage.local.get({ masterEnabled: true });
+  if (settings.masterEnabled === false || !(await isLocalFileSchemeAccessAllowedForTest())) return false;
+
+  let alreadyExecuted = false;
+  try {
+    const [probe] = await chrome.scripting.executeScript({
+      target: { tabId },
+      world: 'ISOLATED',
+      func: () => globalThis.__blbSuiteContentScriptFileExecutedV3 === true
+    });
+    alreadyExecuted = probe?.result === true;
+  } catch (_) {}
+
+  if (!alreadyExecuted) {
+    await chrome.scripting.executeScript({ target: { tabId }, files: BLB_CONTENT_SCRIPT_FILES });
+  }
+  for (let attempt = 0; attempt < 36; attempt++) {
+    if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 100));
+    try {
+      const response = await chrome.tabs.sendMessage(tabId, { type: 'blbSuiteRefreshSiteFeatures' });
+      if (response?.ok === true) return true;
+    } catch (_) {}
+  }
+  return false;
+}
+`;
+    const updateStart = background.indexOf('async function injectConfiguredTabsAfterExtensionUpdate()');
+    const updateEnd = background.indexOf('// Chrome can revoke optional host access', updateStart);
+    if (updateStart < 0 || updateEnd <= updateStart) throw new Error('Could not locate configured-tab recovery function');
+    let updateRecovery = background.slice(updateStart, updateEnd);
+    const loopAnchor = `  for (const tab of tabs) {
+    if (!tab?.id || !isHttpPageUrl(tab.url)) continue;
+    if (await shouldInjectContentScriptForTab(tab, data)) eligibleTabs.push(tab);
+  }`;
+    const loopReplacement = `  for (const tab of tabs) {
+    if (!tab?.id) continue;
+    if (/^file:\\/\\//i.test(String(tab.url || ''))) {
+      if (/\\.(?:pdf|html?|htm)(?:$|[?#])/i.test(String(tab.url || '')) &&
+          await isLocalFileSchemeAccessAllowedForTest()) eligibleTabs.push(tab);
+      continue;
+    }
+    if (!isHttpPageUrl(tab.url)) continue;
+    if (await shouldInjectContentScriptForTab(tab, data)) eligibleTabs.push(tab);
+  }`;
+    if (!updateRecovery.includes(loopAnchor)) throw new Error('Could not locate configured-tab eligibility loop');
+    updateRecovery = updateRecovery.replace(loopAnchor, loopReplacement);
+    const outcomeAnchor = `  const outcomes = await Promise.all(eligibleTabs.map(async tab => ({
+    tabId:tab.id,
+    ok:await ensureContentScriptInTabWithRetry(tab.id, tab.url)
+  })));
+`;
+    const outcomeReplacement = `  const outcomes = await Promise.all(eligibleTabs.map(async tab => ({
+    tabId:tab.id,
+    ok:/^file:\\/\\//i.test(String(tab.url || ''))
+      ? await activateLocalFileTabForTest(tab.id)
+      : await ensureContentScriptInTabWithRetry(tab.id, tab.url)
+  })));
+`;
+    if (!updateRecovery.includes(outcomeAnchor)) throw new Error('Could not locate configured-tab activation outcomes');
+    updateRecovery = updateRecovery.replace(outcomeAnchor, outcomeReplacement);
+    background = background.slice(0, updateStart) + fileHelper + '\\n' + updateRecovery + background.slice(updateEnd);
 
     fs.writeFileSync(backgroundPath, background);
 
