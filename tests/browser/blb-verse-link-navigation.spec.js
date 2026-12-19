@@ -15,9 +15,18 @@ async function waitForBlbRuntimeBundle(extensionWorker, page) {
       (script.js || []).includes('content.js')
     )
   ), {timeout:15000}).toBe(true);
-  await expect.poll(() => page.evaluate(() =>
-    globalThis.__blbSuiteContentScriptLoadedV2 === true
-  ), {timeout:15000}).toBe(true);
+  const tabId = await extensionWorker.evaluate(async url =>
+    (await chrome.tabs.query({url}))[0]?.id, page.url()
+  );
+  expect(Number.isInteger(tabId)).toBe(true);
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => globalThis.__blbSuiteContentScriptLoadedV2 === true
+    });
+    return probe?.result === true;
+  }, tabId), {timeout:15000}).toBe(true);
 }
 
 async function serveBlbFixture(context) {
