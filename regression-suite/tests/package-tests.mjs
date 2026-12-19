@@ -11,7 +11,7 @@ test('manifest JSON + MV3 + version', () => {
 const readRuntimeContentScriptFiles = () => {
   const background = read('background.js');
   const start = background.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
-  const end = background.indexOf('\\n];', start);
+  const end = background.indexOf('\n];', start);
   assert(start >= 0 && end > start, 'runtime content-script list missing');
   return [...background.slice(start, end).matchAll(/'([^']+\\.js)'/g)].map(match => match[1]);
 };
