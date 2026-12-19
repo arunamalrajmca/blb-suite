@@ -1058,6 +1058,7 @@ test("every protected shared-core path retains full browser coverage and all app
     "extension/book-aliases.js",
     "extension/kjv-corpus-original-case.js",
     "extension/manifest.json",
+    "extension/multiverse-default-tool-view-entry.js",
     "extension/case-sensitive-search-core.js",
     "extension/case-sensitive-routing.js",
     "tests/browser/fixtures.js"
