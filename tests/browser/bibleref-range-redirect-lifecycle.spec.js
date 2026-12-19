@@ -288,14 +288,6 @@ test('BibleRef fallback does not override a newer same-document route change', a
   }));
   await page.goto('https://example.com/stale-bibleref', {waitUntil:'domcontentloaded'});
   const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
-  await expect.poll(() => extensionWorker.evaluate(async id => {
-    const [{result}] = await chrome.scripting.executeScript({
-      target:{tabId:id},
-      world:'ISOLATED',
-      func:() => globalThis.__blbSuiteScriptTaggerRedirectReady === true
-    });
-    return result === true;
-  }, tabId), {timeout:15000}).toBe(true);
   await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
     globalThis.__rejectDelayedRedirect = null;
     Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
@@ -324,6 +316,14 @@ test('ScriptTagger fallback does not override a newer same-document route change
   }));
   await page.goto('https://example.com/stale-scripttagger', {waitUntil:'domcontentloaded'});
   const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [{result}] = await chrome.scripting.executeScript({
+      target:{tabId:id},
+      world:'ISOLATED',
+      func:() => globalThis.__blbSuiteScriptTaggerRedirectReady === true
+    });
+    return result === true;
+  }, tabId), {timeout:15000}).toBe(true);
   await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
     globalThis.__rejectDelayedRedirect = null;
     Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
