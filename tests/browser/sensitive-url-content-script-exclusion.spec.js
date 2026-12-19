@@ -65,7 +65,7 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
   extensionStorage, extensionWorker
 }) => {
   await extensionStorage.set({
-    masterEnabled: true,
+    masterEnabled: false,
     pageSelectionButtonSites: { 'example.com': true },
     doubleClickBlbSites: {},
     redirectEnabled: false
@@ -102,6 +102,7 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
       world: 'MAIN',
       persistAcrossSessions: true
     }]);
+    await chrome.storage.local.set({ masterEnabled: true });
     await reconcileRuntimeContentScriptRegistrations();
   });
 
