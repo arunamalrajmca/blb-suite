@@ -50,7 +50,8 @@ test('production conditional content-script registration lifecycle for BLB and l
       target: { tabId: tab.id }, world: 'ISOLATED',
       func: () => ({
         fileExecuted: globalThis.__blbSuiteContentScriptFileExecutedV3 === true,
-        initialized: globalThis.__blbSuiteContentScriptLoadedV2 === true
+        initialized: globalThis.__blbSuiteContentScriptLoadedV2 === true,
+        bundleEvaluationCount: Number(document.documentElement?.getAttribute('data-blb-suite-test-bundle-count') || 0)
       })
     });
     return result?.result?.fileExecuted ? result.result : null;
@@ -83,7 +84,7 @@ test('production conditional content-script registration lifecycle for BLB and l
     let content = fs.readFileSync(contentPath, 'utf8');
     if (!content.includes(contentMarker)) throw new Error('Could not locate content-script entry marker');
     content = content.replace(contentMarker, contentMarker +
-      "\ntry { document.documentElement?.setAttribute('data-blb-dynamic-bundle-at-document-start', '1'); } catch (_) {}");
+      "\ntry {\n  const root = document.documentElement;\n  root?.setAttribute('data-blb-dynamic-bundle-at-document-start', '1');\n  const count = Number(root?.getAttribute('data-blb-suite-test-bundle-count') || 0) + 1;\n  root?.setAttribute('data-blb-suite-test-bundle-count', String(count));\n} catch (_) {}");
     fs.writeFileSync(contentPath, content);
 
     execFileSync(process.execPath, [
@@ -128,8 +129,8 @@ test('production conditional content-script registration lifecycle for BLB and l
     await worker.evaluate(() => chrome.storage.local.set({
       masterEnabled: true, pageSelectionButtonSites: {}, doubleClickBlbSites: {}
     }));
-    await expect.poll(() => readMarker(offUrl), { timeout: 20000 }).toMatchObject({ fileExecuted: true });
-    await expect.poll(() => readMarker(localHtmlOffUrl), { timeout: 20000 }).toMatchObject({ fileExecuted: true });
+    await expect.poll(() => readMarker(offUrl), { timeout: 20000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
+    await expect.poll(() => readMarker(localHtmlOffUrl), { timeout: 20000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     const blbRegistration = await expectRegistration('https://www.blueletterbible.org/*');
     expect(blbRegistration.js).toEqual(productionFiles);
     expect(blbRegistration.runAt).toBe('document_start');
@@ -145,13 +146,13 @@ test('production conditional content-script registration lifecycle for BLB and l
       body: '<!doctype html><html><head><script>window.__bundlePresentAtFirstInlineScript = document.documentElement.getAttribute("data-blb-dynamic-bundle-at-document-start") === "1";</script></head><body>John 3:16</body></html>'
     }));
     await page.goto(onUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => readMarker(onUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true });
+    await expect.poll(() => readMarker(onUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     expect(await page.evaluate(() => window.__bundlePresentAtFirstInlineScript)).toBe(true);
     const localHtmlNextPath = path.join(tempRoot, 'local-master-on-next.html');
     fs.writeFileSync(localHtmlNextPath, '<!doctype html><html><head><script>window.__bundlePresentAtFirstInlineScript = document.documentElement.getAttribute(\"data-blb-dynamic-bundle-at-document-start\") === \"1\";</script></head><body>Local HTML while ON</body></html>');
     const localHtmlNextUrl = pathToFileURL(localHtmlNextPath).href;
     await localFilePage.goto(localHtmlNextUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => readMarker(localHtmlNextUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true });
+    await expect.poll(() => readMarker(localHtmlNextUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     expect(await localFilePage.evaluate(() => window.__bundlePresentAtFirstInlineScript)).toBe(true);
     finish('BLB and local HTML navigations received the full bundle before their first inline scripts');
 
@@ -188,7 +189,7 @@ test('production conditional content-script registration lifecycle for BLB and l
     const localPdfUrl = pathToFileURL(localPdfPath).href;
     const pdfPage = await context.newPage();
     await pdfPage.goto(localPdfUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => readMarker(localPdfUrl), { timeout: 15000 }).toMatchObject({ fileExecuted: true });
+    await expect.poll(() => readMarker(localPdfUrl), { timeout: 15000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     finish('local PDF navigation received the full dynamically registered production bundle');
 
     await worker.evaluate(() => chrome.storage.local.set({
@@ -202,7 +203,7 @@ test('production conditional content-script registration lifecycle for BLB and l
     }));
     const ordinaryUrl = 'https://example.com/conditional-registration/';
     await ordinaryPage.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => readMarker(ordinaryUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true });
+    await expect.poll(() => readMarker(ordinaryUrl), { timeout: 10000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     finish('ordinary-site registration and injection remained operational');
 
     await worker.evaluate(() => chrome.storage.local.set({ masterEnabled: false }));
