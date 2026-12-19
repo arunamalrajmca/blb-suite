@@ -9,6 +9,7 @@ test('persistent host registrations exclude sensitive path and query URLs before
     'https://example.com/MEDICAL-RECORDS/overview/',
     'https://example.com/account/?topic=tax',
     'https://example.com/account/?topic=tax%20claim',
+    'https://example.com/account/?topic=medical%20record',
     'https://example.com/articles/tamil-content/'
   ];
   await extensionStorage.set({
@@ -23,7 +24,8 @@ test('persistent host registrations exclude sensitive path and query URLs before
   }));
 
   const hasContentScriptExecuted = async url => extensionWorker.evaluate(async targetUrl => {
-    const [tab] = await chrome.tabs.query({ url: targetUrl });
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find(item => item.url === targetUrl);
     if (!Number.isInteger(tab?.id)) return null;
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -64,4 +66,50 @@ test('registration reconciliation upgrades existing host registrations with sens
   expect(background).toContain('sensitiveUrlExclusionPatternsForMatchPattern(pattern)');
   expect(background).toContain('JSON.stringify(existing[0].excludeMatches || [])');
   expect(background).toContain('JSON.stringify(registeredMain[0].excludeMatches || [])');
+});
+
+test('optional MAIN-world click guard also excludes sensitive URL paths', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  const ordinaryUrl = 'https://www.christianity.com/ordinary-article/';
+  const sensitiveUrl = 'https://www.christianity.com/medical-records/';
+
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'christianity.com': true },
+    doubleClickBlbSites: {},
+    redirectEnabled: false
+  });
+  await page.route('https://www.christianity.com/**', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html',
+    body: '<!doctype html><html><body>John 3:16</body></html>'
+  }));
+
+  const mainWorldGuardInstalled = async url => extensionWorker.evaluate(async targetUrl => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find(item => item.url === targetUrl);
+    if (!Number.isInteger(tab?.id)) return null;
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'MAIN',
+      func: () => window.__blbSourcePassageClickGuardInstalled === true
+    });
+    return result?.result === true;
+  }, url);
+
+  await page.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => mainWorldGuardInstalled(ordinaryUrl), { timeout: 15000 }).toBe(true);
+
+  const registrations = await extensionWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
+  const mainRegistration = registrations.find(item => String(item.id || '').endsWith('-main-world') &&
+    (item.matches || []).includes('https://www.christianity.com/*'));
+  expect(mainRegistration).toBeTruthy();
+  expect(mainRegistration.excludeMatches).toContain('https://www.christianity.com/*medical-record*');
+
+  await page.goto(sensitiveUrl, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => mainWorldGuardInstalled(sensitiveUrl), { timeout: 5000 }).toBe(false);
+
+  await page.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => mainWorldGuardInstalled(ordinaryUrl), { timeout: 10000 }).toBe(true);
 });
