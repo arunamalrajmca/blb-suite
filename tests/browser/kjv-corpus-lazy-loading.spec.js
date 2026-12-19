@@ -433,6 +433,25 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(['KJV_PHRASE', 'KJV_REFERENCE_RANGE']).toContain(result.decisionType);
   });
 
+  test('standalone two-word KJV selections allow any exact contiguous pair, but longer selections do not emit two-word fragments', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const standalone = await classifySelectionForBlb('of God');
+      const longer = await classifySelectionForBlb('The word of God is quick and powerful');
+      return {
+        standaloneType: standalone.type,
+        standaloneQuery: standalone.kjvPassageQuery,
+        longerType: longer.type,
+        longerQuery: longer.kjvPassageQuery
+      };
+    });
+
+    expect(result.standaloneType).toBe('KJV_PASSAGE');
+    expect(result.standaloneQuery).toBe('"of god"');
+    expect(result.longerType).toBe('KJV_PASSAGE');
+    expect(result.longerQuery).not.toBe('"of god"');
+    expect(result.longerQuery).toContain('word of god');
+  });
+
   test('short exact whitelist phrases return without loading corpus data', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const decision = await classifySelectionForBlb('God is love');
