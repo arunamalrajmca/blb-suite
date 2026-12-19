@@ -313,6 +313,13 @@ test('Study capture performs only the route-specific status check', async ({
     (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
   );
   expect(Number.isInteger(tabId)).toBe(true);
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:id}, world:'ISOLATED',
+      func:() => typeof globalThis.BLBStudyReferenceCaptureModule?.initialize === 'function'
+    });
+    return probe?.result === true;
+  }, tabId), { timeout:10000 }).toBe(true);
 
   const result = await extensionWorker.evaluate(async id => {
     const [injected] = await chrome.scripting.executeScript({
@@ -385,6 +392,13 @@ test('Study reference capture binds its delayed message to the session active at
     (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id
   );
   expect(Number.isInteger(tabId)).toBe(true);
+  await expect.poll(async () => extensionWorker.evaluate(async id => {
+    const [probe] = await chrome.scripting.executeScript({
+      target:{tabId:id}, world:'ISOLATED',
+      func:() => typeof globalThis.BLBStudyReferenceCaptureModule?.initialize === 'function'
+    });
+    return probe?.result === true;
+  }, tabId), { timeout:10000 }).toBe(true);
 
   const pending = await extensionWorker.evaluate(async id => {
     const [injected] = await chrome.scripting.executeScript({
