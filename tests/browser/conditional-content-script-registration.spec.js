@@ -71,7 +71,14 @@ test('production conditional content-script registration lifecycle for BLB and l
   try {
     fs.cpSync(sourceExtensionPath, extensionPath, { recursive: true });
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    expect(manifest.content_scripts).toBeUndefined();
+    expect(manifest.content_scripts || []).toEqual([{
+      matches: [
+        'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+        'https://blueletterbible.org/tools/MultiVerse.cfm*'
+      ],
+      js: ['multiverse-tool-view.js', 'multiverse-default-tool-view-entry.js'],
+      run_at: 'document_start'
+    }]);
     expect(manifest.host_permissions).toContain('file:///*');
     manifest.host_permissions = [...new Set([
       ...(manifest.host_permissions || []),
