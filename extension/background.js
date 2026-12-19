@@ -2337,7 +2337,7 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   // Match-pattern exclusions run before Chromium injects registered scripts.
   // The full JavaScript classifier cannot be represented as a match pattern,
   // so cover its known path/query keywords with conservative boundary prefixes.
-  const match = String(pattern || '').match(/^(https?):\\/\\/([^/]+)\\/\\*$/);
+  const match = String(pattern || '').match(/^(https?):\/\/([^/]+)\/\*$/);
   if (!match) return [];
   const [, scheme, hostname] = match;
   const keywords = new Set([
