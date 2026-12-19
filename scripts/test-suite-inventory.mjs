@@ -125,15 +125,30 @@ for (const area of productionCoverage) {
 }
 const productionModuleCoverage = manifest.productionModuleCoverage || [];
 const extensionManifest = JSON.parse(readRepoFile('extension/manifest.json'));
+const backgroundSource = readRepoFile('extension/background.js');
+const runtimeBundleDeclarations = [
+  'BLB_CONTENT_SCRIPT_FILES',
+  'SCRIPT_TAGGER_CONTENT_SCRIPT_FILES',
+  'BIBLEREF_RANGE_CONTENT_SCRIPT_FILES'
+];
+const runtimeContentScriptFiles = [];
+for (const declaration of runtimeBundleDeclarations) {
+  const match = backgroundSource.match(new RegExp('const ' + declaration + '\\s*=\\s*\\[([\\s\\S]*?)\\];'));
+  if (!match) {
+    fail('Runtime content-script bundle declaration is missing: ' + declaration);
+    continue;
+  }
+  runtimeContentScriptFiles.push(...[...match[1].matchAll(/['"]([^'"]+\\.js)['"]/g)].map(item => item[1]));
+}
+runtimeContentScriptFiles.push('redirect-christianity-main-world.js');
 const manifestModules = new Set([
   ...(extensionManifest.background?.service_worker ? ['extension/' + extensionManifest.background.service_worker] : []),
-  ...(extensionManifest.content_scripts || []).flatMap(group => (group.js || []).map(file => 'extension/' + file))
+  ...runtimeContentScriptFiles.map(file => 'extension/' + file)
 ]);
 const extensionDirectory = path.join(root, 'extension');
 const runtimeModules = new Set(fs.readdirSync(extensionDirectory, { withFileTypes:true })
   .filter(entry => entry.isFile() && entry.name.endsWith('.js'))
   .map(entry => 'extension/' + entry.name));
-const backgroundSource = readRepoFile('extension/background.js');
 const startupImportMatch = backgroundSource.match(/const BLB_BACKGROUND_STARTUP_IMPORTS\s*=\s*(\[[\s\S]*?\]);/);
 if (!startupImportMatch) fail('Background startup import inventory could not be read.');
 const workerStartupImports = startupImportMatch ? JSON.parse(startupImportMatch[1]).map(file => 'extension/' + file) : [];
@@ -169,7 +184,7 @@ for (const module of productionModuleCoverage) {
   }
 }
 for (const modulePath of manifestModules) {
-  if (!mappedModules.has(modulePath)) fail('Manifest-loaded production module has no coverage disposition: ' + modulePath);
+  if (!mappedModules.has(modulePath)) fail('Runtime-registered production module has no coverage disposition: ' + modulePath);
 }
 for (const modulePath of workerStartupImports) {
   if (!runtimeModules.has(modulePath)) fail('Background startup import is missing from the extension bundle: ' + modulePath);
@@ -191,7 +206,7 @@ for (const suite of counts) console.log('  '+suite.id+': '+suite.count+' file(s)
 console.log('  Automated inventory total: '+total+' file(s)');
 console.log('  Explicit manual-only harnesses: '+manifest.manualOnly.length);
 console.log('  Test-looking files discovered: '+candidates.length);
-console.log('  Manifest-loaded production modules: '+manifestModules.size);
+console.log('  Runtime-registered production modules: '+manifestModules.size);
 console.log('  All extension JavaScript modules: '+runtimeModules.size+' ('+directModuleCount+' direct integration, '+partialModuleCount+' partial integration, '+indirectModuleCount+' indirect integration, '+unmappedModuleCount+' unmapped)');
 console.log('  Background startup imports verified: '+workerStartupImports.length);
 if (errors.length) { for (const error of errors) console.error('FAIL: '+error); process.exitCode=1; }
