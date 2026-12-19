@@ -308,11 +308,6 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
       const manifestStartedAt = process.hrtime.bigint();
       const manifestPath = path.join(extensionPath, 'manifest.json');
       const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      // Isolate dynamic-registration feasibility tests from the production
-      // static manifest entry. This affects only the temporary Playwright copy.
-      if (process.env.BLB_TEST_DISABLE_MANIFEST_CONTENT_SCRIPTS === '1') {
-        manifest.content_scripts = [];
-      }
       manifest.host_permissions = [...new Set([...(manifest.host_permissions || []), ...testHosts])];
       // Test hosts receive permissions, not synthetic manifest content-script
       // matches. Production injects these sites through persisted runtime
