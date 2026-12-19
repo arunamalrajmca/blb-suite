@@ -6,6 +6,7 @@ test('persistent host registrations exclude sensitive path and query URLs before
   const normalUrl = 'https://example.com/ordinary-script-exclusion-check/';
   const sensitiveUrls = [
     'https://example.com/medical-records/overview/',
+    'https://example.com/account/medical-records/overview/',
     'https://example.com/MEDICAL-RECORDS/overview/',
     'https://example.com/account/?topic=tax',
     'https://example.com/account/?topic=tax%20claim',
@@ -49,6 +50,8 @@ test('persistent host registrations exclude sensitive path and query URLs before
   const registration = registrations.find(item => (item.matches || []).includes('https://example.com/*'));
   expect(registration, 'example.com dynamic registration should exist').toBeTruthy();
   expect(registration.excludeMatches).toContain('https://example.com/*/medical-*');
+  expect(registration.excludeMatches).toContain('https://example.com/medical-*/*');
+  expect(registration.excludeMatches).toContain('https://example.com/*/medical-*/*');
   expect(registration.excludeMatches).toContain('https://example.com/*/MEDICAL-*');
   expect(registration.excludeMatches).toContain('https://example.com/*=medical-*');
   expect(registration.excludeMatches).toContain('https://example.com/*=tax');
