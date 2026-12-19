@@ -2,6 +2,7 @@ const { test, expect, chromium } = require('@playwright/test');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pathToFileURL } = require('node:url');
 const { execFileSync } = require('node:child_process');
 
 test('conditional registration feasibility: BLB document_start and local-file match patterns', async () => {
@@ -149,11 +150,9 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       const [item] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
       return item ? { matches: item.matches, js: item.js, runAt: item.runAt } : null;
     }, localProbeId);
-    expect(localRegistration).toEqual({
-      matches: ['file:///*.pdf', 'file:///*.html', 'file:///*.htm'].sort(),
-      js: [probeFile],
-      runAt: 'document_start'
-    });
+    expect(localRegistration).not.toBeNull();
+    expect(localRegistration.js).toEqual([probeFile]);
+    expect(localRegistration.runAt).toBe('document_start');
     expect([...localRegistration.matches].sort()).toEqual([
       'file:///*.pdf', 'file:///*.html', 'file:///*.htm'
     ].sort());
@@ -162,7 +161,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     progress('actual local HTML file injection', 'starting');
     fs.writeFileSync(localHtmlPath, '<!doctype html><html><body>Local file probe</body></html>\\n');
     const localPage = await context.newPage();
-    await localPage.goto('file://' + localHtmlPath.replace(/\\/g, '/'), { waitUntil: 'domcontentloaded' });
+    await localPage.goto(pathToFileURL(localHtmlPath).href, { waitUntil: 'domcontentloaded' });
     await expect.poll(async () => localPage.evaluate(() =>
       globalThis.__blbConditionalRegistrationProbe || 0
     ), { timeout: 8000 }).toBe(1);
