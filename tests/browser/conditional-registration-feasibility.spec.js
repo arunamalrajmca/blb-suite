@@ -5,7 +5,7 @@ const path = require('path');
 const { pathToFileURL } = require('node:url');
 const { execFileSync } = require('node:child_process');
 
-test('conditional registration feasibility: BLB document_start and local-file match patterns', async () => {
+test('conditional registration feasibility: BLB document_start and local-file match patterns', async ({}, testInfo) => {
   test.setTimeout(10 * 60 * 1000);
   const sourceExtensionPath = path.resolve(__dirname, '../../extension');
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-conditional-registration-'));
@@ -440,6 +440,10 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       ]
     };
     console.log('BLB_CONDITIONAL_REGISTRATION_PROFILE_SUMMARY ' + JSON.stringify(profileReport));
+    await testInfo.attach('conditional-registration-profile.json', {
+      body: JSON.stringify(profileReport, null, 2),
+      contentType: 'application/json'
+    });
     finish('31 paired no-script versus 22-file bundle profile completed (62/62 samples)');
   } finally {
     if (worker) {
