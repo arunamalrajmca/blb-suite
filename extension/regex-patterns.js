@@ -61,7 +61,7 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_DOMAIN_S
 const BLB_TRUSTED_HOSTNAME_KEYWORDS = Object.freeze(['bible', 'christian', 'church', 'grace', 'faith']);
 function isTrustedBibleRelatedHostname(value) {
   let host = String(value || '').trim().toLowerCase();
-  try { if (/^[a-z][a-z\\d+.-]*:\\/\\//i.test(host)) host = new URL(host).hostname.toLowerCase(); } catch (_) {}
+
   return BLB_TRUSTED_HOSTNAME_KEYWORDS.some(keyword => host.includes(keyword));
 }
 // A one-entry cache avoids repeating URL parsing for the same document URL
