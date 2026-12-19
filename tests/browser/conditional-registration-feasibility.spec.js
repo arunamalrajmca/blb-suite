@@ -209,10 +209,9 @@ test('conditional registration prototype: production background lifecycle for BL
     const updatedManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     updatedManifest.version = '5.2.51.112';
     fs.writeFileSync(manifestPath, JSON.stringify(updatedManifest, null, 2) + '\n');
-    await context.close();
-    context = null;
-    worker = null;
-    await launch();
+    const updatedWorker = context.waitForEvent('serviceworker', { timeout: 20000 });
+    await worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
+    worker = await updatedWorker;
     await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get({ __blbLifecycleInstallReasonV1: '' })).__blbLifecycleInstallReasonV1), {
       timeout: 20000
     }).toBe('update');
