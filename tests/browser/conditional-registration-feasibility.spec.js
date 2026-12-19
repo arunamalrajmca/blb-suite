@@ -17,7 +17,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
   const existingTabProbeId = 'blb-feasibility-existing-tab-probe';
   const localHtmlPath = path.join(tempRoot, 'local-feasibility.html');
   const localPdfPath = path.join(tempRoot, 'local-feasibility.pdf');
-  const total = 8;
+  const total = 9;
   let completed = 0;
   let context;
   let worker;
@@ -219,13 +219,58 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     }, localPdfUrl);
     await expect.poll(readPdfProbe, { timeout: 10000 }).toBe(1);
     finish('registered content script injected into a real local PDF navigation');
+
+    progress('complete 22-file dynamic bundle activation', 'starting');
+    const bundleRegistrationId = 'blb-feasibility-complete-bundle';
+    await worker.evaluate(async ({ id, matches, js, runAt }) => {
+      await chrome.scripting.registerContentScripts([{
+        id, matches, js, runAt, persistAcrossSessions: false
+      }]);
+    }, {
+      id: bundleRegistrationId,
+      matches: ['https://www.blueletterbible.org/*'],
+      js: originalContentScript.js,
+      runAt: originalContentScript.run_at
+    });
+    const bundlePage = await context.newPage();
+    const bundlePageErrors = [];
+    bundlePage.on('pageerror', error => bundlePageErrors.push(String(error)));
+    await bundlePage.route('https://www.blueletterbible.org/**', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><html><head><title>Full bundle registration</title></head><body><main>John 3:16</main></body></html>'
+    }));
+    await bundlePage.goto('https://www.blueletterbible.org/kjv/jhn/3/16/', { waitUntil: 'domcontentloaded' });
+    const readBundleState = () => worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: 'https://www.blueletterbible.org/kjv/jhn/3/16/' });
+      if (!Number.isInteger(tab?.id)) return null;
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        world: 'ISOLATED',
+        func: () => ({
+          contentFileExecuted: globalThis.__blbSuiteContentScriptFileExecutedV3 === true,
+          contentInitializerReached: globalThis.__blbSuiteContentScriptLoadedV2 === true,
+          bundleEvaluationCount: globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0
+        })
+      });
+      return result?.result ?? null;
+    });
+    await expect.poll(readBundleState, { timeout: 10000 }).toEqual({
+      contentFileExecuted: true,
+      contentInitializerReached: true,
+      bundleEvaluationCount: 1
+    });
+    expect(originalContentScript.js).toHaveLength(22);
+    expect(originalContentScript.run_at).toBe('document_start');
+    expect(bundlePageErrors).toEqual([]);
+    finish('all 22 production content scripts dynamically registered in manifest order and initialized exactly once');
   } finally {
     if (worker) {
       await worker.evaluate(async ids => {
         const registrations = await chrome.scripting.getRegisteredContentScripts();
         const present = registrations.filter(item => ids.includes(item.id)).map(item => item.id);
         if (present.length) await chrome.scripting.unregisterContentScripts({ ids: present });
-      }, [blbProbeId, localProbeId, existingTabProbeId]).catch(() => {});
+      }, [blbProbeId, localProbeId, existingTabProbeId, 'blb-feasibility-complete-bundle']).catch(() => {});
     }
     if (context) await context.close().catch(() => {});
     fs.rmSync(tempRoot, { recursive: true, force: true });
