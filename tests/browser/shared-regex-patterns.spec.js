@@ -200,9 +200,9 @@ test('shared sensitive-site classifier covers known providers without keyword fa
     hospitalPath: true,
     healthcareQuery: true,
     medicalFragment: false,
-    chromeWebStore: true,
-    chromeWebStoreSubdomain: true,
-    chromeWebStoreUrl: true,
+    chromeWebStore: false,
+    chromeWebStoreSubdomain: false,
+    chromeWebStoreUrl: false,
     githubDomain: true,
     githubSubdomain: true,
     googleAccounts: true,
@@ -654,7 +654,7 @@ test('all reference orders preserve the middle selection through parsing and fin
 });
 
 
-test('Chrome Web Store suppresses all extension injection and selection actions despite saved opt-ins', async ({extensionWorker}) => {
+test('Chrome Web Store remains eligible for normal extension features when opted in', async ({extensionWorker}) => {
   const result = await extensionWorker.evaluate(async () => {
     const originals = {
       suiteEnabled:isSuiteEnabled,
@@ -694,13 +694,11 @@ test('Chrome Web Store suppresses all extension injection and selection actions 
       await chrome.storage.local.set(previousSettings);
     }
   });
-  expect(result).toEqual({
-    scripts:[],
-    shouldInject:false,
-    contextMenu:false,
-    hostnameBlocked:true,
-    urlBlocked:true
-  });
+  expect(result.scripts).toContain('content.js');
+  expect(result.shouldInject).toBe(true);
+  expect(result.contextMenu).toBe(true);
+  expect(result.hostnameBlocked).toBe(false);
+  expect(result.urlBlocked).toBe(false);
 });
 
 
