@@ -1065,22 +1065,30 @@ test('ChurchofJesusChrist and Mercy House individual verse clicks open the exact
   ];
 
   for (const source of cases) {
-    await loadProductionRedirect(page, source.pageUrl);
-    await page.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
-    await page.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
-    await page.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
-    const result = await page.evaluate(({href,label}) => {
-      document.body.innerHTML = '';
-      const anchor = document.createElement('a');
-      anchor.href = href;
-      anchor.textContent = label;
-      document.body.appendChild(anchor);
-      const click = new MouseEvent('click', { bubbles:true, cancelable:true, button:0 });
-      const dispatchAllowed = anchor.dispatchEvent(click);
-      return { prevented: !dispatchAllowed || click.defaultPrevented, target: window.__openedBlbUrl || null };
-    }, source);
-    expect(result.prevented, source.pageUrl).toBe(true);
-    expect(result.target, source.pageUrl).toBe(source.expected);
+    // Keep each source-site case in its own page. A browser may begin the
+    // anchor's default navigation after the synthetic click even when the
+    // handler records preventDefault, which can race the next page.goto().
+    const casePage = await page.context().newPage();
+    try {
+      await loadProductionRedirect(casePage, source.pageUrl);
+      await casePage.addScriptTag({ content: 'installChristianityLinkRedirect(() => true);' });
+      await casePage.addScriptTag({ content: read('extension/source-page-collector-sites.js') });
+      await casePage.addScriptTag({ content: read('extension/redirect-christianity-main-world.js') });
+      const result = await casePage.evaluate(({href,label}) => {
+        document.body.innerHTML = '';
+        const anchor = document.createElement('a');
+        anchor.href = href;
+        anchor.textContent = label;
+        document.body.appendChild(anchor);
+        const click = new MouseEvent('click', { bubbles:true, cancelable:true, button:0 });
+        const dispatchAllowed = anchor.dispatchEvent(click);
+        return { prevented: !dispatchAllowed || click.defaultPrevented, target: window.__openedBlbUrl || null };
+      }, source);
+      expect(result.prevented, source.pageUrl).toBe(true);
+      expect(result.target, source.pageUrl).toBe(source.expected);
+    } finally {
+      await casePage.close();
+    }
   }
 });
 
