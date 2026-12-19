@@ -247,7 +247,7 @@ test('profile per-file synchronous content-script evaluation on an ordinary site
   const bundleStart = backgroundSource.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
   const bundleEnd = backgroundSource.indexOf('\n];', bundleStart);
   const expectedScripts = bundleStart >= 0 && bundleEnd > bundleStart
-    ? [...backgroundSource.slice(bundleStart, bundleEnd).matchAll(/'([^']+\\.js)'/g)].map(match => match[1])
+    ? [...backgroundSource.slice(bundleStart, bundleEnd).matchAll(/'([^']+\.js)'/g)].map(match => match[1])
     : [];
   const median = values => {
     const sorted = [...values].sort((a, b) => a - b);
