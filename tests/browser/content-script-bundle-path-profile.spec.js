@@ -2154,7 +2154,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
   const report = {
     scenario: 'same-origin BLB Study capture active versus inactive comparison',
     order: '31 paired repetitions; active and inactive states alternate first.',
-    manifestContentScriptFiles: fullFiles,
+    runtimeContentScriptFiles: registeredBundle.js,
     behaviorChecks: [
       'Active Study topic captures John 3:16 from a KJV verse page.',
       'Active Study topic captures the John 3:16 search term.',
