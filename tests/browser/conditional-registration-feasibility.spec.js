@@ -50,7 +50,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     const copiedContentScriptPath = path.join(extensionPath, 'content.js');
     const copiedContentScriptSource = fs.readFileSync(copiedContentScriptPath, 'utf8');
     fs.writeFileSync(copiedContentScriptPath,
-      "globalThis.__blbSuiteContentBundleEvaluationCountV1 = (globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0) + 1;\n" + copiedContentScriptSource
+      "globalThis.__blbSuiteContentBundleEvaluationCountV1 = (globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0) + 1; globalThis.__blbSuiteContentBundleEvaluationDetailsV1 = [...(globalThis.__blbSuiteContentBundleEvaluationDetailsV1 || []), { href: location.href, timeOrigin: performance.timeOrigin, stack: new Error('bundle-entry').stack }];\n" + copiedContentScriptSource
     );
     manifest.host_permissions = [...new Set([
       ...(manifest.host_permissions || []),
@@ -275,7 +275,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
         func: () => ({
           contentFileExecuted: globalThis.__blbSuiteContentScriptFileExecutedV3 === true,
           contentInitializerReached: globalThis.__blbSuiteContentScriptLoadedV2 === true,
-          bundleEvaluationCount: globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0
+          bundleEvaluationCount: globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0, bundleEvaluationDetails: globalThis.__blbSuiteContentBundleEvaluationDetailsV1 || []
         })
       });
       return result?.result ?? null;
