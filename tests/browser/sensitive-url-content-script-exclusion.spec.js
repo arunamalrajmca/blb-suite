@@ -1,5 +1,26 @@
 const { test, expect } = require('./fixtures');
 
+test('Bible-related hostnames are never classified as sensitive or pre-injection-excluded', async ({ extensionWorker }) => {
+  const hosts = [
+    'www.blueletterbible.org',
+    'biblegateway.com',
+    'www.christianity.com',
+    'church.example.org',
+    'grace.example.org',
+    'faith.example.org',
+    'subdomain.bible.example.org'
+  ];
+  const results = await extensionWorker.evaluate(hostnames => hostnames.map(hostname => ({
+    hostname,
+    sensitive: isSensitiveSiteHostname(hostname),
+    exclusions: sensitiveUrlExclusionPatternsForMatchPattern('https://' + hostname + '/*')
+  })), hosts);
+  for (const result of results) {
+    expect(result.sensitive, result.hostname).toBe(false);
+    expect(result.exclusions, result.hostname).toEqual([]);
+  }
+});
+
 test('persistent host registrations exclude sensitive path and query URLs before script execution', async ({
   page, extensionStorage, extensionWorker
 }) => {
@@ -96,9 +117,9 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
         id: runtimeContentScriptIdForPattern('https://example.com/*')
       },
       {
-        pattern: 'https://www.christianity.com/*',
+        pattern: 'https://www.gotquestions.org/*',
         files: BLB_CONTENT_SCRIPT_FILES,
-        id: runtimeContentScriptIdForPattern('https://www.christianity.com/*')
+        id: runtimeContentScriptIdForPattern('https://www.gotquestions.org/*')
       }
     ];
     const mainId = registrations[1].id + '-main-world';
@@ -129,29 +150,29 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
 
   const registrations = await extensionWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
   const isolated = registrations.find(item => (item.matches || []).includes('https://example.com/*'));
-  const christianity = registrations.find(item => (item.matches || []).includes('https://www.christianity.com/*') &&
+  const christianity = registrations.find(item => (item.matches || []).includes('https://www.gotquestions.org/*') &&
     !(item.world === 'MAIN'));
   const mainWorld = registrations.find(item => String(item.id || '').endsWith('-main-world') &&
-    (item.matches || []).includes('https://www.christianity.com/*'));
+    (item.matches || []).includes('https://www.gotquestions.org/*'));
 
   expect(isolated?.excludeMatches).toContain('https://example.com/*/medical-*');
-  expect(christianity?.excludeMatches).toContain('https://www.christianity.com/*/medical-*');
-  expect(mainWorld?.excludeMatches).toContain('https://www.christianity.com/*/medical-*');
+  expect(christianity?.excludeMatches).toContain('https://www.gotquestions.org/*/medical-*');
+  expect(mainWorld?.excludeMatches).toContain('https://www.gotquestions.org/*/medical-*');
 });
 
 test('optional MAIN-world click guard also excludes sensitive URL paths', async ({
   page, extensionStorage, extensionWorker
 }) => {
-  const ordinaryUrl = 'https://www.christianity.com/ordinary-article/';
-  const sensitiveUrl = 'https://www.christianity.com/medical-records/';
+  const ordinaryUrl = 'https://www.gotquestions.org/ordinary-article/';
+  const sensitiveUrl = 'https://www.gotquestions.org/medical-records/';
 
   await extensionStorage.set({
     masterEnabled: true,
-    pageSelectionButtonSites: { 'christianity.com': true },
+    pageSelectionButtonSites: { 'gotquestions.org': true },
     doubleClickBlbSites: {},
     redirectEnabled: false
   });
-  await page.route('https://www.christianity.com/**', route => route.fulfill({
+  await page.route('https://www.gotquestions.org/**', route => route.fulfill({
     status: 200,
     contentType: 'text/html',
     body: '<!doctype html><html><body>John 3:16</body></html>'
@@ -174,9 +195,9 @@ test('optional MAIN-world click guard also excludes sensitive URL paths', async 
 
   const registrations = await extensionWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
   const mainRegistration = registrations.find(item => String(item.id || '').endsWith('-main-world') &&
-    (item.matches || []).includes('https://www.christianity.com/*'));
+    (item.matches || []).includes('https://www.gotquestions.org/*'));
   expect(mainRegistration).toBeTruthy();
-  expect(mainRegistration.excludeMatches).toContain('https://www.christianity.com/*/medical-*');
+  expect(mainRegistration.excludeMatches).toContain('https://www.gotquestions.org/*/medical-*');
 
   await page.goto(sensitiveUrl, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => mainWorldGuardInstalled(sensitiveUrl), { timeout: 5000 }).toBe(false);
