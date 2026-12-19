@@ -1968,7 +1968,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
     body: '<!doctype html><html><head><title>BLB Study capture fixture</title></head><body><main>Study capture fixture</main></body></html>'
   }));
 
-  const registeredBundle = await extensionWorker.evaluate(async () => {
+  const readRegisteredBundle = () => extensionWorker.evaluate(async () => {
     const registrations = await chrome.scripting.getRegisteredContentScripts();
     const entry = registrations.find(script =>
       (script.matches || []).includes('https://www.blueletterbible.org/*')
@@ -1980,7 +1980,9 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
       persistAcrossSessions: entry.persistAcrossSessions
     } : null;
   });
-  expect(registeredBundle, 'BLB pages should use the persistent runtime content-script registration').not.toBeNull();
+  await expect.poll(readRegisteredBundle, { timeout: 15000 })
+    .not.toBeNull();
+  const registeredBundle = await readRegisteredBundle();
   expect(registeredBundle.js).toEqual(fullFiles);
   expect(registeredBundle.runAt).toBe('document_start');
   expect(registeredBundle.persistAcrossSessions).toBe(true);
