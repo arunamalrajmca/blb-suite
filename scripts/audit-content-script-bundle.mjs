@@ -27,11 +27,23 @@ function readArrayDeclaration(name) {
   return [...match[1].matchAll(/['"]([^'"]+\.js)['"]/g)].map(item => item[1]);
 }
 
-const manifestBundles = (manifest.content_scripts || []).map(entry => entry.js || []);
-if (manifestBundles.length !== 0) {
-  fail('manifest must not declare an unconditional content-script bundle');
+const manifestEntries = manifest.content_scripts || [];
+const passiveMultiVerseEntry = manifestEntries.length === 1 ? manifestEntries[0] : null;
+const expectedPassiveMultiVerseEntry = {
+  matches:[
+    'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+    'https://blueletterbible.org/tools/MultiVerse.cfm*'
+  ],
+  js:['multiverse-tool-view.js', 'multiverse-default-tool-view-entry.js'],
+  run_at:'document_start'
+};
+if (!passiveMultiVerseEntry ||
+    JSON.stringify(passiveMultiVerseEntry.matches || []) !== JSON.stringify(expectedPassiveMultiVerseEntry.matches) ||
+    JSON.stringify(passiveMultiVerseEntry.js || []) !== JSON.stringify(expectedPassiveMultiVerseEntry.js) ||
+    passiveMultiVerseEntry.run_at !== expectedPassiveMultiVerseEntry.run_at) {
+  fail('manifest must contain only the exact passive MultiVerse Tool View entry; the full bundle must be runtime-registered');
 } else {
-  pass('manifest has no unconditional static content-script bundle');
+  pass('manifest contains only the exact passive MultiVerse Tool View entry');
 }
 if (!(manifest.host_permissions || []).includes('file:///*')) {
   fail('manifest must declare file-scheme host access for dynamic local-file registration');
