@@ -100,7 +100,7 @@ test('reference parser accepts verse-part suffixes without changing the destinat
   ]]);
 });
 
-test('shared sensitive-site classifier covers known providers without keyword false positives', async ({ extensionWorker }) => {
+test('shared sensitive-site classifier covers known providers without keyword false positives', async ({ page, extensionStorage, extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => ({
     chase: BLBShared.isSensitiveSiteHostname('chase.com'),
     citiSubdomain: BLBShared.isSensitiveSiteHostname('online.citi.com'),
@@ -245,6 +245,48 @@ test('shared sensitive-site classifier covers known providers without keyword fa
     extensionsLookalike: true,
     unrelatedRuLookalike: false
   });
+
+    const hosts = ['bible.example', 'christian.example', 'church.example', 'grace.example', 'faith.example'];
+    await extensionStorage.set({
+      masterEnabled: true,
+      pageSelectionButtonSites: Object.fromEntries(hosts.map(host => [host, true])),
+      doubleClickBlbSites: {}
+    });
+    await page.route('https://**/*', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><html><head><title>Trusted hostname exclusion fixture</title></head><body>John 3:16</body></html>'
+    }));
+
+    const hasContentScriptExecuted = async url => extensionWorker.evaluate(async targetUrl => {
+      const tabs = await chrome.tabs.query({});
+      const tab = tabs.find(item => item.url === targetUrl);
+      if (!Number.isInteger(tab?.id)) return null;
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        world: 'ISOLATED',
+        func: () => window.__blbSuiteContentScriptFileExecutedV3 === true
+      });
+      return result?.result === true;
+    }, url);
+
+    for (const host of hosts) {
+      const registrationPattern = 'https://' + host + '/*';
+      for (const path of ['/account/payments?next=medical', '/tamil/resources']) {
+        const targetUrl = 'https://' + host + path;
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+        await expect.poll(() => hasContentScriptExecuted(targetUrl), {
+          message: 'trusted hostname must execute the content bundle on ' + path + ': ' + host,
+          timeout: 15000
+        }).toBe(true);
+      }
+      const registration = await extensionWorker.evaluate(pattern =>
+        chrome.scripting.getRegisteredContentScripts().then(items =>
+          items.find(item => (item.matches || []).includes(pattern))
+        ), registrationPattern);
+      expect(registration, 'dynamic registration should exist for ' + host).toBeTruthy();
+      expect(registration.excludeMatches || [], 'trusted host must not receive URL-keyword exclusions: ' + host).toEqual([]);
+    }
 });
 
 
