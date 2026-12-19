@@ -10798,7 +10798,7 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
     JSON.stringify(positiveGateSites));
 
   const listenerStart = 'chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {';
-  const storageThen = 'chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(async data => {';
+  const storageThen = 'chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(async data => {';
   assert.ok(productionWorker.includes(listenerStart), 'the real production tabs.onUpdated listener must be present');
   assert.ok(productionWorker.includes(storageThen), 'the real async storage callback must be present');
   const storageOffset = productionWorker.indexOf(storageThen);
@@ -10809,7 +10809,7 @@ test('connects the real lifecycle-test Map insertion and forwarding methods to t
       'chrome.tabs.onActivated.addListener((tabId, changeInfo, tab) => {');
   const nonAsyncReturn = productionWorker
     .replace(storageThen,
-      'chrome.storage.local.get({pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(data => {')
+      'chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}).then(data => {')
     .replace('if (!(await shouldInjectContentScriptForTab(activationTab, data))) return null;',
       'if (!shouldInjectContentScriptForTab(activationTab, data)) return null;')
     .replace('if (!files.length || !(await hasHostAccessForTab(activationTab))) return null;',
