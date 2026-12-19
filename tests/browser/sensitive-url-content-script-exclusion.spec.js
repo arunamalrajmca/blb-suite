@@ -1,3 +1,5 @@
+const { test, expect } = require('./fixtures');
+
 test('persistent host registrations exclude sensitive path and query URLs before script execution', async ({
   page, extensionStorage, extensionWorker
 }) => {
