@@ -128,10 +128,9 @@ test('GitHub is a sensitive destination and must never receive runtime scripts',
 
 test('Rediscover, Sagacity, and TSK use optional access and dynamic injection only', () => {
   const m = JSON.parse(read('manifest.json'));
-  const matches = m.content_scripts?.flatMap(x=>x.matches||[]) || [];
+  assert.equal((m.content_scripts || []).length, 0, 'configured source sites must use runtime registration, not permanent manifest matches');
   for (const host of ['rediscover.bible','www.rediscover.bible','sagacityweb.com','www.sagacityweb.com','thetreasuryofscriptureknowledge.com','www.thetreasuryofscriptureknowledge.com']) {
     assert(!m.host_permissions.includes(`https://${host}/*`), `${host} must not become a required host permission`);
-    assert(!matches.includes(`https://${host}/*`), `${host} must not become a permanent content-script match`);
   }
   assert(m.optional_host_permissions.includes('https://*/*'), 'existing optional HTTPS access must remain available');
 });
