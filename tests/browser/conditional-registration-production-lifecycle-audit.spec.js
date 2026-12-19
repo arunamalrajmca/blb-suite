@@ -79,6 +79,15 @@ test.describe('conditional-registration production lifecycle characterization', 
     expect(updateRecovery).not.toContain('file://');
   });
 
+  test('extension-update handler retains the configured-tab recovery hook', () => {
+    const installedStart = background.indexOf('chrome.runtime.onInstalled.addListener(async details => {');
+    const installedEnd = background.indexOf('chrome.storage.onChanged.addListener', installedStart);
+    const installedHandler = background.slice(installedStart, installedEnd);
+    expect(installedStart).toBeGreaterThanOrEqual(0);
+    expect(installedHandler).toContain("if (details.reason === 'update')");
+    expect(installedHandler).toContain('injectConfiguredTabsAfterExtensionUpdate().catch');
+  });
+
   test('navigation-driven dynamic registration only runs for HTTP(S) destinations', () => {
     const listenerStart = background.indexOf('chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {');
     const listenerEnd = background.indexOf('async function handleBlbSelectionContextMenuClick', listenerStart);
