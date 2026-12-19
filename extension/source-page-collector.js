@@ -270,7 +270,8 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         }
 
         async function openSourcePageBibleReferencesInMultiVerse() {
-          if (!collectorActive || !isSuiteEnabledNow()) {
+          if (!collectorActive) return;
+          if (!isSuiteEnabledNow()) {
             removeSourcePageMultiVerseButton();
             return;
           }
@@ -284,7 +285,8 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
               type: "blbSuiteOpenWebsterMultiVerse",
               refs
             });
-            if (!collectorActive || !isSuiteEnabledNow()) {
+            if (!collectorActive) return;
+            if (!isSuiteEnabledNow()) {
               removeSourcePageMultiVerseButton();
               return;
             }
@@ -294,7 +296,8 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
             }
             showSourcePageMultiVerseStatus(`Opening ${refs.length} Bible references in BLB MultiVerse…`);
           } catch (_) {
-            if (!collectorActive || !isSuiteEnabledNow()) {
+            if (!collectorActive) return;
+            if (!isSuiteEnabledNow()) {
               removeSourcePageMultiVerseButton();
               return;
             }
@@ -304,7 +307,12 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
     
         async function ensureSourcePageMultiVerseButton() {
           if (!collectorActive) return;
-          if (!(await isSuiteEnabled()) || !collectorActive || !isSuiteEnabledNow()) {
+          if (!(await isSuiteEnabled())) {
+            if (collectorActive) removeSourcePageMultiVerseButton();
+            return;
+          }
+          if (!collectorActive) return;
+          if (!isSuiteEnabledNow()) {
             removeSourcePageMultiVerseButton();
             return;
           }
