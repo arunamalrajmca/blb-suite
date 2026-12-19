@@ -11,7 +11,7 @@ globalThis.__blbSuiteContentBundleEvaluationCountV1 =
  */
 const BLB_SENSITIVE_SITE_URL_KEYWORDS = Object.freeze([
   'payments', 'hospital', 'healthcare', 'medical', 'mychart', 'clinic', 'pharmacy', 'prescription',
-  'diagnosis', 'treatment', 'medical-record', 'dental', 'surgery', 'therapy',
+  'diagnosis', 'treatment', 'medical', 'dental', 'surgery', 'therapy',
   'laboratory', 'lab', 'insurance', 'insurer', 'insurance-claim', 'policies',
   'claim', 'claims', 'premium', 'beneficiary', 'coverage', 'reimbursement',
   'banking', 'banker', 'credit', 'credit-card', 'credit-union', 'mortgage',
