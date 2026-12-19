@@ -4177,7 +4177,7 @@ async function refreshDoubleClickBlb(initialSitesSnapshot) {
   const generation = ++doubleClickSettingsRefreshGeneration;
   try {
     const siteKey = getPageSelectionSiteKey();
-    if (siteKey === BLB_HOSTNAME || isSensitiveSiteUrl(location.href) || !suiteEnabled || siteHostAccessRevoked || !siteKey) {
+    if (siteKey === BLB_HOSTNAME || !isSuiteEffectivelyEnabledNow() || siteHostAccessRevoked || !siteKey) {
       doubleClickBlbEnabled = false;
       disableDoubleClickBlb();
       return;
@@ -4264,6 +4264,42 @@ const blbPageSelectionButton = globalThis.BLBPageSelectionButtonModule.initializ
     ? undefined : initialPageSelectionButtonSitesSnapshot
 });
 
+
+ 
+// Re-evaluate active feature state after same-document navigation. This keeps
+// sensitive SPA routes equivalent to Master OFF without changing storage.
+function syncEffectiveMasterForCurrentRoute() {
+  if (contentBundleDisposed) return;
+  if (!isSuiteEffectivelyEnabledNow()) {
+    blbPageSelectionButton.disable();
+    doubleClickBlbEnabled = false;
+    disableDoubleClickBlb();
+    const websterButton = document.getElementById('blb-suite-webster-multiverse');
+    websterButton?.__blbDragCleanup?.();
+    websterButton?.remove();
+    document.getElementById('blb-suite-webster-multiverse-reset-position')?.remove();
+    document.getElementById('blb-suite-webster-status')?.remove();
+    return;
+  }
+  if (siteHostAccessRevoked) return;
+  blbPageSelectionButton.refresh();
+  void refreshDoubleClickBlb();
+  if (location.hostname === 'webstersdictionary1828.com') {
+    globalThis.BLBWebsterCollector?.ensureButton?.();
+  }
+  if (sourceBibleRedirectEnabled && REDIRECT_HOSTS.has(location.hostname.toLowerCase().replace(/^www\\./, ''))) {
+    void refreshSourceBibleRedirect();
+  }
+}
+const syncEffectiveMasterAfterNavigation = () => setTimeout(syncEffectiveMasterForCurrentRoute, 0);
+for (const eventName of ['popstate', 'hashchange', 'pageshow']) {
+  window.addEventListener(eventName, syncEffectiveMasterForCurrentRoute);
+}
+try {
+  if (window.navigation?.addEventListener) {
+    window.navigation.addEventListener('navigate', syncEffectiveMasterAfterNavigation);
+  }
+} catch (_) {}
 
 function siteHostPermissionStorageKey() {
   try {
