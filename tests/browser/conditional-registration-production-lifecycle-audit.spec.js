@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const fs = require('fs');
 const path = require('path');
 
@@ -8,6 +8,34 @@ const background = fs.readFileSync(path.join(extensionPath, 'background.js'), 'u
 const contentScriptEntry = manifest.content_scripts?.find(entry =>
   Array.isArray(entry.js) && entry.js.includes('content.js')
 );
+
+test('master OFF still loads the static 22-file BLB bundle in the current production manifest', async ({ page, extensionStorage, extensionWorker }) => {
+  await extensionStorage.set({ masterEnabled: false });
+  const targetUrl = 'https://www.blueletterbible.org/__blb_master_off_static_bundle_audit__/';
+  await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html',
+    body: '<!doctype html><html><head><title>Master OFF static bundle audit</title></head><body><main>John 3:16</main></body></html>'
+  }));
+  await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+  const readBundleState = () => extensionWorker.evaluate(async url => {
+    const [tab] = await chrome.tabs.query({ url });
+    if (!Number.isInteger(tab?.id)) return null;
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => ({
+        fileExecuted: globalThis.__blbSuiteContentScriptFileExecutedV3 === true,
+        evaluationCount: Number(globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0)
+      })
+    });
+    return result?.result ?? null;
+  }, targetUrl);
+  await expect.poll(readBundleState, { timeout: 10000 }).toMatchObject({
+    fileExecuted: true,
+    evaluationCount: 1
+  });
+});
 
 test.describe('conditional-registration production lifecycle characterization', () => {
   test('the current manifest statically loads the complete bundle on BLB and local files', () => {
