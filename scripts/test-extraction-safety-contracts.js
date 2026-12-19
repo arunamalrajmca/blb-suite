@@ -28,23 +28,39 @@ try {
     'Chrome 106 is required for document-scoped scripting injection');
   console.log('PASS: manifest minimum matches the document-scoped scripting API requirement');
 
-  const scripts = (manifest.content_scripts || []).flatMap(entry => entry.js || []);
-  assert.ok(scripts.length > 0, 'manifest must declare content scripts');
-  assert.equal(new Set(scripts).size, scripts.length, 'manifest content script list must not contain duplicates');
+  const runtimeBackground = read('extension/background.js');
+  const bundleStart = runtimeBackground.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
+  const bundleEnd = runtimeBackground.indexOf('\n];', bundleStart);
+  assert.ok(bundleStart >= 0 && bundleEnd > bundleStart,
+    'background must declare the ordered runtime content-script bundle');
+  const scripts = [...runtimeBackground.slice(bundleStart, bundleEnd).matchAll(/'([^']+\\.js)'/g)]
+    .map(match => match[1]);
+  assert.equal((manifest.content_scripts || []).length, 0,
+    'manifest must not declare an unconditional content-script bundle');
+  assert.ok((manifest.host_permissions || []).includes('file:///*'),
+    'manifest must declare file-scheme access for local-file registration');
+  assert.equal(scripts.length, 22, 'runtime content-script bundle must contain exactly 22 files');
+  assert.equal(new Set(scripts).size, scripts.length, 'runtime content-script list must not contain duplicates');
   for (const file of scripts) {
-    assert.ok(fs.existsSync(path.join(extension, file)), 'manifest content script must exist: ' + file);
+    assert.ok(fs.existsSync(path.join(extension, file)), 'runtime content script must exist: ' + file);
   }
-  console.log('PASS: every manifest content script exists and is listed once');
+  console.log('PASS: all 22 runtime content scripts exist and are listed once');
 
-  const primary = (manifest.content_scripts || []).find(entry => (entry.js || []).includes('content.js'));
-  assert.ok(primary, 'content.js must be part of a declarative content-script entry');
-  assert.equal(primary.run_at, 'document_start', 'content runtime must retain document_start injection');
+  assert.ok(runtimeBackground.includes("runAt:'document_start'"),
+    'runtime registration must retain document_start injection');
+  assert.ok(runtimeBackground.includes('persistAcrossSessions:true'),
+    'runtime registration must persist across browser sessions');
+  assert.ok(runtimeBackground.includes('isLocalFileSchemeAccessAllowed()'),
+    'local-file registration must honor the browser file-access setting');
+  assert.ok(runtimeBackground.includes('ensureLocalFileContentScriptInTab'),
+    'already-open local files must use the current-tab activation path');
   const orderedDependencies = [
     'regex-patterns.js',
     'kjv-corpus-word-index.js',
     'books.js',
     'book-aliases.js',
     'reference-core.js',
+    'source-page-collector-sites.js',
     'source-bible-redirect.js',
     'multiverse-copy.js',
     'study-reference-capture.js',
@@ -60,14 +76,14 @@ try {
     'content.js'
   ];
   for (let i = 1; i < orderedDependencies.length; i++) {
-    before(scripts, orderedDependencies[i - 1], orderedDependencies[i], 'content-script dependency order');
+    before(scripts, orderedDependencies[i - 1], orderedDependencies[i], 'runtime content-script dependency order');
   }
   before(scripts, 'books.js', 'reference-core.js', 'book data must precede shared resolver');
   before(scripts, 'reference-core.js', 'kings-bible-collector.js', 'shared resolver must precede collectors');
   before(scripts, 'reference-core.js', 'webster-collector.js', 'shared resolver must precede collectors');
   before(scripts, 'reference-core.js', 'source-page-collector.js', 'shared resolver must precede collectors');
   before(scripts, 'reference-core.js', 'content.js', 'shared resolver must precede content runtime');
-  console.log('PASS: content script bootstrap and extracted feature load order are preserved');
+  console.log('PASS: runtime content-script bootstrap and extracted feature load order are preserved');
 
   const worker = manifest.background && manifest.background.service_worker;
   assert.ok(worker, 'manifest service worker entry must exist');
