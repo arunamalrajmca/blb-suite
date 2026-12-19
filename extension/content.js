@@ -4271,6 +4271,11 @@ const blbPageSelectionButton = globalThis.BLBPageSelectionButtonModule.initializ
 function syncEffectiveMasterForCurrentRoute() {
   if (contentBundleDisposed) return;
   if (!isSuiteEffectivelyEnabledNow()) {
+    blbPassiveNewTabTargets?.refresh?.();
+    blbVerseLinkNavigation?.refresh?.();
+    blbParsePopupNavigation?.refresh?.();
+    blbStudyReferenceCapture?.refresh?.();
+    blbMultiVerseHandoff?.refresh?.();
     blbPageSelectionButton.disable();
     doubleClickBlbEnabled = false;
     disableDoubleClickBlb();
@@ -4281,6 +4286,11 @@ function syncEffectiveMasterForCurrentRoute() {
     document.getElementById('blb-suite-webster-status')?.remove();
     return;
   }
+  blbPassiveNewTabTargets?.refresh?.();
+  blbVerseLinkNavigation?.refresh?.();
+  blbParsePopupNavigation?.refresh?.();
+  blbStudyReferenceCapture?.refresh?.();
+  blbMultiVerseHandoff?.refresh?.();
   if (siteHostAccessRevoked) return;
   blbPageSelectionButton.refresh();
   void refreshDoubleClickBlb();
