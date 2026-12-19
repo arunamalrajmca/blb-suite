@@ -13,7 +13,9 @@ test('conditional registration feasibility: BLB document_start and local-file ma
   const probeFile = 'conditional-registration-probe.js';
   const blbProbeId = 'blb-feasibility-document-start-probe';
   const localProbeId = 'blb-feasibility-local-file-probe';
-  const total = 4;
+  const existingTabProbeId = 'blb-feasibility-existing-tab-probe';
+  const localHtmlPath = path.join(tempRoot, 'local-feasibility.html');
+  const total = 8;
   let completed = 0;
   let context;
   let worker;
@@ -98,6 +100,41 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     await expect.poll(readProbe).toBe(0);
     finish('BLB unregistration prevented injection on next navigation');
 
+    progress('already-open BLB tab activation behavior', 'starting');
+    const existingPage = await context.newPage();
+    await existingPage.route('https://www.blueletterbible.org/**', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><html><body>Already open before registration</body></html>'
+    }));
+    await existingPage.goto('https://www.blueletterbible.org/kjv/jhn/3/16/', { waitUntil: 'domcontentloaded' });
+    const existingTabId = await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: 'https://www.blueletterbible.org/kjv/jhn/3/16/' });
+      return tab?.id;
+    });
+    const readExistingProbe = () => worker.evaluate(async tabId => {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId }, world: 'ISOLATED',
+        func: () => globalThis.__blbConditionalRegistrationProbe || 0
+      });
+      return result?.result ?? null;
+    }, existingTabId);
+    await expect.poll(readExistingProbe).toBe(0);
+    await worker.evaluate(async ({ id, file }) => {
+      await chrome.scripting.registerContentScripts([{
+        id, matches: ['https://www.blueletterbible.org/*'], js: [file],
+        runAt: 'document_start', persistAcrossSessions: false
+      }]);
+    }, { id: existingTabProbeId, file: probeFile });
+    await expect.poll(readExistingProbe).toBe(0);
+    await worker.evaluate(async tabId => {
+      await chrome.scripting.executeScript({
+        target: { tabId }, files: ['conditional-registration-probe.js']
+      });
+    }, existingTabId);
+    await expect.poll(readExistingProbe).toBe(1);
+    finish('new registrations do not backfill existing documents; explicit tab injection activates them');
+
     progress('local-file match-pattern registration', 'starting');
     await worker.evaluate(async ({ id, file }) => {
       await chrome.scripting.registerContentScripts([{
@@ -121,13 +158,22 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       'file:///*.pdf', 'file:///*.html', 'file:///*.htm'
     ].sort());
     finish('local-file match patterns accepted by Chromium API');
+
+    progress('actual local HTML file injection', 'starting');
+    fs.writeFileSync(localHtmlPath, '<!doctype html><html><body>Local file probe</body></html>\\n');
+    const localPage = await context.newPage();
+    await localPage.goto('file://' + localHtmlPath.replace(/\\\\/g, '/'), { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => localPage.evaluate(() =>
+      globalThis.__blbConditionalRegistrationProbe || 0
+    ), { timeout: 8000 }).toBe(1);
+    finish('registered content script injected into an actual local HTML file');
   } finally {
     if (worker) {
       await worker.evaluate(async ids => {
         const registrations = await chrome.scripting.getRegisteredContentScripts();
         const present = registrations.filter(item => ids.includes(item.id)).map(item => item.id);
         if (present.length) await chrome.scripting.unregisterContentScripts({ ids: present });
-      }, [blbProbeId, localProbeId]).catch(() => {});
+      }, [blbProbeId, localProbeId, existingTabProbeId]).catch(() => {});
     }
     if (context) await context.close().catch(() => {});
     fs.rmSync(tempRoot, { recursive: true, force: true });
