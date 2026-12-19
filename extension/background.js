@@ -7807,9 +7807,11 @@ chrome.runtime.onInstalled.addListener(async details => {
     })
     .catch(() => {})).catch(() => {});
   if (details.reason === 'update') {
-    injectConfiguredTabsAfterExtensionUpdate().catch(error => {
-      console.error('KJV Scripture Tools extension-update tab reconciliation failed:', String(error));
-    });
+    reconcileRuntimeContentScriptRegistrations()
+      .then(() => injectConfiguredTabsAfterExtensionUpdate())
+      .catch(error => {
+        console.error('KJV Scripture Tools extension-update registration/tab reconciliation failed:', String(error));
+      });
   }
 });
 
