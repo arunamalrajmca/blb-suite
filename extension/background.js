@@ -7416,13 +7416,27 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         }
         return ensureContentScriptInTabWithRetry(tabId, tab.url);
       }
-      // BLB already has static manifest coverage; all other configured
-      // hosts need their persistent registration before the next navigation.
-      if (normalizeSiteHostname(hostnameFromTabUrl(activationTab.url)) === BLB_HOSTNAME) return null;
-      const files = contentScriptFilesForTab(activationTab, data);
+      const configuredFiles = contentScriptFilesForTab(activationTab, data);
+      const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(activationTab.url)) === BLB_HOSTNAME;
+      const files = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);
       if (!files.length || !(await hasHostAccessForTab(activationTab))) return null;
       return ensureRuntimeContentScriptRegistered(activationTab, files);
     }).catch(() => {});
+  }
+
+  // File URLs do not use optional HTTP(S) host permissions. Reconcile the
+  // shared local-file registration when a supported local document navigates,
+  // then refresh/inject the committed tab only after it reaches complete.
+  if ((changeInfo.url || changeInfo.status === 'complete') &&
+      isSupportedLocalFileUrl(activationTab?.url)) {
+    reconcileRuntimeContentScriptRegistrations().catch(error => {
+      console.warn('KJV Scripture Tools local-file registration reconciliation failed:', String(error));
+    });
+    if (changeInfo.status === 'complete' && activationTab.url === tab?.url) {
+      ensureLocalFileContentScriptInTab(tabId).catch(error => {
+        console.warn('KJV Scripture Tools local-file tab activation failed:', String(error));
+      });
+    }
   }
 });
 
