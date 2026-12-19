@@ -203,7 +203,7 @@ async function activateLocalFileTabForTest(tabId) {
 `;
     if (!updateRecovery.includes(outcomeAnchor)) throw new Error('Could not locate configured-tab activation outcomes');
     updateRecovery = updateRecovery.replace(outcomeAnchor, outcomeReplacement);
-    background = background.slice(0, updateStart) + fileHelper + '\\n' + updateRecovery + background.slice(updateEnd);
+    background = background.slice(0, updateStart) + fileHelper + '\n' + updateRecovery + background.slice(updateEnd);
 
     fs.writeFileSync(backgroundPath, background);
 
