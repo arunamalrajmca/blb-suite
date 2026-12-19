@@ -299,18 +299,18 @@ async function activateLocalFileTabForTest(tabId) {
       '<< /Type /Catalog /Pages 2 0 R >>',
       '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << >> >>',
-      '<< /Length 0 >>\\nstream\\n\\nendstream'
+      '<< /Length 0 >>\nstream\n\nendstream'
     ];
-    let pdf = '%PDF-1.4\\n';
+    let pdf = '%PDF-1.4\n';
     const offsets = [0];
     for (let index = 0; index < pdfObjects.length; index++) {
       offsets.push(Buffer.byteLength(pdf, 'utf8'));
-      pdf += (index + 1) + ' 0 obj\\n' + pdfObjects[index] + '\\nendobj\\n';
+      pdf += (index + 1) + ' 0 obj\n' + pdfObjects[index] + '\nendobj\n';
     }
     const xrefOffset = Buffer.byteLength(pdf, 'utf8');
-    pdf += 'xref\\n0 ' + (pdfObjects.length + 1) + '\\n0000000000 65535 f \\n';
-    for (const offset of offsets.slice(1)) pdf += String(offset).padStart(10, '0') + ' 00000 n \\n';
-    pdf += 'trailer\\n<< /Size ' + (pdfObjects.length + 1) + ' /Root 1 0 R >>\\nstartxref\\n' + xrefOffset + '\\n%%EOF';
+    pdf += 'xref\n0 ' + (pdfObjects.length + 1) + '\n0000000000 65535 f \n';
+    for (const offset of offsets.slice(1)) pdf += String(offset).padStart(10, '0') + ' 00000 n \n';
+    pdf += 'trailer\n<< /Size ' + (pdfObjects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF';
     const localPdfPath = path.join(tempRoot, 'local-master-on.pdf');
     fs.writeFileSync(localPdfPath, pdf);
     const localPdfUrl = pathToFileURL(localPdfPath).href;
