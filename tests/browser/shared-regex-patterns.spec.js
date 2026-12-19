@@ -778,7 +778,7 @@ test('trusted Bible-related hostnames bypass sensitive URL keyword suppression',
   expect(result.stillSensitiveProvider).toBe(true);
 });
 
-test('all five trusted hostname categories execute on sensitive-looking paths before page scripts', async ({
+test('shared sensitive-site classifier covers known providers without keyword false positives — all five trusted hostname categories execute on sensitive-looking paths before page scripts', async ({
   page, extensionStorage, extensionWorker
 }) => {
   const hosts = ['bible.example', 'christian.example', 'church.example', 'grace.example', 'faith.example'];
