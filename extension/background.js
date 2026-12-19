@@ -2346,7 +2346,7 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   ]);
   const boundaryPrefixes = ['/', '=', '%20', '+'];
   const boundarySuffixes = ['/', '-', '_', '.', '%20', '+', '&', '?', '='];
-  const shortBoundaryKeywords = new Set(['lab', 'claim', 'tax', 'legal']);
+  const shortBoundaryKeywords = new Set(['lab', 'claim', 'tax', 'legal', 'hospital', 'medical', 'clinic']);
   const exclusions = new Set();
 
   for (const value of keywords) {
