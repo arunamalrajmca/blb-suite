@@ -265,9 +265,9 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       contentType: 'text/html',
       body: '<!doctype html><html><head><title>Full bundle registration</title></head><body><main>John 3:16</main></body></html>'
     }));
-    await bundlePage.goto('https://www.blueletterbible.org/kjv/jhn/3/16/?feasibility-bundle=1', { waitUntil: 'domcontentloaded' });
+    await bundlePage.goto('https://www.blueletterbible.org/__blb_feasibility_bundle_unique__/', { waitUntil: 'domcontentloaded' });
     const readBundleState = () => worker.evaluate(async () => {
-      const [tab] = await chrome.tabs.query({ url: 'https://www.blueletterbible.org/kjv/jhn/3/16/?feasibility-bundle=1' });
+      const [tab] = await chrome.tabs.query({ url: 'https://www.blueletterbible.org/__blb_feasibility_bundle_unique__/' });
       if (!Number.isInteger(tab?.id)) return null;
       const [result] = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
