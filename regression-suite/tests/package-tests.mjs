@@ -73,7 +73,7 @@ test('source Bible redirect module loads before content and preserves explicit d
 
 test('manifest-referenced files exist', () => {
   const m = JSON.parse(read('manifest.json'));
-  const refs = [m.background?.service_worker, m.options_page, ...readRuntimeContentScriptFiles(), ...Object.values(m.icons||{}), m.action?.default_popup].filter(Boolean);
+  const refs = [m.background?.service_worker, m.options_page, ...readRuntimeContentScriptFiles(), ...(m.content_scripts || []).flatMap(entry => entry.js || []), ...Object.values(m.icons||{}), m.action?.default_popup].filter(Boolean);
   for (const f of refs) assert(fs.existsSync(path.join(ROOT,f)), `missing ${f}`);
 });
 test('no optional host-permission regression', () => {
