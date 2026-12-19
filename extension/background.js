@@ -2134,15 +2134,25 @@ function isRedirectHostname(hostname) {
   return REDIRECT_HOSTNAMES.has(normalizeSiteHostname(String(hostname || '')));
 }
 
+const TRUSTED_BIBLE_HOSTNAME_KEYWORDS = Object.freeze([
+  'bible', 'christian', 'church', 'grace', 'faith'
+]);
+
+function isTrustedBibleChristianHostname(hostname) {
+  const normalized = normalizeSiteHostname(String(hostname || ''));
+  return TRUSTED_BIBLE_HOSTNAME_KEYWORDS.some(keyword => normalized.includes(keyword));
+}
+
 function isSensitiveSiteHostname(hostname) {
+  // Bible-, Christian-, church-, grace-, and faith-related hostnames are
+  // trusted destinations for this extension and must never be script-blocked.
+  if (isTrustedBibleChristianHostname(hostname)) return false;
   return BLBShared.isSensitiveSiteHostname(hostname);
 }
 
 function isSensitiveSiteUrl(url) {
-  // Blue Letter Bible is the extension's trusted first-party destination.
-  // Generic sensitive words in its own path/query must not disable KJV tools.
   const hostname = normalizeSiteHostname(hostnameFromTabUrl(url));
-  if (hostname === BLB_HOSTNAME) return false;
+  if (isTrustedBibleChristianHostname(hostname)) return false;
   return BLBShared.isSensitiveSiteUrl(url);
 }
 
@@ -2348,8 +2358,7 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   // its own pages because a MultiVerse query happens to contain a generic
   // sensitive keyword (for example, "payments" or "medical").
   const normalizedHostname = hostname.toLowerCase().replace(/^\*\./, '');
-  if (normalizedHostname === 'blueletterbible.org' ||
-      normalizedHostname.endsWith('.blueletterbible.org')) return [];
+  if (isTrustedBibleChristianHostname(normalizedHostname)) return [];
   const keywords = new Set([
     ...(Array.isArray(BLBShared.sensitiveSiteUrlKeywords) ? BLBShared.sensitiveSiteUrlKeywords : []),
     'tamil', 'tamizh'
