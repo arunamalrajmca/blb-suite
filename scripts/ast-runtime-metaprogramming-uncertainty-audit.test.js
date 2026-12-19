@@ -348,15 +348,15 @@ test('proves the production Study and master-toggle Promise queue callback owner
   const productionSources = background + '\n' + studyService;
   const wrappers = [
     ['updateStudyAutoStopMinutes', 'value, refreshAlarm', 'updateStudyAutoStopMinutesUnlocked(value, refreshAlarm)'],
-    ['startStudyTopicFromPopup', 'title, note = "", refreshAlarm', 'startStudyTopicFromPopupUnlocked(title, note, refreshAlarm)'],
-    ['stopStudyRecording', "reason = 'manual', clearAlarm", 'stopStudyRecordingUnlocked(reason, clearAlarm)'],
+    ['startStudyTopicFromPopup', "title, note = \"\", refreshAlarm, requestId = ''", 'startStudyTopicFromPopupUnlocked(title, note, refreshAlarm, !!token)'],
+    ['stopStudyRecording', "reason = 'manual', clearAlarm, expectedSessionId = ''", 'stopStudyRecordingUnlocked(reason, clearAlarm, expectedSessionId)'],
     ['addStudyNoteToTopic', 'topic, note, expectedSessionId = ""', 'addStudyNoteToTopicUnlocked(topic, note, expectedSessionId)'],
     ['updateStudyNoteToTopic', 'topic, originalNote, note, expectedSessionId = ""', 'updateStudyNoteToTopicUnlocked(topic, originalNote, note, expectedSessionId)'],
-    ['recordStudyRefs', 'refs', 'recordStudyRefsUnlocked(refs)'],
-    ['recordStudyStrong', 'entry', 'recordStudyStrongUnlocked(entry)'],
-    ['recordStudySearchTerm', 'text', 'recordStudySearchTermUnlocked(text)'],
-    ['recordStudyEntry', 'text, book, parsed, version = "kjv"', 'recordStudyEntryUnlocked(text, book, parsed, version)'],
-    ['clearStudyTopic', 'topic, clearAlarm', 'clearStudyTopicUnlocked(topic, clearAlarm)'],
+    ['recordStudyRefs', 'refs, expectedSessionId = undefined', 'recordStudyRefsUnlocked(refs, expectedSessionId)'],
+    ['recordStudyStrong', 'entry, expectedSessionId = undefined', 'recordStudyStrongUnlocked(entry, expectedSessionId)'],
+    ['recordStudySearchTerm', 'text, expectedSessionId = undefined', 'recordStudySearchTermUnlocked(text, expectedSessionId)'],
+    ['recordStudyEntry', 'text, book, parsed, version = "kjv", expectedSessionId = undefined', 'recordStudyEntryUnlocked(text, book, parsed, version, expectedSessionId)'],
+    ['clearStudyTopic', 'topic, clearAlarm, expectedCurrentSessionId = null', 'clearStudyTopicUnlocked(topic, clearAlarm, expectedCurrentSessionId)'],
     ['clearStudySessions', 'clearAlarm', 'clearStudySessionsUnlocked(clearAlarm)'],
     ['checkStudyAutoStop', '', 'checkStudyAutoStopUnlocked()'],
     ['restoreStudyBackupFromPopup', 'study', 'restoreStudyBackupFromPopupUnlocked(study)']
