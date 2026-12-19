@@ -72,6 +72,7 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
   });
 
   await extensionWorker.evaluate(async () => {
+    await reconcileRuntimeContentScriptRegistrations();
     const registrations = [
       {
         pattern: 'https://example.com/*',
