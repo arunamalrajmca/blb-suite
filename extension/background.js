@@ -2723,8 +2723,9 @@ async function ensureContentScriptInTab(tabId) {
     if (!isHttpPageUrl(current?.url) || isSensitiveSiteUrl(current.url) ||
         originPatternForUrl(current.url) !== expectedOriginPattern ||
         (current.pendingUrl && originPatternForUrl(current.pendingUrl) !== expectedOriginPattern)) return false;
-    if (normalizeSiteHostname(hostnameFromTabUrl(current.url)) === BLB_HOSTNAME) return true;
-    const currentFiles = contentScriptFilesForTab(current, latestSettings);
+    const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(current.url)) === BLB_HOSTNAME;
+    const configuredFiles = contentScriptFilesForTab(current, latestSettings);
+    const currentFiles = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);
     if (!currentFiles.length) return false;
     const registrationReady = await ensureRuntimeContentScriptRegistered(current, currentFiles);
     if (registrationReady) return true;
@@ -2809,10 +2810,10 @@ async function ensureContentScriptInTab(tabId) {
       if (!tab) return false;
       const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(tab.url)) === BLB_HOSTNAME;
       const configuredFiles = contentScriptFilesForTab(tab, settings);
-      // BLB destinations already receive this bundle from manifest
-      // content_scripts. Reuse that static coverage instead of adding a
-      // duplicate dynamic registration; if an existing document has a stale
-      // extension context, inject the current static bundle into that tab.
+      // BLB is a first-party destination with an unconditional full bundle.
+      // Its static manifest entry has been replaced by persistent runtime
+      // registration, while the current-tab fallback still repairs documents
+      // that were already open when the master switch was enabled.
       const files = configuredFiles.length ? configuredFiles : (isBlbDestination ? BLB_CONTENT_SCRIPT_FILES : []);
       if (!files.length) return false;
       // Optional redirect handlers must never make the core selection bundle
@@ -2841,9 +2842,7 @@ async function ensureContentScriptInTab(tabId) {
         }
       };
 
-      const registrationReady = isBlbDestination
-        ? true
-        : await ensureRuntimeContentScriptRegistered(tab, files);
+      const registrationReady = await ensureRuntimeContentScriptRegistered(tab, files);
       tab = await getCurrentEligibleTab();
       if (!tab) return false;
       if (!registrationReady) {
