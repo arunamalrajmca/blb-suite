@@ -2334,29 +2334,70 @@ const localFileContentScriptInjectionLocks = new Map();
 const runtimeContentScriptRegistrationLocks = new Map();
 
 function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
-  // Browser match-pattern exclusions prevent document_start execution for URL forms they can represent.
-  const match = String(pattern || '').match(/^(https?):\\/\\/([^/]+)\\/\\*$/);
+  // Match-pattern exclusions run before Chromium injects registered scripts.
+  // The full JavaScript classifier cannot be represented as a match pattern,
+  // so cover its known path/query keywords with conservative boundary prefixes.
+  const match = String(pattern || '').match(/^(https?):\/\/([^/]+)\/\*$/);
   if (!match) return [];
-  const scheme = match[1], hostname = match[2];
-  if (BLBShared.isTrustedBibleRelatedHostname(hostname)) return [];
-  const keywords = new Set([...(BLBShared.sensitiveSiteUrlKeywords || []), 'tamil', 'tamizh']);
-  const exclusions = new Set();
+  const [, scheme, hostname] = match;
+  const normalizedHostname = hostname.toLowerCase().replace(/^\*\./, '');
+  if (BLBShared.isTrustedBibleRelatedHostname(normalizedHostname)) return [];
+  const keywords = new Set([
+    ...(Array.isArray(BLBShared.sensitiveSiteUrlKeywords) ? BLBShared.sensitiveSiteUrlKeywords : []),
+    'tamil', 'tamizh'
+  ]);
+  const boundaryPrefixes = ['/', '=', '%20', '+'];
+  const boundarySuffixes = ['/', '-', '%20', '+', '&', '?'];
   const shortBoundaryKeywords = new Set(['lab', 'claim', 'tax', 'legal', 'hospital', 'medical', 'clinic']);
+  const exclusions = new Set();
+
   for (const value of keywords) {
     const keyword = String(value || '').trim().toLowerCase();
     if (!keyword) continue;
     const variants = new Set([keyword, keyword.toUpperCase()]);
+    if (keyword === 'personal-data') {
+      variants.add('personal*data');
+      variants.add('PERSONAL*DATA');
+    }
+
+    // These short words are common substrings of ordinary URLs (for example,
+    // "tax" in "syntax" and "lab" in "label"). Require a URL token boundary
+    // on both sides so normal pages are not unnecessarily excluded.
+    if (shortBoundaryKeywords.has(keyword)) {
+      for (const variant of variants) {
+        for (const prefix of boundaryPrefixes) {
+          for (const suffix of boundarySuffixes) {
+            exclusions.add(`${scheme}://${hostname}/*${prefix}${variant}${suffix}*`);
+            if (prefix === '/') {
+              exclusions.add(`${scheme}://${hostname}/${variant}${suffix}*`);
+              if (suffix === '/' || suffix === '-') {
+                exclusions.add(`${scheme}://${hostname}/${variant}${suffix}*/*`);
+                exclusions.add(`${scheme}://${hostname}/*/${variant}${suffix}*/*`);
+              }
+            }
+          }
+          exclusions.add(`${scheme}://${hostname}/*${prefix}${variant}`);
+          if (prefix === '/') exclusions.add(`${scheme}://${hostname}/${variant}`);
+        }
+      }
+      continue;
+    }
+
+    // Other keywords require a token boundary before the word. The trailing
+    // wildcard covers path suffixes and query values, including encoded spaces.
+    if (keyword === 'tamil' || keyword === 'tamizh') {
+      for (const variant of variants) exclusions.add(`${scheme}://${hostname}/*${variant}*`);
+      continue;
+    }
     for (const variant of variants) {
-      if (keyword === 'tamil' || keyword === 'tamizh') {
-        exclusions.add(scheme + '://' + hostname + '/*' + variant + '*');
-      } else {
-        const prefixes = shortBoundaryKeywords.has(keyword) ? ['/', '=', '%20', '+'] : ['/', '=', '%20', '+'];
-        for (const prefix of prefixes) exclusions.add(scheme + '://' + hostname + '/*' + prefix + variant + '*');
+      for (const prefix of boundaryPrefixes) {
+        exclusions.add(`${scheme}://${hostname}/*${prefix}${variant}*`);
       }
     }
   }
   return [...exclusions];
 }
+
 function runtimeContentScriptIdForPattern(pattern) {
   const raw = String(pattern || '');
   let hash = 2166136261;
