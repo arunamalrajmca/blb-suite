@@ -100,7 +100,7 @@ test('conditional registration prototype: production background lifecycle for BL
     const installAnchor = 'chrome.runtime.onInstalled.addListener(async details => {';
     if (!background.includes(installAnchor)) throw new Error('Could not locate onInstalled handler');
     background = background.replace(installAnchor, installAnchor +
-      "\n  globalThis.__blbLifecycleInstallReasonV1 = details.reason;");
+      "\n  chrome.storage.local.set({ __blbLifecycleInstallReasonV1: details.reason });");
     fs.writeFileSync(backgroundPath, background);
 
     const contentMarker = 'try { window.__blbSuiteContentScriptFileExecutedV3 = true; } catch (_) {}';
@@ -213,7 +213,7 @@ test('conditional registration prototype: production background lifecycle for BL
     context = null;
     worker = null;
     await launch();
-    await expect.poll(() => worker.evaluate(() => globalThis.__blbLifecycleInstallReasonV1 || ''), {
+    await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get({ __blbLifecycleInstallReasonV1: '' })).__blbLifecycleInstallReasonV1), {
       timeout: 20000
     }).toBe('update');
     const updateRegistration = await expectRegistration('https://www.blueletterbible.org/*');
@@ -224,7 +224,7 @@ test('conditional registration prototype: production background lifecycle for BL
       body: JSON.stringify({
         completed, total, productionScriptCount: productionFiles.length,
         registrations: await getRegistrations(),
-        installReason: await worker.evaluate(() => globalThis.__blbLifecycleInstallReasonV1 || '')
+        installReason: await worker.evaluate(async () => (await chrome.storage.local.get({ __blbLifecycleInstallReasonV1: '' })).__blbLifecycleInstallReasonV1)
       }, null, 2),
       contentType: 'application/json'
     });
