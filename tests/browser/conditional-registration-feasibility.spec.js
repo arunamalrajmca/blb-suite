@@ -33,11 +33,20 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
       status: 200,
       contentType: 'text/html',
-      body: '<!doctype html><html><head><script>window.__blbFeasibilityObservedAtDocumentStart = globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0;</script></head><body><main>John 3:16</main></body></html>'
+      body: '<!doctype html><html><head><title>BLB registration feasibility</title></head><body><main>John 3:16</main></body></html>'
     }));
     await page.goto('https://www.blueletterbible.org/kjv/jhn/3/16/', { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => page.evaluate(() => window.__blbFeasibilityObservedAtDocumentStart))
-      .toBe(1);
+    const readIsolatedWorldProbe = () => extensionWorker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: 'https://www.blueletterbible.org/kjv/jhn/3/16/' });
+      if (!Number.isInteger(tab?.id)) return null;
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        world: 'ISOLATED',
+        func: () => globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0
+      });
+      return result?.result ?? null;
+    });
+    await expect.poll(readIsolatedWorldProbe).toBe(1);
 
     const registration = await extensionWorker.evaluate(async id => {
       const [item] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
@@ -63,7 +72,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       await chrome.scripting.unregisterContentScripts({ ids: [id] });
     }, blbProbeId);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    expect(await page.evaluate(() => window.__blbSuiteContentBundleEvaluationCountV1 || 0)).toBe(0);
+    await expect.poll(readIsolatedWorldProbe).toBe(0);
 
     progress(1, 2, 'local-file match-pattern registration', 'starting');
     await extensionWorker.evaluate(async id => {
