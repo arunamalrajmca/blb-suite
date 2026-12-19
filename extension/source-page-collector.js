@@ -343,7 +343,11 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
         try {
           if (window.navigation?.addEventListener) {
             window.navigation.addEventListener("navigate", syncSourcePageButtonForCurrentRoute);
-            cleanupCallbacks.push(() => window.navigation.removeEventListener("navigate", syncSourcePageButtonForCurrentRoute));
+            window.navigation.addEventListener("currententrychange", syncSourcePageButtonForCurrentRoute);
+            cleanupCallbacks.push(() => {
+              window.navigation.removeEventListener("navigate", syncSourcePageButtonForCurrentRoute);
+              window.navigation.removeEventListener("currententrychange", syncSourcePageButtonForCurrentRoute);
+            });
           }
         } catch (_) {}
 
