@@ -334,7 +334,7 @@ globalThis.BLBSourcePageCollectorModule = Object.freeze({
     
         const syncSourcePageButtonForCurrentRoute = () => {
           if (!collectorActive) return;
-          ensureSourcePageMultiVerseButton().catch(() => {});
+          setTimeout(() => ensureSourcePageMultiVerseButton().catch(() => {}), 0);
         };
         for (const eventName of ["popstate", "hashchange", "pageshow"]) {
           window.addEventListener(eventName, syncSourcePageButtonForCurrentRoute);
