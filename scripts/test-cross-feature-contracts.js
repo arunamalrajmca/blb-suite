@@ -143,7 +143,7 @@ try {
   const bundleEnd = background.indexOf('\n];', bundleStart);
   assert.ok(bundleStart >= 0 && bundleEnd > bundleStart,
     'background must declare the ordered runtime content-script bundle');
-  const scripts = [...background.slice(bundleStart, bundleEnd).matchAll(/'([^']+\\.js)'/g)]
+  const scripts = [...background.slice(bundleStart, bundleEnd).matchAll(/'([^']+\.js)'/g)]
     .map(match => match[1]);
   assert.equal((manifest.content_scripts || []).length, 0,
     'the manifest must not load the full bundle unconditionally');
@@ -152,7 +152,7 @@ try {
   const kingsIndex = scripts.indexOf('kings-bible-collector.js');
   assert.ok(referenceIndex >= 0 && kingsIndex > referenceIndex && contentIndex > kingsIndex,
     'reference-core.js and the Kings Bible feature module must load before content.js');
-  has(background, /runAt:'document_start'[\\s\\S]{0,120}persistAcrossSessions:true/,
+  has(background, /runAt:'document_start'[\s\S]{0,120}persistAcrossSessions:true/,
     'the ordered bundle is registered persistently at document_start');
   console.log('PASS: shared reference resolver and Kings Bible module load before content script');
 
