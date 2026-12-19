@@ -159,12 +159,25 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     finish('local-file match patterns accepted by Chromium API');
 
     progress('actual local HTML file injection', 'starting');
+    const fileAccessAllowed = await worker.evaluate(() =>
+      new Promise(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve))
+    );
+    expect(fileAccessAllowed).toBe(true);
     fs.writeFileSync(localHtmlPath, '<!doctype html><html><body>Local file probe</body></html>\\n');
     const localPage = await context.newPage();
-    await localPage.goto(pathToFileURL(localHtmlPath).href, { waitUntil: 'domcontentloaded' });
-    await expect.poll(async () => localPage.evaluate(() =>
-      globalThis.__blbConditionalRegistrationProbe || 0
-    ), { timeout: 8000 }).toBe(1);
+    const localFileUrl = pathToFileURL(localHtmlPath).href;
+    await localPage.goto(localFileUrl, { waitUntil: 'domcontentloaded' });
+    const readLocalProbe = () => worker.evaluate(async fileUrl => {
+      const [tab] = await chrome.tabs.query({ url: fileUrl });
+      if (!Number.isInteger(tab?.id)) return null;
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        world: 'ISOLATED',
+        func: () => globalThis.__blbConditionalRegistrationProbe || 0
+      });
+      return result?.result ?? null;
+    }, localFileUrl);
+    await expect.poll(readLocalProbe, { timeout: 8000 }).toBe(1);
     finish('registered content script injected into an actual local HTML file');
   } finally {
     if (worker) {
