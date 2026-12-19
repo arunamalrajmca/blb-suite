@@ -16,7 +16,8 @@ test('conditional registration feasibility: BLB document_start and local-file ma
   const localProbeId = 'blb-feasibility-local-file-probe';
   const existingTabProbeId = 'blb-feasibility-existing-tab-probe';
   const localHtmlPath = path.join(tempRoot, 'local-feasibility.html');
-  const total = 7;
+  const localPdfPath = path.join(tempRoot, 'local-feasibility.pdf');
+  const total = 8;
   let completed = 0;
   let context;
   let worker;
@@ -78,7 +79,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     await page.route('https://www.blueletterbible.org/**', route => route.fulfill({
       status: 200,
       contentType: 'text/html',
-      body: '<!doctype html><html><head><title>BLB registration feasibility</title></head><body><main>John 3:16</main></body></html>'
+      body: '<!doctype html><html><head><title>BLB registration feasibility</title></head><body><script>window.__probeAtFirstInlineScript = globalThis.__blbConditionalRegistrationProbe || 0;</script><main>John 3:16</main></body></html>'
     }));
     await page.goto('https://www.blueletterbible.org/kjv/jhn/3/16/', { waitUntil: 'domcontentloaded' });
 
@@ -93,7 +94,8 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       return result?.result ?? null;
     });
     await expect.poll(readProbe).toBe(1);
-    finish('BLB dynamic script executed in isolated world');
+    expect(await page.evaluate(() => window.__probeAtFirstInlineScript)).toBe(1);
+    finish('BLB dynamic script executed before the first inline page script at document_start');
 
     await worker.evaluate(async id => {
       await chrome.scripting.unregisterContentScripts({ ids: [id] });
@@ -180,6 +182,43 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     }, localFileUrl);
     await expect.poll(readLocalProbe, { timeout: 8000 }).toBe(1);
     finish('registered content script injected into an actual local HTML file');
+    
+    progress('actual local PDF viewer injection', 'starting');
+    const pdfObjects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << >> >>',
+      '<< /Length 0 >>\nstream\n\nendstream'
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    for (let index = 0; index < pdfObjects.length; index++) {
+      offsets.push(Buffer.byteLength(pdf, 'utf8'));
+      pdf += (index + 1) + ' 0 obj\n' + pdfObjects[index] + '\nendobj\n';
+    }
+    const xrefOffset = Buffer.byteLength(pdf, 'utf8');
+    pdf += 'xref\n0 ' + (pdfObjects.length + 1) + '\n0000000000 65535 f \n';
+    for (const offset of offsets.slice(1)) pdf += String(offset).padStart(10, '0') + ' 00000 n \n';
+    pdf += 'trailer\n<< /Size ' + (pdfObjects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF';
+    fs.writeFileSync(localPdfPath, pdf);
+    const pdfPage = await context.newPage();
+    const localPdfUrl = pathToFileURL(localPdfPath).href;
+    await pdfPage.goto(localPdfUrl, { waitUntil: 'domcontentloaded' });
+    const readPdfProbe = () => worker.evaluate(async fileUrl => {
+      const [tab] = await chrome.tabs.query({ url: fileUrl });
+      if (!Number.isInteger(tab?.id)) return null;
+      try {
+        const [result] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id }, world: 'ISOLATED',
+          func: () => globalThis.__blbConditionalRegistrationProbe || 0
+        });
+        return result?.result ?? null;
+      } catch (error) {
+        return { error: String(error) };
+      }
+    }, localPdfUrl);
+    await expect.poll(readPdfProbe, { timeout: 10000 }).toBe(1);
+    finish('registered content script injected into a real local PDF navigation');
   } finally {
     if (worker) {
       await worker.evaluate(async ids => {
