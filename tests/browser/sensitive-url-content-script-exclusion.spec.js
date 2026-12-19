@@ -113,3 +113,49 @@ test('optional MAIN-world click guard also excludes sensitive URL paths', async 
   await page.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => mainWorldGuardInstalled(ordinaryUrl), { timeout: 10000 }).toBe(true);
 });
+
+test('global redirect-only registration still activates on ordinary paths and excludes sensitive paths', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  const ordinaryUrl = 'https://example.com/stale-scripttagger/';
+  const sensitiveUrl = 'https://example.com/stale-scripttagger/medical-records/';
+
+  await extensionStorage.set({
+    masterEnabled: true,
+    redirectEnabled: true,
+    pageSelectionButtonSites: {},
+    doubleClickBlbSites: {}
+  });
+  await page.route('https://example.com/**', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html',
+    body: '<!doctype html><html><body><a href="https://www.blueletterbible.org/kjv/jhn/3/16/" class="BLBST_a">John 3:16</a></body></html>'
+  }));
+
+  const redirectScriptLoaded = async url => extensionWorker.evaluate(async targetUrl => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find(item => item.url === targetUrl);
+    if (!Number.isInteger(tab?.id)) return null;
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'ISOLATED',
+      func: () => globalThis.__blbSuiteScriptTaggerRedirectLoaded === true
+    });
+    return result?.result === true;
+  }, url);
+
+  await page.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => redirectScriptLoaded(ordinaryUrl), { timeout: 15000 }).toBe(true);
+
+  const registrations = await extensionWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
+  const registration = registrations.find(item => (item.matches || []).includes('https://example.com/*'));
+  expect(registration).toBeTruthy();
+  expect(registration.js).toContain('redirect-scripttagger.js');
+  expect(registration.excludeMatches).toContain('https://example.com/*medical-record*');
+
+  await page.goto(sensitiveUrl, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => redirectScriptLoaded(sensitiveUrl), { timeout: 5000 }).toBe(false);
+
+  await page.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => redirectScriptLoaded(ordinaryUrl), { timeout: 10000 }).toBe(true);
+});
