@@ -819,9 +819,4 @@ test('source collector treats a sensitive SPA route as Master OFF and restores o
     return result.result;
   }, tabId)).toBe(true);
 
-  await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
-    target:{tabId:id},
-    world:'ISOLATED',
-    func:() => globalThis.__blbRestoreSensitivePredicate?.()
-  }), tabId);
 });
