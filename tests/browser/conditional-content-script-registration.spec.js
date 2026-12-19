@@ -106,7 +106,7 @@ test('production conditional content-script registration lifecycle for BLB and l
     await expectRegistration('https://blueletterbible.org/*');
     const initialLocalRegistration = await expectRegistration('file:///*.pdf');
     expect(initialLocalRegistration.matches).toEqual(['file:///*.pdf']);
-    await expectNoRegistration('file:///*.pdf');
+    await expectNoRegistration('file:///*.html');
     await expectNoRegistration('file:///*.htm');
     expect(initialLocalRegistration.js).toEqual(productionFiles);
     finish('production service worker started with initial BLB and local-file registrations settled');
@@ -200,6 +200,16 @@ test('production conditional content-script registration lifecycle for BLB and l
     await expect.poll(() => readMarker(localPdfUrl), { timeout: 15000 }).toMatchObject({ fileExecuted: true, bundleEvaluationCount: 1 });
     finish('local PDF navigation received the full dynamically registered production bundle');
 
+    const localHtmlPath = path.join(tempRoot, 'local-html-must-remain-unsupported.html');
+    fs.writeFileSync(localHtmlPath, '<!doctype html><html><body>Local HTML is not a supported content-script target</body></html>');
+    const localHtmlUrl = pathToFileURL(localHtmlPath).href;
+    const localHtmlPage = await context.newPage();
+    await localHtmlPage.goto(localHtmlUrl, { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => readMarker(localHtmlUrl), { timeout: 5000 }).toBeNull();
+    await expectNoRegistration('file:///*.html');
+    await expectNoRegistration('file:///*.htm');
+    finish('local HTML and HTM navigations remained excluded while PDF support stayed active');
+
     await worker.evaluate(() => chrome.storage.local.set({
       pageSelectionButtonSites: { 'example.com': true }
     }));
@@ -217,6 +227,7 @@ test('production conditional content-script registration lifecycle for BLB and l
     await worker.evaluate(() => chrome.storage.local.set({ masterEnabled: false }));
     await expectNoRegistration('https://www.blueletterbible.org/*');
     await expectNoRegistration('https://example.com/*');
+    await expectNoRegistration('file:///*.pdf');
     await expectNoRegistration('file:///*.html');
     await expectNoRegistration('file:///*.htm');
     const offAgainUrl = 'https://www.blueletterbible.org/__conditional_lifecycle_master_off_again__/';
