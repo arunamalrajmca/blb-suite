@@ -2351,8 +2351,8 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
     if (!keyword) continue;
     for (const variant of new Set([
       keyword, keyword.toUpperCase(),
-      keyword.replace(/-/g, '%20'),
-      keyword.toUpperCase().replace(/-/g, '%20')
+      keyword.replace(/-/g, '*'),
+      keyword.toUpperCase().replace(/-/g, '*')
     ])) exclusions.add(`${scheme}://${hostname}/*${variant}*`);
   }
   return [...exclusions];
