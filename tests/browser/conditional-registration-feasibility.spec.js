@@ -50,7 +50,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     const copiedContentScriptPath = path.join(extensionPath, 'content.js');
     const copiedContentScriptSource = fs.readFileSync(copiedContentScriptPath, 'utf8');
     fs.writeFileSync(copiedContentScriptPath,
-      "globalThis.__blbSuiteContentBundleEvaluationCountV1 = (globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0) + 1; globalThis.__blbSuiteContentBundleEvaluationDetailsV1 = [...(globalThis.__blbSuiteContentBundleEvaluationDetailsV1 || []), { href: location.href, timeOrigin: performance.timeOrigin, stack: new Error('bundle-entry').stack }];\n" + copiedContentScriptSource
+      "const __blbEntryCount = (globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0) + 1; globalThis.__blbSuiteContentBundleEvaluationCountV1 = __blbEntryCount; const __blbEntryDetails = globalThis.__blbSuiteContentBundleEvaluationDetailsV1 || []; __blbEntryDetails.push({ countAtEntry: __blbEntryCount, href: location.href, timeOrigin: performance.timeOrigin, stack: new Error('bundle-entry').stack }); globalThis.__blbSuiteContentBundleEvaluationDetailsV1 = __blbEntryDetails;\n" + copiedContentScriptSource
     );
     manifest.host_permissions = [...new Set([
       ...(manifest.host_permissions || []),
@@ -101,12 +101,12 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     const readProbe = () => worker.evaluate(async () => {
       const [tab] = await chrome.tabs.query({ url: 'https://www.blueletterbible.org/kjv/jhn/3/16/' });
       if (!Number.isInteger(tab?.id)) return null;
-      const [result] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
+      const results = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: true },
         world: 'ISOLATED',
         func: () => globalThis.__blbConditionalRegistrationProbe || 0
       });
-      return result?.result ?? null;
+      return results.map(result => ({ frameId: result.frameId, documentId: result.documentId, result: result.result }));
     });
     await expect.poll(readProbe).toBe(1);
     expect(await page.evaluate(() => window.__probeAtFirstInlineScript)).toBe(1);
