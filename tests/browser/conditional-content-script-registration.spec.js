@@ -21,7 +21,7 @@ test('production conditional content-script registration lifecycle for BLB and l
   if (productionFiles.length !== 22 || !productionFiles.includes('content.js')) {
     throw new Error('Production full content-script bundle does not contain the expected 22 files');
   }
-  const total = 10;
+  const total = 11;
   let completed = 0;
   let context;
   let worker;
@@ -130,6 +130,16 @@ test('production conditional content-script registration lifecycle for BLB and l
     }));
     await page.goto(offUrl, { waitUntil: 'domcontentloaded' });
     await expect.poll(() => readMarker(offUrl), { timeout: 5000 }).toBeNull();
+    const multiVersePage = await context.newPage();
+    await multiVersePage.route('https://www.blueletterbible.org/tools/MultiVerse.cfm**', route => route.fulfill({
+      status: 200, contentType: 'text/html',
+      body: '<!doctype html><html><head><title>MultiVerse Tool View default</title></head><body><button id="formatButton" class="byVerseResults" onclick="window.__blbFormatToggleCount = (window.__blbFormatToggleCount || 0) + 1; this.className = \'multiVerseResults\';">Tool View</button></body></html>'
+    }));
+    await multiVersePage.goto('https://www.blueletterbible.org/tools/MultiVerse.cfm?blbSuiteLifecycleMasterOff=1', { waitUntil: 'load' });
+    await expect.poll(() => multiVersePage.locator('#formatButton').getAttribute('class'), { timeout: 10000 }).toContain('multiVerseResults');
+    await expect.poll(() => multiVersePage.locator('html').getAttribute('data-blb-suite-default-tool-view-applied'), { timeout: 5000 }).toBe('1');
+    expect(await multiVersePage.evaluate(() => window.__blbFormatToggleCount)).toBe(1);
+    finish('passive MultiVerse manifest entry applied the default Tool View exactly once while master OFF');
     finish('master OFF removed BLB/local-file registrations and suppressed both new-page bundles');
 
     // Exercise the real production current-tab activation path on the tab
