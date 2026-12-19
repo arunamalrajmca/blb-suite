@@ -145,8 +145,16 @@ try {
     'background must declare the ordered runtime content-script bundle');
   const scripts = [...background.slice(bundleStart, bundleEnd).matchAll(/'([^']+\.js)'/g)]
     .map(match => match[1]);
-  assert.equal((manifest.content_scripts || []).length, 0,
-    'the manifest must not load the full bundle unconditionally');
+  assert.deepEqual((manifest.content_scripts || []).map(entry => ({
+    matches:entry.matches, js:entry.js, run_at:entry.run_at
+  })), [{
+    matches:[
+      'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+      'https://blueletterbible.org/tools/MultiVerse.cfm*'
+    ],
+    js:['multiverse-tool-view.js','multiverse-default-tool-view-entry.js'],
+    run_at:'document_start'
+  }], 'only the passive exact-route MultiVerse Tool View entry may remain static');
   const referenceIndex = scripts.indexOf('reference-core.js');
   const contentIndex = scripts.indexOf('content.js');
   const kingsIndex = scripts.indexOf('kings-bible-collector.js');
