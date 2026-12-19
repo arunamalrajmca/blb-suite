@@ -125,6 +125,7 @@ const forceFull = alwaysFull || browserE2eControlChanged || changed.some(path =>
     || path.startsWith("extension/kjv-corpus-")
     || path === "extension/case-sensitive-search-core.js"
     || path === "extension/case-sensitive-routing.js"
+    || path === "extension/multiverse-default-tool-view-entry.js"
     || path === "tests/browser/fixtures.js"
   )
 );
