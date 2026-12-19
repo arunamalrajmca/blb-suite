@@ -63,16 +63,10 @@ if (!fs.existsSync(manifestPath)) {
         'multiverse-default-tool-view-entry.js'
       ]) ||
       passiveMultiVerseEntry.run_at !== 'document_start' ||
-      !Array.isArray(passiveMultiVerseEntry.exclude_matches) ||
-      passiveMultiVerseEntry.exclude_matches.length === 0 ||
-      passiveMultiVerseEntry.exclude_matches.length > 1000 ||
-      !passiveMultiVerseEntry.exclude_matches.includes('https://*.blueletterbible.org/tools/MultiVerse.cfm*=tax') ||
-      !passiveMultiVerseEntry.exclude_matches.includes('https://*.blueletterbible.org/tools/MultiVerse.cfm*=medical-*') ||
-      !passiveMultiVerseEntry.exclude_matches.includes('https://*.blueletterbible.org/tools/MultiVerse.cfm*tamil*') ||
-      passiveMultiVerseEntry.exclude_matches.includes('https://*.blueletterbible.org/tools/MultiVerse.cfm*tax*')) {
-    fail('manifest must retain the minimal passive MultiVerse entry with bounded sensitive-query exclusions');
+      (passiveMultiVerseEntry.exclude_matches || []).length !== 0) {
+    fail('manifest must retain the minimal passive MultiVerse entry without sensitive-page exclusions');
   } else {
-    pass('manifest retains the minimal passive MultiVerse entry with sensitive-query exclusions');
+    pass('manifest retains the minimal passive MultiVerse entry without sensitive-page exclusions');
   }
 
   const optionalHosts = m.optional_host_permissions || [];
