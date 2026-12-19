@@ -2333,6 +2333,31 @@ const localFileContentScriptInjectionLocks = new Map();
 // registration concurrently. Serialize by registration ID, not only by tab.
 const runtimeContentScriptRegistrationLocks = new Map();
 
+function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
+  // Match-pattern exclusions run before Chromium injects registered scripts.
+  // The full JavaScript classifier cannot be represented as a match pattern,
+  // so cover its known path/query keywords here; hostname policy remains gated
+  // by the existing eligibility checks.
+  const match = String(pattern || '').match(/^(https?):\\/\\/([^/]+)\\/\\*$/);
+  if (!match) return [];
+  const [, scheme, hostname] = match;
+  const keywords = new Set([
+    ...(Array.isArray(BLBShared.sensitiveSiteUrlKeywords) ? BLBShared.sensitiveSiteUrlKeywords : []),
+    'tamil', 'tamizh'
+  ]);
+  const exclusions = new Set();
+  for (const value of keywords) {
+    const keyword = String(value || '').trim().toLowerCase();
+    if (!keyword) continue;
+    for (const variant of new Set([
+      keyword, keyword.toUpperCase(),
+      keyword.replace(/-/g, '%20'),
+      keyword.toUpperCase().replace(/-/g, '%20')
+    ])) exclusions.add(`${scheme}://${hostname}/*${variant}*`);
+  }
+  return [...exclusions];
+}
+
 function runtimeContentScriptIdForPattern(pattern) {
   const raw = String(pattern || '');
   let hash = 2166136261;
@@ -2348,20 +2373,24 @@ async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_S
   const pattern = originPatternForUrl(tab?.url);
   if (!pattern || !Array.isArray(files) || !files.length || !chrome.scripting?.registerContentScripts) return false;
   const id = runtimeContentScriptIdForPattern(pattern);
+  const excludeMatches = sensitiveUrlExclusionPatternsForMatchPattern(pattern);
   try {
     const existing = await chrome.scripting.getRegisteredContentScripts({ids:[id]});
     if (!existing.length) {
       await chrome.scripting.registerContentScripts([{
         id,
         matches:[pattern],
+        excludeMatches,
         js:files,
         runAt:'document_start',
         persistAcrossSessions:true
       }]);
     } else if (JSON.stringify(existing[0].js || []) !== JSON.stringify(files) ||
+               JSON.stringify(existing[0].excludeMatches || []) !== JSON.stringify(excludeMatches) ||
                existing[0].persistAcrossSessions !== true) {
       await chrome.scripting.updateContentScripts([{
         id,
+        excludeMatches,
         js:files,
         runAt:'document_start',
         persistAcrossSessions:true
@@ -2382,16 +2411,19 @@ async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_S
         await chrome.scripting.registerContentScripts([{
           id:mainWorldId,
           matches:[pattern],
+          excludeMatches,
           js:mainWorldFiles,
           runAt:'document_start',
           world:'MAIN',
           persistAcrossSessions:true
         }]);
       } else if (JSON.stringify(registeredMain[0].js || []) !== JSON.stringify(mainWorldFiles) ||
+                 JSON.stringify(registeredMain[0].excludeMatches || []) !== JSON.stringify(excludeMatches) ||
                  registeredMain[0].world !== 'MAIN' ||
                  registeredMain[0].persistAcrossSessions !== true) {
         await chrome.scripting.updateContentScripts([{
           id:mainWorldId,
+          excludeMatches,
           js:mainWorldFiles,
           runAt:'document_start',
           world:'MAIN',
