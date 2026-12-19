@@ -48,9 +48,9 @@ test('persistent host registrations exclude sensitive path and query URLs before
   const registrations = await extensionWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
   const registration = registrations.find(item => (item.matches || []).includes('https://example.com/*'));
   expect(registration, 'example.com dynamic registration should exist').toBeTruthy();
-  expect(registration.excludeMatches).toContain('https://example.com/*/medical*');
-  expect(registration.excludeMatches).toContain('https://example.com/*/MEDICAL*');
-  expect(registration.excludeMatches).toContain('https://example.com/*=medical*');
+  expect(registration.excludeMatches).toContain('https://example.com/*/medical-*');
+  expect(registration.excludeMatches).toContain('https://example.com/*/MEDICAL-*');
+  expect(registration.excludeMatches).toContain('https://example.com/*=medical-*');
   expect(registration.excludeMatches).toContain('https://example.com/*=tax');
   expect(registration.excludeMatches).toContain('https://example.com/*tamil*');
   expect(registration.excludeMatches).toContain('https://example.com/*tamizh*');
@@ -131,9 +131,9 @@ test('registration reconciliation upgrades existing isolated and MAIN-world regi
   const mainWorld = registrations.find(item => String(item.id || '').endsWith('-main-world') &&
     (item.matches || []).includes('https://www.christianity.com/*'));
 
-  expect(isolated?.excludeMatches).toContain('https://example.com/*/medical*');
-  expect(christianity?.excludeMatches).toContain('https://www.christianity.com/*/medical*');
-  expect(mainWorld?.excludeMatches).toContain('https://www.christianity.com/*/medical*');
+  expect(isolated?.excludeMatches).toContain('https://example.com/*/medical-*');
+  expect(christianity?.excludeMatches).toContain('https://www.christianity.com/*/medical-*');
+  expect(mainWorld?.excludeMatches).toContain('https://www.christianity.com/*/medical-*');
 });
 
 test('optional MAIN-world click guard also excludes sensitive URL paths', async ({
@@ -173,7 +173,7 @@ test('optional MAIN-world click guard also excludes sensitive URL paths', async 
   const mainRegistration = registrations.find(item => String(item.id || '').endsWith('-main-world') &&
     (item.matches || []).includes('https://www.christianity.com/*'));
   expect(mainRegistration).toBeTruthy();
-  expect(mainRegistration.excludeMatches).toContain('https://www.christianity.com/*/medical*');
+  expect(mainRegistration.excludeMatches).toContain('https://www.christianity.com/*/medical-*');
 
   await page.goto(sensitiveUrl, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => mainWorldGuardInstalled(sensitiveUrl), { timeout: 5000 }).toBe(false);
@@ -219,7 +219,7 @@ test('global redirect-only registration still activates on ordinary paths and ex
   const registration = registrations.find(item => (item.matches || []).includes('https://example.com/*'));
   expect(registration).toBeTruthy();
   expect(registration.js).toContain('redirect-scripttagger.js');
-  expect(registration.excludeMatches).toContain('https://example.com/*/medical*');
+  expect(registration.excludeMatches).toContain('https://example.com/*/medical-*');
 
   await page.goto(sensitiveUrl, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => redirectScriptLoaded(sensitiveUrl), { timeout: 5000 }).toBe(false);
