@@ -117,17 +117,20 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // 851px window. Use absolute X11 screen coordinates; --window sends
     // synthetic events that Chromium's PDF text layer ignores.
     const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
-    const selectionStartX = pageCenterX - 80;
+    // Start on the first glyph rather than in the blank margin: the native
+    // PDF viewer may ignore a drag that begins just outside selectable text.
+    const selectionStartX = pageCenterX - 60;
     const selectionEndX = pageCenterX + 70;
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
+    execFileSync('sleep', ['0.1']);
     execFileSync('xdotool', ['mousedown','1']);
     // Send intermediate motion events while the button is held. A single
     // instantaneous jump can be missed by the native PDF text-selection layer.
-    for (let step = 1; step <= 12; step += 1) {
-      const x = Math.round(selectionStartX + (selectionEndX - selectionStartX) * step / 12);
+    for (let step = 1; step <= 20; step += 1) {
+      const x = Math.round(selectionStartX + (selectionEndX - selectionStartX) * step / 20);
       execFileSync('xdotool', ['mousemove','--sync',String(x),String(centerY)]);
-      execFileSync('sleep', ['0.03']);
+      execFileSync('sleep', ['0.05']);
     }
     execFileSync('xdotool', ['mouseup','1']);
     await pdfPage.waitForTimeout(500);
