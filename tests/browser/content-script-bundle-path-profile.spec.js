@@ -2071,7 +2071,7 @@ test('profile BLB Study capture active versus inactive page-load behavior', asyn
           sampledExtensionCpuMs: Number((sampledExtensionCpuUs / 1000).toFixed(3)),
           rendererUsedHeapMiB: Number((heap.usedSize / 1048576).toFixed(3)),
           rendererTotalHeapMiB: Number((heap.totalSize / 1048576).toFixed(3)),
-          registeredScriptFiles: manifestScripts.js,
+          registeredScriptFiles: registeredBundle.js,
           pageErrorCount: pageErrors.length,
           sampledCpuByFile: [...sampledCpuByFile.entries()]
             .map(([file, microseconds]) => ({ file, sampledCpuMs: Number((microseconds / 1000).toFixed(3)) }))
