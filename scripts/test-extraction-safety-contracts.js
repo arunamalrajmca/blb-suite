@@ -35,8 +35,16 @@ try {
     'background must declare the ordered runtime content-script bundle');
   const scripts = [...runtimeBackground.slice(bundleStart, bundleEnd).matchAll(/'([^']+\.js)'/g)]
     .map(match => match[1]);
-  assert.equal((manifest.content_scripts || []).length, 0,
-    'manifest must not declare an unconditional content-script bundle');
+  assert.deepEqual((manifest.content_scripts || []).map(entry => ({
+    matches:entry.matches, js:entry.js, run_at:entry.run_at
+  })), [{
+    matches:[
+      'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+      'https://blueletterbible.org/tools/MultiVerse.cfm*'
+    ],
+    js:['multiverse-tool-view.js','multiverse-default-tool-view-entry.js'],
+    run_at:'document_start'
+  }], 'manifest must retain only the passive exact-route MultiVerse entry, not the full bundle');
   assert.ok((manifest.host_permissions || []).includes('file:///*'),
     'manifest must declare file-scheme access for local-file registration');
   assert.equal(scripts.length, 22, 'runtime content-script bundle must contain exactly 22 files');
