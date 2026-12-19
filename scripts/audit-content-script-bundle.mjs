@@ -97,12 +97,12 @@ if (bibleRefFiles.length !== 1 || bibleRefFiles[0] !== 'redirect-bibleref-ranges
   fail('BibleRef range redirect must remain a separately declared single-file bundle');
 } else pass('BibleRef range redirect remains a separate single-file bundle');
 
-const registrationStart = background.indexOf('async function registerRuntimeContentScriptForPattern(');
-const registrationEnd = background.indexOf('\\nasync function ensureRuntimeContentScriptRegistered(', registrationStart);
-const registration = registrationStart >= 0 && registrationEnd > registrationStart
-  ? background.slice(registrationStart, registrationEnd)
+const runtimeRegistrationStart = background.indexOf('async function registerRuntimeContentScriptForPattern(');
+const runtimeRegistrationEnd = background.indexOf('\\nasync function ensureRuntimeContentScriptRegistered(', runtimeRegistrationStart);
+const runtimeRegistration = runtimeRegistrationStart >= 0 && runtimeRegistrationEnd > runtimeRegistrationStart
+  ? background.slice(runtimeRegistrationStart, runtimeRegistrationEnd)
   : '';
-if (!registration.includes("runAt:'document_start'") || !registration.includes('persistAcrossSessions:true')) {
+if (!runtimeRegistration.includes("runAt:'document_start'") || !runtimeRegistration.includes('persistAcrossSessions:true')) {
   fail('runtime bundle registration must preserve document_start and cross-session persistence');
 } else {
   pass('runtime bundle registration preserves document_start and cross-session persistence');
