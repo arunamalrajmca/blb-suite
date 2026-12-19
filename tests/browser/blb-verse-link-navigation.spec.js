@@ -8,6 +8,18 @@ const HOME_URL = 'https://www.blueletterbible.org/';
 const BVERSE_URL = 'https://www.blueletterbible.org/lexicon/g25/kjv/tr/0-1/';
 const NOWRAP_URL = 'https://www.blueletterbible.org/lexicon/g3056/kjv/tr/0-1/';
 
+async function waitForBlbRuntimeBundle(extensionWorker, page) {
+  await expect.poll(async () => extensionWorker.evaluate(async () =>
+    (await chrome.scripting.getRegisteredContentScripts()).some(script =>
+      (script.matches || []).includes('https://www.blueletterbible.org/*') &&
+      (script.js || []).includes('content.js')
+    )
+  ), {timeout:15000}).toBe(true);
+  await expect.poll(() => page.evaluate(() =>
+    globalThis.__blbSuiteContentScriptLoadedV2 === true
+  ), {timeout:15000}).toBe(true);
+}
+
 async function serveBlbFixture(context) {
   await context.route('https://www.blueletterbible.org/**', route => route.fulfill({
     status: 200,
@@ -31,7 +43,7 @@ test('enabled Suite targets bVerse links and routes ordinary nowrap links throug
   await extensionStorage.set({ masterEnabled: true });
   await serveBlbFixture(context);
   await page.goto(HOME_URL, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1000);
+  await waitForBlbRuntimeBundle(extensionWorker, page);
 
   await expect(page.locator('#verse-in-bverse')).toHaveAttribute('target', '_blank');
   await expect(page.locator('#verse-in-bverse-self')).toHaveAttribute('target', '_blank');
@@ -72,12 +84,13 @@ test('enabled Suite targets bVerse links and routes ordinary nowrap links throug
 });
 
 test('a BLB verse link clicked in the same task as insertion opens a new tab', async ({
-  page, context, extensionStorage
+  page, context, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.clear();
   await extensionStorage.set({ masterEnabled: true });
   await serveBlbFixture(context);
   await page.goto(HOME_URL, { waitUntil: 'domcontentloaded' });
+  await waitForBlbRuntimeBundle(extensionWorker, page);
 
   // Insert and click before the MutationObserver callback or its scheduled
   // animation frame can assign target="_blank". The capture listener must
@@ -102,6 +115,7 @@ test('global Suite OFF leaves bVerse targets and ordinary nowrap navigation unch
   await extensionStorage.clear();
   await serveBlbFixture(context);
   await page.goto(HOME_URL, { waitUntil: 'domcontentloaded' });
+  await waitForBlbRuntimeBundle(extensionWorker, page);
   // Prove the active document first receives the enabled bVerse-link target
   // behavior, then turn the Suite OFF and require the same document to restore
   // the link's native target without a manual reload.
