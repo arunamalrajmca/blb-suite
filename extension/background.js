@@ -2139,6 +2139,10 @@ function isSensitiveSiteHostname(hostname) {
 }
 
 function isSensitiveSiteUrl(url) {
+  // Blue Letter Bible is the extension's trusted first-party destination.
+  // Generic sensitive words in its own path/query must not disable KJV tools.
+  const hostname = normalizeSiteHostname(hostnameFromTabUrl(url));
+  if (hostname === BLB_HOSTNAME) return false;
   return BLBShared.isSensitiveSiteUrl(url);
 }
 
