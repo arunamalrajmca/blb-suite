@@ -273,6 +273,8 @@ try {
     'tests/browser/kjv-corpus-memory.spec.js',
     'tests/browser/background-worker-startup-initializers.spec.js',
     'tests/browser/background-book-alias-startup-ab.spec.js',
+    'tests/browser/conditional-registration-feasibility.spec.js',
+    'tests/browser/conditional-registration-production-lifecycle-audit.spec.js',
     'tests/browser/test-' + 'only.spec.js'
   ];
   for (const file of fixtures) write(file);
