@@ -77,12 +77,7 @@ test('production conditional content-script registration lifecycle for BLB and l
         'https://blueletterbible.org/tools/MultiVerse.cfm*'
       ],
       js: ['multiverse-tool-view.js', 'multiverse-default-tool-view-entry.js'],
-      run_at: 'document_start',
-      exclude_matches: expect.arrayContaining([
-        'https://*.blueletterbible.org/tools/MultiVerse.cfm*=tax',
-        'https://*.blueletterbible.org/tools/MultiVerse.cfm*=medical-*',
-        'https://*.blueletterbible.org/tools/MultiVerse.cfm*tamil*'
-      ])
+      run_at: 'document_start'
     }]);
     expect(manifest.host_permissions).toContain('file:///*');
     manifest.host_permissions = [...new Set([
@@ -143,15 +138,15 @@ test('production conditional content-script registration lifecycle for BLB and l
 
     const sensitiveMultiVerseUrl = 'https://www.blueletterbible.org/tools/MultiVerse.cfm?topic=tax';
     await multiVersePage.goto(sensitiveMultiVerseUrl, { waitUntil: 'load' });
-    await expect.poll(() => multiVersePage.locator('html').getAttribute('data-blb-suite-default-tool-view-applied'), { timeout: 5000 }).toBeNull();
-    await expect(multiVersePage.locator('#formatButton')).toHaveAttribute('class', 'byVerseResults');
+    await expect.poll(() => multiVersePage.locator('html').getAttribute('data-blb-suite-default-tool-view-applied'), { timeout: 5000 }).toBe('1');
+    await expect(multiVersePage.locator('#formatButton')).toHaveAttribute('class', 'multiVerseResults');
 
     const ordinaryMultiVerseUrl = 'https://www.blueletterbible.org/tools/MultiVerse.cfm?topic=syntax';
     await multiVersePage.goto(ordinaryMultiVerseUrl, { waitUntil: 'load' });
     await expect.poll(() => multiVersePage.locator('html').getAttribute('data-blb-suite-default-tool-view-applied'), { timeout: 5000 }).toBe('1');
     await expect(multiVersePage.locator('#formatButton')).toHaveAttribute('class', 'multiVerseResults');
 
-    finish('passive MultiVerse manifest entry applied only on ordinary queries, not sensitive tax queries');
+    finish('passive MultiVerse manifest entry remains active on BLB queries regardless of generic sensitive keywords');
     finish('master OFF removed BLB and local-PDF registrations and suppressed new-page bundles');
 
     // Exercise the real production current-tab activation path on the tab
