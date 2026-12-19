@@ -13,9 +13,8 @@ test('production conditional content-script registration lifecycle for BLB and l
   const profilePath = path.join(tempRoot, 'profile');
   const manifestPath = path.join(extensionPath, 'manifest.json');
   const contentPath = path.join(extensionPath, 'content.js');
-  const sourceManifest = JSON.parse(fs.readFileSync(path.join(sourceExtensionPath, 'manifest.json'), 'utf8'));
   const backgroundSource = fs.readFileSync(path.join(sourceExtensionPath, 'background.js'), 'utf8');
-  const bundleMatch = backgroundSource.match(/const BLB_CONTENT_SCRIPT_FILES = \[([\\s\\S]*?)\\];/);
+  const bundleMatch = backgroundSource.match(/const BLB_CONTENT_SCRIPT_FILES = \[([\s\S]*?)\\];/);
   if (!bundleMatch) throw new Error('Production BLB content-script file list was not found');
   const productionFiles = [...bundleMatch[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
   if (productionFiles.length !== 22 || !productionFiles.includes('content.js')) {
@@ -26,7 +25,7 @@ test('production conditional content-script registration lifecycle for BLB and l
   let context;
   let worker;
 
-  const progress = (phase, status) => console.log('BLB_CONDITIONAL_LIFECYCLE_PROTOTYPE ' + JSON.stringify({
+  const progress = (phase, status) => console.log('BLB_CONDITIONAL_CONTENT_SCRIPT_LIFECYCLE ' + JSON.stringify({
     completed, total, remaining: total - completed, phase, status
   }));
   const finish = phase => { completed += 1; progress(phase, 'passed'); };
