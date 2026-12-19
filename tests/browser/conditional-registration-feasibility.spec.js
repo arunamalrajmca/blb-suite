@@ -38,7 +38,8 @@ test('conditional registration feasibility: BLB document_start and local-file ma
     manifest.content_scripts = [];
     manifest.host_permissions = [...new Set([
       ...(manifest.host_permissions || []),
-      'https://www.blueletterbible.org/*'
+      'https://www.blueletterbible.org/*',
+      'file:///*'
     ])];
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
     fs.writeFileSync(path.join(extensionPath, probeFile),
