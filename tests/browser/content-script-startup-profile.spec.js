@@ -243,8 +243,12 @@ test('profile per-file synchronous content-script evaluation on an ordinary site
     path.join(__dirname, '../../test-results/content-script-evaluation-profile.jsonl')
   );
   const extensionPath = path.resolve(process.env.BLB_EXTENSION_PATH || path.join(__dirname, '../../extension'));
-  const manifest = JSON.parse(fs.readFileSync(path.join(extensionPath, 'manifest.json'), 'utf8'));
-  const expectedScripts = (manifest.content_scripts || []).flatMap(entry => entry.js || []);
+  const backgroundSource = fs.readFileSync(path.join(extensionPath, 'background.js'), 'utf8');
+  const bundleStart = backgroundSource.indexOf('const BLB_CONTENT_SCRIPT_FILES = [');
+  const bundleEnd = backgroundSource.indexOf('\n];', bundleStart);
+  const expectedScripts = bundleStart >= 0 && bundleEnd > bundleStart
+    ? [...backgroundSource.slice(bundleStart, bundleEnd).matchAll(/'([^']+\\.js)'/g)].map(match => match[1])
+    : [];
   const median = values => {
     const sorted = [...values].sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length / 2)];
@@ -254,7 +258,7 @@ test('profile per-file synchronous content-script evaluation on an ordinary site
   if (!Number.isInteger(sampleCount) || sampleCount < 11) {
     throw new Error('BLB_CONTENT_SCRIPT_EVALUATION_SAMPLES must be an integer of at least 11');
   }
-  if (!expectedScripts.length) throw new Error('Manifest contains no content scripts');
+  if (expectedScripts.length !== 22) throw new Error('Production runtime content-script bundle must contain exactly 22 files');
 
   await extensionStorage.set({
     masterEnabled: true,
@@ -301,7 +305,7 @@ test('profile per-file synchronous content-script evaluation on an ordinary site
       const timings = result.timings;
       const files = timings.map(item => item.file);
       expect(files).toEqual(expectedScripts);
-      expect(new Set(files).size, 'Each manifest content script must be measured exactly once').toBe(expectedScripts.length);
+      expect(new Set(files).size, 'Each runtime content script must be measured exactly once').toBe(expectedScripts.length);
       for (const item of timings) {
         expect(Number.isFinite(item.durationMs), item.file + ' evaluation duration must be finite').toBe(true);
         expect(item.durationMs, item.file + ' evaluation duration must be non-negative').toBeGreaterThanOrEqual(0);
