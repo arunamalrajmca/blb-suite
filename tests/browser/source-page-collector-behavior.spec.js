@@ -799,14 +799,14 @@ test('source collector treats a sensitive SPA route as Master OFF and restores o
     const [result] = await chrome.scripting.executeScript({
       target:{tabId:id}, world:'ISOLATED',
       func:() => ({
-        doubleClickBound:typeof window.__blbSuiteDoubleClickBoundV2 === 'function',
-        masterEnabled:undefined
+        doubleClickBound:typeof window.__blbSuiteDoubleClickBoundV2 === 'function'
       })
     });
     return result.result;
   }, tabId);
   expect(sensitiveState.doubleClickBound).toBe(false);
-  await expect.poll(() => extensionStorage.get('masterEnabled')).toBe(true);
+  const savedMaster = await extensionWorker.evaluate(async () => (await chrome.storage.local.get({masterEnabled:false})).masterEnabled);
+  expect(savedMaster).toBe(true);
 
   await extensionWorker.evaluate(async id => chrome.scripting.executeScript({
     target:{tabId:id},
