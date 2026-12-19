@@ -51,10 +51,21 @@ if (!fs.existsSync(manifestPath)) {
     pass('required host access is limited to BLB and gated local-file access');
   }
 
-  if ((m.content_scripts || []).length !== 0) {
-    fail('the manifest must not load the full content-script bundle unconditionally');
+  const passiveMultiVerseEntries = m.content_scripts || [];
+  const passiveMultiVerseEntry = passiveMultiVerseEntries.length === 1 ? passiveMultiVerseEntries[0] : null;
+  if (!passiveMultiVerseEntry ||
+      JSON.stringify(passiveMultiVerseEntry.matches || []) !== JSON.stringify([
+        'https://www.blueletterbible.org/tools/MultiVerse.cfm*',
+        'https://blueletterbible.org/tools/MultiVerse.cfm*'
+      ]) ||
+      JSON.stringify(passiveMultiVerseEntry.js || []) !== JSON.stringify([
+        'multiverse-tool-view.js',
+        'multiverse-default-tool-view-entry.js'
+      ]) ||
+      passiveMultiVerseEntry.run_at !== 'document_start') {
+    fail('manifest must retain only the exact-route passive MultiVerse Tool View entry, not the full bundle');
   } else {
-    pass('manifest contains no unconditional static content-script bundle');
+    pass('manifest retains only the minimal document-start MultiVerse Tool View entry');
   }
 
   const optionalHosts = m.optional_host_permissions || [];
