@@ -247,9 +247,19 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       js: originalContentScript.js,
       runAt: originalContentScript.run_at
     });
+    const [registeredBundle] = await worker.evaluate(async id =>
+      chrome.scripting.getRegisteredContentScripts({ ids: [id] }), bundleRegistrationId
+    );
+    expect(registeredBundle?.js).toEqual(originalContentScript.js);
+    expect(registeredBundle?.matches).toContain('https://www.blueletterbible.org/*');
+    expect(registeredBundle?.runAt).toBe('document_start');
     const bundlePage = await context.newPage();
     const bundlePageErrors = [];
+    const bundleConsoleErrors = [];
     bundlePage.on('pageerror', error => bundlePageErrors.push(String(error)));
+    bundlePage.on('console', message => {
+      if (message.type() === 'error') bundleConsoleErrors.push(message.text());
+    });
     await bundlePage.route('https://www.blueletterbible.org/**', route => route.fulfill({
       status: 200,
       contentType: 'text/html',
@@ -270,10 +280,16 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       });
       return result?.result ?? null;
     });
-    await expect.poll(readBundleState, { timeout: 10000 }).toEqual({
+    const bundleState = await expect.poll(readBundleState, { timeout: 10000 }).toEqual({
       contentFileExecuted: true,
       contentInitializerReached: true,
       bundleEvaluationCount: 1
+    }).catch(async error => {
+      const registered = await worker.evaluate(async id => {
+        const [item] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+        return item ? { id: item.id, js: item.js, matches: item.matches, runAt: item.runAt } : null;
+      }, bundleRegistrationId);
+      throw new Error(error.message + '\\nBundle registration diagnostic: ' + JSON.stringify(registered) + '\\nPage console errors: ' + JSON.stringify(bundleConsoleErrors) + '\\nPage errors: ' + JSON.stringify(bundlePageErrors));
     });
     expect(originalContentScript.js).toHaveLength(22);
     expect(originalContentScript.run_at).toBe('document_start');
