@@ -106,7 +106,7 @@ test('conditional registration feasibility: BLB document_start and local-file ma
         world: 'ISOLATED',
         func: () => globalThis.__blbConditionalRegistrationProbe || 0
       });
-      return { frames: results.map(result => ({ frameId: result.frameId, documentId: result.documentId, result: result.result })), mainFrame: results.find(result => result.frameId === 0)?.result ?? null };
+      return results.find(result => result.frameId === 0)?.result ?? null;
     });
     await expect.poll(readProbe).toBe(1);
     expect(await page.evaluate(() => window.__probeAtFirstInlineScript)).toBe(1);
@@ -270,15 +270,19 @@ test('conditional registration feasibility: BLB document_start and local-file ma
       const [tab] = await chrome.tabs.query({ url: 'https://www.blueletterbible.org/__blb_feasibility_bundle_unique__/' });
       if (!Number.isInteger(tab?.id)) return null;
       const [result] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
+        target: { tabId: tab.id, allFrames: true },
         world: 'ISOLATED',
         func: () => ({
           contentFileExecuted: globalThis.__blbSuiteContentScriptFileExecutedV3 === true,
           contentInitializerReached: globalThis.__blbSuiteContentScriptLoadedV2 === true,
-          bundleEvaluationCount: globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0, bundleEvaluationDetails: globalThis.__blbSuiteContentBundleEvaluationDetailsV1 || []
+          bundleEvaluationCount: globalThis.__blbSuiteContentBundleEvaluationCountV1 || 0,
+          bundleEvaluationDetails: globalThis.__blbSuiteContentBundleEvaluationDetailsV1 || []
         })
       });
-      return result?.result ?? null;
+      return {
+        frames: results.map(result => ({ frameId: result.frameId, documentId: result.documentId, result: result.result })),
+        mainFrame: results.find(result => result.frameId === 0)?.result ?? null
+      };
     });
     const bundleState = await expect.poll(readBundleState, { timeout: 10000 }).toMatchObject({
       mainFrame: {
