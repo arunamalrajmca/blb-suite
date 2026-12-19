@@ -1490,7 +1490,7 @@ jobs:
 
   feature-specific-content-bundle-profile:
     name: Feature-specific content-script bundle paths
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Feature-specific content-script bundle profiling')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (startsWith(github.event.pull_request.title, '[Performance] Feature-specific content-script bundle profiling') || contains(github.event.pull_request.labels.*.name, 'ci-run-performance'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
