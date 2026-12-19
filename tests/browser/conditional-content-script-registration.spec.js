@@ -103,6 +103,7 @@ test('production conditional content-script registration lifecycle for BLB and l
     await launch();
     await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get({ masterEnabled: null })).masterEnabled), { timeout: 10000 }).toBe(true);
     await expectRegistration('https://www.blueletterbible.org/*');
+    await expectRegistration('https://blueletterbible.org/*');
     const initialLocalRegistration = await expectRegistration('file:///*.html');
     expect(initialLocalRegistration.matches).toEqual(expect.arrayContaining(['file:///*.pdf', 'file:///*.html', 'file:///*.htm']));
     expect(initialLocalRegistration.js).toEqual(productionFiles);
