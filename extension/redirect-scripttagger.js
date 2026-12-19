@@ -7,11 +7,13 @@
   let masterEnabled = true;
   let redirectEnabled = false;
   let settingsReady = false;
+  globalThis.__blbSuiteScriptTaggerRedirectReady = false;
   let settingsRefreshGeneration = 0;
 
   const refreshSettings = async () => {
     const generation = ++settingsRefreshGeneration;
     settingsReady = false;
+    globalThis.__blbSuiteScriptTaggerRedirectReady = false;
     try {
       const settings = await chrome.storage.local.get({masterEnabled:true, redirectEnabled:false});
       if (generation !== settingsRefreshGeneration) return;
@@ -22,7 +24,10 @@
       masterEnabled = false;
       redirectEnabled = false;
     } finally {
-      if (generation === settingsRefreshGeneration) settingsReady = true;
+      if (generation === settingsRefreshGeneration) {
+        settingsReady = true;
+        globalThis.__blbSuiteScriptTaggerRedirectReady = true;
+      }
     }
   };
   void refreshSettings();
