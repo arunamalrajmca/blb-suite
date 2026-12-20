@@ -1963,7 +1963,7 @@ test('mixed explicit-reference selections route unique residual KJV wording dire
       destinations.push({url, activeIfNew, activateExisting});
     };
     try {
-      await openSelectedPdfBibleRefs('Romans 3:23 and Eutychus fell', {
+      await openSelectedPdfBibleRefs('Romans 3:23 and young man named Eutychus', {
         activeIfNew:true,
         activateExisting:true
       });
@@ -1997,7 +1997,7 @@ test('multi-reference selections route unique residual KJV wording directly whil
       return {ok:true};
     };
     try {
-      await openSelectedPdfBibleRefs('Romans 3:23, John 3:16, and Eutychus fell', {
+      await openSelectedPdfBibleRefs('Romans 3:23, John 3:16, and young man named Eutychus', {
         activeIfNew:true,
         activateExisting:true
       });
