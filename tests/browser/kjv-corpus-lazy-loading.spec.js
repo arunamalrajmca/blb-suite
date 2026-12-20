@@ -478,6 +478,37 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(result.ambiguous).toBeNull();
   });
 
+  test('paragraph with separate KJV quotations preserves both Criteria terms instead of collapsing to the longest verse', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const paragraph = 'All scripture is given by inspiration of God. For God so loved the world.';
+      const decision = await classifySelectionForBlb(paragraph);
+      const originalOpen = openBlbDestination;
+      const destinations = [];
+      openBlbDestination = async (url, activeIfNew, activateExisting) => {
+        destinations.push({ url, activeIfNew, activateExisting });
+      };
+      try {
+        await openKjvCriteriaQueryDestination(decision.kjvPassageQuery || decision.text, {
+          activeIfNew:true,
+          activateExisting:true
+        });
+        return {
+          decisionType:decision.type,
+          query:decision.kjvPassageQuery || decision.text,
+          destinations
+        };
+      } finally {
+        openBlbDestination = originalOpen;
+      }
+    });
+
+    expect(result.decisionType).toBe('KJV_PASSAGE');
+    expect(result.query).toContain('all scripture is given by inspiration of God');
+    expect(result.query).toContain('For God so loved the world');
+    expect(result.destinations).toHaveLength(1);
+    expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
+  });
+
   test('KJV Criteria routing opens one unique verse and preserves ambiguous, empty, OR, and tab behavior', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const originalOpen = openBlbDestination;
