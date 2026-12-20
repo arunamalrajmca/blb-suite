@@ -1118,6 +1118,11 @@ test('MultiVerse does not report success when a reused live tab cannot be activa
   }, {refs, tabId:first.tabIds[0]});
 
   expect(failed.stillLive).toBe(true);
+  // Prove the request exercised the reused-tab activation path. Without these
+  // assertions, a newly created tab could return success and make the test's
+  // activation-failure setup look like a production failure.
+  expect(failed.result?.reused).toBe(true);
+  expect(failed.result?.tabId).toBe(first.tabIds[0]);
   expect(failed.result?.ok).toBe(false);
   expect(failed.result?.reason).toBe('tab-open-failed');
 });
