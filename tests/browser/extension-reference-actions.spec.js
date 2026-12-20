@@ -3841,3 +3841,47 @@ test('precompiled sensitive URL keyword patterns preserve matching and reduce re
     expect(result.combinedEquivalentResults).toBe(true);
   });
 
+
+
+test('KJV Criteria routing opens one unique verse and preserves ambiguous, empty, OR, and tab behavior', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalOpen = openBlbDestination;
+    const destinations = [];
+    openBlbDestination = async (url, activeIfNew, activateExisting) => {
+      destinations.push({ url, activeIfNew, activateExisting });
+    };
+    const criteriaUrl = query =>
+      `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(String(query).trim()).replace(/%20/g, '+')}`;
+    const tabBehavior = { activeIfNew: true, activateExisting: true };
+    const cases = [
+      { query: 'Eutychus', expected: `${BLB_HOME_URL}kjv/act/20/9/` },
+      { query: 'all scripture is given by inspiration of God', expected: `${BLB_HOME_URL}kjv/2ti/3/16/` },
+      { query: 'For God so loved the world,', expected: `${BLB_HOME_URL}kjv/jhn/3/16/` },
+      { query: 'the Lord', expected: criteriaUrl('the Lord') },
+      { query: 'notawordblbsuite', expected: criteriaUrl('notawordblbsuite') },
+      {
+        query: '"Eutychus" OR "all scripture is given by inspiration of God"',
+        expected: criteriaUrl('"Eutychus" OR "all scripture is given by inspiration of God"')
+      },
+      {
+        query: '"Eutychus" OR "phrase not found in the KJV corpus"',
+        expected: `${BLB_HOME_URL}kjv/act/20/9/`
+      }
+    ];
+    try {
+      for (const item of cases) {
+        await openKjvCriteriaQueryDestination(item.query, tabBehavior);
+      }
+      return { cases, destinations };
+    } finally {
+      openBlbDestination = originalOpen;
+    }
+  });
+
+  expect(result.destinations.map(item => item.url))
+    .toEqual(result.cases.map(item => item.expected));
+  expect(result.destinations).toHaveLength(result.cases.length);
+  expect(result.destinations.every(item =>
+    item.activeIfNew === true && item.activateExisting === true
+  )).toBe(true);
+});
