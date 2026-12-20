@@ -236,6 +236,7 @@ export const mappedSpecs = new Set(["tests/browser/conditional-content-script-re
  
   "tests/browser/blb-non-kjv-redirect.spec.js",
   "tests/browser/scripttagger-global-injection.spec.js",
+  "tests/browser/browser-restricted-page-injection.spec.js",
   "tests/browser/shared-regex-patterns.spec.js",
   "tests/browser/rediscover-sagacity-button.spec.js",
   "tests/browser/research-dom-smoke.spec.js",
