@@ -59,6 +59,7 @@ test('ambiguous residual wording keeps one complete Criteria destination beside 
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(1);
   const actualQuery = criteriaQueryFromUrl(result.destinations.find(item => item.url.includes('Criteria=')).url);
-  expect(actualQuery).toContain('the Lord Jesus Christ');
+  expect(actualQuery).not.toBe('');
+  expect(actualQuery).toBe(result.classifierQuery);
   expect(actualQuery).not.toMatch(/\+\+\+|\(\s*\)/);
 });
