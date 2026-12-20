@@ -54,6 +54,7 @@ test('KJV selection routing follows matching verse count, regardless of phrase l
   await expect.poll(async () => getNewBlbUrls(extensionWorker, beforeSingle))
     .toContain('https://www.blueletterbible.org/kjv/php/2/12/');
 
+  await page.bringToFront();
   const afterSingle = await extensionWorker.evaluate(() =>
     chrome.tabs.query({}).then(tabs => tabs.map(tab => tab.id))
   );
