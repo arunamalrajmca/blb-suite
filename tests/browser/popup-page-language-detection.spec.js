@@ -57,7 +57,7 @@ test('a detected non-English page shows the existing sensitive-site warning', as
   });
   expect(restrictedClassApplied).toBe(true);
   await expect(page.locator('#sensitiveNoticeTitle')).toHaveText('Features unavailable on this page');
-  await expect(page.locator('#sensitiveNoticeMessage')).toHaveText('KJV Scripture Tools is not available on this page.');
+  await expect(page.locator('#sensitiveNoticeMessage')).toHaveText('KJV Scripture Tools isn’t available here. Try a Scripture-related page.');
 });
 
 test('Christian-related URL keywords bypass page-language inspection', async ({ page, extensionId }) => {

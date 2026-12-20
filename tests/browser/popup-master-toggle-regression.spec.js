@@ -119,7 +119,7 @@ test('sensitive-page popup replaces all normal controls with a brief privacy not
 
   await expect(page.locator('#sensitiveNotice')).toBeVisible();
   await expect(page.locator('#sensitiveNotice')).toContainText('Features unavailable on this page');
-  await expect(page.locator('#sensitiveNotice')).toContainText('KJV Scripture Tools is not available on this page.');
+  await expect(page.locator('#sensitiveNotice')).toContainText('KJV Scripture Tools isn’t available here. Try a Scripture-related page.');
   await expect(page.locator('.app-header')).toBeHidden();
   await expect(page.locator('.gospel-card')).toBeHidden();
   await expect(page.locator('.popup-card')).toBeHidden();

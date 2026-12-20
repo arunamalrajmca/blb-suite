@@ -200,9 +200,9 @@ test('shared sensitive-site classifier covers known providers without keyword fa
     hospitalPath: true,
     healthcareQuery: true,
     medicalFragment: false,
-    chromeWebStore: false,
-    chromeWebStoreSubdomain: false,
-    chromeWebStoreUrl: false,
+    chromeWebStore: true,
+    chromeWebStoreSubdomain: true,
+    chromeWebStoreUrl: true,
     githubDomain: true,
     githubSubdomain: true,
     googleAccounts: true,
@@ -654,51 +654,62 @@ test('all reference orders preserve the middle selection through parsing and fin
 });
 
 
-test('Chrome Web Store remains eligible for normal extension features when opted in', async ({extensionWorker}) => {
+test('Chrome Web Store is classified as sensitive and excluded from content-script injection', async ({extensionWorker}) => {
   const result = await extensionWorker.evaluate(async () => {
-    const originals = {
-      suiteEnabled:isSuiteEnabled,
-      permissionCheck:hasSelectionActionPermissionForTab,
-      pageEnabled:isPageButtonEnabledForHostname
+    const tab = {
+      id:987655,
+      url:'https://chromewebstore.google.com/detail/example-extension',
+      title:'Chrome Web Store'
     };
-    const previousSettings = await chrome.storage.local.get({
-      masterEnabled:true,
-      redirectEnabled:false
-    });
-    try {
-      await chrome.storage.local.set({masterEnabled:true,redirectEnabled:true});
-      isSuiteEnabled = async () => true;
-      hasSelectionActionPermissionForTab = async () => true;
-      isPageButtonEnabledForHostname = async () => true;
-      const tab = {
-        id:987655,
-        url:'https://chromewebstore.google.com/detail/example-extension',
-        title:'Chrome Web Store'
-      };
-      const settings = {
-        redirectEnabled:true,
-        pageSelectionButtonSites:{'chromewebstore.google.com':true},
-        doubleClickBlbSites:{'chromewebstore.google.com':true}
-      };
-      return {
-        scripts:contentScriptFilesForTab(tab, settings),
-        shouldInject:await shouldInjectContentScriptForTab(tab, settings),
-        contextMenu:await shouldShowBlbContextMenu(tab, 'John 3:16'),
-        hostnameBlocked:BLBShared.isSensitiveSiteHostname('chromewebstore.google.com'),
-        urlBlocked:BLBShared.isSensitiveSiteUrl(tab.url)
-      };
-    } finally {
-      isSuiteEnabled = originals.suiteEnabled;
-      hasSelectionActionPermissionForTab = originals.permissionCheck;
-      isPageButtonEnabledForHostname = originals.pageEnabled;
-      await chrome.storage.local.set(previousSettings);
-    }
+    const settings = {
+      redirectEnabled:true,
+      pageSelectionButtonSites:{'chromewebstore.google.com':true},
+      doubleClickBlbSites:{'chromewebstore.google.com':true}
+    };
+    return {
+      scripts:contentScriptFilesForTab(tab, settings),
+      shouldInject:await shouldInjectContentScriptForTab(tab, settings),
+      contextMenu:await shouldShowBlbContextMenu(tab, 'John 3:16'),
+      hostnameBlocked:BLBShared.isSensitiveSiteHostname('chromewebstore.google.com'),
+      urlBlocked:BLBShared.isSensitiveSiteUrl(tab.url),
+      legacyStoreBlocked:BLBShared.isSensitiveSiteUrl('https://chrome.google.com/webstore/detail/example')
+    };
   });
-  expect(result.scripts).toContain('content.js');
-  expect(result.shouldInject).toBe(true);
-  expect(result.contextMenu).toBe(true);
-  expect(result.hostnameBlocked).toBe(false);
-  expect(result.urlBlocked).toBe(false);
+  expect(result.scripts).toEqual([]);
+  expect(result.shouldInject).toBe(false);
+  expect(result.contextMenu).toBe(false);
+  expect(result.hostnameBlocked).toBe(true);
+  expect(result.urlBlocked).toBe(true);
+  expect(result.legacyStoreBlocked).toBe(true);
+});
+
+
+test('persistent registrations exclude every hostname rejected by the shared sensitive-host classifier', async ({extensionWorker}) => {
+  const result = await extensionWorker.evaluate(() => {
+    const curatedHosts = BLBShared.sensitiveSiteDomainSuffixes;
+    const derivedHosts = [
+      'example.ru',
+      'portal.example.gov.in',
+      'patient.healthcare-example.test',
+      'account.bank-example.test'
+    ];
+    const hosts = [
+      ...curatedHosts,
+      ...curatedHosts.map(host => 'portal.' + host),
+      ...derivedHosts
+    ];
+    return hosts.map(host => ({
+      host,
+      classifiedSensitive: BLBShared.isSensitiveSiteHostname(host),
+      exclusions: sensitiveUrlExclusionPatternsForMatchPattern('https://' + host + '/*')
+    }));
+  });
+
+  expect(result.length).toBeGreaterThan(0);
+  for (const item of result) {
+    expect(item.classifiedSensitive, item.host).toBe(true);
+    expect(item.exclusions, item.host).toContain('https://' + item.host + '/*');
+  }
 });
 
 
@@ -818,11 +829,12 @@ test('trusted Bible-related hostnames bypass sensitive URL keyword suppression',
   expect(result.stillSensitiveProvider).toBe(true);
 });
 
-test('dynamic registration pre-injection exclusions follow the existing sensitive keyword policy', async ({ extensionWorker }) => {
+test('dynamic registration pre-injection exclusions follow the shared hostname and URL-keyword policy', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => ({
     ordinary: sensitiveUrlExclusionPatternsForMatchPattern('https://example.com/*'),
     trustedBible: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.example/*'),
     trustedFaith: sensitiveUrlExclusionPatternsForMatchPattern('https://faith.example/*'),
+    trustedButCuratedSensitive: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.chase.com/*'),
     invalid: sensitiveUrlExclusionPatternsForMatchPattern('file:///*.pdf')
   }));
   expect(result.ordinary.length).toBeGreaterThan(0);
@@ -830,6 +842,9 @@ test('dynamic registration pre-injection exclusions follow the existing sensitiv
   expect(result.ordinary).toContain('https://example.com/*tamil*');
   expect(result.trustedBible).toEqual([]);
   expect(result.trustedFaith).toEqual([]);
+  // Trusted Bible-related names bypass URL-keyword suppression, but the
+  // shared classifier still treats curated sensitive hostnames as sensitive.
+  expect(result.trustedButCuratedSensitive).toContain('https://bible.chase.com/*');
   expect(result.invalid).toEqual([]);
 });
 

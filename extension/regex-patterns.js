@@ -40,7 +40,7 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
   'massgeneralbrigham.org', 'uclahealth.org', 'kp.org', 'apollohospitals.com',
   'unitedhealthcare.com', 'uhc.com', 'aetna.com', 'cigna.com', 'humana.com',
   'anthem.com', 'bcbs.com', 'geico.com', 'progressive.com', 'statefarm.com',
-  'allstate.com', 'licindia.in', 'policybazaar.com', 'healthcare.gov', 'accounts.google.com', 'chrome.google.com', 'github.com',
+  'allstate.com', 'licindia.in', 'policybazaar.com', 'healthcare.gov', 'accounts.google.com', 'chrome.google.com', 'chromewebstore.google.com', 'github.com',
   'cameo.com', 'imdb.com', 'sensibull.com', 'zerodha.com', 'tradingview.com',
   'services.google.com', 'myaccount.google.com',
   'translate.google.com', 'maps.google.com', 'earth.google.com', 'photos.google.com', 'console.cloud.google.com', 'cloud.google.com', 'developers.google.com', 'ads.google.com', 'admin.google.com', 'workspace.google.com', 'support.google.com', 'tagmanager.google.com', 'payments.google.com', 'pay.google.com', 'wallet.google.com', 'passwords.google.com', 'families.google.com',
