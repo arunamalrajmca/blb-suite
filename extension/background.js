@@ -814,26 +814,32 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   // direct navigation is safe only when every matching term points to the
   // same single KJV verse.
   const quotedTerms = [...source.matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
-  const terms = quotedTerms.length ? quotedTerms : [source];
-  let soleMatch = null;
+  const terms = (quotedTerms.length ? quotedTerms : [source])
+    .map(normalizeOmniboxSearchPhrase).filter(Boolean);
+  if (!terms.length) return null;
 
-  for (const term of terms) {
-    const needle = normalizeOmniboxSearchPhrase(term);
-    if (!needle) continue;
-    const boundedNeedle = ' ' + needle + ' ';
-    let termMatch = null;
-    for (const entry of KJV_CORPUS_VERSES) {
-      if (!entry) continue;
-      const verseText = normalizeOmniboxSearchPhrase(entry[3]);
-      if (!(' ' + verseText + ' ').includes(boundedNeedle)) continue;
-      if (termMatch) return null;
-      termMatch = entry;
+  const matches = terms.map(() => null);
+  const counts = terms.map(() => 0);
+  // Normalize each verse once, even when a paragraph query contains multiple
+  // OR terms. Stop as soon as any term is known to match multiple verses.
+  for (const entry of KJV_CORPUS_VERSES) {
+    if (!entry) continue;
+    const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
+    for (let i = 0; i < terms.length; i++) {
+      if (!verseText.includes(' ' + terms[i] + ' ')) continue;
+      counts[i]++;
+      if (counts[i] > 1) return null;
+      matches[i] = entry;
     }
-    if (!termMatch) continue;
-    if (soleMatch && (Number(soleMatch[0]) !== Number(termMatch[0]) ||
-        Number(soleMatch[1]) !== Number(termMatch[1]) ||
-        Number(soleMatch[2]) !== Number(termMatch[2]))) return null;
-    soleMatch = termMatch;
+  }
+
+  let soleMatch = null;
+  for (const match of matches) {
+    if (!match) continue;
+    if (soleMatch && (Number(soleMatch[0]) !== Number(match[0]) ||
+        Number(soleMatch[1]) !== Number(match[1]) ||
+        Number(soleMatch[2]) !== Number(match[2]))) return null;
+    soleMatch = match;
   }
   return soleMatch;
 }
