@@ -81,6 +81,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // extension URL, with the original .pdf URL nested in the viewer query.
     // Use the same production classifier as the context-menu eligibility path
     // instead of requiring the browser tab URL itself to end in .pdf.
+    // Poll for the actual browser tab snapshot, not only a boolean. Playwright
+    // reports the final snapshot in assertion failures, making Chromium's URL,
+    // title, and production classifier result visible even when test stdout is
+    // suppressed by the CI runner.
     const browserTabsAfterPdfNavigation = await extensionWorker.evaluate(async () =>
       (await chrome.tabs.query({})).map(candidate => ({
         id:candidate.id,
@@ -91,14 +95,18 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
         settingKey:pageSelectionSettingKeyFromTab(candidate)
       }))
     );
-    console.log('Browser tabs after native PDF navigation: ' + JSON.stringify({
-      playwrightUrl:pdfPage.url(),
-      tabs:browserTabsAfterPdfNavigation
-    }));
-    await expect.poll(() => extensionWorker.evaluate(async () => {
-      const tabs = await chrome.tabs.query({});
-      return tabs.some(candidate => isPdfViewerTab(candidate));
-    }), {timeout:20000}).toBe(true);
+    await expect.poll(() => extensionWorker.evaluate(async () =>
+      (await chrome.tabs.query({})).map(candidate => ({
+        id:candidate.id,
+        url:candidate.url || candidate.pendingUrl || '',
+        title:candidate.title || '',
+        active:!!candidate.active,
+        pdfViewer:isPdfViewerTab(candidate),
+        settingKey:pageSelectionSettingKeyFromTab(candidate)
+      }))
+    ), {timeout:20000}).toEqual(expect.arrayContaining([
+      expect.objectContaining({pdfViewer:true})
+    ]));
     const nativePdfTab = await extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
       return tabs.find(tab => isPdfViewerTab(tab)) || null;
