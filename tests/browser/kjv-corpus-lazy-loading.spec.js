@@ -1955,35 +1955,43 @@ test('Study start and stop alarm refresh queue wait', async ({ extensionStorage,
 });
 
 
-test('mixed explicit-reference selections route unique residual KJV wording directly to its verse', async ({ extensionWorker }) => {
+test('one explicit reference plus a unique residual verse opens together in one MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
     const destinations = [];
+    const multiVerseCalls = [];
     openBlbDestination = async (url, activeIfNew, activateExisting) => {
       destinations.push({url, activeIfNew, activateExisting});
+    };
+    openBlbMultiVerseRefs = async (...args) => {
+      multiVerseCalls.push(args);
+      return {ok:true};
     };
     try {
       await openSelectedPdfBibleRefs('Romans 3:23 and young man named Eutychus', {
         activeIfNew:true,
         activateExisting:true
       });
-      return {destinations};
+      return {destinations, multiVerseCalls};
     } finally {
       openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
     }
   });
 
-  expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\/kjv\/rom\/3\/23\/$/),
-    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
-  ]);
-  expect(result.destinations[0].activeIfNew).toBe(true);
-  expect(result.destinations[0].activateExisting).toBe(true);
-  expect(result.destinations[1].activeIfNew).toBe(false);
-  expect(result.destinations[1].activateExisting).toBe(false);
+  expect(result.destinations).toHaveLength(0);
+  expect(result.multiVerseCalls).toHaveLength(1);
+  expect(result.multiVerseCalls[0][0].map(ref => [ref.book, ref.chapter, ref.from, ref.to])).toEqual(
+    expect.arrayContaining([
+      ['Romans', 3, 23, 23],
+      ['Acts', 20, 9, 9]
+    ])
+  );
+  expect(result.multiVerseCalls[0][1]).toBe(true);
 });
 
-test('multi-reference selections route unique residual KJV wording through the shared selection handler', async ({ extensionWorker }) => {
+test('multi-reference selections combine all explicit refs and a unique residual verse in one MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
@@ -2012,12 +2020,16 @@ test('multi-reference selections route unique residual KJV wording through the s
     }
   });
 
+  expect(result.destinations).toHaveLength(0);
   expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
-  ]);
-  expect(result.destinations[0].activeIfNew).toBe(false);
-  expect(result.destinations[0].activateExisting).toBe(false);
+  expect(result.multiVerseCalls[0][0].map(ref => [ref.book, ref.chapter, ref.from, ref.to])).toEqual(
+    expect.arrayContaining([
+      ['Romans', 3, 23, 23],
+      ['John', 3, 16, 16],
+      ['Acts', 20, 9, 9]
+    ])
+  );
+  expect(result.multiVerseCalls[0][1]).toBe(true);
 });
 
 test('multi-reference selections fall back to one complete Criteria query when residual words match multiple verses', async ({ extensionWorker }) => {
