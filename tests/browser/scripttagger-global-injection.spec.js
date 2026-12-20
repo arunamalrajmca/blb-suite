@@ -24,6 +24,12 @@ function extractFunction(name, nextMarker) {
   return background.slice(start, end).trim();
 }
 
+function installBrowserRestrictedPageHelper(context) {
+  const match = background.match(/function isBrowserRestrictedPageUrl\\(url\\) \\{[\\s\\S]*?\\n\\}/);
+  if (!match) throw new Error('Could not extract isBrowserRestrictedPageUrl from extension/background.js');
+  vm.runInNewContext(match[0], context);
+}
+
 function runInjectionHelper(functionNames, { settings, tabs }) {
   const injected = [];
   const chrome = {
@@ -53,6 +59,7 @@ function runInjectionHelper(functionNames, { settings, tabs }) {
     ensureContentScriptInTabWithRetry: async id => { injected.push(id); return true; }
   };
   context.globalThis = context;
+  installBrowserRestrictedPageHelper(context);
   vm.runInNewContext(sharedRegexPatterns, context);
   context.isSensitiveSiteHostname = value => context.BLBShared.isSensitiveSiteHostname(value);
   context.isSensitiveSiteUrl = value => context.BLBShared.isSensitiveSiteUrl(value);
@@ -155,6 +162,7 @@ test('global redirect uses the minimal handlers on ordinary sites and the full b
     normalizeSiteHostname: value => String(value || '').toLowerCase().replace(/^www\./, '')
   };
   context.globalThis = context;
+  installBrowserRestrictedPageHelper(context);
   vm.runInNewContext(sharedRegexPatterns, context);
   vm.runInNewContext(sourcePageCollectorSites, context);
   context.isSensitiveSiteUrl = value => context.BLBShared.isSensitiveSiteUrl(value);
