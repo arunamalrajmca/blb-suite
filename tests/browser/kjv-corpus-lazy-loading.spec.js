@@ -433,6 +433,31 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(['KJV_PHRASE', 'KJV_REFERENCE_RANGE']).toContain(result.decisionType);
   });
 
+  test('standalone two- and three-word KJV selections allow any exact contiguous phrase', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const standalonePair = await classifySelectionForBlb('of God');
+      const standaloneTriple = await classifySelectionForBlb('came to pass');
+      const longer = await classifySelectionForBlb('For God so loved the world');
+      return {
+        pairType: standalonePair.type,
+        pairQuery: standalonePair.kjvPassageQuery,
+        tripleType: standaloneTriple.type,
+        tripleQuery: standaloneTriple.kjvPassageQuery,
+        longerType: longer.type,
+        longerQuery: longer.kjvPassageQuery
+      };
+    });
+
+    expect(result.pairType).toBe('KJV_PASSAGE');
+    expect(result.pairQuery).toBe('"of god"');
+    expect(result.tripleType).toBe('KJV_PASSAGE');
+    expect(result.tripleQuery).toBe('"came to pass"');
+    // A longer selection must continue through the established matching
+    // path; it must not be reduced to the relaxed standalone "of god" rule.
+    expect(['KJV_PHRASE', 'KJV_REFERENCE_RANGE']).toContain(result.longerType);
+    expect(result.longerQuery).not.toBe('"of god"');
+  });
+
   test('short exact whitelist phrases return without loading corpus data', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const decision = await classifySelectionForBlb('God is love');
