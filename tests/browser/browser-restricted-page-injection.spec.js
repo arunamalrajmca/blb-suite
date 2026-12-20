@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { expect, test } = require('@playwright/test');
 
 const background = fs.readFileSync(
@@ -14,7 +15,7 @@ const manifest = JSON.parse(fs.readFileSync(
 test('Chrome Web Store URLs are browser-restricted, not sensitive-site destinations', () => {
   const match = background.match(/function isBrowserRestrictedPageUrl\(url\) \{[\s\S]*?\n\}/);
   expect(match, 'production browser-restricted URL helper exists').not.toBeNull();
-  const isBrowserRestrictedPageUrl = new Function(`return (\n${match[0]}\n);`)();
+  const isBrowserRestrictedPageUrl = vm.runInNewContext(`(${match[0]})`, { URL });
 
   expect(isBrowserRestrictedPageUrl('https://chromewebstore.google.com/category/extensions')).toBe(true);
   expect(isBrowserRestrictedPageUrl('https://chromewebstore.google.com/')).toBe(true);
