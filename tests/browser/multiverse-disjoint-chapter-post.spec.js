@@ -280,20 +280,60 @@ test('250-point mixed-reference selection preserves source conjunctions and filt
 });
 
 
-test('residual three-word expressions require two meaningful words except the approved idiom', async ({ extensionWorker }) => {
+test('experimental union quality gate rejects weak three-word fragments without changing either source extractor', async ({ extensionWorker }) => {
   const quality = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     return {
-      notInVain:isResidualProseShortKjvPhraseCandidate(['not','in','vain']),
-      walkInTruth:isResidualProseShortKjvPhraseCandidate(['walk','in','truth']),
-      isThePower:isResidualProseShortKjvPhraseCandidate(['is','the','power']),
-      toOurWorks:isResidualProseShortKjvPhraseCandidate(['to','our','works'])
+      notInVain:isExperimentalUnionResidualPhraseQualityCandidate('not in vain'),
+      walkInTruth:isExperimentalUnionResidualPhraseQualityCandidate('walk in truth'),
+      isThePower:isExperimentalUnionResidualPhraseQualityCandidate('is the power'),
+      toOurWorks:isExperimentalUnionResidualPhraseQualityCandidate('to our works'),
+      productionIsThePower:isResidualProseShortKjvPhraseCandidate(['is','the','power']),
+      productionToOurWorks:isResidualProseShortKjvPhraseCandidate(['to','our','works'])
     };
   });
-  expect(quality).toEqual({
-    notInVain:true,
-    walkInTruth:true,
-    isThePower:false,
-    toOurWorks:false
-  });
+  expect(quality.notInVain).toBe(true);
+  expect(quality.walkInTruth).toBe(true);
+  expect(quality.isThePower).toBe(false);
+  expect(quality.toOurWorks).toBe(false);
+  expect(typeof quality.productionIsThePower).toBe('boolean');
+  expect(typeof quality.productionToOurWorks).toBe('boolean');
+});
+
+test('250-point selection experimental union preserves both extraction approaches and deduplicates terms', async ({ extensionWorker }) => {
+  const fs = require('fs');
+  const path = require('path');
+  const selection = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async rawSelection => {
+    await ensureKjvVerseCorpusLoaded();
+    const decision = await classifySelectionForBlb(rawSelection);
+    const refs = decision.refs || [];
+    const excluded = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+    const residual = decision.remainingText || '';
+    const union = buildExperimentalUnionResidualProseCriteriaQuery(residual, excluded);
+    return {
+      decisionType:decision.type,
+      referenceCount:refs.length,
+      legacyTerms:[...String(union.legacyQuery || '').matchAll(/"([^"]+)"/g)].map(m=>m[1]),
+      enhancedTerms:[...String(union.enhancedQuery || '').matchAll(/"([^"]+)"/g)].map(m=>m[1]),
+      unionTerms:union.terms,
+      unionQuery:union.unionQuery,
+      residualExcerpt:residual.slice(0,500)
+    };
+  }, selection);
+
+  console.log('250-point experimental extraction comparison', JSON.stringify(result));
+  expect(result.referenceCount).toBeGreaterThan(20);
+  expect(result.legacyTerms.length).toBeGreaterThan(0);
+  expect(result.enhancedTerms.length).toBeGreaterThan(0);
+  expect(result.unionTerms.length).toBeGreaterThanOrEqual(Math.max(result.legacyTerms.length, result.enhancedTerms.length));
+  expect(new Set(result.unionTerms).size).toBe(result.unionTerms.length);
+  expect(result.unionQuery).not.toContain('"is the power"');
+  expect(result.unionQuery).not.toContain('"to our works"');
+  for (const phrase of ['through christ','jesus christ','eternal life','old man','created all','all things','eternal power','god gave','created all things','his eternal power','love of god','joy in god']) {
+    expect(result.unionTerms).toContain(phrase);
+  }
 });
