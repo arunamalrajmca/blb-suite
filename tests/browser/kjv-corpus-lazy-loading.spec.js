@@ -2015,3 +2015,23 @@ test('multi-reference selections route unique residual KJV wording directly whil
   expect(result.destinations[0].activeIfNew).toBe(false);
   expect(result.destinations[0].activateExisting).toBe(false);
 });
+
+test('Grace Life mixed-reference paragraph preserves clean residual wording', async ({ extensionWorker }) => {
+  const selection = 'The Exercise of Godliness\n\nScripture tells us to “exercise thyself unto godliness” (1 Timothy 4:7). This isn’t a passive suggestion—it’s an active command. Godliness requires work, effort, and intentionality. Just as someone committed to physical fitness doesn’t accidentally stumble into peak condition, believers don’t accidentally grow in spiritual maturity.\n\nThe Apostle Paul instructs us to “work out your own salvation with fear and trembling” (Philippians 2:12). This isn’t about earning salvation—that’s a free gift of God’s grace—but about taking the life Christ has placed within us and manifesting it outwardly through our actions, attitudes, and relationships.';
+  const result = await extensionWorker.evaluate(async selectionText => {
+    const decision = await classifySelectionForBlb(selectionText);
+    return {
+      type:decision.type,
+      refs:(decision.refs || []).map(ref => String(ref.book) + ' ' + ref.chapter + ':' + ref.from),
+      remainingText:decision.remainingText || '',
+      query:decision.kjvPassageQuery || ''
+    };
+  }, selection);
+
+  expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(result.refs).toEqual(['1 Timothy 4:7', 'Philippians 2:12']);
+  expect(result.remainingText).not.toMatch(/\+\+\+|\(\s*\)/);
+  expect(result.query).not.toMatch(/\+\+\+|\(\s*\)/);
+  expect(result.remainingText).toContain('This isn’t a passive suggestion');
+  expect(result.remainingText).toContain('This isn’t about earning salvation');
+});
