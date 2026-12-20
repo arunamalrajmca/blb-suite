@@ -1,4 +1,4 @@
-name: BLB Suite RELEASE
+name: KJV Scripture Tools RELEASE
 
 on:
   push:
@@ -76,29 +76,29 @@ jobs:
         run: |
           mkdir -p dist
           bash scripts/package-release.sh "${{ needs.validate.outputs.version }}" dist
-          unzip -t "dist/Blue-Letter-Bible-Suite-${{ needs.validate.outputs.version }}.zip"
+          unzip -t "dist/KJV-Scripture-Tools-${{ needs.validate.outputs.version }}.zip"
       - name: Verify extension ZIP integrity
         shell: pwsh
         run: |
-          ./regression-suite/Verify-BLB-Zip.ps1 -ZipPath "dist/Blue-Letter-Bible-Suite-${{ needs.validate.outputs.version }}.zip" -ExpectedVersion "${{ needs.validate.outputs.version }}"
+          ./regression-suite/Verify-BLB-Zip.ps1 -ZipPath "dist/KJV-Scripture-Tools-${{ needs.validate.outputs.version }}.zip" -ExpectedVersion "${{ needs.validate.outputs.version }}"
       - name: Create release checksum manifest
         env:
           VERSION: ${{ needs.validate.outputs.version }}
           SOURCE_SHA: ${{ needs.validate.outputs.source_sha }}
         run: |
           cat > dist/RELEASE-CHECKSUMS.txt <<EOF
-          Blue Letter Bible Suite $VERSION
+          KJV Scripture Tools $VERSION
           Git commit: $SOURCE_SHA
           SHA-256:
-          $(cat "dist/Blue-Letter-Bible-Suite-$VERSION.zip.sha256")
+          $(cat "dist/KJV-Scripture-Tools-$VERSION.zip.sha256")
           EOF
       - name: Upload release package artifact
         uses: actions/upload-artifact@v7
         with:
-          name: blb-suite-release-${{ needs.validate.outputs.version }}
+          name: kjv-scripture-tools-release-${{ needs.validate.outputs.version }}
           path: |
-            dist/Blue-Letter-Bible-Suite-${{ needs.validate.outputs.version }}.zip
-            dist/Blue-Letter-Bible-Suite-${{ needs.validate.outputs.version }}.zip.sha256
+            dist/KJV-Scripture-Tools-${{ needs.validate.outputs.version }}.zip
+            dist/KJV-Scripture-Tools-${{ needs.validate.outputs.version }}.zip.sha256
             dist/RELEASE-CHECKSUMS.txt
           if-no-files-found: error
           retention-days: 30
@@ -108,11 +108,11 @@ jobs:
           TAG: ${{ needs.validate.outputs.tag }}
           VERSION: ${{ needs.validate.outputs.version }}
         run: |
-          ZIP="dist/Blue-Letter-Bible-Suite-$VERSION.zip"
+          ZIP="dist/KJV-Scripture-Tools-$VERSION.zip"
           CHECKSUM="$ZIP.sha256"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists; uploading validated assets to it."
             gh release upload "$TAG" "$ZIP" "$CHECKSUM" dist/RELEASE-CHECKSUMS.txt --clobber
           else
-            gh release create "$TAG" "$ZIP" "$CHECKSUM" dist/RELEASE-CHECKSUMS.txt --title "Blue Letter Bible Suite $VERSION" --generate-notes
+            gh release create "$TAG" "$ZIP" "$CHECKSUM" dist/RELEASE-CHECKSUMS.txt --title "KJV Scripture Tools $VERSION" --generate-notes
           fi
