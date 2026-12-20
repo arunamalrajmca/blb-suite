@@ -49,7 +49,7 @@ test('selection routing shares the omnibox exact KJV matcher and routes by verse
 
   await runSelection(extensionWorker, 'your own salvation');
   await expect.poll(getBlbUrls.bind(null, extensionWorker))
-    .toContain('https://www.blueletterbible.org/kjv/php/2/12/');
+    .toContain('https://www.blueletterbible.org/kjv/phl/2/12/');
 
   await page.bringToFront();
   await runSelection(extensionWorker, 'the word of the LORD');
