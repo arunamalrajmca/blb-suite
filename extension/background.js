@@ -6820,12 +6820,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       await openBlbDestination(criteriaUrl, false, false);
     }
 
-    // The fast residual-prose query above is intentionally the only Criteria
-    // work in this multi-reference path. Running classifySelectionForBlb here
-    // performs synchronous corpus matching on the service worker thread even
-    // inside an async IIFE, which can stall unrelated handlers after tabs open.
-    // Do not run optional full-classifier reconciliation for multi-reference
-    // PDF selections; keep the reference-opening path responsive.
+    // The full residual query above is the only optional search in this
+    // multi-reference path. Do not run the full selection classifier here:
+    // it performs additional corpus matching on the service worker thread and
+    // can stall unrelated handlers after the reference tabs have opened.
     return;
   }
 
