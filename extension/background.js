@@ -6772,12 +6772,6 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     return;
   }
 
-  if (decision.type === 'KJV_PASSAGE') {
-    const blb = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(cleanedText).replace(/%20/g,'+')}`;
-    await openBlbDestination(blb, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
-    return;
-  }
-
   if (decision.type === 'REFERENCE_AND_KJV_PASSAGE') {
     const parsedRefs = decision.refs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean);
     if (parsedRefs.length > 1) {
