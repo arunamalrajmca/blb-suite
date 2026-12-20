@@ -6889,11 +6889,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       const studyCapture = recordStudyRefs(parsedRefs, expectedStudySessionId);
       const referenceOpen = openBlbDestination(decision.refs[0].url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
       const criteriaOpen = decision.kjvPassageQuery
-        ? openBlbDestination(
-            `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(decision.kjvPassageQuery).replace(/%20/g,'+')}`,
-            false,
-            false
-          )
+        ? openKjvCriteriaQueryDestination(decision.kjvPassageQuery, {
+            activeIfNew:false,
+            activateExisting:false
+          })
         : Promise.resolve(null);
       await Promise.all([referenceOpen, criteriaOpen, studyCapture]);
     }
