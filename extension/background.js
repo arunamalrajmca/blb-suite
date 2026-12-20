@@ -5264,6 +5264,19 @@ function makeQuotedCriteriaOrQuery(terms) {
   return unique.map(term => `"${term.replace(/"/g, '')}"`).join(' OR ');
 }
 
+// Experimental quality gate: unlike the two source extractors, this runs
+// only after their candidates have been combined.
+function isExperimentalUnionResidualPhraseQualityCandidate(phrase) {
+  const words = normalizeKjvPassageWords(phrase);
+  if (words.length !== 3) return true;
+  const meaningful = words.filter(word =>
+    !KJV_PASSAGE_STOPWORDS.has(word) &&
+    !KJV_PASSAGE_GENERIC_WORDS.has(word) &&
+    !['through','together','way','let'].includes(word)
+  );
+  return meaningful.length >= 2 || words.join(' ') === 'not in vain';
+}
+
 // Experimental only: compare the legacy adjacent-pair residual scanner with
 // the newer full KJV passage scanner, then union their terms. This helper is
 // deliberately not wired into production routing until the 250-point fixture
@@ -5282,17 +5295,9 @@ function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, exclude
   const seen = new Set();
   for (const term of [...parseTerms(legacyQuery), ...parseTerms(enhancedQuery)]) {
     if (seen.has(term)) continue;
-    const words = term.split(/\s+/);
-    // Apply the stricter three-word quality rule after union, not inside either
-    // source extractor. Two-word legacy phrases remain independently eligible.
-    if (words.length === 3) {
-      const meaningful = words.filter(word =>
-        !KJV_PASSAGE_STOPWORDS.has(word) &&
-        !KJV_PASSAGE_GENERIC_WORDS.has(word) &&
-        !['through','together','way','let'].includes(word)
-      );
-      if (meaningful.length < 2 && term !== 'not in vain') continue;
-    }
+    // Apply the stricter quality rule only after union. The two source
+    // extractors remain unchanged and independently callable.
+    if (!isExperimentalUnionResidualPhraseQualityCandidate(term)) continue;
     seen.add(term);
     terms.push(term);
   }
