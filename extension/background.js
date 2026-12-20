@@ -6301,18 +6301,10 @@ async function classifySelectionForBlb(selectionText) {
   // resolver collapse the entire mixed selection into a single verse. The
   // explicit citations are authoritative, and the remaining selected wording
   // can independently produce Criteria Search terms.
+  let corpusRange = null;
   if (!extractedRefs.length) {
     if (normalizeKjvPassageWords(source).length >= 5) await ensureKjvVerseCorpusLoaded();
-    const corpusRange = findKjvVerseRangeForSelection(source);
-    if (corpusRange?.url) {
-      return {
-        valid:true,
-        type:'KJV_REFERENCE_RANGE',
-        text:source,
-        refs:[corpusRange],
-        directRef:corpusRange
-      };
-    }
+    corpusRange = findKjvVerseRangeForSelection(source);
   }
 
   // Remove only the explicit reference labels for the mixed-selection search
@@ -6399,6 +6391,21 @@ async function classifySelectionForBlb(selectionText) {
       // are classified or routed.
       return {valid:true, type:'KJV_PASSAGE', text:passageQuery, kjvPassageQuery:passageQuery};
     }
+  }
+
+  // A long selection can contain one exact contiguous KJV quotation plus
+  // additional independent KJV phrases elsewhere in the same paragraph.
+  // Give the complete extracted passage query first refusal so the partial
+  // contiguous match cannot hide the other verses. Keep the direct range as
+  // the fallback when no passage query was extracted.
+  if (corpusRange?.url) {
+    return {
+      valid:true,
+      type:'KJV_REFERENCE_RANGE',
+      text:source,
+      refs:[corpusRange],
+      directRef:corpusRange
+    };
   }
 
   if (extractedRefs.length) {
