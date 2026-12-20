@@ -358,7 +358,8 @@ export const groupARequiredSpecs = new Set([
 export const groupBRequiredSpecs = new Set([
   "tests/browser/redirect-hostnames.spec.js",
   "tests/browser/blb-non-kjv-redirect.spec.js",
-  "tests/browser/scripttagger-global-injection.spec.js"
+  "tests/browser/scripttagger-global-injection.spec.js",
+  "tests/browser/browser-restricted-page-injection.spec.js"
 ]);
 
 export const referenceRequiredSpecs = new Set([
