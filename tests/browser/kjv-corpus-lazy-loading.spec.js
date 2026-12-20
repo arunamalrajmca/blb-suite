@@ -500,7 +500,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(result.destinations).toHaveLength(1);
     const destination = result.destinations[0];
     expect(destination.url).toContain('/search/search.cfm?Criteria=');
-    const query = decodeURIComponent(destination.url.split('Criteria=')[1].replace(/\\+/g, ' '));
+    const query = decodeURIComponent(destination.url.split('Criteria=')[1].replace(/\+/g, ' '));
     expect(query.toLowerCase()).toContain('all scripture is given by inspiration of god');
     expect(query.toLowerCase()).toContain('for god so loved the world');
     expect(destination.activeIfNew).toBe(true);
