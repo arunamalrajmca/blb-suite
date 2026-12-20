@@ -6786,8 +6786,14 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     residualText = removeQuotedTextFromSelection(residualText);
     const residualQuery = residualText
       .trim()
-      .replace(/^\s*(?:and|or)\b\s*/i, '')
-      .replace(/\s*\b(?:and|or)\s*$/i, '')
+      // Removing reference labels can leave their surrounding list punctuation
+      // behind (for example: ", , and the Lord Jesus Christ"). Strip only
+      // edge separators and their dangling conjunctions; preserve the query's
+      // internal wording and punctuation.
+      .replace(/^[\s,;&:().\-–—]+|[\s,;&:().\-–—]+$/g, '')
+      .replace(/^(?:(?:and|or)\b[\s,;&:().\-–—]*)+/i, '')
+      .replace(/[\s,;&:().\-–—]*(?:(?:and|or)\b)+$/i, '')
+      .replace(/^[\s,;&:().\-–—]+|[\s,;&:().\-–—]+$/g, '')
       .trim();
 
     let outputRefs = combinedRefs;
