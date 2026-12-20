@@ -2364,7 +2364,7 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
     'http://chrome.google.com/webstore*'
   ];
   const patternCanMatchRestrictedHost = hostname === '*' ||
-    hostname.includes('*') ||
+    hostname === '*.google.com' || hostname === '*.com' ||
     hostname === 'chromewebstore.google.com' ||
     hostname === 'chrome.google.com';
   const exclusions = new Set(patternCanMatchRestrictedHost ? browserRestrictedPatterns : []);
