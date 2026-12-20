@@ -212,7 +212,29 @@ test('250-point mixed-reference selection preserves source conjunctions and filt
         for (let i = 0; i <= words.length - phraseWords.length; i++) {
           if (phraseWords.every((word, j) => words[i + j] === word)) offsets.push(i);
         }
-        candidateTrace.push({phrase, accepted, sourceWordOffsets:offsets});
+        const contexts = offsets.map(offset => {
+          const start = Math.max(0, offset - 8);
+          const end = Math.min(words.length, offset + phraseWords.length + 8);
+          const tokenPattern = /[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*/g;
+          const tokenLocations = [];
+          let tokenMatch;
+          while ((tokenMatch = tokenPattern.exec(afterResidualNormalization))) {
+            tokenLocations.push({word:tokenMatch[0].toLowerCase(), index:tokenMatch.index, end:tokenPattern.lastIndex});
+          }
+          const sourceStart = tokenLocations[start]?.index ?? 0;
+          const sourceEnd = tokenLocations[Math.max(start, end - 1)]?.end ?? afterResidualNormalization.length;
+          return {
+            wordWindow:words.slice(start,end),
+            sourceExcerpt:afterResidualNormalization.slice(Math.max(0,sourceStart-100),Math.min(afterResidualNormalization.length,sourceEnd+100))
+          };
+        });
+        candidateTrace.push({
+          phrase,
+          accepted,
+          sourceWordOffsets:offsets,
+          contexts,
+          callStack:String(new Error().stack || '').split('\\n').slice(1,5)
+        });
       }
       return accepted;
     };
