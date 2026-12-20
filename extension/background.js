@@ -6785,8 +6785,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // OR terms (for example "young man" OR "man named" OR "named eutychus"),
     // which can be ambiguous even when the complete selected phrase is unique.
     const residualPhrase = normalizeKjvPassageWords(residualText)
-      .filter(word => word !== 'and' && word !== 'or')
-      .join(' ');
+      .join(' ')
+      .replace(/^(?:and|or)\\s+/, '')
+      .replace(/\\s+(?:and|or)$/, '');
     const uniqueResidualMatch = residualPhrase
       ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
       : null;
