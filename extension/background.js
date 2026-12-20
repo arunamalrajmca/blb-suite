@@ -6415,6 +6415,9 @@ async function classifySelectionForBlb(selectionText) {
   // reference parser for ordinary KJV words and phrases.
   if (!hasNumber) {
     if (wordCount === 1 && /^[A-Za-z][A-Za-z'’.-]*$/.test(source)) {
+      // Preserve the lazy KJV vocabulary load used by other classification
+      // paths, but do not let vocabulary membership change this search route.
+      await isKjvVocabularySelection(source);
       return {valid:true, type:'KJV_WORD', text:source};
     }
     if (wordCount > 1) {
