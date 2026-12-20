@@ -17,7 +17,7 @@ jobs:
         run: |
           mkdir -p dist
           VERSION="$(node -p "require('./extension/manifest.json').version")"
-          ZIP="dist/Blue-Letter-Bible-Suite-main-${VERSION}.zip"
+          ZIP="dist/KJV-Scripture-Tools-main-${VERSION}.zip"
           cd extension
           zip -r "../$ZIP" .
           cd ..
@@ -26,7 +26,7 @@ jobs:
       - name: Upload Main ZIP
         uses: actions/upload-artifact@v7
         with:
-          name: blb-main-build
+          name: kjv-scripture-tools-main-build
           path: |
             dist/*.zip
             dist/*.sha256

@@ -47,18 +47,18 @@ jobs:
         run: |
           mkdir -p dist
           bash scripts/package-release.sh "${{ steps.version.outputs.version }}" dist
-          unzip -t "dist/Blue-Letter-Bible-Suite-${{ steps.version.outputs.version }}.zip"
+          unzip -t "dist/KJV-Scripture-Tools-${{ steps.version.outputs.version }}.zip"
 
       - name: Verify extension ZIP integrity
         shell: pwsh
         run: |
-          ./regression-suite/Verify-BLB-Zip.ps1 -ZipPath "dist/Blue-Letter-Bible-Suite-${{ steps.version.outputs.version }}.zip" -ExpectedVersion "${{ steps.version.outputs.version }}"
+          ./regression-suite/Verify-BLB-Zip.ps1 -ZipPath "dist/KJV-Scripture-Tools-${{ steps.version.outputs.version }}.zip" -ExpectedVersion "${{ steps.version.outputs.version }}"
 
       - name: Upload pull-request candidate ZIP
         if: ${{ github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@v4
         with:
           name: kjv-scripture-tools-${{ steps.version.outputs.version }}-pr-${{ github.event.pull_request.number }}
-          path: dist/Blue-Letter-Bible-Suite-${{ steps.version.outputs.version }}.zip
+          path: dist/KJV-Scripture-Tools-${{ steps.version.outputs.version }}.zip
           if-no-files-found: error
           retention-days: 7
