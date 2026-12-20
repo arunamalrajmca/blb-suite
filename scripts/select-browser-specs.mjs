@@ -73,9 +73,18 @@ const ignoredNonRuntime = path => isNonRuntimePath(path) || path === "extension/
 const focusedOmniboxBackgroundChange = changed.length === 2
   && changed.includes("extension/background.js")
   && changed.includes("tests/browser/omnibox-command-routing.spec.js");
-const focusedSharedKjvMatchRoutingChange = changed.length === 2
-  && changed.includes("extension/background.js")
-  && changed.includes("tests/browser/shared-kjv-match-routing.spec.js");
+const focusedSharedKjvMatchRoutingChange = changed.includes("extension/background.js")
+  && changed.includes("tests/browser/shared-kjv-match-routing.spec.js")
+  && changed.filter(path => !ignoredNonRuntime(path) && !browserSpecPattern.test(path)).length === 1
+  && changed.every(path =>
+    path === "extension/background.js" ||
+    path === "tests/browser/shared-kjv-match-routing.spec.js" ||
+    path === "scripts/select-browser-specs.mjs" ||
+    path === "scripts/ci-routing-registry.mjs" ||
+    path === "scripts/test-ci-routing-selector.js" ||
+    path === "scripts/test-module-loading-contracts.js" ||
+    path === "tests/selector/browser-selector-decisions.test.mjs"
+  );
 const focusedSourcePageRuntimeChange = changed.filter(path =>
   !ignoredNonRuntime(path) && !browserSpecPattern.test(path)
 ).length === 1
@@ -112,7 +121,7 @@ const browserE2eControlFiles = new Set([
 const browserE2eControlChanged = changed.some(path => browserE2eControlFiles.has(path));
 const forceFull = alwaysFull || browserE2eControlChanged || changed.some(path =>
   !ignoredNonRuntime(path) && (
-    (path.startsWith("scripts/") && !/^scripts\/(?:classify-ci-changes|select-browser-specs|select-reference-matrix|ci-routing-registry|ci-change-policy)\.mjs$/.test(path) && path !== "scripts/test-ci-routing-selector.js" && path !== "scripts/test-popup-cross-browser-rendering.js" && path !== "scripts/reference-e2e-matrix.json")
+    (path.startsWith("scripts/") && !/^scripts\/(?:classify-ci-changes|select-browser-specs|select-reference-matrix|ci-routing-registry|ci-change-policy)\.mjs$/.test(path) && path !== "scripts/test-ci-routing-selector.js" && path !== "scripts/test-module-loading-contracts.js" && path !== "scripts/test-popup-cross-browser-rendering.js" && path !== "scripts/reference-e2e-matrix.json")
     || path.startsWith("regression-suite/")
     || (path.startsWith("tests/") && !/^tests\/selector\//.test(path) && !/^tests\/browser\/[^/]+\.spec\.js$/.test(path) && path !== "tests/pages/research-derived-smoke.html")
     || ((path === "package.json" || path === "extension/manifest.json") && !sameExceptVersion(path))
