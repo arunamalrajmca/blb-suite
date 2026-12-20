@@ -458,6 +458,23 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(result.longerQuery).not.toBe('"of god"');
   });
 
+  test('a Criteria query with one distinct KJV verse result resolves directly, while ambiguous queries do not', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const single = await findSingleKjvCriteriaQueryMatch('all scripture is given by inspiration of God');
+      const sameVerseOr = await findSingleKjvCriteriaQueryMatch('"all scripture is given" OR "by inspiration of God"');
+      const ambiguous = await findSingleKjvCriteriaQueryMatch('the Lord');
+      return {
+        single: single?.slice(0, 3) || null,
+        sameVerseOr: sameVerseOr?.slice(0, 3) || null,
+        ambiguous: ambiguous?.slice(0, 3) || null
+      };
+    });
+
+    expect(result.single).toEqual([55, 3, 16]);
+    expect(result.sameVerseOr).toEqual([55, 3, 16]);
+    expect(result.ambiguous).toBeNull();
+  });
+
   test('short exact whitelist phrases return without loading corpus data', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const decision = await classifySelectionForBlb('God is love');
