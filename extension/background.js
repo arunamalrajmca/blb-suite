@@ -5400,6 +5400,7 @@ function findKjvVerseRangeForSelection(selectionText) {
   let best = null;
   let bestMatchedWordCount = 0;
   const bestMatchedVerseIndexes = new Set();
+  const independentSelectionMatches = [];
   for (const verseIndex of candidateIndexes) {
     const first = getKjvRangeVerseEntry(verseIndex);
     if (!first || first.words.length < seedLength) continue;
@@ -5472,6 +5473,22 @@ function findKjvVerseRangeForSelection(selectionText) {
       selectionStart,
       selectionEnd
     };
+
+    // A larger selection can contain multiple independent KJV quotations
+    // separated by ordinary prose. The longest individual match must not
+    // collapse that entire paragraph into a direct reference. Track substantial
+    // non-overlapping excerpts so the Criteria extractor can preserve them as
+    // separate OR terms instead.
+    if (candidate.matchedWords >= Math.max(seedLength, 5)) {
+      independentSelectionMatches.push({
+        bookNumber: startEntry.bookNumber,
+        chapter: startEntry.chapter,
+        verse: startEntry.verse,
+        selectionStart,
+        selectionEnd
+      });
+    }
+
     if (candidate.matchedWords > bestMatchedWordCount) {
       bestMatchedWordCount = candidate.matchedWords;
       bestMatchedVerseIndexes.clear();
@@ -5482,12 +5499,27 @@ function findKjvVerseRangeForSelection(selectionText) {
     if (!best || candidate.matchedWords > best.matchedWords) best = candidate;
   }
 
+  // Two substantial, non-overlapping excerpts from different verses are
+  // independent quotations, not one contiguous Scripture passage. Leave the
+  // whole selection to Criteria extraction so both excerpts remain searchable.
+  for (let i = 0; i < independentSelectionMatches.length; i++) {
+    for (let j = i + 1; j < independentSelectionMatches.length; j++) {
+      const left = independentSelectionMatches[i];
+      const right = independentSelectionMatches[j];
+      const sameVerse = left.bookNumber === right.bookNumber &&
+        left.chapter === right.chapter && left.verse === right.verse;
+      const overlaps = left.selectionStart < right.selectionEnd &&
+        right.selectionStart < left.selectionEnd;
+      if (!sameVerse && !overlaps) return null;
+    }
+  }
+
   // A direct verse is valid only when the exact matched term(s) identify
   // exactly one verse in the full KJV corpus. Candidate frequency/rarity is
   // never a semantic decision; it only narrows the exact-match candidates.
   // Likewise, a contiguous match spanning multiple verses is not a single
   // verse result and therefore cannot use the direct-verse path.
-  if (bestMatchedVerseIndexes.size !== 1 || !best) return null;
+  if ( (bestMatchedVerseIndexes.size !== 1) || !best) return null;
   if (best.from !== best.to) return null;
   return best;
 }
