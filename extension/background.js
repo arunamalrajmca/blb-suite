@@ -760,7 +760,7 @@ function findKjvPhraseMatches(value) {
 
   // Single-word lookups use the compact word→verse postings. Multi-word
   // selections use exact contiguous phrase matching against the KJV corpus.
-  if (!/\\s/.test(needle) && KJV_CORPUS_WORD_VERSE_INDEX) {
+  if (!/\s/.test(needle) && KJV_CORPUS_WORD_VERSE_INDEX) {
     const encoded = KJV_CORPUS_WORD_VERSE_INDEX[needle.toLowerCase()];
     if (!encoded) return [];
 
