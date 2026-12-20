@@ -478,35 +478,33 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(result.ambiguous).toBeNull();
   });
 
-  test('paragraph with separate KJV quotations preserves both Criteria terms instead of collapsing to the longest verse', async ({ extensionWorker }) => {
+  test('actual selection routing sends a paragraph with separate KJV quotations to Criteria Search', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const paragraph = 'All scripture is given by inspiration of God. For God so loved the world.';
-      const decision = await classifySelectionForBlb(paragraph);
       const originalOpen = openBlbDestination;
       const destinations = [];
       openBlbDestination = async (url, activeIfNew, activateExisting) => {
         destinations.push({ url, activeIfNew, activateExisting });
       };
       try {
-        await openKjvCriteriaQueryDestination(decision.kjvPassageQuery || decision.text, {
+        await openSelectedPdfBibleRefs(paragraph, {
           activeIfNew:true,
           activateExisting:true
         });
-        return {
-          decisionType:decision.type,
-          query:decision.kjvPassageQuery || decision.text,
-          destinations
-        };
+        return { destinations };
       } finally {
         openBlbDestination = originalOpen;
       }
     });
 
-    expect(result.decisionType).toBe('KJV_PASSAGE');
-    expect(result.query.toLowerCase()).toContain('all scripture is given by inspiration of god');
-    expect(result.query.toLowerCase()).toContain('for god so loved the world');
     expect(result.destinations).toHaveLength(1);
-    expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
+    const destination = result.destinations[0];
+    expect(destination.url).toContain('/search/search.cfm?Criteria=');
+    const query = decodeURIComponent(destination.url.split('Criteria=')[1].replace(/\\+/g, ' '));
+    expect(query.toLowerCase()).toContain('all scripture is given by inspiration of god');
+    expect(query.toLowerCase()).toContain('for god so loved the world');
+    expect(destination.activeIfNew).toBe(true);
+    expect(destination.activateExisting).toBe(true);
   });
 
   test('KJV Criteria routing opens one unique verse and preserves ambiguous, empty, OR, and tab behavior', async ({ extensionWorker }) => {
