@@ -2142,11 +2142,25 @@ function isSensitiveSiteUrl(url) {
   return BLBShared.isSensitiveSiteUrl(url);
 }
 
+// Chrome owns the Web Store UI and explicitly blocks extension scripting there.
+// Keep this separate from sensitive-site classification: the store is not a
+// sensitive destination, but it is not a scriptable page.
+function isBrowserRestrictedPageUrl(url) {
+  try {
+    const parsed = new URL(String(url || ''));
+    const hostname = parsed.hostname.toLowerCase();
+    return hostname === 'chromewebstore.google.com' ||
+      (hostname === 'chrome.google.com' && /^\/webstore(?:\/|$)/i.test(parsed.pathname));
+  } catch (_) {
+    return false;
+  }
+}
+
 function contentScriptFilesForTab(tab, data) {
   // Sensitive destinations must never receive extension content scripts,
   // including the global redirect-only handlers. This is a hard boundary,
   // not merely a restriction on the per-site selection features.
-  if (isSensitiveSiteUrl(tab?.url || '')) return [];
+  if (isBrowserRestrictedPageUrl(tab?.url || '') || isSensitiveSiteUrl(tab?.url || '')) return [];
   const hostname = hostnameFromTabUrl(tab?.url);
   const key = normalizeSiteHostname(hostname);
   const pageSites = data.pageSelectionButtonSites && typeof data.pageSelectionButtonSites === 'object'
@@ -2341,7 +2355,15 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   if (!match) return [];
   const [, scheme, hostname] = match;
   const normalizedHostname = hostname.toLowerCase().replace(/^\*\./, '');
-  if (BLBShared.isTrustedBibleRelatedHostname(normalizedHostname)) return [];
+  // Browser-restricted destinations are excluded independently of the
+  // sensitive-site URL policy, including broad HTTPS registrations.
+  const exclusions = new Set([
+    'https://chromewebstore.google.com/*',
+    'http://chromewebstore.google.com/*',
+    'https://chrome.google.com/webstore*',
+    'http://chrome.google.com/webstore*'
+  ]);
+  if (BLBShared.isTrustedBibleRelatedHostname(normalizedHostname)) return [...exclusions];
   const keywords = new Set([
     ...(Array.isArray(BLBShared.sensitiveSiteUrlKeywords) ? BLBShared.sensitiveSiteUrlKeywords : []),
     'tamil', 'tamizh'
@@ -2349,8 +2371,6 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   const boundaryPrefixes = ['/', '=', '%20', '+'];
   const boundarySuffixes = ['/', '-', '%20', '+', '&', '?'];
   const shortBoundaryKeywords = new Set(['lab', 'claim', 'tax', 'legal', 'hospital', 'medical', 'clinic']);
-  const exclusions = new Set();
-
   for (const value of keywords) {
     const keyword = String(value || '').trim().toLowerCase();
     if (!keyword) continue;
@@ -2409,7 +2429,7 @@ function runtimeContentScriptIdForPattern(pattern) {
 }
 
 async function registerRuntimeContentScriptForPattern(tab, files = BLB_CONTENT_SCRIPT_FILES, permissionCheck = hasHostAccessForTab) {
-  if (isSensitiveSiteUrl(tab?.url || '')) return false;
+  if (isBrowserRestrictedPageUrl(tab?.url || '') || isSensitiveSiteUrl(tab?.url || '')) return false;
   const pattern = originPatternForUrl(tab?.url);
   if (!pattern || !Array.isArray(files) || !files.length || !chrome.scripting?.registerContentScripts) return false;
   const id = runtimeContentScriptIdForPattern(pattern);
@@ -2781,7 +2801,7 @@ async function ensureContentScriptInTab(tabId) {
     }
     let current;
     try { current = await chrome.tabs.get(tabId); } catch (_) { return false; }
-    if (!isHttpPageUrl(current?.url) || isSensitiveSiteUrl(current.url)) return false;
+    if (!isHttpPageUrl(current?.url) || isBrowserRestrictedPageUrl(current.url) || isSensitiveSiteUrl(current.url)) return false;
     const expectedOriginPattern = originPatternForUrl(current.url);
     if (!expectedOriginPattern || (current.pendingUrl &&
         originPatternForUrl(current.pendingUrl) !== expectedOriginPattern)) return false;
@@ -2795,7 +2815,7 @@ async function ensureContentScriptInTab(tabId) {
     if (latestSettings.masterEnabled === false ||
         !(await shouldInjectContentScriptForTab(current, latestSettings))) return false;
     try { current = await chrome.tabs.get(tabId); } catch (_) { return false; }
-    if (!isHttpPageUrl(current?.url) || isSensitiveSiteUrl(current.url) ||
+    if (!isHttpPageUrl(current?.url) || isBrowserRestrictedPageUrl(current.url) || isSensitiveSiteUrl(current.url) ||
         originPatternForUrl(current.url) !== expectedOriginPattern ||
         (current.pendingUrl && originPatternForUrl(current.pendingUrl) !== expectedOriginPattern)) return false;
     const isBlbDestination = normalizeSiteHostname(hostnameFromTabUrl(current.url)) === BLB_HOSTNAME;
@@ -2820,7 +2840,7 @@ async function ensureContentScriptInTab(tabId) {
   const operation = (async () => {
     try {
       let tab = await chrome.tabs.get(tabId);
-      if (!isHttpPageUrl(tab?.url) || isSensitiveSiteUrl(tab.url)) return false;
+      if (!isHttpPageUrl(tab?.url) || isBrowserRestrictedPageUrl(tab.url) || isSensitiveSiteUrl(tab.url)) return false;
       const expectedOriginPattern = originPatternForUrl(tab.url);
       if (!expectedOriginPattern || !(await hasHostAccessForTab(tab))) return false;
 
@@ -2860,7 +2880,7 @@ async function ensureContentScriptInTab(tabId) {
         } catch (_) {
           return null;
         }
-        if (!isHttpPageUrl(latestCurrent?.url) || isSensitiveSiteUrl(latestCurrent.url) ||
+        if (!isHttpPageUrl(latestCurrent?.url) || isBrowserRestrictedPageUrl(latestCurrent.url) || isSensitiveSiteUrl(latestCurrent.url) ||
             originPatternForUrl(latestCurrent.url) !== expectedOriginPattern ||
             (latestCurrent.pendingUrl &&
              originPatternForUrl(latestCurrent.pendingUrl) !== expectedOriginPattern)) return null;
@@ -7438,7 +7458,7 @@ chrome.windows.onRemoved.addListener(() => {
   syncSelectionMenusForFocusedWindow().catch(() => {});
 });
 async function shouldInjectContentScriptForTab(tab, data) {
-  if (!tab?.url || !isHttpPageUrl(tab.url) || isSensitiveSiteUrl(tab.url)) return false;
+  if (!tab?.url || !isHttpPageUrl(tab.url) || isBrowserRestrictedPageUrl(tab.url) || isSensitiveSiteUrl(tab.url)) return false;
   const key = normalizeSiteHostname(hostnameFromTabUrl(tab.url));
   const pageSites = data.pageSelectionButtonSites && typeof data.pageSelectionButtonSites === 'object' ? data.pageSelectionButtonSites : {};
   const doubleSites = data.doubleClickBlbSites && typeof data.doubleClickBlbSites === 'object' ? data.doubleClickBlbSites : {};
