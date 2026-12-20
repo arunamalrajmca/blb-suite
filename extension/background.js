@@ -6815,23 +6815,11 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     return;
   }
 
-  // A single KJV vocabulary word that occurs in exactly one KJV verse is
-  // more precise as a direct verse destination than as a Criteria Search.
-  // Keep Criteria Search for words with multiple matches, preserving the
-  // established behavior for ambiguous vocabulary.
+  // A single-word selection always remains a Criteria Search. Do not use
+  // local KJV corpus matches to turn search results into direct verse or
+  // MultiVerse navigation; only explicitly extracted Bible references may
+  // take the reference-navigation paths above.
   if (decision.type === 'KJV_WORD') {
-    await ensureKjvVerseCorpusLoaded();
-    const singleMatch = findSingleKjvPhraseMatch(cleanedText);
-    if (singleMatch) {
-      const book = bookData.find(b => Number(b.bookNumber) === Number(singleMatch[0]));
-      const chapter = Number(singleMatch[1]);
-      const verse = Number(singleMatch[2]);
-      if (book && Number.isInteger(chapter) && Number.isInteger(verse)) {
-        const url = `${BLB_HOME_URL}kjv/${book.urlKey}/${chapter}/${verse}/`;
-        await openBlbDestination(url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
-        return;
-      }
-    }
     const blb = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(cleanedText).replace(/%20/g,'+')}`;
     await openBlbDestination(blb, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     return;
