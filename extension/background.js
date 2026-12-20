@@ -6796,21 +6796,15 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await studyCapture;
     await ensureKjvVerseCorpusLoaded();
 
-    const excludedVerseTexts = combinedRefs
-      .map(ref => getKjvVerseTextForSelectionRef(ref))
-      .filter(Boolean);
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
-    // Prefer the complete residual wording when it uniquely identifies a
-    // verse. The short-phrase fallback below deliberately creates overlapping
-    // OR terms (for example "young man" OR "man named" OR "named eutychus"),
-    // which can be ambiguous even when the complete selected phrase is unique.
-    const residualPhrase = normalizeKjvPassageWords(residualText)
-      .join(' ')
-      .replace(/^(?:and|or)\s+/, '')
-      .replace(/\s+(?:and|or)$/, '');
-    const uniqueResidualMatch = residualPhrase
-      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
+    const residualQuery = residualText
+      .trim()
+      .replace(/^\\s*(?:and|or)\\b\\s*/i, '')
+      .replace(/\\s*\\b(?:and|or)\\s*$/i, '')
+      .trim();
+    const uniqueResidualMatch = residualQuery
+      ? await findSingleKjvCriteriaAllWordsMatch(residualQuery)
       : null;
     if (uniqueResidualMatch) {
       const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
@@ -6821,14 +6815,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
           false
         );
       }
-    } else {
-      const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
-      if (fastCriteriaQuery) {
-        await openKjvCriteriaQueryDestination(fastCriteriaQuery, {
-          activeIfNew:false,
-          activateExisting:false
-        });
-      }
+    } else if (residualQuery) {
+      const criteriaUrl = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(residualQuery).replace(/%20/g, '+')}`;
+      await openBlbDestination(criteriaUrl, false, false);
     }
 
     // The fast residual-prose query above is intentionally the only Criteria
