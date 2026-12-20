@@ -458,9 +458,9 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(result.longerQuery).not.toBe('"of god"');
   });
 
-  test('a Criteria query with one distinct KJV verse result resolves directly, while ambiguous queries do not', async ({ extensionWorker }) => {
+  test('a unique KJV word or phrase resolves directly, while ambiguous Criteria queries do not', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
-      const singleWord = await findSingleKjvCriteriaQueryMatch('inspiration');
+      const singleWord = await findSingleKjvCriteriaQueryMatch('Eutychus');
       const single = await findSingleKjvCriteriaQueryMatch('all scripture is given by inspiration of God');
       const sameVerseOr = await findSingleKjvCriteriaQueryMatch('"all scripture is given" OR "by inspiration of God"');
       const ambiguous = await findSingleKjvCriteriaQueryMatch('the Lord');
@@ -472,7 +472,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       };
     });
 
-    expect(result.singleWord).toEqual([55, 3, 16]);
+    expect(result.singleWord).toEqual([44, 20, 9]);
     expect(result.single).toEqual([55, 3, 16]);
     expect(result.sameVerseOr).toEqual([55, 3, 16]);
     expect(result.ambiguous).toBeNull();
