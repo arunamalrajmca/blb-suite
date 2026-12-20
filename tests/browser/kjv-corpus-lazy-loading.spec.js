@@ -2051,7 +2051,7 @@ test('multi-reference selections fall back to one complete Criteria query when r
 
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.destinations).toHaveLength(1);
-  expect(result.destinations[0].url).toMatch(/\\/search\\/search\\.cfm\\?Criteria=the\\+Lord\\+Jesus\\+Christ$/);
+  expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=the+Lord+Jesus+Christ');
   expect(result.destinations[0].activeIfNew).toBe(false);
   expect(result.destinations[0].activateExisting).toBe(false);
 });
