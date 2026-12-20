@@ -77,17 +77,17 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // the created tab as active in lastFocusedWindow. Bring the PDF page forward,
     // then locate its exact browser tab by URL instead of assuming tabs[0] is it.
     await pdfPage.bringToFront();
+    // Chromium may expose a hosted PDF through its internal PDF-viewer
+    // extension URL, with the original .pdf URL nested in the viewer query.
+    // Use the same production classifier as the context-menu eligibility path
+    // instead of requiring the browser tab URL itself to end in .pdf.
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
-      return tabs.some(candidate =>
-        /\.pdf(?:$|[?#])/i.test(String(candidate.url || candidate.pendingUrl || ''))
-      );
+      return tabs.some(candidate => isPdfViewerTab(candidate));
     }), {timeout:20000}).toBe(true);
     const nativePdfTab = await extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
-      return tabs.find(tab =>
-        /\.pdf(?:$|[?#])/i.test(String(tab.url || tab.pendingUrl || ''))
-      ) || null;
+      return tabs.find(tab => isPdfViewerTab(tab)) || null;
     });
     expect(nativePdfTab?.id).toBeTruthy();
     await extensionWorker.evaluate(async tabId => {
@@ -113,7 +113,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       active:true, pdfViewer:true,
       masterEnabled:true, pdfSettingEnabled:true, menuEligible:true
     });
-    expect(nativePdfTab.url || '').toMatch(/\.pdf(?:$|[?#])/i);
+    expect(pdfReadiness.pdfViewer).toBe(true);
 
     // Focus the rendered PDF text and select it with a real native pointer
     // drag. Ctrl+A is unreliable in Chromium's PDF viewer on headless X11:
