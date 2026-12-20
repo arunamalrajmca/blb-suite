@@ -6817,8 +6817,18 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       .filter(Boolean);
     const searchTerms = quotedTerms.length ? quotedTerms : [cleanedText];
     const matchingEntries = new Map();
+    let everySearchTermMatched = true;
     for (const term of searchTerms) {
-      for (const entry of findKjvPhraseMatches(term)) {
+      const termMatches = findKjvPhraseMatches(term);
+      // A paragraph query is an OR-list. Do not replace the complete Criteria
+      // query with a partial MultiVerse result if even one extracted term
+      // cannot be resolved by the exact local matcher (for example, an
+      // editorially shortened quotation). Preserve the full original query.
+      if (!termMatches.length) {
+        everySearchTermMatched = false;
+        break;
+      }
+      for (const entry of termMatches) {
         const key = `${Number(entry[0])}:${Number(entry[1])}:${Number(entry[2])}`;
         if (!matchingEntries.has(key)) matchingEntries.set(key, entry);
       }
@@ -6842,7 +6852,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       });
     }
 
-    if (matchingRefs.length === 1) {
+    if (everySearchTermMatched && matchingRefs.length === 1) {
       const studyRef = parseBlbKjvUrlToStudyRef(matchingRefs[0].url);
       await Promise.all([
         openBlbDestination(matchingRefs[0].url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting),
@@ -6850,7 +6860,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       ]);
       return;
     }
-    if (matchingRefs.length > 1) {
+    if (everySearchTermMatched && matchingRefs.length > 1) {
       const studyRefs = matchingRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean);
       await Promise.all([
         openBlbMultiVerseRefs(matchingRefs, !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting),
