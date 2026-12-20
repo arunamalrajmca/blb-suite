@@ -511,6 +511,7 @@ jobs:
             redirect_host="tests/browser/redirect-hostnames.spec.js"
             non_kjv="tests/browser/blb-non-kjv-redirect.spec.js"
             tagger="tests/browser/scripttagger-global-injection.spec.js"
+            restricted_page="tests/browser/browser-restricted-page-injection.spec.js"
             if [[ ( "$FULL_BROWSER_SUITE" == "true" || "$CHANGED_SPECS" == *"$redirect_host"* ) && "$CHANGED_BROWSER_SPECS" != *"$redirect_host"* && !( "$BROWSER_E2E_REQUIRED" == "true" && ( "$FULL_BROWSER_SUITE" == "true" || "$CHANGED_SPECS" == *"$redirect_host"* ) ) ]]; then
               specs+=("$redirect_host")
             fi
@@ -519,6 +520,9 @@ jobs:
             fi
             if [[ ( "$FULL_BROWSER_SUITE" == "true" || "$CHANGED_SPECS" == *"$tagger"* ) && "$CHANGED_BROWSER_SPECS" != *"$tagger"* ]]; then
               specs+=("$tagger")
+            fi
+            if [[ ( "$FULL_BROWSER_SUITE" == "true" || "$CHANGED_SPECS" == *"$restricted_page"* ) && "$CHANGED_BROWSER_SPECS" != *"$restricted_page"* ]]; then
+              specs+=("$restricted_page")
             fi
             if (( ${#specs[@]} == 0 )); then
               echo "No Group B specs selected."
