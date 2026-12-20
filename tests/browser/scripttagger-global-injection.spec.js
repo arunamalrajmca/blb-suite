@@ -25,7 +25,7 @@ function extractFunction(name, nextMarker) {
 }
 
 function installBrowserRestrictedPageHelper(context) {
-  const match = background.match(/function isBrowserRestrictedPageUrl\\(url\\) \\{[\\s\\S]*?\\n\\}/);
+  const match = background.match(/function isBrowserRestrictedPageUrl\(url\) \{[\s\S]*?\n\}/);
   if (!match) throw new Error('Could not extract isBrowserRestrictedPageUrl from extension/background.js');
   vm.runInNewContext(match[0], context);
 }
