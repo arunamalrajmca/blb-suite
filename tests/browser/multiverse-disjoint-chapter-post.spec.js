@@ -321,6 +321,10 @@ test('250-point selection experimental union preserves both extraction approache
       enhancedTerms:[...String(union.enhancedQuery || '').matchAll(/"([^"]+)"/g)].map(m=>m[1]),
       unionTerms:union.terms,
       unionQuery:union.unionQuery,
+      qualityByPhrase:Object.fromEntries(
+        [...new Set([...String(union.legacyQuery || '').matchAll(/"([^"]+)"/g), ...String(union.enhancedQuery || '').matchAll(/"([^"]+)"/g)].map(match => normalizeKjvPassageWords(match[1]).join(' '))]
+          .map(phrase => [phrase, isExperimentalUnionResidualPhraseQualityCandidate(phrase)])
+      ),
       residualExcerpt:residual.slice(0,500)
     };
   }, selection);
@@ -332,7 +336,7 @@ test('250-point selection experimental union preserves both extraction approache
   expect(new Set(result.unionTerms).size).toBe(result.unionTerms.length);
   for (const phrase of [...result.legacyTerms, ...result.enhancedTerms]) {
     const normalized = phrase.toLowerCase().replace(/\s+/g, ' ').trim();
-    if (isExperimentalUnionResidualPhraseQualityCandidate(normalized)) {
+    if (result.qualityByPhrase[normalized]) {
       expect(result.unionTerms).toContain(normalized);
     } else {
       expect(result.unionTerms).not.toContain(normalized);
