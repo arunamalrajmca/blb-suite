@@ -46,6 +46,27 @@ test('single-word selections stay in Criteria Search even when the KJV match is 
   expect(urls.some(url => /\/kjv\//i.test(new URL(url).pathname))).toBe(false);
 });
 
+test('a single word outside the KJV vocabulary also stays in Criteria Search', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({masterEnabled:true});
+  await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
+  await expect(page.locator('body')).toBeVisible();
+
+  const decision = await extensionWorker.evaluate(() => classifySelectionForBlb('quasar'));
+  expect(decision).toMatchObject({valid:true, type:'KJV_WORD', text:'quasar'});
+
+  await runSelection(extensionWorker, 'quasar');
+  await expect.poll(async () => (await getBlbUrls(extensionWorker)).some(url => {
+    try { return new URL(url).searchParams.get('Criteria') === 'quasar'; }
+    catch (_) { return false; }
+  })).toBe(true);
+  const urls = await getBlbUrls(extensionWorker);
+  expect(urls.some(url => /MultiVerse\\.cfm/i.test(url))).toBe(false);
+  expect(urls.some(url => /\\/kjv\\//i.test(new URL(url).pathname))).toBe(false);
+});
+
 test('multi-match KJV phrases and paragraph-derived terms remain Criteria Search', async ({
   page, extensionStorage, extensionWorker
 }) => {
