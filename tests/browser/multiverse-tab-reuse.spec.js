@@ -1102,27 +1102,31 @@ test('MultiVerse does not report success when a reused live tab cannot be activa
 
   const failed = await extensionWorker.evaluate(async ({refs, tabId}) => {
     const originalUpdate = chrome.tabs.update.bind(chrome.tabs);
+    let activationAttempts = 0;
     Object.defineProperty(chrome.tabs, 'update', {
       configurable:true,
-      value:(targetId, properties) => targetId === tabId && properties?.active
-        ? Promise.reject(new Error('simulated tab activation failure'))
-        : originalUpdate(targetId, properties)
+      value:(targetId, properties) => {
+        if (targetId === tabId && properties?.active) {
+          activationAttempts++;
+          return Promise.reject(new Error('simulated tab activation failure'));
+        }
+        return originalUpdate(targetId, properties);
+      }
     });
     try {
       const result = await openBlbMultiVerseRefs(refs, true);
       const stillLive = await chrome.tabs.get(tabId).then(() => true, () => false);
-      return {result, stillLive};
+      return {result, stillLive, activationAttempts};
     } finally {
       chrome.tabs.update = originalUpdate;
     }
   }, {refs, tabId:first.tabIds[0]});
 
   expect(failed.stillLive).toBe(true);
-  // Prove the request exercised the reused-tab activation path. Without these
-  // assertions, a newly created tab could return success and make the test's
-  // activation-failure setup look like a production failure.
-  expect(failed.result?.reused).toBe(true);
-  expect(failed.result?.tabId).toBe(first.tabIds[0]);
+  // The failed request must attempt to activate the original matching tab.
+  // The public MultiVerse result reports batch failure, not per-tab reuse data.
+  expect(failed.activationAttempts).toBeGreaterThan(0);
   expect(failed.result?.ok).toBe(false);
   expect(failed.result?.reason).toBe('tab-open-failed');
+  expect(failed.result?.failedBatch).toBe(1);
 });
