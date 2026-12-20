@@ -754,26 +754,21 @@ function normalizeOmniboxSearchPhrase(value) {
   return BLBOmniboxSearchHelpers.normalizeOmniboxSearchPhrase(value);
 }
 
-function findSingleKjvPhraseMatch(value) {
+function findKjvPhraseMatches(value) {
   const needle = normalizeOmniboxSearchPhrase(value);
-  if (!needle || !Array.isArray(KJV_CORPUS_VERSES)) return null;
+  if (!needle || !Array.isArray(KJV_CORPUS_VERSES)) return [];
 
-  // A single word can use the existing compact word→verse postings directly.
-  // This avoids scanning and normalizing all 31,102 KJV verses for the
-  // single-word direct-open optimization. Multi-word phrases retain the
-  // established exact corpus scan below.
-  if (!/\s/.test(needle) && KJV_CORPUS_WORD_VERSE_INDEX) {
-    const key = needle.toLowerCase();
-    const encoded = KJV_CORPUS_WORD_VERSE_INDEX[key];
-    if (!encoded) return null;
+  // Single-word lookups use the compact word→verse postings. Multi-word
+  // selections use exact contiguous phrase matching against the KJV corpus.
+  if (!/\\s/.test(needle) && KJV_CORPUS_WORD_VERSE_INDEX) {
+    const encoded = KJV_CORPUS_WORD_VERSE_INDEX[needle.toLowerCase()];
+    if (!encoded) return [];
 
     const bytes = atob(encoded);
-    let count = 0;
+    const matches = [];
     let value = 0;
     let shift = 0;
     let previous = 0;
-    let soleVerseIndex = -1;
-
     for (let i = 0; i < bytes.length; i++) {
       const b = bytes.charCodeAt(i);
       value += (b & 127) << shift;
@@ -782,26 +777,27 @@ function findSingleKjvPhraseMatch(value) {
         continue;
       }
       previous += value;
-      count++;
-      if (count === 1) soleVerseIndex = previous;
-      if (count > 1) return null;
+      const entry = KJV_CORPUS_VERSES[previous];
+      if (entry) matches.push(entry);
       value = 0;
       shift = 0;
     }
-
-    return count === 1 ? KJV_CORPUS_VERSES[soleVerseIndex] || null : null;
+    return matches;
   }
 
   const needleWithBounds = ' ' + needle + ' ';
-  let match = null;
+  const matches = [];
   for (const entry of KJV_CORPUS_VERSES) {
     if (!entry) continue;
     const verseText = normalizeOmniboxSearchPhrase(entry[3]);
-    if (!(' ' + verseText + ' ').includes(needleWithBounds)) continue;
-    if (match) return null;
-    match = entry;
+    if ((' ' + verseText + ' ').includes(needleWithBounds)) matches.push(entry);
   }
-  return match;
+  return matches;
+}
+
+function findSingleKjvPhraseMatch(value) {
+  const matches = findKjvPhraseMatches(value);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function findSingleKjvWordIntersectionMatch(value) {
@@ -6815,24 +6811,52 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     return;
   }
 
-  // A single KJV vocabulary word that occurs in exactly one KJV verse is
-  // more precise as a direct verse destination than as a Criteria Search.
-  // Keep Criteria Search for words with multiple matches, preserving the
-  // established behavior for ambiguous vocabulary.
-  if (decision.type === 'KJV_WORD') {
+  // Route every KJV word or phrase by its actual number of matching verses,
+  // not by the number of words in the selection. Exact corpus matches preserve
+  // the quoted-phrase meaning of Criteria Search: one verse opens directly,
+  // multiple verses open together in MultiVerse, and no match keeps Criteria.
+  if (['KJV_WORD', 'KJV_PHRASE', 'KJV_PASSAGE'].includes(decision.type)) {
     await ensureKjvVerseCorpusLoaded();
-    const singleMatch = findSingleKjvPhraseMatch(cleanedText);
-    if (singleMatch) {
-      const book = bookData.find(b => Number(b.bookNumber) === Number(singleMatch[0]));
-      const chapter = Number(singleMatch[1]);
-      const verse = Number(singleMatch[2]);
-      if (book && Number.isInteger(chapter) && Number.isInteger(verse)) {
-        const url = `${BLB_HOME_URL}kjv/${book.urlKey}/${chapter}/${verse}/`;
-        await openBlbDestination(url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
-        return;
-      }
+    const matches = findKjvPhraseMatches(cleanedText);
+    const matchingRefs = [];
+    const seenMatchUrls = new Set();
+    for (const match of matches) {
+      const book = bookData.find(item => Number(item.bookNumber) === Number(match[0]));
+      const chapter = Number(match[1]);
+      const verse = Number(match[2]);
+      if (!book || !Number.isInteger(chapter) || !Number.isInteger(verse)) continue;
+      const resolved = resolveBibleReference(book.name, chapter, verse, verse);
+      if (!resolved?.url || seenMatchUrls.has(resolved.url)) continue;
+      seenMatchUrls.add(resolved.url);
+      matchingRefs.push({
+        book: resolved.book.name,
+        chapter: resolved.chapter,
+        from: resolved.from,
+        to: resolved.to,
+        text: match[3] || cleanedText,
+        url: resolved.url
+      });
     }
-    const blb = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(cleanedText).replace(/%20/g,'+')}`;
+
+    if (matchingRefs.length === 1) {
+      const studyRef = parseBlbKjvUrlToStudyRef(matchingRefs[0].url);
+      await Promise.all([
+        openBlbDestination(matchingRefs[0].url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting),
+        studyRef ? recordStudyRefs([studyRef], expectedStudySessionId) : Promise.resolve()
+      ]);
+      return;
+    }
+    if (matchingRefs.length > 1) {
+      const studyRefs = matchingRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean);
+      await Promise.all([
+        openBlbMultiVerseRefs(matchingRefs, !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting),
+        recordStudyRefs(studyRefs, expectedStudySessionId)
+      ]);
+      return;
+    }
+
+    const criteriaText = decision.kjvPassageQuery || cleanedText;
+    const blb = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(criteriaText).replace(/%20/g,'+')}`;
     await openBlbDestination(blb, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     return;
   }
