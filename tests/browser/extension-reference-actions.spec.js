@@ -3840,4 +3840,3 @@ test('precompiled sensitive URL keyword patterns preserve matching and reduce re
     expect(result.equivalentResults).toBe(true);
     expect(result.combinedEquivalentResults).toBe(true);
   });
-

@@ -502,6 +502,12 @@
           "requiredText": [
             "master OFF-to-ON recovery repairs registrations after an older tab activation finishes"
           ]
+        },
+        {
+          "path": "tests/browser/kjv-corpus-lazy-loading.spec.js",
+          "requiredText": [
+            "a unique KJV word or phrase resolves directly, while ambiguous Criteria queries do not"
+          ]
         }
       ],
       "gap": "Direct integration behavior is mapped; finer branch-level coverage is not yet measured."

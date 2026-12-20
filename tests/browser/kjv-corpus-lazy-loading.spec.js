@@ -458,6 +458,108 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(result.longerQuery).not.toBe('"of god"');
   });
 
+  test('a unique KJV word or phrase resolves directly, while ambiguous Criteria queries do not', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const singleWord = await findSingleKjvCriteriaQueryMatch('Eutychus');
+      const single = await findSingleKjvCriteriaQueryMatch('all scripture is given by inspiration of God');
+      const sameVerseOr = await findSingleKjvCriteriaQueryMatch('"all scripture is given" OR "by inspiration of God"');
+      const ambiguous = await findSingleKjvCriteriaQueryMatch('the Lord');
+      return {
+        singleWord: singleWord?.slice(0, 3) || null,
+        single: single?.slice(0, 3) || null,
+        sameVerseOr: sameVerseOr?.slice(0, 3) || null,
+        ambiguous: ambiguous?.slice(0, 3) || null
+      };
+    });
+
+    expect(result.singleWord).toEqual([44, 20, 9]);
+    expect(result.single).toEqual([55, 3, 16]);
+    expect(result.sameVerseOr).toEqual([55, 3, 16]);
+    expect(result.ambiguous).toBeNull();
+  });
+
+  test('actual selection routing sends a paragraph with separate KJV quotations to Criteria Search', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const paragraph = 'All scripture is given by inspiration of God. For God so loved the world.';
+      const originalOpen = openBlbDestination;
+      const destinations = [];
+      openBlbDestination = async (url, activeIfNew, activateExisting) => {
+        destinations.push({ url, activeIfNew, activateExisting });
+      };
+      try {
+        await openSelectedPdfBibleRefs(paragraph, {
+          activeIfNew:true,
+          activateExisting:true
+        });
+        return { destinations };
+      } finally {
+        openBlbDestination = originalOpen;
+      }
+    });
+
+    expect(result.destinations).toHaveLength(1);
+    const destination = result.destinations[0];
+    expect(destination.url).toContain('/search/search.cfm?Criteria=');
+    const query = decodeURIComponent(destination.url.split('Criteria=')[1].replace(/\+/g, ' '));
+    // The established Criteria extractor keeps concise quoted KJV search
+    // terms rather than reproducing every word of each selected quotation.
+    // Both independent, concise search terms must survive extraction.
+    // The routing test below verifies their combined result remains ambiguous.
+    expect(query.toLowerCase()).toContain('"all scripture is"');
+    expect(query.toLowerCase()).toContain('"for god so"');
+    expect(destination.activeIfNew).toBe(true);
+    expect(destination.activateExisting).toBe(true);
+  });
+
+  test('KJV Criteria routing opens one unique verse and preserves ambiguous, empty, OR, and tab behavior', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originalOpen = openBlbDestination;
+      const destinations = [];
+      openBlbDestination = async (url, activeIfNew, activateExisting) => {
+        destinations.push({ url, activeIfNew, activateExisting });
+      };
+      const criteriaUrl = query =>
+        `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(String(query).trim()).replace(/%20/g, '+')}`;
+      const tabBehavior = { activeIfNew: true, activateExisting: true };
+      const cases = [
+        { query: 'Eutychus', expected: `${BLB_HOME_URL}kjv/act/20/9/` },
+        { query: 'all scripture is given by inspiration of God', expected: `${BLB_HOME_URL}kjv/2ti/3/16/` },
+        { query: 'For God so loved the world,', expected: `${BLB_HOME_URL}kjv/jhn/3/16/` },
+        { query: 'all scripture is', expected: `${BLB_HOME_URL}kjv/2ti/3/16/` },
+        { query: 'for god so', expected: `${BLB_HOME_URL}kjv/jhn/3/16/` },
+        {
+          query: '"all scripture is" OR "for god so"',
+          expected: criteriaUrl('"all scripture is" OR "for god so"')
+        },
+        { query: 'the Lord', expected: criteriaUrl('the Lord') },
+        { query: 'notawordblbsuite', expected: criteriaUrl('notawordblbsuite') },
+        {
+          query: '"Eutychus" OR "all scripture is given by inspiration of God"',
+          expected: criteriaUrl('"Eutychus" OR "all scripture is given by inspiration of God"')
+        },
+        {
+          query: '"Eutychus" OR "phrase not found in the KJV corpus"',
+          expected: `${BLB_HOME_URL}kjv/act/20/9/`
+        }
+      ];
+      try {
+        for (const item of cases) {
+          await openKjvCriteriaQueryDestination(item.query, tabBehavior);
+        }
+        return { cases, destinations };
+      } finally {
+        openBlbDestination = originalOpen;
+      }
+    });
+  
+    expect(result.destinations.map(item => item.url))
+      .toEqual(result.cases.map(item => item.expected));
+    expect(result.destinations).toHaveLength(result.cases.length);
+    expect(result.destinations.every(item =>
+      item.activeIfNew === true && item.activateExisting === true
+    )).toBe(true);
+  });
+
   test('short exact whitelist phrases return without loading corpus data', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const decision = await classifySelectionForBlb('God is love');
