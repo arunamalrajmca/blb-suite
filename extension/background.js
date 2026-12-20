@@ -804,7 +804,7 @@ function findSingleKjvPhraseMatch(value) {
   return match;
 }
 
-async async function findSingleKjvCriteriaAllWordsMatch(value) {
+async function findSingleKjvCriteriaAllWordsMatch(value) {
   await ensureKjvVerseCorpusLoaded();
   const source = normalizeOmniboxSearchPhrase(String(value || '').trim());
   const terms = [...new Set(source.split(/\\s+/).filter(Boolean))];
@@ -825,7 +825,7 @@ async async function findSingleKjvCriteriaAllWordsMatch(value) {
   return soleMatch;
 }
 
-function findSingleKjvCriteriaQueryMatch(value) {
+async function findSingleKjvCriteriaQueryMatch(value) {
   await ensureKjvVerseCorpusLoaded();
   const source = String(value || '').trim();
   if (!source || !Array.isArray(KJV_CORPUS_VERSES)) return null;
