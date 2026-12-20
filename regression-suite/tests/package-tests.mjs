@@ -134,7 +134,11 @@ test('GitHub is a sensitive destination and must never receive runtime scripts',
   const shared = read('regex-patterns.js');
   assert(shared.includes("'github.com'"), 'GitHub must be in the centralized sensitive-site domain suffix policy');
   const background = read('background.js');
-  assert(background.includes("if (isSensitiveSiteUrl(tab?.url || '')) return [];"), 'sensitive destinations must be rejected before runtime script selection');
+  assert(
+    background.includes("if (isSensitiveSiteUrl(tab?.url || '')) return [];") ||
+      background.includes("if (isBrowserRestrictedPageUrl(tab?.url || '') || isSensitiveSiteUrl(tab?.url || '')) return [];"),
+    'sensitive destinations must be rejected before runtime script selection; browser-restricted pages may use an additional independent guard'
+  );
 });
 
 test('Rediscover, Sagacity, and TSK use optional access and dynamic injection only', () => {
