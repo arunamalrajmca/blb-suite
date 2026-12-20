@@ -73,19 +73,44 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     await pdfPage.goto(`http://127.0.0.1:${server.address().port}/native-selection.pdf`, {
       waitUntil: 'load'
     });
+    // Playwright's context.newPage() does not guarantee that Chromium reports
+    // the created tab as active in lastFocusedWindow. Bring the PDF page forward,
+    // then locate its exact browser tab by URL instead of assuming tabs[0] is it.
+    await pdfPage.bringToFront();
     await expect.poll(() => extensionWorker.evaluate(async () => {
-      const tabs = await chrome.tabs.query({active:true,lastFocusedWindow:true});
-      const tab = tabs[0];
+      const tabs = await chrome.tabs.query({});
+      const tab = tabs.find(candidate =>
+        /\\.pdf(?:$|[?#])/i.test(String(candidate.url || candidate.pendingUrl || ''))
+      );
+      if (!tab) return {found:false};
+      const settings = await chrome.storage.local.get(['masterEnabled','pageSelectionButtonSites']);
+      await chrome.tabs.update(tab.id, {active:true});
+      const activeTab = await chrome.tabs.get(tab.id);
       return {
-        url: tab?.url || '',
-        title: tab?.title || '',
-        pdfViewer: !!tab?.url && isPdfViewerTab(tab),
-        menuEligible: !!tab && await shouldShowSelectionContextMenu(tab, '')
+        found:true,
+        tabId:tab.id,
+        url:activeTab.url || '',
+        title:activeTab.title || '',
+        active:!!activeTab.active,
+        pdfViewer:isPdfViewerTab(activeTab),
+        masterEnabled:settings.masterEnabled,
+        pdfSettingEnabled:settings.pageSelectionButtonSites?.['__blb_pdf_viewer__'] === true,
+        menuEligible:await shouldShowSelectionContextMenu(activeTab, '')
       };
-    }), {timeout:20000}).toMatchObject({pdfViewer:true,menuEligible:true});
-    const nativePdfTab = await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0] || null);
-    console.log('Native PDF browser tab: ' + JSON.stringify({url:nativePdfTab?.url,title:nativePdfTab?.title}));
-    expect(nativePdfTab?.url || '').toMatch(/\.pdf(?:$|[?#])/i);
+    }), {timeout:20000}).toMatchObject({
+      found:true, active:true, pdfViewer:true,
+      masterEnabled:true, pdfSettingEnabled:true, menuEligible:true
+    });
+    const nativePdfTab = await extensionWorker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      return tabs.find(tab =>
+        /\\.pdf(?:$|[?#])/i.test(String(tab.url || tab.pendingUrl || ''))
+      ) || null;
+    });
+    console.log('Native PDF browser tab readiness: ' + JSON.stringify({
+      id:nativePdfTab?.id,url:nativePdfTab?.url,title:nativePdfTab?.title,active:nativePdfTab?.active
+    }));
+    expect(nativePdfTab?.url || '').toMatch(/\\.pdf(?:$|[?#])/i);
 
     // Focus the rendered PDF text and select it with a real native pointer
     // drag. Ctrl+A is unreliable in Chromium's PDF viewer on headless X11:
