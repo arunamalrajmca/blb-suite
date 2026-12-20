@@ -1953,3 +1953,65 @@ test('Study start and stop alarm refresh queue wait', async ({ extensionStorage,
   }));
   expect(samples).toHaveLength(7);
 });
+
+
+test('mixed explicit-reference selections route unique residual KJV wording directly to its verse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalOpen = openBlbDestination;
+    const destinations = [];
+    openBlbDestination = async (url, activeIfNew, activateExisting) => {
+      destinations.push({url, activeIfNew, activateExisting});
+    };
+    try {
+      await openSelectedPdfBibleRefs('Romans 3:23 and young man named Eutychus', {
+        activeIfNew:true,
+        activateExisting:true
+      });
+      return {destinations};
+    } finally {
+      openBlbDestination = originalOpen;
+    }
+  });
+
+  expect(result.destinations.map(item => item.url)).toEqual([
+    expect.stringMatching(/\/kjv\/rom\/3\/23\/$/),
+    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
+  ]);
+  expect(result.destinations[0].activeIfNew).toBe(true);
+  expect(result.destinations[0].activateExisting).toBe(true);
+  expect(result.destinations[1].activeIfNew).toBe(false);
+  expect(result.destinations[1].activateExisting).toBe(false);
+});
+
+test('multi-reference selections route unique residual KJV wording directly while preserving MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const destinations = [];
+    const multiVerseCalls = [];
+    openBlbDestination = async (url, activeIfNew, activateExisting) => {
+      destinations.push({url, activeIfNew, activateExisting});
+    };
+    openBlbMultiVerseRefs = async (...args) => {
+      multiVerseCalls.push(args);
+      return {ok:true};
+    };
+    try {
+      await openSelectedPdfBibleRefs('Romans 3:23, John 3:16, and young man named Eutychus', {
+        activeIfNew:true,
+        activateExisting:true
+      });
+      return {destinations, multiVerseCalls};
+    } finally {
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
+    }
+  });
+
+  expect(result.multiVerseCalls).toHaveLength(1);
+  expect(result.destinations.map(item => item.url)).toEqual([
+    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
+  ]);
+  expect(result.destinations[0].activeIfNew).toBe(false);
+  expect(result.destinations[0].activateExisting).toBe(false);
+});

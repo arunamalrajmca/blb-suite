@@ -6780,13 +6780,34 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       .filter(Boolean);
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
-    const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
-    if (fastCriteriaQuery) {
-      await openBlbDestination(
-        `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(fastCriteriaQuery).replace(/%20/g,'+')}`,
-        false,
-        false
-      );
+    // Prefer the complete residual wording when it uniquely identifies a
+    // verse. The short-phrase fallback below deliberately creates overlapping
+    // OR terms (for example "young man" OR "man named" OR "named eutychus"),
+    // which can be ambiguous even when the complete selected phrase is unique.
+    const residualPhrase = normalizeKjvPassageWords(residualText)
+      .join(' ')
+      .replace(/^(?:and|or)\s+/, '')
+      .replace(/\s+(?:and|or)$/, '');
+    const uniqueResidualMatch = residualPhrase
+      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
+      : null;
+    if (uniqueResidualMatch) {
+      const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
+      if (book) {
+        await openBlbDestination(
+          `${BLB_HOME_URL}kjv/${book.urlKey}/${Number(uniqueResidualMatch[1])}/${Number(uniqueResidualMatch[2])}/`,
+          false,
+          false
+        );
+      }
+    } else {
+      const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
+      if (fastCriteriaQuery) {
+        await openKjvCriteriaQueryDestination(fastCriteriaQuery, {
+          activeIfNew:false,
+          activateExisting:false
+        });
+      }
     }
 
     // The fast residual-prose query above is intentionally the only Criteria
@@ -6834,11 +6855,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       const authoritativeQuery = contextualDecision?.kjvPassageQuery || '';
       const criteriaQuery = authoritativeQuery || fastCriteriaQuery;
       if (criteriaQuery) {
-        await openBlbDestination(
-          `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(criteriaQuery).replace(/%20/g,'+')}`,
-          false,
-          false
-        );
+        await openKjvCriteriaQueryDestination(criteriaQuery, {
+          activeIfNew:false,
+          activateExisting:false
+        });
       }
       return;
     }
@@ -6881,22 +6901,20 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
       );
       const criteriaOpen = decision.kjvPassageQuery
-        ? openBlbDestination(
-            `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(decision.kjvPassageQuery).replace(/%20/g,'+')}`,
-            false,
-            false
-          )
+        ? openKjvCriteriaQueryDestination(decision.kjvPassageQuery, {
+            activeIfNew:false,
+            activateExisting:false
+          })
         : Promise.resolve(null);
       await Promise.all([referenceOpen, criteriaOpen, studyCapture]);
     } else if (parsedRefs.length === 1) {
       const studyCapture = recordStudyRefs(parsedRefs, expectedStudySessionId);
       const referenceOpen = openBlbDestination(decision.refs[0].url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
       const criteriaOpen = decision.kjvPassageQuery
-        ? openBlbDestination(
-            `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(decision.kjvPassageQuery).replace(/%20/g,'+')}`,
-            false,
-            false
-          )
+        ? openKjvCriteriaQueryDestination(decision.kjvPassageQuery, {
+            activeIfNew:false,
+            activateExisting:false
+          })
         : Promise.resolve(null);
       await Promise.all([referenceOpen, criteriaOpen, studyCapture]);
     }
