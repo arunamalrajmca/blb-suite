@@ -5738,6 +5738,17 @@ function removeQuotedTextFromSelection(source) {
   return String(source || '').replace(/[“”"]([^“”"]*)[“”"]/g, ' ');
 }
 
+function normalizeMixedReferenceResidualText(text) {
+  // Reference labels can leave their surrounding conjunction behind:
+  // "Philippians 2:12 and John 3:16 — free gift" becomes
+  // "and — free gift" after the references and cited verse wording are removed.
+  // Strip only boundary connectors; preserve conjunctions inside authored prose.
+  return String(text || '')
+    .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\\b\\s*)+/i, '')
+    .replace(/(?:\\s*\\b(?:and|or)\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
+    .trim();
+}
+
 function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
   const cacheKey = normalizeSelectedScriptureText(selectionText);
   // When explicit Bible references were already extracted, wording belonging
@@ -6437,6 +6448,9 @@ async function classifySelectionForBlb(selectionText) {
   // KJV wording. Unquoted prose remains eligible for generic corpus-derived
   // term retrieval.
   remainingText = removeQuotedTextFromSelection(remainingText);
+  if (extractedRefs.length) {
+    remainingText = normalizeMixedReferenceResidualText(remainingText);
+  }
 
   const remainingWordCount = (remainingText.match(/\S+/g) || []).length;
 
@@ -6780,6 +6794,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       .filter(Boolean);
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
+    residualText = normalizeMixedReferenceResidualText(residualText);
     // Use the same residual-prose extractor as classifySelectionForBlb.
     // A separate adjacent-pair fallback can discard stopwords and other
     // residual wording, producing a Criteria query that disagrees with the
