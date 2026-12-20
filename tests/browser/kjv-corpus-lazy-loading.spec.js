@@ -2019,3 +2019,39 @@ test('multi-reference selections route unique residual KJV wording through the s
   expect(result.destinations[0].activeIfNew).toBe(false);
   expect(result.destinations[0].activateExisting).toBe(false);
 });
+
+test('multi-reference selections fall back to one complete Criteria query when residual words match multiple verses', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const destinations = [];
+    const multiVerseCalls = [];
+    openBlbDestination = async (url, activeIfNew, activateExisting) => {
+      destinations.push({url, activeIfNew, activateExisting});
+    };
+    openBlbMultiVerseRefs = async (...args) => {
+      multiVerseCalls.push(args);
+      return {ok:true};
+    };
+    try {
+      await openSharedSelectionAction({
+        tabId:1,
+        tabUrl:'https://example.com/',
+        text:'Romans 3:23, John 3:16, and the Lord Jesus Christ',
+        behavior:{activeIfNew:true, activateExisting:true},
+        contextualReference:null,
+        contextualReferenceResolved:true
+      });
+      return {destinations, multiVerseCalls};
+    } finally {
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
+    }
+  });
+
+  expect(result.multiVerseCalls).toHaveLength(1);
+  expect(result.destinations).toHaveLength(1);
+  expect(result.destinations[0].url).toMatch(/\\/search\\/search\\.cfm\\?Criteria=the\\+Lord\\+Jesus\\+Christ$/);
+  expect(result.destinations[0].activeIfNew).toBe(false);
+  expect(result.destinations[0].activateExisting).toBe(false);
+});
