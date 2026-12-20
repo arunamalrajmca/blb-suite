@@ -804,7 +804,28 @@ function findSingleKjvPhraseMatch(value) {
   return match;
 }
 
-async function findSingleKjvCriteriaQueryMatch(value) {
+async async function findSingleKjvCriteriaAllWordsMatch(value) {
+  await ensureKjvVerseCorpusLoaded();
+  const source = normalizeOmniboxSearchPhrase(String(value || '').trim());
+  const terms = [...new Set(source.split(/\\s+/).filter(Boolean))];
+  if (!terms.length || !Array.isArray(KJV_CORPUS_VERSES)) return null;
+
+  // Match the same unquoted, whole-query semantics used by Criteria Search:
+  // every residual word must occur in the verse, but the words need not be
+  // contiguous. Direct navigation is safe only when exactly one verse
+  // contains the complete set of query words.
+  let soleMatch = null;
+  for (const entry of KJV_CORPUS_VERSES) {
+    if (!entry) continue;
+    const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
+    if (!terms.every(term => verseText.includes(' ' + term + ' '))) continue;
+    if (soleMatch) return null;
+    soleMatch = entry;
+  }
+  return soleMatch;
+}
+
+function findSingleKjvCriteriaQueryMatch(value) {
   await ensureKjvVerseCorpusLoaded();
   const source = String(value || '').trim();
   if (!source || !Array.isArray(KJV_CORPUS_VERSES)) return null;
