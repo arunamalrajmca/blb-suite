@@ -501,8 +501,13 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     const destination = result.destinations[0];
     expect(destination.url).toContain('/search/search.cfm?Criteria=');
     const query = decodeURIComponent(destination.url.split('Criteria=')[1].replace(/\+/g, ' '));
-    expect(query.toLowerCase()).toContain('all scripture is given by inspiration of god');
-    expect(query.toLowerCase()).toContain('for god so loved the world');
+    // The established Criteria extractor keeps concise quoted KJV search
+    // terms rather than reproducing every word of each selected quotation.
+    // Both independent terms must survive, and their union must remain
+    // ambiguous because they resolve to different verses.
+    expect(query.toLowerCase()).toContain('"all scripture is"');
+    expect(query.toLowerCase()).toContain('"for god so"');
+    expect(await findSingleKjvCriteriaQueryMatch(query)).toBeNull();
     expect(destination.activeIfNew).toBe(true);
     expect(destination.activateExisting).toBe(true);
   });
