@@ -684,11 +684,32 @@ test('Chrome Web Store is classified as sensitive and excluded from content-scri
 });
 
 
-test('exact sensitive-origin registrations exclude the origin before script execution', async ({extensionWorker}) => {
-  const exclusions = await extensionWorker.evaluate(() =>
-    sensitiveUrlExclusionPatternsForMatchPattern('https://chromewebstore.google.com/*')
-  );
-  expect(exclusions).toContain('https://chromewebstore.google.com/*');
+test('persistent registrations exclude every hostname rejected by the shared sensitive-host classifier', async ({extensionWorker}) => {
+  const result = await extensionWorker.evaluate(() => {
+    const curatedHosts = BLBShared.sensitiveSiteDomainSuffixes;
+    const derivedHosts = [
+      'example.ru',
+      'portal.example.gov.in',
+      'patient.healthcare-example.test',
+      'account.bank-example.test'
+    ];
+    const hosts = [
+      ...curatedHosts,
+      ...curatedHosts.map(host => 'portal.' + host),
+      ...derivedHosts
+    ];
+    return hosts.map(host => ({
+      host,
+      classifiedSensitive: BLBShared.isSensitiveSiteHostname(host),
+      exclusions: sensitiveUrlExclusionPatternsForMatchPattern('https://' + host + '/*')
+    }));
+  });
+
+  expect(result.length).toBeGreaterThan(0);
+  for (const item of result) {
+    expect(item.classifiedSensitive, item.host).toBe(true);
+    expect(item.exclusions, item.host).toContain('https://' + item.host + '/*');
+  }
 });
 
 
