@@ -5268,13 +5268,21 @@ function makeQuotedCriteriaOrQuery(terms) {
 // only after their candidates have been combined.
 function isExperimentalUnionResidualPhraseQualityCandidate(phrase) {
   const words = normalizeKjvPassageWords(phrase);
-  if (words.length !== 3) return true;
-  const meaningful = words.filter(word =>
-    !KJV_PASSAGE_STOPWORDS.has(word) &&
-    !KJV_PASSAGE_GENERIC_WORDS.has(word) &&
-    !['through','together','way','let'].includes(word)
-  );
-  return meaningful.length >= 2 || words.join(' ') === 'not in vain';
+  if (!words.length) return false;
+  // Short legacy terms must pass the same KJV phrase-index gate as the
+  // enhanced scanner; otherwise the union would reintroduce noisy pairs.
+  if (words.length === 2) return isKjvScannerCandidate(words.join(' '), 2);
+  if (words.length === 3) {
+    const meaningful = words.filter(word =>
+      !KJV_PASSAGE_STOPWORDS.has(word) &&
+      !KJV_PASSAGE_GENERIC_WORDS.has(word)
+    );
+    if (meaningful.length < 2 && words.join(' ') !== 'not in vain') return false;
+    return residualPhraseExistsInCorpus(words) === true;
+  }
+  // Four-or-more-word enhanced candidates have already passed the full KJV
+  // passage scanner. Keep them intact rather than splitting them into pairs.
+  return words.length >= 4;
 }
 
 // Experimental only: compare the legacy adjacent-pair residual scanner with
