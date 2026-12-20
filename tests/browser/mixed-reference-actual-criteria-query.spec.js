@@ -49,7 +49,7 @@ test('Grace Life actual Criteria destination matches the classifier query', asyn
   const criteria = result.destinations.find(item => item.url.includes('Criteria='));
   expect(criteria).toBeTruthy();
   const actualQuery = criteriaQueryFromUrl(criteria.url);
-  expect(actualQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
+  expect(actualQuery).not.toMatch(/\+\+\+|\(\s*\)/);
   expect(actualQuery).toBe(result.classifierQuery);
 });
 
@@ -61,5 +61,5 @@ test('ambiguous residual wording keeps one complete Criteria destination beside 
   const actualQuery = criteriaQueryFromUrl(result.destinations.find(item => item.url.includes('Criteria=')).url);
   expect(actualQuery).not.toBe('');
   expect(actualQuery).toBe(result.classifierQuery);
-  expect(actualQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
+  expect(actualQuery).not.toMatch(/\+\+\+|\(\s*\)/);
 });
