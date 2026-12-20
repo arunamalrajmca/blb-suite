@@ -6778,6 +6778,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       }
     }
 
+    // This branch can run before any KJV text-search classifier has loaded the verse corpus.
+    // Load only the verse entries needed to remove cited Scripture wording; the full
+    // corpus/index loader remains deferred until unique residual matching is required.
+    await ensureKjvVerseEntriesLoaded();
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     const residualQuery = residualText
