@@ -222,6 +222,7 @@ try {
     'tests/browser/facebook-selection-parser.spec.js',
     'tests/browser/substack-selection-parser.spec.js',
     'tests/browser/omnibox-command-routing.spec.js',
+    'tests/browser/shared-kjv-match-routing.spec.js',
     'tests/browser/omnibox-dictionary-routing.spec.js',
     'tests/browser/context-menu-visibility-event-lifecycle.spec.js',
     'tests/browser/bibleref-range-redirect-lifecycle.spec.js',
