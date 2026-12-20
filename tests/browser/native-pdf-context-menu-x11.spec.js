@@ -167,7 +167,10 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // Begin inside the first J (not in the blank margin before it), and finish
     // just beyond the final glyph. Starting outside the text produces no text
     // selection and therefore only the ordinary PDF page context menu.
-    const selectionStartX = pageCenterX - 58;
+    // The latest failure screenshot showed the drag now selects text, but
+    // Chromium's context menu reported only "hn 3:16". Move the start farther
+    // left so the initial J and following o are included in the native range.
+    const selectionStartX = pageCenterX - 84;
     const selectionEndX = pageCenterX + 69;
     console.log('Native PDF selection drag coordinates: ' + JSON.stringify({
       pageCenterX, centerY, selectionStartX, selectionEndX
