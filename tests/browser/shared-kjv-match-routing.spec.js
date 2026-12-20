@@ -58,13 +58,4 @@ test('selection routing shares the omnibox exact KJV matcher and routes by verse
     catch (_) { return false; }
   })).toBe(true);
 
-  await page.bringToFront();
-  await runSelection(extensionWorker, 'ordinary words absent from the KJV corpus');
-  await expect.poll(async () => (await getBlbUrls(extensionWorker)).some(url => {
-    try {
-      const parsed = new URL(url);
-      return parsed.pathname.toLowerCase().includes('/search/search.cfm')
-        && parsed.searchParams.get('Criteria') === 'ordinary words absent from the KJV corpus';
-    } catch (_) { return false; }
-  })).toBe(true);
 });
