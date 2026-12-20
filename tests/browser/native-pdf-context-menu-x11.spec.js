@@ -81,6 +81,20 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // extension URL, with the original .pdf URL nested in the viewer query.
     // Use the same production classifier as the context-menu eligibility path
     // instead of requiring the browser tab URL itself to end in .pdf.
+    const browserTabsAfterPdfNavigation = await extensionWorker.evaluate(async () =>
+      (await chrome.tabs.query({})).map(candidate => ({
+        id:candidate.id,
+        url:candidate.url || candidate.pendingUrl || '',
+        title:candidate.title || '',
+        active:!!candidate.active,
+        pdfViewer:isPdfViewerTab(candidate),
+        settingKey:pageSelectionSettingKeyFromTab(candidate)
+      }))
+    );
+    console.log('Browser tabs after native PDF navigation: ' + JSON.stringify({
+      playwrightUrl:pdfPage.url(),
+      tabs:browserTabsAfterPdfNavigation
+    }));
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
       return tabs.some(candidate => isPdfViewerTab(candidate));
