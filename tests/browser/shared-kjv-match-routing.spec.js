@@ -96,3 +96,42 @@ test('large paragraph selections route all extracted KJV terms together', async 
     catch (_) { return false; }
   })).toBe(true);
 });
+
+test('paragraph Criteria fallback is preserved when any extracted term is unmatched', async ({
+  extensionWorker
+}) => {
+  const destinations = await extensionWorker.evaluate(async () => {
+    const originalClassifier = classifySelectionForBlb;
+    const originalOpenDestination = openBlbDestination;
+    const originalOpenMultiVerse = openBlbMultiVerseRefs;
+    const opened = [];
+    classifySelectionForBlb = async () => ({
+      valid:true,
+      type:'KJV_PASSAGE',
+      text:'paragraph selection',
+      kjvPassageQuery:'"your own salvation" OR "phrase not found in the KJV corpus"'
+    });
+    openBlbDestination = async url => {
+      opened.push(String(url));
+      return {ok:true};
+    };
+    openBlbMultiVerseRefs = async () => {
+      throw new Error('MultiVerse must not replace an incomplete Criteria query');
+    };
+    try {
+      await openSelectedPdfBibleRefs(
+        'A long paragraph with extracted KJV terms and additional prose.',
+        {activeIfNew:true, activateExisting:true}
+      );
+      return opened;
+    } finally {
+      classifySelectionForBlb = originalClassifier;
+      openBlbDestination = originalOpenDestination;
+      openBlbMultiVerseRefs = originalOpenMultiVerse;
+    }
+  });
+
+  expect(destinations).toHaveLength(1);
+  const criteria = new URL(destinations[0]).searchParams.get('Criteria');
+  expect(criteria).toBe('"your own salvation" OR "phrase not found in the KJV corpus"');
+});
