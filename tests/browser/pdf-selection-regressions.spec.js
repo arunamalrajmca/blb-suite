@@ -229,6 +229,22 @@ test('Grace Life mixed-reference Criteria destination matches the classifier que
   expect(actualQuery).toBe(result.classifierQuery);
 });
 
+
+test('mixed references with trailing prose preserve the complete free gift Criteria query', async ({ extensionWorker }) => {
+  const selection = 'Philippians 2:12 and John 3:16 — free gift';
+  const result = await captureMixedReferenceDestinations(extensionWorker, selection);
+  expect(result.multiVerseCalls).toHaveLength(1);
+  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/phl/2/12/'),
+    expect.stringContaining('/kjv/jhn/3/16/')
+  ]));
+  expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(1);
+  const actualQuery = mixedReferenceCriteriaQueryFromUrl(result.destinations.find(item => item.url.includes('Criteria=')).url);
+  expect(actualQuery).not.toBe('');
+  expect(actualQuery).toBe(result.classifierQuery);
+  expect(actualQuery).toContain('free gift');
+});
+
 test('ambiguous mixed-reference residual wording retains the classifier Criteria query', async ({ extensionWorker }) => {
   const selection = 'Romans 3:23, John 3:16, and the Lord Jesus Christ';
   const result = await captureMixedReferenceDestinations(extensionWorker, selection);
