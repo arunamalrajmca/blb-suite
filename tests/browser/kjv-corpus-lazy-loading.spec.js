@@ -1983,7 +1983,7 @@ test('mixed explicit-reference selections route unique residual KJV wording dire
   expect(result.destinations[1].activateExisting).toBe(false);
 });
 
-test('multi-reference selections route unique residual KJV wording directly while preserving MultiVerse', async ({ extensionWorker }) => {
+test('multi-reference selections route unique residual KJV wording through the shared selection handler', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
@@ -1997,9 +1997,13 @@ test('multi-reference selections route unique residual KJV wording directly whil
       return {ok:true};
     };
     try {
-      await openSelectedPdfBibleRefs('Romans 3:23, John 3:16, and young man named Eutychus', {
-        activeIfNew:true,
-        activateExisting:true
+      await openSharedSelectionAction({
+        tabId:1,
+        tabUrl:'https://example.com/',
+        text:'Romans 3:23, John 3:16, and young man named Eutychus',
+        behavior:{activeIfNew:true, activateExisting:true},
+        contextualReference:null,
+        contextualReferenceResolved:true
       });
       return {destinations, multiVerseCalls};
     } finally {
@@ -2010,7 +2014,7 @@ test('multi-reference selections route unique residual KJV wording directly whil
 
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
+    expect.stringMatching(/\\/kjv\\/act\\/20\\/9\\/$/)
   ]);
   expect(result.destinations[0].activeIfNew).toBe(false);
   expect(result.destinations[0].activateExisting).toBe(false);
