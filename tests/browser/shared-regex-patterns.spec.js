@@ -654,55 +654,45 @@ test('all reference orders preserve the middle selection through parsing and fin
 });
 
 
-test('Chrome Web Store remains eligible for normal extension features when opted in', async ({extensionWorker}) => {
+test('Chrome Web Store is classified as sensitive and excluded from content-script injection', async ({extensionWorker}) => {
   const result = await extensionWorker.evaluate(async () => {
-    const originals = {
-      suiteEnabled:isSuiteEnabled,
-      permissionCheck:hasSelectionActionPermissionForTab,
-      pageEnabled:isPageButtonEnabledForHostname
+    const tab = {
+      id:987655,
+      url:'https://chromewebstore.google.com/detail/example-extension',
+      title:'Chrome Web Store'
     };
-    const previousSettings = await chrome.storage.local.get({
-      masterEnabled:true,
-      redirectEnabled:false
-    });
-    try {
-      await chrome.storage.local.set({masterEnabled:true,redirectEnabled:true});
-      isSuiteEnabled = async () => true;
-      hasSelectionActionPermissionForTab = async () => true;
-      isPageButtonEnabledForHostname = async () => true;
-      const tab = {
-        id:987655,
-        url:'https://chromewebstore.google.com/detail/example-extension',
-        title:'Chrome Web Store'
-      };
-      const settings = {
-        redirectEnabled:true,
-        pageSelectionButtonSites:{'chromewebstore.google.com':true},
-        doubleClickBlbSites:{'chromewebstore.google.com':true}
-      };
-      return {
-        scripts:contentScriptFilesForTab(tab, settings),
-        shouldInject:await shouldInjectContentScriptForTab(tab, settings),
-        contextMenu:await shouldShowBlbContextMenu(tab, 'John 3:16'),
-        hostnameBlocked:BLBShared.isSensitiveSiteHostname('chromewebstore.google.com'),
-        urlBlocked:BLBShared.isSensitiveSiteUrl(tab.url)
-      };
-    } finally {
-      isSuiteEnabled = originals.suiteEnabled;
-      hasSelectionActionPermissionForTab = originals.permissionCheck;
-      isPageButtonEnabledForHostname = originals.pageEnabled;
-      await chrome.storage.local.set(previousSettings);
-    }
+    const settings = {
+      redirectEnabled:true,
+      pageSelectionButtonSites:{'chromewebstore.google.com':true},
+      doubleClickBlbSites:{'chromewebstore.google.com':true}
+    };
+    return {
+      scripts:contentScriptFilesForTab(tab, settings),
+      shouldInject:await shouldInjectContentScriptForTab(tab, settings),
+      contextMenu:await shouldShowBlbContextMenu(tab, 'John 3:16'),
+      hostnameBlocked:BLBShared.isSensitiveSiteHostname('chromewebstore.google.com'),
+      urlBlocked:BLBShared.isSensitiveSiteUrl(tab.url),
+      legacyStoreBlocked:BLBShared.isSensitiveSiteUrl('https://chrome.google.com/webstore/detail/example')
+    };
   });
-  expect(result.scripts).toContain('content.js');
-  expect(result.shouldInject).toBe(true);
-  expect(result.contextMenu).toBe(true);
-  expect(result.hostnameBlocked).toBe(false);
-  expect(result.urlBlocked).toBe(false);
+  expect(result.scripts).toEqual([]);
+  expect(result.shouldInject).toBe(false);
+  expect(result.contextMenu).toBe(false);
+  expect(result.hostnameBlocked).toBe(true);
+  expect(result.urlBlocked).toBe(true);
+  expect(result.legacyStoreBlocked).toBe(true);
 });
 
 
-test('sensitive hostname suffix index preserves every curated suffix and rejects lookalikes', async ({ extensionWorker }) => {
+test('exact sensitive-origin registrations exclude the origin before script execution', async ({extensionWorker}) => {
+  const exclusions = await extensionWorker.evaluate(() =>
+    sensitiveUrlExclusionPatternsForMatchPattern('https://chromewebstore.google.com/*')
+  );
+  expect(exclusions).toContain('https://chromewebstore.google.com/*');
+});
+
+
+test('sensitive hostname suffix indextest('sensitive hostname suffix index preserves every curated suffix and rejects lookalikes', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => {
     const suffixes = BLBShared.sensitiveSiteDomainSuffixes;
     return {
