@@ -385,6 +385,20 @@ try {
     'isolated omnibox changes must not pull in unrelated core user-action regressions');
   console.log('PASS: isolated background omnibox changes honor focused browser coverage');
 
+  // Shared KJV selection routing has a dedicated browser regression and should
+  // not fan an isolated matcher change out to unrelated background suites.
+  resetScenario(base);
+  write('extension/background.js', '// shared KJV selection routing change\n');
+  write('tests/browser/shared-kjv-match-routing.spec.js', '// shared KJV routing regression\n');
+  commit('change shared KJV selection routing with focused regression');
+  result = selectorResult(base);
+  assertValue(result, 'full_browser_suite', false, 'isolated shared KJV selection routing');
+  assert(result.values.changed_specs.includes('tests/browser/shared-kjv-match-routing.spec.js'),
+    'shared KJV selection routing must select its dedicated browser regression');
+  assert(!result.values.changed_specs.includes('tests/browser/e2e-core-user-actions.spec.js'),
+    'shared KJV selection routing must not select unrelated core user-action coverage');
+  console.log('PASS: shared KJV selection routing uses focused browser coverage');
+
   // A complete Study service extraction is the one paired background change
   // allowed to use the Study-only browser gate; arbitrary background edits remain broad.
   resetScenario(base);
