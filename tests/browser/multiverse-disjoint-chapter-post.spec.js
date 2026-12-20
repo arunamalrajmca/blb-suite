@@ -193,9 +193,9 @@ test('250-point mixed-reference selection preserves source conjunctions and filt
     const normalized = normalizeSelectedScriptureText(rawSelection);
     const source = stripLeadingSelectionMarkers(normalized);
     const refs = extractBibleRefsFromSelectedTextUncached(source);
-    let remaining = source.replace(/(?:\\(\\s*)?((?:[1-3]\\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\\s+\\d+\\s*:\\s*\\d+(?:\\s*-\\s*\\d+)?(?:\\s*\\))?/gi, match => {
+    let remaining = source.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, match => {
       const inner = match.replace(/[()]/g, '').trim();
-      return resolveBibleBook(inner.replace(/\\s+\\d+\\s*:\\s*\\d+(?:\\s*-\\s*\\d+)?$/, '') || '') ? ' ' : match;
+      return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
     });
     const excludedVerseTexts = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
     const afterCitedVerseRemoval = removeKjvVerseTextFromSelection(remaining, refs);
@@ -233,7 +233,7 @@ test('250-point mixed-reference selection preserves source conjunctions and filt
           accepted,
           sourceWordOffsets:offsets,
           contexts,
-          callStack:String(new Error().stack || '').split('\\n').slice(1,5)
+          callStack:String(new Error().stack || '').split('\n').slice(1,5)
         });
       }
       return accepted;
@@ -276,7 +276,7 @@ test('250-point mixed-reference selection preserves source conjunctions and filt
   expect(trace.criteriaQuery).toContain('joy in god');
   // This diagnostic records the unchanged source extractor output. The stricter
   // weak-fragment rule is intentionally applied only in the experimental union.
-  expect(trace.criteriaQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
+  expect(trace.criteriaQuery).not.toMatch(/\+\+\+|\(\s*\)/);
 });
 
 
@@ -331,7 +331,7 @@ test('250-point selection experimental union preserves both extraction approache
   expect(result.enhancedTerms.length).toBeGreaterThan(0);
   expect(new Set(result.unionTerms).size).toBe(result.unionTerms.length);
   for (const phrase of [...result.legacyTerms, ...result.enhancedTerms]) {
-    const normalized = phrase.toLowerCase().replace(/\\s+/g, ' ').trim();
+    const normalized = phrase.toLowerCase().replace(/\s+/g, ' ').trim();
     if (isExperimentalUnionResidualPhraseQualityCandidate(normalized)) {
       expect(result.unionTerms).toContain(normalized);
     } else {
