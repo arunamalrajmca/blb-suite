@@ -72,6 +72,7 @@ test('large paragraph selections route all extracted KJV terms together', async 
   const extraction = await extensionWorker.evaluate(async selectedText => {
     await ensureKjvVerseCorpusLoaded();
     const query = extractKjvPassageSearchQuery(selectedText);
+    const decision = await classifySelectionForBlb(selectedText);
     const terms = [...String(query || '').matchAll(/"([^"]+)"/g)].map(match => match[1]);
     const termMatches = terms.map(term => ({
       term,
@@ -81,10 +82,11 @@ test('large paragraph selections route all extracted KJV terms together', async 
     for (const item of termMatches) {
       for (const ref of item.refs) uniqueRefs.set(ref.join(':'), ref);
     }
-    return {query, terms, termMatches, refs:[...uniqueRefs.values()]};
+    return {query, decisionType:decision.type, terms, termMatches, refs:[...uniqueRefs.values()]};
   }, paragraph);
 
   expect(extraction.query).toBeTruthy();
+  expect(extraction.decisionType).toBe('KJV_PASSAGE');
   expect(extraction.terms.length).toBeGreaterThan(1);
   expect(extraction.termMatches.every(item => item.refs.length > 0)).toBe(true);
   expect(extraction.refs).toContainEqual([50, 2, 12]);
