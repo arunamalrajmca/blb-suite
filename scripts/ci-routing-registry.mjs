@@ -48,7 +48,8 @@ export const featureSpecs = [
       "tests/browser/blb-passive-new-tab-targets.spec.js",
       "tests/browser/omnibox-dictionary-routing.spec.js",
       "tests/browser/study-session-concurrency.spec.js",
-      "tests/browser/scripttagger-global-injection.spec.js"
+      "tests/browser/scripttagger-global-injection.spec.js",
+      "tests/browser/browser-restricted-page-injection.spec.js"
     ]
   },
   {
