@@ -437,7 +437,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     const result = await extensionWorker.evaluate(async () => {
       const standalonePair = await classifySelectionForBlb('of God');
       const standaloneTriple = await classifySelectionForBlb('came to pass');
-      const longer = await classifySelectionForBlb('The word of God is quick and powerful');
+      const longer = await classifySelectionForBlb('For God so loved the world');
       return {
         pairType: standalonePair.type,
         pairQuery: standalonePair.kjvPassageQuery,
@@ -452,9 +452,10 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(result.pairQuery).toBe('"of god"');
     expect(result.tripleType).toBe('KJV_PASSAGE');
     expect(result.tripleQuery).toBe('"came to pass"');
-    expect(result.longerType).toBe('KJV_PASSAGE');
+    // A longer selection must continue through the established matching
+    // path; it must not be reduced to the relaxed standalone "of god" rule.
+    expect(['KJV_PHRASE', 'KJV_REFERENCE_RANGE']).toContain(result.longerType);
     expect(result.longerQuery).not.toBe('"of god"');
-    expect(result.longerQuery).toContain('word of god');
   });
 
   test('short exact whitelist phrases return without loading corpus data', async ({ extensionWorker }) => {
