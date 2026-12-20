@@ -6839,7 +6839,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         chapter:resolved.chapter,
         from:resolved.from,
         to:resolved.to,
-        text:entry[3] || term,
+        text:entry[3] || cleanedText,
         url:resolved.url
       });
     }
