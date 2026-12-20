@@ -1974,8 +1974,8 @@ test('mixed explicit-reference selections route unique residual KJV wording dire
   });
 
   expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\\/kjv\\/rom\\/3\\/23\\/$/),
-    expect.stringMatching(/\\/kjv\\/act\\/20\\/9\\/$/)
+    expect.stringMatching(/\/kjv\/rom\/3\/23\/$/),
+    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
   ]);
   expect(result.destinations[0].activeIfNew).toBe(true);
   expect(result.destinations[0].activateExisting).toBe(true);
@@ -2010,7 +2010,7 @@ test('multi-reference selections route unique residual KJV wording directly whil
 
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\\/kjv\\/act\\/20\\/9\\/$/)
+    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
   ]);
   expect(result.destinations[0].activeIfNew).toBe(false);
   expect(result.destinations[0].activateExisting).toBe(false);
