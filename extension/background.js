@@ -5264,6 +5264,46 @@ function makeQuotedCriteriaOrQuery(terms) {
   return unique.map(term => `"${term.replace(/"/g, '')}"`).join(' OR ');
 }
 
+// Experimental only: compare the legacy adjacent-pair residual scanner with
+// the newer full KJV passage scanner, then union their terms. This helper is
+// deliberately not wired into production routing until the 250-point fixture
+// proves that the combined output is better without harming existing cases.
+function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, excludedVerseTexts = []) {
+  const legacyQuery = extractResidualProseShortCriteriaQuery(selectionText, excludedVerseTexts);
+  const enhancedQuery = extractKjvPassageSearchQuery(
+    selectionText,
+    excludedVerseTexts,
+    {allowResidualProseTerms:true}
+  );
+  const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
+    .map(match => normalizeKjvPassageWords(match[1]).join(' '))
+    .filter(Boolean);
+  const terms = [];
+  const seen = new Set();
+  for (const term of [...parseTerms(legacyQuery), ...parseTerms(enhancedQuery)]) {
+    if (seen.has(term)) continue;
+    const words = term.split(/\s+/);
+    // Apply the stricter three-word quality rule after union, not inside either
+    // source extractor. Two-word legacy phrases remain independently eligible.
+    if (words.length === 3) {
+      const meaningful = words.filter(word =>
+        !KJV_PASSAGE_STOPWORDS.has(word) &&
+        !KJV_PASSAGE_GENERIC_WORDS.has(word) &&
+        !['through','together','way','let'].includes(word)
+      );
+      if (meaningful.length < 2 && term !== 'not in vain') continue;
+    }
+    seen.add(term);
+    terms.push(term);
+  }
+  return {
+    legacyQuery,
+    enhancedQuery,
+    unionQuery:makeQuotedCriteriaOrQuery(terms) || null,
+    terms
+  };
+}
+
 function longestCommonKjvPassage(selectionWords, verseWords, seedPositions) {
   if (selectionWords.length < KJV_PASSAGE_MIN_WORDS || verseWords.length < KJV_PASSAGE_MIN_WORDS) return null;
   let best = null;
@@ -5690,12 +5730,14 @@ function isResidualProseShortKjvPhraseCandidate(phraseWords) {
   if (normalized.length === 3) {
     const residualGenericWords = new Set(['through','together','way','let']);
     const residualContentWords = normalized.filter(w => !KJV_PASSAGE_STOPWORDS.has(w) && !residualGenericWords.has(w) && !KJV_PASSAGE_GENERIC_WORDS.has(w));
-    // Three-word residuals need at least two meaningful words. Keep only the
-    // established compact idiom exception; otherwise common grammatical
-    // continuations such as "is the power" and "to our works" become noisy
-    // standalone Criteria terms merely because they occur in the KJV.
-    const isApprovedOneContentWordExpression = phrase === 'not in vain';
-    if (residualContentWords.length < 2 && !isApprovedOneContentWordExpression) return false;
+    if (residualContentWords.length < 1) return false;
+    // A one-content-word three-word phrase is admitted only when the phrase
+    // begins with a stopword and ends with its content word. This keeps useful
+    // expressions such as "not in vain" while avoiding broader continuations
+    // such as "through faith and" that would change an existing Criteria term.
+    const firstIsStop = KJV_PASSAGE_STOPWORDS.has(normalized[0]);
+    const lastIsContent = !KJV_PASSAGE_STOPWORDS.has(normalized[2]) && !KJV_PASSAGE_GENERIC_WORDS.has(normalized[2]);
+    if (residualContentWords.length === 1 && (!firstIsStop || !lastIsContent)) return false;
     if (residualContentWords.length === 1 && countResidualKjvPhraseOccurrences(normalized) > 4) return false;
   }
   if (normalized.length === 2) return isResidualProseShortKjvPhraseInCorpus(normalized);
