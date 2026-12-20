@@ -85,16 +85,6 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // reports the final snapshot in assertion failures, making Chromium's URL,
     // title, and production classifier result visible even when test stdout is
     // suppressed by the CI runner.
-    const browserTabsAfterPdfNavigation = await extensionWorker.evaluate(async () =>
-      (await chrome.tabs.query({})).map(candidate => ({
-        id:candidate.id,
-        url:candidate.url || candidate.pendingUrl || '',
-        title:candidate.title || '',
-        active:!!candidate.active,
-        pdfViewer:isPdfViewerTab(candidate),
-        settingKey:pageSelectionSettingKeyFromTab(candidate)
-      }))
-    );
     await expect.poll(() => extensionWorker.evaluate(async () =>
       (await chrome.tabs.query({})).map(candidate => ({
         id:candidate.id,
