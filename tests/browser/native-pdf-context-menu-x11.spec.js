@@ -80,13 +80,13 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
       return tabs.some(candidate =>
-        /\\.pdf(?:$|[?#])/i.test(String(candidate.url || candidate.pendingUrl || ''))
+        /\.pdf(?:$|[?#])/i.test(String(candidate.url || candidate.pendingUrl || ''))
       );
     }), {timeout:20000}).toBe(true);
     const nativePdfTab = await extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
       return tabs.find(tab =>
-        /\\.pdf(?:$|[?#])/i.test(String(tab.url || tab.pendingUrl || ''))
+        /\.pdf(?:$|[?#])/i.test(String(tab.url || tab.pendingUrl || ''))
       ) || null;
     });
     expect(nativePdfTab?.id).toBeTruthy();
@@ -113,7 +113,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       active:true, pdfViewer:true,
       masterEnabled:true, pdfSettingEnabled:true, menuEligible:true
     });
-    expect(nativePdfTab.url || '').toMatch(/\\.pdf(?:$|[?#])/i);
+    expect(nativePdfTab.url || '').toMatch(/\.pdf(?:$|[?#])/i);
 
     // Focus the rendered PDF text and select it with a real native pointer
     // drag. Ctrl+A is unreliable in Chromium's PDF viewer on headless X11:
