@@ -5519,7 +5519,7 @@ function findKjvVerseRangeForSelection(selectionText) {
   // never a semantic decision; it only narrows the exact-match candidates.
   // Likewise, a contiguous match spanning multiple verses is not a single
   // verse result and therefore cannot use the direct-verse path.
-  if ( (bestMatchedVerseIndexes.size !== 1) || !best) return null;
+  if (bestMatchedVerseIndexes.size !== 1 || !best) return null;
   if (best.from !== best.to) return null;
   return best;
 }
