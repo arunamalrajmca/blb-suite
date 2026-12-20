@@ -2357,12 +2357,17 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   const normalizedHostname = hostname.toLowerCase().replace(/^\*\./, '');
   // Browser-restricted destinations are excluded independently of the
   // sensitive-site URL policy, including broad HTTPS registrations.
-  const exclusions = new Set([
+  const browserRestrictedPatterns = [
     'https://chromewebstore.google.com/*',
     'http://chromewebstore.google.com/*',
     'https://chrome.google.com/webstore*',
     'http://chrome.google.com/webstore*'
-  ]);
+  ];
+  const patternCanMatchRestrictedHost = hostname === '*' ||
+    hostname.includes('*') ||
+    hostname === 'chromewebstore.google.com' ||
+    hostname === 'chrome.google.com';
+  const exclusions = new Set(patternCanMatchRestrictedHost ? browserRestrictedPatterns : []);
   if (BLBShared.isTrustedBibleRelatedHostname(normalizedHostname)) return [...exclusions];
   const keywords = new Set([
     ...(Array.isArray(BLBShared.sensitiveSiteUrlKeywords) ? BLBShared.sensitiveSiteUrlKeywords : []),
