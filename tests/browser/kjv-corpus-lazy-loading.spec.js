@@ -522,7 +522,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(String(query).trim()).replace(/%20/g, '+')}`;
       const tabBehavior = { activeIfNew: true, activateExisting: true };
       const cases = [
-        { query: 'Eutychus', expected: /kjv/act/20/9/ },
+        { query: 'Eutychus', expected: `${BLB_HOME_URL}kjv/act/20/9/` },
         { query: 'all scripture is given by inspiration of God', expected: `${BLB_HOME_URL}kjv/2ti/3/16/` },
         { query: 'For God so loved the world,', expected: `${BLB_HOME_URL}kjv/jhn/3/16/` },
         { query: 'all scripture is', expected: `${BLB_HOME_URL}kjv/2ti/3/16/` },
@@ -539,7 +539,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         },
         {
           query: '"Eutychus" OR "phrase not found in the KJV corpus"',
-          expected: /kjv/act/20/9/
+          expected: `${BLB_HOME_URL}kjv/act/20/9/`
         }
       ];
       try {
