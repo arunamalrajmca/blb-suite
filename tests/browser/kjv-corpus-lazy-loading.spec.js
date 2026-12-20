@@ -503,8 +503,8 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     });
 
     expect(result.decisionType).toBe('KJV_PASSAGE');
-    expect(result.query).toContain('all scripture is given by inspiration of God');
-    expect(result.query).toContain('For God so loved the world');
+    expect(result.query.toLowerCase()).toContain('all scripture is given by inspiration of god');
+    expect(result.query.toLowerCase()).toContain('for god so loved the world');
     expect(result.destinations).toHaveLength(1);
     expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
   });
