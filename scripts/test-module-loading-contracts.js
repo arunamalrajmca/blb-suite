@@ -220,14 +220,16 @@ if (!importMatch) {
   const phraseIndexLoadsAfterRangeCheck = corpusRangeCallIndex >= 0
     && residualCriteriaBranchIndex > corpusRangeCallIndex
     && deferredPhraseIndexLoadIndex > residualCriteriaBranchIndex;
-  if (!background.includes('if (/\\s/.test(normalizeOmniboxSearchPhrase(phrase))) {\n        await ensureKjvVerseEntriesLoaded();\n      } else {\n        await ensureKjvVerseCorpusLoaded();\n      }\n      const singleMatch = findSingleKjvPhraseMatch(phrase)')
-      || !background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
+  if (!background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
       || !background.includes('if (/\\s/.test(normalizedOmniboxPhrase)) {\n      await ensureKjvVerseEntriesLoaded();\n    } else {\n      await ensureKjvVerseCorpusLoaded();\n    }')
       || !background.includes('if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();\n  const singleKjvWordMatch =')
       || !background.includes('if (normalizeKjvPassageWords(source).length >= 5) await ensureKjvVerseCorpusLoaded();')
       || !background.includes('const corpusRange = findKjvVerseRangeForSelection(source)')
       || !phraseIndexLoadsAfterRangeCheck
-      || !background.includes('await ensureKjvVerseCorpusLoaded();\n    const singleMatch = findSingleKjvPhraseMatch(cleanedText)')) {
+      || !background.includes('async function findSingleKjvCriteriaQueryMatch(value) {\n  await ensureKjvVerseCorpusLoaded();')
+      || !background.includes('async function openKjvCriteriaQueryDestination(query, tabBehavior = {}) {\n  const singleMatch = await findSingleKjvCriteriaQueryMatch(query);')
+      || !background.includes('await openKjvCriteriaQueryDestination(decision.kjvPassageQuery')
+      || !background.includes('await openKjvCriteriaQueryDestination(query')) {
     fail('omnibox, selection classification, and direct-verse optimizations await corpus and phrase data only at their data-dependent decision points');
   } else {
     pass('omnibox, selection classification, and direct-verse optimizations defer corpus and phrase data until their decision points');
