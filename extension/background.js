@@ -5690,14 +5690,12 @@ function isResidualProseShortKjvPhraseCandidate(phraseWords) {
   if (normalized.length === 3) {
     const residualGenericWords = new Set(['through','together','way','let']);
     const residualContentWords = normalized.filter(w => !KJV_PASSAGE_STOPWORDS.has(w) && !residualGenericWords.has(w) && !KJV_PASSAGE_GENERIC_WORDS.has(w));
-    if (residualContentWords.length < 1) return false;
-    // A one-content-word three-word phrase is admitted only when the phrase
-    // begins with a stopword and ends with its content word. This keeps useful
-    // expressions such as "not in vain" while avoiding broader continuations
-    // such as "through faith and" that would change an existing Criteria term.
-    const firstIsStop = KJV_PASSAGE_STOPWORDS.has(normalized[0]);
-    const lastIsContent = !KJV_PASSAGE_STOPWORDS.has(normalized[2]) && !KJV_PASSAGE_GENERIC_WORDS.has(normalized[2]);
-    if (residualContentWords.length === 1 && (!firstIsStop || !lastIsContent)) return false;
+    // Three-word residuals need at least two meaningful words. Keep only the
+    // established compact idiom exception; otherwise common grammatical
+    // continuations such as "is the power" and "to our works" become noisy
+    // standalone Criteria terms merely because they occur in the KJV.
+    const isApprovedOneContentWordExpression = phrase === 'not in vain';
+    if (residualContentWords.length < 2 && !isApprovedOneContentWordExpression) return false;
     if (residualContentWords.length === 1 && countResidualKjvPhraseOccurrences(normalized) > 4) return false;
   }
   if (normalized.length === 2) return isResidualProseShortKjvPhraseInCorpus(normalized);
