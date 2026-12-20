@@ -199,6 +199,7 @@ try {
     
     'tests/browser/blb-non-kjv-redirect.spec.js',
     'tests/browser/scripttagger-global-injection.spec.js',
+    'tests/browser/browser-restricted-page-injection.spec.js',
     'tests/browser/e2e-core-user-actions.spec.js',
     'tests/browser/multiverse-tab-reuse.spec.js',
     'tests/browser/multiverse-contiguous-range-routing.spec.js',
