@@ -59,3 +59,40 @@ test('selection routing shares the omnibox exact KJV matcher and routes by verse
   })).toBe(true);
 
 });
+
+test('large paragraph selections route all extracted KJV terms together', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({masterEnabled:true});
+  await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
+  await expect(page.locator('body')).toBeVisible();
+
+  const paragraph = 'Believers should work out your own salvation with fear and trembling. The word of the LORD endureth for ever.';
+  const extraction = await extensionWorker.evaluate(async selectedText => {
+    await ensureKjvVerseCorpusLoaded();
+    const query = extractKjvPassageSearchQuery(selectedText);
+    const terms = [...String(query || '').matchAll(/"([^"]+)"/g)].map(match => match[1]);
+    const termMatches = terms.map(term => ({
+      term,
+      refs:findKjvPhraseMatches(term).map(entry => entry.slice(0,3).map(Number))
+    }));
+    const uniqueRefs = new Map();
+    for (const item of termMatches) {
+      for (const ref of item.refs) uniqueRefs.set(ref.join(':'), ref);
+    }
+    return {query, terms, termMatches, refs:[...uniqueRefs.values()]};
+  }, paragraph);
+
+  expect(extraction.query).toBeTruthy();
+  expect(extraction.terms.length).toBeGreaterThan(1);
+  expect(extraction.termMatches.every(item => item.refs.length > 0)).toBe(true);
+  expect(extraction.refs).toContainEqual([50, 2, 12]);
+  expect(extraction.refs).toContainEqual([60, 1, 25]);
+
+  await runSelection(extensionWorker, paragraph);
+  await expect.poll(async () => (await getBlbUrls(extensionWorker)).some(url => {
+    try { return new URL(url).pathname.toLowerCase().startsWith('/tools/multiverse.cfm'); }
+    catch (_) { return false; }
+  })).toBe(true);
+});
