@@ -692,7 +692,7 @@ test('exact sensitive-origin registrations exclude the origin before script exec
 });
 
 
-test('sensitive hostname suffix indextest('sensitive hostname suffix index preserves every curated suffix and rejects lookalikes', async ({ extensionWorker }) => {
+test('sensitive hostname suffix index preserves every curated suffix and rejects lookalikes', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => {
     const suffixes = BLBShared.sensitiveSiteDomainSuffixes;
     return {
