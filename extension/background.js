@@ -2341,7 +2341,8 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   if (!match) return [];
   const [, scheme, hostname] = match;
   const normalizedHostname = hostname.toLowerCase().replace(/^\*\./, '');
-  if (BLBShared.isTrustedBibleRelatedHostname(normalizedHostname)) return [];
+  const sensitiveHostname = BLBShared.isSensitiveSiteHostname(normalizedHostname);
+  if (BLBShared.isTrustedBibleRelatedHostname(normalizedHostname) && !sensitiveHostname) return [];
   const keywords = new Set([
     ...(Array.isArray(BLBShared.sensitiveSiteUrlKeywords) ? BLBShared.sensitiveSiteUrlKeywords : []),
     'tamil', 'tamizh'
@@ -2352,7 +2353,7 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   const exclusions = new Set();
   // Exact-origin registrations for curated sensitive hosts must be excluded
   // before Chromium attempts injection, using the same shared hostname list.
-  if (BLBShared.isSensitiveSiteHostname(normalizedHostname)) {
+  if (sensitiveHostname) {
     exclusions.add(`${scheme}://${hostname}/*`);
   }
 
