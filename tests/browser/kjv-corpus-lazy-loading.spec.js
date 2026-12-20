@@ -460,16 +460,19 @@ test.describe('On-demand normalized KJV corpus loading', () => {
 
   test('a Criteria query with one distinct KJV verse result resolves directly, while ambiguous queries do not', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
+      const singleWord = await findSingleKjvCriteriaQueryMatch('inspiration');
       const single = await findSingleKjvCriteriaQueryMatch('all scripture is given by inspiration of God');
       const sameVerseOr = await findSingleKjvCriteriaQueryMatch('"all scripture is given" OR "by inspiration of God"');
       const ambiguous = await findSingleKjvCriteriaQueryMatch('the Lord');
       return {
+        singleWord: singleWord?.slice(0, 3) || null,
         single: single?.slice(0, 3) || null,
         sameVerseOr: sameVerseOr?.slice(0, 3) || null,
         ambiguous: ambiguous?.slice(0, 3) || null
       };
     });
 
+    expect(result.singleWord).toEqual([55, 3, 16]);
     expect(result.single).toEqual([55, 3, 16]);
     expect(result.sameVerseOr).toEqual([55, 3, 16]);
     expect(result.ambiguous).toBeNull();
