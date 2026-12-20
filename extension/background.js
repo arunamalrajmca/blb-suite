@@ -716,13 +716,13 @@ function parseSearchInputForFallback(text) {
   const lower = text.toLowerCase();
   let criteria = text, bookNumber = null, csr = null, matches = [];
   SEARCH_RANGES.forEach(r => {
-    const re = new RegExp("\\b" + r.keyword + "\\b","g");
+    const re = new RegExp("\b" + r.keyword + "\b","g");
     let m; while ((m=re.exec(lower))) matches.push({type:"range",value:r.csr,start:m.index,end:m.index+m[0].length});
   });
   bookData.forEach(b => {
     [...new Set([b.name,b.urlKey,b.bookNumber,...(b.aliases||[])])].forEach(id => {
       const safe = id.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-      const re = new RegExp("\\b"+safe+"\\b","g");
+      const re = new RegExp("\b"+safe+"\b","g");
       let m; while ((m=re.exec(lower))) matches.push({type:"book",value:b.bookNumber,start:m.index,end:m.index+m[0].length});
     });
   });
@@ -807,7 +807,7 @@ function findSingleKjvPhraseMatch(value) {
 async function findSingleKjvCriteriaAllWordsMatch(value) {
   await ensureKjvVerseCorpusLoaded();
   const source = normalizeOmniboxSearchPhrase(String(value || '').trim());
-  const terms = [...new Set(source.split(/\\s+/).filter(Boolean))];
+  const terms = [...new Set(source.split(/\s+/).filter(Boolean))];
   if (!terms.length || !Array.isArray(KJV_CORPUS_VERSES)) return null;
 
   // Match the same unquoted, whole-query semantics used by Criteria Search:
@@ -3978,7 +3978,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         // numeric reference fragments. Keep this guard at the dispatch boundary
         // so every content-script caller is protected, even if its classifier
         // accidentally supplies criteriaSearchText.
-        if (criteriaSearchText && /^[\\d\\s:.,;\\-–—]+$/.test(criteriaSearchText)) {
+        if (criteriaSearchText && /^[\\d\s:.,;\\-–—]+$/.test(criteriaSearchText)) {
           sendResponse({ok:false, reason:'numeric-only-criteria-search'});
           return true;
         }
@@ -4614,11 +4614,11 @@ function extractBibleRefsFromSelectedTextUncached(text) {
             book,
             form: clean,
             re: new RegExp(
-              (numericBookForm || /^(?:[1-3]|i{1,3})\s+/i.test(clean) ? '' : '(?<![1-3]\\s)(?<!i\\s)(?<!ii\\s)(?<!iii\\s)') +
+              (numericBookForm || /^(?:[1-3]|i{1,3})\s+/i.test(clean) ? '' : '(?<![1-3]\s)(?<!i\s)(?<!ii\s)(?<!iii\s)') +
               '(?<![A-Za-z0-9])' +
-              escapePattern(clean).replace(/\s+/g, '\\s+') +
+              escapePattern(clean).replace(/\s+/g, '\s+') +
               bookBoundary +
-              '\\s*(\\d+)\\s*:\\s*(\\d+)(?:\\s*-\\s*(\\d+))?(?!\\d)(?!-(?!\\s*\\d))',
+              '\s*(\\d+)\s*:\s*(\\d+)(?:\s*-\s*(\\d+))?(?!\\d)(?!-(?!\s*\\d))',
               'gi'
             )
           });
@@ -4913,8 +4913,8 @@ function extractBibleRefsFromSelectedTextUncached(text) {
       if (isShadowedBookMatch(m.index)) continue;
       const prefixStart = Math.max(0, m.index - 8);
       const prefix = source.slice(prefixStart, m.index);
-      const prefixMatch = prefix.match(/(?:^|\\s)((?:[1-3]|i{1,3})\\s+)$/i);
-      if (prefixMatch && !/^(?:[1-3]|i{1,3})\\s+/i.test(item.form)) {
+      const prefixMatch = prefix.match(/(?:^|\s)((?:[1-3]|i{1,3})\s+)$/i);
+      if (prefixMatch && !/^(?:[1-3]|i{1,3})\s+/i.test(item.form)) {
         const combined = prefixMatch[1] + item.form;
         if (resolveBook(combined)) continue;
       }
@@ -5104,7 +5104,7 @@ const selectionBookNamePatterns = (() => {
     // They must never act as generic book-name hits inside ordinary prose.
     .filter(alias => alias.length >= 3)
     .sort((a,b) => b.length - a.length)
-    .map(alias => new RegExp(`(?<![A-Za-z0-9])${escapeRegex(alias).replace(/\s+/g, '\\s+')}(?![A-Za-z0-9])`, 'i'));
+    .map(alias => new RegExp(`(?<![A-Za-z0-9])${escapeRegex(alias).replace(/\s+/g, '\s+')}(?![A-Za-z0-9])`, 'i'));
 })();
 
 function selectionContainsBibleBookName(selectionText) {
@@ -6800,8 +6800,8 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     residualText = removeQuotedTextFromSelection(residualText);
     const residualQuery = residualText
       .trim()
-      .replace(/^\\s*(?:and|or)\\b\\s*/i, '')
-      .replace(/\\s*\\b(?:and|or)\\s*$/i, '')
+      .replace(/^\s*(?:and|or)\b\s*/i, '')
+      .replace(/\s*\b(?:and|or)\s*$/i, '')
       .trim();
     const uniqueResidualMatch = residualQuery
       ? await findSingleKjvCriteriaAllWordsMatch(residualQuery)
