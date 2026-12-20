@@ -2350,6 +2350,11 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   const boundarySuffixes = ['/', '-', '%20', '+', '&', '?'];
   const shortBoundaryKeywords = new Set(['lab', 'claim', 'tax', 'legal', 'hospital', 'medical', 'clinic']);
   const exclusions = new Set();
+  // Exact-origin registrations for curated sensitive hosts must be excluded
+  // before Chromium attempts injection, using the same shared hostname list.
+  if (BLBShared.isSensitiveSiteHostname(normalizedHostname)) {
+    exclusions.add(`${scheme}://${hostname}/*`);
+  }
 
   for (const value of keywords) {
     const keyword = String(value || '').trim().toLowerCase();
