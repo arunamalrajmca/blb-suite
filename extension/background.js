@@ -5744,8 +5744,8 @@ function normalizeMixedReferenceResidualText(text) {
   // "and — free gift" after the references and cited verse wording are removed.
   // Strip only boundary connectors; preserve conjunctions inside authored prose.
   return String(text || '')
-    .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\\b\\s*)+/i, '')
-    .replace(/(?:\\s*\\b(?:and|or)\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
+    .replace(/^\s*(?:(?:[,;&:()[\]{}.!?\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
+    .replace(/(?:\s*\b(?:and|or)\s*(?:[,;&:()[\]{}.!?\-–—]+\s*)*)+$/i, '')
     .trim();
 }
 
