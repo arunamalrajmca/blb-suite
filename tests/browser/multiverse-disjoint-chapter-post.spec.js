@@ -179,3 +179,77 @@ test('unique mixed-reference residual wording still opens its single KJV verse d
   expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(0);
   expect(result.destinations.filter(item => /\/kjv\/act\/20\/9\/$/.test(item.url))).toHaveLength(1);
 });
+
+
+test('250-point mixed-reference selection preserves source conjunctions and filters weak residual fragments', async ({ extensionWorker }) => {
+  const fs = require('fs');
+  const path = require('path');
+  const selection = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const trace = await extensionWorker.evaluate(async rawSelection => {
+    const normalized = normalizeSelectedScriptureText(rawSelection);
+    const source = stripLeadingSelectionMarkers(normalized);
+    const refs = extractBibleRefsFromSelectedTextUncached(source);
+    let remaining = source.replace(/(?:\\(\\s*)?((?:[1-3]\\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\\s+\\d+\\s*:\\s*\\d+(?:\\s*-\\s*\\d+)?(?:\\s*\\))?/gi, match => {
+      const inner = match.replace(/[()]/g, '').trim();
+      return resolveBibleBook(inner.replace(/\\s+\\d+\\s*:\\s*\\d+(?:\\s*-\\s*\\d+)?$/, '') || '') ? ' ' : match;
+    });
+    const excludedVerseTexts = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+    const afterCitedVerseRemoval = removeKjvVerseTextFromSelection(remaining, refs);
+    const afterQuoteRemoval = removeQuotedTextFromSelection(afterCitedVerseRemoval);
+    const afterResidualNormalization = normalizeMixedReferenceResidualText(afterQuoteRemoval);
+    const originalCandidate = isResidualProseShortKjvPhraseCandidate;
+    const candidateTrace = [];
+    isResidualProseShortKjvPhraseCandidate = function (phraseWords) {
+      const phrase = phraseWords.join(' ');
+      const accepted = originalCandidate(phraseWords);
+      if (candidateTrace.length < 500) {
+        const words = normalizeKjvPassageWords(afterResidualNormalization);
+        const offsets = [];
+        for (let i = 0; i <= words.length - phraseWords.length; i++) {
+          if (phraseWords.every((word, j) => words[i + j] === word)) offsets.push(i);
+        }
+        candidateTrace.push({phrase, accepted, sourceWordOffsets:offsets});
+      }
+      return accepted;
+    };
+    let criteriaQuery = '';
+    try {
+      criteriaQuery = extractKjvPassageSearchQuery(
+        afterResidualNormalization,
+        excludedVerseTexts,
+        {allowResidualProseTerms:true}
+      ) || '';
+    } finally {
+      isResidualProseShortKjvPhraseCandidate = originalCandidate;
+    }
+    const excerpt = text => {
+      const match = String(text || '').match(/.{0,65}spirit.{0,90}word.{0,65}/i);
+      return match ? match[0] : '';
+    };
+    return {
+      referenceCount:refs.length,
+      rawExcerpt:excerpt(rawSelection),
+      normalizedExcerpt:excerpt(normalized),
+      afterReferenceRemovalExcerpt:excerpt(remaining),
+      afterCitedVerseRemovalExcerpt:excerpt(afterCitedVerseRemoval),
+      afterQuoteRemovalExcerpt:excerpt(afterQuoteRemoval),
+      afterResidualNormalizationExcerpt:excerpt(afterResidualNormalization),
+      criteriaQuery,
+      candidateTrace
+    };
+  }, selection);
+
+  expect(trace.referenceCount).toBeGreaterThan(20);
+  expect(trace.rawExcerpt.toLowerCase()).toContain('spirit and the word');
+  expect(trace.afterResidualNormalizationExcerpt.toLowerCase()).toContain('spirit and the word');
+  expect(trace.criteriaQuery).toContain('created all things');
+  expect(trace.criteriaQuery).toContain('his eternal power');
+  expect(trace.criteriaQuery).toContain('love of god');
+  expect(trace.criteriaQuery).toContain('joy in god');
+  expect(trace.criteriaQuery).not.toContain('is the power');
+  expect(trace.criteriaQuery).not.toContain('to our works');
+  expect(trace.criteriaQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
+});
