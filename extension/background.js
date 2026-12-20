@@ -789,7 +789,7 @@ function findKjvPhraseMatches(value) {
   const matches = [];
   for (const entry of KJV_CORPUS_VERSES) {
     if (!entry) continue;
-    const verseText = normalizeOmniboxSearchPhrase(entry[3]);
+    const verseText = String(entry[3] || '');
     if ((' ' + verseText + ' ').includes(needleWithBounds)) matches.push(entry);
   }
   return matches;
