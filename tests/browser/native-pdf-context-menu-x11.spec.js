@@ -156,18 +156,22 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // The open sidebar moves the rendered page center about 150px right of the
     // browser-window center, so target the actual page center directly.
     const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
-    const pageCenterX = centerX + 150;
-    // The captured native viewer screenshot places the glyph at y≈675 in an
-    // 851px window. Use absolute X11 screen coordinates; --window sends
-    // synthetic events that Chromium's PDF text layer ignores.
-    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
-    // The captured context-menu screenshot showed that starting at -62px
-    // clipped the left edge of the initial J, so Chromium supplied "ohn 3:16"
-    // instead of the complete reference. Start just left of the glyph to ensure
-    // the native selection includes the first character.
-    // End beyond the final glyph so the whole "John 3:16" reference is selected.
-    const selectionStartX = pageCenterX - 80;
-    const selectionEndX = pageCenterX + 70;
+    // The open thumbnail sidebar shifts the PDF page right. The captured X11
+    // screenshot places the text center about 156px right of the window center,
+    // with the first and last glyphs around 727px and 860px.
+    const pageCenterX = centerX + 156;
+    // Include the browser chrome in the measured window height: the text sits
+    // at roughly 80.5% of the X11 window height. Use absolute screen coordinates;
+    // --window sends synthetic events that Chromium's PDF text layer ignores.
+    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.805);
+    // Begin inside the first J (not in the blank margin before it), and finish
+    // just beyond the final glyph. Starting outside the text produces no text
+    // selection and therefore only the ordinary PDF page context menu.
+    // The latest failure screenshot showed the drag now selects text, but
+    // Chromium's context menu reported only "hn 3:16". Move the start farther
+    // left so the initial J and following o are included in the native range.
+    const selectionStartX = pageCenterX - 84;
+    const selectionEndX = pageCenterX + 69;
     console.log('Native PDF selection drag coordinates: ' + JSON.stringify({
       pageCenterX, centerY, selectionStartX, selectionEndX
     }));
