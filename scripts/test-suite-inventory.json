@@ -506,7 +506,7 @@
         {
           "path": "tests/browser/kjv-corpus-lazy-loading.spec.js",
           "requiredText": [
-            "a Criteria query with one distinct KJV verse result resolves directly, while ambiguous queries do not"
+            "a unique KJV word or phrase resolves directly, while ambiguous Criteria queries do not"
           ]
         }
       ],
