@@ -177,5 +177,5 @@ test('unique mixed-reference residual wording still opens its single KJV verse d
   const result = await captureMixedReferenceDestinations(extensionWorker, selection);
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(0);
-  expect(result.destinations.filter(item => /\\/kjv\\/act\\/20\\/9\\/$/.test(item.url))).toHaveLength(1);
+  expect(result.destinations.filter(item => /\/kjv\/act\/20\/9\/$/.test(item.url))).toHaveLength(1);
 });
