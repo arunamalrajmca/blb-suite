@@ -2057,7 +2057,7 @@ test('Grace Life mixed-reference paragraph preserves clean residual wording', as
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
     expect.stringContaining('/kjv/1ti/4/7/'),
-    expect.stringContaining('/kjv/php/2/12/')
+    expect.stringContaining('/kjv/phl/2/12/')
   ]));
   const criteria = result.destinations.find(item => item.url.includes('Criteria='));
   expect(criteria).toBeTruthy();
