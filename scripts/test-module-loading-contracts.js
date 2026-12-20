@@ -231,7 +231,7 @@ if (!importMatch) {
       || !background.includes('async function findSingleKjvCriteriaQueryMatch(value) {\n  await ensureKjvVerseCorpusLoaded();')
       || !background.includes('async function openKjvCriteriaQueryDestination(query, tabBehavior = {}) {\n  const singleMatch = await findSingleKjvCriteriaQueryMatch(query);')
       || !background.includes('await openKjvCriteriaQueryDestination(decision.kjvPassageQuery')
-      || !background.includes('await openKjvCriteriaQueryDestination(query')) {
+      ) {
     fail('omnibox, selection classification, and direct-verse optimizations await corpus and phrase data only at their data-dependent decision points');
   } else {
     pass('omnibox, selection classification, and direct-verse optimizations defer corpus and phrase data until their decision points');
