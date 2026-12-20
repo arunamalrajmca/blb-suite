@@ -754,7 +754,7 @@ function normalizeOmniboxSearchPhrase(value) {
   return BLBOmniboxSearchHelpers.normalizeOmniboxSearchPhrase(value);
 }
 
-function findKjvPhraseMatches(value) {
+function findKjvPhraseMatches(value, maxMatches = Infinity) {
   const needle = normalizeOmniboxSearchPhrase(value);
   if (!needle || !Array.isArray(KJV_CORPUS_VERSES)) return [];
 
@@ -774,6 +774,7 @@ function findKjvPhraseMatches(value) {
       if (b & 128) { shift += 7; continue; }
       previous += value;
       if (KJV_CORPUS_VERSES[previous]) matches.push(KJV_CORPUS_VERSES[previous]);
+      if (matches.length >= maxMatches) break;
       value = 0;
       shift = 0;
     }
@@ -785,7 +786,10 @@ function findKjvPhraseMatches(value) {
   for (const entry of KJV_CORPUS_VERSES) {
     if (!entry) continue;
     const verseText = normalizeOmniboxSearchPhrase(entry[3]);
-    if ((' ' + verseText + ' ').includes(needleWithBounds)) matches.push(entry);
+    if ((' ' + verseText + ' ').includes(needleWithBounds)) {
+      matches.push(entry);
+      if (matches.length >= maxMatches) break;
+    }
   }
   return matches;
 }
@@ -793,7 +797,7 @@ function findKjvPhraseMatches(value) {
 // Preserve the omnibox's established single-result contract. Its callers
 // still receive a verse only when the exact phrase occurs in one verse.
 function findSingleKjvPhraseMatch(value) {
-  const matches = findKjvPhraseMatches(value);
+  const matches = findKjvPhraseMatches(value, 2);
   return matches.length === 1 ? matches[0] : null;
 }
 
