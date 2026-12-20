@@ -117,12 +117,15 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // 851px window. Use absolute X11 screen coordinates; --window sends
     // synthetic events that Chromium's PDF text layer ignores.
     const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
-    // Start on the first glyph rather than in the blank margin: the native
-    // PDF viewer may ignore a drag that begins just outside selectable text.
-    // The PDF viewer maps a drag that starts on the right half of the first glyph
-    // to the following character; begin on the left half of the J instead.
-    const selectionStartX = pageCenterX - 74;
+    // The captured X11 screenshot places the first glyph's left edge about
+    // 65px left of the page center. Begin inside the J, not in the blank margin:
+    // Chromium's PDF text layer ignores drags that start outside the glyph.
+    // End beyond the final glyph so the whole "John 3:16" reference is selected.
+    const selectionStartX = pageCenterX - 62;
     const selectionEndX = pageCenterX + 70;
+    console.log('Native PDF selection drag coordinates: ' + JSON.stringify({
+      pageCenterX, centerY, selectionStartX, selectionEndX
+    }));
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
     execFileSync('sleep', ['0.1']);
