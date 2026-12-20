@@ -6414,7 +6414,7 @@ async function classifySelectionForBlb(selectionText) {
   // references were resolved immediately above. Avoid the heavier multi-pass
   // reference parser for ordinary KJV words and phrases.
   if (!hasNumber) {
-    if (wordCount === 1 && await isKjvVocabularySelection(source)) {
+    if (wordCount === 1 && /^[A-Za-z][A-Za-z'’.-]*$/.test(source)) {
       return {valid:true, type:'KJV_WORD', text:source};
     }
     if (wordCount > 1) {
@@ -6427,9 +6427,6 @@ async function classifySelectionForBlb(selectionText) {
       if (corpusPhrase) {
         return {valid:true, type:'KJV_PHRASE', text:corpusPhrase, kjvPassageQuery:corpusPhrase};
       }
-    }
-    if (wordCount === 1 && /^[A-Za-z][A-Za-z'’.-]*$/.test(source)) {
-      return {valid:false, type:'NON_KJV_SINGLE_WORD', text:source};
     }
     return {valid:false, type:'INVALID', text:source};
   }
