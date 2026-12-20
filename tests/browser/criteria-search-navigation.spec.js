@@ -338,8 +338,8 @@ test('a single word outside the KJV vocabulary also stays in Criteria Search', a
     catch (_) { return false; }
   })).toBe(true);
   const urls = await getBlbUrls(extensionWorker);
-  expect(urls.some(url => /MultiVerse\\.cfm/i.test(url))).toBe(false);
-  expect(urls.some(url => /\\/kjv\\//i.test(new URL(url).pathname))).toBe(false);
+  expect(urls.some(url => /MultiVerse\.cfm/i.test(url))).toBe(false);
+  expect(urls.some(url => /\/kjv\//i.test(new URL(url).pathname))).toBe(false);
 
   const paragraph = 'The word of the LORD endureth for ever. Believers should work out your own salvation with fear and trembling.';
   await runSelection(extensionWorker, paragraph);
@@ -348,7 +348,7 @@ test('a single word outside the KJV vocabulary also stays in Criteria Search', a
     catch (_) { return false; }
   })).toBe(true);
   const paragraphUrls = await getBlbUrls(extensionWorker);
-  expect(paragraphUrls.some(url => /MultiVerse\\.cfm/i.test(url))).toBe(false);
+  expect(paragraphUrls.some(url => /MultiVerse\.cfm/i.test(url))).toBe(false);
 });
 
 test('multi-match KJV phrases and paragraph-derived terms remain Criteria Search', async ({
