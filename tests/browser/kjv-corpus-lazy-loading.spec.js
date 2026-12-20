@@ -507,7 +507,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     // ambiguous because they resolve to different verses.
     expect(query.toLowerCase()).toContain('"all scripture is"');
     expect(query.toLowerCase()).toContain('"for god so"');
-    expect(await findSingleKjvCriteriaQueryMatch(query)).toBeNull();
+    expect(destination.url).toContain('/search/search.cfm?Criteria=');
     expect(destination.activeIfNew).toBe(true);
     expect(destination.activateExisting).toBe(true);
   });
@@ -526,6 +526,12 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         { query: 'Eutychus', expected: `${BLB_HOME_URL}kjv/act/20/9/` },
         { query: 'all scripture is given by inspiration of God', expected: `${BLB_HOME_URL}kjv/2ti/3/16/` },
         { query: 'For God so loved the world,', expected: `${BLB_HOME_URL}kjv/jhn/3/16/` },
+        { query: 'all scripture is', expected: `${BLB_HOME_URL}kjv/2ti/3/16/` },
+        { query: 'for god so', expected: `${BLB_HOME_URL}kjv/jhn/3/16/` },
+        {
+          query: '"all scripture is" OR "for god so"',
+          expected: criteriaUrl('"all scripture is" OR "for god so"')
+        },
         { query: 'the Lord', expected: criteriaUrl('the Lord') },
         { query: 'notawordblbsuite', expected: criteriaUrl('notawordblbsuite') },
         {
