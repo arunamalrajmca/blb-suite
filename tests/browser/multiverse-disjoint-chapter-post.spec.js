@@ -329,8 +329,15 @@ test('250-point selection experimental union preserves both extraction approache
   expect(result.referenceCount).toBeGreaterThan(20);
   expect(result.legacyTerms.length).toBeGreaterThan(0);
   expect(result.enhancedTerms.length).toBeGreaterThan(0);
-  expect(result.unionTerms.length).toBeGreaterThanOrEqual(Math.max(result.legacyTerms.length, result.enhancedTerms.length));
   expect(new Set(result.unionTerms).size).toBe(result.unionTerms.length);
+  for (const phrase of result.legacyTerms) {
+    expect(result.unionTerms).toContain(phrase);
+  }
+  for (const phrase of result.enhancedTerms) {
+    if (isExperimentalUnionResidualPhraseQualityCandidate(phrase)) {
+      expect(result.unionTerms).toContain(phrase);
+    }
+  }
   expect(result.unionQuery).not.toContain('"is the power"');
   expect(result.unionQuery).not.toContain('"to our works"');
   for (const phrase of ['through christ','jesus christ','eternal life','old man','created all','all things','eternal power','god gave','created all things','his eternal power','love of god','joy in god']) {
