@@ -2014,7 +2014,7 @@ test('multi-reference selections route unique residual KJV wording through the s
 
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\\/kjv\\/act\\/20\\/9\\/$/)
+    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
   ]);
   expect(result.destinations[0].activeIfNew).toBe(false);
   expect(result.destinations[0].activateExisting).toBe(false);
