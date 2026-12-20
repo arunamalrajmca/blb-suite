@@ -220,7 +220,7 @@ if (!importMatch) {
   const phraseIndexLoadsAfterRangeCheck = corpusRangeCallIndex >= 0
     && residualCriteriaBranchIndex > corpusRangeCallIndex
     && deferredPhraseIndexLoadIndex > residualCriteriaBranchIndex;
-  if (!background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
+  const sharedCriteriaDestinationCallCount = (background.match(/await openKjvCriteriaQueryDestination\\(cleanedText, tabBehavior\\);/g) || []).length;\n  if (!background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
       || !background.includes('if (/\\s/.test(normalizedOmniboxPhrase)) {\n      await ensureKjvVerseEntriesLoaded();\n    } else {\n      await ensureKjvVerseCorpusLoaded();\n    }')
       || !background.includes('if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();\n  const singleKjvWordMatch =')
       || !background.includes('if (normalizeKjvPassageWords(source).length >= 5) await ensureKjvVerseCorpusLoaded();')
