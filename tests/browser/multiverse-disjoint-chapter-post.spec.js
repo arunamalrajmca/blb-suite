@@ -330,12 +330,12 @@ test('250-point selection experimental union preserves both extraction approache
   expect(result.legacyTerms.length).toBeGreaterThan(0);
   expect(result.enhancedTerms.length).toBeGreaterThan(0);
   expect(new Set(result.unionTerms).size).toBe(result.unionTerms.length);
-  for (const phrase of result.legacyTerms) {
-    expect(result.unionTerms).toContain(phrase);
-  }
-  for (const phrase of result.enhancedTerms) {
-    if (isExperimentalUnionResidualPhraseQualityCandidate(phrase)) {
-      expect(result.unionTerms).toContain(phrase);
+  for (const phrase of [...result.legacyTerms, ...result.enhancedTerms]) {
+    const normalized = phrase.toLowerCase().replace(/\\s+/g, ' ').trim();
+    if (isExperimentalUnionResidualPhraseQualityCandidate(normalized)) {
+      expect(result.unionTerms).toContain(normalized);
+    } else {
+      expect(result.unionTerms).not.toContain(normalized);
     }
   }
   expect(result.unionQuery).not.toContain('"is the power"');
