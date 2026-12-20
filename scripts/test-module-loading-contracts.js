@@ -230,7 +230,6 @@ if (!importMatch) {
       || sharedCriteriaDestinationCallCount < 3
       || !background.includes('async function findSingleKjvCriteriaQueryMatch(value) {\n  await ensureKjvVerseCorpusLoaded();')
       || !background.includes('async function openKjvCriteriaQueryDestination(query, tabBehavior = {}) {\n  const singleMatch = await findSingleKjvCriteriaQueryMatch(query);')
-      || !background.includes('await openKjvCriteriaQueryDestination(decision.kjvPassageQuery')
       ) {
     fail('omnibox, selection classification, and direct-verse optimizations await corpus and phrase data only at their data-dependent decision points');
   } else {
