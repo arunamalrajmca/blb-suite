@@ -17,6 +17,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
   let server;
   let pdfPage;
   let cdp;
+  let failureStage = 'initial setup';
 
   try {
     // Generate a genuine one-page PDF with selectable text. The browser's own
@@ -73,20 +74,63 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     await pdfPage.goto(`http://127.0.0.1:${server.address().port}/native-selection.pdf`, {
       waitUntil: 'load'
     });
-    await expect.poll(() => extensionWorker.evaluate(async () => {
-      const tabs = await chrome.tabs.query({active:true,lastFocusedWindow:true});
-      const tab = tabs[0];
+    // Playwright's context.newPage() does not guarantee that Chromium reports
+    // the created tab as active in lastFocusedWindow. Bring the PDF page forward,
+    // then locate its exact browser tab by URL instead of assuming tabs[0] is it.
+    await pdfPage.bringToFront();
+    // Chromium may expose a hosted PDF through its internal PDF-viewer
+    // extension URL, with the original .pdf URL nested in the viewer query.
+    // Use the same production classifier as the context-menu eligibility path
+    // instead of requiring the browser tab URL itself to end in .pdf.
+    // Poll for the actual browser tab snapshot, not only a boolean. Playwright
+    // reports the final snapshot in assertion failures, making Chromium's URL,
+    // title, and production classifier result visible even when test stdout is
+    // suppressed by the CI runner.
+    failureStage = 'waiting for Chromium to expose the native PDF tab';
+    await expect.poll(() => extensionWorker.evaluate(async () =>
+      (await chrome.tabs.query({})).map(candidate => ({
+        id:candidate.id,
+        url:candidate.url || candidate.pendingUrl || '',
+        title:candidate.title || '',
+        active:!!candidate.active,
+        pdfViewer:isPdfViewerTab(candidate),
+        settingKey:pageSelectionSettingKeyFromTab(candidate)
+      }))
+    ), {timeout:20000}).toEqual(expect.arrayContaining([
+      expect.objectContaining({pdfViewer:true})
+    ]));
+    failureStage = 'reading and activating the native PDF tab';
+    const nativePdfTab = await extensionWorker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      return tabs.find(tab => isPdfViewerTab(tab)) || null;
+    });
+    expect(nativePdfTab?.id).toBeTruthy();
+    await extensionWorker.evaluate(async tabId => {
+      await chrome.tabs.update(tabId, {active:true});
+    }, nativePdfTab.id);
+    const pdfReadiness = await extensionWorker.evaluate(async tabId => {
+      const tab = await chrome.tabs.get(tabId);
+      const settings = await chrome.storage.local.get(['masterEnabled','pageSelectionButtonSites']);
       return {
-        url: tab?.url || '',
-        title: tab?.title || '',
-        pdfViewer: !!tab?.url && isPdfViewerTab(tab),
-        menuEligible: !!tab && await shouldShowSelectionContextMenu(tab, '')
+        url:tab?.url || '',
+        title:tab?.title || '',
+        active:!!tab?.active,
+        pdfViewer:isPdfViewerTab(tab),
+        masterEnabled:settings.masterEnabled,
+        pdfSettingEnabled:settings.pageSelectionButtonSites?.['__blb_pdf_viewer__'] === true,
+        menuEligible:await shouldShowSelectionContextMenu(tab, '')
       };
-    }), {timeout:20000}).toMatchObject({pdfViewer:true,menuEligible:true});
-    const nativePdfTab = await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0] || null);
-    console.log('Native PDF browser tab: ' + JSON.stringify({url:nativePdfTab?.url,title:nativePdfTab?.title}));
-    expect(nativePdfTab?.url || '').toMatch(/\.pdf(?:$|[?#])/i);
+    }, nativePdfTab.id);
+    console.log('Native PDF browser tab readiness: ' + JSON.stringify({
+      id:nativePdfTab.id,...pdfReadiness
+    }));
+    expect(pdfReadiness).toMatchObject({
+      active:true, pdfViewer:true,
+      masterEnabled:true, pdfSettingEnabled:true, menuEligible:true
+    });
+    expect(pdfReadiness.pdfViewer).toBe(true);
 
+    failureStage = 'selecting PDF text with native X11 pointer input';
     // Focus the rendered PDF text and select it with a real native pointer
     // drag. Ctrl+A is unreliable in Chromium's PDF viewer on headless X11:
     // it can focus the viewer without selecting its text, leaving only the
@@ -117,12 +161,16 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // 851px window. Use absolute X11 screen coordinates; --window sends
     // synthetic events that Chromium's PDF text layer ignores.
     const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.792);
-    // Start on the first glyph rather than in the blank margin: the native
-    // PDF viewer may ignore a drag that begins just outside selectable text.
-    // The PDF viewer maps a drag that starts on the right half of the first glyph
-    // to the following character; begin on the left half of the J instead.
-    const selectionStartX = pageCenterX - 74;
+    // The captured context-menu screenshot showed that starting at -62px
+    // clipped the left edge of the initial J, so Chromium supplied "ohn 3:16"
+    // instead of the complete reference. Start just left of the glyph to ensure
+    // the native selection includes the first character.
+    // End beyond the final glyph so the whole "John 3:16" reference is selected.
+    const selectionStartX = pageCenterX - 80;
     const selectionEndX = pageCenterX + 70;
+    console.log('Native PDF selection drag coordinates: ' + JSON.stringify({
+      pageCenterX, centerY, selectionStartX, selectionEndX
+    }));
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
     execFileSync('sleep', ['0.1']);
@@ -150,6 +198,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     } catch (captureError) {
       console.log('X11 desktop screenshot unavailable: ' + captureError.message);
     }
+    failureStage = 'synchronizing native PDF context-menu visibility';
     const nativeMenuSync = await extensionWorker.evaluate(async () => {
       const tab = (await chrome.tabs.query({active:true,lastFocusedWindow:true}))[0];
       return {
@@ -178,6 +227,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       console.log('X11 native context-menu screenshot unavailable: ' + captureError.message);
     }
 
+    failureStage = 'activating the extension context-menu item';
     // The extension item is immediately above Chromium's final Inspect
     // item. Navigate the native menu from End to Up, then activate it; this
     // avoids ambiguous text prefixes and screen-coordinate assumptions.
@@ -189,6 +239,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       (await chrome.tabs.query({})).map(tab => ({active:tab.active,url:tab.url || tab.pendingUrl || ''})));
     console.log('Tabs after native Show on BLB menu action: ' + JSON.stringify(tabsAfterMenuAction));
 
+    failureStage = 'waiting for Show on BLB to open John 3:16';
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
       return tabs.some(tab =>
@@ -196,13 +247,38 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     }), {timeout:20000, intervals:[100,250,500,1000]}).toBe(true);
   } catch (error) {
     let screenshotPath = '';
+    let browserDiagnostics = {stage:failureStage};
+    try {
+      browserDiagnostics.playwrightPage = pdfPage ? {
+        url:pdfPage.url(),
+        title:await pdfPage.title()
+      } : null;
+    } catch (diagnosticError) {
+      browserDiagnostics.playwrightPageError = String(diagnosticError);
+    }
+    try {
+      browserDiagnostics.tabs = await extensionWorker.evaluate(async () =>
+        (await chrome.tabs.query({})).map(tab => ({
+          id:tab.id,
+          url:tab.url || tab.pendingUrl || '',
+          title:tab.title || '',
+          active:!!tab.active,
+          pdfViewer:isPdfViewerTab(tab),
+          settingKey:pageSelectionSettingKeyFromTab(tab)
+        }))
+      );
+    } catch (diagnosticError) {
+      browserDiagnostics.tabsError = String(diagnosticError);
+    }
     try {
       if (pdfPage) {
         screenshotPath = path.join(tempRoot, 'pdf-viewer-failure.png');
         await pdfPage.screenshot({path:screenshotPath});
       }
     } catch (_) {}
-    throw new Error(error.message + (screenshotPath ? '\nPDF viewer screenshot: ' + screenshotPath : ''));
+    throw new Error(error.message
+      + '\nFailure stage and browser state: ' + JSON.stringify(browserDiagnostics)
+      + (screenshotPath ? '\nPDF viewer screenshot: ' + screenshotPath : ''));
   } finally {
     if (cdp) await cdp.detach().catch(() => {});
     if (pdfPage) await pdfPage.close().catch(() => {});
