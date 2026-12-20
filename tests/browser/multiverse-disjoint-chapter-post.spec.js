@@ -243,6 +243,7 @@ test('250-point mixed-reference selection preserves source conjunctions and filt
     };
   }, selection);
 
+  console.log('250-point mixed-reference extraction trace', JSON.stringify(trace));
   expect(trace.referenceCount).toBeGreaterThan(20);
   expect(trace.rawExcerpt.toLowerCase()).toContain('spirit and the word');
   expect(trace.afterResidualNormalizationExcerpt.toLowerCase()).toContain('spirit and the word');
