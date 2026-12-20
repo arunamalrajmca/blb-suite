@@ -1982,10 +1982,10 @@ test('one explicit reference plus a unique residual verse opens together in one 
 
   expect(result.destinations).toHaveLength(0);
   expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.multiVerseCalls[0][0].map(ref => [ref.book, ref.chapter, ref.from, ref.to])).toEqual(
+  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(
     expect.arrayContaining([
-      ['Romans', 3, 23, 23],
-      ['Acts', 20, 9, 9]
+      expect.stringMatching(/\\/kjv\\/rom\\/3\\/23\\/$/),
+      expect.stringMatching(/\\/kjv\\/act\\/20\\/9\\/$/)
     ])
   );
   expect(result.multiVerseCalls[0][1]).toBe(true);
@@ -2022,11 +2022,11 @@ test('multi-reference selections combine all explicit refs and a unique residual
 
   expect(result.destinations).toHaveLength(0);
   expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.multiVerseCalls[0][0].map(ref => [ref.book, ref.chapter, ref.from, ref.to])).toEqual(
+  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(
     expect.arrayContaining([
-      ['Romans', 3, 23, 23],
-      ['John', 3, 16, 16],
-      ['Acts', 20, 9, 9]
+      expect.stringMatching(/\\/kjv\\/rom\\/3\\/23\\/$/),
+      expect.stringMatching(/\\/kjv\\/jhn\\/3\\/16\\/$/),
+      expect.stringMatching(/\\/kjv\\/act\\/20\\/9\\/$/)
     ])
   );
   expect(result.multiVerseCalls[0][1]).toBe(true);
