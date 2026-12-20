@@ -214,7 +214,7 @@ if (!importMatch) {
   } else {
     pass('phrase candidate index uses the generated compressed package asset');
   }
-  const corpusRangeCallIndex = background.indexOf('const corpusRange = findKjvVerseRangeForSelection(source)');
+  const corpusRangeCallIndex = background.indexOf('corpusRange = findKjvVerseRangeForSelection(source)');
   const residualCriteriaBranchIndex = background.indexOf('if (remainingWordCount >= KJV_PASSAGE_MIN_WORDS) {');
   const deferredPhraseIndexLoadIndex = background.indexOf('ensureKjvPhraseIndexLoaded()', residualCriteriaBranchIndex);
   const phraseIndexLoadsAfterRangeCheck = corpusRangeCallIndex >= 0
@@ -225,7 +225,8 @@ if (!importMatch) {
       || !background.includes('if (/\\s/.test(normalizedOmniboxPhrase)) {\n      await ensureKjvVerseEntriesLoaded();\n    } else {\n      await ensureKjvVerseCorpusLoaded();\n    }')
       || !background.includes('if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();\n  const singleKjvWordMatch =')
       || !background.includes('if (normalizeKjvPassageWords(source).length >= 5) await ensureKjvVerseCorpusLoaded();')
-      || !background.includes('const corpusRange = findKjvVerseRangeForSelection(source)')
+      || !background.includes('let corpusRange = null;')
+      || !background.includes('corpusRange = findKjvVerseRangeForSelection(source)')
       || !phraseIndexLoadsAfterRangeCheck
       || !background.includes('const matches = findKjvPhraseMatches(value, 2);')
       || !background.includes('const termMatches = findKjvPhraseMatches(term);')
