@@ -6782,11 +6782,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     residualText = removeQuotedTextFromSelection(residualText);
     const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
     if (fastCriteriaQuery) {
-      await openBlbDestination(
-        `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(fastCriteriaQuery).replace(/%20/g,'+')}`,
-        false,
-        false
-      );
+      await openKjvCriteriaQueryDestination(fastCriteriaQuery, {
+        activeIfNew:false,
+        activateExisting:false
+      });
     }
 
     // The fast residual-prose query above is intentionally the only Criteria
@@ -6834,11 +6833,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       const authoritativeQuery = contextualDecision?.kjvPassageQuery || '';
       const criteriaQuery = authoritativeQuery || fastCriteriaQuery;
       if (criteriaQuery) {
-        await openBlbDestination(
-          `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(criteriaQuery).replace(/%20/g,'+')}`,
-          false,
-          false
-        );
+        await openKjvCriteriaQueryDestination(criteriaQuery, {
+          activeIfNew:false,
+          activateExisting:false
+        });
       }
       return;
     }
@@ -6881,11 +6879,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
       );
       const criteriaOpen = decision.kjvPassageQuery
-        ? openBlbDestination(
-            `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(decision.kjvPassageQuery).replace(/%20/g,'+')}`,
-            false,
-            false
-          )
+        ? openKjvCriteriaQueryDestination(decision.kjvPassageQuery, {
+            activeIfNew:false,
+            activateExisting:false
+          })
         : Promise.resolve(null);
       await Promise.all([referenceOpen, criteriaOpen, studyCapture]);
     } else if (parsedRefs.length === 1) {
