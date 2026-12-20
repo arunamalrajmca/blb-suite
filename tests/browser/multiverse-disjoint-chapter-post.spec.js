@@ -189,6 +189,7 @@ test('250-point mixed-reference selection preserves source conjunctions and filt
     'utf8'
   );
   const trace = await extensionWorker.evaluate(async rawSelection => {
+    await ensureKjvVerseCorpusLoaded();
     const normalized = normalizeSelectedScriptureText(rawSelection);
     const source = stripLeadingSelectionMarkers(normalized);
     const refs = extractBibleRefsFromSelectedTextUncached(source);
