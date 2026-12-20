@@ -255,3 +255,22 @@ test('250-point mixed-reference selection preserves source conjunctions and filt
   expect(trace.criteriaQuery).not.toContain('to our works');
   expect(trace.criteriaQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
 });
+
+
+test('residual three-word expressions require two meaningful words except the approved idiom', async ({ extensionWorker }) => {
+  const quality = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return {
+      notInVain:isResidualProseShortKjvPhraseCandidate(['not','in','vain']),
+      walkInTruth:isResidualProseShortKjvPhraseCandidate(['walk','in','truth']),
+      isThePower:isResidualProseShortKjvPhraseCandidate(['is','the','power']),
+      toOurWorks:isResidualProseShortKjvPhraseCandidate(['to','our','works'])
+    };
+  });
+  expect(quality).toEqual({
+    notInVain:true,
+    walkInTruth:true,
+    isThePower:false,
+    toOurWorks:false
+  });
+});
