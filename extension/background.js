@@ -808,14 +808,14 @@ async function findSingleKjvCriteriaAllWordsMatch(value) {
   await ensureKjvVerseCorpusLoaded();
   const source = normalizeOmniboxSearchPhrase(String(value || '').trim());
   const terms = [...new Set(source.split(/\s+/).filter(Boolean))];
-  if (!terms.length || !Array.isArray(KJV_CORPUS_VERSES)) return null;
+  if (!terms.length || !Array.isArray(self.KJV_CORPUS_VERSES)) return null;
 
   // Match the same unquoted, whole-query semantics used by Criteria Search:
   // every residual word must occur in the verse, but the words need not be
   // contiguous. Direct navigation is safe only when exactly one verse
   // contains the complete set of query words.
   let soleMatch = null;
-  for (const entry of KJV_CORPUS_VERSES) {
+  for (const entry of self.KJV_CORPUS_VERSES) {
     if (!entry) continue;
     const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
     if (!terms.every(term => verseText.includes(' ' + term + ' '))) continue;
@@ -828,7 +828,7 @@ async function findSingleKjvCriteriaAllWordsMatch(value) {
 async function findSingleKjvCriteriaQueryMatch(value) {
   await ensureKjvVerseCorpusLoaded();
   const source = String(value || '').trim();
-  if (!source || !Array.isArray(KJV_CORPUS_VERSES)) return null;
+  if (!source || !Array.isArray(self.KJV_CORPUS_VERSES)) return null;
 
   // Criteria queries extracted from paragraphs may contain several quoted
   // phrases joined with OR. Resolve the union, not just the first phrase:
@@ -843,7 +843,7 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   const counts = terms.map(() => 0);
   // Normalize each verse once, even when a paragraph query contains multiple
   // OR terms. Stop as soon as any term is known to match multiple verses.
-  for (const entry of KJV_CORPUS_VERSES) {
+  for (const entry of self.KJV_CORPUS_VERSES) {
     if (!entry) continue;
     const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
     for (let i = 0; i < terms.length; i++) {
@@ -6221,7 +6221,7 @@ function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], op
 // be built once from only the small book/chapter metadata.
 let kjvBookChapterOffsets = null;
 function getKjvVerseTextByRefKey(bookNumber, chapter, verse) {
-  if (!Array.isArray(KJV_CORPUS_VERSES)) return null;
+  if (!Array.isArray(self.KJV_CORPUS_VERSES)) return null;
 
   const bookNo = Number(bookNumber);
   const chapterNo = Number(chapter);
@@ -6244,7 +6244,7 @@ function getKjvVerseTextByRefKey(bookNumber, chapter, verse) {
 
   const chapterOffset = kjvBookChapterOffsets.get(bookNo + ':' + chapterNo);
   if (!Number.isInteger(chapterOffset)) return null;
-  const entry = KJV_CORPUS_VERSES[chapterOffset + verseNo - 1];
+  const entry = self.KJV_CORPUS_VERSES[chapterOffset + verseNo - 1];
   if (!entry) return null;
   if (Number(entry[0]) !== bookNo || Number(entry[1]) !== chapterNo || Number(entry[2]) !== verseNo) return null;
   return String(entry[3] || '').trim() || null;
@@ -6254,7 +6254,7 @@ function getKjvVerseTextForSelectionRef(ref) {
   if (!ref || ref.from == null) return null;
   const refBookName = String(ref.book || '').trim().toLowerCase();
   const book = bookData.find(b => String(b.name || '').trim().toLowerCase() === refBookName);
-  if (!book || !Array.isArray(KJV_CORPUS_VERSES)) return null;
+  if (!book || !Array.isArray(self.KJV_CORPUS_VERSES)) return null;
   const from = Number(ref.from);
   const to = Number(ref.to ?? ref.from);
   const chapter = Number(ref.chapter);
