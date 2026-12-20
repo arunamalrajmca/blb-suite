@@ -227,8 +227,9 @@ test('250-point mixed-reference selection preserves source conjunctions and filt
       isResidualProseShortKjvPhraseCandidate = originalCandidate;
     }
     const excerpt = text => {
-      const match = String(text || '').match(/.{0,65}spirit.{0,90}word.{0,65}/i);
-      return match ? match[0] : '';
+      const value = String(text || '');
+      const index = value.toLowerCase().indexOf('because of the spirit and the word');
+      return index < 0 ? '' : value.slice(Math.max(0, index - 40), index + 180);
     };
     return {
       referenceCount:refs.length,
