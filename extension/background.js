@@ -6780,34 +6780,21 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       .filter(Boolean);
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
-    // Prefer the complete residual wording when it uniquely identifies a
-    // verse. The short-phrase fallback below deliberately creates overlapping
-    // OR terms (for example "young man" OR "man named" OR "named eutychus"),
-    // which can be ambiguous even when the complete selected phrase is unique.
-    const residualPhrase = normalizeKjvPassageWords(residualText)
-      .join(' ')
-      .replace(/^(?:and|or)\s+/, '')
-      .replace(/\s+(?:and|or)$/, '');
-    const uniqueResidualMatch = residualPhrase
-      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
-      : null;
-    if (uniqueResidualMatch) {
-      const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
-      if (book) {
-        await openBlbDestination(
-          `${BLB_HOME_URL}kjv/${book.urlKey}/${Number(uniqueResidualMatch[1])}/${Number(uniqueResidualMatch[2])}/`,
-          false,
-          false
-        );
-      }
-    } else {
-      const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
-      if (fastCriteriaQuery) {
-        await openKjvCriteriaQueryDestination(fastCriteriaQuery, {
-          activeIfNew:false,
-          activateExisting:false
-        });
-      }
+    // Use the same residual-prose extractor as classifySelectionForBlb.
+    // A separate adjacent-pair fallback can discard stopwords and other
+    // residual wording, producing a Criteria query that disagrees with the
+    // classifier. This runs only after the MultiVerse tab has opened, so the
+    // user's primary reference action is not delayed by corpus extraction.
+    const criteriaQuery = extractKjvPassageSearchQuery(
+      residualText,
+      excludedVerseTexts,
+      {allowResidualProseTerms:true}
+    );
+    if (criteriaQuery) {
+      await openKjvCriteriaQueryDestination(criteriaQuery, {
+        activeIfNew:false,
+        activateExisting:false
+      });
     }
 
     // The fast residual-prose query above is intentionally the only Criteria
