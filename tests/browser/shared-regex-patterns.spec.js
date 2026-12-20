@@ -829,11 +829,12 @@ test('trusted Bible-related hostnames bypass sensitive URL keyword suppression',
   expect(result.stillSensitiveProvider).toBe(true);
 });
 
-test('dynamic registration pre-injection exclusions follow the existing sensitive keyword policy', async ({ extensionWorker }) => {
+test('dynamic registration pre-injection exclusions follow the shared hostname and URL-keyword policy', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => ({
     ordinary: sensitiveUrlExclusionPatternsForMatchPattern('https://example.com/*'),
     trustedBible: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.example/*'),
     trustedFaith: sensitiveUrlExclusionPatternsForMatchPattern('https://faith.example/*'),
+    trustedButCuratedSensitive: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.chase.com/*'),
     invalid: sensitiveUrlExclusionPatternsForMatchPattern('file:///*.pdf')
   }));
   expect(result.ordinary.length).toBeGreaterThan(0);
@@ -841,6 +842,9 @@ test('dynamic registration pre-injection exclusions follow the existing sensitiv
   expect(result.ordinary).toContain('https://example.com/*tamil*');
   expect(result.trustedBible).toEqual([]);
   expect(result.trustedFaith).toEqual([]);
+  // Trusted Bible-related names bypass URL-keyword suppression, but the
+  // shared classifier still treats curated sensitive hostnames as sensitive.
+  expect(result.trustedButCuratedSensitive).toContain('https://bible.chase.com/*');
   expect(result.invalid).toEqual([]);
 });
 
