@@ -33,13 +33,13 @@ test('single-word selections stay in Criteria Search even when the KJV match is 
 
   const match = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    return findSingleKjvPhraseMatch('salvation')?.slice(0,3).map(Number) || null;
+    return findSingleKjvPhraseMatch('Eutychus')?.slice(0,3).map(Number) || null;
   });
   expect(match).toBeTruthy();
 
-  await runSelection(extensionWorker, 'salvation');
+  await runSelection(extensionWorker, 'Eutychus');
   await expect.poll(getBlbUrls.bind(null, extensionWorker)).toContain(
-    'https://www.blueletterbible.org/search/search.cfm?Criteria=salvation'
+    'https://www.blueletterbible.org/search/search.cfm?Criteria=Eutychus'
   );
   const urls = await getBlbUrls(extensionWorker);
   expect(urls.some(url => /MultiVerse\.cfm/i.test(url))).toBe(false);
