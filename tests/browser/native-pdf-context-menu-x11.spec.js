@@ -80,7 +80,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     await expect.poll(() => extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
       const tab = tabs.find(candidate =>
-        /\\.pdf(?:$|[?#])/i.test(String(candidate.url || candidate.pendingUrl || ''))
+        /\.pdf(?:$|[?#])/i.test(String(candidate.url || candidate.pendingUrl || ''))
       );
       if (!tab) return {found:false};
       const settings = await chrome.storage.local.get(['masterEnabled','pageSelectionButtonSites']);
@@ -104,13 +104,13 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     const nativePdfTab = await extensionWorker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
       return tabs.find(tab =>
-        /\\.pdf(?:$|[?#])/i.test(String(tab.url || tab.pendingUrl || ''))
+        /\.pdf(?:$|[?#])/i.test(String(tab.url || tab.pendingUrl || ''))
       ) || null;
     });
     console.log('Native PDF browser tab readiness: ' + JSON.stringify({
       id:nativePdfTab?.id,url:nativePdfTab?.url,title:nativePdfTab?.title,active:nativePdfTab?.active
     }));
-    expect(nativePdfTab?.url || '').toMatch(/\\.pdf(?:$|[?#])/i);
+    expect(nativePdfTab?.url || '').toMatch(/\.pdf(?:$|[?#])/i);
 
     // Focus the rendered PDF text and select it with a real native pointer
     // drag. Ctrl+A is unreliable in Chromium's PDF viewer on headless X11:
