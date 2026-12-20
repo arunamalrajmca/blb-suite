@@ -581,7 +581,7 @@ test.describe('core user-action E2E coverage', () => {
 });
 
 
-test('Double-Click resolves contextual chapter numbers and unique KJV words directly', async ({ page, extensionStorage, extensionWorker }) => {
+test('Double-Click resolves contextual chapter numbers and keeps unique KJV words in Criteria Search', async ({ page, extensionStorage, extensionWorker }) => {
   await extensionStorage.set({ masterEnabled: true, doubleClickBlbSites: { 'example.com': true } });
   await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1000);
@@ -693,14 +693,16 @@ test('Double-Click resolves contextual chapter numbers and unique KJV words dire
   });
 
   await page.locator('#injurious').dblclick();
-  const verse = await waitForTab(extensionWorker, tab => {
+  const criteria = await waitForTab(extensionWorker, tab => {
     try {
-      const url = new URL(tab.url);
-      return url.hostname === 'www.blueletterbible.org' && url.pathname === '/kjv/1ti/1/13/';
+      const url = new URL(tab.pendingUrl || tab.url);
+      return url.hostname === 'www.blueletterbible.org'
+        && url.pathname === '/search/search.cfm'
+        && (url.searchParams.get('Criteria') || '').toLowerCase() === 'injurious';
     } catch (_) { return false; }
   });
-  expect(new URL(verse.url).pathname).toBe('/kjv/1ti/1/13/');
-  await removeTabById(extensionWorker, verse.id);
+  expect(new URL(criteria.pendingUrl || criteria.url).searchParams.get('Criteria').toLowerCase()).toBe('injurious');
+  await removeTabById(extensionWorker, criteria.id);
 });
 
 test('Double-Click preserves Facebook bidi-isolated Matthew 14:22-33 context', async ({ page, extensionStorage, extensionWorker }) => {
