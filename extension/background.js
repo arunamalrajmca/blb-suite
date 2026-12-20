@@ -804,10 +804,31 @@ function findSingleKjvPhraseMatch(value) {
   return match;
 }
 
+async function findSingleKjvCriteriaAllWordsMatch(value) {
+  await ensureKjvVerseCorpusLoaded();
+  const source = normalizeOmniboxSearchPhrase(String(value || '').trim());
+  const terms = [...new Set(source.split(/\s+/).filter(Boolean))];
+  if (!terms.length || !Array.isArray(self.KJV_CORPUS_VERSES)) return null;
+
+  // Match the same unquoted, whole-query semantics used by Criteria Search:
+  // every residual word must occur in the verse, but the words need not be
+  // contiguous. Direct navigation is safe only when exactly one verse
+  // contains the complete set of query words.
+  let soleMatch = null;
+  for (const entry of self.KJV_CORPUS_VERSES) {
+    if (!entry) continue;
+    const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
+    if (!terms.every(term => verseText.includes(' ' + term + ' '))) continue;
+    if (soleMatch) return null;
+    soleMatch = entry;
+  }
+  return soleMatch;
+}
+
 async function findSingleKjvCriteriaQueryMatch(value) {
   await ensureKjvVerseCorpusLoaded();
   const source = String(value || '').trim();
-  if (!source || !Array.isArray(KJV_CORPUS_VERSES)) return null;
+  if (!source || !Array.isArray(self.KJV_CORPUS_VERSES)) return null;
 
   // Criteria queries extracted from paragraphs may contain several quoted
   // phrases joined with OR. Resolve the union, not just the first phrase:
@@ -822,7 +843,7 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   const counts = terms.map(() => 0);
   // Normalize each verse once, even when a paragraph query contains multiple
   // OR terms. Stop as soon as any term is known to match multiple verses.
-  for (const entry of KJV_CORPUS_VERSES) {
+  for (const entry of self.KJV_CORPUS_VERSES) {
     if (!entry) continue;
     const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
     for (let i = 0; i < terms.length; i++) {
@@ -6200,7 +6221,7 @@ function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], op
 // be built once from only the small book/chapter metadata.
 let kjvBookChapterOffsets = null;
 function getKjvVerseTextByRefKey(bookNumber, chapter, verse) {
-  if (!Array.isArray(KJV_CORPUS_VERSES)) return null;
+  if (!Array.isArray(self.KJV_CORPUS_VERSES)) return null;
 
   const bookNo = Number(bookNumber);
   const chapterNo = Number(chapter);
@@ -6223,7 +6244,7 @@ function getKjvVerseTextByRefKey(bookNumber, chapter, verse) {
 
   const chapterOffset = kjvBookChapterOffsets.get(bookNo + ':' + chapterNo);
   if (!Number.isInteger(chapterOffset)) return null;
-  const entry = KJV_CORPUS_VERSES[chapterOffset + verseNo - 1];
+  const entry = self.KJV_CORPUS_VERSES[chapterOffset + verseNo - 1];
   if (!entry) return null;
   if (Number(entry[0]) !== bookNo || Number(entry[1]) !== chapterNo || Number(entry[2]) !== verseNo) return null;
   return String(entry[3] || '').trim() || null;
@@ -6233,7 +6254,7 @@ function getKjvVerseTextForSelectionRef(ref) {
   if (!ref || ref.from == null) return null;
   const refBookName = String(ref.book || '').trim().toLowerCase();
   const book = bookData.find(b => String(b.name || '').trim().toLowerCase() === refBookName);
-  if (!book || !Array.isArray(KJV_CORPUS_VERSES)) return null;
+  if (!book || !Array.isArray(self.KJV_CORPUS_VERSES)) return null;
   const from = Number(ref.from);
   const to = Number(ref.to ?? ref.from);
   const chapter = Number(ref.chapter);
@@ -6704,118 +6725,150 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     return;
   }
 
-  if (combinedRefs.length >= 2) {
+  if (combinedRefs.length >= 1) {
     // If the selection contains only consecutive verses from one chapter,
     // open the normal BLB range URL instead of creating a MultiVerse request.
-    // Keep multi-book, cross-chapter, gapped, and prose-bearing selections on
-    // the existing MultiVerse path.
-    const selectionOnlyReferences = (() => {
-      let residual = text;
-      for (const ref of combinedRefs) {
-        const from = ref.from == null ? null : Number(ref.from);
-        const to = ref.to == null ? from : Number(ref.to);
-        const label = String(ref.text || '').trim() || (
-          from == null
-            ? String(ref.book) + ' ' + String(ref.chapter)
-            : String(ref.book) + ' ' + String(ref.chapter) + ':' + String(from) +
-              (to != null && to !== from ? '-' + String(to) : '')
-        );
-        const index = residual.toLowerCase().indexOf(label.toLowerCase());
-        if (index >= 0) {
-          residual = residual.slice(0, index) + ' ' + residual.slice(index + label.length);
-        }
-      }
-      return residual
-        .replace(/\b(?:and|or)\b/gi, ' ')
-        .replace(/[\s,;&:().\-–—]+/g, '')
-        .length === 0;
-    })();
-    if (selectionOnlyReferences) {
-      // Reuse the shared canonicalizer before range detection: extracted
-      // selection refs contain book/chapter/from/to/url but may not have
-      // bookNumber or version, both of which the helper requires.
-      const canonicalRefs = canonicalMultiVerseSet(combinedRefs).refs;
-      const continuousRange = getContinuousSameChapterRange(canonicalRefs);
-      if (continuousRange) {
-        const book = bookData.find(item =>
-          Number(item.bookNumber) === Number(continuousRange.bookNumber)
-        );
-        const range = book && resolveBibleReference(
-          book.name,
-          continuousRange.chapter,
-          continuousRange.from,
-          continuousRange.to
-        );
-        if (range?.url) {
-          await recordStudyRefs(combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean), expectedStudySessionId);
-          await openBlbDestination(
-            range.url,
-            !!tabBehavior.activeIfNew,
-            !!tabBehavior.activateExisting
+    // This optimization applies only when there are multiple explicit refs;
+    // a single ref with a uniquely resolved residual verse becomes MultiVerse.
+    if (combinedRefs.length >= 2) {
+      const selectionOnlyReferences = (() => {
+        let residual = text;
+        for (const ref of combinedRefs) {
+          const from = ref.from == null ? null : Number(ref.from);
+          const to = ref.to == null ? from : Number(ref.to);
+          const label = String(ref.text || '').trim() || (
+            from == null
+              ? String(ref.book) + ' ' + String(ref.chapter)
+              : String(ref.book) + ' ' + String(ref.chapter) + ':' + String(from) +
+                (to != null && to !== from ? '-' + String(to) : '')
           );
-          return;
+          const index = residual.toLowerCase().indexOf(label.toLowerCase());
+          if (index >= 0) {
+            residual = residual.slice(0, index) + ' ' + residual.slice(index + label.length);
+          }
+        }
+        return residual
+          .replace(/\b(?:and|or)\b/gi, ' ')
+          .replace(/[\s,;&:().\-–—]+/g, '')
+          .length === 0;
+      })();
+      if (selectionOnlyReferences) {
+        const canonicalRefs = canonicalMultiVerseSet(combinedRefs).refs;
+        const continuousRange = getContinuousSameChapterRange(canonicalRefs);
+        if (continuousRange) {
+          const book = bookData.find(item =>
+            Number(item.bookNumber) === Number(continuousRange.bookNumber)
+          );
+          const range = book && resolveBibleReference(
+            book.name,
+            continuousRange.chapter,
+            continuousRange.from,
+            continuousRange.to
+          );
+          if (range?.url) {
+            await recordStudyRefs(combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean), expectedStudySessionId);
+            await openBlbDestination(
+              range.url,
+              !!tabBehavior.activeIfNew,
+              !!tabBehavior.activateExisting
+            );
+            return;
+          }
         }
       }
     }
 
-    // Start the MultiVerse tab-opening path before doing any Criteria-query
-    // extraction. The latter performs corpus lookups and scans the selected
-    // text synchronously; on PDF selections it must not sit in front of the
-    // first visible reference tab.
-    const referenceOpen = openBlbMultiVerseRefs(
-      combinedRefs,
-      !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
-    );
-    const studyCapture = recordStudyRefs(combinedRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
-
-    // Give the destination-tab path its first asynchronous turn before
-    // running residual-text / Criteria work. Keep that work after the
-    // reference tab is opened, since it is optional to the primary action.
-    await referenceOpen;
-    await studyCapture;
-    await ensureKjvVerseCorpusLoaded();
-
-    const excludedVerseTexts = combinedRefs
-      .map(ref => getKjvVerseTextForSelectionRef(ref))
-      .filter(Boolean);
+    // This branch can run before any KJV text-search classifier has loaded the verse corpus.
+    // Load only the verse entries needed to remove cited Scripture wording; the full
+    // corpus/index loader remains deferred until unique residual matching is required.
+    await ensureKjvVerseEntriesLoaded();
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
-    // Prefer the complete residual wording when it uniquely identifies a
-    // verse. The short-phrase fallback below deliberately creates overlapping
-    // OR terms (for example "young man" OR "man named" OR "named eutychus"),
-    // which can be ambiguous even when the complete selected phrase is unique.
-    const residualPhrase = normalizeKjvPassageWords(residualText)
-      .join(' ')
-      .replace(/^(?:and|or)\s+/, '')
-      .replace(/\s+(?:and|or)$/, '');
-    const uniqueResidualMatch = residualPhrase
-      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
-      : null;
-    if (uniqueResidualMatch) {
-      const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
-      if (book) {
-        await openBlbDestination(
-          `${BLB_HOME_URL}kjv/${book.urlKey}/${Number(uniqueResidualMatch[1])}/${Number(uniqueResidualMatch[2])}/`,
-          false,
-          false
+    const residualQuery = residualText
+      .trim()
+      // Removing reference labels can leave their surrounding list punctuation
+      // behind (for example: ", , and the Lord Jesus Christ"). Strip only
+      // edge separators and their dangling conjunctions; preserve the query's
+      // internal wording and punctuation.
+      .replace(/^[\s,;&:().\-–—]+|[\s,;&:().\-–—]+$/g, '')
+      .replace(/^(?:(?:and|or)\b[\s,;&:().\-–—]*)+/i, '')
+      .replace(/[\s,;&:().\-–—]*(?:(?:and|or)\b)+$/i, '')
+      .replace(/^[\s,;&:().\-–—]+|[\s,;&:().\-–—]+$/g, '')
+      .trim();
+
+    let outputRefs = combinedRefs;
+    let uniqueResidualRef = null;
+    if (residualQuery) {
+      const uniqueResidualMatch = await findSingleKjvCriteriaAllWordsMatch(residualQuery);
+      if (uniqueResidualMatch) {
+        const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
+        const verseRef = book && resolveBibleReference(
+          book.name,
+          Number(uniqueResidualMatch[1]),
+          Number(uniqueResidualMatch[2]),
+          Number(uniqueResidualMatch[2])
         );
-      }
-    } else {
-      const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
-      if (fastCriteriaQuery) {
-        await openKjvCriteriaQueryDestination(fastCriteriaQuery, {
-          activeIfNew:false,
-          activateExisting:false
-        });
+        if (book && verseRef?.url) {
+          uniqueResidualRef = {
+            book:book.name,
+            chapter:Number(uniqueResidualMatch[1]),
+            from:Number(uniqueResidualMatch[2]),
+            to:Number(uniqueResidualMatch[2]),
+            version:'kjv',
+            url:verseRef.url
+          };
+          outputRefs = [...combinedRefs, uniqueResidualRef];
+        }
       }
     }
 
-    // The fast residual-prose query above is intentionally the only Criteria
-    // work in this multi-reference path. Running classifySelectionForBlb here
-    // performs synchronous corpus matching on the service worker thread even
-    // inside an async IIFE, which can stall unrelated handlers after tabs open.
-    // Do not run optional full-classifier reconciliation for multi-reference
-    // PDF selections; keep the reference-opening path responsive.
+    const studyRefs = outputRefs
+      .map(ref => parseBlbKjvUrlToStudyRef(ref.url))
+      .filter(Boolean);
+    const studyCapture = recordStudyRefs(studyRefs, expectedStudySessionId);
+
+    if (uniqueResidualRef) {
+      // Let the shared MultiVerse canonicalizer expand and deduplicate the
+      // explicit references together with the residual match. This produces
+      // one combined MultiVerse handoff, including for one explicit ref.
+      const verses = expandMultiVerseRefsToVerses(outputRefs);
+      if (verses.length > 1) {
+        await openBlbMultiVerseRefs(
+          outputRefs,
+          !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting
+        );
+      } else {
+        await openBlbDestination(
+          uniqueResidualRef.url,
+          !!tabBehavior.activeIfNew,
+          !!tabBehavior.activateExisting
+        );
+      }
+      await studyCapture;
+      return;
+    }
+
+    // With no unique residual match, preserve the original reference
+    // destination: one explicit reference opens normally; multiple refs use
+    // MultiVerse. An ambiguous residual remains one complete Criteria query.
+    if (combinedRefs.length >= 2) {
+      await openBlbMultiVerseRefs(
+        combinedRefs,
+        !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting
+      );
+    } else {
+      await openBlbDestination(
+        combinedRefs[0].url,
+        !!tabBehavior.activeIfNew,
+        !!tabBehavior.activateExisting
+      );
+    }
+    await studyCapture;
+
+    if (residualQuery) {
+      const criteriaUrl = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(residualQuery).replace(/%20/g, '+')}`;
+      await openBlbDestination(criteriaUrl, false, false);
+    }
     return;
   }
 

@@ -1955,35 +1955,7 @@ test('Study start and stop alarm refresh queue wait', async ({ extensionStorage,
 });
 
 
-test('mixed explicit-reference selections route unique residual KJV wording directly to its verse', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(async () => {
-    const originalOpen = openBlbDestination;
-    const destinations = [];
-    openBlbDestination = async (url, activeIfNew, activateExisting) => {
-      destinations.push({url, activeIfNew, activateExisting});
-    };
-    try {
-      await openSelectedPdfBibleRefs('Romans 3:23 and young man named Eutychus', {
-        activeIfNew:true,
-        activateExisting:true
-      });
-      return {destinations};
-    } finally {
-      openBlbDestination = originalOpen;
-    }
-  });
-
-  expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\/kjv\/rom\/3\/23\/$/),
-    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
-  ]);
-  expect(result.destinations[0].activeIfNew).toBe(true);
-  expect(result.destinations[0].activateExisting).toBe(true);
-  expect(result.destinations[1].activeIfNew).toBe(false);
-  expect(result.destinations[1].activateExisting).toBe(false);
-});
-
-test('multi-reference selections route unique residual KJV wording directly while preserving MultiVerse', async ({ extensionWorker }) => {
+test('one explicit reference plus a unique residual verse opens together in one MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
@@ -1997,7 +1969,7 @@ test('multi-reference selections route unique residual KJV wording directly whil
       return {ok:true};
     };
     try {
-      await openSelectedPdfBibleRefs('Romans 3:23, John 3:16, and young man named Eutychus', {
+      await openSelectedPdfBibleRefs('Romans 3:23 and young man named Eutychus', {
         activeIfNew:true,
         activateExisting:true
       });
@@ -2008,10 +1980,90 @@ test('multi-reference selections route unique residual KJV wording directly whil
     }
   });
 
+  expect(result.destinations).toHaveLength(0);
   expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
-  ]);
+  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(
+    expect.arrayContaining([
+      expect.stringMatching(/\/kjv\/rom\/3\/23\/$/),
+      expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
+    ])
+  );
+  expect(result.multiVerseCalls[0][1]).toBe(true);
+});
+
+test('multi-reference selections combine all explicit refs and a unique residual verse in one MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const destinations = [];
+    const multiVerseCalls = [];
+    openBlbDestination = async (url, activeIfNew, activateExisting) => {
+      destinations.push({url, activeIfNew, activateExisting});
+    };
+    openBlbMultiVerseRefs = async (...args) => {
+      multiVerseCalls.push(args);
+      return {ok:true};
+    };
+    try {
+      await openSharedSelectionAction({
+        tabId:1,
+        tabUrl:'https://example.com/',
+        text:'Romans 3:23, John 3:16, and young man named Eutychus',
+        behavior:{activeIfNew:true, activateExisting:true},
+        contextualReference:null,
+        contextualReferenceResolved:true
+      });
+      return {destinations, multiVerseCalls};
+    } finally {
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
+    }
+  });
+
+  expect(result.destinations).toHaveLength(0);
+  expect(result.multiVerseCalls).toHaveLength(1);
+  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(
+    expect.arrayContaining([
+      expect.stringMatching(/\/kjv\/rom\/3\/23\/$/),
+      expect.stringMatching(/\/kjv\/jhn\/3\/16\/$/),
+      expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
+    ])
+  );
+  expect(result.multiVerseCalls[0][1]).toBe(true);
+});
+
+test('multi-reference selections fall back to one complete Criteria query when residual words match multiple verses', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const destinations = [];
+    const multiVerseCalls = [];
+    openBlbDestination = async (url, activeIfNew, activateExisting) => {
+      destinations.push({url, activeIfNew, activateExisting});
+    };
+    openBlbMultiVerseRefs = async (...args) => {
+      multiVerseCalls.push(args);
+      return {ok:true};
+    };
+    try {
+      await openSharedSelectionAction({
+        tabId:1,
+        tabUrl:'https://example.com/',
+        text:'Romans 3:23, John 3:16, and the Lord Jesus Christ',
+        behavior:{activeIfNew:true, activateExisting:true},
+        contextualReference:null,
+        contextualReferenceResolved:true
+      });
+      return {destinations, multiVerseCalls};
+    } finally {
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
+    }
+  });
+
+  expect(result.multiVerseCalls).toHaveLength(1);
+  expect(result.destinations).toHaveLength(1);
+  expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=the+Lord+Jesus+Christ');
   expect(result.destinations[0].activeIfNew).toBe(false);
   expect(result.destinations[0].activateExisting).toBe(false);
 });
