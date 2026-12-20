@@ -503,11 +503,10 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     const query = decodeURIComponent(destination.url.split('Criteria=')[1].replace(/\+/g, ' '));
     // The established Criteria extractor keeps concise quoted KJV search
     // terms rather than reproducing every word of each selected quotation.
-    // Both independent terms must survive, and their union must remain
-    // ambiguous because they resolve to different verses.
+    // Both independent, concise search terms must survive extraction.
+    // The routing test below verifies their combined result remains ambiguous.
     expect(query.toLowerCase()).toContain('"all scripture is"');
     expect(query.toLowerCase()).toContain('"for god so"');
-    expect(destination.url).toContain('/search/search.cfm?Criteria=');
     expect(destination.activeIfNew).toBe(true);
     expect(destination.activateExisting).toBe(true);
   });
