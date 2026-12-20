@@ -288,6 +288,7 @@ test('experimental union quality gate rejects weak three-word fragments without 
       walkInTruth:isExperimentalUnionResidualPhraseQualityCandidate('walk in truth'),
       isThePower:isExperimentalUnionResidualPhraseQualityCandidate('is the power'),
       toOurWorks:isExperimentalUnionResidualPhraseQualityCandidate('to our works'),
+      spiritTheWord:isExperimentalUnionResidualPhraseQualityCandidate('spirit the word'),
       productionIsThePower:isResidualProseShortKjvPhraseCandidate(['is','the','power']),
       productionToOurWorks:isResidualProseShortKjvPhraseCandidate(['to','our','works'])
     };
@@ -296,6 +297,7 @@ test('experimental union quality gate rejects weak three-word fragments without 
   expect(quality.walkInTruth).toBe(true);
   expect(quality.isThePower).toBe(false);
   expect(quality.toOurWorks).toBe(false);
+  expect(quality.spiritTheWord).toBe(false);
   expect(typeof quality.productionIsThePower).toBe('boolean');
   expect(typeof quality.productionToOurWorks).toBe('boolean');
 });
@@ -344,6 +346,7 @@ test('250-point selection experimental union preserves both extraction approache
   }
   expect(result.unionQuery).not.toContain('"is the power"');
   expect(result.unionQuery).not.toContain('"to our works"');
+  expect(result.unionQuery).not.toContain('"spirit the word"');
   for (const phrase of ['through christ','jesus christ','eternal life','old man','created all','all things','eternal power','god gave','created all things','his eternal power','love of god','joy in god']) {
     expect(result.unionTerms).toContain(phrase);
   }
