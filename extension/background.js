@@ -6786,8 +6786,8 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // which can be ambiguous even when the complete selected phrase is unique.
     const residualPhrase = normalizeKjvPassageWords(residualText)
       .join(' ')
-      .replace(/^(?:and|or)\\s+/, '')
-      .replace(/\\s+(?:and|or)$/, '');
+      .replace(/^(?:and|or)\s+/, '')
+      .replace(/\s+(?:and|or)$/, '');
     const uniqueResidualMatch = residualPhrase
       ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
       : null;
