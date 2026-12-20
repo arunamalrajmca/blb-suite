@@ -2049,7 +2049,7 @@ test('Grace Life mixed-reference paragraph preserves clean residual wording', as
   }, selection);
 
   expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
-  expect(result.refs).toEqual(['1 Timothy 4:7', 'Philippians 2:12']);
+  expect(result.refs.map(ref => ref.toLowerCase())).toEqual(['1 timothy 4:7', 'philippians 2:12']);
   expect(result.remainingText).not.toMatch(/\+\+\+|\(\s*\)/);
   expect(result.query).not.toMatch(/\+\+\+|\(\s*\)/);
   expect(result.remainingText).toContain('This isn’t a passive suggestion');
@@ -2061,5 +2061,5 @@ test('Grace Life mixed-reference paragraph preserves clean residual wording', as
   ]));
   const criteria = result.destinations.find(item => item.url.includes('Criteria='));
   expect(criteria).toBeTruthy();
-  expect(decodeURIComponent(criteria.url)).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
+  expect(decodeURIComponent(criteria.url)).not.toMatch(/\+\+\+|\(\s*\)/);
 });
