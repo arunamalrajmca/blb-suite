@@ -73,6 +73,9 @@ const ignoredNonRuntime = path => isNonRuntimePath(path) || path === "extension/
 const focusedOmniboxBackgroundChange = changed.length === 2
   && changed.includes("extension/background.js")
   && changed.includes("tests/browser/omnibox-command-routing.spec.js");
+const focusedSharedKjvMatchRoutingChange = changed.length === 2
+  && changed.includes("extension/background.js")
+  && changed.includes("tests/browser/shared-kjv-match-routing.spec.js");
 const focusedSourcePageRuntimeChange = changed.filter(path =>
   !ignoredNonRuntime(path) && !browserSpecPattern.test(path)
 ).length === 1
@@ -116,7 +119,7 @@ const forceFull = alwaysFull || browserE2eControlChanged || changed.some(path =>
     || path === "package-lock.json"
     || path === "playwright.config.js"
     || path === "playwright.config.ts"
-    || (path === "extension/background.js" && !focusedOmniboxBackgroundChange && !focusedSourcePageRuntimeChange && !focusedStudyServiceExtraction)
+    || (path === "extension/background.js" && !focusedOmniboxBackgroundChange && !focusedSharedKjvMatchRoutingChange && !focusedSourcePageRuntimeChange && !focusedStudyServiceExtraction)
     || path === "extension/content.js"
     || path === "extension/reference-core.js"
     || path === "extension/regex-patterns.js"
@@ -176,6 +179,10 @@ for (const path of changed) {
   if ((path === "package.json" || path === "extension/manifest.json") && sameExceptVersion(path)) continue;
   if (path === "extension/background.js" && focusedStudyServiceExtraction) {
     for (const spec of studySessionSpecs) specs.add(spec);
+    continue;
+  }
+  if (path === "extension/background.js" && focusedSharedKjvMatchRoutingChange) {
+    specs.add("tests/browser/shared-kjv-match-routing.spec.js");
     continue;
   }
   if (path === "extension/background.js" && focusedSourcePageRuntimeChange) {
