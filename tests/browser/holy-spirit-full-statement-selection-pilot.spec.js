@@ -159,7 +159,7 @@ test('full audit: select all 250 revised source statements and record actual BLB
   };
 
   for (const [index, item] of statements.entries()) {
-    process.stdout.write(`[${index + 1}/${statements.length}] START point ${item.number}\\n`);
+    process.stdout.write(`[${index + 1}/${statements.length}] START point ${item.number}\n`);
     let destination = '';
     let destinationTabId = null;
     let destinationEvidence = null;
@@ -241,12 +241,12 @@ test('full audit: select all 250 revised source statements and record actual BLB
           : 'No new BLB tab was observed within 12 seconds after executing the page-selection action.'
     };
     results.push(result);
-    fs.appendFileSync(checkpointPath, JSON.stringify(result) + '\\n');
+    fs.appendFileSync(checkpointPath, JSON.stringify(result) + '\n');
     const report = writeReport();
     const elapsedMs = Date.now() - auditStartedAt;
     const averageMs = elapsedMs / results.length;
     const remainingMs = Math.max(0, Math.round(averageMs * (statements.length - results.length)));
-    process.stdout.write(`[${results.length}/${statements.length}] DONE point ${item.number}: ${status}; captured=${report.destinationsCaptured}; failed=${report.noDestination + report.testErrors}\\n`);
+    process.stdout.write(`[${results.length}/${statements.length}] DONE point ${item.number}: ${status}; captured=${report.destinationsCaptured}; failed=${report.noDestination + report.testErrors}\n`);
     if (results.length % 10 === 0 || results.length === 1 || results.length === statements.length) {
       process.stdout.write('HOLY_SPIRIT_SELECTION_AUDIT_CHECKPOINT ' + JSON.stringify({
         processed: results.length,
@@ -258,7 +258,7 @@ test('full audit: select all 250 revised source statements and record actual BLB
         estimatedRemainingSeconds: Math.round(remainingMs / 1000),
         reportPath,
         checkpointPath
-      }) + '\\n');
+      }) + '\n');
     }
   }
 
