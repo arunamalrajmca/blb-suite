@@ -428,7 +428,12 @@ test('250-point selection compares production baseline with context-preserving a
   const referenceReviewCounts = {
     strong:{total:strongReview.length,retained:strongReview.filter(item => item.qualityStatus === 'retained').length},
     recover:{total:recoveryReview.length,recovered:recoveryReview.filter(item => item.qualityStatus === 'recovered').length,retained:recoveryReview.filter(item => item.qualityStatus === 'retained').length,rejected:recoveryReview.filter(item => item.qualityStatus === 'rejected').length},
-    reject:{total:rejectedReview.length,rejected:rejectedReview.filter(item => item.qualityStatus === 'rejected').length}
+    reject:{
+      total:rejectedReview.length,
+      recovered:rejectedReview.filter(item => item.qualityStatus === 'recovered').length,
+      retained:rejectedReview.filter(item => item.qualityStatus === 'retained').length,
+      rejected:rejectedReview.filter(item => item.qualityStatus === 'rejected').length
+    }
   };
   comparison.referenceReviewCounts = referenceReviewCounts;
   console.log('250-point production versus context-preserving comparison', JSON.stringify(comparison));
