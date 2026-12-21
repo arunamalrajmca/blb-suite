@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
-const SOURCE_PATH = path.join(ROOT, 'revised-holy-spirit-250-point-source.md');
+const SOURCE_PATH = path.join(ROOT, 'docs', 'research', 'revised-holy-spirit-250-point-source.md');
 const PILOT_POINTS = [1, 3, 10, 14, 29, 52, 110];
 
 function loadStatements() {
