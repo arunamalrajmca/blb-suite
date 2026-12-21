@@ -2,8 +2,18 @@ Measure,Count
 Experimental CSV candidates,136
 Original run cases,24
 Supplementary run cases,62
-Exact candidate/query phrase matches,5
+New individual candidate BLB Criteria Search tests,131
+Exact candidate/query phrase matches excluded from new run,5
 Candidates without an exact tested-query phrase match,131
+New candidate tests processed,131
+New candidate tests with KJV result text,101
+New candidate tests with zero KJV results,30
+New candidate tests with navigation errors,0
+New candidate tests with test errors,0
+Structured passage links captured in new run,0
+Visible KJV reference labels extracted from new run,813
+Total KJV verses reported across new candidate searches,1317
+Paginated candidate result sets with only first page captured,7
 Candidates with prior context-review records (unique rows),56
 New context-mapping candidates reviewed in batches 4-8,80
 Candidates mapped to a revised point or Appendix B,135
@@ -12,6 +22,7 @@ Candidates with at least one same-revised-point BLB test case,23
 Same-point candidates with non-exact phrase/query wording,18
 Additional candidates with cross-point-only cited-reference overlap,13
 Mapped candidates with neither same-point test nor cross-point citation overlap,99
-Structured passage links captured,0
+Candidate-by-candidate first-pass result reviews documented,131
+Immediate-context review completed for all returned references,0
 Manual doctrinal approval,0
 Final-126 membership decided,0
