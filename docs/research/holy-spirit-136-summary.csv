@@ -4,8 +4,10 @@ Original run cases,24
 Supplementary run cases,62
 Exact candidate/query matches,5
 Candidates without an exact tested-query phrase match,131
-Candidates with prior context-review records in Batch 1-3,60
-Candidates remaining for context-mapping review,76
+Candidates with prior context-review records (unique rows),56
+New context-mapping candidates reviewed in batches 4-8,80
+Candidates mapped to a revised point or Appendix B,135
+Candidates requiring source reassignment,1
 Structured passage links captured,0
 Manual doctrinal approval,0
 Final-126 membership decided,0
