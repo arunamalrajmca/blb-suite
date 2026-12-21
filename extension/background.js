@@ -5486,11 +5486,11 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     'know','filled','gave','off','even','seasoned','good','receive','holy','heavenly',
     'dear','instructing','dwell','stand','put','make','abound','abundantly','also',
     'passeth','glory','grace','intents','toward','every','our','resurrect','anoints',
-    'abba','redemption','above','his','physical','spiritual','jesus','fellowship',
+    'abba','redemption','above','his','physical','spiritual','fellowship',
     'fight','form','sound','should','be','those','may','reward','fullness','us',
-    'which','are','pure','edify','circumstances','offices','old','son','glorious',
+    'which','are','pure','edify','circumstances','offices','old','glorious',
     'sufferings','evil','words','excellent','places','israel','sufficiency',
-    'appearance','filthiness','knowledge','heart','salt','another','oppose',
+    'appearance','filthiness','heart','salt','another','oppose',
     'inheritance','ask','wills','consist','worst','themselves','careful','gospel','christ\'s','glorious'
   ]);
   const isWeak = words => {
@@ -5526,7 +5526,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     if (start > 0 && !crossesBoundary(start - 1, end)) start--;
     else break;
   }
-  for (let step = 0; step < 8 && (trailingEdgeWords.has(sourceWords[end - 1]) || (forceContinuePhrases.has(originalWords.join(' ')) && end === originalEnd)); step++) {
+  for (let step = 0; step < 8 && (trailingEdgeWords.has(sourceWords[end - 1]) || (forceContinuePhrases.has(originalWords.join(' ')) && end === originalEnd) || (['until the day','be strong in the grace that is in christ'].includes(originalWords.join(' ')) && sourceWords[end - 1] === 'jesus') || (originalWords.join(' ') === 'the spirit gave' && sourceWords[end - 1] === 'us')); step++) {
     if (end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
     else break;
   }
