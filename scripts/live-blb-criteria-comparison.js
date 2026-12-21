@@ -120,7 +120,7 @@ async function main() {
         const byPhrase = new Map(old.summary.results.map(x => [x.phrase, x]));
         results = allRows.map(row => {
           const previous = byPhrase.get(row.phrase);
-          return previous?.httpStatus === 200 && previous.hostname === 'www.blueletterbible.org' && !previous.navigationError ? previous : undefined;
+          return previous?.httpStatus === 200 && previous.hostname === 'www.blueletterbible.org' && !previous.navigationError && (previous.noResults || previous.uniqueKjvVerseLinkCount > 0) ? previous : undefined;
         });
         console.log('[RESUME] Reusing ' + results.filter(Boolean).length + ' successful searches; retrying incomplete/failed phrases.');
       }
@@ -134,7 +134,7 @@ async function main() {
   console.log('[OUTPUT] ' + OUT_DIR);
   const heartbeat = setInterval(() => {
     const complete = results.filter(Boolean);
-    const good = complete.filter(x => x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError).length;
+    const good = complete.filter(x => x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError && (x.noResults || x.uniqueKjvVerseLinkCount > 0)).length;
     console.log('[HEARTBEAT] ' + complete.length + '/140 saved | ' + good + ' successful | ' + (complete.length-good) + ' failed | ' + active.size + ' active | ' + Math.round((Date.now()-startedAt)/1000) + 's elapsed');
     for (const item of active.values()) console.log('  [ACTIVE] #' + item.index + '/140 "' + item.phrase + '" running ' + Math.round((Date.now()-item.startedAt)/1000) + 's');
   }, HEARTBEAT_MS);
@@ -177,7 +177,7 @@ async function main() {
           });
         } catch (error) {
           navigationError = String(error?.message || error);
-          finalUrl = await page.url().catch(() => '');
+          try { finalUrl = page.url(); } catch {}
           title = await page.title().catch(() => '');
           bodyText = await page.locator('body').innerText().catch(() => '');
         } finally { page.off('pageerror', onError); }
