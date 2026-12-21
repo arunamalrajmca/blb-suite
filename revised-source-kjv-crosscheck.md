@@ -4,13 +4,13 @@
 
 ## Scope and method
 
-The 88 revised statements were checked against the cited King James Version passages, including their immediate context where the source point made a claim about the acting person, cause, purpose, or sequence. The check was limited to the revisions arising from the 70-KEEP source-context audit and the 59 replacement-phrase review; it is not a fresh doctrinal audit of all 250 original statements.
+The 110 revised statements were checked against the cited King James Version passages, including their immediate context where the source point made a claim about the acting person, cause, purpose, or sequence. The check was limited to the revisions arising from the 70-KEEP source-context audit and the 59 replacement-phrase review; it is not a fresh doctrinal audit of all 250 original statements.
 
 The original 1–250 numbering is preserved. The original fixture remains unchanged.
 
 ## Cross-check result
 
-- **88 revised statements checked.**
+- **110 revised statements checked.**
 - **No corrected reference in the revised statements was found to point to a different passage than the wording being discussed.**
 - Where the KJV text names a specific agent, the revised statement now follows that attribution.
 - Where the verse supplies an instruction, prayer, promise, or description without naming the Spirit as the agent, the revised statement no longer presents Spirit-agency as the verse's explicit wording.
@@ -20,18 +20,18 @@ The original 1–250 numbering is preserved. The original fixture remains unchan
 
 | Passage group | Revised points | KJV-context check |
 |---|---|---|
-| Romans 1, 6, 8, 11, 13–15 | 3, 14, 16, 21, 22, 29, 31, 35, 39, 43, 49 | Creation/general revelation; Christ's resurrection and believers' identification with Him; the Spirit's role in Romans 8; the casting away language; and direct instructions in Romans 13–14 were distinguished. Romans 8:15 and 8:23 were kept separate. |
-| 1 Corinthians 6; 2 Corinthians 1–9 | 62, 70–73, 77, 82, 84, 90, 92–96 | The KJV identifies God as the raiser/comforter/establisher/provider in the cited contexts. The revisions avoid adding the Spirit as an explicit agent where the passage does not name Him. |
-| Ephesians 1–5 | 112–117, 120–121, 124–125, 127–130, 133, 135–136, 141 | The prayer language in Ephesians 1 and 3 is distinguished from explicit Spirit wording. Ephesians 2:19 (fellow-citizens) is separated from 2:21–22 (temple and habitation through the Spirit). Ephesians 4:11–12 identifies Christ as the giver of ministry gifts; Ephesians 4:16 describes the body's growth and edifying. |
-| Philippians 1–3; Colossians 1 and 4 | 148–151, 153, 157, 160, 162, 164, 168–172, 174–175, 186 | The KJV's prayer/instruction wording is distinguished from a claim of Spirit agency. Philippians 1:27, Colossians 1:17, and the Christ-centred agent in Philippians 3:20–21 are correctly represented. |
+| Romans 1, 6, 8, 11, 13–15 | 3, 14, 15, 16, 18, 21, 22, 29, 31, 35, 39, 43, 44, 49 | Creation/general revelation; Christ's resurrection and believers' identification with Him; the Spirit's role in Romans 8; the casting away language; and direct instructions in Romans 13–14 were distinguished. Romans 8:15 and 8:23 were kept separate. |
+| 1 Corinthians 6; 2 Corinthians 1–9 | 62, 63, 68–73, 77, 82, 84, 90, 92–96 | The KJV identifies God as the raiser/comforter/establisher/provider in the cited contexts. The revisions avoid adding the Spirit as an explicit agent where the passage does not name Him. |
+| Ephesians 1–5 | 110, 112–117, 120–121, 124–125, 127–131, 133, 135–136, 141, 143, 145 | The prayer language in Ephesians 1 and 3 is distinguished from explicit Spirit wording. Ephesians 2:19 (fellow-citizens) is separated from 2:21–22 (temple and habitation through the Spirit). Ephesians 4:11–12 identifies Christ as the giver of ministry gifts; Ephesians 4:16 describes the body's growth and edifying. Ephesians 3:20 is read in the context of the preceding prayer for strengthening by the Spirit, without making the Spirit the explicit subject of verse 20. |
+| Philippians 1–3; Colossians 1 and 4 | 148–151, 153, 156–158, 160, 162, 164–165, 168–172, 174–175, 179, 183–187 | The KJV's prayer/instruction wording is distinguished from a claim of Spirit agency. Philippians 1:27, Colossians 1:17, and the Christ-centred agent in Philippians 3:20–21 are correctly represented. |
 | 1–2 Thessalonians | 188–191, 197–198, 203–210 | The gospel's arrival in 1 Thessalonians 1:5 is not recast as a statement about approaching others; 1 Thessalonians 1:4 is used for election. The agents named in 2 Thessalonians 2:16–17 and the wording of 2 Thessalonians 3:5 are preserved. |
-| 1 Timothy, 2 Timothy, Titus, Philemon | 211, 221, 227–233, 237–238, 242–244, 247–248 | Direct instructions are not attributed to the Spirit unless the text says so. The references to 2 Timothy 1:6, 1:13–14, Titus 2:11–12, and Philemon 1:6 were checked and corrected. |
+| 1 Timothy, 2 Timothy, Titus, Philemon | 211, 221, 227–233, 237–239, 242–244, 246–248, 250 | Direct instructions are not attributed to the Spirit unless the text says so. The references to 2 Timothy 1:6, 1:13–14, Titus 2:11–12, and Philemon 1:6 were checked and corrected. |
 
 ## Specific corrections confirmed against the KJV
 
 1. **Romans 6:4 and 6:6:** Christ was raised by the glory of the Father; our old man is crucified with Him. Romans 6:6 does not say that the Spirit crucifies the old man.
 2. **Romans 8:15 and 8:23:** the Spirit of adoption and the cry “Abba, Father” are in verse 15; the redemption of our body is in verse 23.
-3. **2 Corinthians 1:3–4, 1:21 and 2:14:** God is named as the God of all comfort, the one who establishes/anoints, and the one who causes triumph. The revisions do not insert an explicit Spirit-agent claim into those verses.
+3. **2 Corinthians 1:3–4, 1:21 and 2:14:** God is named as the God of all comfort, the one who establishes/anoints, and the one who causes triumph. The revisions do not insert an explicit Spirit-agent claim into those verses. Romans 6:4 and 6:22 describe the believer's walk and fruit without naming the Spirit as the agent; Romans 13:14 is an instruction to put on Christ.
 4. **2 Corinthians 9:8–11:** God's grace and provision supply sufficiency and good works; the text does not explicitly identify the Spirit as the agent in verse 8.
 5. **Ephesians 1:17–20:** verse 17 is Paul's prayer for wisdom and revelation; verse 18 concerns enlightened understanding and the hope/riches; verses 19–20 contain the exceeding greatness and working of God's mighty power. The reference was corrected to 1:19–20 where appropriate.
 6. **Ephesians 2:19–22:** fellow-citizens are in verse 19; the holy temple and habitation through the Spirit are in verses 21–22.
@@ -45,6 +45,12 @@ The original 1–250 numbering is preserved. The original fixture remains unchan
 14. **2 Timothy 1:6–14:** verse 6 says “the gift of God”; verse 7 says “the spirit of fear”; verse 13 says hold fast the form of sound words; verse 14 says keep the committed good thing by the Holy Ghost. These clauses are kept distinct.
 15. **Titus 2:11–12 and 3:8:** grace appears and teaches in 2:11–12; believers are instructed to maintain good works in 3:8.
 16. **Philemon 1:6:** the verse concerns the communication of Philemon's faith becoming effectual through acknowledging every good thing in him in Christ Jesus; it does not state that the Spirit energizes other believers.
+17. **Romans 15:13 and Galatians 5:5:** these passages explicitly name the power/work of the Holy Ghost in joy, peace, hope, and waiting for righteousness; the revised source preserves that direct wording.
+18. **1 Corinthians 6:17 and 14:15:** these verses state being joined to the Lord as one spirit and praying/singing with the spirit. The revisions do not overstate them as explicit descriptions of the Spirit's agency in every instance.
+19. **Ephesians 1:3 and 1:13:** spiritual blessings in Christ are stated in 1:3; sealing with the Holy Spirit of promise is stated separately in 1:13.
+20. **Ephesians 6:10–17:** believers are told to put on the whole armour of God; verse 17 identifies the sword of the Spirit as the word of God. The passage does not say the entire armour is supplied through the Word.
+21. **Philippians 2:5, 2:16 and 4:4; Colossians 3:1, 3:23–24; 4:3–6:** these are exhortations or descriptions. The revised source does not claim that the cited verses explicitly name the Spirit as the agent.
+22. **Titus 3:5:** the verse attributes salvation to God's mercy, through the washing of regeneration and renewing of the Holy Ghost; the revision follows that wording without separating the two phrases beyond what the verse states.
 
 ## Final editorial notes
 
