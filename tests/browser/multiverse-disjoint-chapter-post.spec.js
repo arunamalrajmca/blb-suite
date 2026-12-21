@@ -643,6 +643,7 @@ test('builds a live Criteria Search review report for production and experimenta
     const result = qualityByTerm.get(phrase);
     const url = new URL(comparison.searchBaseUrl);
     url.searchParams.set('Criteria', phrase);
+    url.searchParams.set('t', 'KJV');
     return {
       phrase,
       baseline:productionSet.has(phrase),
