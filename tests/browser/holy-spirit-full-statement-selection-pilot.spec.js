@@ -1048,18 +1048,49 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                 className: String(ancestor.className || '').slice(0, 200),
                 text: clean(ancestor.innerText || ancestor.textContent).slice(0, 1800),
                 html: (ancestor.outerHTML || '').slice(0, 10000),
-                controls: Array.from(ancestor.querySelectorAll('a,button,input,[role="button"],[role="link"]')).map(el => ({
+                controls: Array.from(ancestor.querySelectorAll('a,button,input,select,[role="button"],[role="link"],[onclick]')).map(el => ({
                   tag: el.tagName,
                   text: clean(el.innerText || el.textContent || el.value).slice(0, 100),
                   aria: el.getAttribute('aria-label') || '',
                   title: el.getAttribute('title') || '',
                   href: el.getAttribute('href') || '',
                   id: el.id || '',
+                  name: el.getAttribute('name') || '',
+                  value: el.value || '',
+                  onclick: el.getAttribute('onclick') || '',
                   className: String(el.className || '').slice(0, 120),
-                  disabled: !!el.disabled
+                  disabled: !!el.disabled,
+                  outerHTML: (el.outerHTML || '').slice(0, 500)
                 })).slice(0, 100)
               });
             }
+            const resultTable = markerElement?.closest('table');
+            const resultRegion = resultTable?.parentElement?.parentElement || resultTable?.parentElement || resultTable;
+            const resultRegionSnapshot = resultRegion ? {
+              tag: resultRegion.tagName,
+              id: resultRegion.id || '',
+              className: String(resultRegion.className || '').slice(0, 200),
+              text: clean(resultRegion.innerText || resultRegion.textContent).slice(0, 5000),
+              html: (resultRegion.outerHTML || '').slice(0, 30000),
+              controls: Array.from(resultRegion.querySelectorAll('a,button,input,select,[role="button"],[role="link"],[onclick]')).map(el => ({
+                tag: el.tagName,
+                text: clean(el.innerText || el.textContent || el.value).slice(0, 100),
+                aria: el.getAttribute('aria-label') || '',
+                title: el.getAttribute('title') || '',
+                href: el.getAttribute('href') || '',
+                id: el.id || '',
+                name: el.getAttribute('name') || '',
+                value: el.value || '',
+                onclick: el.getAttribute('onclick') || '',
+                className: String(el.className || '').slice(0, 120),
+                disabled: !!el.disabled,
+                outerHTML: (el.outerHTML || '').slice(0, 500)
+              })).slice(0, 150),
+              forms: Array.from(resultRegion.querySelectorAll('form')).map(form => ({
+                action: form.action, method: form.method,
+                html: (form.outerHTML || '').slice(0, 5000)
+              })).slice(0, 10)
+            } : null;
             const controls = Array.from(document.querySelectorAll('a,button,input,[role="button"],[role="link"]'))
               .map(el => ({
                 tag: el.tagName,
@@ -1155,6 +1186,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             })).slice(0, 30)
           })),
           paginationControls: (frame.paginationControls || []).slice(0, 40),
+          resultRegionSnapshot: frame.resultRegionSnapshot,
           resultFrameLinks: (frame.controls || []).filter(control =>
             control.tag === 'A' && (control.href || /^\\d+$/.test(control.text || '') ||
               /page|next|prev|older|newer|pagination/i.test(
