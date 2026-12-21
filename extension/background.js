@@ -5288,23 +5288,41 @@ function isExperimentalUnionResidualPhraseQualityCandidate(phrase) {
   return words.length >= 4;
 }
 
+// Experimental only: keep residual extraction on each side of a standalone
+// "and" independent. A candidate must never be assembled from words on both
+// sides of that conjunction. Production extraction remains unchanged.
+function splitExperimentalResidualSelectionAtAnd(selectionText) {
+  return String(selectionText || '')
+    .split(/\\band\\b/gi)
+    .map(segment => segment.trim())
+    .filter(Boolean);
+}
+
 // Experimental only: compare the legacy adjacent-pair residual scanner with
-// the newer full KJV passage scanner, then union their terms. This helper is
-// deliberately not wired into production routing until the 250-point fixture
-// proves that the combined output is better without harming existing cases.
+// the newer full KJV passage scanner, then union their terms. Both scanners
+// run independently inside each conjunction-delimited segment.
 function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, excludedVerseTexts = []) {
-  const legacyQuery = extractResidualProseShortCriteriaQuery(selectionText, excludedVerseTexts);
-  const enhancedQuery = extractKjvPassageSearchQuery(
-    selectionText,
-    excludedVerseTexts,
-    {allowResidualProseTerms:true}
-  );
+  const segments = splitExperimentalResidualSelectionAtAnd(selectionText);
   const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
     .map(match => normalizeKjvPassageWords(match[1]).join(' '))
     .filter(Boolean);
+  const legacyTerms = [];
+  const enhancedTerms = [];
+  for (const segment of segments) {
+    const legacyQuery = extractResidualProseShortCriteriaQuery(segment, excludedVerseTexts);
+    const enhancedQuery = extractKjvPassageSearchQuery(
+      segment,
+      excludedVerseTexts,
+      {allowResidualProseTerms:true}
+    );
+    legacyTerms.push(...parseTerms(legacyQuery));
+    enhancedTerms.push(...parseTerms(enhancedQuery));
+  }
+  const legacyQuery = makeQuotedCriteriaOrQuery([...new Set(legacyTerms)]) || null;
+  const enhancedQuery = makeQuotedCriteriaOrQuery([...new Set(enhancedTerms)]) || null;
   const terms = [];
   const seen = new Set();
-  for (const term of [...parseTerms(legacyQuery), ...parseTerms(enhancedQuery)]) {
+  for (const term of [...legacyTerms, ...enhancedTerms]) {
     if (seen.has(term)) continue;
     // Apply the stricter quality rule only after union. The two source
     // extractors remain unchanged and independently callable.
@@ -5313,6 +5331,7 @@ function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, exclude
     terms.push(term);
   }
   return {
+    segments,
     legacyQuery,
     enhancedQuery,
     unionQuery:makeQuotedCriteriaOrQuery(terms) || null,
