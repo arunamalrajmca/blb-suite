@@ -6,6 +6,69 @@ const ROOT = path.resolve(__dirname, '../..');
 const SOURCE_PATH = path.join(ROOT, 'docs', 'research', 'revised-holy-spirit-250-point-source.md');
 const PILOT_POINTS = [1, 3, 10, 14, 29, 52, 110];
 
+function normalizeReferences(value) {
+  let lastBook = '';
+  let lastChapter = null;
+  return value.split(/,\s*/).map(part => {
+    const reference = part.trim();
+    const full = reference.match(/^(.*?)(\d+):(\d+(?:-\d+)?)$/);
+    if (full) {
+      const book = full[1].trim() || lastBook;
+      lastBook = book;
+      lastChapter = Number(full[2]);
+      return [book, full[2] + ':' + full[3]].filter(Boolean).join(' ');
+    }
+    const verseOnly = reference.match(/^(\d+(?:-\d+)?)$/);
+    if (verseOnly && lastBook && lastChapter !== null) {
+      return lastBook + ' ' + lastChapter + ':' + verseOnly[1];
+    }
+    return reference;
+  }).filter(Boolean);
+}
+
+async function inspectDestinationPage(sourcePage, destination) {
+  const pages = sourcePage.context().pages();
+  const target = pages.find(candidate => {
+    if (candidate === sourcePage) return false;
+    try {
+      return /(^|\\.)blueletterbible\\.org$/i.test(new URL(candidate.url()).hostname);
+    } catch (_) {
+      return false;
+    }
+  });
+  if (!target) {
+    return {
+      pageFound: false,
+      openPages: pages.map(candidate => candidate.url()).filter(Boolean)
+    };
+  }
+  await target.waitForLoadState('domcontentloaded', { timeout: 8000 }).catch(() => {});
+  await target.waitForTimeout(700).catch(() => {});
+  const evidence = await target.evaluate(() => ({
+    title: document.title,
+    bodyText: (document.body?.innerText || '').slice(0, 8000),
+    verseLinks: Array.from(document.querySelectorAll('a[href]'))
+      .map(anchor => ({
+        text: (anchor.innerText || anchor.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 120),
+        href: anchor.href
+      }))
+      .filter(link => /\\/kjv\\//i.test(link.href) || /search\\.cfm/i.test(link.href) || /multiverse/i.test(link.href))
+      .slice(0, 80),
+    formValues: Array.from(document.querySelectorAll('input, textarea, select'))
+      .map(control => ({
+        name: control.name || control.id || '',
+        value: String(control.value || '').slice(0, 240)
+      }))
+      .filter(control => control.name || control.value)
+      .slice(0, 40)
+  })).catch(error => ({ inspectionError: String(error) }));
+  return {
+    pageFound: true,
+    pageUrl: target.url(),
+    ...evidence
+  };
+}
+
 function loadStatements() {
   const lines = fs.readFileSync(SOURCE_PATH, 'utf8').split(/\r?\n/);
   const wanted = new Set(PILOT_POINTS);
@@ -20,7 +83,7 @@ function loadStatements() {
       number,
       statement: match[2],
       citedReferences: citationMatch
-        ? citationMatch[1].split(/,\s*/).map(value => value.trim()).filter(Boolean)
+        ? normalizeReferences(citationMatch[1])
         : []
     });
   }
@@ -102,12 +165,16 @@ test('pilot: selecting complete revised source statements and executing the page
       await page.waitForTimeout(200);
     }
 
+    const destinationEvidence = destination
+      ? await inspectDestinationPage(page, destination)
+      : null;
     const result = {
       point: item.number,
       statement: item.statement,
       citedReferences: item.citedReferences,
       destination,
       destinationTabId,
+      destinationEvidence,
       status: destination ? 'DESTINATION_CAPTURED' : 'NO_DESTINATION',
       note: destination
         ? 'Destination captured. Verse/reference correctness requires comparison with the cited passage and its context.'
