@@ -30,20 +30,28 @@ Write-Host "[OK] Working tree clean."
 $node = Get-Command node -ErrorAction SilentlyContinue
 $npm = Get-Command npm -ErrorAction SilentlyContinue
 if (-not $node -or -not $npm) {
-    Stop-Run "Node.js and npm are required. Install the current Node.js LTS release, reopen PowerShell, and run this command again."
+    Stop-Run "Node.js and npm are required. Install Node.js, reopen PowerShell, and run this command again."
 }
 Write-Host "[OK] Node: $(node --version)"
 Write-Host "[OK] npm:  $(npm --version)"
 
-if (-not (Test-Path (Join-Path $repoRoot 'package-lock.json'))) {
-    Stop-Run "package-lock.json is missing. Refusing to install unpinned dependencies."
+$playwrightPackage = Join-Path $repoRoot 'node_modules/@playwright/test/package.json'
+$playwrightReady = $false
+if (Test-Path $playwrightPackage) {
+    try {
+        $installedVersion = (Get-Content $playwrightPackage -Raw | ConvertFrom-Json).version
+        if ($installedVersion -eq '1.63.0') { $playwrightReady = $true }
+    } catch { $playwrightReady = $false }
 }
-if (-not (Test-Path (Join-Path $repoRoot 'node_modules/@playwright/test'))) {
-    Write-Host "[SETUP] Installing the exact locked project dependencies (npm ci)..."
-    npm ci
-    if ($LASTEXITCODE -ne 0) { Stop-Run "npm ci failed. Review the error above; no comparison searches were started." }
+if (-not $playwrightReady) {
+    Write-Host "[SETUP] Installing project dependencies without creating or changing a lockfile..."
+    npm install --no-save --package-lock=false
+    if ($LASTEXITCODE -ne 0) { Stop-Run "npm install failed. Review the error above; no comparison searches were started." }
+    if (-not (Test-Path $playwrightPackage)) { Stop-Run "Playwright installation did not produce the expected package." }
+    $installedVersion = (Get-Content $playwrightPackage -Raw | ConvertFrom-Json).version
+    if ($installedVersion -ne '1.63.0') { Stop-Run "Expected Playwright 1.63.0 but found $installedVersion." }
 } else {
-    Write-Host "[OK] Playwright dependency already installed."
+    Write-Host "[OK] Playwright 1.63.0 already installed."
 }
 
 Write-Host "[SETUP] Checking/installing Playwright Chromium..."
