@@ -302,6 +302,27 @@ test('experimental union quality gate rejects weak three-word fragments without 
   expect(typeof quality.productionToOurWorks).toBe('boolean');
 });
 
+test('experimental residual union never joins phrases across standalone and conjunctions', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return buildExperimentalUnionResidualProseCriteriaQuery(
+      "The Spirit gives life and the word reveals God's purpose, and Christ gives eternal life."
+    );
+  });
+
+  expect(result.segments).toEqual([
+    'The Spirit gives life',
+    "the word reveals God's purpose,",
+    'Christ gives eternal life.'
+  ]);
+  expect(result.unionQuery || '').not.toContain('"spirit the word"');
+  expect(result.unionQuery || '').not.toContain('"life the word"');
+  expect(result.terms).not.toContain('spirit the word');
+  expect(result.terms).not.toContain('life the word');
+  // The right-hand segment must still be scanned independently, not discarded.
+  expect(result.segments[1].toLowerCase()).toContain('the word');
+});
+
 test('250-point selection experimental union preserves both extraction approaches and deduplicates terms', async ({ extensionWorker }) => {
   const fs = require('fs');
   const path = require('path');
