@@ -4,7 +4,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
 const SOURCE_PATH = path.join(ROOT, 'docs', 'research', 'revised-holy-spirit-250-point-source.md');
-const ALL_POINTS = Array.from({ length: 250 }, (_, index) => index + 1);
+const ALL_POINTS = [10, 14, 16, 25, 43, 51, 62, 68, 110, 120, 128, 131, 135, 136, 143, 156, 173, 175, 185, 187, 190, 229, 239, 250];
 
 function normalizeReferences(value) {
   let lastBook = '';
@@ -29,50 +29,70 @@ function normalizeReferences(value) {
 async function inspectDestinationPage(extensionWorker, tabId) {
   return extensionWorker.evaluate(async id => {
     let tab = null;
-    const deadline = Date.now() + 10000;
+    const deadline = Date.now() + 15000;
     while (Date.now() < deadline) {
       tab = await chrome.tabs.get(id).catch(() => null);
       if (tab && tab.status === 'complete' && tab.url && !tab.url.startsWith('about:')) break;
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     if (!tab || !tab.url || tab.url.startsWith('about:')) {
-      return {
-        pageFound: false,
-        pageUrl: tab?.url || '',
-        tabStatus: tab?.status || 'missing'
-      };
+      return { pageFound: false, pageUrl: tab?.url || '', tabStatus: tab?.status || 'missing' };
     }
     const injected = await chrome.scripting.executeScript({
       target: { tabId: id },
-      func: () => ({
-        title: document.title,
-        bodyText: (document.body?.innerText || '').slice(0, 12000),
-        verseLinks: Array.from(document.querySelectorAll('a[href]'))
+      func: async () => {
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const controls = Array.from(document.querySelectorAll('button, a, input[type="button"], [role="button"]'));
+        const okControl = controls.find(element => {
+          const label = (element.innerText || element.textContent || element.value || '').trim();
+          return /^ok$/i.test(label);
+        });
+        let cookieNoticeDismissed = false;
+        if (okControl) {
+          okControl.click();
+          cookieNoticeDismissed = true;
+          await sleep(800);
+        }
+        const waitStarted = Date.now();
+        const getVerseLinks = () => Array.from(document.querySelectorAll('a[href]'))
           .map(anchor => ({
-            text: (anchor.innerText || anchor.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120),
+            text: (anchor.innerText || anchor.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 180),
             href: anchor.href
           }))
-          .filter(link => /\/kjv\//i.test(link.href) || /search\.cfm/i.test(link.href) || /multiverse/i.test(link.href))
-          .slice(0, 100),
-        formValues: Array.from(document.querySelectorAll('input, textarea, select'))
-          .map(control => ({
-            name: control.name || control.id || '',
-            value: String(control.value || '').slice(0, 240)
-          }))
-          .filter(control => control.name || control.value)
-          .slice(0, 50)
-      })
+          .filter(link => /\/kjv\//i.test(link.href));
+        let verseLinks = getVerseLinks();
+        while (Date.now() - waitStarted < 10000 && verseLinks.length === 0) {
+          await sleep(250);
+          verseLinks = getVerseLinks();
+        }
+        const bodyText = document.body?.innerText || '';
+        const resultContainers = Array.from(document.querySelectorAll(
+          '[id*="result" i], [class*="result" i], [id*="verse" i], [class*="verse" i]'
+        )).map(element => ({
+          tag: element.tagName, id: element.id || '',
+          className: String(element.className || '').slice(0, 160),
+          text: (element.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 1800)
+        })).filter(item => item.text).slice(0, 40);
+        const allLinks = Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
+          text: (anchor.innerText || anchor.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120),
+          href: anchor.href
+        })).slice(0, 250);
+        const frames = Array.from(document.querySelectorAll('iframe')).map(frame => ({
+          src: frame.src || '', title: frame.title || '', name: frame.name || ''
+        }));
+        return {
+          title: document.title, bodyText: bodyText.slice(0, 24000),
+          cookieNoticeDismissed, resultWaitMs: Date.now() - waitStarted,
+          verseLinks, verseLinkCount: verseLinks.length, resultContainers,
+          allLinks, frames, hasNoResultsText: /no results|no verses found|0 results/i.test(bodyText)
+        };
+      }
     });
     return {
-      pageFound: true,
-      pageUrl: tab.url,
-      tabStatus: tab.status,
+      pageFound: true, pageUrl: tab.url, tabStatus: tab.status,
       ...(injected[0]?.result || { inspectionError: 'No page result returned by chrome.scripting.executeScript' })
     };
-  }, tabId).catch(error => ({
-    pageFound: false,
-    inspectionError: String(error)
-  }));
+  }, tabId).catch(error => ({ pageFound: false, inspectionError: String(error) }));
 }
 
 function loadStatements() {
@@ -120,11 +140,11 @@ async function readBlbTabs(extensionWorker) {
 }
 
 
-// 250 independent Playwright tests; workflow runs this spec with one worker.
+// 24 independent Criteria Search investigations; workflow runs this spec with one worker.
 const statements = loadStatements();
 const RESULTS_DIR = path.join(ROOT, 'test-results');
-const REPORT_PATH = path.join(RESULTS_DIR, 'holy-spirit-selection-full-audit.json');
-const CHECKPOINT_PATH = path.join(RESULTS_DIR, 'holy-spirit-selection-full-audit.jsonl');
+const REPORT_PATH = path.join(RESULTS_DIR, 'holy-spirit-criteria-search-investigation.json');
+const CHECKPOINT_PATH = path.join(RESULTS_DIR, 'holy-spirit-criteria-search-investigation.jsonl');
 const auditResults = new Map();
 fs.mkdirSync(RESULTS_DIR, { recursive: true });
 if (!fs.existsSync(CHECKPOINT_PATH)) fs.writeFileSync(CHECKPOINT_PATH, '');
@@ -159,7 +179,7 @@ for (const item of statements) {
   }, testInfo) => {
     test.setTimeout(90_000);
     const startedAt = Date.now();
-    process.stdout.write('[POINT ' + item.number + '/250] START\n');
+    process.stdout.write('[CRITERIA ' + item.number + '/' + statements.length + '] START\n');
     let destination = '';
     let destinationTabId = null;
     let destinationEvidence = null;
@@ -236,7 +256,7 @@ for (const item of statements) {
       error,
       durationMs: Date.now() - startedAt,
       note: destination
-        ? 'Destination and page evidence captured; compare actual verse results with each cited reference and its context.'
+        ? 'Destination captured. Cookie notice dismissal, actual verse links, result containers, and page text were inspected; compare every result with the cited references and context.'
         : status === 'TEST_ERROR'
           ? 'Execution error for this individual point; inspect the error field.'
           : 'No new BLB tab was observed within 12 seconds after executing the page-selection action.'
@@ -244,7 +264,7 @@ for (const item of statements) {
     auditResults.set(item.number, result);
     fs.appendFileSync(CHECKPOINT_PATH, JSON.stringify(result) + '\n');
     const report = writeCumulativeReport();
-    process.stdout.write('[POINT ' + item.number + '/250] DONE ' + status +
+    process.stdout.write('[CRITERIA ' + item.number + '/' + statements.length + '] DONE ' + status +
       '; captured=' + report.destinationsCaptured +
       '; noDestination=' + report.noDestination +
       '; errors=' + report.testErrors + '\n');
