@@ -19,6 +19,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 const startedAt = Date.now();
 let stopping = false;
 let context;
+let contextClosed = false;
 
 function atomicWrite(file, data) {
   const temp = file + '.tmp';
@@ -36,9 +37,10 @@ function saveReports(rows, metadata) {
     experimentalPhraseCount: metadata.experimentalTerms.length,
     sharedPhraseCount: metadata.productionTerms.filter(x => metadata.experimentalSet.has(x)).length,
     uniquePhraseCount: metadata.allRows.length,
-    completedSearches: complete.length,
-    successfulSearches: complete.filter(x => x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError).length,
-    failedSearches: complete.filter(x => !(x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError)).length,
+    attemptedSearches: complete.length,
+    completedSearches: complete.filter(x => x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError).length,
+    successfulSearches: complete.filter(x => x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError && (x.noResults || x.uniqueKjvVerseLinkCount > 0)).length,
+    failedSearches: complete.filter(x => !(x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError && (x.noResults || x.uniqueKjvVerseLinkCount > 0))).length,
     updatedAt: new Date().toISOString(),
     results: complete
   };
@@ -71,6 +73,11 @@ async function main() {
   context = await chromium.launchPersistentContext(profileDir, {
     headless: false,
     args: ['--disable-extensions-except=' + extensionPath, '--load-extension=' + extensionPath]
+  });
+  context.on('close', () => {
+    contextClosed = true;
+    stopping = true;
+    console.error('[BROWSER-CLOSED] Temporary Chromium closed before the comparison finished.');
   });
   let worker = context.serviceWorkers()[0];
   if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 30000 });
@@ -170,7 +177,7 @@ async function main() {
           });
         } catch (error) {
           navigationError = String(error?.message || error);
-          finalUrl = page.url();
+          finalUrl = await page.url().catch(() => '');
           title = await page.title().catch(() => '');
           bodyText = await page.locator('body').innerText().catch(() => '');
         } finally { page.off('pageerror', onError); }
@@ -185,10 +192,11 @@ async function main() {
           pageErrors, navigationError };
         active.delete(workerId);
         const saved = saveReports(results, metadata);
-        const ok = results[index].httpStatus === 200 && results[index].hostname === 'www.blueletterbible.org' && !results[index].navigationError;
+        const ok = results[index].httpStatus === 200 && results[index].hostname === 'www.blueletterbible.org' && !results[index].navigationError && (results[index].noResults || results[index].uniqueKjvVerseLinkCount > 0);
         console.log('[DONE ' + (index+1) + '/140] ' + row.phrase + ' | HTTP ' + (results[index].httpStatus ?? 'none') +
           ' | verses=' + (verseCount ?? 'n/a') + ' | links=' + verseRows.length + ' | ' + (ok ? 'OK' : 'CHECK') +
-          ' | saved=' + saved.completedSearches + '/140 | ' + Math.round((Date.now()-startedAt)/1000) + 's');
+          ' | successful=' + saved.successfulSearches + '/140 | ' + Math.round((Date.now()-startedAt)/1000) + 's');
+        if (contextClosed) break;
       }
     } finally { active.delete(workerId); await page.close().catch(() => {}); }
   });
@@ -200,9 +208,15 @@ async function main() {
     clearInterval(heartbeat);
     process.off('SIGINT', onSigint);
     const summary = saveReports(results, metadata);
-    console.log('[SUMMARY] ' + summary.completedSearches + '/140 saved; ' + summary.successfulSearches + ' successful; ' + summary.failedSearches + ' failed.');
+    console.log('[SUMMARY] ' + summary.attemptedSearches + '/140 attempted; ' + summary.successfulSearches + ' successful; ' + summary.failedSearches + ' failed.');
     console.log('[FILES] ' + FINAL_JSON + '\n[FILES] ' + FINAL_CSV + '\n[CHECKPOINT] ' + CHECKPOINT);
     await context.close().catch(() => {});
+    if (contextClosed || stopping || summary.successfulSearches !== 140 || summary.failedSearches !== 0) {
+      console.error('[FAILED] Comparison incomplete. Do not use these results for phrase-quality conclusions.');
+      process.exitCode = 2;
+    } else {
+      console.log('[COMPLETE] All 140 searches returned usable BLB results.');
+    }
   }
 }
 main().catch(async error => {
