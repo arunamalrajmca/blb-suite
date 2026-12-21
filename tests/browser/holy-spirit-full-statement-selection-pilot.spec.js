@@ -1061,10 +1061,10 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             continuationClickTests.push({
               frameUrl: frame.url(), link: linkInfo,
               beforeLength: before.length, afterLength: after.length,
-              beforeMarker: (before.match(/Page\\s*1\\s*\\/\\s*\\d+/i) || [])[0] || '',
-              afterMarker: (after.match(/Page\\s*1\\s*\\/\\s*\\d+/i) || [])[0] || '',
+              beforeMarker: (before.match(/Page\s*1\s*\/\s*\\d+/i) || [])[0] || '',
+              afterMarker: (after.match(/Page\s*1\s*\/\s*\\d+/i) || [])[0] || '',
               beforeStart: before.slice(0, 500), afterStart: after.slice(0, 500),
-              afterContainsRange: after.includes(linkInfo.text.replace(/^2\\.\\s*/, ''))
+              afterContainsRange: after.includes(linkInfo.text.replace(/^2\.\s*/, ''))
             });
           }
         } catch (error) {
