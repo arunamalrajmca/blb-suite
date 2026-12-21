@@ -1113,6 +1113,14 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     });
     process.stdout.write('[PAGINATION CONTROLS candidate ' + item.candidate + '] ' +
       (result.pageMarker || result.error || ('frames=' + (result.frameCount || 0))) + '\n');
+    const ancestrySummary = (result.frames || [])
+      .filter(frame => /Search Results|occurs \\d+ times|Page\\s*1\\s*\\//i.test(frame.bodyText || ''))
+      .flatMap(frame => (frame.markerAncestry || []).map((ancestor, depth) => ({
+        depth, tag: ancestor.tag, id: ancestor.id, className: ancestor.className,
+        text: String(ancestor.text || '').slice(0, 300), controls: ancestor.controls || []
+      })));
+    process.stdout.write('[PAGINATION DOM candidate ' + item.candidate + '] ' +
+      JSON.stringify(ancestrySummary).slice(0, 12000) + '\\n');
     await searchPage.close().catch(() => {});
     expect(result.error || '').toBe('');
     expect(result.resultFrameCount || 0, 'BLB result text should be present in a frame; full frame evidence is attached.')
