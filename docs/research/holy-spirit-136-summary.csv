@@ -1,5 +1,8 @@
 Measure,Count
 Experimental CSV candidates,136
+Candidate phrases with a BLB search attempt across combined evidence,136
+New individual non-exact candidate queries,131
+Exact candidate phrases covered by prior 86-case evidence,5
 Original run cases,24
 Supplementary run cases,62
 New individual candidate BLB Criteria Search tests,131
