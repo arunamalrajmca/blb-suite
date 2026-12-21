@@ -5356,6 +5356,80 @@ function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, exclude
   };
 }
 
+// Experimental only: preserve numbered source-point context instead of
+// splitting at conjunctions. Each complete point is scanned independently,
+// so expressions such as "grace and peace" remain intact. The source extractors
+// and production routing are not modified.
+function splitExperimentalResidualSelectionIntoContextUnits(selectionText) {
+  const source = String(selectionText || '').trim();
+  if (!source) return [];
+  const numbered = source.split(/\n(?=\s*\d+\.\s)/).map(unit => unit.trim()).filter(Boolean);
+  if (numbered.length > 1) return numbered;
+  return source.split(/\n\s*\n+/).map(unit => unit.trim()).filter(Boolean);
+}
+
+function buildExperimentalContextPreservingResidualComparison(selectionText, excludedVerseTexts = []) {
+  const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
+    .map(match => normalizeKjvPassageWords(match[1]).join(' '))
+    .filter(Boolean);
+  const units = splitExperimentalResidualSelectionIntoContextUnits(selectionText);
+  const candidates = [];
+  for (let unitIndex = 0; unitIndex < units.length; unitIndex++) {
+    const unit = units[unitIndex];
+    const legacyQuery = extractResidualProseShortCriteriaQuery(unit, excludedVerseTexts);
+    const enhancedQuery = extractKjvPassageSearchQuery(
+      unit,
+      excludedVerseTexts,
+      {allowResidualProseTerms:true}
+    );
+    for (const phrase of [...parseTerms(legacyQuery), ...parseTerms(enhancedQuery)]) {
+      if (!isExperimentalUnionResidualPhraseQualityCandidate(phrase)) continue;
+      candidates.push({phrase, unitIndex, unit});
+    }
+  }
+
+  const contextsByPhrase = {};
+  const terms = [];
+  const seen = new Set();
+  for (const candidate of candidates) {
+    if (!seen.has(candidate.phrase)) {
+      seen.add(candidate.phrase);
+      terms.push(candidate.phrase);
+    }
+    const tokens = [];
+    const tokenPattern = /[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*/g;
+    let match;
+    while ((match = tokenPattern.exec(candidate.unit))) {
+      tokens.push({word:normalizeKjvPassageWords(match[0])[0] || '', start:match.index, end:tokenPattern.lastIndex});
+    }
+    const phraseWords = candidate.phrase.split(' ');
+    let excerpt = candidate.unit.slice(0, 260);
+    for (let i = 0; i <= tokens.length - phraseWords.length; i++) {
+      if (!phraseWords.every((word, offset) => tokens[i + offset]?.word === word)) continue;
+      const start = Math.max(0, tokens[i].start - 90);
+      const end = Math.min(candidate.unit.length, tokens[i + phraseWords.length - 1].end + 90);
+      excerpt = candidate.unit.slice(start, end);
+      break;
+    }
+    const pointMatch = candidate.unit.match(/^\s*(\d+)\./);
+    if (!contextsByPhrase[candidate.phrase]) contextsByPhrase[candidate.phrase] = [];
+    const context = {
+      sourcePoint: pointMatch ? Number(pointMatch[1]) : candidate.unitIndex + 1,
+      excerpt
+    };
+    if (!contextsByPhrase[candidate.phrase].some(item => item.sourcePoint === context.sourcePoint)) {
+      contextsByPhrase[candidate.phrase].push(context);
+    }
+  }
+
+  return {
+    unitCount:units.length,
+    terms,
+    query:makeQuotedCriteriaOrQuery(terms) || null,
+    contextsByPhrase
+  };
+}
+
 function longestCommonKjvPassage(selectionWords, verseWords, seedPositions) {
   if (selectionWords.length < KJV_PASSAGE_MIN_WORDS || verseWords.length < KJV_PASSAGE_MIN_WORDS) return null;
   let best = null;
