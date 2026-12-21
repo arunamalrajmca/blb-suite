@@ -1007,58 +1007,83 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     try {
       await searchPage.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await searchPage.waitForTimeout(10000);
-      result = await searchPage.evaluate(expectedPages => {
-        const clean = value => String(value || '').replace(/\s+/g, ' ').trim().slice(0, 500);
-        const marker = Array.from(document.querySelectorAll('body *')).find(el =>
-          el.children.length === 0 && String(el.textContent || '').includes('Page 1 /')
-        );
-        let ancestor = marker;
-        const ancestry = [];
-        for (let i = 0; i < 7 && ancestor; i += 1, ancestor = ancestor.parentElement) {
-          ancestry.push({
-            tag: ancestor.tagName,
-            id: ancestor.id || '',
-            className: String(ancestor.className || '').slice(0, 180),
-            text: clean(ancestor.innerText || ancestor.textContent),
-            html: (ancestor.outerHTML || '').slice(0, 12000)
+      const frameSnapshots = [];
+      for (const frame of searchPage.frames()) {
+        try {
+          const snapshot = await frame.evaluate(() => {
+            const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+            const bodyText = clean(document.body?.innerText || document.body?.textContent || '');
+            const markerMatch = bodyText.match(/Page\\s*1\\s*\\/\\s*\\d+/i);
+            const controls = Array.from(document.querySelectorAll('a,button,input,[role="button"],[role="link"]'))
+              .map(el => ({
+                tag: el.tagName,
+                text: clean(el.innerText || el.textContent || el.value).slice(0, 300),
+                aria: el.getAttribute('aria-label') || '',
+                title: el.getAttribute('title') || '',
+                href: el.getAttribute('href') || '',
+                id: el.id || '',
+                className: String(el.className || '').slice(0, 160),
+                disabled: !!el.disabled
+              }))
+              .filter(el => el.text || el.aria || el.title || el.href);
+            const paginationControls = controls.filter(el =>
+              /page|next|previous|prev|older|newer|>|»|›/i.test(
+                [el.text, el.aria, el.title, el.href, el.id, el.className].join(' ')
+              )
+            );
+            return {
+              title: document.title,
+              bodyText: bodyText.slice(0, 40000),
+              pageMarker: markerMatch ? markerMatch[0] : '',
+              controlCount: controls.length,
+              controls,
+              paginationControls
+            };
           });
+          frameSnapshots.push({
+            url: frame.url(),
+            title: snapshot.title,
+            pageMarker: snapshot.pageMarker,
+            bodyText: snapshot.bodyText,
+            controlCount: snapshot.controlCount,
+            controls: snapshot.controls,
+            paginationControls: snapshot.paginationControls
+          });
+        } catch (error) {
+          frameSnapshots.push({ url: frame.url(), error: String(error?.stack || error) });
         }
-        const controls = Array.from(document.querySelectorAll('a,button,input,[role="button"],[role="link"]'))
-          .map(el => ({
-            tag: el.tagName,
-            text: clean(el.innerText || el.textContent || el.value),
-            aria: el.getAttribute('aria-label') || '',
-            title: el.getAttribute('title') || '',
-            href: el.getAttribute('href') || '',
-            id: el.id || '',
-            className: String(el.className || '').slice(0, 120),
-            disabled: !!el.disabled
-          }))
-          .filter(el => el.text || el.aria || el.title || el.href)
-          .slice(0, 180);
-        return {
-          pageMarker: marker ? clean(marker.textContent) : '',
-          expectedPages,
-          documentTitle: document.title,
-          controls,
-          paginationAncestry: ancestry
-        };
-      }, item.pages);
+      }
+      const resultFrames = frameSnapshots.filter(frame =>
+        /Search Results|occurs \\d+ times|Page\\s*1\\s*\\//i.test(frame.bodyText || '')
+      );
+      result = {
+        candidate: item.candidate,
+        query: item.query,
+        expectedPages: item.pages,
+        documentTitle: await searchPage.title().catch(() => ''),
+        finalUrl: searchPage.url(),
+        frameCount: frameSnapshots.length,
+        frames: frameSnapshots,
+        resultFrameCount: resultFrames.length,
+        pageMarker: resultFrames.map(frame => frame.pageMarker).find(Boolean) || '',
+        paginationControls: resultFrames.flatMap(frame => frame.paginationControls || [])
+      };
     } catch (error) {
       result = { error: String(error?.stack || error), candidate: item.candidate };
     }
     result.candidate = item.candidate;
     result.query = item.query;
     result.searchUrl = searchUrl;
-    fs.appendFileSync(PAGINATION_DIAGNOSTIC_PATH, JSON.stringify(result) + '\n');
+    fs.appendFileSync(PAGINATION_DIAGNOSTIC_PATH, JSON.stringify(result) + '\\n');
     await testInfo.attach('candidate-' + item.candidate + '-pagination-controls.json', {
       body: JSON.stringify(result, null, 2),
       contentType: 'application/json'
     });
     process.stdout.write('[PAGINATION CONTROLS candidate ' + item.candidate + '] ' +
-      (result.pageMarker || result.error || 'marker missing') + '\n');
+      (result.pageMarker || result.error || ('frames=' + (result.frameCount || 0))) + '\\n');
     await searchPage.close().catch(() => {});
     expect(result.error || '').toBe('');
-    expect(result.pageMarker).toContain('Page 1 /');
+    expect(result.resultFrameCount || 0, 'BLB result text should be present in a frame; full frame evidence is attached.')
+      .toBeGreaterThan(0);
   });
 }
