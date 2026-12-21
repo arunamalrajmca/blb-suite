@@ -20,6 +20,7 @@ const startedAt = Date.now();
 let stopping = false;
 let context;
 let contextClosed = false;
+let runFinalizing = false;
 
 function atomicWrite(file, data) {
   const temp = file + '.tmp';
@@ -75,6 +76,7 @@ async function main() {
     args: ['--disable-extensions-except=' + extensionPath, '--load-extension=' + extensionPath]
   });
   context.on('close', () => {
+    if (runFinalizing) return;
     contextClosed = true;
     stopping = true;
     console.error('[BROWSER-CLOSED] Temporary Chromium closed before the comparison finished.');
@@ -155,14 +157,24 @@ async function main() {
         page.on('pageerror', onError);
         try {
           response = await page.goto(row.url, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+          // BLB initially renders category tabs; open Primary before extracting verse links.
           await page.waitForFunction(() => {
             const body = document.body?.innerText || '';
-            return /\bKJV\s+verses?\b|no results|no verses/i.test(body) || document.querySelectorAll('a[href*="/kjv/"]').length > 0;
-          }, { timeout: 12000 }).catch(() => {});
+            return /\bPrimary\b/i.test(body) || /no results|no verses found/i.test(body);
+          }, { timeout: 15000 }).catch(() => {});
+          const primaryTab = page.getByText(/^Primary(?:\s*[\d,]+)?$/).first();
+          if (await primaryTab.count().catch(() => 0)) {
+            await primaryTab.click({ timeout: 5000 }).catch(() => {});
+          }
+          await page.waitForFunction(() => {
+            const body = document.body?.innerText || '';
+            return document.querySelectorAll('a[href*="/kjv/"]').length > 0 || /no results|no verses found/i.test(body);
+          }, { timeout: 15000 }).catch(() => {});
           finalUrl = page.url();
           title = await page.title().catch(() => '');
           bodyText = await page.locator('body').innerText().catch(() => '');
-          const summary = bodyText.match(/([\d,]+)\s+occurrences?\s+in\s+([\d,]+)\s+KJV\s+verses?/i);
+          const summary = bodyText.match(/([\d,]+)\s+(?:occurrences?|times?)\s+in\s+([\d,]+)\s+KJV\s+verses?/i) ||
+            bodyText.match(/([\d,]+)\s+KJV\s+verses?\s*[,;:]?\s*([\d,]+)\s+occurrences?/i);
           if (summary) { occurrenceCount = Number(summary[1].replace(/,/g,'')); verseCount = Number(summary[2].replace(/,/g,'')); }
           verseRows = await page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
             const seen = new Set(), rows = [];
@@ -211,6 +223,7 @@ async function main() {
     console.log('[SUMMARY] ' + summary.attemptedSearches + '/140 attempted; ' + summary.successfulSearches + ' successful; ' + summary.failedSearches + ' failed.');
     console.log('[FILES] ' + FINAL_JSON + '\n[FILES] ' + FINAL_CSV + '\n[CHECKPOINT] ' + CHECKPOINT);
     const interruptedOrClosed = contextClosed || stopping;
+    runFinalizing = true;
     await context.close().catch(() => {});
     if (interruptedOrClosed || summary.successfulSearches !== 140 || summary.failedSearches !== 0) {
       console.error('[FAILED] Comparison incomplete. Do not use these results for phrase-quality conclusions.');
@@ -222,6 +235,6 @@ async function main() {
 }
 main().catch(async error => {
   console.error('[FATAL]', error.stack || error);
-  if (context) await context.close().catch(() => {});
+  if (context) { runFinalizing = true; await context.close().catch(() => {}); }
   process.exitCode = 1;
 });
