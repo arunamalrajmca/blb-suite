@@ -447,7 +447,7 @@ for (const item of CASES) {
     });
 
     const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-      encodeURIComponent(item.query) + '&t=KJV#s=s_primary_58_1';
+      encodeURIComponent(item.query) + '&t=KJV';
     let navigationError = '';
     try {
       await page.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
