@@ -1260,6 +1260,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             url: frame.url(),
             title: snapshot.title,
             pageMarker: snapshot.pageMarker,
+            continuationIndex: snapshot.continuationIndex,
             bodyText: snapshot.bodyText,
             markerAncestry: snapshot.markerAncestry,
             resultRegionSnapshot: snapshot.resultRegionSnapshot,
@@ -1359,6 +1360,8 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           ).slice(0, 100)
         }))
     };
+    reportSummary.continuationClickTests = result.continuationClickTests || [];
+    reportSummary.continuationIndexes = result.continuationIndexes || [];
     reportSummary.scriptResponses = (result.scriptResponses || []).map(script => ({ url: script.url, status: script.status, bodyLength: script.bodyLength, error: script.error || '', snippets: (script.snippets || []).slice(0, 18) }));
     if (process.env.GITHUB_STEP_SUMMARY) {
       fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
