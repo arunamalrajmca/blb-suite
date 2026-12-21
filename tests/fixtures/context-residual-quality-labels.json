@@ -1,0 +1,567 @@
+{
+  "source": "250-point context-preserving extraction review",
+  "counts": {
+    "strong": 52,
+    "recover": 43,
+    "reject": 44,
+    "total": 139
+  },
+  "entries": [
+    {
+      "phrase": "created all things",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "his eternal power",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "joy in god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "love of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "into jesus christ",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "eternal life",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "newness of life",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "our old man",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "fruit unto holiness",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "sin and death",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "sons of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "children of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "the manifestation of the sons of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "the higher powers",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "lord jesus christ",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "joined unto the lord",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "body of christ",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "pray with the spirit",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "sing with the spirit",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "the god of all comfort",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "promises of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "triumph in christ",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "the inward man",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "fear of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "children of promise",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "wisdom and revelation",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "the working of his mighty power",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "all the saints",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "the manifold wisdom",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "will of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "rooted and grounded",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "thanksgiving to god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "strong in the lord",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "mind of christ",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "blameless and harmless",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "day of christ",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "be filled with the knowledge of his will",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "walk worthy of",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "delivered us from the power of darkness",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "holy and unblameable",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "walk in wisdom",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "work of faith",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "election of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "life and immortality",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "the mystery of iniquity",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "gospel to the obtaining of the glory",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "follow after righteousness",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "foundation of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "good works",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "a pattern of good works",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "grace of god",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "the washing of regeneration",
+      "referenceLabel": "strong"
+    },
+    {
+      "phrase": "the father's will",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "we cry abba",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "until the redemption",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "by jesus christ",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "casting away of",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "able to put",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "joy and peace",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "spiritual things with",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "the father will",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "the father also",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "the light of the knowledge of the glory",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "cleanse ourselves from",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "is able to make all grace",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "may abound to",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "hearts crying abba",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "wait for the hope of righteousness",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "his holy apostles",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "christ may dwell",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "do exceeding abundantly",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "itself in love",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "the old man",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "in all goodness",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "able to stand",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "abound yet more",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "be sincere and without offence",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "press toward the",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "of love and patience of hope",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "stand fast in",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "abstain from all",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "be preserved blameless",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "everlasting consolation and",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "father and christ",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "hearts into the love of god",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "nourished up in",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "to faithful men",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "be gentle unto all men",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "the last days",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "the aged men",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "every good thing",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "discerner of the thoughts and intents",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "day by day",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "through the word",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "the love of christ which passeth",
+      "referenceLabel": "recover"
+    },
+    {
+      "phrase": "the law through",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "because he will",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "christ through the",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "follow after the",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "things wherewith one",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "always having all",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "to all bountifulness",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "is love joy",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "spiritual blessings in",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "through the holy",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "made us sit together in heavenly",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "the father through",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "holy temple in",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "god because we",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "we may know",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "may be filled",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "the spirit gave",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "us put off",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "spirit is given",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "until the day",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "approve things that",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "becometh the gospel",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "and the power of his resurrection and the fellowship",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "fashioned like unto",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "should rejoice in",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "one another in the",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "with all might",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "translated us into the kingdom of his dear",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "that all things",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "seek those things",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "do all things",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "we shall receive",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "the gospel even",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "with grace seasoned",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "the spirit through",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "good word and",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "charity out of",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "fight the good",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "up the gift",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "god hath not given us the spirit",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "hold fast the",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "be strong in the grace that is in christ",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "in meekness instructing",
+      "referenceLabel": "reject"
+    },
+    {
+      "phrase": "affirm constantly that",
+      "referenceLabel": "reject"
+    }
+  ]
+}
