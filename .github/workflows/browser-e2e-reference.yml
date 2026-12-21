@@ -354,6 +354,7 @@ jobs:
           section: reference-matrix-${{ matrix.group }}
           cache_prefix: blb-ci-v1-reference-reference-matrix-${{ matrix.group }}-${{ github.sha }}-${{ hashFiles('extension/**', 'tests/**', 'scripts/**', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-e2e-reference.yml', '.github/workflows/browser-e2e-groups.yml', '.github/workflows/browser-e2e-focused-regressions.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
           fingerprint: ${{ hashFiles('extension/**', 'tests/**', 'scripts/**', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-e2e-reference.yml', '.github/workflows/browser-e2e-groups.yml', '.github/workflows/browser-e2e-focused-regressions.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          always_run: ${{ matrix.group == 'multiverse-disjoint-chapter-post' }}
           run: |
             set -euo pipefail
             TEST_FILES="${{ matrix['files'] && join(matrix['files'], ' ') || matrix['file'] || 'tests/browser/extension-reference-actions.spec.js' }}"
