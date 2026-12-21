@@ -11,7 +11,7 @@ A statement may be retained only when its wording and cited passage(s) support t
 
 ## Part I — Retain
 
-These points are sufficiently supported in their revised, qualified form. The wording below is the proposed retained wording; it is not yet applied to the revised source document.
+These six points are sufficiently supported only in their revised, qualified form. “Retain” does not mean the original unqualified wording is approved. The wording below is the proposed retained wording; it is not yet applied to the revised source document.
 
 ### Point 16
 **Proposed wording:** Our old man is crucified with Christ through our identification with Him in His death; Romans 6:6 does not explicitly attribute that crucifixion to the Spirit (Rom. 6:6; Gal. 2:20).
@@ -164,9 +164,43 @@ Do not expand any one of these passages beyond its own wording and context.
 - Psalm 19:7–11 compares the Lord's law and judgments with gold and honey; Psalm 119:72 compares God's law with wealth.
 - The lamp/light references (Ps. 119:105; Prov. 6:20–23; 2 Cor. 4:5–7; 2 Pet. 1:16–21) have distinct contexts and should be separately described.
 - Ephesians 6:17 explicitly identifies the sword of the Spirit as the Word of God. Revelation 19:15 depicts a sharp sword proceeding from Christ's mouth in the judgment scene; do not treat the two images as identical without qualification.
-- Jeremiah 20:7–9 describes Jeremiah's experience and compulsion to speak despite opposition. Psalm 39:1–3 describes the psalmist's heart growing hot while he mused; it does not explicitly identify God's Word as the fire.
+- Jeremiah 20:9 explicitly describes God's Word as a burning fire shut up in Jeremiah's bones, compelling him to speak despite opposition. Retain this as a distinct Word-as-fire illustration. Do not confuse it with Psalm 39:3, which describes the psalmist's heart growing hot while he mused and does not explicitly identify God's Word as the fire.
 
-**Decision needed:** Whether the individual images should become several separate source points or whether some should be omitted from the retained 126-query set. No such decision is made in this proposal.
+**Recommended separate-point disposition:**
+
+Retain as independently worded and independently referenced statements:
+- Jeremiah 23:29 — God's Word compared to fire and a hammer breaking rock; do not add “hard heart.”
+- Jeremiah 20:9 — God's Word as a burning fire in Jeremiah's heart/bones.
+- Hebrews 4:12 — God's Word discerning thoughts and intents.
+- James 1:23–25 — the hearer who does not do the Word compared to a man looking at his natural face in a glass.
+- Ephesians 5:26 — Christ sanctifying and cleansing the church with the washing of water by the Word.
+- Psalm 119:11 — hiding God's Word in the heart.
+- John 15:3 — the disciples clean through Christ's word.
+- Luke 8:11 — the seed explicitly interpreted as the Word of God.
+- 1 Peter 1:23 — new birth by incorruptible seed, the Word of God.
+- Isaiah 55:10–11 — God's Word compared with rain and snow accomplishing their purpose.
+- Job 23:12 — Job esteeming God's words above his necessary food.
+- Deuteronomy 8:3 — Israel's wilderness instruction and living by every word proceeding from the Lord; preserve its Israel-specific context.
+- 1 Corinthians 3:1–4 — milk and spiritual immaturity in the Corinthian church.
+- Hebrews 5:11–14 — milk, strong meat, and spiritual maturity; keep distinct from 1 Corinthians 3.
+- Psalm 19:7–11 — the Lord's law and judgments compared with gold and honey.
+- Psalm 119:72 — God's law valued above wealth.
+- Psalm 119:105 — God's Word as a lamp and light.
+- Proverbs 6:20–23 — commandment as a lamp and law as light.
+- 2 Peter 1:19 — the prophetic word as a light shining in a dark place.
+- Ephesians 6:17 — the sword of the Spirit identified as the Word of God.
+
+Keep as separate contextual illustrations, not as direct proof that “the Word itself” is the same object/image:
+- 2 Corinthians 3:18 — beholding the Lord's glory as in a glass and being transformed; do not merge with James 1.
+- 2 Corinthians 4:6 — God's light shining in hearts through the knowledge of His glory in Christ; this is an illumination passage, not an explicit Word-as-lamp statement.
+- Revelation 19:15 — the sword proceeding from Christ's mouth in the judgment scene; do not equate it without qualification with Ephesians 6:17.
+
+Omit from this Word-illustration collection:
+- Psalm 19:1–6 — creation declares God's glory and describes the sun's course; it does not establish a “sun for the seed sown” connection.
+- Psalm 39:1–3 — the psalmist's heart grows hot while he muses; the passage does not identify God's Word as the fire.
+- Isaiah 55:1–2 — the invitation to eat and drink may be studied separately as an invitation to receive God's provision, but it is not direct proof that God's Word is food.
+
+This is an editorial recommendation for the source-point structure, not approval to add every retained illustration to the final 126-query set. Each proposed point still needs a concise KJV-based query and a separate relevance/context check. The final number of source points and the 126-query membership must be decided only after that review.
 
 ## Search-evidence and verification limits
 
