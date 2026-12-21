@@ -39,7 +39,7 @@
 29. The Spirit of adoption is associated with our cry, “Abba, Father.” The redemption of our body is a related future hope described separately in Romans 8:23 (Rom. 8:15, 23).
 30. He bears witness with our souls that we are the children of God (Rom. 8:16).
 31. Creation waits with earnest expectation for the manifestation of the sons of God. Romans 8:19 does not explicitly say that the Spirit brings about that manifestation (Rom. 8:19).
-32. He gives us His firstfruits. We’re living the Lord’s resurrection life here and now until the redemption of our physical bodies (Rom. 8:23, 1 Cor. 15:38-44, 2 Cor. 13:4).
+32. We have the firstfruits of the Spirit, and we wait for the adoption, to wit, the redemption of our body. First Corinthians 15:38-44 describes the resurrection body, and 2 Corinthians 13:4 speaks of Christ living by the power of God and believers living with Him by that power; those passages do not all explicitly identify the Spirit as the agent (Rom. 8:23, 1 Cor. 15:38-44, 2 Cor. 13:4).
 33. When we pray, does the Spirit make intercession on our behalf to the Father or on behalf of the Father to us? YES. (Rom. 8:26-27).
 34. Our calling is from the Father, by Jesus Christ, through the Spirit (Rom. 8:28).
 35. God's purpose is described through the sequence of foreknowing, predestinating, calling, justifying, and glorifying those who are His. Romans 8:30 does not specify a Father–Christ–Spirit sequence as the means of future glorification (Rom. 8:30).
@@ -59,7 +59,7 @@
 49. Believers are instructed to follow the things that make for peace and the things by which one may edify another. Romans 14:19 does not explicitly identify the Spirit as the agent helping us do so (Rom. 14:19).
 50. The OT He inspired is for our learning (Rom. 15:4).
 51. The Scriptures He inspired provide comfort and hope through patience (Rom. 15:4, 1 Thess. 1:10, 3:7, 2 Thess. 2:17, 3:5).
-52. Through His power, He not only gives us joy and peace in believing but He also enables us to abound in hope (Rom. 15:13).
+52. The God of hope fills believers with all joy and peace in believing, that they may abound in hope through the power of the Holy Ghost. Romans 15:13 names God as the one who fills believers and the Holy Ghost's power as the means by which they abound in hope (Rom. 15:13).
 53. He sets us apart for God’s good use (Rom. 15:16, 1 Cor. 6:11, 2 Thess. 2:13).
 54. He persuades us through love (Rom. 15:30).
 55. He convicts through the simplicity of speech (1 Cor. 2:4).
@@ -263,7 +263,7 @@
 
 ## Editorial change log
 
-- Revised source points: 110 of 250.
+- Revised source points: 112 of 250.
 - Corrected or qualified claims concerning the identity of the agent, the wording of the cited passage, and the scope of multi-verse claims.
 - Corrected references include Ephesians 1:19-20; Ephesians 3:10; Philippians 1:27; 1 Thessalonians 1:4; 2 Timothy 1:6; 2 Timothy 1:13-14; Titus 2:11-12; and Philemon 1:6.
 - Separated the fellow-citizen statement in Ephesians 2:19 from the temple/habitation statement in Ephesians 2:21-22.
