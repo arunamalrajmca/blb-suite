@@ -1140,7 +1140,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           paginationControls: (frame.paginationControls || []).slice(0, 40)
         }))
     };
-    console.log('[PAGINATION DOM SUMMARY] ' + JSON.stringify(reportSummary));
+    process.stdout.write('::notice title=Pagination DOM Summary::' + JSON.stringify(reportSummary) + '\n');
     await searchPage.close().catch(() => {});
     expect(result.error || '').toBe('');
     expect(result.resultFrameCount || 0, 'BLB result text should be present in a frame; full frame evidence is attached.')
