@@ -41,7 +41,7 @@ The 131 figure means only “no exact phrase match.” It does not mean those ca
 
 - Numeric same-point reconciliation: **withdrawn**.
 - Exact phrase comparison: **5 matches remains valid**.
-- Context-based candidate-to-revised-point mapping: prior review records exist for the first **60** candidates; remaining **76** require continuation and verification.
+- Context-based candidate-to-revised-point mapping: prior review tabs contain records for **56 unique candidates** (with overlap between batches); new context-mapping reports cover candidates **57–136**. Of the 136 candidates, **135** now have a revised-point or Appendix B mapping; candidate 6 (“eternal life”) remains flagged for reassignment because it does not belong to revised point 14.
 - Doctrinal approval: **0**.
 - Final-126 membership decisions: **0**.
 - Production changes found: **No**. This remains diagnostic research only.
