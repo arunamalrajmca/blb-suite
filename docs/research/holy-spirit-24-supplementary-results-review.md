@@ -92,7 +92,7 @@
 
 ## Acceptance boundary
 
-- Supplementary search coverage: **62/62 intended cited passages visible in captured Primary result text**, with the caveats above for range coverage and broad multi-result queries.
+- Supplementary search coverage: **62/62 intended search targets visible in captured Primary result text** (for range entries, at least one specifically targeted verse was returned), with the caveats above for incomplete range coverage and broad multi-result queries.
 - Structured passage-link extraction: **0/62**, known instrumentation limitation.
 - Original 24-case evidence: unchanged.
 - Doctrinal acceptance: **0/24**. These supplementary searches do not resolve the source-correction issues in the KJV context review.
