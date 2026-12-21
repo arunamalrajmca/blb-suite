@@ -1,0 +1,78 @@
+# Holy Spirit 136-candidate reconciliation — consolidated status
+
+## Scope and decision boundary
+
+This register consolidates the 136 experimental phrases in `live-criteria-search-review.csv` against the legacy source-context labels, the revised 250-point source, and the original 86 BLB Criteria Search checks (24 original cases plus 62 supplementary cases), with the later 131-query run for non-exact candidate phrases.
+
+This is an evidence reconciliation, not approval of the 136 phrases and not a decision about the final 126. A search result is not a doctrinal pass. Returned passages still require individual review against the full KJV wording and immediate context. PR #1494 remains draft and unmerged; no production implementation is authorized by this document.
+
+## Search coverage
+
+- Experimental candidate phrases: 136.
+- Prior 86-case evidence: 24 original cases plus 62 supplementary cases.
+- Five candidate phrases had exact candidate/query phrase matches in the prior 86-case evidence.
+- The remaining 131 non-exact phrases were each given an individual BLB Criteria Search attempt in run [50821373565](https://github.com/arunamalrajmca/blb-suite/actions/runs/50821373565).
+- Those 131 attempts produced KJV result text for 101 candidates and confirmed zero KJV results for 30; there were no navigation errors or test errors.
+- The rendered page text contained 813 visible KJV reference labels and 1,317 total reported verse matches.
+- Structured passage-link extraction returned zero links. References were read from captured rendered result text, not from a successful structured-link extractor.
+- Seven searches reported multiple result pages. Only their first pages are presently verified. Later-page capture remains pending; do not treat first-page counts as complete result sets.
+
+## Candidate-to-source reconciliation
+
+The CSV's `source_point` field is a legacy/context anchor, not a reliable revised-point number. Mapping was therefore done from the source-context wording and the prior/new context-review records, not by matching the numeric labels.
+
+- 135 of 136 candidates are mapped to a revised point or Appendix B.
+- Candidate 6, “eternal life”, remains unmapped and requires source reassignment.
+- 23 mapped candidates have at least one BLB test case under the mapped revised point: five exact phrase/query matches and 18 non-exact phrase/query matches.
+- 13 additional candidates have only a cited-reference overlap with a test under a different revised point. These are cross-point coverage indicators, not same-point query validation.
+- 99 mapped candidates have neither a same-point test nor a cross-point cited-reference overlap in the 86-case evidence.
+- These coverage groups account for the 135 mapped candidates: 23 same-point, 13 cross-point-only, and 99 with neither. Candidate 6 is the one unmapped row.
+
+## Exact phrase/query matches in the prior 86-case evidence
+
+1. “pray with the spirit” — 1 Corinthians 14:15 among the returned references; other returned references are not automatically relevant.
+2. “holy temple in the Lord” — Ephesians 2:21; distinguish the temple statement in verse 21 from the habitation-through-the-Spirit statement in verse 22.
+3. “strong in the Lord” — Ephesians 6:10 among numerous results; broad query results need context review.
+4. “holy and unblameable” — Colossians 1:22.
+5. “life and immortality” — 2 Timothy 1:10; Romans 2:7 is a distinct context.
+
+All five exact cases were included in the prior evidence and excluded from the later 131-query run to avoid redundant testing.
+
+## Cross-check findings already identified
+
+- Point 10: Romans 6:3 says believers are baptized into Jesus Christ and His death; Galatians 2:20 separately says Paul is crucified with Christ. Neither passage explicitly identifies the Holy Spirit as the baptizing agent.
+- Point 25: Romans 8:10, 2 Corinthians 3:6, and Galatians 6:8 make distinct statements and should not be collapsed into one formula.
+- Point 43: queries for Romans 13:3–4 and 13:5–6 returned only part of the intended ranges; separate clause checks are needed.
+- Point 51: the 2 Thessalonians 2:17 search returned the target among other results; this is not a complete-range or exclusive match.
+- Point 136 / Appendix B: Hebrews 4:12 is a distinct Word illustration, not a numbered main point.
+- Point 250: its 20 retained Word illustrations remain separate illustrations, not automatic additions to the final 126. The Psalm 19:1–6 query returned Psalm 19:4, which does not establish the proposed “sun for seed sown” claim.
+- Candidate 120: the new phrase “stirring up the gift” returned zero, while the earlier 86-case query “stir up the gift” returned 2 Timothy 1:6; use the exact KJV wording.
+- Candidate 128: “the last days” is broad; the earlier “perilous times shall come” query targets 2 Timothy 3:1.
+- Candidate 6 remains unmapped; do not infer its source point from its phrase alone.
+
+## Review documents and registers
+
+- Candidate search review index: `holy-spirit-136-blb-results-review-index.md`.
+- First-pass candidate result/context reviews: batches 1–6, covering candidates 1–136.
+- Context mapping: `holy-spirit-136-context-mapping.csv`.
+- Candidate search register: `holy-spirit-136-candidate-register.csv`.
+- Metrics: `holy-spirit-136-summary.csv`.
+- Prior-86 coverage correction: `holy-spirit-18-same-point-candidate-review.md`.
+
+## Remaining reconciliation gates
+
+1. Finish pagination capture for all seven queries and append each later page to the preserved candidate evidence.
+2. Update the candidate register with complete returned references and page coverage; retain zero-result and capture-status distinctions.
+3. Reconcile every candidate's source-context mapping against its corresponding revised statement and all relevant prior/new BLB tests. Resolve candidate 6 explicitly.
+4. Review each relevant returned passage and its immediate KJV context; broad searches and cross-point overlaps require special scrutiny.
+5. Record retain, revise, separate, or omit recommendations with reasons. Keep doctrinal approval and final-126 membership undecided until this review is complete.
+
+## Current status
+
+- First-pass review notes exist for all 136 candidate rows.
+- All 136 phrases have a BLB search attempt across the combined evidence.
+- Pagination is not yet complete.
+- Immediate-context review of every returned reference is not complete.
+- Manual doctrinal approvals: 0.
+- Final-126 membership decisions: 0.
+- Production changes found: No; this remains diagnostic and editorial research only.
