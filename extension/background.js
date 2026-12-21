@@ -5480,7 +5480,19 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     'and the power of his resurrection and the fellowship'
   ]);
   const leadingEdgeWords = new Set(['and','because','that','of','up','with']);
-  const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith','one','all','we','know','filled','gave','off','even','seasoned','good','receive','holy','heavenly','dear','instructing','dwell','stand','put','make','abound','abundantly','also','passeth','glory','grace','intents','toward','every','our','resurrect','anoints','abba','redemption','above','all','that','on','anoints','his','physical','spiritual','jesus','glory','grace','fellowship','fight','form','sound','should','be','those','may','reward','fullness','us','things','which','make','for','are','power','pure','edify','worse','circumstances','offices','old','the','son','glorious','christ','sufferings','faith','work','evil','words','excellent','places','spirit','lord','resurrect','israel','mark','love','sufficiency','abound','every','good','appearance','filthiness','knowledge','heart','bodies','salt','son','Christ','another','oppose','inheritance','ask','peace','wills','consist','by','heavenly','worst','Lord','Spirit','Jesus','God','Christ','another','themselves','careful','Lord']);
+  const trailingEdgeWords = new Set([
+    'and','as','at','because','by','for','from','if','in','into','of','on','or',
+    'that','the','through','to','unto','upon','with','wherewith','one','all','we',
+    'know','filled','gave','off','even','seasoned','good','receive','holy','heavenly',
+    'dear','instructing','dwell','stand','put','make','abound','abundantly','also',
+    'passeth','glory','grace','intents','toward','every','our','resurrect','anoints',
+    'abba','redemption','above','his','physical','spiritual','jesus','fellowship',
+    'fight','form','sound','should','be','those','may','reward','fullness','us',
+    'which','are','pure','edify','circumstances','offices','old','son','glorious',
+    'sufferings','evil','words','excellent','places','israel','sufficiency',
+    'appearance','filthiness','knowledge','heart','salt','another','oppose',
+    'inheritance','ask','wills','consist','worst','themselves','careful','gospel'
+  ]);
   const isWeak = words => {
     const phraseText = words.join(' ');
     const completeEllipsis = phraseText === 'spiritual things with spiritual';
