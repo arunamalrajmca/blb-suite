@@ -2,7 +2,7 @@
   "purpose": "Live validation of proposed KJV replacements for PR #1486 IMPROVE candidates",
   "source": "refined-phrase-candidates.md",
   "productionRoutingChanged": false,
-  "expectedCount": 60,
+  "expectedCount": 59,
   "phrases": [
     {
       "index": 4,
@@ -80,9 +80,9 @@
       "index": 20,
       "originalPhrase": "christ through the spirit",
       "sourcePoint": 35,
-      "phrase": "whom he did predestinate, them he also called",
+      "phrase": "them he also glorified",
       "reference": "Romans 8:30",
-      "reason": "The source statement is a theological summary; this phrase anchors the cited verse's actual wording. Confirm the intended clause before keeping."
+      "reason": "Uses the KJV clause that directly expresses the source point's reference to future glory."
     },
     {
       "index": 21,
@@ -139,14 +139,6 @@
       "phrase": "the inward man is renewed day by day",
       "reference": "2 Corinthians 4:16",
       "reason": "The current phrase is extremely broad; the full KJV clause identifies the intended renewal."
-    },
-    {
-      "index": 41,
-      "originalPhrase": "through the word",
-      "sourcePoint": 89,
-      "phrase": "we walk by faith, not by sight",
-      "reference": "2 Corinthians 5:7",
-      "reason": "The cited verse does not say 'through the word'; this phrase corrects the search anchor to the actual verse. Reconsider the source statement's wording."
     },
     {
       "index": 43,
