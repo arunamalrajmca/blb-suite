@@ -1,0 +1,7 @@
+{
+  "purpose": "Live validation of proposed KJV replacements for PR #1486 IMPROVE candidates",
+  "source": "diagnostics/live-blb-criteria-comparison-results/refined-phrase-candidates.md",
+  "productionRoutingChanged": false,
+  "expectedCount": 60,
+  "phrases": []
+}
