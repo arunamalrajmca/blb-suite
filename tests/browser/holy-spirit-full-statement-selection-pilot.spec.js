@@ -1113,6 +1113,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
               bodyText: bodyText.slice(0, 40000),
               pageMarker: markerMatch ? markerMatch[0] : '',
               markerAncestry,
+              resultRegionSnapshot,
               controlCount: controls.length,
               controls,
               paginationControls
@@ -1124,6 +1125,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             pageMarker: snapshot.pageMarker,
             bodyText: snapshot.bodyText,
             markerAncestry: snapshot.markerAncestry,
+            resultRegionSnapshot: snapshot.resultRegionSnapshot,
             controlCount: snapshot.controlCount,
             controls: snapshot.controls,
             paginationControls: snapshot.paginationControls
