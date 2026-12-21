@@ -26,48 +26,53 @@ function normalizeReferences(value) {
   }).filter(Boolean);
 }
 
-async function inspectDestinationPage(sourcePage, destination) {
-  const pages = sourcePage.context().pages();
-  const target = pages.find(candidate => {
-    if (candidate === sourcePage) return false;
-    const currentUrl = candidate.url();
-    return Boolean(currentUrl && (
-      currentUrl === destination ||
-      currentUrl.startsWith(destination) ||
-      destination.startsWith(currentUrl)
-    ));
-  });
-  if (!target) {
+async function inspectDestinationPage(extensionWorker, tabId) {
+  return extensionWorker.evaluate(async id => {
+    let tab = null;
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      tab = await chrome.tabs.get(id).catch(() => null);
+      if (tab && tab.status === 'complete' && tab.url && !tab.url.startsWith('about:')) break;
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    if (!tab || !tab.url || tab.url.startsWith('about:')) {
+      return {
+        pageFound: false,
+        pageUrl: tab?.url || '',
+        tabStatus: tab?.status || 'missing'
+      };
+    }
+    const injected = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      func: () => ({
+        title: document.title,
+        bodyText: (document.body?.innerText || '').slice(0, 12000),
+        verseLinks: Array.from(document.querySelectorAll('a[href]'))
+          .map(anchor => ({
+            text: (anchor.innerText || anchor.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 120),
+            href: anchor.href
+          }))
+          .filter(link => /\\/kjv\\//i.test(link.href) || /search\\.cfm/i.test(link.href) || /multiverse/i.test(link.href))
+          .slice(0, 100),
+        formValues: Array.from(document.querySelectorAll('input, textarea, select'))
+          .map(control => ({
+            name: control.name || control.id || '',
+            value: String(control.value || '').slice(0, 240)
+          }))
+          .filter(control => control.name || control.value)
+          .slice(0, 50)
+      })
+    });
     return {
-      pageFound: false,
-      openPages: pages.map(candidate => candidate.url()).filter(Boolean)
+      pageFound: true,
+      pageUrl: tab.url,
+      tabStatus: tab.status,
+      ...(injected[0]?.result || { inspectionError: 'No page result returned by chrome.scripting.executeScript' })
     };
-  }
-  await target.waitForLoadState('domcontentloaded', { timeout: 8000 }).catch(() => {});
-  await target.waitForTimeout(700).catch(() => {});
-  const evidence = await target.evaluate(() => ({
-    title: document.title,
-    bodyText: (document.body?.innerText || '').slice(0, 8000),
-    verseLinks: Array.from(document.querySelectorAll('a[href]'))
-      .map(anchor => ({
-        text: (anchor.innerText || anchor.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120),
-        href: anchor.href
-      }))
-      .filter(link => /\/kjv\//i.test(link.href) || /search\.cfm/i.test(link.href) || /multiverse/i.test(link.href))
-      .slice(0, 80),
-    formValues: Array.from(document.querySelectorAll('input, textarea, select'))
-      .map(control => ({
-        name: control.name || control.id || '',
-        value: String(control.value || '').slice(0, 240)
-      }))
-      .filter(control => control.name || control.value)
-      .slice(0, 40)
-  })).catch(error => ({ inspectionError: String(error) }));
-  return {
-    pageFound: true,
-    pageUrl: target.url(),
-    ...evidence
-  };
+  }, tabId).catch(error => ({
+    pageFound: false,
+    inspectionError: String(error)
+  }));
 }
 
 function loadStatements() {
@@ -166,9 +171,6 @@ test('pilot: selecting complete revised source statements and executing the page
       await page.waitForTimeout(200);
     }
 
-    const destinationEvidence = destination
-      ? await inspectDestinationPage(page, destination)
-      : null;
     if (destinationTabId !== null) {
       await page.waitForTimeout(900);
       const finalUrl = await extensionWorker.evaluate(async id => {
@@ -177,6 +179,9 @@ test('pilot: selecting complete revised source statements and executing the page
       }, destinationTabId).catch(() => '');
       if (finalUrl) destination = finalUrl;
     }
+    const destinationEvidence = destinationTabId !== null
+      ? await inspectDestinationPage(extensionWorker, destinationTabId)
+      : null;
 
     const result = {
       point: item.number,
