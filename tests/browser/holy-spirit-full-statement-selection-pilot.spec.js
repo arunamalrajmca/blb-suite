@@ -1137,7 +1137,13 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
               href: control.href, id: control.id, className: control.className, disabled: control.disabled
             })).slice(0, 30)
           })),
-          paginationControls: (frame.paginationControls || []).slice(0, 40)
+          paginationControls: (frame.paginationControls || []).slice(0, 40),
+          resultFrameLinks: (frame.controls || []).filter(control =>
+            control.tag === 'A' && (control.href || /^\\d+$/.test(control.text || '') ||
+              /page|next|prev|older|newer|pagination/i.test(
+                [control.text, control.aria, control.title, control.id, control.className].join(' ')
+              ))
+          ).slice(0, 100)
         }))
     };
     if (process.env.GITHUB_STEP_SUMMARY) {
