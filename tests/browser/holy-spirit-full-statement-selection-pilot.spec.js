@@ -719,3 +719,264 @@ for (const item of SUPPLEMENTARY_CASES) {
     await searchPage.close().catch(() => {});
   });
 }
+
+
+// Candidate inventory searches: test every non-exact candidate phrase against the
+// live BLB KJV Criteria Search. The existing five exact phrase matches remain
+// covered by the original 24/62 evidence and are deliberately not duplicated.
+// Each candidate is an independent test with an append-only JSONL checkpoint.
+function parseCandidateCsv(input) {
+  const rows = [];
+  let row = [], value = '', quoted = false;
+  for (let index = 0; index < input.length; index += 1) {
+    const character = input[index];
+    if (quoted) {
+      if (character === '"' && input[index + 1] === '"') {
+        value += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        value += character;
+      }
+    } else if (character === '"') {
+      quoted = true;
+    } else if (character === ',') {
+      row.push(value);
+      value = '';
+    } else if (character === '\n') {
+      row.push(value.replace(/\r$/, ''));
+      rows.push(row);
+      row = [];
+      value = '';
+    } else {
+      value += character;
+    }
+  }
+  if (value || row.length) {
+    row.push(value.replace(/\r$/, ''));
+    rows.push(row);
+  }
+  const headers = rows.shift() || [];
+  return rows.filter(values => values.some(item => item !== '')).map(values =>
+    Object.fromEntries(headers.map((header, index) => [header, values[index] || '']))
+  );
+}
+
+const CANDIDATE_REGISTER_PATH = path.join(ROOT, 'docs', 'research', 'holy-spirit-136-candidate-register.csv');
+const CANDIDATE_MAPPING_PATH = path.join(ROOT, 'docs', 'research', 'holy-spirit-136-context-mapping.csv');
+const CANDIDATE_JSONL_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-candidate-criteria-search.jsonl');
+const CANDIDATE_REPORT_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-candidate-criteria-search.json');
+const candidateRegister = parseCandidateCsv(fs.readFileSync(CANDIDATE_REGISTER_PATH, 'utf8'));
+const candidateMapping = parseCandidateCsv(fs.readFileSync(CANDIDATE_MAPPING_PATH, 'utf8'));
+const mappingByCandidate = new Map(candidateMapping.map(row => [Number(row.candidate), row]));
+const candidateCases = candidateRegister
+  .map((row, index) => ({ ...row, candidate: index + 1 }))
+  .filter(row => row.test_match_status !== 'Exact query match')
+  .map(row => {
+    const mapping = mappingByCandidate.get(row.candidate) || {};
+    let query = row.phrase;
+    let searchUrl = row.criteria_search_url || '';
+    try {
+      if (searchUrl) query = new URL(searchUrl).searchParams.get('Criteria') || query;
+    } catch {}
+    if (!searchUrl) {
+      searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
+        encodeURIComponent(query) + '&t=KJV';
+    }
+    return {
+      candidate: row.candidate,
+      phrase: row.phrase,
+      query,
+      searchUrl,
+      legacySourcePoint: row.source_point,
+      revisedPoint: mapping.revised_point || 'UNMAPPED — REASSIGN',
+      sourceContext: row.source_context,
+      qualityStatus: row.quality_status
+    };
+  });
+
+fs.mkdirSync(CRITERIA_OUTPUT_DIR, { recursive: true });
+if (!fs.existsSync(CANDIDATE_JSONL_PATH)) fs.writeFileSync(CANDIDATE_JSONL_PATH, '');
+const candidateAuditResults = new Map();
+for (const line of fs.readFileSync(CANDIDATE_JSONL_PATH, 'utf8').split(/\r?\n/)) {
+  if (!line.trim()) continue;
+  try {
+    const saved = JSON.parse(line);
+    candidateAuditResults.set(saved.candidate, saved);
+  } catch {}
+}
+
+function writeCandidateCumulativeReport() {
+  const results = Array.from(candidateAuditResults.values()).sort((a, b) => a.candidate - b.candidate);
+  const report = {
+    test: 'holy-spirit-136-non-exact-candidate-criteria-search',
+    diagnosticOnly: true,
+    candidateSource: 'docs/research/holy-spirit-136-candidate-register.csv',
+    mappingSource: 'docs/research/holy-spirit-136-context-mapping.csv',
+    totalCandidates: candidateCases.length,
+    exactPhraseMatchesExcluded: candidateRegister.length - candidateCases.length,
+    registeredAsIndividualTests: true,
+    processed: results.length,
+    passageLinksCaptured: results.filter(row => row.status === 'PASSAGE_LINKS_CAPTURED').length,
+    zeroResults: results.filter(row => row.status === 'ZERO_RESULTS_CONFIRMED').length,
+    ajaxCapturedNoPassageLinks: results.filter(row => row.status === 'AJAX_CAPTURED_NO_PASSAGE_LINKS').length,
+    searchTextCapturedNoLinks: results.filter(row => row.status === 'SEARCH_TEXT_CAPTURED_NO_LINKS').length,
+    searchPageOnly: results.filter(row => row.status === 'SEARCH_PAGE_ONLY').length,
+    navigationErrors: results.filter(row => row.status === 'NAVIGATION_ERROR').length,
+    testErrors: results.filter(row => row.status === 'TEST_ERROR').length,
+    results
+  };
+  const temporaryPath = CANDIDATE_REPORT_PATH + '.tmp';
+  fs.writeFileSync(temporaryPath, JSON.stringify(report, null, 2));
+  fs.renameSync(temporaryPath, CANDIDATE_REPORT_PATH);
+  return report;
+}
+
+const COMPLETED_CANDIDATE_STATUSES = new Set([
+  'PASSAGE_LINKS_CAPTURED',
+  'ZERO_RESULTS_CONFIRMED',
+  'AJAX_CAPTURED_NO_PASSAGE_LINKS',
+  'SEARCH_TEXT_CAPTURED_NO_LINKS'
+]);
+
+for (const item of candidateCases) {
+  test('Supplementary Criteria Search point candidate ' + item.candidate + ': ' + item.query, async ({ page }, testInfo) => {
+    test.setTimeout(60_000);
+    const prior = candidateAuditResults.get(item.candidate);
+    test.skip(
+      !!prior && COMPLETED_CANDIDATE_STATUSES.has(prior.status),
+      'Candidate already has a completed, preserved BLB search checkpoint.'
+    );
+
+    const searchPage = await page.context().newPage();
+    const startedAt = Date.now();
+    const ajaxResponses = [];
+    const failedRequests = [];
+    const responseTasks = [];
+    let navigationError = '';
+    let status = 'SEARCH_PAGE_ONLY';
+    let result = null;
+
+    try {
+      searchPage.on('response', response => {
+        const url = response.url();
+        if (/mSearchTabs\.cfc|search.*result|criteria/i.test(url)) {
+          responseTasks.push((async () => {
+            let body = '';
+            try {
+              body = await response.text();
+            } catch (error) {
+              body = '[response body unavailable: ' + String(error) + ']';
+            }
+            ajaxResponses.push({
+              url,
+              status: response.status(),
+              contentType: response.headers()['content-type'] || '',
+              body: body.slice(0, 50000)
+            });
+          })());
+        }
+      });
+      searchPage.on('requestfailed', request => {
+        if (/mSearchTabs\.cfc|search.*result|criteria/i.test(request.url())) {
+          failedRequests.push({ url: request.url(), error: request.failure()?.errorText || '' });
+        }
+      });
+
+      try {
+        await searchPage.goto(item.searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await searchPage.waitForTimeout(10000);
+      } catch (error) {
+        navigationError = String(error?.stack || error);
+      }
+      await Promise.allSettled(responseTasks);
+
+      const frames = [];
+      for (const frame of searchPage.frames()) {
+        try {
+          frames.push({
+            url: frame.url(),
+            title: await frame.title().catch(() => ''),
+            bodyText: (await frame.locator('body').innerText({ timeout: 3000 }).catch(() => '')).slice(0, 12000),
+            passageLinks: await passageLinks(frame).catch(() => [])
+          });
+        } catch (error) {
+          frames.push({ url: frame.url(), error: String(error) });
+        }
+      }
+      const pageText = (await searchPage.locator('body').innerText().catch(() => '')).slice(0, 30000);
+      const pageLinks = await passageLinks(searchPage.mainFrame()).catch(() => []);
+      const noResultsText = /no results|0 results|no verses found|no matches/i.test(pageText) ||
+        ajaxResponses.some(item => /no results|0 results|no verses found|no matches/i.test(item.body));
+      const ajaxPassageLinks = ajaxResponses.flatMap(response => passageLinksFromHtml(response.body, response.url));
+      const allPassageLinks = [...pageLinks, ...frames.flatMap(frame => frame.passageLinks || []), ...ajaxPassageLinks];
+      const hasSearchText = !!pageText.trim() || frames.some(frame => !!(frame.bodyText || '').trim()) ||
+        ajaxResponses.some(response => !!(response.body || '').trim());
+
+      status = navigationError ? 'NAVIGATION_ERROR' :
+        allPassageLinks.length ? 'PASSAGE_LINKS_CAPTURED' :
+        noResultsText ? 'ZERO_RESULTS_CONFIRMED' :
+        ajaxResponses.length ? 'AJAX_CAPTURED_NO_PASSAGE_LINKS' :
+        hasSearchText ? 'SEARCH_TEXT_CAPTURED_NO_LINKS' : 'SEARCH_PAGE_ONLY';
+
+      result = {
+        candidate: item.candidate,
+        phrase: item.phrase,
+        query: item.query,
+        legacySourcePoint: item.legacySourcePoint,
+        revisedPoint: item.revisedPoint,
+        qualityStatus: item.qualityStatus,
+        sourceContext: item.sourceContext,
+        searchUrl: item.searchUrl,
+        finalUrl: searchPage.url(),
+        title: await searchPage.title().catch(() => ''),
+        navigationError,
+        status,
+        pageText,
+        pagePassageLinks: pageLinks,
+        ajaxPassageLinks,
+        frames,
+        ajaxResponses,
+        failedRequests,
+        durationMs: Date.now() - startedAt
+      };
+    } catch (error) {
+      status = 'TEST_ERROR';
+      result = {
+        candidate: item.candidate,
+        phrase: item.phrase,
+        query: item.query,
+        legacySourcePoint: item.legacySourcePoint,
+        revisedPoint: item.revisedPoint,
+        sourceContext: item.sourceContext,
+        searchUrl: item.searchUrl,
+        navigationError: String(error?.stack || error),
+        status,
+        ajaxResponses,
+        failedRequests,
+        durationMs: Date.now() - startedAt
+      };
+    } finally {
+      if (result) {
+        fs.appendFileSync(CANDIDATE_JSONL_PATH, JSON.stringify(result) + '\n');
+        candidateAuditResults.set(item.candidate, result);
+        const report = writeCandidateCumulativeReport();
+        process.stdout.write('[CANDIDATE CRITERIA ' + item.candidate + '/' + candidateCases.length + '] ' +
+          result.status + ' — ' + item.query + ' — processed=' + report.processed + '/' + report.totalCandidates + '\n');
+        await testInfo.attach('candidate-' + String(item.candidate).padStart(3, '0') + '-criteria-search.json', {
+          body: JSON.stringify(result, null, 2),
+          contentType: 'application/json'
+        });
+      }
+      await searchPage.close().catch(() => {});
+    }
+
+    expect(status, 'Candidate ' + item.candidate + ' search navigation should complete; result evidence is checkpointed.')
+      .not.toBe('NAVIGATION_ERROR');
+    expect(status, 'Candidate ' + item.candidate + ' should produce a recorded result or page text.')
+      .not.toBe('SEARCH_PAGE_ONLY');
+    expect(status, 'Candidate ' + item.candidate + ' should not end in an unrecorded test error.')
+      .not.toBe('TEST_ERROR');
+  });
+}
