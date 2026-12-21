@@ -30,9 +30,9 @@
 ## Batch 6 result
 
 - Context-to-revised-point mapping: **20/20 mapped**.
-- Same-point BLB query attempts: **2 candidates** (105 and 120), both with intended KJV passage references captured.
+- Same-point BLB query attempts: **3 candidates** (101's three separate components, 105 and 120); the intended KJV passage references were captured for these component/phrase searches. The combined phrase in candidate 101 itself was not tested as one query.
 - Cross-point passage overlaps: **2 candidates** (107 and 115); both retrieve their cited verse under a different point number.
-- Candidates with no relevant captured test evidence: **16**; some may need revised wording before testing.
+- Candidates with no relevant captured test evidence: **15**; some may need revised wording before testing.
 - Candidate 101 requires separate component queries; candidates 102–103 and 113–114 share overlapping source statements.
 - Doctrinal approval: **0 granted by this mapping report**.
 - Final-126 membership: **undecided**.
