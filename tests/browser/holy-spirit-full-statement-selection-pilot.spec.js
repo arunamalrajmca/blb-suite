@@ -531,3 +531,191 @@ for (const item of CASES) {
     await searchPage.close().catch(() => {});
   });
 }
+
+
+// Supplementary reference checks. These cases do not replace or rerun CASES above.
+// Every cited reference is independent, with append-only checkpoints separate from the original 24.
+const SUPPLEMENTARY_CASES = [
+  { id: "supp-01", point: 10, reference: "Galatians 2:20", query: "I am crucified with Christ" },
+  { id: "supp-02", point: 14, reference: "Romans 6:4", query: "walk in newness of life" },
+  { id: "supp-03", point: 14, reference: "Colossians 2:12", query: "risen with him through the faith" },
+  { id: "supp-04", point: 16, reference: "Galatians 2:20", query: "I am crucified with Christ" },
+  { id: "supp-05", point: 25, reference: "Romans 8:6", query: "to be spiritually minded is life and peace" },
+  { id: "supp-06", point: 25, reference: "2 Corinthians 3:6", query: "the spirit giveth life" },
+  { id: "supp-07", point: 25, reference: "Galatians 6:8", query: "of the Spirit reap life everlasting" },
+  { id: "supp-08", point: 43, reference: "Romans 13:2", query: "resisteth the ordinance of God" },
+  { id: "supp-09", point: 43, reference: "Romans 13:3-4", query: "minister of God to thee for good" },
+  { id: "supp-10", point: 43, reference: "Romans 13:5-6", query: "not only for wrath but also for conscience sake" },
+  { id: "supp-11", point: 43, reference: "Romans 13:7", query: "render therefore to all their dues" },
+  { id: "supp-12", point: 43, reference: "Titus 3:1", query: "be subject to principalities and powers" },
+  { id: "supp-13", point: 51, reference: "1 Thessalonians 1:10", query: "wait for his Son from heaven" },
+  { id: "supp-14", point: 51, reference: "1 Thessalonians 3:7", query: "comforted over you in all our affliction" },
+  { id: "supp-15", point: 51, reference: "2 Thessalonians 2:17", query: "comfort your hearts" },
+  { id: "supp-16", point: 51, reference: "2 Thessalonians 3:5", query: "direct your hearts into the love of God" },
+  { id: "supp-17", point: 68, reference: "Ephesians 6:18", query: "praying always with all prayer and supplication in the Spirit" },
+  { id: "supp-18", point: 110, reference: "Ephesians 1:13", query: "sealed with that holy Spirit of promise" },
+  { id: "supp-19", point: 120, reference: "Ephesians 2:22", query: "habitation of God through the Spirit" },
+  { id: "supp-20", point: 128, reference: "Colossians 2:7", query: "rooted and built up in him" },
+  { id: "supp-21", point: 135, reference: "Ephesians 4:3", query: "unity of the Spirit in the bond of peace" },
+  { id: "supp-22", point: 136, reference: "Ephesians 4:23-24", query: "renewed in the spirit of your mind" },
+  { id: "supp-23", point: 136, reference: "Colossians 3:8", query: "put off all these" },
+  { id: "supp-24", point: 136, reference: "Colossians 3:10", query: "put on the new man" },
+  { id: "supp-25", point: 143, reference: "Philippians 4:13", query: "through Christ which strengtheneth me" },
+  { id: "supp-26", point: 156, reference: "1 Thessalonians 5:13", query: "esteem them very highly in love" },
+  { id: "supp-27", point: 173, reference: "Job 26:13", query: "by his spirit he hath garnished the heavens" },
+  { id: "supp-28", point: 173, reference: "Genesis 1:2", query: "the Spirit of God moved upon the face of the waters" },
+  { id: "supp-29", point: 173, reference: "Luke 1:35", query: "the Holy Ghost shall come upon thee" },
+  { id: "supp-30", point: 175, reference: "1 Thessalonians 3:13", query: "unblameable in holiness before God" },
+  { id: "supp-31", point: 185, reference: "1 Thessalonians 1:8", query: "from you sounded out the word of the Lord" },
+  { id: "supp-32", point: 187, reference: "Ephesians 4:15", query: "speaking the truth in love" },
+  { id: "supp-33", point: 187, reference: "Titus 3:2", query: "speak evil of no man" },
+  { id: "supp-34", point: 190, reference: "1 Thessalonians 1:5", query: "our gospel came not unto you in word only" },
+  { id: "supp-35", point: 239, reference: "2 Timothy 4:2-5", query: "preach the word" },
+  { id: "supp-36", point: 250, reference: "Jeremiah 23:29", query: "Is not my word like as a fire" },
+  { id: "supp-37", point: 250, reference: "2 Corinthians 3:18", query: "beholding as in a glass the glory of the Lord" },
+  { id: "supp-38", point: 250, reference: "James 1:25", query: "looketh into the perfect law of liberty" },
+  { id: "supp-39", point: 250, reference: "Ephesians 5:26", query: "washing of water by the word" },
+  { id: "supp-40", point: 250, reference: "Psalm 119:11", query: "Thy word have I hid in mine heart" },
+  { id: "supp-41", point: 250, reference: "John 15:3", query: "clean through the word" },
+  { id: "supp-42", point: 250, reference: "Luke 8:11", query: "The seed is the word of God" },
+  { id: "supp-43", point: 250, reference: "1 Peter 1:23", query: "incorruptible seed by the word of God" },
+  { id: "supp-44", point: 250, reference: "Psalm 19:1-6", query: "In them hath he set a tabernacle for the sun" },
+  { id: "supp-45", point: 250, reference: "Isaiah 55:10-11", query: "so shall my word be that goeth forth out of my mouth" },
+  { id: "supp-46", point: 250, reference: "Job 23:12", query: "more than my necessary food" },
+  { id: "supp-47", point: 250, reference: "1 Corinthians 3:2 (milk)", query: "I have fed you with milk" },
+  { id: "supp-48", point: 250, reference: "Hebrews 5:12-13", query: "need of milk" },
+  { id: "supp-49", point: 250, reference: "Deuteronomy 8:3", query: "man doth not live by bread only" },
+  { id: "supp-50", point: 250, reference: "Isaiah 55:1-2", query: "eat ye that which is good" },
+  { id: "supp-51", point: 250, reference: "Hebrews 5:14", query: "strong meat belongeth to them that are of full age" },
+  { id: "supp-52", point: 250, reference: "Psalm 19:10 (honey)", query: "sweeter also than honey" },
+  { id: "supp-53", point: 250, reference: "Psalm 19:10 (gold)", query: "more to be desired are they than gold" },
+  { id: "supp-54", point: 250, reference: "Psalm 119:72", query: "better unto me than thousands of gold and silver" },
+  { id: "supp-55", point: 250, reference: "Psalm 119:105", query: "Thy word is a lamp unto my feet" },
+  { id: "supp-56", point: 250, reference: "Proverbs 6:23", query: "the commandment is a lamp" },
+  { id: "supp-57", point: 250, reference: "2 Corinthians 4:6", query: "light of the knowledge of the glory of God" },
+  { id: "supp-58", point: 250, reference: "2 Peter 1:19", query: "a light that shineth in a dark place" },
+  { id: "supp-59", point: 250, reference: "Ephesians 6:17", query: "sword of the Spirit which is the word of God" },
+  { id: "supp-60", point: 250, reference: "Revelation 19:15", query: "out of his mouth goeth a sharp sword" },
+  { id: "supp-61", point: 250, reference: "Jeremiah 20:9", query: "his word was in mine heart as a burning fire" },
+  { id: "supp-62", point: 250, reference: "Psalm 39:3", query: "while I was musing the fire burned" }
+];
+const SUPPLEMENTARY_JSONL_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-supplementary-criteria-search.jsonl');
+const SUPPLEMENTARY_REPORT_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-supplementary-criteria-search.json');
+
+fs.mkdirSync(CRITERIA_OUTPUT_DIR, { recursive: true });
+if (!fs.existsSync(SUPPLEMENTARY_JSONL_PATH)) fs.writeFileSync(SUPPLEMENTARY_JSONL_PATH, '');
+
+for (const item of SUPPLEMENTARY_CASES) {
+  test('Supplementary Criteria Search point ' + item.point + ' [' + item.reference + ']: ' + item.query, async ({ page }, testInfo) => {
+    const searchPage = await page.context().newPage();
+    test.setTimeout(60_000);
+    const startedAt = Date.now();
+    const ajaxResponses = [];
+    const failedRequests = [];
+    const responseTasks = [];
+
+    searchPage.on('response', response => {
+      const url = response.url();
+      if (/mSearchTabs\\.cfc|search.*result|criteria/i.test(url)) {
+        responseTasks.push((async () => {
+          let body = '';
+          try { body = await response.text(); } catch (error) { body = '[response body unavailable: ' + String(error) + ']'; }
+          ajaxResponses.push({
+            url,
+            status: response.status(),
+            contentType: response.headers()['content-type'] || '',
+            body: body.slice(0, 50000)
+          });
+        })());
+      }
+    });
+    searchPage.on('requestfailed', request => {
+      if (/mSearchTabs\\.cfc|search.*result|criteria/i.test(request.url())) {
+        failedRequests.push({ url: request.url(), error: request.failure()?.errorText || '' });
+      }
+    });
+
+    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
+      encodeURIComponent(item.query) + '&t=KJV';
+    let navigationError = '';
+    try {
+      await searchPage.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await searchPage.waitForTimeout(10000);
+    } catch (error) {
+      navigationError = String(error?.stack || error);
+    }
+    await Promise.allSettled(responseTasks);
+
+    const frames = [];
+    for (const frame of searchPage.frames()) {
+      try {
+        frames.push({
+          url: frame.url(),
+          title: await frame.title().catch(() => ''),
+          bodyText: (await frame.locator('body').innerText({ timeout: 3000 }).catch(() => '')).slice(0, 12000),
+          passageLinks: await passageLinks(frame).catch(() => [])
+        });
+      } catch (error) {
+        frames.push({ url: frame.url(), error: String(error) });
+      }
+    }
+    const pageText = (await searchPage.locator('body').innerText().catch(() => '')).slice(0, 30000);
+    const pageLinks = await passageLinks(searchPage.mainFrame()).catch(() => []);
+    const noResultsText = /no results|0 results|no verses found|no matches/i.test(pageText) ||
+      ajaxResponses.some(item => /no results|0 results|no verses found|no matches/i.test(item.body));
+    const ajaxPassageLinks = ajaxResponses.flatMap(response => passageLinksFromHtml(response.body, response.url));
+    const allPassageLinks = [...pageLinks, ...frames.flatMap(frame => frame.passageLinks || []), ...ajaxPassageLinks];
+    const result = {
+      caseId: item.id,
+      point: item.point,
+      reference: item.reference,
+      query: item.query,
+      searchUrl,
+      finalUrl: searchPage.url(),
+      title: await searchPage.title().catch(() => ''),
+      navigationError,
+      status: navigationError ? 'NAVIGATION_ERROR' :
+        allPassageLinks.length ? 'PASSAGE_LINKS_CAPTURED' :
+        noResultsText ? 'ZERO_RESULTS_CONFIRMED' :
+        ajaxResponses.length ? 'AJAX_CAPTURED_NO_PASSAGE_LINKS' : 'SEARCH_PAGE_ONLY',
+      pageText,
+      pagePassageLinks: pageLinks,
+      ajaxPassageLinks,
+      frames,
+      ajaxResponses,
+      failedRequests,
+      durationMs: Date.now() - startedAt
+    };
+
+    fs.appendFileSync(SUPPLEMENTARY_JSONL_PATH, JSON.stringify(result) + '\\n');
+    const existing = fs.readFileSync(SUPPLEMENTARY_JSONL_PATH, 'utf8').split(/\\r?\\n/).filter(Boolean)
+      .map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
+    const latest = new Map();
+    for (const row of existing) latest.set(row.caseId, row);
+    const results = Array.from(latest.values()).sort((a, b) => a.point - b.point || a.caseId.localeCompare(b.caseId));
+    const report = {
+      test: 'supplementary-holy-spirit-kjv-criteria-search',
+      diagnosticOnly: true,
+      original24EvidenceReplaced: false,
+      total: SUPPLEMENTARY_CASES.length,
+      processed: results.length,
+      zeroResults: results.filter(row => row.status === 'ZERO_RESULTS_CONFIRMED').length,
+      passageLinksCaptured: results.filter(row => row.status === 'PASSAGE_LINKS_CAPTURED').length,
+      ajaxCapturedNoPassageLinks: results.filter(row => row.status === 'AJAX_CAPTURED_NO_PASSAGE_LINKS').length,
+      searchPageOnly: results.filter(row => row.status === 'SEARCH_PAGE_ONLY').length,
+      navigationErrors: results.filter(row => row.status === 'NAVIGATION_ERROR').length,
+      results
+    };
+    const temp = SUPPLEMENTARY_REPORT_PATH + '.tmp';
+    fs.writeFileSync(temp, JSON.stringify(report, null, 2));
+    fs.renameSync(temp, SUPPLEMENTARY_REPORT_PATH);
+
+    process.stdout.write('[SUPPLEMENTARY KJV CRITERIA ' + item.id + ' ' + item.point + '/' + SUPPLEMENTARY_CASES.length + '] ' +
+      result.status + ' — ' + item.reference + ' — ' + item.query + '\\n');
+    await testInfo.attach(item.id + '-criteria-search.json', {
+      body: JSON.stringify(result, null, 2),
+      contentType: 'application/json'
+    });
+    await searchPage.close().catch(() => {});
+  });
+}
