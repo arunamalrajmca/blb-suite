@@ -5306,6 +5306,16 @@ function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, exclude
   const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
     .map(match => normalizeKjvPassageWords(match[1]).join(' '))
     .filter(Boolean);
+  // Keep the unsplit baseline so the experiment can measure legitimate
+  // conjunction phrases lost by segmentation instead of hiding that cost.
+  const unsplitLegacyQuery = extractResidualProseShortCriteriaQuery(selectionText, excludedVerseTexts);
+  const unsplitEnhancedQuery = extractKjvPassageSearchQuery(
+    selectionText,
+    excludedVerseTexts,
+    {allowResidualProseTerms:true}
+  );
+  const unsplitTerms = [...new Set([...parseTerms(unsplitLegacyQuery), ...parseTerms(unsplitEnhancedQuery)])]
+    .filter(term => isExperimentalUnionResidualPhraseQualityCandidate(term));
   const legacyTerms = [];
   const enhancedTerms = [];
   for (const segment of segments) {
@@ -5332,10 +5342,14 @@ function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, exclude
   }
   return {
     segments,
-    legacyQuery,
-    enhancedQuery,
+    unsplitLegacyQuery,
+    unsplitEnhancedQuery,
+    unsplitTerms,
+    segmentsLegacyQuery:legacyQuery,
+    segmentsEnhancedQuery:enhancedQuery,
     unionQuery:makeQuotedCriteriaOrQuery(terms) || null,
-    terms
+    terms,
+    lostByAndSplit:unsplitTerms.filter(term => !terms.includes(term))
   };
 }
 
