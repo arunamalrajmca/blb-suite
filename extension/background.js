@@ -5345,6 +5345,9 @@ function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, exclude
     unsplitLegacyQuery,
     unsplitEnhancedQuery,
     unsplitTerms,
+    // Preserve the prior diagnostic property names for existing tests.
+    legacyQuery,
+    enhancedQuery,
     segmentsLegacyQuery:legacyQuery,
     segmentsEnhancedQuery:enhancedQuery,
     unionQuery:makeQuotedCriteriaOrQuery(terms) || null,
