@@ -5496,7 +5496,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     const high = Math.max(from, to);
     const leftOffset = sourceTokens[low]?.start ?? 0;
     const rightOffset = sourceTokens[high - 1]?.end ?? String(sourceUnit || '').length;
-    return /[.!?;:]/.test(String(sourceUnit || '').slice(leftOffset, rightOffset).replace(/\\([^)]*\\)/g, ' '));
+    return /[.!?;:]/.test(String(sourceUnit || '').slice(leftOffset, rightOffset).replace(/\([^)]*\)/g, ' '));
   };
   // Recover only the missing edge of an incomplete phrase. Keep every
   // intervening source word, including meaningful "and" conjunctions.
