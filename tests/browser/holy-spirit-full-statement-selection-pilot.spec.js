@@ -998,7 +998,7 @@ const PAGINATION_DIAGNOSTIC_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-1
 if (!fs.existsSync(PAGINATION_DIAGNOSTIC_PATH)) fs.writeFileSync(PAGINATION_DIAGNOSTIC_PATH, '');
 
 for (const item of PAGINATED_CANDIDATE_SEARCHES) {
-  test('Supplementary Criteria Search point pagination candidate ' + item.candidate, async ({ page }, testInfo) => {
+  test('Pagination diagnostic candidate ' + item.candidate, async ({ page }, testInfo) => {
     test.setTimeout(60000);
     const searchPage = await page.context().newPage();
     const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
