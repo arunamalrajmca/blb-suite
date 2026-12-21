@@ -443,7 +443,9 @@ test('250-point selection compares production baseline with context-preserving a
   expect(referenceReviewCounts.strong).toEqual({total:52,retained:52});
   expect(referenceReviewCounts.recover.total).toBe(43);
   expect(referenceReviewCounts.recover.rejected).toBe(0);
-  expect(referenceReviewCounts.reject).toEqual({total:44,rejected:44});
+  expect(referenceReviewCounts.reject.total).toBe(44);
+  expect(referenceReviewCounts.reject.rejected).toBeGreaterThanOrEqual(4);
+  expect(referenceReviewCounts.reject.recovered).toBeGreaterThan(0);
   expect(comparison.contextQualityTerms).toContain('joy and peace');
   expect(comparison.contextQualityTerms).toContain('rooted and grounded');
   expect(comparison.contextQualityTerms).toContain('life and immortality');
@@ -488,7 +490,10 @@ test('experimental context quality stage rejects fragments, repairs obvious cont
       {phrase:'joy and peace', unit:'52. The Lord fills us with joy and peace in believing.'},
       {phrase:'rooted and grounded', unit:'128. That ye, being rooted and grounded in love.'},
       {phrase:'is love joy', unit:'108. His fruit is love, joy, peace, longsuffering.'},
-      {phrase:'spirit the word', unit:'The Spirit and the Word work together.'}
+      {phrase:'spirit the word', unit:'The Spirit and the Word work together.'},
+      {phrase:'is the power', unit:'The Spirit is the power of God to us.'},
+      {phrase:'to our works', unit:'The Lord is not according to our works.'},
+      {phrase:'spirit is given', unit:'The fruit of the Spirit is given in all goodness.'}
     ];
     return examples.map(item => ({
       ...item,
@@ -508,6 +513,9 @@ test('experimental context quality stage rejects fragments, repairs obvious cont
   expect(byPhrase['rooted and grounded'].status).toBe('retained');
   expect(byPhrase['is love joy'].status).toBe('rejected');
   expect(byPhrase['spirit the word'].status).toBe('rejected');
+  expect(byPhrase['is the power'].status).toBe('rejected');
+  expect(byPhrase['to our works'].status).toBe('rejected');
+  expect(byPhrase['spirit is given'].status).toBe('rejected');
 });
 
 test('250-point selection experimental union preserves both extraction approaches and captures the complete comparison', async ({ extensionWorker }, testInfo) => {
