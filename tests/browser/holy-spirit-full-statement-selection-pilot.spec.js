@@ -128,7 +128,7 @@ const CHECKPOINT_PATH = path.join(RESULTS_DIR, 'holy-spirit-selection-full-audit
 const auditResults = new Map();
 fs.mkdirSync(RESULTS_DIR, { recursive: true });
 if (!fs.existsSync(CHECKPOINT_PATH)) fs.writeFileSync(CHECKPOINT_PATH, '');
-for (const line of fs.readFileSync(CHECKPOINT_PATH, 'utf8').split(/\\r?\\n/)) {
+for (const line of fs.readFileSync(CHECKPOINT_PATH, 'utf8').split(/\r?\n/)) {
   if (!line.trim()) continue;
   const saved = JSON.parse(line);
   auditResults.set(saved.point, saved);
