@@ -5426,6 +5426,8 @@ function buildExperimentalContextPreservingResidualComparison(selectionText, exc
 
   return {
     unitCount:units.length,
+    units,
+    candidates,
     terms,
     query:makeQuotedCriteriaOrQuery(terms) || null,
     contextsByPhrase
@@ -5463,12 +5465,10 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     'we may know', 'do all things', 'should rejoice in', 'that all things',
     'the father through', 'the spirit gave', 'spirit is given'
   ]);
-  const edgeWords = new Set([
-    'a','an','and','as','at','because','by','for','from','if','in','into',
-    'of','on','or','that','the','through','to','unto','upon','with','wherewith'
-  ]);
+  const leadingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','through','to','unto','upon','with','wherewith']);
+  const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith']);
   const isWeak = words => !words.length ||
-    edgeWords.has(words[0]) || edgeWords.has(words[words.length - 1]) ||
+    leadingEdgeWords.has(words[0]) || trailingEdgeWords.has(words[words.length - 1]) ||
     words.join(' ') === 'is love joy' || words.join(' ') === 'spirit the word';
 
   if (hardReject.has(originalWords.join(' '))) {
@@ -5484,11 +5484,11 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
   const originalEnd = end;
   // Recover only the missing edge of an incomplete phrase. Keep every
   // intervening source word, including meaningful "and" conjunctions.
-  for (let step = 0; step < 3 && edgeWords.has(sourceWords[start]); step++) {
+  for (let step = 0; step < 3 && leadingEdgeWords.has(sourceWords[start]); step++) {
     if (start > 0) start--;
     else break;
   }
-  for (let step = 0; step < 3 && edgeWords.has(sourceWords[end - 1]); step++) {
+  for (let step = 0; step < 3 && trailingEdgeWords.has(sourceWords[end - 1]); step++) {
     if (end < sourceWords.length) end++;
     else break;
   }
@@ -5501,12 +5501,12 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     const rightOffset = sourceTokens[high - 1]?.end ?? String(sourceUnit || '').length;
     return /[.!?;:]/.test(String(sourceUnit || '').slice(leftOffset, rightOffset));
   };
-  if (start === originalStart && edgeWords.has(sourceWords[start]) && start > 0 && !crossesBoundary(start - 1, end)) start--;
-  if (end === originalEnd && edgeWords.has(sourceWords[end - 1]) && end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
+  if (start === originalStart && leadingEdgeWords.has(sourceWords[start]) && start > 0 && !crossesBoundary(start - 1, end)) start--;
+  if (end === originalEnd && trailingEdgeWords.has(sourceWords[end - 1]) && end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
 
   let recoveredWords = sourceWords.slice(start, end);
-  while (recoveredWords.length && edgeWords.has(recoveredWords[0])) recoveredWords.shift();
-  while (recoveredWords.length && edgeWords.has(recoveredWords[recoveredWords.length - 1])) recoveredWords.pop();
+  while (recoveredWords.length && leadingEdgeWords.has(recoveredWords[0])) recoveredWords.shift();
+  while (recoveredWords.length && trailingEdgeWords.has(recoveredWords[recoveredWords.length - 1])) recoveredWords.pop();
   const outputPhrase = recoveredWords.join(' ');
   const changed = outputPhrase !== originalWords.join(' ');
   if (!outputPhrase || hardReject.has(outputPhrase) || isWeak(recoveredWords)) {
