@@ -132,3 +132,23 @@ The 59-search batch is technically complete. The KJV phrase replacements are sub
 - revise the source claims where the cited verse does not establish the stated Spirit/Father/Christ agency.
 
 This is a content-quality review, not approval to connect the experimental phrase set to production. PR #1486 remains draft/unmerged, and PR #1490 remains draft/unmerged.
+
+## Follow-up live validation — 3 targeted searches
+
+**Evidence:** `targeted-blb-followup-input.json`, `results.json`, `results.csv`, and `checkpoint.json` from the follow-up run dated 2026-12-21. These are separate from the original 59-search batch.
+
+The follow-up runner attempted all three searches. Two returned usable KJV verse links; the second returned HTTP 200 but an empty results shell with no Primary count, no verse links, and no explicit “no results” message. That second response is **inconclusive**, not evidence that the KJV phrase is absent.
+
+| Follow-up | Live query | Observed BLB result | Assessment |
+|---|---|---|---|
+| Index 6 / source point 14 | `raised up Christ from the dead` | Rom 8:11 and Rom 6:4 (2 verses) | **Improved and focused.** It removes the unrelated Isaiah 14:9, Acts 13:34, Romans 4:24 and 1 Peter 1:21 results from the earlier six-result query. It still does not return Colossians 2:12. The returned Romans passages are directly relevant to resurrection with Christ, but do not cover every reference listed in the source point. |
+| Index 122 / source point 231 | `keep by the Holy Ghost which dwelleth in us` | HTTP 200; no Primary count; no verse links; no explicit no-results message | **INCONCLUSIVE — RETRY REQUIRED.** The captured body contains only the page shell and empty result tabs. The run log's “failed” status is appropriate. Do not classify this as a zero-result search or reject the phrase. 2 Timothy 1:14 is the intended KJV passage, but the live search evidence did not validate it. |
+| Index 132 / source point 244 | `teaching us that, denying ungodliness and worldly lusts` | Tit 2:12 (1 verse) | **GOOD ANCHOR.** The returned verse contains the exact teaching clause and directly supports the source point's claim about what grace teaches. Retain as the focused replacement for that teaching claim. |
+
+### Follow-up conclusion
+
+The follow-up batch is **2 usable searches out of 3**, not a fully successful validation batch. The narrower resurrection phrase is a better search than the original six-result phrase. The Titus 2:12 phrase is validated. The 2 Timothy 1:14 query needs a clean retry because the captured page did not produce a completed Primary-results section.
+
+For the 2 Timothy 1:14 retry, use a fresh run and a shorter KJV clause such as `the Holy Ghost which dwelleth in us` or `keep by the Holy Ghost`. Inspect the page's Primary-results section before deciding whether the phrase is useful. Do not infer “no match” from the empty page shell.
+
+The source-context cautions in the main review remain in force. In particular, the live result for Titus 2:12 validates the teaching clause, but does not automatically validate any broader theological attribution beyond what Titus 2:11–12 says.
