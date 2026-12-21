@@ -734,3 +734,87 @@ small{color:#555}.warning{border-left:4px solid #a66;padding:8px 12px;background
     manualReviewRequired:true
   }));
 });
+
+
+test('live BLB Criteria Search connectivity probe captures one real result page', async ({ page }, testInfo) => {
+  const phrase = 'grace and peace';
+  const searchUrl = new URL('https://www.blueletterbible.org/search/search.cfm');
+  searchUrl.searchParams.set('Criteria', phrase);
+  searchUrl.searchParams.set('t', 'KJV');
+
+  const requestFailures = [];
+  const pageErrors = [];
+  page.on('requestfailed', request => {
+    requestFailures.push({
+      url: request.url(),
+      error: request.failure()?.errorText || 'unknown'
+    });
+  });
+  page.on('pageerror', error => pageErrors.push(String(error)));
+
+  let response = null;
+  let navigationError = null;
+  try {
+    response = await page.goto(searchUrl.toString(), {
+      waitUntil: 'domcontentloaded',
+      timeout: 45000
+    });
+    await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
+  } catch (error) {
+    navigationError = String(error);
+  }
+
+  const pageState = await page.evaluate(() => ({
+    finalUrl: location.href,
+    hostname: location.hostname,
+    title: document.title,
+    readyState: document.readyState,
+    bodyTextLength: document.body?.innerText?.length || 0,
+    criteriaInputPresent: Boolean(
+      document.querySelector('input[name="Criteria"], input#Criteria, input[name="criteria"]')
+    ),
+    kjvVerseLinkCount: document.querySelectorAll('a[href*="/kjv/"]').length,
+    bodyTextPrefix: (document.body?.innerText || '').slice(0, 1200)
+  })).catch(error => ({
+    evaluationError: String(error)
+  }));
+
+  const status = response?.status() ?? null;
+  const report = {
+    probe: 'single live BLB Criteria Search page; no bulk requests and no result scraping',
+    requestedPhrase: phrase,
+    requestedUrl: searchUrl.toString(),
+    response: response ? {
+      status,
+      ok: response.ok(),
+      url: response.url(),
+      contentType: response.headers()['content-type'] || null
+    } : null,
+    navigationError,
+    pageState,
+    requestFailures: requestFailures.slice(0, 30),
+    pageErrors: pageErrors.slice(0, 20),
+    outcome: !response
+      ? 'no-http-response'
+      : status < 200 || status >= 400
+        ? 'http-error-or-blocked'
+        : !pageState.hostname?.endsWith('blueletterbible.org')
+          ? 'unexpected-final-host'
+          : pageState.kjvVerseLinkCount > 0
+            ? 'live-search-page-with-kjv-verse-links'
+            : 'page-loaded-but-search-results-not-confirmed'
+  };
+
+  await testInfo.attach('live-blb-criteria-connectivity-probe.json', {
+    body: Buffer.from(JSON.stringify(report, null, 2)),
+    contentType: 'application/json'
+  });
+  console.log('LIVE_BLB_CRITERIA_CONNECTIVITY_PROBE ' + JSON.stringify(report));
+
+  expect(response, 'BLB Criteria Search should return an HTTP response').toBeTruthy();
+  expect(status, 'BLB Criteria Search should not return an HTTP error').toBeGreaterThanOrEqual(200);
+  expect(status).toBeLessThan(400);
+  expect(pageState.hostname, 'navigation should remain on the official BLB host').toMatch(/(^|\\.)blueletterbible\\.org$/i);
+  expect(pageState.readyState).toBe('interactive');
+  expect(pageState.kjvVerseLinkCount, 'the live Criteria Search page should expose at least one KJV verse link').toBeGreaterThan(0);
+});
