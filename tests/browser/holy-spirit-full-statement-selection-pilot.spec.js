@@ -1114,7 +1114,10 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     process.stdout.write('[PAGINATION CONTROLS candidate ' + item.candidate + '] ' +
       (result.pageMarker || result.error || ('frames=' + (result.frameCount || 0))) + '\n');
     const ancestrySummary = (result.frames || [])
-      .filter(frame => /Search Results|occurs \\d+ times|Page\\s*1\\s*\\//i.test(frame.bodyText || ''))
+      .filter(frame => {
+        const body = frame.bodyText || '';
+        return body.includes('Search Results') || body.includes('occurs ') || body.includes('Page 1/');
+      })
       .flatMap(frame => (frame.markerAncestry || []).map((ancestor, depth) => ({
         depth, tag: ancestor.tag, id: ancestor.id, className: ancestor.className,
         text: String(ancestor.text || '').slice(0, 300), controls: ancestor.controls || []
