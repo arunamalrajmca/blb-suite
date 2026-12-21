@@ -210,8 +210,9 @@ async function main() {
     const summary = saveReports(results, metadata);
     console.log('[SUMMARY] ' + summary.attemptedSearches + '/140 attempted; ' + summary.successfulSearches + ' successful; ' + summary.failedSearches + ' failed.');
     console.log('[FILES] ' + FINAL_JSON + '\n[FILES] ' + FINAL_CSV + '\n[CHECKPOINT] ' + CHECKPOINT);
+    const interruptedOrClosed = contextClosed || stopping;
     await context.close().catch(() => {});
-    if (contextClosed || stopping || summary.successfulSearches !== 140 || summary.failedSearches !== 0) {
+    if (interruptedOrClosed || summary.successfulSearches !== 140 || summary.failedSearches !== 0) {
       console.error('[FAILED] Comparison incomplete. Do not use these results for phrase-quality conclusions.');
       process.exitCode = 2;
     } else {
