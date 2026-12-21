@@ -1008,9 +1008,9 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       await searchPage.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await searchPage.waitForTimeout(10000);
       result = await searchPage.evaluate(expectedPages => {
-        const clean = value => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, 500);
+        const clean = value => String(value || '').replace(/\s+/g, ' ').trim().slice(0, 500);
         const marker = Array.from(document.querySelectorAll('body *')).find(el =>
-          el.children.length === 0 && /Page 1 \\/ \\d+/.test(el.textContent || '')
+          el.children.length === 0 && String(el.textContent || '').includes('Page 1 /')
         );
         let ancestor = marker;
         const ancestry = [];
@@ -1050,13 +1050,13 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     result.candidate = item.candidate;
     result.query = item.query;
     result.searchUrl = searchUrl;
-    fs.appendFileSync(PAGINATION_DIAGNOSTIC_PATH, JSON.stringify(result) + '\\n');
+    fs.appendFileSync(PAGINATION_DIAGNOSTIC_PATH, JSON.stringify(result) + '\n');
     await testInfo.attach('candidate-' + item.candidate + '-pagination-controls.json', {
       body: JSON.stringify(result, null, 2),
       contentType: 'application/json'
     });
     process.stdout.write('[PAGINATION CONTROLS candidate ' + item.candidate + '] ' +
-      (result.pageMarker || result.error || 'marker missing') + '\\n');
+      (result.pageMarker || result.error || 'marker missing') + '\n');
     await searchPage.close().catch(() => {});
     expect(result.error || '').toBe('');
     expect(result.pageMarker).toContain('Page 1 /');
