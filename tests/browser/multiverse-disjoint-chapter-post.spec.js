@@ -379,6 +379,7 @@ test('250-point selection compares production baseline with context-preserving a
     const productionTerms = [...new Set(parseTerms(decision.kjvPassageQuery))];
     const conjunctionSplit = buildExperimentalUnionResidualProseCriteriaQuery(residual, excluded);
     const contextPreserving = buildExperimentalContextPreservingResidualComparison(residual, excluded);
+    const contextQuality = buildExperimentalContextResidualQualityStage(contextPreserving);
     const asSet = values => new Set(values);
     const productionSet = asSet(productionTerms);
     const contextSet = asSet(contextPreserving.terms);
@@ -392,6 +393,13 @@ test('250-point selection compares production baseline with context-preserving a
       conjunctionSplitLostTerms:conjunctionSplit.lostByAndSplit,
       contextPreservingQuery:contextPreserving.query,
       contextPreservingTerms:contextPreserving.terms,
+      contextQualityCounts:{
+        retained:contextQuality.retained.length,
+        recovered:contextQuality.recovered.length,
+        rejected:contextQuality.rejected.length
+      },
+      contextQualityTerms:contextQuality.terms,
+      contextQualityResults:contextQuality.results,
       contextOnlyTerms:contextPreserving.terms.filter(term => !productionSet.has(term)),
       productionOnlyTerms:productionTerms.filter(term => !contextSet.has(term)),
       contextsByPhrase:contextPreserving.contextsByPhrase
@@ -418,12 +426,48 @@ test('250-point selection compares production baseline with context-preserving a
       conjunctionSplitTerms: comparison.conjunctionSplitTerms,
       conjunctionSplitLostTerms: comparison.conjunctionSplitLostTerms,
       contextPreservingTerms: comparison.contextPreservingTerms,
+      contextQualityCounts:comparison.contextQualityCounts,
+      contextQualityTerms:comparison.contextQualityTerms,
+      contextQualityResults:comparison.contextQualityResults,
       contextOnlyTerms: comparison.contextOnlyTerms,
       productionOnlyTerms: comparison.productionOnlyTerms,
       contextsByPhrase: comparison.contextsByPhrase
     }, null, 2)),
     contentType: 'application/json'
   });
+});
+
+test('experimental context quality stage rejects fragments, repairs obvious continuations, and preserves conjunctions', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const examples = [
+      {phrase:'the law through', unit:'21. fulfill the rightness of the law through love.'},
+      {phrase:'christ through the', unit:'35. From the Father, by Christ, through the Spirit.'},
+      {phrase:'up the gift', unit:'229. He helps us in stirring up the gift of grace.'},
+      {phrase:'press toward the', unit:'162. I press toward the mark for the prize.'},
+      {phrase:'joy and peace', unit:'52. The Lord fills us with joy and peace in believing.'},
+      {phrase:'rooted and grounded', unit:'128. That ye, being rooted and grounded in love.'},
+      {phrase:'is love joy', unit:'108. His fruit is love, joy, peace, longsuffering.'},
+      {phrase:'spirit the word', unit:'The Spirit and the Word work together.'}
+    ];
+    return examples.map(item => ({
+      ...item,
+      result:classifyExperimentalContextResidualPhrase(item.phrase, item.unit)
+    }));
+  });
+  const byPhrase = Object.fromEntries(result.map(item => [item.phrase, item.result]));
+  expect(byPhrase['the law through'].status).toBe('recovered');
+  expect(byPhrase['the law through'].outputPhrase).toBe('the law through love');
+  expect(byPhrase['christ through the'].status).toBe('recovered');
+  expect(byPhrase['christ through the'].outputPhrase).toBe('christ through the spirit');
+  expect(byPhrase['up the gift'].status).toBe('recovered');
+  expect(byPhrase['up the gift'].outputPhrase).toBe('stirring up the gift');
+  expect(byPhrase['press toward the'].status).toBe('recovered');
+  expect(byPhrase['press toward the'].outputPhrase).toBe('press toward the mark');
+  expect(byPhrase['joy and peace'].status).toBe('retained');
+  expect(byPhrase['rooted and grounded'].status).toBe('retained');
+  expect(byPhrase['is love joy'].status).toBe('rejected');
+  expect(byPhrase['spirit the word'].status).toBe('rejected');
 });
 
 test('250-point selection experimental union preserves both extraction approaches and captures the complete comparison', async ({ extensionWorker }, testInfo) => {
