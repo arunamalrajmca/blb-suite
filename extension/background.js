@@ -5491,7 +5491,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     'which','are','pure','edify','circumstances','offices','old','son','glorious',
     'sufferings','evil','words','excellent','places','israel','sufficiency',
     'appearance','filthiness','knowledge','heart','salt','another','oppose',
-    'inheritance','ask','wills','consist','worst','themselves','careful','gospel'
+    'inheritance','ask','wills','consist','worst','themselves','careful','gospel','christ\'s','glorious'
   ]);
   const isWeak = words => {
     const phraseText = words.join(' ');
