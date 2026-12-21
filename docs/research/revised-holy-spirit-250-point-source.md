@@ -41,7 +41,7 @@
 31. Creation waits with earnest expectation for the manifestation of the sons of God. Romans 8:19 does not explicitly say that the Spirit brings about that manifestation (Rom. 8:19).
 32. We have the firstfruits of the Spirit, and we wait for the adoption, to wit, the redemption of our body. First Corinthians 15:38-44 describes the resurrection body, and 2 Corinthians 13:4 speaks of Christ living by the power of God and believers living with Him by that power; those passages do not all explicitly identify the Spirit as the agent (Rom. 8:23, 1 Cor. 15:38-44, 2 Cor. 13:4).
 33. When we pray, does the Spirit make intercession on our behalf to the Father or on behalf of the Father to us? YES. (Rom. 8:26-27).
-34. Our calling is from the Father, by Jesus Christ, through the Spirit (Rom. 8:28).
+34. God works all things together for good to them that love Him, to them who are the called according to His purpose. Romans 8:28 does not state a Father–Christ–Spirit sequence as the means of this calling (Rom. 8:28).
 35. God's purpose is described through the sequence of foreknowing, predestinating, calling, justifying, and glorifying those who are His. Romans 8:30 does not specify a Father–Christ–Spirit sequence as the means of future glorification (Rom. 8:30).
 36. He bears witness to us of Paul’s clear conscience about the authenticity of his apostleship and unique message (Rom. 9:1).
 37. The Word He inspired is the basis for our faith (Rom. 10:17).
