@@ -360,6 +360,72 @@ test('experimental and-split comparison reports legitimate conjunction phrase lo
   }
 });
 
+test('250-point selection compares production baseline with context-preserving and conjunction-split experiments', async ({ extensionWorker }, testInfo) => {
+  const fs = require('fs');
+  const path = require('path');
+  const selection = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const comparison = await extensionWorker.evaluate(async rawSelection => {
+    await ensureKjvVerseCorpusLoaded();
+    const decision = await classifySelectionForBlb(rawSelection);
+    const refs = decision.refs || [];
+    const excluded = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+    const residual = decision.remainingText || '';
+    const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
+      .map(match => normalizeKjvPassageWords(match[1]).join(' '))
+      .filter(Boolean);
+    const productionTerms = [...new Set(parseTerms(decision.kjvPassageQuery))];
+    const conjunctionSplit = buildExperimentalUnionResidualProseCriteriaQuery(residual, excluded);
+    const contextPreserving = buildExperimentalContextPreservingResidualComparison(residual, excluded);
+    const asSet = values => new Set(values);
+    const productionSet = asSet(productionTerms);
+    const contextSet = asSet(contextPreserving.terms);
+    return {
+      decisionType:decision.type,
+      referenceCount:refs.length,
+      residualUnitCount:contextPreserving.unitCount,
+      productionQuery:decision.kjvPassageQuery || null,
+      productionTerms,
+      conjunctionSplitTerms:conjunctionSplit.terms,
+      conjunctionSplitLostTerms:conjunctionSplit.lostByAndSplit,
+      contextPreservingQuery:contextPreserving.query,
+      contextPreservingTerms:contextPreserving.terms,
+      contextOnlyTerms:contextPreserving.terms.filter(term => !productionSet.has(term)),
+      productionOnlyTerms:productionTerms.filter(term => !contextSet.has(term)),
+      contextsByPhrase:contextPreserving.contextsByPhrase
+    };
+  }, selection);
+
+  console.log('250-point production versus context-preserving comparison', JSON.stringify(comparison));
+  expect(comparison.referenceCount).toBeGreaterThan(20);
+  expect(comparison.residualUnitCount).toBeGreaterThan(200);
+  expect(comparison.productionTerms.length).toBeGreaterThan(0);
+  expect(comparison.contextPreservingTerms.length).toBeGreaterThan(0);
+  expect(new Set(comparison.contextPreservingTerms).size).toBe(comparison.contextPreservingTerms.length);
+  for (const phrase of comparison.contextPreservingTerms) {
+    expect(comparison.contextsByPhrase[phrase]?.length).toBeGreaterThan(0);
+  }
+  await testInfo.attach('250-point-production-vs-context-preserving.json', {
+    body: Buffer.from(JSON.stringify({
+      method: 'Complete numbered source-point extraction; no splitting at standalone and',
+      productionRoutingChanged: false,
+      decisionType: comparison.decisionType,
+      referenceCount: comparison.referenceCount,
+      residualUnitCount: comparison.residualUnitCount,
+      productionTerms: comparison.productionTerms,
+      conjunctionSplitTerms: comparison.conjunctionSplitTerms,
+      conjunctionSplitLostTerms: comparison.conjunctionSplitLostTerms,
+      contextPreservingTerms: comparison.contextPreservingTerms,
+      contextOnlyTerms: comparison.contextOnlyTerms,
+      productionOnlyTerms: comparison.productionOnlyTerms,
+      contextsByPhrase: comparison.contextsByPhrase
+    }, null, 2)),
+    contentType: 'application/json'
+  });
+});
+
 test('250-point selection experimental union preserves both extraction approaches and captures the complete comparison', async ({ extensionWorker }, testInfo) => {
   const fs = require('fs');
   const path = require('path');
