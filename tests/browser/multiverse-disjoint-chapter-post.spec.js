@@ -815,6 +815,6 @@ test('live BLB Criteria Search connectivity probe captures one real result page'
   expect(status, 'BLB Criteria Search should not return an HTTP error').toBeGreaterThanOrEqual(200);
   expect(status).toBeLessThan(400);
   expect(pageState.hostname, 'navigation should remain on the official BLB host').toMatch(/(^|\.)blueletterbible\.org$/i);
-  expect(pageState.readyState).toBe('interactive');
+  expect(pageState.readyState, 'the live BLB document should reach DOMContentLoaded or later').toMatch(/^(interactive|complete)$/);
   expect(pageState.kjvVerseLinkCount, 'the live Criteria Search page should expose at least one KJV verse link').toBeGreaterThan(0);
 });
