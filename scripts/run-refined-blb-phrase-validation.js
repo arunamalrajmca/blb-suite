@@ -7,8 +7,8 @@ const { chromium } = require('@playwright/test');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXTENSION_SOURCE = path.join(ROOT, 'extension');
-const CANDIDATE_INPUT = path.join(ROOT, 'refined-phrase-validation-input.json');
-const OUT_DIR = path.join(ROOT, 'artifacts/refined-blb-phrase-validation');
+const INPUT_PATH = path.resolve(ROOT, process.env.BLB_CANDIDATE_INPUT || 'refined-phrase-validation-input.json');
+const OUT_DIR = path.resolve(ROOT, process.env.BLB_VALIDATION_OUTPUT_DIR || 'artifacts/refined-blb-phrase-validation');
 const CHECKPOINT = path.join(OUT_DIR, 'checkpoint.json');
 const FINAL_JSON = path.join(OUT_DIR, 'results.json');
 const FINAL_CSV = path.join(OUT_DIR, 'results.csv');
@@ -33,7 +33,7 @@ function saveReports(rows, metadata) {
   const summary = {
     method: 'Real Playwright browser navigations to official Blue Letter Bible KJV Criteria Search pages',
     productionRoutingChanged: false,
-    sourceInput: 'refined-phrase-validation-input.json',
+    sourceInput: path.relative(ROOT, INPUT_PATH),
     productionPhraseCount: 0,
     experimentalPhraseCount: metadata.experimentalTerms.length,
     sharedPhraseCount: 0,
@@ -58,14 +58,16 @@ function saveReports(rows, metadata) {
 }
 
 async function main() {
-  const inputPath = path.join(ROOT, 'refined-phrase-validation-input.json');
+  const inputPath = INPUT_PATH;
   if (!fs.existsSync(inputPath)) throw new Error('Missing candidate input: ' + inputPath);
   const input = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
-  if (!Array.isArray(input.phrases) || input.phrases.length !== 59) {
-    throw new Error('Expected exactly 59 proposed replacement phrases; found ' + (input.phrases?.length ?? 'invalid') + '.');
+  const expectedCount = Number(input.expectedCount ?? input.phrases?.length);
+  if (!Array.isArray(input.phrases) || !Number.isInteger(expectedCount) || input.phrases.length !== expectedCount) {
+    throw new Error('Expected ' + expectedCount + ' candidate phrases; found ' + (input.phrases?.length ?? 'invalid') + '.');
   }
+  const candidateCount = input.phrases.length;
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kjv-scripture-tools-refined-blb-profile-'));
-  console.log('[SETUP] Launching a separate temporary Chromium profile for 59 live BLB searches.');
+  console.log('[SETUP] Launching a separate temporary Chromium profile for ' + candidateCount + ' live BLB searches.');
   console.log('[SETUP] No extension is loaded; your normal browser profile and installed extension will not be modified.');
   context = await chromium.launchPersistentContext(profileDir, { headless: false });
   context.on('close', () => {
@@ -99,7 +101,7 @@ async function main() {
   let nextIndex = 0;
   const active = new Map();
   saveReports(results, metadata);
-  console.log('[START] ' + allRows.length + ' unique searches; concurrency=' + CONCURRENCY + '; heartbeat=30s.');
+  console.log('[START] ' + allRows.length + ' candidate searches; concurrency=' + CONCURRENCY + '; heartbeat=30s.');
   console.log('[OUTPUT] ' + OUT_DIR);
   const heartbeat = setInterval(() => {
     const complete = results.filter(Boolean);
