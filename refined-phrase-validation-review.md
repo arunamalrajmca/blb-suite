@@ -152,3 +152,29 @@ The follow-up batch is **2 usable searches out of 3**, not a fully successful va
 For the 2 Timothy 1:14 retry, use a fresh run and a shorter KJV clause such as `the Holy Ghost which dwelleth in us` or `keep by the Holy Ghost`. Inspect the page's Primary-results section before deciding whether the phrase is useful. Do not infer “no match” from the empty page shell.
 
 The source-context cautions in the main review remain in force. In particular, the live result for Titus 2:12 validates the teaching clause, but does not automatically validate any broader theological attribution beyond what Titus 2:11–12 says.
+
+## Final targeted retry — 2 Timothy 1:14
+
+**Evidence:** `targeted-2timothy-1-14-retry-input.json`, plus the single-query `results.json`, `results.csv`, and `checkpoint.json` uploaded on 2026-12-21.
+
+The shorter query `the Holy Ghost which dwelleth in us` completed successfully:
+
+- HTTP status: **200**
+- BLB occurrence count: **8**
+- KJV verse count: **1**
+- Unique KJV verse links: **1**
+- Navigation errors: **none**
+- Returned verse: **2 Timothy 1:14**
+
+BLB's captured Primary-results text includes the complete KJV sentence: “That good thing which was committed unto thee keep by the Holy Ghost which dwelleth in us.”
+
+**Decision: GOOD ANCHOR — VALIDATED.** The shorter query successfully retrieves the intended verse and directly includes the Holy Ghost's role in keeping the good thing committed. This resolves the earlier inconclusive run; the longer phrase's empty response should be treated as a transient or query-specific incomplete response, not as evidence of no match.
+
+The three targeted follow-ups are now all validated:
+- `raised up Christ from the dead` → Romans 8:11 and Romans 6:4.
+- `the Holy Ghost which dwelleth in us` → 2 Timothy 1:14.
+- `teaching us that, denying ungodliness and worldly lusts` → Titus 2:12.
+
+The 2 Timothy 1:14 phrase should replace the less direct 2 Timothy 1:13 phrase when the source point specifically intends to express the Spirit's keeping role. Keep the original 2 Timothy 1:13 phrase only if the source point separately intends to retain the instruction to hold fast the form of sound words.
+
+**Scope remains diagnostic only.** No production routing was changed. PR #1486 and PR #1490 remain draft and unmerged.
