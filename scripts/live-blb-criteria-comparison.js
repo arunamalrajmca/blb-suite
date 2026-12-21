@@ -174,17 +174,21 @@ async function main() {
           finalUrl = page.url();
           title = await page.title().catch(() => '');
           bodyText = await page.locator('body').innerText().catch(() => '');
-          const summary = bodyText.match(/([\d,]+)\s+(?:occurrences?|times?)\s+in\s+([\d,]+)\s+KJV\s+verses?/i) ||
-            bodyText.match(/([\d,]+)\s+KJV\s+verses?\s*[,;:]?\s*([\d,]+)\s+occurrences?/i);
+          const summary = bodyText.match(/(?:occurs?\\s+)?([\\d,]+)\\s+(?:occurrences?|times?)\\s+in\\s+([\\d,]+)\\s+verses?\\s+in\\s+the\\s+KJV/i) ||
+            bodyText.match(/([\\d,]+)\\s+KJV\\s+verses?\\s*[,;:]?\\s*([\\d,]+)\\s+(?:occurrences?|times?)/i);
           if (summary) { occurrenceCount = Number(summary[1].replace(/,/g,'')); verseCount = Number(summary[2].replace(/,/g,'')); }
           verseRows = await page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
             const seen = new Set(), rows = [];
             for (const a of anchors) {
+              let pathname = '';
+              try { pathname = new URL(a.href).pathname; } catch { continue; }
+              // Keep Bible verse routes only; /lexicon/.../kjv/ are Strong's entries, not verses.
+              if (!/^\\/kjv\\/[a-z0-9]+\\/\\d+\\/\\d+(?:\\/|$)/i.test(pathname)) continue;
               if (seen.has(a.href)) continue;
               seen.add(a.href);
               const container = a.closest('tr') || a.closest('li') || a.parentElement?.parentElement || a.parentElement;
               rows.push({ reference: (a.innerText || a.textContent || '').trim(), href: a.href,
-                snippet: (container?.innerText || '').trim().replace(/\s+/g,' ').slice(0,700) });
+                snippet: (container?.innerText || '').trim().replace(/\\s+/g,' ').slice(0,700) });
             }
             return rows;
           });
