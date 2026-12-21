@@ -980,3 +980,85 @@ for (const item of candidateCases) {
       .not.toBe('TEST_ERROR');
   });
 }
+
+
+// Pagination follow-up diagnostics for the seven candidate searches whose first
+// result page reported additional pages. Capture the actual rendered controls and
+// surrounding DOM so the next run can use the real BLB pagination mechanism.
+const PAGINATED_CANDIDATE_SEARCHES = [
+  { candidate: 13, query: 'sons of god', pages: 2 },
+  { candidate: 16, query: 'children of god', pages: 3 },
+  { candidate: 19, query: 'by jesus christ', pages: 2 },
+  { candidate: 24, query: 'lord jesus christ', pages: 3 },
+  { candidate: 39, query: 'day by day', pages: 3 },
+  { candidate: 43, query: 'fear of god', pages: 2 },
+  { candidate: 62, query: 'will of god', pages: 6 }
+];
+const PAGINATION_DIAGNOSTIC_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-pagination-controls.jsonl');
+if (!fs.existsSync(PAGINATION_DIAGNOSTIC_PATH)) fs.writeFileSync(PAGINATION_DIAGNOSTIC_PATH, '');
+
+for (const item of PAGINATED_CANDIDATE_SEARCHES) {
+  test('Supplementary Criteria Search point pagination candidate ' + item.candidate, async ({ page }, testInfo) => {
+    test.setTimeout(60000);
+    const searchPage = await page.context().newPage();
+    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
+      encodeURIComponent(item.query) + '&t=KJV';
+    let result;
+    try {
+      await searchPage.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await searchPage.waitForTimeout(10000);
+      result = await searchPage.evaluate(expectedPages => {
+        const clean = value => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, 500);
+        const marker = Array.from(document.querySelectorAll('body *')).find(el =>
+          el.children.length === 0 && /Page 1 \\/ \\d+/.test(el.textContent || '')
+        );
+        let ancestor = marker;
+        const ancestry = [];
+        for (let i = 0; i < 7 && ancestor; i += 1, ancestor = ancestor.parentElement) {
+          ancestry.push({
+            tag: ancestor.tagName,
+            id: ancestor.id || '',
+            className: String(ancestor.className || '').slice(0, 180),
+            text: clean(ancestor.innerText || ancestor.textContent),
+            html: (ancestor.outerHTML || '').slice(0, 12000)
+          });
+        }
+        const controls = Array.from(document.querySelectorAll('a,button,input,[role="button"],[role="link"]'))
+          .map(el => ({
+            tag: el.tagName,
+            text: clean(el.innerText || el.textContent || el.value),
+            aria: el.getAttribute('aria-label') || '',
+            title: el.getAttribute('title') || '',
+            href: el.getAttribute('href') || '',
+            id: el.id || '',
+            className: String(el.className || '').slice(0, 120),
+            disabled: !!el.disabled
+          }))
+          .filter(el => el.text || el.aria || el.title || el.href)
+          .slice(0, 180);
+        return {
+          pageMarker: marker ? clean(marker.textContent) : '',
+          expectedPages,
+          documentTitle: document.title,
+          controls,
+          paginationAncestry: ancestry
+        };
+      }, item.pages);
+    } catch (error) {
+      result = { error: String(error?.stack || error), candidate: item.candidate };
+    }
+    result.candidate = item.candidate;
+    result.query = item.query;
+    result.searchUrl = searchUrl;
+    fs.appendFileSync(PAGINATION_DIAGNOSTIC_PATH, JSON.stringify(result) + '\\n');
+    await testInfo.attach('candidate-' + item.candidate + '-pagination-controls.json', {
+      body: JSON.stringify(result, null, 2),
+      contentType: 'application/json'
+    });
+    process.stdout.write('[PAGINATION CONTROLS candidate ' + item.candidate + '] ' +
+      (result.pageMarker || result.error || 'marker missing') + '\\n');
+    await searchPage.close().catch(() => {});
+    expect(result.error || '').toBe('');
+    expect(result.pageMarker).toContain('Page 1 /');
+  });
+}
