@@ -1009,7 +1009,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     const scriptResponseTasks = [];
     searchPage.on('response', response => {
       const url = response.url();
-      if (/\\/(?:searchPage|blbSearch|blbSearchAdvancedOptions|blb|blbProtoTypes)\\.js(?:[?#]|$)|\\/yui\\/build\\/(?:event-delegate|history)\\//i.test(url)) {
+      if (/\/(?:searchPage|blbSearch|blbSearchAdvancedOptions|blb|blbProtoTypes)\.js(?:[?#]|$)|\/yui\/build\/(?:event-delegate|history)\//i.test(url)) {
         scriptResponseTasks.push((async () => {
           try {
             const body = await response.text();
@@ -1018,7 +1018,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             for (const match of body.matchAll(new RegExp(terms.source, 'gi'))) {
               const start = Math.max(0, match.index - 260);
               const end = Math.min(body.length, match.index + match[0].length + 420);
-              const snippet = body.slice(start, end).replace(/\\s+/g, ' ');
+              const snippet = body.slice(start, end).replace(/\s+/g, ' ');
               if (!snippets.some(item => item.snippet === snippet)) snippets.push({ term: match[0], index: match.index, snippet });
               if (snippets.length >= 24) break;
             }
@@ -1055,6 +1055,33 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
             const bodyText = clean(document.body?.innerText || document.body?.textContent || '');
             const markerMatch = bodyText.match(/Page\s*1\s*\/\s*\d+/i);
+            const continuationMatch = bodyText.match(/Search Results Continued/i);
+            let continuationIndex = null;
+            if (continuationMatch) {
+              const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+              let node;
+              while ((node = walker.nextNode())) {
+                if (/Search Results Continued/i.test(node.nodeValue || '')) {
+                  const heading = node.parentElement;
+                  const region = heading?.closest('table') || heading?.parentElement?.parentElement || heading?.parentElement;
+                  continuationIndex = region ? {
+                    heading: clean(heading.innerText || heading.textContent).slice(0, 300),
+                    tag: region.tagName, id: region.id || '', className: String(region.className || '').slice(0, 180),
+                    text: clean(region.innerText || region.textContent).slice(0, 12000),
+                    html: (region.outerHTML || '').slice(0, 30000),
+                    links: Array.from(region.querySelectorAll('a,button,[role="button"],[onclick]')).map(el => ({
+                      tag: el.tagName, text: clean(el.innerText || el.textContent).slice(0, 180),
+                      href: el.getAttribute('href') || '', id: el.id || '', name: el.getAttribute('name') || '',
+                      title: el.getAttribute('title') || '', aria: el.getAttribute('aria-label') || '',
+                      onclickAttribute: el.getAttribute('onclick') || '',
+                      onclickProperty: typeof el.onclick === 'function' ? String(el.onclick).slice(0, 1600) : '',
+                      className: String(el.className || '').slice(0, 160), outerHTML: (el.outerHTML || '').slice(0, 1800)
+                    })).slice(0, 160)
+                  } : null;
+                  break;
+                }
+              }
+            }
             let markerElement = null;
             const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
             let textNode;
