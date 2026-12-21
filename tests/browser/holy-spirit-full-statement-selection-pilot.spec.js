@@ -999,13 +999,29 @@ if (!fs.existsSync(PAGINATION_DIAGNOSTIC_PATH)) fs.writeFileSync(PAGINATION_DIAG
 
 for (const item of PAGINATED_CANDIDATE_SEARCHES) {
   test('Pagination diagnostic candidate ' + item.candidate, async ({ page }, testInfo) => {
-    test.setTimeout(60000);
+    test.setTimeout(90000);
     const searchPage = await page.context().newPage();
     const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
       encodeURIComponent(item.query) + '&t=KJV';
     let result;
+    const navigationAttempts = [];
     try {
-      await searchPage.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      let navigationSucceeded = false;
+      for (let attempt = 1; attempt <= 2 && !navigationSucceeded; attempt += 1) {
+        try {
+          // Do not require DOMContentLoaded: BLB can keep subresources or frames busy.
+          await searchPage.goto(searchUrl, { waitUntil: 'commit', timeout: 30000 });
+          navigationSucceeded = true;
+          navigationAttempts.push({ attempt, status: 'COMMITTED', url: searchPage.url() });
+        } catch (error) {
+          navigationAttempts.push({ attempt, status: 'ERROR', error: String(error?.message || error) });
+          if (attempt === 2) throw error;
+          await searchPage.waitForTimeout(1500);
+        }
+      }
+      await searchPage.waitForLoadState('domcontentloaded', { timeout: 8000 }).catch(error => {
+        navigationAttempts.push({ status: 'DOMCONTENTLOADED_TIMEOUT', error: String(error?.message || error) });
+      });
       await searchPage.waitForTimeout(10000);
       const frameSnapshots = [];
       for (const frame of searchPage.frames()) {
@@ -1092,6 +1108,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         candidate: item.candidate,
         query: item.query,
         expectedPages: item.pages,
+        navigationAttempts,
         documentTitle: await searchPage.title().catch(() => ''),
         finalUrl: searchPage.url(),
         frameCount: frameSnapshots.length,
@@ -1101,7 +1118,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         paginationControls: resultFrames.flatMap(frame => frame.paginationControls || [])
       };
     } catch (error) {
-      result = { error: String(error?.stack || error), candidate: item.candidate };
+      result = { error: String(error?.stack || error), candidate: item.candidate, navigationAttempts };
     }
     result.candidate = item.candidate;
     result.query = item.query;
