@@ -1005,6 +1005,30 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       encodeURIComponent(item.query) + '&t=KJV';
     let result;
     const navigationAttempts = [];
+    const scriptResponses = [];
+    const scriptResponseTasks = [];
+    searchPage.on('response', response => {
+      const url = response.url();
+      if (/\\/(?:searchPage|blbSearch|blbSearchAdvancedOptions|blb|blbProtoTypes)\\.js(?:[?#]|$)|\\/yui\\/build\\/(?:event-delegate|history)\\//i.test(url)) {
+        scriptResponseTasks.push((async () => {
+          try {
+            const body = await response.text();
+            const terms = /Search Results Continued|pageLink|pageNum|pageCount|pageRange|pageNumber|pageIndex|resultPage|mSearchTabs|multiVerse|startRow|endRow|pagination|continued/i;
+            const snippets = [];
+            for (const match of body.matchAll(new RegExp(terms.source, 'gi'))) {
+              const start = Math.max(0, match.index - 260);
+              const end = Math.min(body.length, match.index + match[0].length + 420);
+              const snippet = body.slice(start, end).replace(/\\s+/g, ' ');
+              if (!snippets.some(item => item.snippet === snippet)) snippets.push({ term: match[0], index: match.index, snippet });
+              if (snippets.length >= 24) break;
+            }
+            scriptResponses.push({ url, status: response.status(), bodyLength: body.length, snippets });
+          } catch (error) {
+            scriptResponses.push({ url, status: response.status(), error: String(error?.message || error) });
+          }
+        })());
+      }
+    });
     try {
       let navigationSucceeded = false;
       for (let attempt = 1; attempt <= 2 && !navigationSucceeded; attempt += 1) {
@@ -1023,6 +1047,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         navigationAttempts.push({ status: 'DOMCONTENTLOADED_TIMEOUT', error: String(error?.message || error) });
       });
       await searchPage.waitForTimeout(10000);
+      await Promise.allSettled(scriptResponseTasks);
       const frameSnapshots = [];
       for (const frame of searchPage.frames()) {
         try {
@@ -1169,6 +1194,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
               title: document.title,
               bodyText: bodyText.slice(0, 40000),
               pageMarker: markerMatch ? markerMatch[0] : '',
+              continuationIndex,
               markerAncestry,
               resultRegionSnapshot,
               surroundingRegionSnapshot,
@@ -1213,7 +1239,9 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         frames: frameSnapshots,
         resultFrameCount: resultFrames.length,
         pageMarker: resultFrames.map(frame => frame.pageMarker).find(Boolean) || '',
-        paginationControls: resultFrames.flatMap(frame => frame.paginationControls || [])
+        paginationControls: resultFrames.flatMap(frame => frame.paginationControls || []),
+        continuationIndexes: resultFrames.map(frame => frame.continuationIndex).filter(Boolean),
+        scriptResponses
       };
     } catch (error) {
       result = { error: String(error?.stack || error), candidate: item.candidate, navigationAttempts };
@@ -1240,10 +1268,11 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     const reportSummary = {
       candidate: item.candidate,
       query: item.query,
-      frames: (result.frames || []).filter(frame => frame.pageMarker || (frame.bodyText || '').includes('Search Results'))
+      frames: (result.frames || []).filter(frame => frame.pageMarker || frame.continuationIndex || (frame.bodyText || '').includes('Search Results'))
         .map(frame => ({
           url: frame.url,
           pageMarker: frame.pageMarker,
+          continuationIndex: frame.continuationIndex,
           ancestry: (frame.markerAncestry || []).map((ancestor, depth) => ({
             depth, tag: ancestor.tag, id: ancestor.id, className: ancestor.className,
             text: String(ancestor.text || '').slice(0, 180),
@@ -1279,6 +1308,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           ).slice(0, 100)
         }))
     };
+    reportSummary.scriptResponses = (result.scriptResponses || []).map(script => ({ url: script.url, status: script.status, bodyLength: script.bodyLength, error: script.error || '', snippets: (script.snippets || []).slice(0, 18) }));
     if (process.env.GITHUB_STEP_SUMMARY) {
       fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
         '\n### Pagination DOM candidate ' + item.candidate + '\n\n```json\n' +
