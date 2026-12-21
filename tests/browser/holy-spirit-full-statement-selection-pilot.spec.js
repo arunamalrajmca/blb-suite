@@ -132,7 +132,12 @@ test('pilot: selecting complete revised source statements and executing the page
   };
   const outputDirectory = testInfo.outputPath();
   fs.mkdirSync(outputDirectory, { recursive: true });
-  fs.writeFileSync(path.join(outputDirectory, 'holy-spirit-selection-pilot.json'), JSON.stringify(report, null, 2));
+  const reportPath = path.join(outputDirectory, 'holy-spirit-selection-pilot.json');
+  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
+  await testInfo.attach('holy-spirit-selection-pilot.json', {
+    path: reportPath,
+    contentType: 'application/json'
+  });
   console.log('HOLY_SPIRIT_SELECTION_PILOT_SUMMARY ' + JSON.stringify({
     total: report.total,
     destinationsCaptured: report.destinationsCaptured,
