@@ -1054,17 +1054,66 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           const link = frame.locator('a[rel="s_primary_0_2"]').first();
           if (await link.count()) {
             const before = await frame.locator('body').innerText().catch(() => '');
+            const inspectState = () => frame.evaluate(rel => {
+              const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+              const visible = el => {
+                if (!el) return false;
+                const style = getComputedStyle(el);
+                const rect = el.getBoundingClientRect();
+                return style.display !== 'none' && style.visibility !== 'hidden' &&
+                  Number(style.opacity || 1) > 0 && rect.width > 0 && rect.height > 0;
+              };
+              const anchor = document.querySelector('a[rel="' + rel + '"]');
+              const ancestry = [];
+              for (let el = anchor, depth = 0; el && depth < 9; el = el.parentElement, depth += 1) {
+                const style = getComputedStyle(el);
+                const rect = el.getBoundingClientRect();
+                ancestry.push({
+                  tag: el.tagName, id: el.id || '', className: String(el.className || '').slice(0, 180),
+                  display: style.display, visibility: style.visibility, opacity: style.opacity,
+                  width: Math.round(rect.width), height: Math.round(rect.height),
+                  text: clean(el.innerText || el.textContent).slice(0, 320)
+                });
+              }
+              const targets = Array.from(document.querySelectorAll('[id]'))
+                .filter(el => el.id === rel || /^s_primary_0_/.test(el.id))
+                .slice(0, 24)
+                .map(el => {
+                  const style = getComputedStyle(el);
+                  const rect = el.getBoundingClientRect();
+                  return {
+                    id: el.id, tag: el.tagName, className: String(el.className || '').slice(0, 180),
+                    display: style.display, visibility: style.visibility,
+                    width: Math.round(rect.width), height: Math.round(rect.height),
+                    text: clean(el.innerText || el.textContent).slice(0, 900)
+                  };
+                });
+              return {
+                href: location.href, hash: location.hash, anchorFound: !!anchor,
+                anchorVisible: visible(anchor), ancestry, targets,
+                activeTabs: Array.from(document.querySelectorAll('[aria-selected="true"],.active,.selected'))
+                  .filter(el => /primary|search|tab/i.test(String(el.id || '') + ' ' + String(el.className || '')))
+                  .slice(0, 20)
+                  .map(el => ({ tag: el.tagName, id: el.id || '', className: String(el.className || '').slice(0, 180), text: clean(el.innerText || el.textContent).slice(0, 240) }))
+              };
+            }, 's_primary_0_2');
+            const beforeState = await inspectState();
             const linkInfo = await link.evaluate(el => ({ rel: el.getAttribute('rel'), text: (el.innerText || el.textContent || '').trim(), href: el.getAttribute('href'), outerHTML: el.outerHTML }));
-            await link.click({ timeout: 5000 });
-            await frame.waitForTimeout(1200);
+            const dispatchResult = await link.evaluate(el => {
+              const event = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
+              const notCanceled = el.dispatchEvent(event);
+              return { dispatched: true, notCanceled, defaultPrevented: event.defaultPrevented };
+            });
+            await frame.waitForTimeout(1500);
             const after = await frame.locator('body').innerText().catch(() => '');
+            const afterState = await inspectState();
             continuationClickTests.push({
-              frameUrl: frame.url(), link: linkInfo,
+              frameUrl: frame.url(), link: linkInfo, dispatchResult, beforeState, afterState,
               beforeLength: before.length, afterLength: after.length,
-              beforeMarker: (before.match(/Page\s*1\s*\/\s*\\d+/i) || [])[0] || '',
-              afterMarker: (after.match(/Page\s*1\s*\/\s*\\d+/i) || [])[0] || '',
+              beforeMarker: (before.match(/Page\\s*1\\s*\\/\\s*\\d+/i) || [])[0] || '',
+              afterMarker: (after.match(/Page\\s*1\\s*\\/\\s*\\d+/i) || [])[0] || '',
               beforeStart: before.slice(0, 500), afterStart: after.slice(0, 500),
-              afterContainsRange: after.includes(linkInfo.text.replace(/^2\.\s*/, ''))
+              bodyChanged: before !== after
             });
           }
         } catch (error) {
