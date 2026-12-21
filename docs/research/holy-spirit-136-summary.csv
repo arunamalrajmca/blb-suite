@@ -2,12 +2,16 @@ Measure,Count
 Experimental CSV candidates,136
 Original run cases,24
 Supplementary run cases,62
-Exact candidate/query matches,5
+Exact candidate/query phrase matches,5
 Candidates without an exact tested-query phrase match,131
 Candidates with prior context-review records (unique rows),56
 New context-mapping candidates reviewed in batches 4-8,80
 Candidates mapped to a revised point or Appendix B,135
 Candidates requiring source reassignment,1
+Candidates with at least one same-revised-point BLB test case,23
+Same-point candidates with non-exact phrase/query wording,18
+Additional candidates with cross-point-only cited-reference overlap,13
+Mapped candidates with neither same-point test nor cross-point citation overlap,99
 Structured passage links captured,0
 Manual doctrinal approval,0
 Final-126 membership decided,0
