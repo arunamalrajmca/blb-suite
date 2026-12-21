@@ -5465,7 +5465,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     'we may know', 'do all things', 'should rejoice in', 'that all things',
     'the father through', 'the spirit gave', 'spirit is given'
   ]);
-  const leadingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','through','to','unto','upon','with','wherewith']);
+  const leadingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','through','to','unto','upon','up','with','wherewith']);
   const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith']);
   const isWeak = words => !words.length ||
     leadingEdgeWords.has(words[0]) || trailingEdgeWords.has(words[words.length - 1]) ||
