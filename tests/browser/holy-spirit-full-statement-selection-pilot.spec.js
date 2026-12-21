@@ -39,15 +39,15 @@ async function inspectDestinationPage(extensionWorker, tabId) {
       return { pageFound: false, pageUrl: tab?.url || '', tabStatus: tab?.status || 'missing' };
     }
     const injected = await chrome.scripting.executeScript({
-      target: { tabId: id, allFrames: true },
+      target: { tabId: id },
       func: async () => {
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-        const clean = value => String(value || '').trim().replace(/\\s+/g, ' ').slice(0, 2400);
+        const clean = value => String(value || '').trim().replace(/\s+/g, ' ').slice(0, 2400);
         const passagePath = href => {
           try {
             const url = new URL(href, location.href);
-            if (!/(^|\\.)blueletterbible\\.org$/i.test(url.hostname)) return false;
-            return /^\\/kjv\\/[a-z0-9]{2,5}\\/\\d+\\/\\d+(?:-\\d+)?\\/?$/i.test(url.pathname);
+            if (!/(^|\.)blueletterbible\.org$/i.test(url.hostname)) return false;
+            return /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?\/?$/i.test(url.pathname);
           } catch { return false; }
         };
         const controls = Array.from(document.querySelectorAll('button, a, input[type="button"], [role="button"]'));
