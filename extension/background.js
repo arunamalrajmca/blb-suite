@@ -5461,9 +5461,9 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
   const sourcePointMatch = String(sourceUnit || '').match(/^\s*(\d+)\./);
   const sourcePoint = sourcePointMatch ? Number(sourcePointMatch[1]) : unitIndex + 1;
   const hardReject = new Set([
-    'is love joy', 'spirit the word', 'god because we', 'because he will',
-    'we may know', 'do all things', 'should rejoice in', 'that all things',
-    'the father through', 'the spirit gave', 'spirit is given'
+    'is love joy', 'is the power', 'spirit the word', 'to our works', 'god gave',
+    'god because we', 'because he will', 'we may know', 'do all things',
+    'should rejoice in', 'that all things', 'the spirit gave', 'spirit is given'
   ]);
   const leadingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','through','to','unto','upon','up','with','wherewith']);
   const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith']);
@@ -5527,10 +5527,28 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
 
 function buildExperimentalContextResidualQualityStage(contextComparison) {
   const units = contextComparison?.units || [];
-  const results = [];
+  const grouped = new Map();
   for (const candidate of (contextComparison?.candidates || [])) {
     const unit = units[candidate.unitIndex] || '';
-    results.push(classifyExperimentalContextResidualPhrase(candidate.phrase, unit, candidate.unitIndex));
+    const classified = classifyExperimentalContextResidualPhrase(candidate.phrase, unit, candidate.unitIndex);
+    if (!grouped.has(candidate.phrase)) grouped.set(candidate.phrase, []);
+    grouped.get(candidate.phrase).push(classified);
+  }
+  const rank = {retained:3, recovered:2, rejected:1};
+  const results = [];
+  for (const [phrase, variants] of grouped) {
+    const best = variants.reduce((current, item) =>
+      !current || rank[item.status] > rank[current.status] ? item : current, null);
+    results.push({
+      ...best,
+      phrase,
+      contexts:variants.map(item => ({
+        sourcePoint:item.sourcePoint,
+        status:item.status,
+        outputPhrase:item.outputPhrase,
+        context:item.context || null
+      }))
+    });
   }
   const terms = [];
   const seen = new Set();
