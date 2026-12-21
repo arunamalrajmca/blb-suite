@@ -5293,7 +5293,7 @@ function isExperimentalUnionResidualPhraseQualityCandidate(phrase) {
 // sides of that conjunction. Production extraction remains unchanged.
 function splitExperimentalResidualSelectionAtAnd(selectionText) {
   return String(selectionText || '')
-    .split(/\\band\\b/gi)
+    .split(/\band\b/gi)
     .map(segment => segment.trim())
     .filter(Boolean);
 }
