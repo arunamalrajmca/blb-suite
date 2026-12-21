@@ -1,0 +1,37 @@
+# Holy Spirit 136-candidate BLB result review — index and status
+
+## Search evidence
+
+- New individual candidate run: [GitHub Actions run 50821373565](https://github.com/arunamalrajmca/blb-suite/actions/runs/50821373565)
+- Artifact ID: `17448983937`; artifact name: `blb-suite-holy-spirit-supplementary-criteria-diagnostics`.
+- The run completed all 131 non-exact candidate queries: 101 returned KJV result text, 30 returned zero results, and there were no navigation or test errors.
+- The captured page text yielded 813 visible KJV reference labels and 1,317 total reported verse matches. Seven result sets were paginated and only the first page was captured.
+- The structured passage-link arrays remained empty. The actual search-result page text nevertheless contains references and verse text.
+- Five exact-phrase candidates were excluded from this new run because their exact queries were already in the prior 86-case evidence. Together, the prior exact queries and the new 131 queries provide a BLB search attempt for all 136 candidate phrases. This is search coverage, not doctrinal approval.
+
+## Candidate-by-candidate first-pass reviews
+
+- [Batch 1 — candidates 1–20](holy-spirit-136-blb-results-review-batch-1.md)
+- [Batch 2 — candidates 21–41](holy-spirit-136-blb-results-review-batch-2.md)
+- [Batch 3 — candidates 42–64](holy-spirit-136-blb-results-review-batch-3.md)
+- [Batch 4 — candidates 65–88](holy-spirit-136-blb-results-review-batch-4.md)
+- [Batch 5 — candidates 89–113](holy-spirit-136-blb-results-review-batch-5.md)
+- [Batch 6 — candidates 114–136](holy-spirit-136-blb-results-review-batch-6.md)
+
+These reviews identify direct matches, unrelated lexical matches, broad multi-verse searches, zero-result paraphrases, and mapping/query concerns. They are first-pass relevance notes, not a completed review of every returned passage's immediate context.
+
+## Register updates
+
+- `holy-spirit-136-context-mapping.csv` now records the per-candidate status for the new run, prior-86 evidence coverage for the five exact-phrase candidates, the run ID, review batch, and pending context/doctrinal review status.
+- `holy-spirit-136-candidate-register.csv` now points each candidate to the corresponding review batch or prior-86 evidence and records the search status.
+- `holy-spirit-136-summary.csv` records the completed run metrics and explicitly keeps immediate-context review, doctrinal approval, and final-126 decisions pending.
+- Candidate 6 (“eternal life”) remains unmapped and requires source reassignment.
+- No final-126 membership decisions have been made. No production implementation has begun. PR #1494 remains draft and unmerged.
+
+## Remaining work
+
+1. Retrieve full later pages for the seven paginated result sets.
+2. Reconcile candidate-level query results against the prior 24 + 62 case evidence, including shared references and cases where a search result appears under a different revised point.
+3. Review each relevant returned verse with its immediate context and record retain/revise/separate/omit rationale.
+4. Resolve candidate 6's source attribution.
+5. Only after those steps, revisit final-126 membership. Production implementation remains out of scope until then.
