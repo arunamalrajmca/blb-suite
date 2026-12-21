@@ -4,13 +4,13 @@
 
 ## Scope and method
 
-The 110 revised statements were checked against the cited King James Version passages, including their immediate context where the source point made a claim about the acting person, cause, purpose, or sequence. The check was limited to the revisions arising from the 70-KEEP source-context audit and the 59 replacement-phrase review; it is not a fresh doctrinal audit of all 250 original statements.
+The 112 revised statements were checked against the cited King James Version passages, including their immediate context where the source point made a claim about the acting person, cause, purpose, or sequence. The check was limited to the revisions arising from the 70-KEEP source-context audit and the 59 replacement-phrase review; it is not a fresh doctrinal audit of all 250 original statements.
 
 The original 1–250 numbering is preserved. The original fixture remains unchanged.
 
 ## Cross-check result
 
-- **110 revised statements checked.**
+- **112 revised statements checked.**
 - **No corrected reference in the revised statements was found to point to a different passage than the wording being discussed.**
 - Where the KJV text names a specific agent, the revised statement now follows that attribution.
 - Where the verse supplies an instruction, prayer, promise, or description without naming the Spirit as the agent, the revised statement no longer presents Spirit-agency as the verse's explicit wording.
@@ -20,7 +20,7 @@ The original 1–250 numbering is preserved. The original fixture remains unchan
 
 | Passage group | Revised points | KJV-context check |
 |---|---|---|
-| Romans 1, 6, 8, 11, 13–15 | 3, 14, 15, 16, 18, 21, 22, 29, 31, 35, 39, 43, 44, 49 | Creation/general revelation; Christ's resurrection and believers' identification with Him; the Spirit's role in Romans 8; the casting away language; and direct instructions in Romans 13–14 were distinguished. Romans 8:15 and 8:23 were kept separate. |
+| Romans 1, 6, 8, 11, 13–15 | 3, 14, 15, 16, 18, 21, 22, 29, 31, 32, 35, 39, 43, 44, 49 | Creation/general revelation; Christ's resurrection and believers' identification with Him; the Spirit's role in Romans 8; the casting away language; and direct instructions in Romans 13–14 were distinguished. Romans 8:15 and 8:23 were kept separate; Romans 8:23 is also distinguished from the additional resurrection-body references in point 32. |
 | 1 Corinthians 6; 2 Corinthians 1–9 | 62, 63, 68–73, 77, 82, 84, 90, 92–96 | The KJV identifies God as the raiser/comforter/establisher/provider in the cited contexts. The revisions avoid adding the Spirit as an explicit agent where the passage does not name Him. |
 | Ephesians 1–5 | 110, 112–117, 120–121, 124–125, 127–131, 133, 135–136, 141, 143, 145 | The prayer language in Ephesians 1 and 3 is distinguished from explicit Spirit wording. Ephesians 2:19 (fellow-citizens) is separated from 2:21–22 (temple and habitation through the Spirit). Ephesians 4:11–12 identifies Christ as the giver of ministry gifts; Ephesians 4:16 describes the body's growth and edifying. Ephesians 3:20 is read in the context of the preceding prayer for strengthening by the Spirit, without making the Spirit the explicit subject of verse 20. |
 | Philippians 1–3; Colossians 1 and 4 | 148–151, 153, 156–158, 160, 162, 164–165, 168–172, 174–175, 179, 183–187 | The KJV's prayer/instruction wording is distinguished from a claim of Spirit agency. Philippians 1:27, Colossians 1:17, and the Christ-centred agent in Philippians 3:20–21 are correctly represented. |
@@ -45,7 +45,7 @@ The original 1–250 numbering is preserved. The original fixture remains unchan
 14. **2 Timothy 1:6–14:** verse 6 says “the gift of God”; verse 7 says “the spirit of fear”; verse 13 says hold fast the form of sound words; verse 14 says keep the committed good thing by the Holy Ghost. These clauses are kept distinct.
 15. **Titus 2:11–12 and 3:8:** grace appears and teaches in 2:11–12; believers are instructed to maintain good works in 3:8.
 16. **Philemon 1:6:** the verse concerns the communication of Philemon's faith becoming effectual through acknowledging every good thing in him in Christ Jesus; it does not state that the Spirit energizes other believers.
-17. **Romans 15:13 and Galatians 5:5:** these passages explicitly name the power/work of the Holy Ghost in joy, peace, hope, and waiting for righteousness; the revised source preserves that direct wording.
+17. **Romans 15:13 and Galatians 5:5:** these passages explicitly name the power/work of the Holy Ghost in joy, peace, hope, and waiting for righteousness. Romans 15:13 identifies the God of hope as the one who fills believers with joy and peace, and the Holy Ghost's power as the means of abounding in hope.
 18. **1 Corinthians 6:17 and 14:15:** these verses state being joined to the Lord as one spirit and praying/singing with the spirit. The revisions do not overstate them as explicit descriptions of the Spirit's agency in every instance.
 19. **Ephesians 1:3 and 1:13:** spiritual blessings in Christ are stated in 1:3; sealing with the Holy Spirit of promise is stated separately in 1:13.
 20. **Ephesians 6:10–17:** believers are told to put on the whole armour of God; verse 17 identifies the sword of the Spirit as the word of God. The passage does not say the entire armour is supplied through the Word.
