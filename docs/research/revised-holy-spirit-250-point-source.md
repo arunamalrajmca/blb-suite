@@ -1,0 +1,276 @@
+# Revised 250-point source text — editorial review copy
+
+**Purpose:** Source-context correction for the 126 retained KJV phrase candidates. This is a separate diagnostic copy; the original fixture is unchanged.
+
+**Editorial rule:** A statement is worded to distinguish what the cited KJV passage says directly from contextual support or theological interpretation. Where a verse does not explicitly identify the Holy Spirit as the agent, the revision avoids presenting that agency as the verse's direct wording.
+
+**Numbering:** Original 1–250 numbering is preserved. Points not requiring a correction identified in the audits are retained verbatim.
+
+---
+
+1. The Gospel is the power of God to us revealed through the Spirit (Rom. 1:16).
+2. The Word of God that He inspired affirms the timeless principle of faith (Rom. 1:17).
+3. Creation bears witness to God's existence, eternal power, and Godhead; Romans 1:19-20 does not identify the Holy Spirit as the agent of that witness (Rom. 1:19-20).
+4. He helps us understand how and why God gave us up and gave us over (Rom. 1:21-32).
+5. He reveals to us the wrath to come and the consequence to our works (Rom. 2:5-6,9).
+6. The Word that He inspired ensures that God is always true (Rom. 3:4).
+7. He is given to us and indwells us (Rom. 5:5, 8:9, 8:11, 1 Cor. 3:16, 6:19, 1 Thess. 4:8).
+8. He sheds the love of God abroad in our hearts (Rom. 5:5).
+9. Our joy in God is through Christ by the Spirit (Rom. 5:11).
+10. He spiritually baptizes us into Jesus Christ (Rom. 6:3, Gal. 2:20).
+11. He spiritually baptizes us into His death (Rom. 6:3).
+12. He spiritually buries us with Him (Rom. 6:4).
+13. He spiritually raises us up with Him (Rom. 6:4, Col. 2:12, Eph. 2:6).
+14. God raised Christ from the dead. Romans 8:11 connects the indwelling Spirit with God's promise to quicken our mortal bodies; Romans 6:4 and Colossians 2:12 describe our identification with Christ's resurrection (Rom. 6:4, 8:11, Col. 2:12).
+15. Believers are to walk in newness of life, having been buried with Christ by baptism into death. Romans 6:4 describes this walk but does not explicitly identify the Spirit as the agent who enables it (Rom. 6:4).
+16. Our old man is crucified with Christ through our identification with Him in His death; Romans 6:6 does not explicitly attribute that crucifixion to the Spirit (Rom. 6:6, Gal. 2:20).
+17. He made us free from the power and bondage of sin (Rom. 6:2,6-7,9-11,14,18,22).
+18. Believers, having been made free from sin and become servants to God, have their fruit unto holiness. Romans 6:22 states this result without explicitly identifying the Spirit as its agent (Rom. 6:22).
+19. Helps us to be free from sinful behavior in our walk (Rom. 8:1, Gal. 5:25).
+20. He has freed us from the law of sin and death (Rom. 8:2).
+21. In Christ, the righteousness of the law might be fulfilled in us as we walk not after the flesh, but after the Spirit (Rom. 8:4).
+22. Those who are after the Spirit mind the things of the Spirit; Romans 8:5 contrasts the mind set on the flesh with the mind set on the Spirit and does not explicitly describe this as keeping us focused on the Father's will (Rom. 8:5).
+23. He gives us peace if we keep ourselves spiritually minded (Rom. 8:6, Phil. 4:7, Col. 3:15, 2 Thess. 3:16).
+24. He frees us from bondage to the flesh (Rom. 8:9).
+25. He gives us life because He is life (Rom. 8:6,10, 2 Cor. 3:6, Gal. 6:8).
+26. He makes us alive in our mortal bodies by dwelling in us (Rom. 8:11, Eph. 2:1,5).
+27. He helps us to put to death the sinful deeds of the body (Rom. 8:13, Col. 3:5).
+28. He leads us because we are the sons of God (Rom. 8:14, Gal. 5:18).
+29. The Spirit of adoption is associated with our cry, “Abba, Father.” The redemption of our body is a related future hope described separately in Romans 8:23 (Rom. 8:15, 23).
+30. He bears witness with our souls that we are the children of God (Rom. 8:16).
+31. Creation waits with earnest expectation for the manifestation of the sons of God. Romans 8:19 does not explicitly say that the Spirit brings about that manifestation (Rom. 8:19).
+32. We have the firstfruits of the Spirit, and we wait for the adoption, to wit, the redemption of our body. First Corinthians 15:38-44 describes the resurrection body, and 2 Corinthians 13:4 speaks of Christ living by the power of God and believers living with Him by that power; those passages do not all explicitly identify the Spirit as the agent (Rom. 8:23, 1 Cor. 15:38-44, 2 Cor. 13:4).
+33. When we pray, does the Spirit make intercession on our behalf to the Father or on behalf of the Father to us? YES. (Rom. 8:26-27).
+34. Our calling is from the Father, by Jesus Christ, through the Spirit (Rom. 8:28).
+35. God's purpose is described through the sequence of foreknowing, predestinating, calling, justifying, and glorifying those who are His. Romans 8:30 does not specify a Father–Christ–Spirit sequence as the means of future glorification (Rom. 8:30).
+36. He bears witness to us of Paul’s clear conscience about the authenticity of his apostleship and unique message (Rom. 9:1).
+37. The Word He inspired is the basis for our faith (Rom. 10:17).
+38. He helps us to understand that the nature of grace is without works (Rom. 11:6).
+39. Romans 11:15 describes the casting away of Israel and the reconciling of the world; the verse itself does not state that the Spirit explains our place in Scripture (Rom. 11:15).
+40. He helps us to renew our minds (Rom. 12:2, Eph. 4:23 Tit. 3:5).
+41. He helps us to be living proof of what *is* that good, acceptable, and perfect will of God (Rom. 12:2, 1 Thess. 5:21).
+42. He helps us to understand our conduct in light of our salvation (Rom. 12:9-21).
+43. Believers are instructed to be subject to the higher powers and to be ready for every good work. These are direct instructions in the cited passages, not statements that explicitly identify the Spirit as their teacher (Rom. 13:1-7, Tit. 3:1).
+44. Believers are instructed to put on the Lord Jesus Christ and make no provision for the flesh. Romans 13:14 does not explicitly identify the Spirit as the agent of this instruction (Rom. 13:14).
+45. He helps us in our ministry to weaker brethren (Rom. 14:1-12).
+46. He gives us righteousness (Rom. 14:17).
+47. He gives us peace (Rom. 14:17, 15:13).
+48. He gives us joy (Rom. 14:17, 15:13).
+49. Believers are instructed to follow the things that make for peace and the things by which one may edify another. Romans 14:19 does not explicitly identify the Spirit as the agent helping us do so (Rom. 14:19).
+50. The OT He inspired is for our learning (Rom. 15:4).
+51. The Scriptures He inspired provide comfort and hope through patience (Rom. 15:4, 1 Thess. 1:10, 3:7, 2 Thess. 2:17, 3:5).
+52. The God of hope fills believers with all joy and peace in believing, that they may abound in hope through the power of the Holy Ghost. Romans 15:13 names God as the one who fills believers and the Holy Ghost's power as the means by which they abound in hope (Rom. 15:13).
+53. He sets us apart for God’s good use (Rom. 15:16, 1 Cor. 6:11, 2 Thess. 2:13).
+54. He persuades us through love (Rom. 15:30).
+55. He convicts through the simplicity of speech (1 Cor. 2:4).
+56. He reveals to us the things God has prepared for those who love Him, things He freely gives to us, which only the Spirit is capable of revealing (1 Cor. 2:9-12).
+57. He teaches us (1 Cor. 2:13, 12:13).
+58. He helps us to compare spiritual things with spiritual (1 Cor. 2:13).
+59. He helps us to discern the spiritual things of God (1 Cor. 2:14).
+60. He spiritually cleanses us (1 Cor. 6:11).
+61. He justifies us in the name of the Lord Jesus (1 Cor. 6:11).
+62. God raised up the Lord Jesus and will also raise us by His power; 2 Corinthians 4:14 likewise says God will raise us with Jesus. These verses do not explicitly state that the resurrection is carried out through the Spirit (1 Cor. 6:14, 2 Cor. 4:14).
+63. He that is joined unto the Lord is one spirit. First Corinthians 6:17 states the union but does not explicitly say that the Spirit is the agent who joins the believer to the Lord (1 Cor. 6:17).
+64. Everything is from the Father, by Jesus Christ, through the Spirit (1 Cor. 8:6).
+65. Our sin-cursed bodies are to come under subjection to our regenerated souls walking in the Spirit (1 Cor. 9:27).
+66. He baptizes us into the Body of Christ (1 Cor. 12:13).
+67. The depths of love can operate in us through the Spirit (1 Cor. 13:1-7, Col. 3:14).
+68. Paul says that he will pray with the spirit and with understanding also. First Corinthians 14:15 does not by itself establish that the Holy Spirit is the direct agent of every prayer; compare the instruction to pray always in the Spirit in Ephesians 6:18 (1 Cor. 14:15, Eph. 6:18).
+69. Paul says that he will sing with the spirit and with understanding also. First Corinthians 14:15 uses the wording “with the spirit”; do not expand this into a claim that the Holy Spirit is explicitly named as the agent of every act of singing (1 Cor. 14:15).
+70. God is the God of all comfort and comforts us in our tribulation. Second Corinthians 7:6 describes God comforting the downcast through the coming of Titus; these references do not say that the comfort is delivered through the Word and the Spirit (2 Cor. 1:3-4, 7:6).
+71. God's promises are yea in Christ, and in Him they are Amen unto the glory of God. Second Corinthians 1:18-20 does not explicitly say that the Spirit reveals these promises through the Word (2 Cor. 1:18-20).
+72. God establishes believers in Christ. The cited passages describe His establishing work but do not explicitly identify the Spirit as the agent in each reference (2 Cor. 1:21, Col. 2:7, 1 Thess. 3:13, 2 Thess. 3:3).
+73. God establishes and anoints us in Christ. Second Corinthians 1:21 attributes the establishing and anointing to God but does not explicitly identify the Spirit as the agent in that verse (2 Cor. 1:21).
+74. He has sealed us in Christ (2 Cor. 1:22, Eph. 1:13, 4:30).
+75. He is God’s earnest, the non-refundable deposit, if you will, of God’s purchased possession forever (2 Cor. 1:22, 5:5).
+76. He helps us to not be ignorant of Satan’s devices (2 Cor. 2:11).
+77. God leads us in triumph in Christ and makes manifest the savour of His knowledge by us. Second Corinthians 2:14 attributes this work to God; the verse does not explicitly name the Spirit as the agent (2 Cor. 2:14).
+78. He writes onto our hearts that we are the epistles of Christ (2 Cor. 3:3).
+79. He gives us liberty because He indwells us (2 Cor. 3:17).
+80. He enables us to see the glory of the Lord in the written Word (2 Cor. 3:18).
+81. He changes us into the Lord’s image through the study of the Word (2 Cor. 3:18).
+82. God, who commanded the light to shine out of darkness, has shined in our hearts to give the light of the knowledge of His glory in the face of Jesus Christ. The verse does not explicitly identify the Word or the Spirit as the agent of this shining (2 Cor. 4:6).
+83. He brings about in us the excellency of the power of that knowledge, a treasure in these earthen vessels (2 Cor. 4:7).
+84. The inward man is renewed day by day. Second Corinthians 4:16 states this renewal but does not identify the Word or the Spirit as its specific means (2 Cor. 4:16).
+85. He helps us to see the things that are eternal (2 Cor. 4:18).
+86. He helps us to understand a love so great in Christ that it constrains us (2 Cor. 5:14).
+87. Through the baptism of the Spirit, He makes us new creatures (2 Cor. 5:17, Gal. 6:15).
+88. He aides us in our suffering (2 Cor. 6:6).
+89. He also aides us in our suffering through the Word, which He inspired (2 Cor. 5:7).
+90. Believers are instructed to cleanse themselves from all filthiness of the flesh and spirit, perfecting holiness in the fear of God. The verse does not explicitly say that the Spirit performs this cleansing through the Word (2 Cor. 7:1).
+91. He enables us to abound in everything (2 Cor. 8:7).
+92. God is able to make all grace abound toward believers, so that they have sufficiency in all things. Second Corinthians 9:8 does not explicitly attribute this ability to the Spirit (2 Cor. 9:8).
+93. God is able to make all grace abound toward believers, so that they, always having all sufficiency in all things, may abound to every good work. The verse attributes this sufficiency to God's grace and ability, not explicitly to the Spirit (2 Cor. 9:8).
+94. God's grace enables believers to have sufficiency in all things and to abound to every good work. Second Corinthians 9:8 does not explicitly identify the Spirit as the agent (2 Cor. 9:8).
+95. God enriches believers in everything to all bountifulness, which produces thanksgiving to God. Second Corinthians 9:11 attributes this provision to God without explicitly naming the Spirit as the agent (2 Cor. 9:11).
+96. Believers are to be thankful to God. The cited passages describe thanksgiving and thankfulness; they do not all explicitly attribute this response to the Spirit (2 Cor. 9:11, Col. 2:7, 3:15, 1 Thess. 5:18).
+97. He enables us to have communion with Christ and the Father (2 Cor. 13:14).
+98. He ministers to us (Gal. 3:5).
+99. He teaches us that we’re recipients of the promises to Abraham by faith (Gal. 3:14).
+100. He put on us Jesus Christ positionally (Gal. 3:27).
+101. He resides in our hearts crying, Abba, Father (Gal. 4:6).
+102. Believers are children of promise, as Isaac was. Galatians 4:28 makes this comparison but does not explicitly say that the Spirit makes believers children of promise (Gal. 4:28).
+103. He regenerates us which is like a birth (Gal. 4:29).
+104. He helps us to wait for the hope of righteousness by faith (Gal. 5:5).
+105. By walking in the Spirit, we may overcome the lusts of the flesh (Gal. 5:16).
+106. He contends with our flesh on our behalf (Gal. 5:17).
+107. Him leading us means we are not under the law (Gal. 5:18).
+108. He enables us to appropriate His fruit, which is love, joy, peace, longsuffering, gentleness, goodness, faith, meekness, and temperance (Gal. 5:22-23).
+109. He lives in us, and we live in Him (Gal. 5:25).
+110. God and Father of our Lord Jesus Christ hath blessed believers with all spiritual blessings in heavenly places in Christ. Ephesians 1:3 does not mention the Holy Spirit as the means of those blessings; the sealing with the Holy Spirit of promise is stated separately in Ephesians 1:13 (Eph. 1:3, 13).
+111. He is also the earnest of our inheritance (Eph. 1:14).
+112. Paul prays that the Father of glory may give believers the spirit of wisdom and revelation in the knowledge of Him. Ephesians 1:17 is a prayer for wisdom and revelation; it does not state that the Father, by Christ and through the Spirit, produces particular characteristics through Bible study (Eph. 1:17).
+113. Paul prays that the eyes of believers' understanding may be enlightened. Ephesians 1:18 does not explicitly identify the Spirit or the Word as the agent that enlightens them (Eph. 1:18; compare Col. 2:2 and 2 Tim. 2:7).
+114. Paul prays that believers may know the hope of God's calling and the riches of the glory of His inheritance in the saints. Ephesians 1:18 does not explicitly describe the Spirit acting through the Word as the agent (Eph. 1:18).
+115. Paul prays that believers may know the exceeding greatness of God's power toward those who believe. The wording is in Ephesians 1:19, not 1:18 (Eph. 1:19).
+116. Paul describes the working of God's mighty power toward believers and compares it with the power God wrought in Christ when He raised Him from the dead and set Him at His own right hand. The relevant reference is Ephesians 1:19-20, not 1:18 (Eph. 1:19-20).
+117. God has quickened believers together with Christ and made them sit together in heavenly places in Christ Jesus. Ephesians 2:6 attributes this work to God and does not explicitly identify the Spirit as the agent (Eph. 2:6).
+118. He is the agent that makes us God’s perfect workmanship (Eph. 2:10).
+119. He gives us access to the Father (Eph. 2:18).
+120. God is building believers together as a holy temple and habitation of God through the Spirit (Eph. 2:21-22). The description of believers as fellow-citizens with the saints appears earlier in Ephesians 2:19.
+121. The mystery was revealed by the Spirit unto God's holy apostles and prophets. Ephesians 3:5 identifies the Spirit in this revelation; the wording should not imply that this verse separately specifies every detail of the Word-mediated process (Eph. 3:5).
+122. His energizing power works in us through the gift of grace (Eph. 3:7).
+123. We experience the fellowship of the mystery through the Spirit (Eph. 3:9).
+124. Through the church, the manifold wisdom of God is made known unto principalities and powers in heavenly places. The correct reference is Ephesians 3:10, not 3:9 (Eph. 3:10).
+125. Through faith in Christ Jesus, believers have boldness and access with confidence. Ephesians 3:12 supports this access but does not explicitly say that the Spirit teaches believers to have it (Eph. 3:12).
+126. He strengthens the inner with might through His Word (Eph. 3:16).
+127. Paul prays that believers may be strengthened with might by God's Spirit in the inner man, so that Christ may dwell in their hearts by faith. The Spirit's strengthening is explicit in the preceding verse; the full causal wording should be read across Ephesians 3:16-17 (Eph. 3:16-17).
+128. Paul prays that believers, being rooted and grounded in love, may comprehend the breadth, length, depth, and height of Christ's love. The prayer follows the request for strengthening by the Spirit; the cited verses do not state every detail as a separate direct action of the Spirit (Eph. 3:16-18, Col. 2:7).
+129. Paul prays that believers may know the love of Christ, which passeth knowledge. The correct reference for this wording is Ephesians 3:19, not 3:17; read the whole prayer in Ephesians 3:16-19 for its context (Eph. 3:16-19).
+130. Paul prays that believers may be filled with all the fulness of God. The correct reference is Ephesians 3:19; the Spirit's strengthening is stated in the context at Ephesians 3:16 (Eph. 3:16-19).
+131. Paul concludes his prayer by praising God, who is able to do exceeding abundantly above all that we ask or think, according to the power that worketh in us. The prayer has asked for strengthening by God's Spirit in the inner man (Eph. 3:16, 20); verse 20 itself does not separately name the Spirit as the agent.
+132. He leads us into peace and unity amongst the saints (Eph. 4:3).
+133. The ascended Christ gave some to be apostles, prophets, evangelists, pastors, and teachers for the perfecting of the saints and the work of the ministry. Ephesians 4:11-12 identifies Christ as the giver in this context, not the Father acting through the Spirit (Eph. 4:11-12).
+134. The Spirit though the sound doctrines of grace gives us stability (Eph. 4:14).
+135. The whole body is fitly joined together and compacted by that which every joint supplieth, making increase of the body unto the edifying of itself in love. Ephesians 4:16 describes the body's mutual growth; it does not explicitly say that the Spirit is the direct agent of this edifying (Eph. 4:16; compare Eph. 4:3).
+136. Believers are instructed to put off the old man and put on the new man. Ephesians 4:22-24 gives both sides of this instruction; the passage does not explicitly state that the Spirit performs these actions as their direct agent (Eph. 4:22-24; Col. 3:8-10).
+137. He is grieved by our poor behavior (Eph. 4:30).
+138. He has made us light in the Lord (Eph. 5:8, 1 Thess. 5:5).
+139. The fruit of the Spirit is given in all goodness and righteousness and truth (Eph. 5:9).
+140. He wants us under His full influence in lieu of alcohol (Eph 5:18).
+141. Believers are instructed to give thanks always for all things unto God. This instruction appears in the context of being filled with the Spirit, but Ephesians 5:20 does not by itself state that the Spirit's ministry is the direct cause of every act of thanksgiving (Eph. 5:18-20).
+142. He cleanses us and sanctifies us through the Word that He inspired (Eph. 5:26, 1 Thess. 5:23, 2 Thess. 2:13).
+143. Believers are instructed to be strong in the Lord and in the power of His might. Ephesians 6:10 gives this command; Philippians 4:13 says that Paul can do all things through Christ which strengtheneth him. Neither verse explicitly identifies the Holy Spirit as the agent (Eph. 6:10, Phil. 4:13).
+144. He makes us strong in the power of His might (Eph. 6:10).
+145. Believers are instructed to put on the whole armour of God so that they may stand against the wiles of the devil. The armour is described in Ephesians 6:11-17; verse 17 identifies the sword of the Spirit as the word of God. The passage does not say that the entire armour is supplied through the Word and sound doctrines of grace (Eph. 6:11-17).
+146. His inspired Scriptures is our sword on the spiritual battlefield (Eph. 6:17).
+147. He protects our minds like a helmet through the Word He inspired (Eph. 6:17).
+148. God, who began a good work in believers, will perform it until the day of Jesus Christ. Philippians 1:6 attributes this work to God and does not explicitly identify the Spirit and the Word as its means (Phil. 1:6).
+149. Paul prays that believers' love may abound yet more and more in knowledge and in all judgment. Philippians 1:9 does not explicitly identify the Spirit as the agent of this growth (Phil. 1:9).
+150. Paul prays that believers may approve things that are excellent. Philippians 1:10 states the desired result; it does not explicitly name the Spirit as the agent (Phil. 1:10).
+151. Paul prays that believers may be sincere and without offence till the day of Christ. Philippians 1:10 does not explicitly identify the Spirit as the agent (Phil. 1:10).
+152. He fills us with the fruits of righteousness, which are by Jesus Christ, unto the glory and praise of God (Phil. 1:11).
+153. Believers are to let their conversation be as it becometh the gospel of Christ. The correct reference is Philippians 1:27, not 1:29 (Phil. 1:27).
+154. He helps us to never be terrified by our adversaries (Phil. 1:28).
+155. We have fellowship in the Spirit (Phil. 2:1).
+156. Believers are exhorted to let the mind that was in Christ Jesus be in them. First Thessalonians 5:13 separately instructs believers to esteem their leaders very highly in love; neither reference explicitly identifies the Spirit as the agent producing the humble mind of Christ (Phil. 2:5, 1 Thess. 5:13).
+157. Believers are to be blameless and harmless, the sons of God, in the midst of a crooked and perverse nation. Philippians 2:15 gives this description and instruction but does not explicitly identify the Spirit as the agent (Phil. 2:15).
+158. Believers are to hold forth the word of life; Paul says this would give him cause to rejoice in the day of Christ. Philippians 2:16 does not state that the Spirit gave the Word of Life or causes the rejoicing (Phil. 2:16).
+159. We worship in the Spirit (Phil. 3:3).
+160. Paul's desire is to know Christ, the power of His resurrection, the fellowship of His sufferings, and conformity to His death. Philippians 3:10-11 gives the full context; the verses do not say that the Spirit identified believers with Christ's death so that they might live His resurrection life here and now (Phil. 3:10-11).
+161. He helps us to forget those things that are behind and reach forth unto those things that are before us (Phil. 3:13).
+162. Paul presses toward the mark for the prize of the high calling of God in Christ Jesus. Philippians 3:14 describes Paul's own pursuit and does not explicitly state that the Spirit is the agent helping him (Phil. 3:14).
+163. He helps us to speak heavenly conversations (Phil. 3:20).
+164. The Lord Jesus Christ shall change our vile body, that it may be fashioned like unto His glorious body. Philippians 3:20-21 identifies Christ as the agent, not the Spirit (Phil. 3:20-21).
+165. Believers are instructed to rejoice in the Lord always and to rejoice evermore. These are direct exhortations; the cited verses do not explicitly say that the Spirit teaches believers why or how to obey them (Phil. 4:4, 1 Thess. 5:16).
+166. He helps us all to live modestly (Phil. 4:5, 1 Tim. 2:9-10).
+167. We love one another in the Spirit (Col. 1:8).
+168. Paul prays that believers may be filled with the knowledge of God's will in all wisdom and spiritual understanding. Colossians 1:9 does not explicitly identify the Spirit as the agent (Col. 1:9).
+169. Believers are to walk worthy of the Lord unto all pleasing, being fruitful in every good work and increasing in the knowledge of God. Colossians 1:10 states the desired walk; it does not explicitly identify the Spirit as the agent (Col. 1:10).
+170. Paul prays that believers may be strengthened with all might according to God's glorious power, unto all patience and longsuffering with joyfulness. Colossians 1:11 does not explicitly identify the Spirit as the agent (Col. 1:11).
+171. God the Father has delivered believers from the power of darkness. Colossians 1:13 attributes this deliverance to the Father and does not explicitly identify the Spirit as the agent (Col. 1:13).
+172. God the Father has translated believers into the kingdom of His dear Son. Colossians 1:13 attributes this action to the Father and does not explicitly identify the Spirit as the agent (Col. 1:13).
+173. All of creation, everything that exists that was from the Father, by Jesus Christ, through the Spirit (Col. 1:16, Job 26:13, Gen. 1:2, Luke 1:35).
+174. By Christ all things consist. Colossians 1:17 identifies Christ as the one in whom all things consist; it does not state that the Father wills this through the Spirit (Col. 1:17).
+175. Believers are reconciled in the body of Christ's flesh through death, to be presented holy and unblameable and unreproveable in God's sight. Colossians 1:22 does not say that the Spirit made this happen at the moment of belief (Col. 1:22; compare 1 Thess. 3:13).
+176. He helps us to be aware of false teachers (Col. 2:8).
+177. He is the agent that makes us complete in Him (Col. 2:10).
+178. He spiritually circumcised us (Col. 2:11).
+179. Believers who are risen with Christ are instructed to seek those things which are above, where Christ sitteth on the right hand of God. Colossians 3:1 does not explicitly identify the Spirit as the agent helping them do so (Col. 3:1).
+180. He will be the agent through which we will appear in glory with Christ (Col. 3:4).
+181. He through the Word teaches and admonishes us (Col. 3:16).
+182. He through the Word motivates us to sing with grace in our hearts (Col. 3:16).
+183. Believers are instructed that whatsoever they do in word or deed, they should do it heartily, as to the Lord. Colossians 3:23 does not explicitly identify the Spirit as the agent of this instruction (Col. 3:23).
+184. Believers are told that of the Lord they shall receive the reward of the inheritance, for they serve the Lord Christ. Colossians 3:24 does not explicitly say that the Spirit teaches this (Col. 3:24).
+185. Paul asks for an open door to speak the mystery of Christ and to make it manifest as he ought to speak; the Thessalonians' faith also caused the word of the Lord to sound out. These passages support gospel proclamation in difficult circumstances, but do not explicitly identify the Spirit as the agent giving courage (Col. 4:3-4, 1 Thess. 1:8).
+186. Believers are instructed to walk in wisdom toward them that are without, redeeming the time. Colossians 4:5 does not explicitly identify the Spirit as the agent of this instruction (Col. 4:5).
+187. Believers are instructed to let their speech be alway with grace, seasoned with salt, and to speak the truth in love and show all meekness unto all men. These are direct instructions in the cited passages; they do not explicitly identify the Spirit as the agent producing each quality (Col. 4:6, Eph. 4:15, Tit. 3:2).
+188. Paul remembers the Thessalonians' work of faith, labour of love, and patience of hope in our Lord Jesus Christ. First Thessalonians 1:3 describes their work and endurance; it does not explicitly say the Spirit produces each element (1 Thess. 1:3).
+189. Paul remembers and gives thanks for the Thessalonians, knowing their election of God. The correct reference is 1 Thessalonians 1:4, not 1:3 (1 Thess. 1:4).
+190. Christ has brought life and immortality to light through the gospel. First Thessalonians 1:5 separately describes the gospel coming in power, in the Holy Ghost, and in much assurance; neither verse says that the Spirit convicts hearers in the wording of this source point (1 Thess. 1:5; 2 Tim. 1:10).
+191. First Thessalonians 1:5 describes how the gospel came to the Thessalonians—in word, power, in the Holy Ghost, and in much assurance. It does not directly state that believers approach others in the Spirit through the power of the gospel (1 Thess. 1:5).
+192. He helps us to become an example to all believers (1 Thess. 1:7, 2 Thess. 3:9, 1 Tim. 4:12).
+193. He helps us to suffer with joy (1 Thess. 1:16).
+194. He makes the Word effectually work in us (1 Thess. 2:13).
+195. He is passive, which means His guidance can be quenched (1 Thess. 5:19).
+196. He through the Word comforts our hearts (2 Thess. 2:17).
+197. The Lord Jesus Christ Himself, and God, even our Father, comfort believers' hearts and establish them in every good word and work. Second Thessalonians 2:16-17 names Christ and the Father as the comforters; it does not explicitly attribute this work to the Spirit (2 Thess. 2:16-17).
+198. Believers are to stand fast in the Lord. First Thessalonians 3:8 gives this description and exhortation without explicitly identifying the Spirit as the agent (1 Thess. 3:8).
+199. He helps us to walk honestly before unbelievers (1 Thess. 4:12).
+200. He helps us to understand and be comforted by the Rapture (1 Thess. 4:13-18).
+201. He helps us to not be spiritually asleep (1 Thess. 5:5-8).
+202. He helps us to minister to the weak (1 Thess. 5:14).
+203. Believers are instructed to abstain from all appearance of evil. First Thessalonians 5:22 does not explicitly state that the Spirit is the agent helping them do so (1 Thess. 5:22).
+204. The God of peace is asked to sanctify believers wholly and preserve their whole spirit, soul, and body blameless unto the coming of the Lord Jesus Christ. First Thessalonians 5:23 does not explicitly identify the Spirit as the agent of this preservation (1 Thess. 5:23).
+205. He helps our faith to grow exceedingly (2 Thess. 1:3).
+206. He helps us to find rest when we are troubled (2 Thess. 1:7).
+207. Second Thessalonians 2:7 refers to the one or thing that restrains the mystery of iniquity. Identifying the restrainer specifically as the Holy Spirit is an interpretation, not an identity stated explicitly in that verse (2 Thess. 2:7).
+208. God calls believers by the gospel to the obtaining of the glory of our Lord Jesus Christ. Second Thessalonians 2:14 does not explicitly identify the Spirit as the agent of this calling (2 Thess. 2:14).
+209. The Lord Jesus Christ Himself, and God, even our Father, have given believers everlasting consolation and good hope through grace. Second Thessalonians 2:16 does not say that this is given through the Spirit (2 Thess. 2:16).
+210. Paul prays that the Lord may direct believers' hearts into the love of God and into the patient waiting for Christ. Second Thessalonians 3:5 does not explicitly identify the Word or the Spirit as the means of this direction (2 Thess. 3:5).
+211. The end of the commandment is charity out of a pure heart, a good conscience, and faith unfeigned. First Timothy 1:5 states the aim of the commandment; it does not explicitly identify the Spirit as the agent producing these qualities (1 Tim. 1:5).
+212. He enables us all to be in the ministry (1 Tim. 1:12).
+213. He helps us to model grace in our prayer life (1 Tim. 2:1-2).
+214. He helps us to come into the knowledge of the truth (1 Tim. 2:4).
+215. He helps women to be saved in childbearing (1 Tim. 2:15).
+216. He helps men to fulfill the qualifications of elders (1 Tim. 3:1-7, Tit. 1:6-9).
+217. He helps men to fulfill the qualifications of deacons (1 Tim. 3:8-13).
+218. He speaks to us through Paul (1 Tim. 4:1).
+219. He makes us aware of the apostasy that abounds around us now (1 Tim. 4:1-3).
+220. The Word He inspired sanctifies our liberties (1 Tim. 4:5).
+221. Timothy is to put the brethren in remembrance of these things and be nourished up in the words of faith and of good doctrine. First Timothy 4:6 describes Timothy's ministry and nourishment in sound doctrine, not an explicit direct action of the Spirit (1 Tim. 4:6).
+222. He helps us to understand the profitability of Godly living (1 Tim. 4:8).
+223. He helps us to profit from our meditation of Scriptures (1 Tim. 4:15).
+224. He helps guide making determinations about financial support to widows and about sin in the church (1 Tim. 5).
+225. He helps us to understand when to walk away from false teachers (1 Tim. 6:3-5).
+226. He helps to bring contentment through Godly living (1 Tim. 6:6).
+227. Timothy is instructed to follow after righteousness, godliness, faith, love, patience, and meekness. First Timothy 6:11 does not explicitly identify the Spirit as the agent (1 Tim. 6:11).
+228. Timothy is instructed to fight the good fight of faith and lay hold on eternal life. First Timothy 6:12 does not explicitly identify the Spirit as the agent (1 Tim. 6:12).
+229. Timothy is instructed to stir up the gift of God, which is in him. The correct reference is 2 Timothy 1:6, not 1 Timothy 1:6; the verse does not explicitly identify the Spirit as the agent of stirring up the gift (2 Tim. 1:6).
+230. God has not given us the spirit of fear, but of power, and of love, and of a sound mind. Whether “spirit” here is understood as a disposition or in relation to the Holy Spirit should be explained as an interpretation; do not identify it unqualifiedly as the Holy Spirit from this verse alone (2 Tim. 1:7).
+231. Timothy is instructed to hold fast the form of sound words. The following verse says to keep the good thing committed unto him by the Holy Ghost which dwelleth in us; these are related but distinct clauses and should be represented separately if both are needed (2 Tim. 1:13-14).
+232. Timothy is instructed to be strong in the grace that is in Christ Jesus. Second Timothy 2:1 does not explicitly identify the Spirit as the agent (2 Tim. 2:1).
+233. Timothy is instructed to commit what he has heard to faithful men who shall be able to teach others also. Second Timothy 2:2 does not explicitly identify the Spirit as the agent (2 Tim. 2:2).
+234. He helps us to strive lawfully for mastery in our walk (2 Tim. 2:5).
+235. He ensures that His precious Word will never be bound (2 Tim. 2:9).
+236. He teaches us how to study rightly divided (2 Tim. 2:15).
+237. The foundation of God standeth sure. Second Timothy 2:19 does not explicitly say that the Word and Spirit are the means by which the foundation stands (2 Tim. 2:19).
+238. The servant of the Lord is to be gentle unto all men, apt to teach, patient, and in meekness instructing those that oppose themselves. Second Timothy 2:24-25 gives these instructions without explicitly identifying the Spirit as the agent (2 Tim. 2:24-25).
+239. Second Timothy 3:1-14 describes perilous times and the conduct of people in the last days; 2 Timothy 4:1-5 gives Paul's charge to preach the Word and fulfil the ministry. These passages do not explicitly identify the Spirit as the agent helping believers understand every characteristic and instruction (2 Tim. 3:1-14, 4:1-5).
+240. He helps us to understand the value and function of Scripture (2 Tim. 3:16-17).
+241. The Lord through the Spirit preserves us unto His heavenly kingdom (2 Tim. 4:18).
+242. Older men and older women are given instructions concerning their conduct. Titus 2:2-5 does not say that the Spirit gives them this guidance (Tit. 2:2-5).
+243. Titus is instructed to show himself a pattern of good works, in doctrine showing uncorruptness, gravity, and sincerity, with sound speech. Titus 2:7-8 does not explicitly identify the Spirit as the agent (Tit. 2:7-8).
+244. The grace of God that bringeth salvation hath appeared to all men, teaching us to deny ungodliness and worldly lusts and to live soberly, righteously, and godly. Titus 2:11-12 directly says that grace teaches these things; the passage does not explicitly say that the Spirit is the teacher (Tit. 2:11-12).
+245. He also keeps us looking up for that blessed hope (Tit. 2:13).
+246. God saved us according to His mercy, by the washing of regeneration and renewing of the Holy Ghost. Titus 3:5 explicitly names the Holy Ghost in the renewing; retain the verse's wording rather than making an unsupported distinction about the agent of the washing (Tit. 3:5).
+247. Believers who have believed in God should be careful to maintain good works. Titus 3:8 states this exhortation; it does not explicitly identify the Spirit as the agent (Tit. 3:8).
+248. Paul prays that the communication of Philemon's faith may become effectual through the acknowledging of every good thing which is in him in Christ Jesus. Philemon 1:6 does not say that the Spirit energizes other believers (Phm. 1:6).
+249. He moves us to take on the consequence of others, as Christ did for us (Phil. 18).
+250. Finally, the Word He inspired is for us: it is a Hammer (Jer. 23:29) with which to break the hard heart; it is a Critic/Discerner (Heb. 4:12) of the thoughts and intents of the heart; it is a Mirror (2 Cor. 3:18; Jas. 1:25) to reveal the true condition of man; it is a Laver (Eph. 5:26; Ps. 119:11; John 15:3) for the washing of the defiled; it is Seed (Luke 8:11; 1 Pet. 1:23) for the soil; it is the Sun (Ps. 19:1-6) for the seed sown; it is the Rain and the Snow (Isa. 55:10-11) for the seed sown; it is Food (Job 23:12) for the hungry—milk for babes (1 Cor. 3:2; Heb. 5:12-13), bread for the more mature (Deut. 8:3; Isa. 55:1-2), strong meat for the full grown (1 Cor. 3:2; Heb. 5:12-14), and honey for all (Ps. 19:10); it is Gold (Ps. 19:10; 119:72) for the poor; it is a Lamp (Ps. 119:105; Prov. 6:23; 2 Cor. 4:6; 2 Pet. 1:19) for the traveler; it is a Sword (Eph. 6:17; Heb. 4:12; Rev. 19:15) for the soldier; and it is Fire (Jer. 20:9; 23:29; Ps. 39:3) to impel the believer to service. Each image has its own cited passage; Hebrews 4:12 specifically supports the discerner image.
+
+---
+
+## Editorial change log
+
+- Revised source points: 112 of 250.
+- Corrected or qualified claims concerning the identity of the agent, the wording of the cited passage, and the scope of multi-verse claims.
+- Corrected references include Ephesians 1:19-20; Ephesians 3:10; Philippians 1:27; 1 Thessalonians 1:4; 2 Timothy 1:6; 2 Timothy 1:13-14; Titus 2:11-12; and Philemon 1:6.
+- Separated the fellow-citizen statement in Ephesians 2:19 from the temple/habitation statement in Ephesians 2:21-22.
+- Distinguished the instruction to hold fast sound words (2 Timothy 1:13) from keeping the committed good thing by the Holy Ghost (2 Timothy 1:14).
+- Kept interpretive readings—such as the identity of the restrainer in 2 Thessalonians 2:7 and the meaning of 'spirit of fear' in 2 Timothy 1:7—labelled as interpretations rather than explicit wording.
+- This editorial pass does not decide every doctrinal question in all 250 points. Statements outside the identified audit scope remain unchanged and still require ordinary source review before publication.
+
+## Review boundary
+
+This document is not a production file and does not change extension behavior. The original `tests/fixtures/holy-spirit-250-point-selection.txt` remains untouched. The revised source statements must next be checked against the full wording and immediate context of their cited KJV passages before the 126-query set is finally confirmed.
