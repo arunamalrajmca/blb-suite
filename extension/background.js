@@ -5491,7 +5491,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     'form','sound','should','be','those','may','reward','fullness','which','are',
     'pure','edify','offices','old','glorious','sufferings','words','places',
     'sufficiency','appearance','filthiness','salt','another','oppose','ask','wills',
-    'consist','worst','themselves','careful','christ\'s','maintain','love'
+    'consist','worst','themselves','careful','christ\'s','maintain'
   ]);
   const isWeak = words => {
     const phraseText = words.join(' ');
@@ -5529,7 +5529,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     if (start > 0 && !crossesBoundary(start - 1, end)) start--;
     else break;
   }
-  for (let step = 0; step < 8 && (trailingEdgeWords.has(sourceWords[end - 1]) || (forceContinuePhrases.has(originalWords.join(' ')) && end === originalEnd) || (['until the day','be strong in the grace that is in christ'].includes(originalWords.join(' ')) && sourceWords[end - 1] === 'jesus') || (originalWords.join(' ') === 'the spirit gave' && sourceWords[end - 1] === 'us') || (originalWords.join(' ') === 'the spirit through' && sourceWords[end - 1] === 'power')); step++) {
+  for (let step = 0; step < 8 && (trailingEdgeWords.has(sourceWords[end - 1]) || (forceContinuePhrases.has(originalWords.join(' ')) && end === originalEnd) || (['until the day','be strong in the grace that is in christ'].includes(originalWords.join(' ')) && sourceWords[end - 1] === 'jesus') || (originalWords.join(' ') === 'the spirit gave' && sourceWords[end - 1] === 'us') || (originalWords.join(' ') === 'we may know' && sourceWords[end - 1] === 'love') || (originalWords.join(' ') === 'the spirit through' && sourceWords[end - 1] === 'power')); step++) {
     if (end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
     else break;
   }
