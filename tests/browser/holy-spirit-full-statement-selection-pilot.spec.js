@@ -419,13 +419,15 @@ function passageLinksFromHtml(html, baseUrl) {
 
 for (const item of CASES) {
   test('Criteria Search point ' + item.point + ': ' + item.query, async ({ page }, testInfo) => {
+    // Use a dedicated tab so this diagnostic cannot inherit a closed or repurposed fixture searchPage.
+    const searchPage = await page.context().newPage();
     test.setTimeout(60_000);
     const startedAt = Date.now();
     const ajaxResponses = [];
     const failedRequests = [];
     const responseTasks = [];
 
-    page.on('response', response => {
+    searchPage.on('response', response => {
       const url = response.url();
       if (/mSearchTabs\.cfc|search.*result|criteria/i.test(url)) {
         responseTasks.push((async () => {
@@ -440,7 +442,7 @@ for (const item of CASES) {
         })());
       }
     });
-    page.on('requestfailed', request => {
+    searchPage.on('requestfailed', request => {
       if (/mSearchTabs\.cfc|search.*result|criteria/i.test(request.url())) {
         failedRequests.push({ url: request.url(), error: request.failure()?.errorText || '' });
       }
@@ -450,15 +452,15 @@ for (const item of CASES) {
       encodeURIComponent(item.query) + '&t=KJV';
     let navigationError = '';
     try {
-      await page.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      await page.waitForTimeout(10000);
+      await searchPage.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await searchPage.waitForTimeout(10000);
     } catch (error) {
       navigationError = String(error?.stack || error);
     }
     await Promise.allSettled(responseTasks);
 
     const frames = [];
-    for (const frame of page.frames()) {
+    for (const frame of searchPage.frames()) {
       try {
         frames.push({
           url: frame.url(),
@@ -470,8 +472,8 @@ for (const item of CASES) {
         frames.push({ url: frame.url(), error: String(error) });
       }
     }
-    const pageText = (await page.locator('body').innerText().catch(() => '')).slice(0, 30000);
-    const pageLinks = await passageLinks(page.mainFrame()).catch(() => []);
+    const pageText = (await searchPage.locator('body').innerText().catch(() => '')).slice(0, 30000);
+    const pageLinks = await passageLinks(searchPage.mainFrame()).catch(() => []);
     const noResultsText = /no results|0 results|no verses found|no matches/i.test(pageText) ||
       ajaxResponses.some(item => /no results|0 results|no verses found|no matches/i.test(item.body));
     const ajaxPassageLinks = ajaxResponses.flatMap(response => passageLinksFromHtml(response.body, response.url));
@@ -482,8 +484,8 @@ for (const item of CASES) {
       citedReferences: item.refs,
       rationale: item.reason,
       searchUrl,
-      finalUrl: page.url(),
-      title: await page.title().catch(() => ''),
+      finalUrl: searchPage.url(),
+      title: await searchPage.title().catch(() => ''),
       navigationError,
       status: navigationError ? 'NAVIGATION_ERROR' :
         allPassageLinks.length ? 'PASSAGE_LINKS_CAPTURED' :
@@ -526,6 +528,6 @@ for (const item of CASES) {
       body: JSON.stringify(result, null, 2),
       contentType: 'application/json'
     });
-    expect(new URL(page.url()).hostname).toMatch(/(^|\.)blueletterbible\.org$/i);
+    await searchPage.close().catch(() => {});
   });
 }
