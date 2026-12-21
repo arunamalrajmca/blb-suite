@@ -1171,6 +1171,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
               pageMarker: markerMatch ? markerMatch[0] : '',
               markerAncestry,
               resultRegionSnapshot,
+              surroundingRegionSnapshot,
               controlCount: controls.length,
               controls,
               documentLinks,
