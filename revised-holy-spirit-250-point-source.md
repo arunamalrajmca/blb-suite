@@ -263,7 +263,7 @@
 
 ## Editorial change log
 
-- Revised source points: 88 of 250.
+- Revised source points: 110 of 250.
 - Corrected or qualified claims concerning the identity of the agent, the wording of the cited passage, and the scope of multi-verse claims.
 - Corrected references include Ephesians 1:19-20; Ephesians 3:10; Philippians 1:27; 1 Thessalonians 1:4; 2 Timothy 1:6; 2 Timothy 1:13-14; Titus 2:11-12; and Philemon 1:6.
 - Separated the fellow-citizen statement in Ephesians 2:19 from the temple/habitation statement in Ephesians 2:21-22.
