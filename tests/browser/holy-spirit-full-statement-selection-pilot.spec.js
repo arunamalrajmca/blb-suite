@@ -4,12 +4,12 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
 const SOURCE_PATH = path.join(ROOT, 'docs', 'research', 'revised-holy-spirit-250-point-source.md');
-const PILOT_POINTS = [1, 3, 10, 14, 29, 52, 110];
+const ALL_POINTS = Array.from({ length: 250 }, (_, index) => index + 1);
 
 function normalizeReferences(value) {
   let lastBook = '';
   let lastChapter = null;
-  return value.split(/,\s*/).map(part => {
+  return value.split(/[,;]\s*/).map(part => {
     const reference = part.trim();
     const full = reference.match(/^(.*?)(\d+):(\d+(?:-\d+)?)$/);
     if (full) {
@@ -77,25 +77,27 @@ async function inspectDestinationPage(extensionWorker, tabId) {
 
 function loadStatements() {
   const lines = fs.readFileSync(SOURCE_PATH, 'utf8').split(/\r?\n/);
-  const wanted = new Set(PILOT_POINTS);
   const found = new Map();
   for (const line of lines) {
     const match = line.match(/^(\d+)\.\s+(.*)$/);
     if (!match) continue;
     const number = Number(match[1]);
-    if (!wanted.has(number)) continue;
-    const citationMatch = match[2].match(/\(([^()]*)\)\.?$/);
+    if (!ALL_POINTS.includes(number)) continue;
+    const citationGroups = Array.from(match[2].matchAll(/\(([^()]*)\)/g))
+      .map(item => item[1])
+      .filter(value => /\d+:\d+/.test(value));
+    const citedReferences = Array.from(new Set(
+      citationGroups.flatMap(normalizeReferences)
+    ));
     found.set(number, {
       number,
       statement: match[2],
-      citedReferences: citationMatch
-        ? normalizeReferences(citationMatch[1])
-        : []
+      citedReferences
     });
   }
-  const missing = PILOT_POINTS.filter(number => !found.has(number));
+  const missing = ALL_POINTS.filter(number => !found.has(number));
   if (missing.length) throw new Error('Missing revised source points: ' + missing.join(', '));
-  return PILOT_POINTS.map(number => found.get(number));
+  return ALL_POINTS.map(number => found.get(number));
 }
 
 async function closeBlbTabs(extensionWorker) {
@@ -117,10 +119,10 @@ async function readBlbTabs(extensionWorker) {
   });
 }
 
-test('pilot: selecting complete revised source statements and executing the page-selection action records actual destinations', async ({
+test('full audit: select all 250 revised source statements and record actual BLB destinations', async ({
   page, extensionStorage, extensionWorker
 }, testInfo) => {
-  test.setTimeout(120000);
+  test.setTimeout(45 * 60 * 1000);
   await extensionStorage.clear();
   await extensionStorage.set({
     masterEnabled: true,
@@ -130,58 +132,92 @@ test('pilot: selecting complete revised source statements and executing the page
 
   const statements = loadStatements();
   const results = [];
+  const outputDirectory = testInfo.outputPath();
+  fs.mkdirSync(outputDirectory, { recursive: true });
+  const reportPath = path.join(outputDirectory, 'holy-spirit-selection-full-audit.json');
+
+  const writeReport = () => {
+    const report = {
+      test: 'full-statement-selection-audit',
+      source: 'docs/research/revised-holy-spirit-250-point-source.md',
+      points: ALL_POINTS,
+      total: statements.length,
+      processed: results.length,
+      destinationsCaptured: results.filter(row => row.destination).length,
+      noDestination: results.filter(row => row.status === 'NO_DESTINATION').length,
+      testErrors: results.filter(row => row.status === 'TEST_ERROR').length,
+      complete: results.length === statements.length,
+      results
+    };
+    fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
+    return report;
+  };
 
   for (const item of statements) {
-    await closeBlbTabs(extensionWorker);
-    await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
-
-    await page.evaluate(statement => {
-      const previous = document.querySelector('#holy-spirit-selection-pilot');
-      previous?.remove();
-      const paragraph = document.createElement('p');
-      paragraph.id = 'holy-spirit-selection-pilot';
-      paragraph.textContent = statement;
-      paragraph.style.cssText = 'position:fixed;left:24px;top:24px;max-width:900px;padding:20px;background:#fff;color:#111;font:18px/1.5 Arial;z-index:2147483647';
-      document.body.appendChild(paragraph);
-      const range = document.createRange();
-      range.selectNodeContents(paragraph);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    }, item.statement);
-
-    const selectionButton = page.locator('#blb-suite-page-selection-button');
-    await expect(selectionButton, 'page-selection action should appear for the complete statement').toBeVisible({ timeout: 10000 });
-
-    const before = await readBlbTabs(extensionWorker);
-    await selectionButton.click();
-
     let destination = '';
     let destinationTabId = null;
-    const deadline = Date.now() + 12000;
-    while (Date.now() < deadline) {
-      const tabs = await readBlbTabs(extensionWorker);
-      const opened = tabs.find(tab => !before.some(previous => previous.id === tab.id));
-      if (opened) {
-        destination = opened.url;
-        destinationTabId = opened.id;
-        break;
-      }
-      await page.waitForTimeout(200);
-    }
+    let destinationEvidence = null;
+    let status = 'NO_DESTINATION';
+    let error = '';
 
-    if (destinationTabId !== null) {
-      await page.waitForTimeout(900);
-      const finalUrl = await extensionWorker.evaluate(async id => {
-        const tab = await chrome.tabs.get(id).catch(() => null);
-        return tab?.url || tab?.pendingUrl || '';
-      }, destinationTabId).catch(() => '');
-      if (finalUrl) destination = finalUrl;
+    try {
+      await closeBlbTabs(extensionWorker);
+      await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+      await page.evaluate(statement => {
+        const previous = document.querySelector('#holy-spirit-selection-audit');
+        previous?.remove();
+        const paragraph = document.createElement('p');
+        paragraph.id = 'holy-spirit-selection-audit';
+        paragraph.textContent = statement;
+        paragraph.style.cssText = 'position:fixed;left:24px;top:24px;max-width:900px;padding:20px;background:#fff;color:#111;font:18px/1.5 Arial;z-index:2147483647';
+        document.body.appendChild(paragraph);
+        const range = document.createRange();
+        range.selectNodeContents(paragraph);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      }, item.statement);
+
+      const selectionButton = page.locator('#blb-suite-page-selection-button');
+      await expect(selectionButton, 'page-selection action should appear for point ' + item.number)
+        .toBeVisible({ timeout: 10000 });
+
+      const before = await readBlbTabs(extensionWorker);
+      await selectionButton.click();
+
+      const deadline = Date.now() + 12000;
+      while (Date.now() < deadline) {
+        const tabs = await readBlbTabs(extensionWorker);
+        const opened = tabs.find(tab => !before.some(previous => previous.id === tab.id));
+        if (opened) {
+          destination = opened.url;
+          destinationTabId = opened.id;
+          break;
+        }
+        await page.waitForTimeout(200);
+      }
+
+      if (destinationTabId !== null) {
+        await page.waitForTimeout(900);
+        const finalUrl = await extensionWorker.evaluate(async id => {
+          const tab = await chrome.tabs.get(id).catch(() => null);
+          return tab?.url || tab?.pendingUrl || '';
+        }, destinationTabId).catch(() => '');
+        if (finalUrl) destination = finalUrl;
+        destinationEvidence = await inspectDestinationPage(extensionWorker, destinationTabId);
+        status = 'DESTINATION_CAPTURED';
+      }
+    } catch (caught) {
+      status = 'TEST_ERROR';
+      error = String(caught?.stack || caught);
+    } finally {
+      if (destinationTabId !== null) {
+        await extensionWorker.evaluate(id => chrome.tabs.remove(id).catch(() => {}), destinationTabId)
+          .catch(() => {});
+      }
     }
-    const destinationEvidence = destinationTabId !== null
-      ? await inspectDestinationPage(extensionWorker, destinationTabId)
-      : null;
 
     const result = {
       point: item.number,
@@ -190,40 +226,47 @@ test('pilot: selecting complete revised source statements and executing the page
       destination,
       destinationTabId,
       destinationEvidence,
-      status: destination ? 'DESTINATION_CAPTURED' : 'NO_DESTINATION',
+      status,
+      error,
       note: destination
-        ? 'Destination captured. Verse/reference correctness requires comparison with the cited passage and its context.'
-        : 'No new BLB tab was observed within 12 seconds after executing the page-selection action.'
+        ? 'Destination and page evidence captured. Compare actual verse results with every cited reference and its context.'
+        : status === 'TEST_ERROR'
+          ? 'The test encountered an execution error for this point; inspect the error field.'
+          : 'No new BLB tab was observed within 12 seconds after executing the page-selection action.'
     };
     results.push(result);
-    console.log('HOLY_SPIRIT_SELECTION_PILOT ' + JSON.stringify(result));
-
-    if (destinationTabId !== null) {
-      await extensionWorker.evaluate(id => chrome.tabs.remove(id).catch(() => {}), destinationTabId);
+    const report = writeReport();
+    console.log('HOLY_SPIRIT_SELECTION_AUDIT ' + JSON.stringify({
+      processed: results.length,
+      total: statements.length,
+      point: item.number,
+      status,
+      destination
+    }));
+    if (results.length % 10 === 0) {
+      console.log('HOLY_SPIRIT_SELECTION_AUDIT_CHECKPOINT ' + JSON.stringify({
+        processed: results.length,
+        total: statements.length,
+        destinationsCaptured: report.destinationsCaptured,
+        noDestination: report.noDestination,
+        testErrors: report.testErrors,
+        reportPath
+      }));
     }
   }
 
-  const report = {
-    test: 'full-statement-selection-pilot',
-    source: 'docs/research/revised-holy-spirit-250-point-source.md',
-    points: PILOT_POINTS,
-    total: results.length,
-    destinationsCaptured: results.filter(row => row.destination).length,
-    noDestination: results.filter(row => !row.destination).length,
-    results
-  };
-  const outputDirectory = testInfo.outputPath();
-  fs.mkdirSync(outputDirectory, { recursive: true });
-  const reportPath = path.join(outputDirectory, 'holy-spirit-selection-pilot.json');
-  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
-  await testInfo.attach('holy-spirit-selection-pilot.json', {
+  const report = writeReport();
+  await testInfo.attach('holy-spirit-selection-full-audit.json', {
     path: reportPath,
     contentType: 'application/json'
   });
-  console.log('HOLY_SPIRIT_SELECTION_PILOT_SUMMARY ' + JSON.stringify({
+  console.log('HOLY_SPIRIT_SELECTION_AUDIT_SUMMARY ' + JSON.stringify({
     total: report.total,
+    processed: report.processed,
     destinationsCaptured: report.destinationsCaptured,
     noDestination: report.noDestination,
-    reportPath: path.join(outputDirectory, 'holy-spirit-selection-pilot.json')
+    testErrors: report.testErrors,
+    complete: report.complete,
+    reportPath
   }));
 });
