@@ -1014,6 +1014,36 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
             const bodyText = clean(document.body?.innerText || document.body?.textContent || '');
             const markerMatch = bodyText.match(/Page\s*1\s*\/\s*\d+/i);
+            let markerElement = null;
+            const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+            let textNode;
+            while ((textNode = walker.nextNode())) {
+              if (/Page\s*1\s*\/\s*\d+/i.test(textNode.nodeValue || '')) {
+                markerElement = textNode.parentElement;
+                break;
+              }
+            }
+            const markerAncestry = [];
+            let ancestor = markerElement;
+            for (let depth = 0; depth < 8 && ancestor; depth += 1, ancestor = ancestor.parentElement) {
+              markerAncestry.push({
+                tag: ancestor.tagName,
+                id: ancestor.id || '',
+                className: String(ancestor.className || '').slice(0, 200),
+                text: clean(ancestor.innerText || ancestor.textContent).slice(0, 1800),
+                html: (ancestor.outerHTML || '').slice(0, 10000),
+                controls: Array.from(ancestor.querySelectorAll('a,button,input,[role="button"],[role="link"]')).map(el => ({
+                  tag: el.tagName,
+                  text: clean(el.innerText || el.textContent || el.value).slice(0, 100),
+                  aria: el.getAttribute('aria-label') || '',
+                  title: el.getAttribute('title') || '',
+                  href: el.getAttribute('href') || '',
+                  id: el.id || '',
+                  className: String(el.className || '').slice(0, 120),
+                  disabled: !!el.disabled
+                })).slice(0, 100)
+              });
+            }
             const controls = Array.from(document.querySelectorAll('a,button,input,[role="button"],[role="link"]'))
               .map(el => ({
                 tag: el.tagName,
@@ -1035,6 +1065,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
               title: document.title,
               bodyText: bodyText.slice(0, 40000),
               pageMarker: markerMatch ? markerMatch[0] : '',
+              markerAncestry,
               controlCount: controls.length,
               controls,
               paginationControls
@@ -1045,6 +1076,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             title: snapshot.title,
             pageMarker: snapshot.pageMarker,
             bodyText: snapshot.bodyText,
+            markerAncestry: snapshot.markerAncestry,
             controlCount: snapshot.controlCount,
             controls: snapshot.controls,
             paginationControls: snapshot.paginationControls
