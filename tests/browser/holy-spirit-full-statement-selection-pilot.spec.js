@@ -119,47 +119,42 @@ async function readBlbTabs(extensionWorker) {
   });
 }
 
-test('full audit: select all 250 revised source statements and record actual BLB destinations', async ({
-  page, extensionStorage, extensionWorker
-}, testInfo) => {
-  test.setTimeout(45 * 60 * 1000);
-  await extensionStorage.clear();
-  await extensionStorage.set({
-    masterEnabled: true,
-    pageSelectionButtonSites: { 'example.com': true },
-    doubleClickBlbSites: {}
-  });
 
-  const statements = loadStatements();
-  const results = [];
-  const outputDirectory = testInfo.outputPath();
-  fs.mkdirSync(outputDirectory, { recursive: true });
-  const reportPath = path.join(outputDirectory, 'holy-spirit-selection-full-audit.json');
-  const checkpointPath = path.join(outputDirectory, 'holy-spirit-selection-full-audit.jsonl');
-  fs.writeFileSync(checkpointPath, '');
-  const auditStartedAt = Date.now();
+// 250 independent Playwright tests; workflow runs this spec with one worker.
+const statements = loadStatements();
+const RESULTS_DIR = path.join(ROOT, 'test-results');
+const REPORT_PATH = path.join(RESULTS_DIR, 'holy-spirit-selection-full-audit.json');
+const CHECKPOINT_PATH = path.join(RESULTS_DIR, 'holy-spirit-selection-full-audit.jsonl');
+const auditResults = new Map();
+fs.mkdirSync(RESULTS_DIR, { recursive: true });
+fs.writeFileSync(CHECKPOINT_PATH, '');
 
-  const writeReport = () => {
-    const report = {
-      test: 'full-statement-selection-audit',
-      source: 'docs/research/revised-holy-spirit-250-point-source.md',
-      points: ALL_POINTS,
-      total: statements.length,
-      processed: results.length,
-      destinationsCaptured: results.filter(row => row.destination).length,
-      noDestination: results.filter(row => row.status === 'NO_DESTINATION').length,
-      testErrors: results.filter(row => row.status === 'TEST_ERROR').length,
-      complete: results.length === statements.length,
-      results
-    };
-    const temporaryPath = reportPath + '.tmp';
-    fs.writeFileSync(temporaryPath, JSON.stringify(report, null, 2));
-    fs.renameSync(temporaryPath, reportPath);
-    return report;
+function writeCumulativeReport() {
+  const results = Array.from(auditResults.values()).sort((a, b) => a.point - b.point);
+  const report = {
+    test: 'independent-statement-selection-audit',
+    source: 'docs/research/revised-holy-spirit-250-point-source.md',
+    total: statements.length,
+    registeredAsIndividualTests: true,
+    processed: results.length,
+    destinationsCaptured: results.filter(row => row.status === 'DESTINATION_CAPTURED').length,
+    noDestination: results.filter(row => row.status === 'NO_DESTINATION').length,
+    testErrors: results.filter(row => row.status === 'TEST_ERROR').length,
+    results
   };
+  const temporaryPath = REPORT_PATH + '.tmp';
+  fs.writeFileSync(temporaryPath, JSON.stringify(report, null, 2));
+  fs.renameSync(temporaryPath, REPORT_PATH);
+  return report;
+}
 
-  for (const [index, item] of statements.entries()) {
-    process.stdout.write(`[${index + 1}/${statements.length}] START point ${item.number}\n`);
+for (const item of statements) {
+  test('point ' + item.number + ': select statement and capture its actual BLB destination', async ({
+    page, extensionStorage, extensionWorker
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    const startedAt = Date.now();
+    process.stdout.write('[POINT ' + item.number + '/250] START\n');
     let destination = '';
     let destinationTabId = null;
     let destinationEvidence = null;
@@ -167,12 +162,16 @@ test('full audit: select all 250 revised source statements and record actual BLB
     let error = '';
 
     try {
+      await extensionStorage.clear();
+      await extensionStorage.set({
+        masterEnabled: true,
+        pageSelectionButtonSites: { 'example.com': true },
+        doubleClickBlbSites: {}
+      });
       await closeBlbTabs(extensionWorker);
       await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
-
       await page.evaluate(statement => {
-        const previous = document.querySelector('#holy-spirit-selection-audit');
-        previous?.remove();
+        document.querySelector('#holy-spirit-selection-audit')?.remove();
         const paragraph = document.createElement('p');
         paragraph.id = 'holy-spirit-selection-audit';
         paragraph.textContent = statement;
@@ -189,10 +188,8 @@ test('full audit: select all 250 revised source statements and record actual BLB
       const selectionButton = page.locator('#blb-suite-page-selection-button');
       await expect(selectionButton, 'page-selection action should appear for point ' + item.number)
         .toBeVisible({ timeout: 10000 });
-
       const before = await readBlbTabs(extensionWorker);
       await selectionButton.click();
-
       const deadline = Date.now() + 12000;
       while (Date.now() < deadline) {
         const tabs = await readBlbTabs(extensionWorker);
@@ -204,7 +201,6 @@ test('full audit: select all 250 revised source statements and record actual BLB
         }
         await page.waitForTimeout(200);
       }
-
       if (destinationTabId !== null) {
         await page.waitForTimeout(900);
         const finalUrl = await extensionWorker.evaluate(async id => {
@@ -220,8 +216,7 @@ test('full audit: select all 250 revised source statements and record actual BLB
       error = String(caught?.stack || caught);
     } finally {
       if (destinationTabId !== null) {
-        await extensionWorker.evaluate(id => chrome.tabs.remove(id).catch(() => {}), destinationTabId)
-          .catch(() => {});
+        await extensionWorker.evaluate(id => chrome.tabs.remove(id).catch(() => {}), destinationTabId).catch(() => {});
       }
     }
 
@@ -234,50 +229,32 @@ test('full audit: select all 250 revised source statements and record actual BLB
       destinationEvidence,
       status,
       error,
+      durationMs: Date.now() - startedAt,
       note: destination
-        ? 'Destination and page evidence captured. Compare actual verse results with every cited reference and its context.'
+        ? 'Destination and page evidence captured; compare actual verse results with each cited reference and its context.'
         : status === 'TEST_ERROR'
-          ? 'The test encountered an execution error for this point; inspect the error field.'
+          ? 'Execution error for this individual point; inspect the error field.'
           : 'No new BLB tab was observed within 12 seconds after executing the page-selection action.'
     };
-    results.push(result);
-    fs.appendFileSync(checkpointPath, JSON.stringify(result) + '\n');
-    const report = writeReport();
-    const elapsedMs = Date.now() - auditStartedAt;
-    const averageMs = elapsedMs / results.length;
-    const remainingMs = Math.max(0, Math.round(averageMs * (statements.length - results.length)));
-    process.stdout.write(`[${results.length}/${statements.length}] DONE point ${item.number}: ${status}; captured=${report.destinationsCaptured}; failed=${report.noDestination + report.testErrors}\n`);
-    if (results.length % 10 === 0 || results.length === 1 || results.length === statements.length) {
+    auditResults.set(item.number, result);
+    fs.appendFileSync(CHECKPOINT_PATH, JSON.stringify(result) + '\n');
+    const report = writeCumulativeReport();
+    process.stdout.write('[POINT ' + item.number + '/250] DONE ' + status +
+      '; captured=' + report.destinationsCaptured +
+      '; noDestination=' + report.noDestination +
+      '; errors=' + report.testErrors + '\n');
+    if (report.processed === 1 || report.processed % 10 === 0 || report.processed === 250) {
       process.stdout.write('HOLY_SPIRIT_SELECTION_AUDIT_CHECKPOINT ' + JSON.stringify({
-        processed: results.length,
-        total: statements.length,
+        processed: report.processed, total: report.total,
         destinationsCaptured: report.destinationsCaptured,
-        noDestination: report.noDestination,
-        testErrors: report.testErrors,
-        elapsedSeconds: Math.round(elapsedMs / 1000),
-        estimatedRemainingSeconds: Math.round(remainingMs / 1000),
-        reportPath,
-        checkpointPath
+        noDestination: report.noDestination, testErrors: report.testErrors,
+        reportPath: REPORT_PATH, checkpointPath: CHECKPOINT_PATH
       }) + '\n');
     }
-  }
-
-  const report = writeReport();
-  await testInfo.attach('holy-spirit-selection-full-audit.json', {
-    path: reportPath,
-    contentType: 'application/json'
+    await testInfo.attach('point-' + item.number + '-destination-evidence.json', {
+      body: JSON.stringify(result, null, 2), contentType: 'application/json'
+    });
+    expect(status, 'point ' + item.number + ' must open a new BLB destination; evidence was saved')
+      .toBe('DESTINATION_CAPTURED');
   });
-  await testInfo.attach('holy-spirit-selection-full-audit.jsonl', {
-    path: checkpointPath,
-    contentType: 'application/x-ndjson'
-  });
-  console.log('HOLY_SPIRIT_SELECTION_AUDIT_SUMMARY ' + JSON.stringify({
-    total: report.total,
-    processed: report.processed,
-    destinationsCaptured: report.destinationsCaptured,
-    noDestination: report.noDestination,
-    testErrors: report.testErrors,
-    complete: report.complete,
-    reportPath
-  }));
-});
+}
