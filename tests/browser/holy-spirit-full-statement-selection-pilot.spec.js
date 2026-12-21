@@ -30,11 +30,12 @@ async function inspectDestinationPage(sourcePage, destination) {
   const pages = sourcePage.context().pages();
   const target = pages.find(candidate => {
     if (candidate === sourcePage) return false;
-    try {
-      return /(^|\.)blueletterbible\.org$/i.test(new URL(candidate.url()).hostname);
-    } catch (_) {
-      return false;
-    }
+    const currentUrl = candidate.url();
+    return Boolean(currentUrl && (
+      currentUrl === destination ||
+      currentUrl.startsWith(destination) ||
+      destination.startsWith(currentUrl)
+    ));
   });
   if (!target) {
     return {
@@ -168,6 +169,15 @@ test('pilot: selecting complete revised source statements and executing the page
     const destinationEvidence = destination
       ? await inspectDestinationPage(page, destination)
       : null;
+    if (destinationTabId !== null) {
+      await page.waitForTimeout(900);
+      const finalUrl = await extensionWorker.evaluate(async id => {
+        const tab = await chrome.tabs.get(id).catch(() => null);
+        return tab?.url || tab?.pendingUrl || '';
+      }, destinationTabId).catch(() => '');
+      if (finalUrl) destination = finalUrl;
+    }
+
     const result = {
       point: item.number,
       statement: item.statement,
