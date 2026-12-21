@@ -1122,8 +1122,25 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         depth, tag: ancestor.tag, id: ancestor.id, className: ancestor.className,
         text: String(ancestor.text || '').slice(0, 300), controls: ancestor.controls || []
       })));
-    process.stdout.write('[PAGINATION DOM candidate ' + item.candidate + '] ' +
-      JSON.stringify(ancestrySummary).slice(0, 12000) + '\\n');
+    const reportSummary = {
+      candidate: item.candidate,
+      query: item.query,
+      frames: (result.frames || []).filter(frame => frame.pageMarker || (frame.bodyText || '').includes('Search Results'))
+        .map(frame => ({
+          url: frame.url,
+          pageMarker: frame.pageMarker,
+          ancestry: (frame.markerAncestry || []).map((ancestor, depth) => ({
+            depth, tag: ancestor.tag, id: ancestor.id, className: ancestor.className,
+            text: String(ancestor.text || '').slice(0, 180),
+            controls: (ancestor.controls || []).map(control => ({
+              tag: control.tag, text: control.text, aria: control.aria, title: control.title,
+              href: control.href, id: control.id, className: control.className, disabled: control.disabled
+            })).slice(0, 30)
+          })),
+          paginationControls: (frame.paginationControls || []).slice(0, 40)
+        }))
+    };
+    console.log('[PAGINATION DOM SUMMARY] ' + JSON.stringify(reportSummary));
     await searchPage.close().catch(() => {});
     expect(result.error || '').toBe('');
     expect(result.resultFrameCount || 0, 'BLB result text should be present in a frame; full frame evidence is attached.')
