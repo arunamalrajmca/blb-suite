@@ -123,7 +123,7 @@ test('pilot: selecting complete revised source statements and executing the page
 
   const report = {
     test: 'full-statement-selection-pilot',
-    source: 'revised-holy-spirit-250-point-source.md',
+    source: 'docs/research/revised-holy-spirit-250-point-source.md',
     points: PILOT_POINTS,
     total: results.length,
     destinationsCaptured: results.filter(row => row.destination).length,
