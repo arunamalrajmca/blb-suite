@@ -5470,10 +5470,15 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
   // this 250-point experiment, not a production vocabulary blacklist.
   const hardReject = new Set(["the law through","because he will","christ through the","follow after the","things wherewith one","always having all","to all bountifulness","is love joy","spiritual blessings in","through the holy","made us sit together in heavenly","the father through","holy temple in","god because we","we may know","may be filled","the spirit gave","us put off","spirit is given","until the day","approve things that","becometh the gospel","and the power of his resurrection and the fellowship","fashioned like unto","should rejoice in","one another in the","with all might","translated us into the kingdom of his dear","that all things","seek those things","do all things","we shall receive","the gospel even","with grace seasoned","the spirit through","good word and","charity out of","fight the good","up the gift","god hath not given us the spirit","hold fast the","be strong in the grace that is in christ","in meekness instructing","affirm constantly that"]);
   const leadingEdgeWords = new Set(['and','because','that','of','up']);
-  const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith','one','all','we','know','filled','gave','off','even','seasoned','good','receive','holy','heavenly','dear','instructing','dwell','stand','put','make','abound','abundantly','also','passeth','glory','grace','intents','toward','every','our','resurrect','anoints','abba','redemption','above','all','that','on','anoints','his']);
-  const isWeak = words => !words.length ||
-    leadingEdgeWords.has(words[0]) || trailingEdgeWords.has(words[words.length - 1]) ||
-    words.join(' ') === 'is love joy' || words.join(' ') === 'spirit the word';
+  const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith','one','all','we','know','filled','gave','off','even','seasoned','good','receive','holy','heavenly','dear','instructing','dwell','stand','put','make','abound','abundantly','also','passeth','glory','grace','intents','toward','every','our','resurrect','anoints','abba','redemption','above','all','that','on','anoints','his','physical','spiritual']);
+  const isWeak = words => {
+    const phraseText = words.join(' ');
+    const completeEllipsis = phraseText === 'spiritual things with spiritual';
+    return !words.length ||
+      leadingEdgeWords.has(words[0]) ||
+      (trailingEdgeWords.has(words[words.length - 1]) && !completeEllipsis) ||
+      phraseText === 'is love joy' || phraseText === 'spirit the word';
+  };
 
   if (hardReject.has(originalWords.join(' '))) {
     return {phrase, status:'rejected', outputPhrase:null, reason:'known malformed phrase pattern', sourcePoint};
