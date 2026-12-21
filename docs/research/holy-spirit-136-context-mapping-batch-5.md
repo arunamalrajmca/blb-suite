@@ -30,7 +30,7 @@
 ## Batch 5 result
 
 - Context-to-revised-point mapping: **20/20 mapped**.
-- Direct same-point BLB evidence: **2 candidates** (81 has a query attempt but not the intended verse; 95 has the intended verse). Thus only candidate 95 has a captured intended passage result among these 20.
+- Same-point BLB query attempts: **2 candidates** (81 and 95). Only candidate 95 has the intended passage captured; candidate 81's query did not retrieve Philippians 2:5.
 - Cross-point passage evidence: **1 candidate** (94, Colossians 1:17 retrieved under point 173).
 - Other candidates requiring targeted BLB queries or query replacement: **17**.
 - Doctrinal approval: **0 granted by this mapping report**.
