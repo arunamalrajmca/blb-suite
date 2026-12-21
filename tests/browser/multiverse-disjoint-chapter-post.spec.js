@@ -422,6 +422,15 @@ test('250-point selection compares production baseline with context-preserving a
     };
   }, {rawSelection:selection, labelEntries:labels.entries});
 
+  const strongReview = comparison.referenceReview.filter(item => item.referenceLabel === 'strong');
+  const recoveryReview = comparison.referenceReview.filter(item => item.referenceLabel === 'recover');
+  const rejectedReview = comparison.referenceReview.filter(item => item.referenceLabel === 'reject');
+  const referenceReviewCounts = {
+    strong:{total:strongReview.length,retained:strongReview.filter(item => item.qualityStatus === 'retained').length},
+    recover:{total:recoveryReview.length,recovered:recoveryReview.filter(item => item.qualityStatus === 'recovered').length,retained:recoveryReview.filter(item => item.qualityStatus === 'retained').length,rejected:recoveryReview.filter(item => item.qualityStatus === 'rejected').length},
+    reject:{total:rejectedReview.length,rejected:rejectedReview.filter(item => item.qualityStatus === 'rejected').length}
+  };
+  comparison.referenceReviewCounts = referenceReviewCounts;
   console.log('250-point production versus context-preserving comparison', JSON.stringify(comparison));
   expect(comparison.referenceCount).toBeGreaterThan(20);
   expect(comparison.residualUnitCount).toBeGreaterThan(200);
@@ -431,6 +440,15 @@ test('250-point selection compares production baseline with context-preserving a
   expect(labels.counts).toEqual({strong:52,recover:43,reject:44,total:139});
   expect(comparison.referenceReview).toHaveLength(139);
   expect(comparison.referenceReview.every(item => item.qualityStatus !== 'missing')).toBe(true);
+  expect(referenceReviewCounts.strong).toEqual({total:52,retained:52});
+  expect(referenceReviewCounts.recover.total).toBe(43);
+  expect(referenceReviewCounts.recover.rejected).toBe(0);
+  expect(referenceReviewCounts.reject).toEqual({total:44,rejected:44});
+  expect(comparison.contextQualityTerms).toContain('joy and peace');
+  expect(comparison.contextQualityTerms).toContain('rooted and grounded');
+  expect(comparison.contextQualityTerms).toContain('life and immortality');
+  expect(comparison.contextQualityTerms).not.toContain('is love joy');
+  expect(comparison.contextQualityTerms).not.toContain('spirit the word');
   for (const phrase of comparison.contextPreservingTerms) {
     expect(comparison.contextsByPhrase[phrase]?.length).toBeGreaterThan(0);
   }
@@ -449,6 +467,7 @@ test('250-point selection compares production baseline with context-preserving a
       contextQualityTerms:comparison.contextQualityTerms,
       contextQualityResults:comparison.contextQualityResults,
       referenceReview:comparison.referenceReview,
+      referenceReviewCounts:comparison.referenceReviewCounts,
       referenceLabelCounts:labels.counts,
       contextOnlyTerms: comparison.contextOnlyTerms,
       productionOnlyTerms: comparison.productionOnlyTerms,
