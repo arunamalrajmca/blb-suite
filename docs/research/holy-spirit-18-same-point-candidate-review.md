@@ -42,6 +42,18 @@ The 131 figure means only “no exact phrase match.” It does not mean those ca
 - Numeric same-point reconciliation: **withdrawn**.
 - Exact phrase comparison: **5 matches remains valid**.
 - Context-based candidate-to-revised-point mapping: prior review tabs contain records for **56 unique candidates** (with overlap between batches); new context-mapping reports cover candidates **57–136**. Of the 136 candidates, **135** now have a revised-point or Appendix B mapping; candidate 6 (“eternal life”) remains flagged for reassignment because it does not belong to revised point 14.
+
+## Coverage counts after context-based remapping
+
+Using the revised-point mapping in `holy-spirit-136-context-mapping.csv` and the 86-case evidence:
+
+- **23** candidate rows have at least one BLB test case under their mapped revised point.
+- Of those, **5** are exact candidate/query phrase matches and **18** have different query wording.
+- **15** candidate rows have a cited-reference overlap with a test under another point. Two of those also have same-point test cases, leaving **13 cross-point-only** candidates.
+- **99** mapped candidates have neither a same-point test case nor a cross-point cited-reference overlap in the 86-case evidence.
+- **1** candidate (“eternal life”) remains unmapped and requires reassignment or removal from this inventory.
+
+These are coverage indicators, not approval decisions. A same-point test can return a different clause or an irrelevant verse; a cross-point reference overlap may be contextual rather than a direct query match. Each result still requires review of the captured KJV verse and its immediate context.
 - Doctrinal approval: **0**.
 - Final-126 membership decisions: **0**.
 - Production changes found: **No**. This remains diagnostic research only.
