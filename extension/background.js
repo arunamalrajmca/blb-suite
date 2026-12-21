@@ -5487,12 +5487,11 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     'know','filled','gave','off','even','seasoned','good','receive','holy','heavenly',
     'dear','instructing','dwell','stand','put','make','abound','abundantly','also',
     'passeth','glory','grace','intents','toward','every','our','resurrect','anoints',
-    'abba','redemption','above','his','physical','spiritual','fellowship',
-    'fight','form','sound','should','be','those','may','reward','fullness','us',
-    'which','are','pure','edify','offices','old','glorious',
-    'sufferings','words','places','sufficiency',
-    'appearance','filthiness','salt','another','oppose',
-    'inheritance','ask','wills','consist','worst','themselves','careful','gospel','christ\'s','glorious'
+    'abba','redemption','above','his','physical','spiritual','fellowship','fight',
+    'form','sound','should','be','those','may','reward','fullness','which','are',
+    'pure','edify','offices','old','glorious','sufferings','words','places',
+    'sufficiency','appearance','filthiness','salt','another','oppose','ask','wills',
+    'consist','worst','themselves','careful','christ\\'s','maintain','love'
   ]);
   const isWeak = words => {
     const phraseText = words.join(' ');
