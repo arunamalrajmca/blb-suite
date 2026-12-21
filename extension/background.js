@@ -5470,10 +5470,17 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
   // checking source context. Other weak fragments are eligible for recovery
   // from their original source point.
   const hardReject = new Set([
-    'is love joy', 'is the power', 'spirit the word', 'to our works', 'spirit is given'
+    'is love joy', 'is the power', 'spirit the word', 'to our works',
+    'spirit is given', 'to all bountifulness'
   ]);
-  const leadingEdgeWords = new Set(['and','because','that','of','up']);
-  const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith','one','all','we','know','filled','gave','off','even','seasoned','good','receive','holy','heavenly','dear','instructing','dwell','stand','put','make','abound','abundantly','also','passeth','glory','grace','intents','toward','every','our','resurrect','anoints','abba','redemption','above','all','that','on','anoints','his','physical','spiritual']);
+  const forceContinuePhrases = new Set([
+    'the father will','the manifold wisdom','until the day','becometh the gospel',
+    'seek those things','do all things','god hath not given us the spirit',
+    'be strong in the grace that is in christ','that all things',
+    'and the power of his resurrection and the fellowship'
+  ]);
+  const leadingEdgeWords = new Set(['and','because','that','of','up','with']);
+  const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith','one','all','we','know','filled','gave','off','even','seasoned','good','receive','holy','heavenly','dear','instructing','dwell','stand','put','make','abound','abundantly','also','passeth','glory','grace','intents','toward','every','our','resurrect','anoints','abba','redemption','above','all','that','on','anoints','his','physical','spiritual','jesus','glory','grace','fellowship','fight','form','sound','should','be','those','may','reward','fullness','us','things','which','make','for','are','power','pure','edify','worse','circumstances','offices','old','the','son','glorious','christ','sufferings','faith','work','evil','words','excellent','places','spirit','lord','resurrect','israel','mark','love','sufficiency','abound','every','good','appearance','filthiness','knowledge','heart','bodies','salt','son','Christ','another','oppose','inheritance','ask','peace','wills','consist','by','heavenly','worst','Lord','Spirit','Jesus','God','Christ','another','themselves','careful','Lord']);
   const isWeak = words => {
     const phraseText = words.join(' ');
     const completeEllipsis = phraseText === 'spiritual things with spiritual';
@@ -5507,7 +5514,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     if (start > 0 && !crossesBoundary(start - 1, end)) start--;
     else break;
   }
-  for (let step = 0; step < 5 && (trailingEdgeWords.has(sourceWords[end - 1]) || (['the father will','the manifold wisdom'].includes(originalWords.join(' ')) && end === originalEnd)); step++) {
+  for (let step = 0; step < 8 && (trailingEdgeWords.has(sourceWords[end - 1]) || (forceContinuePhrases.has(originalWords.join(' ')) && end === originalEnd)); step++) {
     if (end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
     else break;
   }
