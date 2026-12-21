@@ -1,6 +1,6 @@
 # KJV cross-check — revised 250-point source
 
-**Status:** Completed for the 88 statements revised in `revised-holy-spirit-250-point-source.md`.
+**Status:** Completed for the 110 statements revised in `revised-holy-spirit-250-point-source.md`.
 
 ## Scope and method
 
