@@ -616,7 +616,7 @@ for (const item of SUPPLEMENTARY_CASES) {
 
     searchPage.on('response', response => {
       const url = response.url();
-      if (/mSearchTabs\\.cfc|search.*result|criteria/i.test(url)) {
+      if (/mSearchTabs\.cfc|search.*result|criteria/i.test(url)) {
         responseTasks.push((async () => {
           let body = '';
           try { body = await response.text(); } catch (error) { body = '[response body unavailable: ' + String(error) + ']'; }
@@ -630,7 +630,7 @@ for (const item of SUPPLEMENTARY_CASES) {
       }
     });
     searchPage.on('requestfailed', request => {
-      if (/mSearchTabs\\.cfc|search.*result|criteria/i.test(request.url())) {
+      if (/mSearchTabs\.cfc|search.*result|criteria/i.test(request.url())) {
         failedRequests.push({ url: request.url(), error: request.failure()?.errorText || '' });
       }
     });
@@ -687,8 +687,8 @@ for (const item of SUPPLEMENTARY_CASES) {
       durationMs: Date.now() - startedAt
     };
 
-    fs.appendFileSync(SUPPLEMENTARY_JSONL_PATH, JSON.stringify(result) + '\\n');
-    const existing = fs.readFileSync(SUPPLEMENTARY_JSONL_PATH, 'utf8').split(/\\r?\\n/).filter(Boolean)
+    fs.appendFileSync(SUPPLEMENTARY_JSONL_PATH, JSON.stringify(result) + '\n');
+    const existing = fs.readFileSync(SUPPLEMENTARY_JSONL_PATH, 'utf8').split(/\r?\n/).filter(Boolean)
       .map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
     const latest = new Map();
     for (const row of existing) latest.set(row.caseId, row);
@@ -711,7 +711,7 @@ for (const item of SUPPLEMENTARY_CASES) {
     fs.renameSync(temp, SUPPLEMENTARY_REPORT_PATH);
 
     process.stdout.write('[SUPPLEMENTARY KJV CRITERIA ' + item.id + ' ' + item.point + '/' + SUPPLEMENTARY_CASES.length + '] ' +
-      result.status + ' — ' + item.reference + ' — ' + item.query + '\\n');
+      result.status + ' — ' + item.reference + ' — ' + item.query + '\n');
     await testInfo.attach(item.id + '-criteria-search.json', {
       body: JSON.stringify(result, null, 2),
       contentType: 'application/json'
