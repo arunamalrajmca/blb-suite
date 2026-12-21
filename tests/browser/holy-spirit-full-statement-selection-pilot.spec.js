@@ -419,7 +419,7 @@ function passageLinksFromHtml(html, baseUrl) {
 
 for (const item of CASES) {
   test('Criteria Search point ' + item.point + ': ' + item.query, async ({ page }, testInfo) => {
-    // Use a dedicated tab so this diagnostic cannot inherit a closed or repurposed fixture searchPage.
+    // Use a dedicated tab so this diagnostic cannot inherit a closed or repurposed fixture page.
     const searchPage = await page.context().newPage();
     test.setTimeout(60_000);
     const startedAt = Date.now();
