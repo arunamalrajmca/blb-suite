@@ -30,8 +30,8 @@
 ## Batch 4 result
 
 - Context-to-revised-point mapping: **20/20 mapped**.
-- Same-point BLB test coverage: **7 candidates have relevant cases** (63, 67, 69, 70, 71, 74, with point 75 having only cross-point verse overlap; candidates 70–71 share the same case set).
-- No same-point test case: **13 candidates**; these require targeted BLB searches or a reasoned query omission.
+- Same-point BLB test coverage: **6 candidates have relevant cases** (63, 67, 69, 70, 71, 74; candidates 70–71 share the same case set).
+- No same-point test case: **14 candidates**. Of these, candidate 75 has a partial cross-point verse overlap; the remaining 13 require targeted BLB searches or a reasoned query omission.
 - Clear query/wording concerns: candidates 62 and 68; candidates 70–71 are duplicate query variants; candidates 78–79 share one verse and prayer.
 - Doctrinal approval: **0 granted by this mapping report**.
 - Final-126 membership: **undecided**.
