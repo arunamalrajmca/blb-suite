@@ -3,10 +3,9 @@ Experimental CSV candidates,136
 Original run cases,24
 Supplementary run cases,62
 Exact candidate/query matches,5
-Candidates sharing source point with tested query but phrase differs,18
-Candidates without a same-point tested query,113
-Additional candidates with cross-point cited-reference overlap,8
-Candidates without same-point or cited-reference overlap,105
+Candidates without an exact tested-query phrase match,131
+Candidates with prior context-review records in Batch 1-3,60
+Candidates remaining for context-mapping review,76
 Structured passage links captured,0
 Manual doctrinal approval,0
 Final-126 membership decided,0
