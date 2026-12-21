@@ -348,6 +348,10 @@ for (const item of statements) {
 
 
 // Separate real-BLB Criteria Search query refinement tests; the original
+const CRITERIA_OUTPUT_DIR = path.join(ROOT, 'test-results');
+const CRITERIA_JSONL_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-kjv-criteria-refinement.jsonl');
+const CRITERIA_REPORT_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-kjv-criteria-refinement.json');
+
 // full-statement selection tests above remain independently selectable.
 // Candidate searches use concise KJV wording from the cited passages.
 // These are retrieval candidates, not doctrinal conclusions.
@@ -391,6 +395,26 @@ function passageLinks(frame) {
         /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?\/?$/i.test(url.pathname)
     };
   })).then(rows => rows.filter(row => row.isKjvPassage));
+}
+
+function passageLinksFromHtml(html, baseUrl) {
+  const links = [];
+  const anchorPattern = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  for (const match of String(html || '').matchAll(anchorPattern)) {
+    try {
+      const url = new URL(match[1].replace(/&amp;/g, '&'), baseUrl);
+      if (/(^|\.)blueletterbible\.org$/i.test(url.hostname) &&
+          /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?\/?$/i.test(url.pathname)) {
+        links.push({
+          text: match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240),
+          href: url.href,
+          isKjvPassage: true,
+          source: 'ajax-response'
+        });
+      }
+    } catch {}
+  }
+  return links;
 }
 
 for (const item of CASES) {
@@ -466,6 +490,7 @@ for (const item of CASES) {
         ajaxResponses.length ? 'AJAX_CAPTURED_NO_PASSAGE_LINKS' : 'SEARCH_PAGE_ONLY',
       pageText,
       pagePassageLinks: pageLinks,
+      ajaxPassageLinks,
       frames,
       ajaxResponses,
       failedRequests,
