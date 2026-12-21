@@ -1,0 +1,10 @@
+Measure,Count
+Experimental CSV candidates,136
+Original run cases,24
+Supplementary run cases,62
+Exact candidate/query matches,5
+Candidates sharing source point with tested query but phrase differs,0
+Candidates without a same-point tested query,131
+Structured passage links captured,0
+Manual doctrinal approval,0
+Final-126 membership decided,0
