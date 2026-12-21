@@ -49,10 +49,10 @@ async function inspectDestinationPage(extensionWorker, tabId) {
         bodyText: (document.body?.innerText || '').slice(0, 12000),
         verseLinks: Array.from(document.querySelectorAll('a[href]'))
           .map(anchor => ({
-            text: (anchor.innerText || anchor.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 120),
+            text: (anchor.innerText || anchor.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120),
             href: anchor.href
           }))
-          .filter(link => /\\/kjv\\//i.test(link.href) || /search\\.cfm/i.test(link.href) || /multiverse/i.test(link.href))
+          .filter(link => /\/kjv\//i.test(link.href) || /search\.cfm/i.test(link.href) || /multiverse/i.test(link.href))
           .slice(0, 100),
         formValues: Array.from(document.querySelectorAll('input, textarea, select'))
           .map(control => ({
