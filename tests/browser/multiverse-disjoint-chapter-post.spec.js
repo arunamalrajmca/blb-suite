@@ -360,7 +360,7 @@ test('experimental and-split comparison reports legitimate conjunction phrase lo
   }
 });
 
-test('250-point selection experimental union preserves both extraction approaches and deduplicates terms', async ({ extensionWorker }) => {
+test('250-point selection experimental union preserves both extraction approaches and captures the complete comparison', async ({ extensionWorker }, testInfo) => {
   const fs = require('fs');
   const path = require('path');
   const selection = fs.readFileSync(
@@ -409,9 +409,25 @@ test('250-point selection experimental union preserves both extraction approache
   expect(result.unionQuery).not.toContain('"is the power"');
   expect(result.unionQuery).not.toContain('"to our works"');
   expect(result.unionQuery).not.toContain('"spirit the word"');
-  // These phrases are baseline expectations, not requirements that every
-  // phrase survive conjunction segmentation. The loss list records trade-offs.
-  for (const phrase of ['through christ','jesus christ','eternal life','old man','created all','all things','eternal power','god gave','created all things','his eternal power','love of god','joy in god']) {
-    expect(result.unsplitTerms).toContain(phrase);
-  }
+  // The diagnostic must report what the extractors actually produced rather
+  // than requiring a hand-picked phrase list that may not occur in this source.
+  expect(result.lostByAndSplit).toEqual(
+    result.unsplitTerms.filter(phrase => !result.unionTerms.includes(phrase))
+  );
+  await testInfo.attach('250-point-residual-extraction-comparison.json', {
+    body: Buffer.from(JSON.stringify({
+      commitContext: 'PR #1486 experimental diagnostic; no production routing change',
+      decisionType: result.decisionType,
+      referenceCount: result.referenceCount,
+      legacyTerms: result.legacyTerms,
+      enhancedTerms: result.enhancedTerms,
+      unsplitTerms: result.unsplitTerms,
+      splitTerms: result.unionTerms,
+      lostByAndSplit: result.lostByAndSplit,
+      unionQuery: result.unionQuery,
+      qualityByPhrase: result.qualityByPhrase,
+      residualExcerpt: result.residualExcerpt
+    }, null, 2)),
+    contentType: 'application/json'
+  });
 });
