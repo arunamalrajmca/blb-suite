@@ -217,6 +217,8 @@ function writeCumulativeReport() {
     destinationsCaptured: results.filter(row => row.status === 'DESTINATION_CAPTURED').length,
     noDestination: results.filter(row => row.status === 'NO_DESTINATION').length,
     testErrors: results.filter(row => row.status === 'TEST_ERROR').length,
+    passageContentCaptured: results.filter(row => row.resultCaptureStatus === 'PASSAGE_CONTENT_CAPTURED').length,
+    searchPageOnly: results.filter(row => row.resultCaptureStatus === 'SEARCH_PAGE_ONLY').length,
     results
   };
   const temporaryPath = REPORT_PATH + '.tmp';
