@@ -14,6 +14,26 @@
 
 The 18 are candidate rows, not 18 distinct source points. They cover 16 distinct source points because points 110 and 136 each have two candidate rows.
 
+## Cross-point cited-reference check
+
+I also compared each candidate's revised-source citation(s) with all references captured in the 86 BLB cases, without requiring the source-point numbers to match. This found two additional candidate rows whose cited passage was tested under a different source point:
+
+| Candidate source point | Candidate phrase | Candidate's cited reference | Test that captured the same reference | Assessment |
+|---:|---|---|---|---|
+| 15 | newness of life | Rom 6:4 | Point 14: `walk in newness of life` → Rom 6:4 | **Direct passage overlap across points.** This candidate has relevant test evidence despite having no test labelled point 15. |
+| 174 | wills that all things consist by christ | Col 1:17 | Point 173: `by him all things consist` → Col 1:17 | **Direct passage overlap across points.** The verse was retrieved under point 173; the candidate's added Father/Spirit agency wording is not supported by that phrase or verse. |
+
+The candidate “our old man” at point 16 also overlaps Galatians 2:20, which was tested under point 10; it was already counted among the 18 same-point/different-phrase rows, so it is not an additional candidate.
+
+The mutually exclusive inventory is therefore:
+
+- 5 exact phrase matches.
+- 18 same-point, different-phrase candidates.
+- 2 further candidates with a cited-reference match under another point.
+- 111 candidates with neither a same-point test nor an exact cited-reference overlap in the 86-case evidence.
+
+This is a stronger reconciliation than comparing point numbers alone. The last 111 are **not yet proven untested**: a different query could still retrieve a relevant passage not listed as the candidate's primary citation.
+
 ## Candidate-by-candidate triage
 
 | Source point | Candidate phrase | Executed query evidence | Preliminary coverage assessment |
