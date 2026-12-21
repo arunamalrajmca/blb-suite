@@ -594,3 +594,142 @@ test('250-point selection experimental union preserves both extraction approache
     contentType: 'application/json'
   });
 });
+
+test('builds a live Criteria Search review report for production and experimental residual phrases', async ({ extensionWorker }, testInfo) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const selection = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+
+  const comparison = await extensionWorker.evaluate(async rawSelection => {
+    await ensureKjvVerseCorpusLoaded();
+    const decision = await classifySelectionForBlb(rawSelection);
+    const refs = decision.refs || [];
+    const excluded = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+    const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
+      .map(match => normalizeKjvPassageWords(match[1]).join(' '))
+      .filter(Boolean);
+    const productionTerms = [...new Set(parseTerms(decision.kjvPassageQuery))];
+    const contextComparison = buildExperimentalContextPreservingResidualComparison(
+      decision.remainingText || '',
+      excluded
+    );
+    const quality = buildExperimentalContextResidualQualityStage(contextComparison);
+    return {
+      decisionType:decision.type,
+      referenceCount:refs.length,
+      productionTerms,
+      experimentalTerms:quality.terms,
+      qualityResults:quality.results,
+      searchBaseUrl:BLBShared.urls.blbSearch
+    };
+  }, selection);
+
+  expect(comparison.productionTerms).toHaveLength(8);
+  expect(comparison.experimentalTerms).toHaveLength(136);
+  expect(new Set(comparison.experimentalTerms).size).toBe(136);
+
+  const qualityByTerm = new Map(
+    comparison.qualityResults
+      .filter(item => item.outputPhrase)
+      .map(item => [item.outputPhrase, item])
+  );
+  const productionSet = new Set(comparison.productionTerms);
+  const experimentalSet = new Set(comparison.experimentalTerms);
+  const allTerms = [...new Set([...comparison.productionTerms, ...comparison.experimentalTerms])];
+  const rows = allTerms.map(phrase => {
+    const result = qualityByTerm.get(phrase);
+    const url = new URL(comparison.searchBaseUrl);
+    url.searchParams.set('Criteria', phrase);
+    return {
+      phrase,
+      baseline:productionSet.has(phrase),
+      experimental:experimentalSet.has(phrase),
+      qualityStatus:result?.status || 'baseline-only',
+      sourcePoint:result?.sourcePoint ?? '',
+      context:result?.context || '',
+      url:url.toString()
+    };
+  });
+  const overlap = rows.filter(row => row.baseline && row.experimental).length;
+  expect(overlap).toBe(4);
+  expect(rows).toHaveLength(140);
+
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[char]);
+  const htmlRows = rows.map((row,index) => `<tr>
+    <td>${index+1}</td>
+    <td><a href="${escapeHtml(row.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(row.phrase)}</a></td>
+    <td>${row.baseline ? 'Yes' : '—'}</td>
+    <td>${row.experimental ? 'Yes' : '—'}</td>
+    <td>${escapeHtml(row.qualityStatus)}</td>
+    <td>${escapeHtml(row.sourcePoint)}</td>
+    <td>${escapeHtml(row.context)}</td>
+    <td contenteditable="true" aria-label="Manual relevance rating"></td>
+    <td contenteditable="true" aria-label="Returned verse count"></td>
+    <td contenteditable="true" aria-label="Useful verse references and notes"></td>
+  </tr>`).join('');
+  const html = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KJV Scripture Tools — Live Criteria Search Review</title>
+<style>
+body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#222}h1{font-size:22px}
+p{max-width:1000px}table{border-collapse:collapse;width:100%;margin-top:18px}
+th,td{border:1px solid #bbb;padding:7px;vertical-align:top;text-align:left}
+th{position:sticky;top:0;background:#f2f2f2}td[contenteditable=true]{min-width:120px;background:#fffde8}
+td:nth-child(2){min-width:180px}td:nth-child(7){min-width:260px}
+small{color:#555}.warning{border-left:4px solid #a66;padding:8px 12px;background:#faf6ee}
+</style></head>
+<body>
+<h1>Live Criteria Search phrase review</h1>
+<p><strong>Source:</strong> fixed 250-point selection. <strong>Production baseline:</strong> ${comparison.productionTerms.length} phrases.
+<strong>Experimental:</strong> ${comparison.experimentalTerms.length} phrases.
+<strong>Shared:</strong> ${overlap}. <strong>Unique phrases to review:</strong> ${rows.length}.</p>
+<p class="warning"><strong>Important:</strong> each phrase link opens the real Blue Letter Bible Criteria Search page. This report does not automatically retrieve, scrape, or score BLB result pages. Review the returned verses manually and record relevance, verse count, and useful references in the editable cells or attached CSV.</p>
+<p>Use the same KJV translation and the same search settings for every phrase. A large result count is not a quality score. Judge whether the returned verses actually express the phrase in context.</p>
+<table><thead><tr><th>#</th><th>Phrase (open actual search)</th><th>Baseline</th><th>Experimental</th><th>Experimental stage</th><th>Source point</th><th>Original context</th><th>Relevance</th><th>Verse count</th><th>Useful references / notes</th></tr></thead>
+<tbody>${htmlRows}</tbody></table>
+</body></html>`;
+
+  const csvCell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+  const csv = [
+    ['phrase','baseline','experimental','quality_status','source_point','source_context','criteria_search_url','manual_relevance','returned_verse_count','useful_verse_references','notes'].map(csvCell).join(','),
+    ...rows.map(row => [
+      row.phrase,row.baseline,row.experimental,row.qualityStatus,row.sourcePoint,row.context,row.url,'','','',''
+    ].map(csvCell).join(','))
+  ].join('\n');
+
+  await testInfo.attach('live-criteria-search-review.html', {
+    body:Buffer.from(html),
+    contentType:'text/html'
+  });
+  await testInfo.attach('live-criteria-search-review.csv', {
+    body:Buffer.from(csv),
+    contentType:'text/csv'
+  });
+  await testInfo.attach('live-criteria-search-review-summary.json', {
+    body:Buffer.from(JSON.stringify({
+      method:'Individual live Criteria Search links; no automated BLB result-page extraction',
+      productionRoutingChanged:false,
+      productionPhraseCount:comparison.productionTerms.length,
+      experimentalPhraseCount:comparison.experimentalTerms.length,
+      sharedPhraseCount:overlap,
+      uniquePhraseCount:rows.length,
+      manualReviewRequired:true,
+      rows
+    },null,2)),
+    contentType:'application/json'
+  });
+
+  console.log('Live Criteria Search review report generated', JSON.stringify({
+    productionPhraseCount:comparison.productionTerms.length,
+    experimentalPhraseCount:comparison.experimentalTerms.length,
+    sharedPhraseCount:overlap,
+    uniquePhraseCount:rows.length,
+    manualReviewRequired:true
+  }));
+});
