@@ -21,6 +21,12 @@ I also compared each candidate's revised-source citation(s) with all references 
 | Candidate source point | Candidate phrase | Candidate's cited reference | Test that captured the same reference | Assessment |
 |---:|---|---|---|---|
 | 15 | newness of life | Rom 6:4 | Point 14: `walk in newness of life` → Rom 6:4 | **Direct passage overlap across points.** This candidate has relevant test evidence despite having no test labelled point 15. |
+| 127 | christ may dwell in our hearts | Eph 3:16-17 | Point 128: `rooted and grounded in love` → Eph 3:17 | **Contextual verse overlap only.** The test returns verse 17, not the candidate's central wording in verse 17's preceding context at verse 16. It is not a direct query match. |
+| 127 | will of god | Eph 3:16-17 | Point 128: `rooted and grounded in love` → Eph 3:17 | **Weak/contextual overlap only.** The shared passage range is not evidence that the candidate phrase “will of God” was retrieved. |
+| 129 | the love of christ which passeth knowledge | Eph 3:16-19 | Point 128: `rooted and grounded in love` → Eph 3:17 | **Contextual overlap only.** The tested verse is part of the prayer's context but is not the candidate's distinctive wording in verse 19. |
+| 129 | we may know the love of christ | Eph 3:16-19 | Point 128: `rooted and grounded in love` → Eph 3:17 | **Contextual overlap only.** Same limitation as the preceding candidate; Ephesians 3:19 needs its own query. |
+| 130 | may be filled with all the fullness of god | Eph 3:16-19 | Point 128: `rooted and grounded in love` → Eph 3:17 | **Contextual overlap only.** Ephesians 3:17 is in the prayer's context, but the candidate's distinctive wording is in verse 19 and remains untested. |
+| 145 | able to stand on the spiritual battlefield | Eph 6:11-17 | Point 250: `sword of the Spirit which is the word of God` → Eph 6:17 | **Partial passage overlap.** The tested verse is one component of the armour passage; the candidate's broad battlefield claim is not directly tested by the sword query. |
 | 174 | wills that all things consist by christ | Col 1:17 | Point 173: `by him all things consist` → Col 1:17 | **Direct passage overlap across points.** The verse was retrieved under point 173; the candidate's added Father/Spirit agency wording is not supported by that phrase or verse. |
 
 The candidate “our old man” at point 16 also overlaps Galatians 2:20, which was tested under point 10; it was already counted among the 18 same-point/different-phrase rows, so it is not an additional candidate.
@@ -29,8 +35,10 @@ The mutually exclusive inventory is therefore:
 
 - 5 exact phrase matches.
 - 18 same-point, different-phrase candidates.
-- 2 further candidates with a cited-reference match under another point.
-- 111 candidates with neither a same-point test nor an exact cited-reference overlap in the 86-case evidence.
+- 8 further candidates with a cited-reference overlap under another point.
+- 105 candidates with neither a same-point test nor a cited-reference overlap in the 86-case evidence.
+
+There are 9 cross-point overlap rows in total when the point-16 “our old man”/Galatians 2:20 overlap is included. One is already in the 18 same-point rows, leaving 8 additional candidates. The 105 remaining candidates are **not proven untested**: a different query could still retrieve a relevant passage not listed as the candidate's primary citation.
 
 This is a stronger reconciliation than comparing point numbers alone. The last 111 are **not yet proven untested**: a different query could still retrieve a relevant passage not listed as the candidate's primary citation.
 
