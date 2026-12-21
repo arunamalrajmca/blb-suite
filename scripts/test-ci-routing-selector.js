@@ -229,6 +229,7 @@ try {
     'tests/browser/native-prerender-activation.spec.js',
     'tests/browser/native-pdf-context-menu-x11.spec.js',
     'tests/browser/message-port-forwarding.spec.js',
+    'tests/browser/holy-spirit-full-statement-selection-pilot.spec.js',
     'tests/browser/study-session-popup-ui-regression.spec.js',
     'tests/browser/study-auto-stop-ui-state-regression.spec.js',
     'tests/browser/study-session-concurrency.spec.js',
