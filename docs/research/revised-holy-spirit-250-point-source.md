@@ -17,7 +17,7 @@
 7. He is given to us and indwells us (Rom. 5:5, 8:9, 8:11, 1 Cor. 3:16, 6:19, 1 Thess. 4:8).
 8. He sheds the love of God abroad in our hearts (Rom. 5:5).
 9. Our joy in God is through Christ by the Spirit (Rom. 5:11).
-10. He spiritually baptizes us into Jesus Christ (Rom. 6:3, Gal. 2:20).
+10. Romans 6:3 says believers are baptized into Jesus Christ and into His death. Galatians 2:20 separately says Paul is crucified with Christ; it does not describe a baptism. Neither passage explicitly identifies the Holy Spirit as the baptizing agent (Rom. 6:3; Gal. 2:20).
 11. He spiritually baptizes us into His death (Rom. 6:3).
 12. He spiritually buries us with Him (Rom. 6:4).
 13. He spiritually raises us up with Him (Rom. 6:4, Col. 2:12, Eph. 2:6).
@@ -32,7 +32,7 @@
 22. Those who are after the Spirit mind the things of the Spirit; Romans 8:5 contrasts the mind set on the flesh with the mind set on the Spirit and does not explicitly describe this as keeping us focused on the Father's will (Rom. 8:5).
 23. He gives us peace if we keep ourselves spiritually minded (Rom. 8:6, Phil. 4:7, Col. 3:15, 2 Thess. 3:16).
 24. He frees us from bondage to the flesh (Rom. 8:9).
-25. He gives us life because He is life (Rom. 8:6,10, 2 Cor. 3:6, Gal. 6:8).
+25. To be spiritually minded is life and peace (Rom. 8:6). The distinct statements in Romans 8:10, 2 Corinthians 3:6, and Galatians 6:8 are listed separately in Appendix A; they should not be merged into one claim.
 26. He makes us alive in our mortal bodies by dwelling in us (Rom. 8:11, Eph. 2:1,5).
 27. He helps us to put to death the sinful deeds of the body (Rom. 8:13, Col. 3:5).
 28. He leads us because we are the sons of God (Rom. 8:14, Gal. 5:18).
@@ -58,7 +58,7 @@
 48. He gives us joy (Rom. 14:17, 15:13).
 49. Believers are instructed to follow the things that make for peace and the things by which one may edify another. Romans 14:19 does not explicitly identify the Spirit as the agent helping us do so (Rom. 14:19).
 50. The OT He inspired is for our learning (Rom. 15:4).
-51. The Scriptures He inspired provide comfort and hope through patience (Rom. 15:4, 1 Thess. 1:10, 3:7, 2 Thess. 2:17, 3:5).
+51. The things written aforetime were written for our learning, that through patience and comfort of the scriptures we might have hope (Rom. 15:4). The other references formerly grouped here concern distinct subjects and are not additional proof of this statement.
 52. The God of hope fills believers with all joy and peace in believing, that they may abound in hope through the power of the Holy Ghost. Romans 15:13 names God as the one who fills believers and the Holy Ghost's power as the means by which they abound in hope (Rom. 15:13).
 53. He sets us apart for God’s good use (Rom. 15:16, 1 Cor. 6:11, 2 Thess. 2:13).
 54. He persuades us through love (Rom. 15:30).
@@ -163,7 +163,7 @@
 153. Believers are to let their conversation be as it becometh the gospel of Christ. The correct reference is Philippians 1:27, not 1:29 (Phil. 1:27).
 154. He helps us to never be terrified by our adversaries (Phil. 1:28).
 155. We have fellowship in the Spirit (Phil. 2:1).
-156. Believers are exhorted to let the mind that was in Christ Jesus be in them. First Thessalonians 5:13 separately instructs believers to esteem their leaders very highly in love; neither reference explicitly identifies the Spirit as the agent producing the humble mind of Christ (Phil. 2:5, 1 Thess. 5:13).
+156. Believers are exhorted to let the mind be in them which was also in Christ Jesus. Philippians 2:1–5 connects this exhortation with fellowship of the Spirit, unity, and humility, but verse 5 does not explicitly identify the Spirit as the agent producing the mind of Christ (Phil. 2:1–5).
 157. Believers are to be blameless and harmless, the sons of God, in the midst of a crooked and perverse nation. Philippians 2:15 gives this description and instruction but does not explicitly identify the Spirit as the agent (Phil. 2:15).
 158. Believers are to hold forth the word of life; Paul says this would give him cause to rejoice in the day of Christ. Philippians 2:16 does not state that the Spirit gave the Word of Life or causes the rejoicing (Phil. 2:16).
 159. We worship in the Spirit (Phil. 3:3).
@@ -180,7 +180,7 @@
 170. Paul prays that believers may be strengthened with all might according to God's glorious power, unto all patience and longsuffering with joyfulness. Colossians 1:11 does not explicitly identify the Spirit as the agent (Col. 1:11).
 171. God the Father has delivered believers from the power of darkness. Colossians 1:13 attributes this deliverance to the Father and does not explicitly identify the Spirit as the agent (Col. 1:13).
 172. God the Father has translated believers into the kingdom of His dear Son. Colossians 1:13 attributes this action to the Father and does not explicitly identify the Spirit as the agent (Col. 1:13).
-173. All of creation, everything that exists that was from the Father, by Jesus Christ, through the Spirit (Col. 1:16, Job 26:13, Gen. 1:2, Luke 1:35).
+173. All things were created by Jesus Christ and for Him, and by Him all things consist (Col. 1:16–17). The distinct statements in Genesis 1:2, Job 26:13, and Luke 1:35 are listed separately in Appendix A; these passages do not collectively establish a single formula that everything is from the Father, by Christ, and through the Spirit.
 174. By Christ all things consist. Colossians 1:17 identifies Christ as the one in whom all things consist; it does not state that the Father wills this through the Spirit (Col. 1:17).
 175. Believers are reconciled in the body of Christ's flesh through death, to be presented holy and unblameable and unreproveable in God's sight. Colossians 1:22 does not say that the Spirit made this happen at the moment of belief (Col. 1:22; compare 1 Thess. 3:13).
 176. He helps us to be aware of false teachers (Col. 2:8).
@@ -192,12 +192,12 @@
 182. He through the Word motivates us to sing with grace in our hearts (Col. 3:16).
 183. Believers are instructed that whatsoever they do in word or deed, they should do it heartily, as to the Lord. Colossians 3:23 does not explicitly identify the Spirit as the agent of this instruction (Col. 3:23).
 184. Believers are told that of the Lord they shall receive the reward of the inheritance, for they serve the Lord Christ. Colossians 3:24 does not explicitly say that the Spirit teaches this (Col. 3:24).
-185. Paul asks for an open door to speak the mystery of Christ and to make it manifest as he ought to speak; the Thessalonians' faith also caused the word of the Lord to sound out. These passages support gospel proclamation in difficult circumstances, but do not explicitly identify the Spirit as the agent giving courage (Col. 4:3-4, 1 Thess. 1:8).
+185. Paul asks for an open door to speak the mystery of Christ and to make it manifest as he ought to speak (Col. 4:3–4). First Thessalonians 1:8 separately reports that the word of the Lord sounded out from the Thessalonian believers; it is listed as a distinct proclamation statement in Appendix A.
 186. Believers are instructed to walk in wisdom toward them that are without, redeeming the time. Colossians 4:5 does not explicitly identify the Spirit as the agent of this instruction (Col. 4:5).
 187. Believers are instructed to let their speech be alway with grace, seasoned with salt, and to speak the truth in love and show all meekness unto all men. These are direct instructions in the cited passages; they do not explicitly identify the Spirit as the agent producing each quality (Col. 4:6, Eph. 4:15, Tit. 3:2).
 188. Paul remembers the Thessalonians' work of faith, labour of love, and patience of hope in our Lord Jesus Christ. First Thessalonians 1:3 describes their work and endurance; it does not explicitly say the Spirit produces each element (1 Thess. 1:3).
 189. Paul remembers and gives thanks for the Thessalonians, knowing their election of God. The correct reference is 1 Thessalonians 1:4, not 1:3 (1 Thess. 1:4).
-190. Christ has brought life and immortality to light through the gospel. First Thessalonians 1:5 separately describes the gospel coming in power, in the Holy Ghost, and in much assurance; neither verse says that the Spirit convicts hearers in the wording of this source point (1 Thess. 1:5; 2 Tim. 1:10).
+190. Christ hath abolished death, and hath brought life and immortality to light through the gospel (2 Tim. 1:10). First Thessalonians 1:5 separately describes how the gospel came to the Thessalonians—in power, in the Holy Ghost, and in much assurance—and is listed as a distinct statement in Appendix A.
 191. First Thessalonians 1:5 describes how the gospel came to the Thessalonians—in word, power, in the Holy Ghost, and in much assurance. It does not directly state that believers approach others in the Spirit through the power of the gospel (1 Thess. 1:5).
 192. He helps us to become an example to all believers (1 Thess. 1:7, 2 Thess. 3:9, 1 Tim. 4:12).
 193. He helps us to suffer with joy (1 Thess. 1:16).
@@ -257,13 +257,76 @@
 247. Believers who have believed in God should be careful to maintain good works. Titus 3:8 states this exhortation; it does not explicitly identify the Spirit as the agent (Tit. 3:8).
 248. Paul prays that the communication of Philemon's faith may become effectual through the acknowledging of every good thing which is in him in Christ Jesus. Philemon 1:6 does not say that the Spirit energizes other believers (Phm. 1:6).
 249. He moves us to take on the consequence of others, as Christ did for us (Phil. 18).
-250. Finally, the Word He inspired is for us: it is a Hammer (Jer. 23:29) with which to break the hard heart; it is a Critic/Discerner (Heb. 4:12) of the thoughts and intents of the heart; it is a Mirror (2 Cor. 3:18; Jas. 1:25) to reveal the true condition of man; it is a Laver (Eph. 5:26; Ps. 119:11; John 15:3) for the washing of the defiled; it is Seed (Luke 8:11; 1 Pet. 1:23) for the soil; it is the Sun (Ps. 19:1-6) for the seed sown; it is the Rain and the Snow (Isa. 55:10-11) for the seed sown; it is Food (Job 23:12) for the hungry—milk for babes (1 Cor. 3:2; Heb. 5:12-13), bread for the more mature (Deut. 8:3; Isa. 55:1-2), strong meat for the full grown (1 Cor. 3:2; Heb. 5:12-14), and honey for all (Ps. 19:10); it is Gold (Ps. 19:10; 119:72) for the poor; it is a Lamp (Ps. 119:105; Prov. 6:23; 2 Cor. 4:6; 2 Pet. 1:19) for the traveler; it is a Sword (Eph. 6:17; Heb. 4:12; Rev. 19:15) for the soldier; and it is Fire (Jer. 20:9; 23:29; Ps. 39:3) to impel the believer to service. Each image has its own cited passage; Hebrews 4:12 specifically supports the discerner image.
+250. The former combined illustration list is not retained as one statement. Its individually supportable illustrations, contextual comparisons, and omissions are classified in Appendix B. The appendix is an editorial review aid, not an approved expansion of the final 126-query set.
 
 ---
 
+## Appendix A — Claims separated from combined source points
+
+These are independently worded candidates separated from former points 25, 173, 185, and 190. They are not yet assigned new source-point numbers and are not approved additions to the final 126-query set. Each requires its own KJV context review and Criteria Search query decision.
+
+### Former point 25 — distinct statements about life
+
+- Romans 8:10 says that if Christ be in believers, the body is dead because of sin, but the Spirit is life because of righteousness (Rom. 8:10).
+- In the context of the new-testament ministry, “the spirit giveth life” (2 Cor. 3:6).
+- He that soweth to the Spirit shall of the Spirit reap life everlasting (Gal. 6:8).
+
+### Former point 173 — distinct creation and conception passages
+
+- The Spirit of God moved upon the face of the waters (Gen. 1:2).
+- By His Spirit God garnished the heavens (Job 26:13).
+- The Holy Ghost shall come upon Mary, and the power of the Highest shall overshadow her, in connection with the conception of Jesus (Luke 1:35).
+
+### Former point 185 — distinct proclamation statement
+
+- From the Thessalonian believers sounded out the word of the Lord (1 Thess. 1:8). This concerns the spread of the word of the Lord, not Paul's request concerning the mystery of Christ in Colossians 4:3–4.
+
+### Former point 190 — distinct gospel-reception statement
+
+- The gospel came to the Thessalonians not in word only, but also in power, in the Holy Ghost, and in much assurance (1 Thess. 1:5). This is distinct from Christ bringing life and immortality to light through the gospel (2 Tim. 1:10).
+
+## Appendix B — Former point 250: individual illustration dispositions
+
+The following 20 illustrations are recommended for retention as separate, independently worded source candidates. This recommendation does not automatically place them in the final 126-query set.
+
+1. **Jeremiah 23:29 — fire and hammer:** God's Word is compared to fire and to a hammer that breaketh the rock in pieces. Do not add “hard heart.”
+2. **Jeremiah 20:9 — burning fire:** Jeremiah describes God's Word as a burning fire shut up in his bones.
+3. **Hebrews 4:12 — discerner:** The Word of God is quick, powerful, and a discerner of the thoughts and intents of the heart.
+4. **James 1:23–25 — mirror:** The hearer who is not a doer is compared to a man beholding his natural face in a glass.
+5. **Ephesians 5:26 — washing:** Christ sanctifies and cleanses the church with the washing of water by the Word.
+6. **Psalm 119:11 — Word hidden in the heart:** The psalmist says he has hid God's Word in his heart.
+7. **John 15:3 — cleansing by Christ's word:** Christ tells His disciples they are clean through the word He has spoken.
+8. **Luke 8:11 — seed:** The seed is explicitly interpreted as the Word of God.
+9. **1 Peter 1:23 — incorruptible seed:** Believers are born again by incorruptible seed, by the Word of God.
+10. **Isaiah 55:10–11 — rain and snow:** God's Word is compared with rain and snow that accomplish the purpose for which He sends them.
+11. **Job 23:12 — necessary food:** Job esteemed the words of God's mouth more than his necessary food.
+12. **Deuteronomy 8:3 — living by every word:** In Israel's wilderness instruction, man is taught that he doth not live by bread only, but by every word proceeding out of the mouth of the LORD. Preserve the Israel-specific context.
+13. **1 Corinthians 3:1–4 — milk and immaturity:** Paul uses milk to describe the Corinthians' spiritual immaturity.
+14. **Hebrews 5:11–14 — milk and strong meat:** The passage contrasts milk with strong meat and describes maturity in understanding. Keep distinct from 1 Corinthians 3.
+15. **Psalm 19:7–11 — gold and honey:** The Lord's law and judgments are compared with fine gold and honey.
+16. **Psalm 119:72 — greater than wealth:** The law of God's mouth is valued above thousands of gold and silver.
+17. **Psalm 119:105 — lamp and light:** God's Word is a lamp unto the psalmist's feet and a light unto his path.
+18. **Proverbs 6:20–23 — commandment and law as light:** The commandment is a lamp and the law is light.
+19. **2 Peter 1:19 — light in a dark place:** The prophetic word is described as a light that shineth in a dark place.
+20. **Ephesians 6:17 — sword of the Spirit:** The sword of the Spirit is explicitly identified as the Word of God.
+
+### Separate contextual illustrations — not direct proof that the Word itself is the same image
+
+- **2 Corinthians 3:18:** Beholding the Lord's glory as in a glass and being transformed. Keep distinct from the mirror illustration in James 1.
+- **2 Corinthians 4:6:** God's light shines in hearts through the knowledge of His glory in Christ. This is an illumination passage, not an explicit Word-as-lamp statement.
+- **Revelation 19:15:** A sharp sword proceeds from Christ's mouth in the judgment scene. Do not equate this without qualification with the sword of the Spirit in Ephesians 6:17.
+
+### Omit from this Word-illustration collection
+
+- **Psalm 19:1–6:** Creation declares God's glory and describes the sun's course; it does not establish the proposed “sun for the seed sown” connection.
+- **Psalm 39:1–3:** The psalmist's heart grows hot while he muses; the passage does not identify God's Word as the fire.
+- **Isaiah 55:1–2:** The invitation to eat and drink may be studied separately as an invitation to receive God's provision, but it is not direct proof that God's Word is food.
+
+**Numbering and query status:** The 20 retained illustrations and the other separated claims above remain unnumbered editorial candidates. No new numbered source points have been created, no existing point numbers have been shifted, and no candidate has been added to or removed from the final 126-query set by this appendix. Final source-point numbering and 126-query membership remain a later review decision.
+
 ## Editorial change log
 
-- Revised source points: 112 of 250.
+- Revised source points: 120 of 250. Eight additional source points were revised in this pass; Appendix A and Appendix B contain unnumbered separated candidates.
 - Corrected or qualified claims concerning the identity of the agent, the wording of the cited passage, and the scope of multi-verse claims.
 - Corrected references include Ephesians 1:19-20; Ephesians 3:10; Philippians 1:27; 1 Thessalonians 1:4; 2 Timothy 1:6; 2 Timothy 1:13-14; Titus 2:11-12; and Philemon 1:6.
 - Separated the fellow-citizen statement in Ephesians 2:19 from the temple/habitation statement in Ephesians 2:21-22.
