@@ -4,7 +4,7 @@
 
 **Important verification status:** These are proposed search strings, not confirmed BLB search outcomes. No live BLB rerun has been performed for these replacements. Do not mark them as accepted or production-ready until the actual BLB Criteria Search result is checked against the source context.
 
-**Actions:** 60 REPLACE · 2 DROP. Each entry includes the original phrase, source point, proposed KJV wording, reference, and reason.
+**Actions:** 58 REPLACE · 4 DROP. Each entry includes the original phrase, source point, proposed KJV wording, reference, and reason.
 
 | # | Original phrase | Point | Action | Proposed KJV search phrase | Verse | Reason |
 |---:|---|---:|---|---|---|---|
@@ -19,7 +19,7 @@
 | 14 | `adoption because he will` | 29 | **REPLACE** | `the Spirit of adoption, whereby we cry, Abba, Father` | Romans 8:15 | Restores the exact KJV clause; removes explanatory wording absent from the verse. |
 | 16 | `children of god` | 30 | **REPLACE** | `the Spirit itself beareth witness with our spirit` | Romans 8:16 | More distinctive and directly tied to the source statement about the Spirit's witness. |
 | 18 | `until the redemption of our physical bodies` | 32 | **REPLACE** | `the redemption of our body` | Romans 8:23 | Uses the exact KJV expression, not the paraphrase 'physical bodies'. |
-| 20 | `christ through the spirit` | 35 | **REPLACE** | `whom he did predestinate, them he also called` | Romans 8:30 | The source statement is a theological summary; this phrase anchors the cited verse's actual wording. Confirm the intended clause before keeping. |
+| 20 | `christ through the spirit` | 35 | **REPLACE** | `them he also glorified` | Romans 8:30 | Uses the KJV clause that directly expresses the source point's reference to future glory. |
 | 21 | `casting away of israel` | 39 | **REPLACE** | `the casting away of them` | Romans 11:15 | Uses the KJV wording and removes interpretive expansion. |
 | 23 | `able to put on the lord` | 44 | **REPLACE** | `put ye on the Lord Jesus Christ` | Romans 13:14 | Exact KJV imperative; concise and distinctive. |
 | 24 | `lord jesus christ` | 44 | **REPLACE** | `put ye on the Lord Jesus Christ` | Romans 13:14 | The current phrase is far too common; add the distinctive verb from the verse. |
@@ -27,7 +27,7 @@
 | 31 | `body of christ` | 66 | **REPLACE** | `by one Spirit are we all baptized into one body` | 1 Corinthians 12:13 | The generic phrase is used in several contexts; the complete clause captures the source's baptism claim. |
 | 36 | `the father also anoints us` | 73 | **REPLACE** | `hath anointed us` | 2 Corinthians 1:21 | Uses the KJV's actual wording instead of a paraphrase. |
 | 39 | `day by day` | 84 | **REPLACE** | `the inward man is renewed day by day` | 2 Corinthians 4:16 | The current phrase is extremely broad; the full KJV clause identifies the intended renewal. |
-| 41 | `through the word` | 89 | **REPLACE** | `we walk by faith, not by sight` | 2 Corinthians 5:7 | The cited verse does not say 'through the word'; this phrase corrects the search anchor to the actual verse. Reconsider the source statement's wording. |
+| 41 | `through the word` | 89 | **DROP** | — | 2 Corinthians 5:7 | The proposed replacement described walking by faith, not receiving help through the inspired Word. The cited verse does not support the original claim; do not substitute an unrelated phrase merely to retain the candidate. |
 | 43 | `fear of god` | 90 | **REPLACE** | `perfecting holiness in the fear of God` | 2 Corinthians 7:1 | Adds the distinctive surrounding KJV wording to narrow the generic phrase. |
 | 44 | `is able to make all grace abound toward us` | 92 | **REPLACE** | `God is able to make all grace abound toward you` | 2 Corinthians 9:8 | Corrects the paraphrase's pronoun and restores the KJV wording. |
 | 50 | `spiritual blessings in heavenly places that we have` | 110 | **REPLACE** | `blessed us with all spiritual blessings in heavenly places in Christ` | Ephesians 1:3 | Removes explanatory wording and restores the verse's exact sequence. |
