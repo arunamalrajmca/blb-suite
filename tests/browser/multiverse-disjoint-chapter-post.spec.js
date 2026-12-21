@@ -324,7 +324,7 @@ test('250-point selection experimental union preserves both extraction approache
       unionTerms:union.terms,
       unionQuery:union.unionQuery,
       qualityByPhrase:Object.fromEntries(
-        [...new Set([...String(union.legacyQuery || '').matchAll(/"([^"]+)"/g), ...String(union.enhancedQuery || '').matchAll(/"([^"]+)"/g)].map(match => normalizeKjvPassageWords(match[1]).join(' '))]
+        [...new Set([...String(union.legacyQuery || '').matchAll(/"([^"]+)"/g), ...String(union.enhancedQuery || '').matchAll(/"([^"]+)"/g)].map(match => normalizeKjvPassageWords(match[1]).join(' ')))]
           .map(phrase => [phrase, isExperimentalUnionResidualPhraseQualityCandidate(phrase)])
       ),
       residualExcerpt:residual.slice(0,500)
