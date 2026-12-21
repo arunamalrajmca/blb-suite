@@ -367,7 +367,11 @@ test('250-point selection compares production baseline with context-preserving a
     path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
     'utf8'
   );
-  const comparison = await extensionWorker.evaluate(async rawSelection => {
+  const labels = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '../fixtures/context-residual-quality-labels.json'),
+    'utf8'
+  ));
+  const comparison = await extensionWorker.evaluate(async ({rawSelection, labelEntries}) => {
     await ensureKjvVerseCorpusLoaded();
     const decision = await classifySelectionForBlb(rawSelection);
     const refs = decision.refs || [];
@@ -402,16 +406,31 @@ test('250-point selection compares production baseline with context-preserving a
       contextQualityResults:contextQuality.results,
       contextOnlyTerms:contextPreserving.terms.filter(term => !productionSet.has(term)),
       productionOnlyTerms:productionTerms.filter(term => !contextSet.has(term)),
-      contextsByPhrase:contextPreserving.contextsByPhrase
+      contextsByPhrase:contextPreserving.contextsByPhrase,
+      referenceReview:labelEntries.map(label => {
+        const result = contextQuality.results.find(item => item.phrase === label.phrase);
+        return {
+          phrase:label.phrase,
+          referenceLabel:label.referenceLabel,
+          qualityStatus:result?.status || 'missing',
+          outputPhrase:result?.outputPhrase || null,
+          reason:result?.reason || 'candidate missing from context-preserving output',
+          sourcePoint:result?.sourcePoint ?? null,
+          contexts:result?.contexts || []
+        };
+      })
     };
-  }, selection);
+  }, {rawSelection:selection, labelEntries:labels.entries});
 
   console.log('250-point production versus context-preserving comparison', JSON.stringify(comparison));
   expect(comparison.referenceCount).toBeGreaterThan(20);
   expect(comparison.residualUnitCount).toBeGreaterThan(200);
   expect(comparison.productionTerms.length).toBeGreaterThan(0);
-  expect(comparison.contextPreservingTerms.length).toBeGreaterThan(0);
+  expect(comparison.contextPreservingTerms.length).toBe(139);
   expect(new Set(comparison.contextPreservingTerms).size).toBe(comparison.contextPreservingTerms.length);
+  expect(labels.counts).toEqual({strong:52,recover:43,reject:44,total:139});
+  expect(comparison.referenceReview).toHaveLength(139);
+  expect(comparison.referenceReview.every(item => item.qualityStatus !== 'missing')).toBe(true);
   for (const phrase of comparison.contextPreservingTerms) {
     expect(comparison.contextsByPhrase[phrase]?.length).toBeGreaterThan(0);
   }
@@ -429,6 +448,8 @@ test('250-point selection compares production baseline with context-preserving a
       contextQualityCounts:comparison.contextQualityCounts,
       contextQualityTerms:comparison.contextQualityTerms,
       contextQualityResults:comparison.contextQualityResults,
+      referenceReview:comparison.referenceReview,
+      referenceLabelCounts:labels.counts,
       contextOnlyTerms: comparison.contextOnlyTerms,
       productionOnlyTerms: comparison.productionOnlyTerms,
       contextsByPhrase: comparison.contextsByPhrase
