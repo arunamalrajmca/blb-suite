@@ -4,7 +4,7 @@
 
 **Important verification status:** These are proposed search strings, not confirmed BLB search outcomes. No live BLB rerun has been performed for these replacements. Do not mark them as accepted or production-ready until the actual BLB Criteria Search result is checked against the source context.
 
-**Actions:** 58 REPLACE · 4 DROP. Each entry includes the original phrase, source point, proposed KJV wording, reference, and reason.
+**Actions:** 59 REPLACE · 3 DROP. Each entry includes the original phrase, source point, proposed KJV wording, reference, and reason.
 
 | # | Original phrase | Point | Action | Proposed KJV search phrase | Verse | Reason |
 |---:|---|---:|---|---|---|---|
