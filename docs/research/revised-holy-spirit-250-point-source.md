@@ -96,7 +96,7 @@
 86. He helps us to understand a love so great in Christ that it constrains us (2 Cor. 5:14).
 87. Through the baptism of the Spirit, He makes us new creatures (2 Cor. 5:17, Gal. 6:15).
 88. He aides us in our suffering (2 Cor. 6:6).
-89. He also aides us in our suffering through the Word, which He inspired (2 Cor. 5:7).
+89. We walk by faith, not by sight. Second Corinthians 5:7 states this principle but does not say that God aids us in suffering through the Word (2 Cor. 5:7).
 90. Believers are instructed to cleanse themselves from all filthiness of the flesh and spirit, perfecting holiness in the fear of God. The verse does not explicitly say that the Spirit performs this cleansing through the Word (2 Cor. 7:1).
 91. He enables us to abound in everything (2 Cor. 8:7).
 92. God is able to make all grace abound toward believers, so that they have sufficiency in all things. Second Corinthians 9:8 does not explicitly attribute this ability to the Spirit (2 Cor. 9:8).
