@@ -31,7 +31,7 @@ async function inspectDestinationPage(sourcePage, destination) {
   const target = pages.find(candidate => {
     if (candidate === sourcePage) return false;
     try {
-      return /(^|\\.)blueletterbible\\.org$/i.test(new URL(candidate.url()).hostname);
+      return /(^|\.)blueletterbible\.org$/i.test(new URL(candidate.url()).hostname);
     } catch (_) {
       return false;
     }
@@ -49,10 +49,10 @@ async function inspectDestinationPage(sourcePage, destination) {
     bodyText: (document.body?.innerText || '').slice(0, 8000),
     verseLinks: Array.from(document.querySelectorAll('a[href]'))
       .map(anchor => ({
-        text: (anchor.innerText || anchor.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 120),
+        text: (anchor.innerText || anchor.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120),
         href: anchor.href
       }))
-      .filter(link => /\\/kjv\\//i.test(link.href) || /search\\.cfm/i.test(link.href) || /multiverse/i.test(link.href))
+      .filter(link => /\/kjv\//i.test(link.href) || /search\.cfm/i.test(link.href) || /multiverse/i.test(link.href))
       .slice(0, 80),
     formValues: Array.from(document.querySelectorAll('input, textarea, select'))
       .map(control => ({
