@@ -168,7 +168,7 @@ async function main() {
           }
           await page.waitForFunction(() => {
             const body = document.body?.innerText || '';
-            return /PRIMARY RESULTS|occurs?\\s+[\\d,]+\\s+(?:times?|occurrences?)\\s+in\\s+[\\d,]+\\s+verses?\\s+in\\s+the\\s+KJV/i.test(body) ||
+            return /PRIMARY RESULTS|occurs?\s+[\d,]+\s+(?:times?|occurrences?)\s+in\s+[\d,]+\s+verses?\s+in\s+the\s+KJV/i.test(body) ||
               /no results|no verses found/i.test(body);
           }, { timeout: 15000 }).catch(() => {});
           finalUrl = page.url();
