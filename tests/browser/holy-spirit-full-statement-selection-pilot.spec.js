@@ -293,7 +293,7 @@ for (const item of statements) {
         const evidenceFrames = destinationEvidence?.frameResults || [];
         const hasPassageLinks = evidenceFrames.some(frame => (frame.passageLinkCount || 0) > 0);
         const hasPassageText = evidenceFrames.some(frame =>
-          /\\b(?:Genesis|Exodus|Matthew|Mark|Luke|John|Romans|Ephesians|Galatians|Philippians|Colossians|Thessalonians|Timothy|Titus|Hebrews|James|Peter|Jude|Revelation)\\s+\\d+[:.]\\d+\\b/i.test(frame.bodyText || '')
+          /\b(?:Genesis|Exodus|Matthew|Mark|Luke|John|Romans|Ephesians|Galatians|Philippians|Colossians|Thessalonians|Timothy|Titus|Hebrews|James|Peter|Jude|Revelation)\s+\d+[:.]\d+\b/i.test(frame.bodyText || '')
         );
         resultCaptureStatus = hasPassageLinks || hasPassageText ? 'PASSAGE_CONTENT_CAPTURED' : 'SEARCH_PAGE_ONLY';
       }
