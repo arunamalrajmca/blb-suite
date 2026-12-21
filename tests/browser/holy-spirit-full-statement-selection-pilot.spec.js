@@ -1140,7 +1140,11 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           paginationControls: (frame.paginationControls || []).slice(0, 40)
         }))
     };
-    process.stdout.write('::notice title=Pagination DOM Summary::' + JSON.stringify(reportSummary) + '\n');
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+        '\n### Pagination DOM candidate ' + item.candidate + '\n\n```json\n' +
+        JSON.stringify(reportSummary, null, 2) + '\n```\n');
+    }
     await searchPage.close().catch(() => {});
     expect(result.error || '').toBe('');
     expect(result.resultFrameCount || 0, 'BLB result text should be present in a frame; full frame evidence is attached.')
