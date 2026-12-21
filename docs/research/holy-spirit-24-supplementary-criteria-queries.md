@@ -23,7 +23,10 @@ Candidate phrases below are drawn from KJV wording and are search inputs to test
 | 25 | Romans 8:6 | `to be spiritually minded is life and peace` | Distinct wording about spiritual-mindedness. |
 | 25 | 2 Corinthians 3:6 | `the spirit giveth life` | Check the explicit life-giving wording and context. |
 | 25 | Galatians 6:8 | `of the Spirit reap life everlasting` | Check the sowing/reaping context. |
-| 43 | Romans 13:2-7 | `minister of God to thee for good` | The first search found Romans 13:1 only; check the remainder of the range in context. |
+| 43 | Romans 13:2 | `resisteth the ordinance of God` | Check the consequence of resisting civil authority. |
+| 43 | Romans 13:3-4 | `minister of God to thee for good` | Check the ruler's role and the stated reason for submission. |
+| 43 | Romans 13:5-6 | `not only for wrath, but also for conscience sake`; `pay ye tribute` | Check the conscience and tribute clauses separately. |
+| 43 | Romans 13:7 | `render therefore to all their dues` | Check the closing instruction in the cited range. |
 | 43 | Titus 3:1 | `be subject to principalities and powers` | This citation was not covered by the first search. |
 | 51 | 1 Thessalonians 1:10 | `wait for his Son from heaven` | Separate cited passage not covered by the first search. |
 | 51 | 1 Thessalonians 3:7 | `comforted over you in all our affliction` | Separate cited passage not covered by the first search. |
