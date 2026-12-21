@@ -5363,7 +5363,9 @@ function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, exclude
 function splitExperimentalResidualSelectionIntoContextUnits(selectionText) {
   const source = String(selectionText || '').trim();
   if (!source) return [];
-  const numbered = source.split(/\n(?=\s*\d+\.\s)/).map(unit => unit.trim()).filter(Boolean);
+  // normalizeSelectedScriptureText collapses line breaks, so recognize the
+  // fixture's numbered point markers after whitespace normalization as well.
+  const numbered = source.split(/\s+(?=\d{1,3}\.\s)/).map(unit => unit.trim()).filter(Boolean);
   if (numbered.length > 1) return numbered;
   return source.split(/\n\s*\n+/).map(unit => unit.trim()).filter(Boolean);
 }
