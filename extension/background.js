@@ -5482,18 +5482,6 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
   let end = phraseStart + originalWords.length;
   const originalStart = start;
   const originalEnd = end;
-  // Recover only the missing edge of an incomplete phrase. Keep every
-  // intervening source word, including meaningful "and" conjunctions.
-  for (let step = 0; step < 3 && leadingEdgeWords.has(sourceWords[start]); step++) {
-    if (start > 0) start--;
-    else break;
-  }
-  for (let step = 0; step < 3 && trailingEdgeWords.has(sourceWords[end - 1]); step++) {
-    if (end < sourceWords.length) end++;
-    else break;
-  }
-  // If the candidate is still incomplete, try one additional source word on
-  // the relevant side, but never cross sentence punctuation.
   const crossesBoundary = (from, to) => {
     const low = Math.min(from, to);
     const high = Math.max(from, to);
@@ -5501,8 +5489,16 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     const rightOffset = sourceTokens[high - 1]?.end ?? String(sourceUnit || '').length;
     return /[.!?;:]/.test(String(sourceUnit || '').slice(leftOffset, rightOffset));
   };
-  if (start === originalStart && leadingEdgeWords.has(sourceWords[start]) && start > 0 && !crossesBoundary(start - 1, end)) start--;
-  if (end === originalEnd && trailingEdgeWords.has(sourceWords[end - 1]) && end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
+  // Recover only the missing edge of an incomplete phrase. Keep every
+  // intervening source word, including meaningful "and" conjunctions.
+  for (let step = 0; step < 3 && leadingEdgeWords.has(sourceWords[start]); step++) {
+    if (start > 0 && !crossesBoundary(start - 1, end)) start--;
+    else break;
+  }
+  for (let step = 0; step < 3 && trailingEdgeWords.has(sourceWords[end - 1]); step++) {
+    if (end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
+    else break;
+  }
 
   let recoveredWords = sourceWords.slice(start, end);
   while (recoveredWords.length && leadingEdgeWords.has(recoveredWords[0])) recoveredWords.shift();
