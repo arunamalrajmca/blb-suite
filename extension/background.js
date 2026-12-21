@@ -5470,7 +5470,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
   // this 250-point experiment, not a production vocabulary blacklist.
   const hardReject = new Set(["the law through","because he will","christ through the","follow after the","things wherewith one","always having all","to all bountifulness","is love joy","spiritual blessings in","through the holy","made us sit together in heavenly","the father through","holy temple in","god because we","we may know","may be filled","the spirit gave","us put off","spirit is given","until the day","approve things that","becometh the gospel","and the power of his resurrection and the fellowship","fashioned like unto","should rejoice in","one another in the","with all might","translated us into the kingdom of his dear","that all things","seek those things","do all things","we shall receive","the gospel even","with grace seasoned","the spirit through","good word and","charity out of","fight the good","up the gift","god hath not given us the spirit","hold fast the","be strong in the grace that is in christ","in meekness instructing","affirm constantly that"]);
   const leadingEdgeWords = new Set(['and','because','that','of','up']);
-  const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith','one','all','we','know','filled','gave','off','even','seasoned','good','receive','holy','heavenly','dear','instructing','dwell','stand','put','make','abound','abundantly','also','passeth','glory','grace','intents','wisdom']);
+  const trailingEdgeWords = new Set(['and','as','at','because','by','for','from','if','in','into','of','on','or','that','the','through','to','unto','upon','with','wherewith','one','all','we','know','filled','gave','off','even','seasoned','good','receive','holy','heavenly','dear','instructing','dwell','stand','put','make','abound','abundantly','also','passeth','glory','grace','intents','toward','every','our','resurrect','anoints','abba','redemption','above','all','that','spiritual','on']);
   const isWeak = words => !words.length ||
     leadingEdgeWords.has(words[0]) || trailingEdgeWords.has(words[words.length - 1]) ||
     words.join(' ') === 'is love joy' || words.join(' ') === 'spirit the word';
@@ -5499,7 +5499,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     if (start > 0 && !crossesBoundary(start - 1, end)) start--;
     else break;
   }
-  for (let step = 0; step < 5 && (trailingEdgeWords.has(sourceWords[end - 1]) || (originalWords.join(' ') === 'the father will' && end === originalEnd)); step++) {
+  for (let step = 0; step < 5 && (trailingEdgeWords.has(sourceWords[end - 1]) || (['the father will','the manifold wisdom'].includes(originalWords.join(' ')) && end === originalEnd)); step++) {
     if (end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
     else break;
   }
