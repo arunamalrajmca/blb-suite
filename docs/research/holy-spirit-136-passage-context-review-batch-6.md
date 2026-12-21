@@ -1,0 +1,39 @@
+# Holy Spirit 136 Candidate Passage-Context Review — Batch 6 (Candidates 114–136)
+
+**Scope:** Candidates 114–136 from the 136 experimental Criteria Search inventory. This is a first-pass review of captured BLB KJV result text and mapped source context. It is not final doctrinal approval or a final-126 membership decision. Candidate 120 was also tested in the earlier 86-case evidence; candidate 136 belongs to Appendix B rather than the numbered main-point list.
+
+| Candidate | Criteria phrase | Captured KJV result / finding | Context and editorial assessment |
+|---:|---|---|---|
+| 114 | father and Christ | Broad result set (37 verses); early results include greetings and doxologies. | This is too broad to establish the specific claim at 2 Thess. 2:16. Use the complete verse or its distinct clauses and preserve the named subjects: “our Lord Jesus Christ himself, and God, even our Father.” |
+| 115 | hearts into the love of God | 2 Thessalonians 3:5. | Directly related to the prayer that the Lord direct hearts into the love of God, and into the patient waiting for Christ. Read 2 Thess. 3:1–5; the verse names “the Lord” as the subject. |
+| 116 | charity out of a | 1 Timothy 1:5 and 2 Timothy 2:22. | The query fragment retrieves distinct passages. 1 Tim. 1:5 says the end of the commandment is charity out of a pure heart, good conscience, and faith unfeigned; 2 Tim. 2:22 exhorts pursuit of charity with them that call on the Lord out of a pure heart. Do not merge these contexts. |
+| 117 | nourished up in the words of faith | 1 Timothy 4:6. | Direct phrase. Paul describes a good minister nourished up in the words of faith and good doctrine (1 Tim. 4:6); read vv. 6–10. |
+| 118 | follow after righteousness | Isaiah 51:1 and 1 Timothy 6:11. | Both are relevant wording in distinct contexts. Isa. 51:1 addresses those who follow after righteousness and seek the Lord; 1 Tim. 6:11 instructs the man of God to follow after righteousness, godliness, faith, love, patience, meekness. Use the reference matching the source statement. |
+| 119 | fight the good fight of faith | 1 Timothy 6:12. | Direct phrase. The immediate context includes laying hold on eternal life and Paul's charge before God and Christ Jesus (1 Tim. 6:11–16). |
+| 120 | stirring up the gift | Zero results in this run; the earlier 86-case query “stir up the gift” returned 2 Timothy 1:6. | The phrase needs correction to the KJV wording “stir up the gift of God, which is in thee.” Preserve the prior successful evidence; read 2 Tim. 1:6–8, where the following verse says God hath not given the spirit of fear. |
+| 121 | God hath not given us the spirit of fear | 2 Timothy 1:7. | Direct KJV wording. The immediate context is Paul's exhortation to stir up the gift and not be ashamed of the testimony of the Lord (2 Tim. 1:6–8). |
+| 122 | hold fast the form of sound words enabling | Zero results. | “Enabling” is not part of 2 Tim. 1:13. The KJV says “Hold fast the form of sound words, which thou hast heard of me, in faith and love which is in Christ Jesus.” Remove the added term and preserve the verse's stated setting. |
+| 123 | be strong in the grace that is in Christ Jesus | 2 Timothy 2:1. | Direct KJV wording. Read 2 Tim. 2:1–7; the exhortation begins Paul's charge to commit what Timothy heard to faithful men. |
+| 124 | to faithful men | 2 Timothy 2:2, with Psalm 12:1 and Titus 3:8 also returned. | 2 Tim. 2:2 is the intended context: commit what Timothy heard to faithful men able to teach others also. The other results are different contexts and do not support this instruction. |
+| 125 | foundation of God | 2 Timothy 2:19, with Ezra 5:16, 1 Corinthians 3:10 and Hebrews 6:1 also returned. | 2 Tim. 2:19 is the intended context (“the foundation of God standeth sure”), but the phrase is broad. Other results concern different foundations and should not be treated as interchangeable. Read 2 Tim. 2:14–21. |
+| 126 | be gentle unto all men | 2 Timothy 2:24 and Titus 3:2. | Both passages are relevant but distinct. 2 Tim. 2:24 describes the servant of the Lord as gentle unto all men; Tit. 3:2 instructs believers to show all meekness unto all men. Preserve the different subjects and surrounding instructions. |
+| 127 | in meekness instructing those that oppose themselves | 2 Timothy 2:25. | Direct phrase. Read 2 Tim. 2:24–26; the instruction concerns the servant of the Lord correcting opponents in meekness, with the hope that God may give them repentance. |
+| 128 | the last days | Broad result set including Genesis 49:1, Isaiah 2:2, Micah 4:1, Acts 2:17 and 2 Timothy 3:1. | The phrase occurs in different prophetic and apostolic contexts. 2 Tim. 3:1 says “in the last days perilous times shall come,” but the broad query does not isolate that statement. The earlier P239 test phrase “perilous times shall come” retrieved 2 Tim. 3:1 and is more precise. |
+| 129 | the aged men | Titus 2:2, with Job 15:10, Job 29:8 and Job 32:9 also returned. | Tit. 2:2 is the intended instruction concerning aged men; the Job references describe different settings. Use the complete Titus clause and read Tit. 2:1–8. |
+| 130 | good works | Broad result set (23 verses). | Too broad to identify a single claim. Narrow the query to the exact KJV phrase and intended passage; do not treat every occurrence as equivalent. |
+| 131 | a pattern of good works | Titus 2:7. | Direct phrase. The immediate context instructs Titus to show himself a pattern of good works in doctrine, uncorruptness, gravity and sincerity (Tit. 2:6–8). |
+| 132 | grace of God | Broad result set (43 verses). | Too broad to support a specific statement without narrowing to its intended passage. The phrase appears in distinct contexts and should not be treated as one unified claim. |
+| 133 | the washing of regeneration | Titus 3:5. | Direct phrase. The verse says God saved us “by the washing of regeneration, and renewing of the Holy Ghost”; read Tit. 3:3–7 and preserve the distinction between the washing/regeneration language and the renewing of the Holy Ghost. |
+| 134 | affirm constantly… | Zero results. | Titus 3:8 says “these things I will that thou affirm constantly.” Use the exact KJV phrase and retain its context: the faithful saying and the necessity of believers maintaining good works (Tit. 3:4–8). |
+| 135 | every good thing | Philemon 6 is the likely intended reference, with other results also present. | The phrase is too short on its own. Philem. 6 concerns the communication of Philemon's faith becoming effectual by the acknowledging of every good thing which is in you in Christ Jesus. Verify the exact result list before treating other matches as relevant. |
+| 136 | discerner of the thoughts and intents of the heart | Hebrews 4:12. | Direct Appendix B illustration, not a numbered main-point statement. Heb. 4:12 describes the word of God as quick, powerful, and sharper than any two-edged sword, discerning thoughts and intents of the heart; read Heb. 4:11–13. Keep this as a separate Word illustration, not an added final-126 point. |
+
+## Batch disposition
+
+- **Direct or substantially direct KJV wording:** 115, 117, 119, 121, 123, 124 (intended passage), 125 (intended passage), 126 (two distinct passages), 127, 129 (intended passage), 131, 133, 134, 135 (likely intended passage), 136 (Appendix B).
+- **KJV wording/query correction required:** 120, 122.
+- **Broad or mixed result sets requiring narrower queries:** 114, 118, 128, 130, 132, 135.
+- **Prior evidence retained:** 120.
+- **Appendix B, not a numbered main point:** 136.
+
+No candidate is approved for final-126 membership by this batch. Search retrieval is evidence of wording/results, not doctrinal approval.
