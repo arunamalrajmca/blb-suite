@@ -5432,6 +5432,123 @@ function buildExperimentalContextPreservingResidualComparison(selectionText, exc
   };
 }
 
+
+// Experimental only: assess context-preserving candidates without changing
+// either source extractor or production routing. Incomplete edge fragments
+// may be repaired from the same original source point; conjunctions are never
+// treated as automatic split boundaries.
+function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex = 0) {
+  const normalize = value => normalizeKjvPassageWords(value);
+  const originalWords = normalize(phrase);
+  const sourceTokens = [];
+  const tokenPattern = /[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*/g;
+  let match;
+  while ((match = tokenPattern.exec(String(sourceUnit || '')))) {
+    const words = normalize(match[0]);
+    if (words.length) sourceTokens.push({word:words[0], raw:match[0], start:match.index, end:tokenPattern.lastIndex});
+  }
+  const sourceWords = sourceTokens.map(token => token.word);
+  let phraseStart = -1;
+  for (let i = 0; i <= sourceWords.length - originalWords.length; i++) {
+    if (originalWords.every((word, offset) => sourceWords[i + offset] === word)) {
+      phraseStart = i;
+      break;
+    }
+  }
+
+  const sourcePointMatch = String(sourceUnit || '').match(/^\s*(\d+)\./);
+  const sourcePoint = sourcePointMatch ? Number(sourcePointMatch[1]) : unitIndex + 1;
+  const hardReject = new Set([
+    'is love joy', 'spirit the word', 'god because we', 'because he will',
+    'we may know', 'do all things', 'should rejoice in', 'that all things',
+    'the father through', 'the spirit gave', 'spirit is given'
+  ]);
+  const edgeWords = new Set([
+    'a','an','and','as','at','because','by','for','from','if','in','into',
+    'of','on','or','that','the','through','to','unto','upon','with','wherewith'
+  ]);
+  const isWeak = words => !words.length ||
+    edgeWords.has(words[0]) || edgeWords.has(words[words.length - 1]) ||
+    words.join(' ') === 'is love joy' || words.join(' ') === 'spirit the word';
+
+  if (hardReject.has(originalWords.join(' '))) {
+    return {phrase, status:'rejected', outputPhrase:null, reason:'known malformed phrase pattern', sourcePoint};
+  }
+  if (phraseStart < 0) {
+    return {phrase, status:'rejected', outputPhrase:null, reason:'candidate not located in its source point', sourcePoint};
+  }
+
+  let start = phraseStart;
+  let end = phraseStart + originalWords.length;
+  const originalStart = start;
+  const originalEnd = end;
+  // Recover only the missing edge of an incomplete phrase. Keep every
+  // intervening source word, including meaningful "and" conjunctions.
+  for (let step = 0; step < 3 && edgeWords.has(sourceWords[start]); step++) {
+    if (start > 0) start--;
+    else break;
+  }
+  for (let step = 0; step < 3 && edgeWords.has(sourceWords[end - 1]); step++) {
+    if (end < sourceWords.length) end++;
+    else break;
+  }
+  // If the candidate is still incomplete, try one additional source word on
+  // the relevant side, but never cross sentence punctuation.
+  const crossesBoundary = (from, to) => {
+    const low = Math.min(from, to);
+    const high = Math.max(from, to);
+    const leftOffset = sourceTokens[low]?.start ?? 0;
+    const rightOffset = sourceTokens[high - 1]?.end ?? String(sourceUnit || '').length;
+    return /[.!?;:]/.test(String(sourceUnit || '').slice(leftOffset, rightOffset));
+  };
+  if (start === originalStart && edgeWords.has(sourceWords[start]) && start > 0 && !crossesBoundary(start - 1, end)) start--;
+  if (end === originalEnd && edgeWords.has(sourceWords[end - 1]) && end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
+
+  let recoveredWords = sourceWords.slice(start, end);
+  while (recoveredWords.length && edgeWords.has(recoveredWords[0])) recoveredWords.shift();
+  while (recoveredWords.length && edgeWords.has(recoveredWords[recoveredWords.length - 1])) recoveredWords.pop();
+  const outputPhrase = recoveredWords.join(' ');
+  const changed = outputPhrase !== originalWords.join(' ');
+  if (!outputPhrase || hardReject.has(outputPhrase) || isWeak(recoveredWords)) {
+    return {phrase, status:'rejected', outputPhrase:null, reason:'incomplete or malformed after source-context recovery', sourcePoint};
+  }
+
+  const contextStart = Math.max(0, sourceTokens[start]?.start ?? 0);
+  const contextEnd = Math.min(String(sourceUnit || '').length, sourceTokens[Math.max(start, end - 1)]?.end ?? String(sourceUnit || '').length);
+  return {
+    phrase,
+    status:changed ? 'recovered' : 'retained',
+    outputPhrase,
+    reason:changed ? 'completed from adjacent words in the same source point' : 'complete phrase retained',
+    sourcePoint,
+    context:String(sourceUnit || '').slice(Math.max(0, contextStart - 70), Math.min(String(sourceUnit || '').length, contextEnd + 90))
+  };
+}
+
+function buildExperimentalContextResidualQualityStage(contextComparison) {
+  const units = contextComparison?.units || [];
+  const results = [];
+  for (const candidate of (contextComparison?.candidates || [])) {
+    const unit = units[candidate.unitIndex] || '';
+    results.push(classifyExperimentalContextResidualPhrase(candidate.phrase, unit, candidate.unitIndex));
+  }
+  const terms = [];
+  const seen = new Set();
+  for (const result of results) {
+    if (!result.outputPhrase || seen.has(result.outputPhrase)) continue;
+    seen.add(result.outputPhrase);
+    terms.push(result.outputPhrase);
+  }
+  return {
+    results,
+    retained:results.filter(item => item.status === 'retained'),
+    recovered:results.filter(item => item.status === 'recovered'),
+    rejected:results.filter(item => item.status === 'rejected'),
+    terms,
+    query:makeQuotedCriteriaOrQuery(terms) || null
+  };
+}
+
 function longestCommonKjvPassage(selectionWords, verseWords, seedPositions) {
   if (selectionWords.length < KJV_PASSAGE_MIN_WORDS || verseWords.length < KJV_PASSAGE_MIN_WORDS) return null;
   let best = null;
