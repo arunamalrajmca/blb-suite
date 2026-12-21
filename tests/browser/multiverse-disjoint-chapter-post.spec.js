@@ -323,6 +323,43 @@ test('experimental residual union never joins phrases across standalone and conj
   expect(result.segments[1].toLowerCase()).toContain('the word');
 });
 
+test('experimental and-split comparison reports legitimate conjunction phrase losses', async ({ extensionWorker }) => {
+  const samples = [
+    'The Lord be with you. Grace and peace be unto you.',
+    'Remembering your faith and love in the Lord Jesus Christ.',
+    'The bread and wine were set before them.'
+  ];
+  const comparisons = await extensionWorker.evaluate(async inputs => {
+    await ensureKjvVerseCorpusLoaded();
+    return inputs.map(selection => {
+      const result = buildExperimentalUnionResidualProseCriteriaQuery(selection);
+      const targets = ['grace and peace', 'faith and love', 'bread and wine'];
+      return {
+        selection,
+        unsplitTerms:result.unsplitTerms,
+        splitTerms:result.terms,
+        lostByAndSplit:result.lostByAndSplit,
+        targetStatus:Object.fromEntries(targets.map(phrase => [phrase, {
+          presentInUnsplit:result.unsplitTerms.includes(phrase),
+          presentAfterSplit:result.terms.includes(phrase)
+        }]))
+      };
+    });
+  }, samples);
+
+  console.log('Unsplit versus and-split legitimate phrase comparison', JSON.stringify(comparisons));
+  expect(comparisons).toHaveLength(samples.length);
+  for (const comparison of comparisons) {
+    expect(Array.isArray(comparison.unsplitTerms)).toBe(true);
+    expect(Array.isArray(comparison.splitTerms)).toBe(true);
+    expect(Array.isArray(comparison.lostByAndSplit)).toBe(true);
+    for (const status of Object.values(comparison.targetStatus)) {
+      expect(typeof status.presentInUnsplit).toBe('boolean');
+      expect(typeof status.presentAfterSplit).toBe('boolean');
+    }
+  }
+});
+
 test('250-point selection experimental union preserves both extraction approaches and deduplicates terms', async ({ extensionWorker }) => {
   const fs = require('fs');
   const path = require('path');
