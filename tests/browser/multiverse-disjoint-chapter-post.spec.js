@@ -884,12 +884,35 @@ test('live BLB evaluates every production and experimental residual phrase again
   const pages = [await page.context().newPage(), await page.context().newPage()];
   const results = new Array(rows.length);
   let nextIndex = 0;
-  const workers = pages.map(async searchPage => {
+  let completedCount = 0;
+  const startedAt = Date.now();
+  const activeSearches = new Map();
+  console.log('LIVE_BLB_PROGRESS_START ' + JSON.stringify({
+    total:rows.length,
+    concurrency:pages.length,
+    message:'Starting live BLB Criteria Search comparisons'
+  }));
+  const heartbeat = setInterval(() => {
+    console.log('LIVE_BLB_PROGRESS_HEARTBEAT ' + JSON.stringify({
+      completed:completedCount,
+      total:rows.length,
+      successful:results.filter(item => item?.httpStatus === 200 && item.hostname === 'www.blueletterbible.org' && !item.navigationError).length,
+      failed:results.filter(item => item && !(item.httpStatus === 200 && item.hostname === 'www.blueletterbible.org' && !item.navigationError)).length,
+      active:[...activeSearches.values()],
+      elapsedSeconds:Math.round((Date.now() - startedAt) / 1000)
+    }));
+  }, 30000);
+  const workers = pages.map(async (searchPage, workerIndex) => {
     try {
       while (true) {
         const index = nextIndex++;
         if (index >= rows.length) break;
         const row = rows[index];
+        activeSearches.set(workerIndex, {index:index + 1,phrase:row.phrase});
+        console.log('LIVE_BLB_PROGRESS_ITEM_START ' + JSON.stringify({
+          item:index + 1,total:rows.length,phrase:row.phrase,
+          completed:completedCount,elapsedSeconds:Math.round((Date.now() - startedAt) / 1000)
+        }));
         const pageErrors = [];
         const onPageError = error => pageErrors.push(String(error?.message || error));
         searchPage.on('pageerror', onPageError);
@@ -965,12 +988,29 @@ test('live BLB evaluates every production and experimental residual phrase again
           pageErrors,
           navigationError
         };
+        completedCount++;
+        activeSearches.delete(workerIndex);
+        console.log('LIVE_BLB_PROGRESS_ITEM_DONE ' + JSON.stringify({
+          item:index + 1,total:rows.length,phrase:row.phrase,
+          completed:completedCount,
+          httpStatus:results[index].httpStatus,
+          verseCount:results[index].verseCount,
+          uniqueKjvVerseLinkCount:results[index].uniqueKjvVerseLinkCount,
+          exactPhraseVerseCount:results[index].exactPhraseVerseCount,
+          navigationError:results[index].navigationError,
+          elapsedSeconds:Math.round((Date.now() - startedAt) / 1000)
+        }));
       }
     } finally {
+      activeSearches.delete(workerIndex);
       await searchPage.close().catch(() => {});
     }
   });
-  await Promise.all(workers);
+  try {
+    await Promise.all(workers);
+  } finally {
+    clearInterval(heartbeat);
+  }
 
   const complete = results.filter(Boolean);
   const successful = complete.filter(item =>
