@@ -1135,9 +1135,31 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                 href: el.getAttribute('href') || '',
                 id: el.id || '',
                 className: String(el.className || '').slice(0, 160),
-                disabled: !!el.disabled
+                disabled: !!el.disabled,
+                outerHTML: (el.outerHTML || '').slice(0, 1200),
+                onclickAttribute: el.getAttribute('onclick') || '',
+                onclickProperty: typeof el.onclick === 'function' ? String(el.onclick).slice(0, 1200) : ''
               }))
-              .filter(el => el.text || el.aria || el.title || el.href);
+              .filter(el => el.text || el.aria || el.title || el.href || el.id);
+            const documentLinks = Array.from(document.querySelectorAll('a')).map(el => ({
+              text: clean(el.innerText || el.textContent).slice(0, 120),
+              id: el.id || '', className: String(el.className || '').slice(0, 160),
+              href: el.getAttribute('href') || '', target: el.target || '',
+              onclickAttribute: el.getAttribute('onclick') || '',
+              onclickProperty: typeof el.onclick === 'function' ? String(el.onclick).slice(0, 1200) : '',
+              outerHTML: (el.outerHTML || '').slice(0, 1200),
+              parentHTML: (el.parentElement?.outerHTML || '').slice(0, 3500)
+            }));
+            const scriptInventory = Array.from(document.scripts).map((script, index) => ({
+              index, src: script.src || '', type: script.type || '',
+              id: script.id || '',
+              relevantInline: !script.src && /pageLink|pagination|pageNum|nextPage|searchResult|resultPage/i.test(script.textContent || ''),
+              relevantText: !script.src && /pageLink|pagination|pageNum|nextPage|searchResult|resultPage/i.test(script.textContent || '')
+                ? (script.textContent || '').slice(0, 5000) : ''
+            }));
+            const relevantGlobalHandlers = Object.keys(window).filter(key =>
+              /page|paginate|search.*result|result.*page/i.test(key)
+            ).slice(0, 100);
             const paginationControls = controls.filter(el =>
               /page|next|previous|prev|older|newer|>|»|›/i.test(
                 [el.text, el.aria, el.title, el.href, el.id, el.className].join(' ')
@@ -1151,6 +1173,9 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
               resultRegionSnapshot,
               controlCount: controls.length,
               controls,
+              documentLinks,
+              scriptInventory,
+              relevantGlobalHandlers,
               paginationControls
             };
           });
@@ -1161,6 +1186,10 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             bodyText: snapshot.bodyText,
             markerAncestry: snapshot.markerAncestry,
             resultRegionSnapshot: snapshot.resultRegionSnapshot,
+            surroundingRegionSnapshot: snapshot.surroundingRegionSnapshot,
+            documentLinks: snapshot.documentLinks,
+            scriptInventory: snapshot.scriptInventory,
+            relevantGlobalHandlers: snapshot.relevantGlobalHandlers,
             controlCount: snapshot.controlCount,
             controls: snapshot.controls,
             paginationControls: snapshot.paginationControls
@@ -1223,6 +1252,13 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             })).slice(0, 30)
           })),
           paginationControls: (frame.paginationControls || []).slice(0, 40),
+          documentLinks: (frame.documentLinks || []).filter(link =>
+            link.id === 'pageLink' || /page|next|prev|older|newer|pagination/i.test(
+              [link.text, link.href, link.id, link.className, link.onclickAttribute, link.onclickProperty].join(' ')
+            ) || /pageLink|pagination|pageNum|nextPage|searchResult|resultPage/i.test(link.parentHTML || '')
+          ).slice(0, 100),
+          scriptInventory: frame.scriptInventory || [],
+          relevantGlobalHandlers: frame.relevantGlobalHandlers || [],
           resultRegionSnapshot: frame.resultRegionSnapshot ? {
             tag: frame.resultRegionSnapshot.tag, id: frame.resultRegionSnapshot.id,
             className: frame.resultRegionSnapshot.className, text: frame.resultRegionSnapshot.text,
