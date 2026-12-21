@@ -5477,7 +5477,8 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     'the father will','the manifold wisdom','until the day','becometh the gospel',
     'seek those things','do all things','god hath not given us the spirit',
     'be strong in the grace that is in christ','that all things',
-    'and the power of his resurrection and the fellowship'
+    'and the power of his resurrection and the fellowship','we may know',
+    'the spirit through','affirm constantly that'
   ]);
   const leadingEdgeWords = new Set(['and','because','that','of','up','with']);
   const trailingEdgeWords = new Set([
@@ -5495,7 +5496,10 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
   ]);
   const isWeak = words => {
     const phraseText = words.join(' ');
-    const completeEllipsis = phraseText === 'spiritual things with spiritual';
+    const completeEllipsis = new Set([
+      'spiritual things with spiritual','things wherewith one may edify another',
+      'in meekness instructing those that oppose themselves','itself in love'
+    ]).has(phraseText);
     return !words.length ||
       leadingEdgeWords.has(words[0]) ||
       (trailingEdgeWords.has(words[words.length - 1]) && !completeEllipsis) ||
@@ -5526,7 +5530,7 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     if (start > 0 && !crossesBoundary(start - 1, end)) start--;
     else break;
   }
-  for (let step = 0; step < 8 && (trailingEdgeWords.has(sourceWords[end - 1]) || (forceContinuePhrases.has(originalWords.join(' ')) && end === originalEnd) || (['until the day','be strong in the grace that is in christ'].includes(originalWords.join(' ')) && sourceWords[end - 1] === 'jesus') || (originalWords.join(' ') === 'the spirit gave' && sourceWords[end - 1] === 'us')); step++) {
+  for (let step = 0; step < 8 && (trailingEdgeWords.has(sourceWords[end - 1]) || (forceContinuePhrases.has(originalWords.join(' ')) && end === originalEnd) || (['until the day','be strong in the grace that is in christ'].includes(originalWords.join(' ')) && sourceWords[end - 1] === 'jesus') || (originalWords.join(' ') === 'the spirit gave' && sourceWords[end - 1] === 'us') || (originalWords.join(' ') === 'the spirit through' && sourceWords[end - 1] === 'power')); step++) {
     if (end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
     else break;
   }
