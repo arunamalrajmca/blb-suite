@@ -104,8 +104,8 @@ async function main() {
   const heartbeat = setInterval(() => {
     const complete = results.filter(Boolean);
     const good = complete.filter(x => x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError && (x.noResults || x.uniqueKjvVerseLinkCount > 0)).length;
-    console.log('[HEARTBEAT] ' + complete.length + '/140 saved | ' + good + ' successful | ' + (complete.length-good) + ' failed | ' + active.size + ' active | ' + Math.round((Date.now()-startedAt)/1000) + 's elapsed');
-    for (const item of active.values()) console.log('  [ACTIVE] #' + item.index + '/140 "' + item.phrase + '" running ' + Math.round((Date.now()-item.startedAt)/1000) + 's');
+    console.log('[HEARTBEAT] ' + complete.length + '/' + allRows.length + ' saved | ' + good + ' successful | ' + (complete.length-good) + ' failed | ' + active.size + ' active | ' + Math.round((Date.now()-startedAt)/1000) + 's elapsed');
+    for (const item of active.values()) console.log('  [ACTIVE] #' + item.index + '/' + allRows.length + ' "' + item.phrase + '" running ' + Math.round((Date.now()-item.startedAt)/1000) + 's');
   }, HEARTBEAT_MS);
 
   const workers = Array.from({ length: CONCURRENCY }, async (_, workerId) => {
@@ -192,12 +192,12 @@ async function main() {
     clearInterval(heartbeat);
     process.off('SIGINT', onSigint);
     const summary = saveReports(results, metadata);
-    console.log('[SUMMARY] ' + summary.attemptedSearches + '/140 attempted; ' + summary.successfulSearches + ' successful; ' + summary.failedSearches + ' failed.');
+    console.log('[SUMMARY] ' + summary.attemptedSearches + '/' + allRows.length + ' attempted; ' + summary.successfulSearches + ' successful; ' + summary.failedSearches + ' failed.');
     console.log('[FILES] ' + FINAL_JSON + '\n[FILES] ' + FINAL_CSV + '\n[CHECKPOINT] ' + CHECKPOINT);
     const interruptedOrClosed = contextClosed || stopping;
     runFinalizing = true;
     await context.close().catch(() => {});
-    if (interruptedOrClosed || summary.successfulSearches !== 140 || summary.failedSearches !== 0) {
+    if (interruptedOrClosed || summary.successfulSearches !== allRows.length || summary.failedSearches !== 0) {
       console.error('[FAILED] Comparison incomplete. Do not use these results for phrase-quality conclusions.');
       process.exitCode = 2;
     } else {
