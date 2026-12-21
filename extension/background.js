@@ -5489,9 +5489,9 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
     'passeth','glory','grace','intents','toward','every','our','resurrect','anoints',
     'abba','redemption','above','his','physical','spiritual','fellowship',
     'fight','form','sound','should','be','those','may','reward','fullness','us',
-    'which','are','pure','edify','circumstances','offices','old','glorious',
-    'sufferings','evil','words','excellent','places','israel','sufficiency',
-    'appearance','filthiness','heart','salt','another','oppose',
+    'which','are','pure','edify','offices','old','glorious',
+    'sufferings','words','places','sufficiency',
+    'appearance','filthiness','salt','another','oppose',
     'inheritance','ask','wills','consist','worst','themselves','careful','gospel','christ\'s','glorious'
   ]);
   const isWeak = words => {
