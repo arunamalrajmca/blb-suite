@@ -78,7 +78,7 @@ async function main() {
     const url = new URL('https://www.blueletterbible.org/search/search.cfm');
     url.searchParams.set('Criteria', item.phrase);
     url.searchParams.set('t', 'KJV');
-    return { ...item, baseline: false, experimental: true, qualityStatus: 'proposed-kjv-replacement', sourceContext: '', url: url.toString() };
+    return { ...item, baseline: false, experimental: true, qualityStatus: 'proposed-kjv-replacement', sourceContext: 'Original: ' + item.originalPhrase + ' | Source point: ' + item.sourcePoint + ' | Reference: ' + item.reference + ' | Reason: ' + item.reason, url: url.toString() };
   });
   const metadata = { productionTerms: [], experimentalTerms: allRows.map(x => x.phrase), experimentalSet: new Set(allRows.map(x => x.phrase)), allRows };
   let results = new Array(allRows.length);
