@@ -61,11 +61,11 @@ async function main() {
   const inputPath = path.join(ROOT, 'refined-phrase-validation-input.json');
   if (!fs.existsSync(inputPath)) throw new Error('Missing candidate input: ' + inputPath);
   const input = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
-  if (!Array.isArray(input.phrases) || input.phrases.length !== 60) {
-    throw new Error('Expected exactly 60 proposed replacement phrases; found ' + (input.phrases?.length ?? 'invalid') + '.');
+  if (!Array.isArray(input.phrases) || input.phrases.length !== 59) {
+    throw new Error('Expected exactly 59 proposed replacement phrases; found ' + (input.phrases?.length ?? 'invalid') + '.');
   }
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kjv-scripture-tools-refined-blb-profile-'));
-  console.log('[SETUP] Launching a separate temporary Chromium profile for 60 live BLB searches.');
+  console.log('[SETUP] Launching a separate temporary Chromium profile for 59 live BLB searches.');
   console.log('[SETUP] No extension is loaded; your normal browser profile and installed extension will not be modified.');
   context = await chromium.launchPersistentContext(profileDir, { headless: false });
   context.on('close', () => {
