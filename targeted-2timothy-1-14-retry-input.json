@@ -1,0 +1,16 @@
+{
+  "purpose": "Single targeted retry for the 2 Timothy 1:14 phrase after the previous BLB response returned no recognised verse links.",
+  "source": "refined-phrase-validation-review.md",
+  "productionRoutingChanged": false,
+  "expectedCount": 1,
+  "phrases": [
+    {
+      "index": "retry-2timothy-1-14",
+      "originalPhrase": "hold fast the form of sound words enabling",
+      "sourcePoint": 231,
+      "phrase": "the Holy Ghost which dwelleth in us",
+      "reference": "2 Timothy 1:14",
+      "reason": "Retry the 2 Timothy 1:14 phrase with shorter KJV wording to determine whether the previous no-links response was caused by query length or a transient/incomplete BLB response."
+    }
+  ]
+}
