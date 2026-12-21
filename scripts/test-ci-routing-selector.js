@@ -562,6 +562,20 @@ try {
   assert.equal(result.values.changed_specs, '', 'browser test-only changes should not select production E2E');
   console.log('PASS: browser-spec-only edits do not trigger feature E2E');
 
+  // The full-statement diagnostic pilot is the exception: test-only edits must
+  // execute that one spec in the focused Group A runner, without broad runtime coverage.
+  resetScenario(base);
+  write('tests/browser/holy-spirit-full-statement-selection-pilot.spec.js', '// pilot test-only edit\n');
+  commit('change full-statement selection pilot only');
+  result = selectorResult(base);
+  assertValue(result, 'full_browser_suite', false, 'full-statement pilot only');
+  assert.equal(result.values.group_a_changed_browser_specs,
+    'tests/browser/holy-spirit-full-statement-selection-pilot.spec.js',
+    'pilot test-only edits must select only the pilot spec');
+  assertValue(result, 'group_a_required', true, 'full-statement pilot only');
+  assertValue(result, 'reference_required', false, 'full-statement pilot only');
+  console.log('PASS: full-statement pilot edits rerun only their focused Group A spec');
+
   // Focused behavior spec-only edits are handled by their dedicated workflow, not broad E2E groups.
   resetScenario(base);
   write('tests/browser/case-sensitive-routing-behavior.spec.js', '// focused test edit\n');
