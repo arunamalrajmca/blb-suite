@@ -731,12 +731,13 @@ jobs:
             fi
             npx playwright test --config=playwright.config.js "${specs[@]}"
       - name: Upload focused behavior diagnostics
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
           name: blb-suite-focused-behavior-diagnostics
           path: |
             test-results/selection-action-timing.json
+            test-results/
             playwright-report/
           if-no-files-found: ignore
           retention-days: 14

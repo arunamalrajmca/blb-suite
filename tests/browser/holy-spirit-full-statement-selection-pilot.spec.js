@@ -135,6 +135,9 @@ test('full audit: select all 250 revised source statements and record actual BLB
   const outputDirectory = testInfo.outputPath();
   fs.mkdirSync(outputDirectory, { recursive: true });
   const reportPath = path.join(outputDirectory, 'holy-spirit-selection-full-audit.json');
+  const checkpointPath = path.join(outputDirectory, 'holy-spirit-selection-full-audit.jsonl');
+  fs.writeFileSync(checkpointPath, '');
+  const auditStartedAt = Date.now();
 
   const writeReport = () => {
     const report = {
@@ -149,11 +152,14 @@ test('full audit: select all 250 revised source statements and record actual BLB
       complete: results.length === statements.length,
       results
     };
-    fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
+    const temporaryPath = reportPath + '.tmp';
+    fs.writeFileSync(temporaryPath, JSON.stringify(report, null, 2));
+    fs.renameSync(temporaryPath, reportPath);
     return report;
   };
 
-  for (const item of statements) {
+  for (const [index, item] of statements.entries()) {
+    process.stdout.write(`[${index + 1}/${statements.length}] START point ${item.number}\\n`);
     let destination = '';
     let destinationTabId = null;
     let destinationEvidence = null;
@@ -235,23 +241,24 @@ test('full audit: select all 250 revised source statements and record actual BLB
           : 'No new BLB tab was observed within 12 seconds after executing the page-selection action.'
     };
     results.push(result);
+    fs.appendFileSync(checkpointPath, JSON.stringify(result) + '\\n');
     const report = writeReport();
-    console.log('HOLY_SPIRIT_SELECTION_AUDIT ' + JSON.stringify({
-      processed: results.length,
-      total: statements.length,
-      point: item.number,
-      status,
-      destination
-    }));
-    if (results.length % 10 === 0) {
-      console.log('HOLY_SPIRIT_SELECTION_AUDIT_CHECKPOINT ' + JSON.stringify({
+    const elapsedMs = Date.now() - auditStartedAt;
+    const averageMs = elapsedMs / results.length;
+    const remainingMs = Math.max(0, Math.round(averageMs * (statements.length - results.length)));
+    process.stdout.write(`[${results.length}/${statements.length}] DONE point ${item.number}: ${status}; captured=${report.destinationsCaptured}; failed=${report.noDestination + report.testErrors}\\n`);
+    if (results.length % 10 === 0 || results.length === 1 || results.length === statements.length) {
+      process.stdout.write('HOLY_SPIRIT_SELECTION_AUDIT_CHECKPOINT ' + JSON.stringify({
         processed: results.length,
         total: statements.length,
         destinationsCaptured: report.destinationsCaptured,
         noDestination: report.noDestination,
         testErrors: report.testErrors,
-        reportPath
-      }));
+        elapsedSeconds: Math.round(elapsedMs / 1000),
+        estimatedRemainingSeconds: Math.round(remainingMs / 1000),
+        reportPath,
+        checkpointPath
+      }) + '\\n');
     }
   }
 
@@ -259,6 +266,10 @@ test('full audit: select all 250 revised source statements and record actual BLB
   await testInfo.attach('holy-spirit-selection-full-audit.json', {
     path: reportPath,
     contentType: 'application/json'
+  });
+  await testInfo.attach('holy-spirit-selection-full-audit.jsonl', {
+    path: checkpointPath,
+    contentType: 'application/x-ndjson'
   });
   console.log('HOLY_SPIRIT_SELECTION_AUDIT_SUMMARY ' + JSON.stringify({
     total: report.total,
