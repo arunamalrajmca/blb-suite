@@ -639,7 +639,7 @@ jobs:
     needs: change-detection
     if: ${{ github.event_name == 'pull_request' && ((needs.change-detection.outputs.runtime_changed == 'false' && needs.change-detection.outputs.full_browser_suite == 'false' && needs.change-detection.outputs.changed_specs == '' && needs.change-detection.outputs.focused_specs != '')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 180
     permissions:
       contents: read
     steps:
@@ -729,7 +729,7 @@ jobs:
               echo "::error::Playwright discovered no tests in the selected focused behavior specs."
               exit 1
             fi
-            npx playwright test --config=playwright.config.js "${specs[@]}"
+            npx playwright test --config=playwright.config.js "${specs[@]}" --workers=1 --retries=0
       - name: Upload focused behavior diagnostics
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
