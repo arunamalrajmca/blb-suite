@@ -39,58 +39,110 @@ async function inspectDestinationPage(extensionWorker, tabId) {
       return { pageFound: false, pageUrl: tab?.url || '', tabStatus: tab?.status || 'missing' };
     }
     const injected = await chrome.scripting.executeScript({
-      target: { tabId: id },
+      target: { tabId: id, allFrames: true },
       func: async () => {
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const clean = value => String(value || '').trim().replace(/\\s+/g, ' ').slice(0, 2400);
+        const passagePath = href => {
+          try {
+            const url = new URL(href, location.href);
+            if (!/(^|\\.)blueletterbible\\.org$/i.test(url.hostname)) return false;
+            return /^\\/kjv\\/[a-z0-9]{2,5}\\/\\d+\\/\\d+(?:-\\d+)?\\/?$/i.test(url.pathname);
+          } catch { return false; }
+        };
         const controls = Array.from(document.querySelectorAll('button, a, input[type="button"], [role="button"]'));
-        const okControl = controls.find(element => {
-          const label = (element.innerText || element.textContent || element.value || '').trim();
-          return /^ok$/i.test(label);
-        });
+        const controlDetails = controls.map(element => ({
+          tag: element.tagName, text: clean(element.innerText || element.textContent || element.value),
+          ariaLabel: element.getAttribute('aria-label') || '',
+          id: element.id || '', className: String(element.className || '').slice(0, 120)
+        })).filter(item => item.text || item.ariaLabel).slice(0, 100);
+        const cookieControl = controls.find(element =>
+          /^ok$/i.test(clean(element.innerText || element.textContent || element.value)) &&
+          (element.closest('[class*="cookie" i], [id*="cookie" i], [role="dialog"]') ||
+           /cookie/i.test(document.body?.innerText || ''))
+        );
         let cookieNoticeDismissed = false;
-        if (okControl) {
-          okControl.click();
+        if (cookieControl) {
+          cookieControl.click();
           cookieNoticeDismissed = true;
-          await sleep(800);
+          await sleep(1200);
         }
         const waitStarted = Date.now();
-        const getVerseLinks = () => Array.from(document.querySelectorAll('a[href]'))
-          .map(anchor => ({
-            text: (anchor.innerText || anchor.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 180),
-            href: anchor.href
-          }))
-          .filter(link => /\/kjv\//i.test(link.href));
-        let verseLinks = getVerseLinks();
-        while (Date.now() - waitStarted < 10000 && verseLinks.length === 0) {
-          await sleep(250);
-          verseLinks = getVerseLinks();
-        }
-        const bodyText = document.body?.innerText || '';
-        const resultContainers = Array.from(document.querySelectorAll(
-          '[id*="result" i], [class*="result" i], [id*="verse" i], [class*="verse" i]'
-        )).map(element => ({
-          tag: element.tagName, id: element.id || '',
-          className: String(element.className || '').slice(0, 160),
-          text: (element.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 1800)
-        })).filter(item => item.text).slice(0, 40);
-        const allLinks = Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
-          text: (anchor.innerText || anchor.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120),
-          href: anchor.href
-        })).slice(0, 250);
-        const frames = Array.from(document.querySelectorAll('iframe')).map(frame => ({
-          src: frame.src || '', title: frame.title || '', name: frame.name || ''
+        const collectLinks = () => Array.from(document.querySelectorAll('a[href]')).map(anchor => ({
+          text: clean(anchor.innerText || anchor.textContent),
+          href: anchor.href,
+          isBiblePassage: passagePath(anchor.href)
         }));
+        let allLinks = collectLinks();
+        let passageLinks = allLinks.filter(link => link.isBiblePassage);
+        while (Date.now() - waitStarted < 15000 && passageLinks.length === 0) {
+          await sleep(300);
+          allLinks = collectLinks();
+          passageLinks = allLinks.filter(link => link.isBiblePassage);
+        }
+        const candidateSelectors = [
+          'main', '[role="main"]', '[role="tabpanel"]', '.tab-pane',
+          '[id*="search" i]', '[class*="search" i]',
+          '[id*="result" i]', '[class*="result" i]',
+          '[id*="verse" i]', '[class*="verse" i]'
+        ];
+        const resultAreas = Array.from(document.querySelectorAll(candidateSelectors.join(',')))
+          .map(element => ({
+            tag: element.tagName, id: element.id || '',
+            className: String(element.className || '').slice(0, 200),
+            role: element.getAttribute('role') || '',
+            visible: !!(element.getClientRects().length),
+            text: clean(element.innerText || element.textContent),
+            html: (element.innerHTML || '').slice(0, 5000)
+          }))
+          .filter(item => item.text || item.html)
+          .slice(0, 80);
+        const frames = Array.from(document.querySelectorAll('iframe')).map(frame => {
+          let sameOrigin = false, frameText = '', frameLinks = [];
+          try {
+            const doc = frame.contentDocument;
+            if (doc) {
+              sameOrigin = true;
+              frameText = clean(doc.body?.innerText);
+              frameLinks = Array.from(doc.querySelectorAll('a[href]')).map(a => ({
+                text: clean(a.innerText || a.textContent), href: a.href,
+                isBiblePassage: passagePath(a.href)
+              })).filter(link => link.isBiblePassage).slice(0, 100);
+            }
+          } catch {}
+          return {
+            src: frame.src || '', title: frame.title || '', name: frame.name || '',
+            sameOrigin, text: frameText, passageLinks: frameLinks
+          };
+        });
+        const resourceUrls = performance.getEntriesByType('resource')
+          .map(entry => entry.name)
+          .filter(url => /search|result|verse|ajax|api|criteria/i.test(url))
+          .slice(-150);
+        const bodyText = document.body?.innerText || '';
         return {
-          title: document.title, bodyText: bodyText.slice(0, 24000),
-          cookieNoticeDismissed, resultWaitMs: Date.now() - waitStarted,
-          verseLinks, verseLinkCount: verseLinks.length, resultContainers,
-          allLinks, frames, hasNoResultsText: /no results|no verses found|0 results/i.test(bodyText)
+          title: document.title, bodyText: bodyText.slice(0, 30000),
+          cookieNoticeDismissed, controls: controlDetails,
+          resultWaitMs: Date.now() - waitStarted,
+          passageLinks, passageLinkCount: passageLinks.length,
+          resultAreas, frames, resourceUrls,
+          formControls: Array.from(document.querySelectorAll('input, select, textarea')).map(el => ({
+            tag: el.tagName, id: el.id || '', name: el.name || '',
+            value: el.value || '', type: el.type || ''
+          })).slice(0, 100),
+          documentHtml: (document.documentElement?.outerHTML || '').slice(0, 100000),
+          hasNoResultsText: /no results|no verses found|0 results/i.test(bodyText)
         };
       }
     });
+    const frameResults = (injected || []).map(item => ({
+      frameId: item.frameId,
+      ...(item.result || {})
+    }));
     return {
       pageFound: true, pageUrl: tab.url, tabStatus: tab.status,
-      ...(injected[0]?.result || { inspectionError: 'No page result returned by chrome.scripting.executeScript' })
+      frameResults,
+      ...(frameResults[0] || { inspectionError: 'No page result returned by chrome.scripting.executeScript' })
     };
   }, tabId).catch(error => ({ pageFound: false, inspectionError: String(error) }));
 }
@@ -184,6 +236,7 @@ for (const item of statements) {
     let destinationTabId = null;
     let destinationEvidence = null;
     let status = 'NO_DESTINATION';
+    let resultCaptureStatus = 'NOT_INSPECTED';
     let error = '';
 
     try {
@@ -235,6 +288,12 @@ for (const item of statements) {
         if (finalUrl) destination = finalUrl;
         destinationEvidence = await inspectDestinationPage(extensionWorker, destinationTabId);
         status = 'DESTINATION_CAPTURED';
+        const evidenceFrames = destinationEvidence?.frameResults || [];
+        const hasPassageLinks = evidenceFrames.some(frame => (frame.passageLinkCount || 0) > 0);
+        const hasPassageText = evidenceFrames.some(frame =>
+          /\\b(?:Genesis|Exodus|Matthew|Mark|Luke|John|Romans|Ephesians|Galatians|Philippians|Colossians|Thessalonians|Timothy|Titus|Hebrews|James|Peter|Jude|Revelation)\\s+\\d+[:.]\\d+\\b/i.test(frame.bodyText || '')
+        );
+        resultCaptureStatus = hasPassageLinks || hasPassageText ? 'PASSAGE_CONTENT_CAPTURED' : 'SEARCH_PAGE_ONLY';
       }
     } catch (caught) {
       status = 'TEST_ERROR';
@@ -253,10 +312,11 @@ for (const item of statements) {
       destinationTabId,
       destinationEvidence,
       status,
+      resultCaptureStatus,
       error,
       durationMs: Date.now() - startedAt,
       note: destination
-        ? 'Destination captured. Cookie notice dismissal, actual verse links, result containers, and page text were inspected; compare every result with the cited references and context.'
+        ? 'Destination captured. Exact KJV passage URLs, visible result areas, nested frames, form controls, resource URLs, and a bounded DOM snapshot were recorded. SEARCH_PAGE_ONLY means no actual passage content was found.'
         : status === 'TEST_ERROR'
           ? 'Execution error for this individual point; inspect the error field.'
           : 'No new BLB tab was observed within 12 seconds after executing the page-selection action.'
