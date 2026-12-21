@@ -1,0 +1,488 @@
+{
+  "purpose": "Live validation of proposed KJV replacements for PR #1486 IMPROVE candidates",
+  "source": "refined-phrase-candidates.md",
+  "productionRoutingChanged": false,
+  "expectedCount": 60,
+  "phrases": [
+    {
+      "index": 4,
+      "originalPhrase": "love of god",
+      "sourcePoint": 8,
+      "phrase": "the love of God is shed abroad in our hearts",
+      "reference": "Romans 5:5",
+      "reason": "Uses the distinctive KJV clause instead of a generic topic phrase."
+    },
+    {
+      "index": 6,
+      "originalPhrase": "eternal life",
+      "sourcePoint": 14,
+      "phrase": "raised up from the dead",
+      "reference": "Romans 6:4; Romans 8:11; Colossians 2:12",
+      "reason": "The source point concerns resurrection as the foundation of life; the generic phrase returns many unrelated passages. Test the specific wording against each cited verse."
+    },
+    {
+      "index": 10,
+      "originalPhrase": "sin and death",
+      "sourcePoint": 20,
+      "phrase": "the law of the Spirit of life in Christ Jesus",
+      "reference": "Romans 8:2",
+      "reason": "The full KJV clause is more distinctive than the shortened phrase."
+    },
+    {
+      "index": 11,
+      "originalPhrase": "the law through love",
+      "sourcePoint": 21,
+      "phrase": "the righteousness of the law might be fulfilled in us",
+      "reference": "Romans 8:4",
+      "reason": "Uses the actual KJV wording rather than the source author's paraphrase."
+    },
+    {
+      "index": 12,
+      "originalPhrase": "the father's will",
+      "sourcePoint": 22,
+      "phrase": "they that are after the Spirit",
+      "reference": "Romans 8:5",
+      "reason": "The source point's description of the Father's will is interpretive; this is the KJV wording in the cited verse."
+    },
+    {
+      "index": 13,
+      "originalPhrase": "sons of god",
+      "sourcePoint": 28,
+      "phrase": "led by the Spirit of God",
+      "reference": "Romans 8:14",
+      "reason": "More directly identifies the source claim about the Spirit's leading than the broad expression 'sons of God'."
+    },
+    {
+      "index": 14,
+      "originalPhrase": "adoption because he will",
+      "sourcePoint": 29,
+      "phrase": "the Spirit of adoption, whereby we cry, Abba, Father",
+      "reference": "Romans 8:15",
+      "reason": "Restores the exact KJV clause; removes explanatory wording absent from the verse."
+    },
+    {
+      "index": 16,
+      "originalPhrase": "children of god",
+      "sourcePoint": 30,
+      "phrase": "the Spirit itself beareth witness with our spirit",
+      "reference": "Romans 8:16",
+      "reason": "More distinctive and directly tied to the source statement about the Spirit's witness."
+    },
+    {
+      "index": 18,
+      "originalPhrase": "until the redemption of our physical bodies",
+      "sourcePoint": 32,
+      "phrase": "the redemption of our body",
+      "reference": "Romans 8:23",
+      "reason": "Uses the exact KJV expression, not the paraphrase 'physical bodies'."
+    },
+    {
+      "index": 20,
+      "originalPhrase": "christ through the spirit",
+      "sourcePoint": 35,
+      "phrase": "whom he did predestinate, them he also called",
+      "reference": "Romans 8:30",
+      "reason": "The source statement is a theological summary; this phrase anchors the cited verse's actual wording. Confirm the intended clause before keeping."
+    },
+    {
+      "index": 21,
+      "originalPhrase": "casting away of israel",
+      "sourcePoint": 39,
+      "phrase": "the casting away of them",
+      "reference": "Romans 11:15",
+      "reason": "Uses the KJV wording and removes interpretive expansion."
+    },
+    {
+      "index": 23,
+      "originalPhrase": "able to put on the lord",
+      "sourcePoint": 44,
+      "phrase": "put ye on the Lord Jesus Christ",
+      "reference": "Romans 13:14",
+      "reason": "Exact KJV imperative; concise and distinctive."
+    },
+    {
+      "index": 24,
+      "originalPhrase": "lord jesus christ",
+      "sourcePoint": 44,
+      "phrase": "put ye on the Lord Jesus Christ",
+      "reference": "Romans 13:14",
+      "reason": "The current phrase is far too common; add the distinctive verb from the verse."
+    },
+    {
+      "index": 29,
+      "originalPhrase": "the father will resurrect us",
+      "sourcePoint": 62,
+      "phrase": "shall raise up us also",
+      "reference": "2 Corinthians 4:14",
+      "reason": "Your manual check found zero results for the paraphrase. This is a distinctive KJV clause from the cited resurrection statement; live-check it."
+    },
+    {
+      "index": 31,
+      "originalPhrase": "body of christ",
+      "sourcePoint": 66,
+      "phrase": "by one Spirit are we all baptized into one body",
+      "reference": "1 Corinthians 12:13",
+      "reason": "The generic phrase is used in several contexts; the complete clause captures the source's baptism claim."
+    },
+    {
+      "index": 36,
+      "originalPhrase": "the father also anoints us",
+      "sourcePoint": 73,
+      "phrase": "hath anointed us",
+      "reference": "2 Corinthians 1:21",
+      "reason": "Uses the KJV's actual wording instead of a paraphrase."
+    },
+    {
+      "index": 39,
+      "originalPhrase": "day by day",
+      "sourcePoint": 84,
+      "phrase": "the inward man is renewed day by day",
+      "reference": "2 Corinthians 4:16",
+      "reason": "The current phrase is extremely broad; the full KJV clause identifies the intended renewal."
+    },
+    {
+      "index": 41,
+      "originalPhrase": "through the word",
+      "sourcePoint": 89,
+      "phrase": "we walk by faith, not by sight",
+      "reference": "2 Corinthians 5:7",
+      "reason": "The cited verse does not say 'through the word'; this phrase corrects the search anchor to the actual verse. Reconsider the source statement's wording."
+    },
+    {
+      "index": 43,
+      "originalPhrase": "fear of god",
+      "sourcePoint": 90,
+      "phrase": "perfecting holiness in the fear of God",
+      "reference": "2 Corinthians 7:1",
+      "reason": "Adds the distinctive surrounding KJV wording to narrow the generic phrase."
+    },
+    {
+      "index": 44,
+      "originalPhrase": "is able to make all grace abound toward us",
+      "sourcePoint": 92,
+      "phrase": "God is able to make all grace abound toward you",
+      "reference": "2 Corinthians 9:8",
+      "reason": "Corrects the paraphrase's pronoun and restores the KJV wording."
+    },
+    {
+      "index": 50,
+      "originalPhrase": "spiritual blessings in heavenly places that we have",
+      "sourcePoint": 110,
+      "phrase": "blessed us with all spiritual blessings in heavenly places in Christ",
+      "reference": "Ephesians 1:3",
+      "reason": "Removes explanatory wording and restores the verse's exact sequence."
+    },
+    {
+      "index": 51,
+      "originalPhrase": "through the holy spirit",
+      "sourcePoint": 110,
+      "phrase": "sealed with that holy Spirit of promise",
+      "reference": "Ephesians 1:13",
+      "reason": "A distinct KJV phrase, but note that this is a related cross-reference, not Ephesians 1:3. Keep only if the source point is allowed to draw on that cross-reference."
+    },
+    {
+      "index": 53,
+      "originalPhrase": "the working of his mighty power",
+      "sourcePoint": 116,
+      "phrase": "the working of his mighty power",
+      "reference": "Ephesians 1:19",
+      "reason": "The phrase is already close to exact KJV wording; correct its source reference from Ephesians 1:18 to 1:19 and preserve it only if its one-verse result is confirmed."
+    },
+    {
+      "index": 59,
+      "originalPhrase": "the manifold wisdom of god",
+      "sourcePoint": 124,
+      "phrase": "the manifold wisdom of God",
+      "reference": "Ephesians 3:10",
+      "reason": "Exact KJV phrase. Correct the cited location: the phrase appears in verse 10, not verse 9."
+    },
+    {
+      "index": 60,
+      "originalPhrase": "god because we are in christ",
+      "sourcePoint": 125,
+      "phrase": "boldness and access with confidence",
+      "reference": "Ephesians 3:12",
+      "reason": "Uses the distinctive KJV phrase that expresses the source's access claim."
+    },
+    {
+      "index": 61,
+      "originalPhrase": "christ may dwell in our hearts",
+      "sourcePoint": 127,
+      "phrase": "that Christ may dwell in your hearts by faith",
+      "reference": "Ephesians 3:17",
+      "reason": "Restores the exact KJV clause."
+    },
+    {
+      "index": 64,
+      "originalPhrase": "the love of christ which passeth knowledge",
+      "sourcePoint": 129,
+      "phrase": "the love of Christ, which passeth knowledge",
+      "reference": "Ephesians 3:19",
+      "reason": "Already close to exact wording; use the actual verse phrase and check the citation (Ephesians 3:19, not 3:17)."
+    },
+    {
+      "index": 65,
+      "originalPhrase": "we may know the love of christ",
+      "sourcePoint": 129,
+      "phrase": "to know the love of Christ, which passeth knowledge",
+      "reference": "Ephesians 3:19",
+      "reason": "Combines the distinctive KJV clause and removes the paraphrased opening."
+    },
+    {
+      "index": 66,
+      "originalPhrase": "may be filled with all the fullness of god",
+      "sourcePoint": 130,
+      "phrase": "filled with all the fulness of God",
+      "reference": "Ephesians 3:19",
+      "reason": "Uses the KJV spelling 'fulness' and removes explanatory words."
+    },
+    {
+      "index": 68,
+      "originalPhrase": "the spirit gave us the offices of apostles",
+      "sourcePoint": 133,
+      "phrase": "he gave some, apostles; and some, prophets",
+      "reference": "Ephesians 4:11",
+      "reason": "Uses the KJV wording. The verse says 'he gave'; attributing the offices directly to the Spirit is the source author's interpretation."
+    },
+    {
+      "index": 70,
+      "originalPhrase": "the old man",
+      "sourcePoint": 136,
+      "phrase": "put off concerning the former conversation the old man",
+      "reference": "Ephesians 4:22",
+      "reason": "Narrower than the generic phrase and matches the cited instruction."
+    },
+    {
+      "index": 71,
+      "originalPhrase": "us put off the old man",
+      "sourcePoint": 136,
+      "phrase": "put off concerning the former conversation the old man",
+      "reference": "Ephesians 4:22",
+      "reason": "Replaces the grammatical paraphrase with the exact KJV clause."
+    },
+    {
+      "index": 73,
+      "originalPhrase": "thanksgiving to god",
+      "sourcePoint": 141,
+      "phrase": "giving thanks always for all things unto God",
+      "reference": "Ephesians 5:20",
+      "reason": "Adds distinctive KJV wording to avoid unrelated thanksgiving references."
+    },
+    {
+      "index": 74,
+      "originalPhrase": "strong in the lord",
+      "sourcePoint": 143,
+      "phrase": "be strong in the Lord, and in the power of his might",
+      "reference": "Ephesians 6:10",
+      "reason": "Restores the full distinctive KJV clause."
+    },
+    {
+      "index": 75,
+      "originalPhrase": "able to stand on the spiritual battlefield",
+      "sourcePoint": 145,
+      "phrase": "having done all, to stand",
+      "reference": "Ephesians 6:13",
+      "reason": "Replaces the source author's metaphor 'spiritual battlefield' with the KJV's wording."
+    },
+    {
+      "index": 80,
+      "originalPhrase": "becometh the gospel of christ",
+      "sourcePoint": 153,
+      "phrase": "let your conversation be as it becometh the gospel of Christ",
+      "reference": "Philippians 1:27",
+      "reason": "The phrase is in verse 27, not verse 29; add its distinctive beginning."
+    },
+    {
+      "index": 81,
+      "originalPhrase": "mind of christ",
+      "sourcePoint": 156,
+      "phrase": "let this mind be in you, which was also in Christ Jesus",
+      "reference": "Philippians 2:5",
+      "reason": "The short phrase is ambiguous; the full KJV instruction is more precise."
+    },
+    {
+      "index": 83,
+      "originalPhrase": "day of christ",
+      "sourcePoint": 158,
+      "phrase": "holding forth the word of life; that I may rejoice in the day of Christ",
+      "reference": "Philippians 2:16",
+      "reason": "Adds the distinctive surrounding clause; 'day of Christ' alone has multiple contexts."
+    },
+    {
+      "index": 84,
+      "originalPhrase": "christ and the power of his resurrection and the fellowship of his sufferings because he",
+      "sourcePoint": 160,
+      "phrase": "that I may know him, and the power of his resurrection",
+      "reference": "Philippians 3:10",
+      "reason": "Removes the long explanatory tail and retains the exact KJV wording."
+    },
+    {
+      "index": 86,
+      "originalPhrase": "fashioned like unto christ's glorious body",
+      "sourcePoint": 164,
+      "phrase": "fashioned like unto his glorious body",
+      "reference": "Philippians 3:21",
+      "reason": "Corrects 'Christ's' to the KJV pronoun 'his'."
+    },
+    {
+      "index": 87,
+      "originalPhrase": "should rejoice in the lord",
+      "sourcePoint": 165,
+      "phrase": "Rejoice in the Lord alway",
+      "reference": "Philippians 4:4",
+      "reason": "Uses the actual KJV imperative and spelling."
+    },
+    {
+      "index": 88,
+      "originalPhrase": "one another in the spirit",
+      "sourcePoint": 167,
+      "phrase": "your love in the Spirit",
+      "reference": "Colossians 1:8",
+      "reason": "The source statement is about believers' love in the Spirit; the cited verse's actual phrase is shorter and more exact."
+    },
+    {
+      "index": 94,
+      "originalPhrase": "wills that all things consist by christ",
+      "sourcePoint": 174,
+      "phrase": "by him all things consist",
+      "reference": "Colossians 1:17",
+      "reason": "Restores the exact KJV wording and removes explanatory phrasing."
+    },
+    {
+      "index": 96,
+      "originalPhrase": "seek those things that are above",
+      "sourcePoint": 179,
+      "phrase": "seek those things which are above",
+      "reference": "Colossians 3:1",
+      "reason": "Corrects 'that' to the KJV's 'which'."
+    },
+    {
+      "index": 97,
+      "originalPhrase": "do all things heartly",
+      "sourcePoint": 183,
+      "phrase": "whatsoever ye do, do it heartily, as to the Lord",
+      "reference": "Colossians 3:23",
+      "reason": "Corrects the misspelling and restores the KJV clause."
+    },
+    {
+      "index": 98,
+      "originalPhrase": "we shall receive the reward of the inheritance",
+      "sourcePoint": 184,
+      "phrase": "of the Lord ye shall receive the reward of the inheritance",
+      "reference": "Colossians 3:24",
+      "reason": "Uses the exact verse wording, including its opening phrase."
+    },
+    {
+      "index": 99,
+      "originalPhrase": "the gospel even in the worst of circumstances",
+      "sourcePoint": 185,
+      "phrase": "that I may make it manifest, as I ought to speak",
+      "reference": "Colossians 4:4",
+      "reason": "Removes the source author's situational paraphrase and anchors the search to the KJV verse."
+    },
+    {
+      "index": 101,
+      "originalPhrase": "be with grace seasoned with salt truth",
+      "sourcePoint": 187,
+      "phrase": "speech be alway with grace, seasoned with salt",
+      "reference": "Colossians 4:6",
+      "reason": "Restores the KJV clause; 'truth' is not part of this verse's wording."
+    },
+    {
+      "index": 102,
+      "originalPhrase": "labor of love and patience of hope",
+      "sourcePoint": 188,
+      "phrase": "work of faith, and labour of love, and patience of hope",
+      "reference": "1 Thessalonians 1:3",
+      "reason": "Adds the first element of the exact KJV triad."
+    },
+    {
+      "index": 104,
+      "originalPhrase": "election of god",
+      "sourcePoint": 189,
+      "phrase": "knowing, brethren beloved, your election of God",
+      "reference": "1 Thessalonians 1:4",
+      "reason": "Adds the distinctive opening of the verse; correct the source citation from 1:3 to 1:4."
+    },
+    {
+      "index": 105,
+      "originalPhrase": "life and immortality",
+      "sourcePoint": 190,
+      "phrase": "brought life and immortality to light through the gospel",
+      "reference": "2 Timothy 1:10",
+      "reason": "The source cites 1 Thessalonians 1:5 and 2 Timothy 1:10; the exact phrase is in 2 Timothy 1:10, not 1 Thessalonians."
+    },
+    {
+      "index": 106,
+      "originalPhrase": "the spirit through the power of the gospel",
+      "sourcePoint": 191,
+      "phrase": "our gospel came not unto you in word only, but also in power, and in the Holy Ghost",
+      "reference": "1 Thessalonians 1:5",
+      "reason": "Uses the actual KJV clause rather than a compressed paraphrase."
+    },
+    {
+      "index": 114,
+      "originalPhrase": "father and christ",
+      "sourcePoint": 209,
+      "phrase": "everlasting consolation and good hope through grace",
+      "reference": "2 Thessalonians 2:16",
+      "reason": "Removes the common names and retains the distinctive benefit named in the verse."
+    },
+    {
+      "index": 120,
+      "originalPhrase": "stirring up the gift",
+      "sourcePoint": 229,
+      "phrase": "stir up the gift of God, which is in thee",
+      "reference": "2 Timothy 1:6",
+      "reason": "Corrects the gerund paraphrase to the KJV imperative."
+    },
+    {
+      "index": 122,
+      "originalPhrase": "hold fast the form of sound words enabling",
+      "sourcePoint": 231,
+      "phrase": "hold fast the form of sound words",
+      "reference": "2 Timothy 1:13",
+      "reason": "Removes 'enabling', which is explanatory text not present in the verse."
+    },
+    {
+      "index": 128,
+      "originalPhrase": "the last days",
+      "sourcePoint": 239,
+      "phrase": "in the last days perilous times shall come",
+      "reference": "2 Timothy 3:1",
+      "reason": "The current phrase is broad; the complete KJV opening narrows it."
+    },
+    {
+      "index": 130,
+      "originalPhrase": "good works",
+      "sourcePoint": 243,
+      "phrase": "in all things shewing thyself a pattern of good works",
+      "reference": "Titus 2:7",
+      "reason": "Adds the distinctive KJV instruction rather than a common topic phrase."
+    },
+    {
+      "index": 132,
+      "originalPhrase": "grace of god",
+      "sourcePoint": 244,
+      "phrase": "the grace of God that bringeth salvation hath appeared to all men",
+      "reference": "Titus 2:11",
+      "reason": "Restores the distinctive KJV clause."
+    },
+    {
+      "index": 134,
+      "originalPhrase": "affirm constantly that we should be careful to maintain good works",
+      "sourcePoint": 247,
+      "phrase": "that they which have believed in God might be careful to maintain good works",
+      "reference": "Titus 3:8",
+      "reason": "Replaces the paraphrase with the verse's actual wording."
+    },
+    {
+      "index": 135,
+      "originalPhrase": "every good thing",
+      "sourcePoint": 248,
+      "phrase": "every good thing which is in you in Christ Jesus",
+      "reference": "Philemon 1:6",
+      "reason": "Restores the distinctive KJV clause. The source's 'Phil. 6' reference should be corrected to Philemon 1:6."
+    }
+  ]
+}
