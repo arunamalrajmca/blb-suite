@@ -1011,9 +1011,9 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       for (const frame of searchPage.frames()) {
         try {
           const snapshot = await frame.evaluate(() => {
-            const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+            const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
             const bodyText = clean(document.body?.innerText || document.body?.textContent || '');
-            const markerMatch = bodyText.match(/Page\\s*1\\s*\\/\\s*\\d+/i);
+            const markerMatch = bodyText.match(/Page\s*1\s*\/\s*\d+/i);
             const controls = Array.from(document.querySelectorAll('a,button,input,[role="button"],[role="link"]'))
               .map(el => ({
                 tag: el.tagName,
@@ -1054,7 +1054,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         }
       }
       const resultFrames = frameSnapshots.filter(frame =>
-        /Search Results|occurs \\d+ times|Page\\s*1\\s*\\//i.test(frame.bodyText || '')
+        /Search Results|occurs \d+ times|Page\s*1\s*\//i.test(frame.bodyText || '')
       );
       result = {
         candidate: item.candidate,
@@ -1074,13 +1074,13 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     result.candidate = item.candidate;
     result.query = item.query;
     result.searchUrl = searchUrl;
-    fs.appendFileSync(PAGINATION_DIAGNOSTIC_PATH, JSON.stringify(result) + '\\n');
+    fs.appendFileSync(PAGINATION_DIAGNOSTIC_PATH, JSON.stringify(result) + '\n');
     await testInfo.attach('candidate-' + item.candidate + '-pagination-controls.json', {
       body: JSON.stringify(result, null, 2),
       contentType: 'application/json'
     });
     process.stdout.write('[PAGINATION CONTROLS candidate ' + item.candidate + '] ' +
-      (result.pageMarker || result.error || ('frames=' + (result.frameCount || 0))) + '\\n');
+      (result.pageMarker || result.error || ('frames=' + (result.frameCount || 0))) + '\n');
     await searchPage.close().catch(() => {});
     expect(result.error || '').toBe('');
     expect(result.resultFrameCount || 0, 'BLB result text should be present in a frame; full frame evidence is attached.')
