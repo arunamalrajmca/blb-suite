@@ -127,7 +127,12 @@ const REPORT_PATH = path.join(RESULTS_DIR, 'holy-spirit-selection-full-audit.jso
 const CHECKPOINT_PATH = path.join(RESULTS_DIR, 'holy-spirit-selection-full-audit.jsonl');
 const auditResults = new Map();
 fs.mkdirSync(RESULTS_DIR, { recursive: true });
-fs.writeFileSync(CHECKPOINT_PATH, '');
+if (!fs.existsSync(CHECKPOINT_PATH)) fs.writeFileSync(CHECKPOINT_PATH, '');
+for (const line of fs.readFileSync(CHECKPOINT_PATH, 'utf8').split(/\\r?\\n/)) {
+  if (!line.trim()) continue;
+  const saved = JSON.parse(line);
+  auditResults.set(saved.point, saved);
+}
 
 function writeCumulativeReport() {
   const results = Array.from(auditResults.values()).sort((a, b) => a.point - b.point);
