@@ -286,7 +286,8 @@ export const mappedSpecs = new Set(["tests/browser/conditional-content-script-re
   "tests/browser/pdf-selection-regressions.spec.js",
   "tests/browser/native-prerender-activation.spec.js",
   "tests/browser/native-pdf-context-menu-x11.spec.js",
-  "tests/browser/message-port-forwarding.spec.js"
+  "tests/browser/message-port-forwarding.spec.js",
+  "tests/browser/holy-spirit-full-statement-selection-pilot.spec.js"
 ]);
 export const separatelyManagedSpecs = new Set(["tests/browser/multiverse-tab-reuse.spec.js", "tests/browser/performance.spec.js", "tests/browser/performance-batch.spec.js", "tests/browser/popup-startup-profile.spec.js", "tests/browser/study-history-startup-phase-profile.spec.js", "tests/browser/study-autostop-combined-read-profile.spec.js", "tests/browser/popup-study-history-profile.spec.js", "tests/browser/content-script-startup-profile.spec.js", "tests/browser/content-script-startup-feature-profile.spec.js", "tests/browser/content-script-startup-doubleclick-profile.spec.js",
   "tests/browser/content-script-bundle-path-profile.spec.js",
