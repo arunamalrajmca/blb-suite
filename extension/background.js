@@ -5169,7 +5169,7 @@ const KJV_PASSAGE_WEAK_SHORT = new Set([
   'according to his','according to the','and he said','and he came','and they said','and they came',
   'then he said','when he had','that he might','which he had','that the lord','for he was','and there was',
   'there was a','there were many','one of the','some of the','many of the','all of the','part of the',
-  'out of the','into the land','in the land','upon the earth','of the word'
+  'out of the','into the land','in the land','upon the earth','of the word','spirit the word'
 ]);
 
 function findExactKjvPhraseInLoadedCorpus(phraseWords) {
@@ -5269,6 +5269,9 @@ function makeQuotedCriteriaOrQuery(terms) {
 function isExperimentalUnionResidualPhraseQualityCandidate(phrase) {
   const words = normalizeKjvPassageWords(phrase);
   if (!words.length) return false;
+  // Reject known weak fragments before corpus matching: a literal KJV occurrence
+  // does not by itself make an incomplete or misleading residual useful.
+  if (KJV_PASSAGE_WEAK_SHORT.has(words.join(' '))) return false;
   // Short legacy terms must pass the same KJV phrase-index gate as the
   // enhanced scanner; otherwise the union would reintroduce noisy pairs.
   if (words.length === 2) return isKjvScannerCandidate(words.join(' '), 2);
