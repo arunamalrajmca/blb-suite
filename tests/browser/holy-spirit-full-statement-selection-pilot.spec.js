@@ -1058,9 +1058,9 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             const continuationMatch = bodyText.match(/Search Results Continued/i);
             let continuationIndex = null;
             if (continuationMatch) {
-              const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+              const continuationWalker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
               let node;
-              while ((node = walker.nextNode())) {
+              while ((node = continuationWalker.nextNode())) {
                 if (/Search Results Continued/i.test(node.nodeValue || '')) {
                   const heading = node.parentElement;
                   const region = heading?.closest('table') || heading?.parentElement?.parentElement || heading?.parentElement;
