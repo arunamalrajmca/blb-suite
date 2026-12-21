@@ -108,7 +108,7 @@ for (const item of CASES) {
     const pageLinks = await passageLinks(page.mainFrame()).catch(() => []);
     const noResultsText = /no results|0 results|no verses found|no matches/i.test(pageText) ||
       ajaxResponses.some(item => /no results|0 results|no verses found|no matches/i.test(item.body));
-    const allPassageLinks = [...pageLinks, ...frames.flatMap(frame => frame.passageLinks || [])];
+    const ajaxPassageLinks = ajaxResponses.flatMap(response => passageLinksFromHtml(response.body, response.url));\n    const allPassageLinks = [...pageLinks, ...frames.flatMap(frame => frame.passageLinks || []), ...ajaxPassageLinks];
     const result = {
       point: item.point,
       query: item.query,
