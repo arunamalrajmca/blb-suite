@@ -1080,12 +1080,34 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
               disabled: !!el.disabled,
               outerHTML: (el.outerHTML || '').slice(0, 500)
             })).slice(0, 180);
+            const paginationCandidates = Array.from(new Set([
+              ...Array.from(resultRegion?.querySelectorAll('*') || []),
+              ...Array.from(markerElement?.parentElement?.parentElement?.querySelectorAll('*') || [])
+            ])).filter(el => {
+              const text = clean(el.innerText || el.textContent || el.value).trim();
+              const attrs = [el.id, el.className, el.getAttribute('aria-label'),
+                el.getAttribute('title'), el.getAttribute('data-page'),
+                el.getAttribute('data-page-number'), el.getAttribute('onclick'),
+                el.getAttribute('href')].join(' ');
+              return /^\\d{1,2}$/.test(text) ||
+                /pagination|page[-_ ]?(?:link|nav|number|next|prev|control)|next[-_ ]?page|prev(?:ious)?[-_ ]?page/i.test(attrs);
+            }).map(el => ({
+              tag: el.tagName, text: clean(el.innerText || el.textContent || el.value).trim().slice(0, 100),
+              id: el.id || '', className: String(el.className || '').slice(0, 160),
+              aria: el.getAttribute('aria-label') || '', title: el.getAttribute('title') || '',
+              href: el.getAttribute('href') || '', name: el.getAttribute('name') || '',
+              value: el.value || '', onclick: el.getAttribute('onclick') || '',
+              dataPage: el.getAttribute('data-page') || '',
+              dataPageNumber: el.getAttribute('data-page-number') || '',
+              outerHTML: (el.outerHTML || '').slice(0, 700)
+            })).slice(0, 120);
             const resultRegionSnapshot = resultRegion ? {
               tag: resultRegion.tagName,
               id: resultRegion.id || '',
               className: String(resultRegion.className || '').slice(0, 200),
               text: clean(resultRegion.innerText || resultRegion.textContent).slice(0, 2500),
               controls: summarizeControls(resultRegion),
+              paginationCandidates,
               forms: Array.from(resultRegion.querySelectorAll('form')).map(form => ({
                 action: form.action, method: form.method,
                 html: (form.outerHTML || '').slice(0, 3000)
@@ -1204,7 +1226,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           resultRegionSnapshot: frame.resultRegionSnapshot ? {
             tag: frame.resultRegionSnapshot.tag, id: frame.resultRegionSnapshot.id,
             className: frame.resultRegionSnapshot.className, text: frame.resultRegionSnapshot.text,
-            controls: frame.resultRegionSnapshot.controls, forms: frame.resultRegionSnapshot.forms
+            controls: frame.resultRegionSnapshot.controls, paginationCandidates: frame.resultRegionSnapshot.paginationCandidates, forms: frame.resultRegionSnapshot.forms
           } : null,
           surroundingRegionSnapshot: frame.surroundingRegionSnapshot ? {
             tag: frame.surroundingRegionSnapshot.tag, id: frame.surroundingRegionSnapshot.id,
