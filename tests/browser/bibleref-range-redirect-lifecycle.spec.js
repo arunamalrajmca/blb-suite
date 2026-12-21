@@ -288,6 +288,16 @@ test('BibleRef fallback does not override a newer same-document route change', a
   }));
   await page.goto('https://example.com/stale-bibleref', {waitUntil:'domcontentloaded'});
   const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  // The redirect-only handler is registered dynamically after storage changes.
+  // Wait for it to exist in this tab before replacing runtime messaging; otherwise
+  // an early click can be missed and the delayed-rejection hook never gets called.
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [{result}] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => Boolean(globalThis.__blbSuiteScriptTaggerRedirectLoaded)
+    });
+    return result;
+  }, tabId)).toBe(true);
   await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
     globalThis.__rejectDelayedRedirect = null;
     Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
