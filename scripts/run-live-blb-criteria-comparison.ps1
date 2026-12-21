@@ -67,7 +67,8 @@ Write-Host ""
 Write-Host "[READY] Starting the phrase-set preflight and live comparison." -ForegroundColor Green
 Write-Host "[INFO] Expected phrase counts: 8 production + 136 experimental = 140 unique searches."
 Write-Host "[INFO] Progress is printed after each search and every 30 seconds."
-Write-Host "[INFO] Press Ctrl+C to stop safely; completed searches are checkpointed and reused on the next run."
+Write-Host "[INFO] Keep the temporary Chromium window open until the runner prints [COMPLETE]." 
+Write-Host "[INFO] Press Ctrl+C to stop; completed successful searches are checkpointed and reused on the next run."
 Write-Host "[INFO] Results folder: $repoRoot\artifacts\live-blb-criteria-comparison"
 Write-Host ""
 
@@ -77,4 +78,4 @@ if ($runnerExit -ne 0) {
     Stop-Run "Comparison runner exited with code $runnerExit. Checkpoint files, if created, are retained for resuming."
 }
 Write-Host ""
-Write-Host "[COMPLETE] Comparison runner finished. Review results.json and results.csv in the artifacts folder." -ForegroundColor Green
+Write-Host "[OK] Runner exited successfully. Review results.json and results.csv in the artifacts folder." -ForegroundColor Green
