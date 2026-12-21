@@ -1048,6 +1048,29 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       });
       await searchPage.waitForTimeout(10000);
       await Promise.allSettled(scriptResponseTasks);
+      const continuationClickTests = [];
+      for (const frame of searchPage.frames()) {
+        try {
+          const link = frame.locator('a[rel="s_primary_0_2"]').first();
+          if (await link.count()) {
+            const before = await frame.locator('body').innerText().catch(() => '');
+            const linkInfo = await link.evaluate(el => ({ rel: el.getAttribute('rel'), text: (el.innerText || el.textContent || '').trim(), href: el.getAttribute('href'), outerHTML: el.outerHTML }));
+            await link.click({ timeout: 5000 });
+            await frame.waitForTimeout(1200);
+            const after = await frame.locator('body').innerText().catch(() => '');
+            continuationClickTests.push({
+              frameUrl: frame.url(), link: linkInfo,
+              beforeLength: before.length, afterLength: after.length,
+              beforeMarker: (before.match(/Page\\s*1\\s*\\/\\s*\\d+/i) || [])[0] || '',
+              afterMarker: (after.match(/Page\\s*1\\s*\\/\\s*\\d+/i) || [])[0] || '',
+              beforeStart: before.slice(0, 500), afterStart: after.slice(0, 500),
+              afterContainsRange: after.includes(linkInfo.text.replace(/^2\\.\\s*/, ''))
+            });
+          }
+        } catch (error) {
+          continuationClickTests.push({ error: String(error?.message || error), frameUrl: frame.url() });
+        }
+      }
       const frameSnapshots = [];
       for (const frame of searchPage.frames()) {
         try {
@@ -1071,7 +1094,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                     html: (region.outerHTML || '').slice(0, 30000),
                     links: Array.from(region.querySelectorAll('a,button,[role="button"],[onclick]')).map(el => ({
                       tag: el.tagName, text: clean(el.innerText || el.textContent).slice(0, 180),
-                      href: el.getAttribute('href') || '', id: el.id || '', name: el.getAttribute('name') || '',
+                      href: el.getAttribute('href') || '', rel: el.getAttribute('rel') || '', target: el.getAttribute('target') || '', id: el.id || '', name: el.getAttribute('name') || '',
                       title: el.getAttribute('title') || '', aria: el.getAttribute('aria-label') || '',
                       onclickAttribute: el.getAttribute('onclick') || '',
                       onclickProperty: typeof el.onclick === 'function' ? String(el.onclick).slice(0, 1600) : '',
@@ -1268,6 +1291,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         pageMarker: resultFrames.map(frame => frame.pageMarker).find(Boolean) || '',
         paginationControls: resultFrames.flatMap(frame => frame.paginationControls || []),
         continuationIndexes: resultFrames.map(frame => frame.continuationIndex).filter(Boolean),
+        continuationClickTests,
         scriptResponses
       };
     } catch (error) {
