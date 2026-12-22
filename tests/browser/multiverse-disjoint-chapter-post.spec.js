@@ -872,11 +872,22 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             normalizeKjvPassageWords(term).join(' ')
           ).filter(Boolean))];
           const verses = KJV_CORPUS_VERSES || [];
-          const phraseChecks = terms.map(phrase => ({
-            phrase,
-            kjvMatches:verses.filter(verse => String(verse[3] || '').includes(phrase))
-              .map(verse => ({ book:Number(verse[0]),chapter:Number(verse[1]),verse:Number(verse[2]) }))
-          }));
+          const phraseChecks = terms.map(phrase => {
+            const phraseWords = normalizeKjvPassageWords(phrase);
+            return {
+              phrase,
+              // Compare normalized KJV word sequences, not raw display text:
+              // capitalization and punctuation must not create false negatives.
+              // The match remains exact and contiguous at word boundaries.
+              kjvMatches:verses.filter(verse => {
+                const verseWords = normalizeKjvPassageWords(verse[3]);
+                for (let i = 0; i <= verseWords.length - phraseWords.length; i++) {
+                  if (phraseWords.every((word, offset) => verseWords[i + offset] === word)) return true;
+                }
+                return false;
+              }).map(verse => ({ book:Number(verse[0]),chapter:Number(verse[1]),verse:Number(verse[2]) }))
+            };
+          });
           return {
             referenceCount:refs.length,
             references:refs.map(ref => ref.url || ref.reference || ''),
