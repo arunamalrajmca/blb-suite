@@ -2,7 +2,7 @@
 
 ## Result
 
-<badge>Not used</badge>
+**Status:** validated successfully
 
 The corrected experimental residual validator completed its full browser run successfully.
 
