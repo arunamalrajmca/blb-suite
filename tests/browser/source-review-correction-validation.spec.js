@@ -139,8 +139,10 @@ test('every accepted anchor is an exact continuous phrase in its cited local KJV
     expect(check.phraseWords.length,
       'point ' + check.point + ' phrase did not normalize: ' + check.phrase).toBeGreaterThanOrEqual(3);
     for (const ref of check.references) {
+      expect(ref.bookResolved,
+        'point ' + check.point + ' could not resolve the Bible book in ' + ref.reference).toBeTruthy();
       expect(ref.verseTextCount,
-        'point ' + check.point + ' could not resolve cited KJV reference ' + ref.reference).toBeGreaterThan(0);
+        'point ' + check.point + ' could not read the KJV corpus verse for ' + ref.reference).toBeGreaterThan(0);
       expect(ref.foundInCitedVerse,
         'point ' + check.point + ' phrase is not continuous KJV wording in ' + ref.reference + ': ' + check.phrase).toBeTruthy();
     }
