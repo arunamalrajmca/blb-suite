@@ -40,47 +40,40 @@ The capture supplements the existing candidate evidence; it does not overwrite t
 | Revelation | 22:21 |
 
 
-## Remaining six quoted diagnostics — complete single-page reconciliations
+## Quoted-query diagnostics — separate from the 136-candidate pagination set
 
-The six remaining diagnostics were each re-run with their exact quoted query. Each returned an implicit single-page result (no continuation control), and the unique KJV reference count exactly matched BLB's live verse total.
+The six searches below were rerun with quotation marks to test whether exact-phrase searches reduce broad matches. They are **not equivalent to the original unquoted candidate searches** recorded in the 136-candidate first-pass reviews. Their totals and returned references must not replace the original candidate evidence.
 
-| Diagnostic candidate | Exact query | BLB occurrences | BLB verses | Captured unique references | Result |
-|---:|---|---:|---:|---:|---|
-| 13 | `"sons of god"` | 11 | 11 | 11 | Single page reconciled |
-| 16 | `"children of god"` | 9 | 9 | 9 | Single page reconciled |
-| 19 | `"by jesus christ"` | 11 | 11 | 11 | Single page reconciled |
-| 39 | `"day by day"` | 11 | 11 | 11 | Single page reconciled |
-| 43 | `"fear of god"` | 8 | 8 | 8 | Single page reconciled |
-| 62 | `"will of god"` | 23 | 23 | 23 | Single page reconciled |
+| Diagnostic candidate | Quoted query | BLB verses in quoted run | Captured unique references | Result |
+|---:|---|---:|---:|---|
+| 13 | `"sons of god"` | 11 | 11 | Quoted variant reconciled |
+| 16 | `"children of god"` | 9 | 9 | Quoted variant reconciled |
+| 19 | `"by jesus christ"` | 11 | 11 | Quoted variant reconciled |
+| 39 | `"day by day"` | 11 | 11 | Quoted variant reconciled |
+| 43 | `"fear of god"` | 8 | 8 | Quoted variant reconciled |
+| 62 | `"will of god"` | 23 | 23 | Quoted variant reconciled |
 
-### Captured references
+The quoted candidate-24 search (`"lord jesus christ"`) was separately captured as 81 references across two pages (50 + 31). These are valid results for that quoted query only.
 
-- Candidate 13 — `"sons of god"`: Gen 6:2; Gen 6:4; Job 1:6; Job 2:1; Job 38:7; Jhn 1:12; Rom 8:14; Rom 8:19; Phl 2:15; 1Jo 3:1; 1Jo 3:2.
-- Candidate 16 — `"children of god"`: Mat 5:9; Luk 20:36; Jhn 11:52; Rom 8:16; Rom 8:21; Rom 9:8; Gal 3:26; 1Jo 3:10; 1Jo 5:2.
-- Candidate 19 — `"by jesus christ"`: Jhn 1:17; Act 10:36; Rom 2:16; Rom 5:21; 1Co 1:4; 2Co 5:18; Gal 1:1; Eph 1:5; Eph 3:9; Phl 1:11; 1Pe 2:5.
-- Candidate 39 — `"day by day"`: Gen 39:10; Exo 29:38; Num 28:3; 1Ch 12:22; 2Ch 21:15; 2Ch 24:11; 2Ch 30:21; Ezr 6:9; Neh 8:18; Luk 11:3; 2Co 4:16.
-- Candidate 43 — `"fear of god"`: Gen 20:11; 2Sa 23:3; 2Ch 20:29; Neh 5:15; Psa 36:1; Rom 3:18; 2Co 7:1; Eph 5:21.
-- Candidate 62 — `"will of god"`: Mar 3:35; Act 13:36; Rom 1:10; Rom 8:27; Rom 12:2; Rom 15:32; 1Co 1:1; 2Co 1:1; 2Co 8:5; Gal 1:4; Eph 1:1; Eph 6:6; Col 1:1; Col 4:12; 1Th 4:3; 1Th 5:18; 2Ti 1:1; Heb 10:36; 1Pe 2:15; 1Pe 3:17; 1Pe 4:2; 1Pe 4:19; 1Jo 2:17.
+**Important correction:** the original unquoted searches in the 136-candidate run have different live totals and pagination:
+- Candidate 13, `sons of god`: 72 verses.
+- Candidate 16, `children of god`: 136 verses.
+- Candidate 19, `by jesus christ`: 57 verses.
+- Candidate 24, `lord jesus christ`: 105 verses.
+- Candidate 39, `day by day`: 116 verses.
+- Candidate 43, `fear of god`: 68 verses.
+- Candidate 62, `will of god`: 300 verses (six pages).
 
-## Combined pagination status
-
-- All seven quoted diagnostics are now reconciled: six single-page result sets and one two-page result set (candidate 24).
-- Across the six newly reconciled single-page searches: 73 unique references, with every count matching BLB's reported verse total.
-- Candidate 24 remains 81 unique references across two pages (50 + 31), with no cross-page overlap.
-- The complete diagnostic set therefore contains 154 captured unique references across the seven queries. This is a sum across separate searches, not a deduplicated cross-query corpus.
-- Focused CI: [run 50979439329](https://github.com/arunamalrajmca/blb-suite/actions/runs/50979439329); 13 passed, 0 failed, 8 skipped. The six new single-page reconciliation tests passed; candidate 24's already-completed continuation capture and the superseded DOM diagnostics were skipped.
-- Artifact: [17514531899](https://github.com/arunamalrajmca/blb-suite/actions/runs/50979439329/artifacts/17514531899).
-- Capturing commit: `4fa9844b4e8ee75c24106699bd0d8962a1b82d2d`.
-
+For these original unquoted searches, the first-pass review records 50 visible references on page one, and the later pages were not captured. The quoted-query checks therefore **do not close** the original seven pagination gaps and do not justify appending their references as if they were the complete original candidate results. Keep the two evidence sets distinct in the candidate register.
 
 ## Interpretation and limits
 
-- The 31 references are verified as the second-page KJV references returned by this exact quoted BLB query.
-- This establishes pagination completeness for this one query only.
-- The observed 50-reference first page is consistent with a 50-per-page behavior, but **50 per page remains a provisional hypothesis**, not a universal rule. More than one multi-page query must be captured before generalizing.
+- The 31 references are verified as the second-page KJV references returned by the exact quoted query `\"lord jesus christ\"`; they are not the second page of the original unquoted candidate-24 search.
+- This establishes pagination completeness for that quoted query only. The original unquoted candidate-24 search (105 verses) remains incomplete.
+- The original seven candidate searches each showed 50 visible first-page references; candidate 62 reports six pages. **50 per page remains a provisional hypothesis** until the original unquoted result sets are fully captured and reconciled.
 - Search-result presence is not a doctrinal pass. Each reference still requires relevance and immediate-context review against the relevant revised statement.
 - Do not assign these references to a revised point based only on the diagnostic candidate number. The query is relevant to the candidate phrase “lord jesus christ” in the candidate register, whose legacy source point is 44; that source mapping remains governed by the reconciliation evidence, not this pagination test.
 
 ## Remaining work
 
-The seven-query pagination diagnostic gate is complete. The separate 136-candidate evidence reconciliation, candidate-register review, immediate-context review, candidate 6 source reassignment, and doctrinal decision gates remain open.
+The quoted-query diagnostic gate is complete, but it does not close pagination for the original seven unquoted 136-candidate searches. Those seven original result sets still need continuation capture. The broader 136-candidate evidence reconciliation, candidate-register review, immediate-context review, candidate 6 source reassignment, and doctrinal decision gates also remain open.
