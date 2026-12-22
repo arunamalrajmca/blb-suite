@@ -2012,8 +2012,8 @@ for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
       unquotedVerses: item.unquotedVerses, searchUrl
     };
     try {
-      // Inspect result frames as soon as the KJV occurrence summary appears.
-      // Do not let a slow top-level navigation wait hide a rendered child frame.
+      // Inspect result frames as soon as the KJV occurrence summary or an explicit
+      // no-results message appears. Do not wait on a potentially slow top-level load.
       searchPage.goto(searchUrl, { waitUntil: 'commit', timeout: 30000 }).then(() => {
         navigationCompleted = true;
       }, error => {
@@ -2026,13 +2026,15 @@ for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
         for (const frame of searchPage.frames()) {
           const body = await frame.locator('body').innerText().catch(() => '');
           const hasSummary = /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
+          const hasNoResults = /no results|no verses found|no matches/i.test(body);
           frameSnapshots.push({
             url: frame.url(),
             title: await frame.title().catch(() => ''),
             bodyExcerpt: body.slice(0, 3000),
-            hasSummary
+            hasSummary,
+            hasNoResults
           });
-          if (hasSummary) {
+          if (hasSummary || hasNoResults) {
             resultFrame = frame;
             break;
           }
@@ -2040,11 +2042,15 @@ for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
         if (!resultFrame) await searchPage.waitForTimeout(300);
       }
       if (!resultFrame) {
-        throw new Error('Quoted KJV result summary did not render within 35 seconds. ' +
+        throw new Error('Quoted KJV result summary/no-results message did not render within 35 seconds. ' +
           'Navigation completed: ' + navigationCompleted + '; navigation error: ' + navigationError);
       }
       const bodyText = await resultFrame.locator('body').innerText();
       const summary = bodyText.match(/occurs?\s+([\d,]+)\s+times?\s+in\s+([\d,]+)\s+verses?/i);
+      const explicitNoResults = /no results|no verses found|no matches/i.test(bodyText);
+      if (!summary && !explicitNoResults) {
+        throw new Error('Quoted search showed neither a KJV occurrence summary nor an explicit no-results message.');
+      }
       const exactPhraseCount = bodyText.match(/including\s+(\d+)\s+exact\s+phrases?/i);
       const pageEvidence = await resultFrame.evaluate(() => {
         const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
@@ -2056,7 +2062,9 @@ for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
             return { reference: clean(anchor.innerText || anchor.textContent), href };
           }).filter(Boolean)
         );
-        const unique = Array.from(new Map(references.map(item => [item.href.toLowerCase().replace(/\/$/, ''), item])).values());
+        const unique = Array.from(new Map(
+          references.map(item => [item.href.toLowerCase().replace(/\/$/, ''), item])
+        ).values());
         return {
           resultRegionFound: !!document.querySelector('#wordsTbody'),
           rowCount: rows.length,
@@ -2065,16 +2073,19 @@ for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
           references: unique.map(item => item.reference)
         };
       });
-      const reportedOccurrences = Number(summary[1].replace(/,/g, ''));
-      const reportedVerses = Number(summary[2].replace(/,/g, ''));
-      result.status = pageEvidence.resultRegionFound && pageEvidence.uniqueReferenceCount === reportedVerses
-        ? 'ALL_QUOTED_RESULT_REFERENCES_CAPTURED'
-        : 'QUOTED_RESULT_REFERENCE_COUNT_MISMATCH';
+      const reportedOccurrences = summary ? Number(summary[1].replace(/,/g, '')) : 0;
+      const reportedVerses = summary ? Number(summary[2].replace(/,/g, '')) : 0;
+      result.status = reportedVerses === 0 && pageEvidence.uniqueReferenceCount === 0
+        ? 'ZERO_QUOTED_RESULTS_CONFIRMED'
+        : pageEvidence.resultRegionFound && pageEvidence.uniqueReferenceCount === reportedVerses
+          ? 'ALL_QUOTED_RESULT_REFERENCES_CAPTURED'
+          : 'QUOTED_RESULT_REFERENCE_COUNT_MISMATCH';
       Object.assign(result, {
         occurrenceSummary: summary ? summary[0] : 'explicit no-results message',
         reportedOccurrences,
         reportedVerses,
-        exactPhraseCount: exactPhraseCount ? Number(exactPhraseCount[1]) : null,\n        explicitNoResults,
+        exactPhraseCount: exactPhraseCount ? Number(exactPhraseCount[1]) : null,
+        explicitNoResults,
         pageEvidence,
         pageMarker: (bodyText.match(/Page\s*1\s*\/\s*\d+/i) || [])[0] || 'implicit single page',
         navigationCompleted,
@@ -2082,9 +2093,12 @@ for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
         finalUrl: searchPage.url(),
         bodyExcerpt: bodyText.slice(0, 12000)
       });
-      expect(pageEvidence.resultRegionFound, 'BLB should render its KJV result region.').toBe(true);
-      expect(pageEvidence.uniqueReferenceCount, 'Every quoted result reference should be captured.').toBe(reportedVerses);
-      expect(new Set(pageEvidence.references).size, 'Quoted result references must be unique.').toBe(pageEvidence.references.length);
+      expect(result.status, 'Quoted search must reconcile all results or confirm zero results.')
+        .toMatch(/^(ALL_QUOTED_RESULT_REFERENCES_CAPTURED|ZERO_QUOTED_RESULTS_CONFIRMED)$/);
+      expect(pageEvidence.uniqueReferenceCount, 'Every quoted result reference should be captured.')
+        .toBe(reportedVerses);
+      expect(new Set(pageEvidence.references).size, 'Quoted result references must be unique.')
+        .toBe(pageEvidence.references.length);
     } catch (error) {
       result.status = result.status || 'QUOTED_CAPTURE_ERROR';
       result.error = String(error?.stack || error);
