@@ -729,7 +729,7 @@ jobs:
               echo "::error::Playwright discovered no tests in the selected focused behavior specs."
               exit 1
             fi
-            npx playwright test --config=playwright.config.js "${specs[@]}" --workers=1 --retries=0 --max-failures=0 --grep 'Pagination diagnostic (candidate|capture remaining Criteria Search pages candidate)'
+            npx playwright test --config=playwright.config.js "${specs[@]}" --workers=1 --retries=0 --max-failures=0 --grep 'Pagination (diagnostic (candidate|capture remaining Criteria Search pages candidate)|reality check — first-page totals candidate)'
             if [[ -n "${GITHUB_STEP_SUMMARY:-}" && -s "$GITHUB_STEP_SUMMARY" ]]; then
               echo "::group::Pagination DOM summary evidence"
               cat "$GITHUB_STEP_SUMMARY"
