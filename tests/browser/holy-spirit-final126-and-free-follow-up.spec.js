@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const final126AndFreeFollowUps = [
-  { sourcePoint:143, originalPhrase:'be strong in the Lord, and in the power of his might', phrase:'be strong in the Lord', expectedCorpusVerse:[49,6,10], expected:'Eph 6:10' },
+  { sourcePoint:143, originalPhrase:'be strong in the Lord, and in the power of his might', phrase:'be strong in the lord', expectedCorpusVerse:[49,6,10], expected:'Eph 6:10' },
   { sourcePoint:112, originalPhrase:'spirit of wisdom and revelation in the knowledge of him', phrase:'revelation in the knowledge of him', expectedCorpusVerse:[49,1,17], expected:'Eph 1:17' },
   { sourcePoint:157, originalPhrase:'blameless and harmless, the sons of god, in the midst of a crooked and perverse nation', phrase:'in the midst of a crooked', expectedCorpusVerse:[50,2,15], expected:'Phl 2:15' },
   { sourcePoint:190, originalPhrase:'brought life and immortality to light through the gospel', phrase:'immortality to light through the gospel', expectedCorpusVerse:[55,1,10], expected:'2Ti 1:10' }
