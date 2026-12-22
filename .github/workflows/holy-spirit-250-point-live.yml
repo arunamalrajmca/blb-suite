@@ -1,4 +1,5 @@
 name: Holy Spirit 250-Point Live BLB Validation
+# Comma-boundary validation update: recheck affected source points.
 
 run-name: Holy Spirit 250-point validation — ${{ github.run_number }} — attempt ${{ github.run_attempt }}
 
