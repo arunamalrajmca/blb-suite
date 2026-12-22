@@ -37,6 +37,13 @@ function assertKjvSearchClause(query, sourceLabel) {
   }
   return true;
 }
+
+function buildKjvCriteriaSearchUrl(query, sourceLabel) {
+  assertKjvSearchClause(query, sourceLabel);
+  return 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
+    encodeURIComponent(String(query)) + '&t=KJV';
+}
+
 const ALL_POINTS = [10, 14, 16, 25, 43, 51, 62, 68, 110, 120, 128, 131, 135, 136, 143, 156, 173, 175, 185, 187, 190, 229, 239, 250];
 
 test('KJV search-clause wording gate accepts exact KJV spans and rejects paraphrases or reordered fragments', () => {
@@ -493,8 +500,7 @@ for (const item of CASES) {
       }
     });
 
-    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-      encodeURIComponent(item.query) + '&t=KJV';
+    const searchUrl = buildKjvCriteriaSearchUrl(item.query, 'Criteria Search candidate ' + (item.point || item.candidate));
     let navigationError = '';
     try {
       await searchPage.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -681,8 +687,7 @@ for (const item of SUPPLEMENTARY_CASES) {
       }
     });
 
-    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-      encodeURIComponent(item.query) + '&t=KJV';
+    const searchUrl = buildKjvCriteriaSearchUrl(item.query, 'Criteria Search candidate ' + (item.point || item.candidate));
     let navigationError = '';
     try {
       await searchPage.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -826,10 +831,8 @@ const candidateCases = candidateRegister
     try {
       if (searchUrl) query = new URL(searchUrl).searchParams.get('Criteria') || query;
     } catch {}
-    if (!searchUrl) {
-      searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-        encodeURIComponent(query) + '&t=KJV';
-    }
+    // A live search URL is constructed only inside the test after the KJV wording gate passes.
+    searchUrl = '';
     return {
       candidate: row.candidate,
       phrase: row.phrase,
@@ -892,6 +895,7 @@ for (const item of candidateCases) {
       test.skip(true, 'NON_KJV_WORDING_REJECTED: historical candidate phrase is not a contiguous KJV clause; preserve old evidence but do not submit it again.');
     }
     assertKjvSearchClause(item.query, '136-candidate ' + item.candidate);
+    item.searchUrl = buildKjvCriteriaSearchUrl(item.query, '136-candidate ' + item.candidate);
     test.setTimeout(60_000);
     const prior = candidateAuditResults.get(item.candidate);
     test.skip(
@@ -1053,8 +1057,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       'Superseded by the bounded live first-page reconciliation; avoids repeated 30-second navigation retries and unnecessary continuation-link probing.');
     test.setTimeout(30000);
     const searchPage = await page.context().newPage();
-    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-      encodeURIComponent(item.query) + '&t=KJV';
+    const searchUrl = buildKjvCriteriaSearchUrl(item.query, 'Criteria Search candidate ' + (item.point || item.candidate));
     let result;
     const navigationAttempts = [];
     const scriptResponses = [];
@@ -1585,8 +1588,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     assertKjvSearchClause(item.query, 'pagination first-page candidate ' + item.candidate);
     test.setTimeout(55000);
     const searchPage = await page.context().newPage();
-    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-      encodeURIComponent(item.query) + '&t=KJV';
+    const searchUrl = buildKjvCriteriaSearchUrl(item.query, 'Criteria Search candidate ' + (item.point || item.candidate));
     let resultFrame = null;
     let lastFrameSnapshots = [];
     let navigationError = '';
@@ -1856,8 +1858,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     assertKjvSearchClause(item.query, 'original pagination candidate ' + item.candidate);
     test.setTimeout(240000);
     const searchPage = await page.context().newPage();
-    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-      encodeURIComponent(item.query) + '&t=KJV';
+    const searchUrl = buildKjvCriteriaSearchUrl(item.query, 'Criteria Search candidate ' + (item.point || item.candidate));
     let captureError = '';
     let resultFrame = null;
     let lastFrameSnapshots = [];
@@ -2054,8 +2055,7 @@ for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
     test.setTimeout(60000);
     const searchPage = await page.context().newPage();
     const quotedQuery = '"' + item.query + '"';
-    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-      encodeURIComponent(quotedQuery) + '&t=KJV';
+    const searchUrl = buildKjvCriteriaSearchUrl(quotedQuery, 'quoted candidate ' + item.candidate);
     let resultFrame = null;
     let navigationCompleted = false;
     let navigationError = '';
@@ -2186,7 +2186,9 @@ const SOURCE_SPECIFIC_QUOTED_SEARCHES = [
 ];
 
 test('KJV search-clause wording gate preflights every configured Criteria Search input', async ({}, testInfo) => {
+  const eligibleCandidateCases = candidateCases.filter(item => isKjvSearchClause(item.query));
   const literalDatasets = [
+    ['eligible-candidate-register', eligibleCandidateCases],
     ['24-point', CASES],
     ['supplementary-reference', SUPPLEMENTARY_CASES],
     ['pagination', PAGINATED_CANDIDATE_SEARCHES],
@@ -2212,7 +2214,9 @@ test('KJV search-clause wording gate preflights every configured Criteria Search
     literalQueryCount: literalDatasets.reduce((total, [, items]) => total + items.length, 0),
     invalidLiteralQueries,
     candidateRegisterRows: candidateRegister.length,
-    candidateCasesEligibleForRecheck: candidateCases.length,
+    candidateCasesTotal: candidateCases.length,
+    candidateCasesEligibleForRecheck: eligibleCandidateCases.length,
+    eligibleCandidateIds: eligibleCandidateCases.map(item => item.candidate),
     rejectedCandidateIds,
     rejectedCandidateCount: rejectedCandidateIds.length,
     expectedRejectedCandidateIds
@@ -2224,6 +2228,8 @@ test('KJV search-clause wording gate preflights every configured Criteria Search
   expect(rejectedCandidateIds, 'The non-KJV historical candidate phrases must remain explicitly blocked.')
     .toEqual(expectedRejectedCandidateIds);
   expect(candidateRegister.length).toBe(136);
+  expect(candidateCases.length).toBe(131);
+  expect(eligibleCandidateCases.length).toBe(94);
 });
 
 const SOURCE_SPECIFIC_QUOTED_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-source-specific-quoted-searches.jsonl');
@@ -2235,8 +2241,7 @@ for (const item of SOURCE_SPECIFIC_QUOTED_SEARCHES) {
     test.setTimeout(120000);
     const searchPage = await page.context().newPage();
     const searchTerm = item.quoted === false ? item.query : '"' + item.query + '"';
-    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-      encodeURIComponent(searchTerm) + '&t=KJV';
+    const searchUrl = buildKjvCriteriaSearchUrl(searchTerm, 'source-specific candidate ' + item.candidate);
     const result = {
       candidate: item.candidate, target: item.target, query: searchTerm,
       quoted: item.quoted !== false, unquotedClause: item.query, expectedPath: item.expectedPath, searchUrl,
