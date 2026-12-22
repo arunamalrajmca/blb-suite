@@ -20,7 +20,7 @@ if ($branch -notin $allowedBranches) {
 }
 Write-Host "[OK] Correct diagnostic branch: $branch"
 
-$changes = @(git status --porcelain)
+$changes = @(git status --porcelain --untracked-files=all)
 if ($LASTEXITCODE -ne 0) { Stop-Run "Unable to check Git working-tree status." }
 # The runner's own untracked output is resumable state, not a source change.
 # Permit only this exact diagnostic output directory; block every other change.
