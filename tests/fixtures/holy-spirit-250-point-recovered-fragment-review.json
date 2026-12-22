@@ -3,32 +3,342 @@
   "purpose": "Diagnostic-only quality review of recovered KJV fragments from Run 21. This file does not change production behavior or technical PASS statuses.",
   "sourceRun": 51048064488,
   "sourceCommit": "1250c748b34b03495877a9d48c333d8e194ca941",
-  "counts": {"total":17,"retain":9,"caution":2,"reject":6},
+  "counts": {
+    "total": 17,
+    "retain": 9,
+    "caution": 2,
+    "reject": 6
+  },
   "rules": [
     "An exact KJV corpus match proves wording, not contextual usefulness.",
     "blbVerseCount is the complete BLB-reported total; blbSampleReferences is a diagnostic sample, not a complete reference list.",
     "Retain a fragment when it is contextually meaningful and BLB includes the intended cited reference.",
     "Use caution for broad but contextually relevant fragments.",
     "Reject generic or incomplete fragments that do not establish the intended reference.",
-    "Keep rejected reconstructions as diagnostic metadata only; never submit them as search terms."
+    "Treat 'and' as a non-searchable boundary: discard it when leading or trailing, but split into independent phrase units when internal; never concatenate words across an internal 'and'.",
+    "A phrase unit is eligible only when its exact words occur contiguously in the KJV corpus after punctuation normalization and its live BLB results include the intended reference."
   ],
   "entries": [
-    {"sourcePoint":32,"phrase":"until the redemption of","recoveredFrom":"until the redemption of our physical bodies","kjvMatches":["Ephesians 1:14"],"blbVerseCount":1,"blbSampleReferences":["Ephesians 1:14"],"disposition":"retain","reason":"Distinctive KJV clause; BLB returns the intended reference."},
-    {"sourcePoint":110,"phrase":"spiritual blessings in heavenly places","recoveredFrom":"spiritual blessings in heavenly places that we have","kjvMatches":["Ephesians 1:3"],"blbVerseCount":1,"blbSampleReferences":["Ephesians 1:3"],"disposition":"retain","reason":"Complete, distinctive KJV phrase; BLB returns the intended reference."},
-    {"sourcePoint":127,"phrase":"christ may dwell in","recoveredFrom":"christ may dwell in our hearts","kjvMatches":["Ephesians 3:17"],"blbVerseCount":1,"blbSampleReferences":["Ephesians 3:17"],"disposition":"retain","reason":"Distinctive KJV clause; BLB returns the intended reference."},
-    {"sourcePoint":130,"phrase":"be filled with all the","recoveredFrom":"may be filled with all the fullness of god","kjvMatches":["Ephesians 3:19"],"blbVerseCount":6,"blbSampleReferences":["Ephesians 3:19","Numbers 14:21","Psalm 71:8","Proverbs 24:4","Ezekiel 39:20","Colossians 1:9"],"disposition":"caution","reason":"Exact and includes the intended Ephesians 3:19 result, but is incomplete and returns six verses."},
-    {"sourcePoint":136,"phrase":"put off the old man","recoveredFrom":"us put off the old man","kjvMatches":["Colossians 3:9"],"blbVerseCount":2,"blbSampleReferences":["Colossians 3:9","Ephesians 4:22"],"disposition":"retain","reason":"Distinctive KJV clause; both results are relevant to the cited source passages."},
-    {"sourcePoint":152,"phrase":"with the fruits of righteousness","recoveredFrom":"us with the fruits of righteousness","kjvMatches":["Philippians 1:11"],"blbVerseCount":1,"blbSampleReferences":["Philippians 1:11"],"disposition":"retain","reason":"Complete, distinctive KJV clause; BLB returns the intended reference."},
-    {"sourcePoint":165,"phrase":"rejoice in the lord","recoveredFrom":"should rejoice in the lord","kjvMatches":["Joel 2:23","Philippians 3:1","Philippians 4:4","Zechariah 10:7","Habakkuk 3:18","Isaiah 41:16","Isaiah 61:10","Psalm 33:1","Psalm 97:12"],"blbVerseCount":36,"blbSampleReferences":["Psalm 33:1","Psalm 97:12","Isaiah 41:16","Isaiah 61:10","Joel 2:23","Habakkuk 3:18","Zechariah 10:7","Philippians 3:1","Philippians 4:4"],"disposition":"caution","reason":"Exact and contextually relevant; BLB includes Philippians 4:4, but the phrase is broad and returns 36 verses."},
-    {"sourcePoint":167,"phrase":"one another in the","recoveredFrom":"one another in the spirit","kjvMatches":["1 Kings 6:27","2 Kings 14:8","2 Kings 14:11","2 Chronicles 25:17","2 Chronicles 25:21"],"blbVerseCount":45,"blbSampleReferences":["1 Kings 6:27","2 Kings 14:8","2 Kings 14:11","2 Chronicles 25:17","2 Chronicles 25:21"],"disposition":"reject","reason":"Incomplete generic fragment; BLB results do not establish the intended Colossians 1:8 reference."},
-    {"sourcePoint":179,"phrase":"those things that are","recoveredFrom":"seek those things that are above","kjvMatches":["1 Corinthians 8:4","2 Corinthians 11:28","1 John 3:22","Hebrews 12:27"],"blbVerseCount":10,"blbSampleReferences":["1 Corinthians 8:4","2 Corinthians 11:28","Hebrews 12:27","1 John 3:22","Deuteronomy 29:29","Ecclesiastes 1:11","Mark 7:15","Luke 17:10","Acts 21:24","Revelation 1:3"],"disposition":"reject","reason":"Generic fragment; BLB does not return the intended Colossians 3:1 reference."},
-    {"sourcePoint":184,"phrase":"shall receive the reward of the inheritance","recoveredFrom":"we shall receive the reward of the inheritance","kjvMatches":["Colossians 3:24"],"blbVerseCount":1,"blbSampleReferences":["Colossians 3:24"],"disposition":"retain","reason":"Distinctive KJV clause; BLB returns the intended reference."},
-    {"sourcePoint":188,"phrase":"in the work of","recoveredFrom":"in the work of faith","kjvMatches":["Ezra 6:22","Nehemiah 5:16","Psalm 9:16","1 Corinthians 15:58"],"blbVerseCount":95,"blbSampleReferences":["Ezra 6:22","Nehemiah 5:16","Psalm 9:16","1 Corinthians 15:58","1 Thessalonians 1:3","Philippians 1:6","Colossians 1:10","2 Timothy 4:5","Hebrews 6:10","James 1:25","1 Peter 1:17"],"disposition":"reject","reason":"Incomplete generic fragment; BLB returns 95 verses and is not useful for the intended 1 Thessalonians 1:3 reference."},
-    {"sourcePoint":191,"phrase":"through the power of the","recoveredFrom":"the spirit through the power of the gospel","kjvMatches":["Romans 15:13"],"blbVerseCount":8,"blbSampleReferences":["Romans 15:13","Psalm 66:3","Luke 4:14","Romans 15:19","2 Corinthians 13:4","Hebrews 2:14","1 Peter 1:5","2 Peter 1:3"],"disposition":"reject","reason":"Incomplete fragment; BLB does not return the intended 1 Thessalonians 1:5 reference."},
-    {"sourcePoint":208,"phrase":"the word and the","recoveredFrom":"the word and the spirit","kjvMatches":["1 John 5:7","John 1:1","Matthew 13:22"],"blbVerseCount":414,"blbSampleReferences":["Matthew 13:22","John 1:1","1 John 5:7"],"disposition":"reject","reason":"Highly generic fragment; BLB returns 414 verses and does not establish the intended 2 Thessalonians 2:14 reference."},
-    {"sourcePoint":208,"phrase":"gospel to the obtaining of the glory of","recoveredFrom":"gospel to the obtaining of the glory of christ","kjvMatches":["2 Thessalonians 2:14"],"blbVerseCount":1,"blbSampleReferences":["2 Thessalonians 2:14"],"disposition":"retain","reason":"Distinctive KJV clause; BLB returns the intended reference."},
-    {"sourcePoint":221,"phrase":"as he did with","recoveredFrom":"as he did with timothy","kjvMatches":["Leviticus 4:20","Leviticus 16:15"],"blbVerseCount":13,"blbSampleReferences":["Leviticus 4:20","Leviticus 16:15","Exodus 7:22","Joshua 10:28","Joshua 10:30","Joshua 10:39","Joshua 11:9","Joshua 11:12","2 Samuel 12:3","Job 2:10","Ezekiel 3:3","Daniel 4:33","Zechariah 1:6"],"disposition":"reject","reason":"Generic fragment; BLB does not return the intended 1 Timothy 4:6 reference. Keep the separately validated 'nourished up in the words of faith' phrase."},
-    {"sourcePoint":231,"phrase":"hold fast the form of sound words","recoveredFrom":"hold fast the form of sound words enabling","kjvMatches":["2 Timothy 1:13"],"blbVerseCount":1,"blbSampleReferences":["2 Timothy 1:13"],"disposition":"retain","reason":"Distinctive KJV clause; BLB returns the intended reference."},
-    {"sourcePoint":247,"phrase":"be careful to maintain good works","recoveredFrom":"affirm constantly that we should be careful to maintain good works","kjvMatches":["Titus 3:8"],"blbVerseCount":1,"blbSampleReferences":["Titus 3:8"],"disposition":"retain","reason":"Distinctive KJV clause; BLB returns the intended reference."}
+    {
+      "sourcePoint": 32,
+      "phrase": "until the redemption of",
+      "recoveredFrom": "until the redemption of our physical bodies",
+      "kjvMatches": [
+        "Ephesians 1:14"
+      ],
+      "blbVerseCount": 1,
+      "blbSampleReferences": [
+        "Ephesians 1:14"
+      ],
+      "disposition": "retain",
+      "reason": "Distinctive KJV clause; BLB returns the intended reference."
+    },
+    {
+      "sourcePoint": 110,
+      "phrase": "spiritual blessings in heavenly places",
+      "recoveredFrom": "spiritual blessings in heavenly places that we have",
+      "kjvMatches": [
+        "Ephesians 1:3"
+      ],
+      "blbVerseCount": 1,
+      "blbSampleReferences": [
+        "Ephesians 1:3"
+      ],
+      "disposition": "retain",
+      "reason": "Complete, distinctive KJV phrase; BLB returns the intended reference."
+    },
+    {
+      "sourcePoint": 127,
+      "phrase": "christ may dwell in",
+      "recoveredFrom": "christ may dwell in our hearts",
+      "kjvMatches": [
+        "Ephesians 3:17"
+      ],
+      "blbVerseCount": 1,
+      "blbSampleReferences": [
+        "Ephesians 3:17"
+      ],
+      "disposition": "retain",
+      "reason": "Distinctive KJV clause; BLB returns the intended reference."
+    },
+    {
+      "sourcePoint": 130,
+      "phrase": "be filled with all the",
+      "recoveredFrom": "may be filled with all the fullness of god",
+      "kjvMatches": [
+        "Ephesians 3:19"
+      ],
+      "blbVerseCount": 6,
+      "blbSampleReferences": [
+        "Ephesians 3:19",
+        "Numbers 14:21",
+        "Psalm 71:8",
+        "Proverbs 24:4",
+        "Ezekiel 39:20",
+        "Colossians 1:9"
+      ],
+      "disposition": "caution",
+      "reason": "Exact and includes the intended Ephesians 3:19 result, but is incomplete and returns six verses."
+    },
+    {
+      "sourcePoint": 136,
+      "phrase": "put off the old man",
+      "recoveredFrom": "us put off the old man",
+      "kjvMatches": [
+        "Colossians 3:9"
+      ],
+      "blbVerseCount": 2,
+      "blbSampleReferences": [
+        "Colossians 3:9",
+        "Ephesians 4:22"
+      ],
+      "disposition": "retain",
+      "reason": "Distinctive KJV clause; both results are relevant to the cited source passages."
+    },
+    {
+      "sourcePoint": 152,
+      "phrase": "with the fruits of righteousness",
+      "recoveredFrom": "us with the fruits of righteousness",
+      "kjvMatches": [
+        "Philippians 1:11"
+      ],
+      "blbVerseCount": 1,
+      "blbSampleReferences": [
+        "Philippians 1:11"
+      ],
+      "disposition": "retain",
+      "reason": "Complete, distinctive KJV clause; BLB returns the intended reference."
+    },
+    {
+      "sourcePoint": 165,
+      "phrase": "rejoice in the lord",
+      "recoveredFrom": "should rejoice in the lord",
+      "kjvMatches": [
+        "Joel 2:23",
+        "Philippians 3:1",
+        "Philippians 4:4",
+        "Zechariah 10:7",
+        "Habakkuk 3:18",
+        "Isaiah 41:16",
+        "Isaiah 61:10",
+        "Psalm 33:1",
+        "Psalm 97:12"
+      ],
+      "blbVerseCount": 36,
+      "blbSampleReferences": [
+        "Psalm 33:1",
+        "Psalm 97:12",
+        "Isaiah 41:16",
+        "Isaiah 61:10",
+        "Joel 2:23",
+        "Habakkuk 3:18",
+        "Zechariah 10:7",
+        "Philippians 3:1",
+        "Philippians 4:4"
+      ],
+      "disposition": "caution",
+      "reason": "Exact and contextually relevant; BLB includes Philippians 4:4, but the phrase is broad and returns 36 verses."
+    },
+    {
+      "sourcePoint": 167,
+      "phrase": "one another in the",
+      "recoveredFrom": "one another in the spirit",
+      "kjvMatches": [
+        "1 Kings 6:27",
+        "2 Kings 14:8",
+        "2 Kings 14:11",
+        "2 Chronicles 25:17",
+        "2 Chronicles 25:21"
+      ],
+      "blbVerseCount": 45,
+      "blbSampleReferences": [
+        "1 Kings 6:27",
+        "2 Kings 14:8",
+        "2 Kings 14:11",
+        "2 Chronicles 25:17",
+        "2 Chronicles 25:21"
+      ],
+      "disposition": "reject",
+      "reason": "Incomplete generic fragment; BLB results do not establish the intended Colossians 1:8 reference."
+    },
+    {
+      "sourcePoint": 179,
+      "phrase": "those things that are",
+      "recoveredFrom": "seek those things that are above",
+      "kjvMatches": [
+        "1 Corinthians 8:4",
+        "2 Corinthians 11:28",
+        "1 John 3:22",
+        "Hebrews 12:27"
+      ],
+      "blbVerseCount": 10,
+      "blbSampleReferences": [
+        "1 Corinthians 8:4",
+        "2 Corinthians 11:28",
+        "Hebrews 12:27",
+        "1 John 3:22",
+        "Deuteronomy 29:29",
+        "Ecclesiastes 1:11",
+        "Mark 7:15",
+        "Luke 17:10",
+        "Acts 21:24",
+        "Revelation 1:3"
+      ],
+      "disposition": "reject",
+      "reason": "Generic fragment; BLB does not return the intended Colossians 3:1 reference."
+    },
+    {
+      "sourcePoint": 184,
+      "phrase": "shall receive the reward of the inheritance",
+      "recoveredFrom": "we shall receive the reward of the inheritance",
+      "kjvMatches": [
+        "Colossians 3:24"
+      ],
+      "blbVerseCount": 1,
+      "blbSampleReferences": [
+        "Colossians 3:24"
+      ],
+      "disposition": "retain",
+      "reason": "Distinctive KJV clause; BLB returns the intended reference."
+    },
+    {
+      "sourcePoint": 188,
+      "phrase": "in the work of",
+      "recoveredFrom": "in the work of faith",
+      "kjvMatches": [
+        "Ezra 6:22",
+        "Nehemiah 5:16",
+        "Psalm 9:16",
+        "1 Corinthians 15:58"
+      ],
+      "blbVerseCount": 95,
+      "blbSampleReferences": [
+        "Ezra 6:22",
+        "Nehemiah 5:16",
+        "Psalm 9:16",
+        "1 Corinthians 15:58",
+        "1 Thessalonians 1:3",
+        "Philippians 1:6",
+        "Colossians 1:10",
+        "2 Timothy 4:5",
+        "Hebrews 6:10",
+        "James 1:25",
+        "1 Peter 1:17"
+      ],
+      "disposition": "reject",
+      "reason": "Incomplete generic fragment; BLB returns 95 verses and is not useful for the intended 1 Thessalonians 1:3 reference."
+    },
+    {
+      "sourcePoint": 191,
+      "phrase": "through the power of the",
+      "recoveredFrom": "the spirit through the power of the gospel",
+      "kjvMatches": [
+        "Romans 15:13"
+      ],
+      "blbVerseCount": 8,
+      "blbSampleReferences": [
+        "Romans 15:13",
+        "Psalm 66:3",
+        "Luke 4:14",
+        "Romans 15:19",
+        "2 Corinthians 13:4",
+        "Hebrews 2:14",
+        "1 Peter 1:5",
+        "2 Peter 1:3"
+      ],
+      "disposition": "reject",
+      "reason": "Incomplete fragment; BLB does not return the intended 1 Thessalonians 1:5 reference."
+    },
+    {
+      "sourcePoint": 208,
+      "phrase": "the word and the",
+      "recoveredFrom": "the word and the spirit",
+      "kjvMatches": [
+        "1 John 5:7",
+        "John 1:1",
+        "Matthew 13:22"
+      ],
+      "blbVerseCount": 414,
+      "blbSampleReferences": [
+        "Matthew 13:22",
+        "John 1:1",
+        "1 John 5:7"
+      ],
+      "disposition": "reject",
+      "reason": "Internal 'and' separates two generic phrase units; do not delete it and concatenate 'the word the'. Neither unit independently establishes the intended 2 Thessalonians 2:14 reference.",
+      "andFilteredPhraseUnits": [
+        "the word",
+        "the spirit"
+      ]
+    },
+    {
+      "sourcePoint": 208,
+      "phrase": "gospel to the obtaining of the glory of",
+      "recoveredFrom": "gospel to the obtaining of the glory of christ",
+      "kjvMatches": [
+        "2 Thessalonians 2:14"
+      ],
+      "blbVerseCount": 1,
+      "blbSampleReferences": [
+        "2 Thessalonians 2:14"
+      ],
+      "disposition": "retain",
+      "reason": "Distinctive KJV clause; BLB returns the intended reference."
+    },
+    {
+      "sourcePoint": 221,
+      "phrase": "as he did with",
+      "recoveredFrom": "as he did with timothy",
+      "kjvMatches": [
+        "Leviticus 4:20",
+        "Leviticus 16:15"
+      ],
+      "blbVerseCount": 13,
+      "blbSampleReferences": [
+        "Leviticus 4:20",
+        "Leviticus 16:15",
+        "Exodus 7:22",
+        "Joshua 10:28",
+        "Joshua 10:30",
+        "Joshua 10:39",
+        "Joshua 11:9",
+        "Joshua 11:12",
+        "2 Samuel 12:3",
+        "Job 2:10",
+        "Ezekiel 3:3",
+        "Daniel 4:33",
+        "Zechariah 1:6"
+      ],
+      "disposition": "reject",
+      "reason": "Generic fragment; BLB does not return the intended 1 Timothy 4:6 reference. Keep the separately validated 'nourished up in the words of faith' phrase."
+    },
+    {
+      "sourcePoint": 231,
+      "phrase": "hold fast the form of sound words",
+      "recoveredFrom": "hold fast the form of sound words enabling",
+      "kjvMatches": [
+        "2 Timothy 1:13"
+      ],
+      "blbVerseCount": 1,
+      "blbSampleReferences": [
+        "2 Timothy 1:13"
+      ],
+      "disposition": "retain",
+      "reason": "Distinctive KJV clause; BLB returns the intended reference."
+    },
+    {
+      "sourcePoint": 247,
+      "phrase": "be careful to maintain good works",
+      "recoveredFrom": "affirm constantly that we should be careful to maintain good works",
+      "kjvMatches": [
+        "Titus 3:8"
+      ],
+      "blbVerseCount": 1,
+      "blbSampleReferences": [
+        "Titus 3:8"
+      ],
+      "disposition": "retain",
+      "reason": "Distinctive KJV clause; BLB returns the intended reference."
+    }
   ]
 }
