@@ -197,6 +197,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "not-explicit-Spirit-agency",
+            "reason": "Romans 6:4 describes believers being buried with Christ by baptism into death; it does not identify the Holy Spirit as the agent. Exact searchable wording does not validate the source's Spirit-agent claim.",
+            "recommendedDisposition": "rewrite-as-believer-identification-or-remove-from-Spirit-list"
           }
         }
       ]
@@ -220,6 +225,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "not-explicit-Spirit-agency",
+            "reason": "Colossians 2:12 attributes the operation to God; Ephesians 2:6 says God raised and seated believers with Christ. These verses do not identify the Holy Spirit as the agent.",
+            "recommendedDisposition": "rewrite-as-God's-work-or-remove-from-Spirit-list"
           }
         },
         {
@@ -236,6 +246,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "not-explicit-Spirit-agency",
+            "reason": "Ephesians 2:6 attributes raising and seating believers to God; it does not identify the Holy Spirit as the agent.",
+            "recommendedDisposition": "rewrite-as-God's-work-or-remove-from-Spirit-list"
           }
         }
       ]
@@ -275,6 +290,11 @@ module.exports = {
             "exactPhraseVerseCount": 2,
             "totalResultCount": 2,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "direct-Spirit-reference-but-ambiguous-query",
+            "reason": "Romans 8:26 explicitly says the Spirit makes intercession for us, but the same query also returns Romans 8:34, where Christ makes intercession. A narrower phrase containing 'the Spirit itself' may isolate the intended statement and needs its own live BLB validation.",
+            "recommendedDisposition": "retain-claim-narrow-query-and-live-validate"
           }
         }
       ]
@@ -298,6 +318,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "unrelated-to-source-claim",
+            "reason": "Romans 8:28 does not state that calling is from the Father, by Jesus Christ, and through the Spirit. The search phrase is real KJV wording but does not support this source claim.",
+            "recommendedDisposition": "remove-anchor-and-correct-or-remove-source-claim"
           }
         }
       ]
@@ -321,6 +346,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "does-not-state-Spirit-is-the-witness",
+            "reason": "Romans 9:1 says Paul's conscience bears witness to him in the Holy Ghost. It does not say the Spirit bears witness to us about Paul's apostleship or message.",
+            "recommendedDisposition": "rewrite-as-Paul's-testimony-or-remove-from-Spirit-list"
           }
         }
       ]
@@ -359,6 +389,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "Father-not-Spirit",
+            "reason": "1 Corinthians 8:6 identifies the Father as the one God, of whom are all things; it does not mention the Spirit as the source.",
+            "recommendedDisposition": "retain-only-as-Father-statement-not-Spirit-anchor"
           }
         },
         {
@@ -375,6 +410,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "Christ-not-Spirit",
+            "reason": "1 Corinthians 8:6 identifies Jesus Christ as the one Lord, by whom are all things; it does not mention the Spirit as the agent.",
+            "recommendedDisposition": "retain-only-as-Christ-statement-not-Spirit-anchor"
           }
         }
       ]
@@ -405,6 +445,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "Spirit-is-object-not-agent",
+            "reason": "Galatians 3:5 describes the one ministering the Spirit to believers; the Spirit is the object supplied, not the grammatical agent doing the ministering. The subject is God, not the Holy Spirit.",
+            "recommendedDisposition": "correct-subject-to-God-or-remove-from-Spirit-list"
           }
         }
       ]
@@ -428,6 +473,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "context-does-not-establish-regeneration-claim",
+            "reason": "Galatians 4:29 contrasts one born after the flesh with one born after the Spirit in the Hagar/Sarah allegory. It does not directly state that the Holy Spirit regenerates believers.",
+            "recommendedDisposition": "rewrite-to-match-Galatians-allegory-or-remove-from-Spirit-list"
           }
         }
       ]
@@ -451,6 +501,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "God-not-Spirit-as-agent",
+            "reason": "Ephesians 2:10 calls believers God's workmanship, created in Christ Jesus unto good works; it does not identify the Holy Spirit as the agent.",
+            "recommendedDisposition": "correct-agent-to-God-or-remove-from-Spirit-list"
           }
         }
       ]
@@ -476,6 +531,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 3,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "wrong-source-point-association",
+            "reason": "The phrase is from Ephesians 3:5, corresponding to the revised source's point 121 about revelation to apostles and prophets. Revised point 123 cites Ephesians 3:9 and concerns the fellowship of the mystery; that verse does not contain this phrase or identify the Spirit as its agent.",
+            "recommendedDisposition": "reassign-to-point-121-and-review-point-123-separately"
           }
         }
       ]
@@ -499,6 +559,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "direct-Spirit-agency-but-source-wording-overstates",
+            "reason": "Ephesians 3:16 directly says believers are strengthened with might by God's Spirit in the inner man. It does not say this strengthening is through the Word. The source wording should remove 'through His Word'.",
+            "recommendedDisposition": "retain-anchor-and-correct-source-wording"
           }
         }
       ]
@@ -524,6 +589,11 @@ module.exports = {
             "exactPhraseVerseCount": 2,
             "totalResultCount": 3,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "metaphor-not-Spirit-word-agency",
+            "reason": "Ephesians 6:17 names the helmet as salvation; it does not say the Spirit protects the mind through the Word. The Word is identified separately as the sword of the Spirit.",
+            "recommendedDisposition": "remove-as-Spirit-anchor-or-rewrite-as-salvation-armour"
           }
         },
         {
@@ -540,6 +610,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "direct-Spirit-reference-wrong-point",
+            "reason": "Ephesians 6:17 explicitly identifies the sword of the Spirit as the word of God. This supports the revised source's point 146 about Scripture as the sword, not point 147 about the helmet.",
+            "recommendedDisposition": "reassign-to-point-146"
           }
         }
       ]
@@ -563,6 +638,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "Christ-not-Spirit-as-agent",
+            "reason": "Philippians 1:11 says the fruits of righteousness are by Jesus Christ; it does not identify the Holy Spirit as the agent filling believers.",
+            "recommendedDisposition": "correct-agent-or-remove-from-Spirit-list"
           }
         }
       ]
@@ -586,6 +666,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "misreads-KJV-conversation",
+            "reason": "In Philippians 3:20, 'conversation' means citizenship/commonwealth, not spoken conversation. The verse does not say the Spirit helps believers speak heavenly conversations.",
+            "recommendedDisposition": "rewrite-as-heavenly-citizenship-or-remove-from-Spirit-list"
           }
         }
       ]
@@ -616,6 +701,11 @@ module.exports = {
             "exactPhraseVerseCount": 1,
             "totalResultCount": 1,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "Christological-statement-not-Spirit-item",
+            "reason": "Colossians 1:16 identifies Christ as the one by whom all things were created. The revised source's point 173 is a Christological statement and explicitly distinguishes it from the Holy Spirit statements listed separately.",
+            "recommendedDisposition": "retain-only-as-Christological-reference-not-Spirit-anchor"
           }
         }
       ],
@@ -657,6 +747,11 @@ module.exports = {
             "exactPhraseVerseCount": 3,
             "totalResultCount": 4,
             "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          },
+          "sourceContext": {
+            "assessment": "explicitly-Father-and-Son-not-Spirit",
+            "reason": "Second Thessalonians 2:16-17 names the Lord Jesus Christ and God the Father as those who comfort believers' hearts. It does not attribute this comfort to the Holy Spirit. The BLB query also returns several unrelated verses.",
+            "recommendedDisposition": "remove-from-Spirit-list-or-correct-agent-to-Christ-and-Father"
           }
         }
       ]
@@ -786,5 +881,35 @@ module.exports = {
       196
     ],
     "note": "A unique single-result BLB search is eligible for direct opening. Ambiguous searches remain Criteria searches even when the exact phrase occurs in one returned verse. Point 173's Colossians 1:16 candidate is now live-validated and no longer pending."
+  },
+  "sourceContextReconciliation": {
+    "controllingSource": "docs/research/revised-holy-spirit-250-point-source.md@403e4845c1ac7f762ed4b37185874c02bedfdaa8",
+    "reviewedLiveSearchCandidates": 19,
+    "directSpiritSupportIdentified": [
+      33,
+      126,
+      147
+    ],
+    "importantQualification": "Live BLB result uniqueness proves only search cardinality, not that a verse supports the source claim or identifies the Holy Spirit as agent.",
+    "pointsRequiringSourceCorrection": [
+      12,
+      13,
+      34,
+      36,
+      64,
+      98,
+      103,
+      118,
+      123,
+      147,
+      152,
+      163,
+      173,
+      196
+    ],
+    "point123Correction": "The Ephesians 3:5 phrase belongs with revised source point 121, not point 123 (Ephesians 3:9).",
+    "point147Correction": "The sword phrase belongs with revised source point 146; 'helmet of salvation' is not a Spirit/Word agency statement.",
+    "point173Correction": "Colossians 1:16 is a Christological creation statement, not a Holy Spirit action.",
+    "automationBoundary": "These are textual/contextual review findings; owner approval is still required before changing the controlling source or adopting editorial corrections."
   }
 };
