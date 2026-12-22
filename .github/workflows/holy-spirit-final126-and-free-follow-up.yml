@@ -1,0 +1,54 @@
+name: Holy Spirit Final 126 And-Free Follow-up
+
+run-name: Final 126 and-free BLB follow-up — ${{ github.run_number }} — attempt ${{ github.run_attempt }}
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - validation/holy-spirit-250-point-live
+    paths:
+      - '.github/workflows/holy-spirit-final126-and-free-follow-up.yml'
+      - 'tests/browser/holy-spirit-final126-and-free-follow-up.spec.js'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: holy-spirit-final126-and-free-follow-up
+  cancel-in-progress: false
+
+jobs:
+  final126-and-free:
+    name: Live BLB and-free final-126 replacement checks — 4 independent queries
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout validation branch
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --prefer-online --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run four independent final-126 replacement searches
+        run: |
+          set -euo pipefail
+          node --check tests/browser/holy-spirit-final126-and-free-follow-up.spec.js
+          npx playwright test --config=playwright.config.js tests/browser/holy-spirit-final126-and-free-follow-up.spec.js --max-failures=1 --workers=1 --reporter=line
+      - name: Upload final-126 and-free diagnostics
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: holy-spirit-final126-and-free-follow-up-results
+          path: |
+            artifacts/final126-and-free-follow-up/
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 30
