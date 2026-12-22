@@ -2369,3 +2369,161 @@ for (const item of SOURCE_SPECIFIC_QUOTED_SEARCHES) {
     }
   });
 }
+
+
+// Full live reconciliation for every eligible candidate after the successful first-page
+// capture. Single-verse searches stop on page 1; multi-verse searches follow BLB's
+// rendered continuation controls and reconcile every unique verse reference.
+const RECONCILIATION_CASES = candidateCases
+  .filter(item => item.candidate !== 1 && isKjvSearchClause(item.query))
+  .sort((a, b) => a.candidate - b.candidate);
+const RECONCILIATION_JSONL_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-candidate-pagination-reconciliation.jsonl');
+const RECONCILIATION_REPORT_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-candidate-pagination-reconciliation.json');
+if (!fs.existsSync(RECONCILIATION_JSONL_PATH)) fs.writeFileSync(RECONCILIATION_JSONL_PATH, '');
+
+function writeReconciliationReport() {
+  const latest = new Map();
+  for (const line of fs.readFileSync(RECONCILIATION_JSONL_PATH, 'utf8').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const row = JSON.parse(line);
+    latest.set(row.candidate, row);
+  }
+  const rows = Array.from(latest.values()).sort((a, b) => a.candidate - b.candidate);
+  const report = {
+    test: 'live-kjv-candidate-pagination-reconciliation',
+    diagnosticOnly: true,
+    total: RECONCILIATION_CASES.length,
+    processed: rows.length,
+    singleVerseNoPagination: rows.filter(row => row.paginationStatus === 'NOT_REQUIRED_SINGLE_VERSE' && row.status === 'ALL_PAGES_RECONCILED').length,
+    multiVerseReconciled: rows.filter(row => row.paginationStatus === 'REQUIRED_MULTI_VERSE' && row.status === 'ALL_PAGES_RECONCILED').length,
+    paginationErrors: rows.filter(row => row.status !== 'ALL_PAGES_RECONCILED').length,
+    rows
+  };
+  const temporary = RECONCILIATION_REPORT_PATH + '.tmp';
+  fs.writeFileSync(temporary, JSON.stringify(report, null, 2));
+  fs.renameSync(temporary, RECONCILIATION_REPORT_PATH);
+  return report;
+}
+
+for (const item of RECONCILIATION_CASES) {
+  test('Pagination reconciliation candidate ' + item.candidate + ': ' + item.query, async ({ page }, testInfo) => {
+    assertKjvSearchClause(item.query, 'pagination reconciliation candidate ' + item.candidate);
+    test.setTimeout(180000);
+    const searchPage = await page.context().newPage();
+    const searchUrl = buildKjvCriteriaSearchUrl(item.query, 'pagination reconciliation candidate ' + item.candidate);
+    const result = {
+      candidate: item.candidate, query: item.query, searchUrl,
+      status: 'CAPTURE_PENDING', pages: [], paginationRequired: null
+    };
+    let resultFrame = null;
+    let frameSnapshots = [];
+    try {
+      searchPage.goto(searchUrl, { waitUntil: 'commit', timeout: 30000 }).catch(() => {});
+      const deadline = Date.now() + 40000;
+      while (Date.now() < deadline && !resultFrame) {
+        frameSnapshots = [];
+        for (const frame of searchPage.frames()) {
+          const body = await frame.locator('body').innerText().catch(() => '');
+          const summaryFound = /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
+          const zeroFound = /no results|no verses found|no matches/i.test(body);
+          frameSnapshots.push({ url: frame.url(), title: await frame.title().catch(() => ''),
+            bodyExcerpt: body.slice(0, 1800), summaryFound, zeroFound });
+          if (summaryFound || zeroFound) { resultFrame = frame; break; }
+        }
+        if (!resultFrame) await searchPage.waitForTimeout(300);
+      }
+      if (!resultFrame) throw new Error('BLB occurrence summary did not render within 40 seconds.');
+      const summaryBody = await resultFrame.locator('body').innerText();
+      const summary = summaryBody.match(/occurs?\s+([\d,]+)\s+times?\s+in\s+([\d,]+)\s+verses?/i);
+      const noResults = /no results|no verses found|no matches/i.test(summaryBody);
+      if (!summary && !noResults) throw new Error('No occurrence summary or explicit no-results message.');
+      result.reportedOccurrences = summary ? Number(summary[1].replace(/,/g, '')) : 0;
+      result.reportedVerses = summary ? Number(summary[2].replace(/,/g, '')) : 0;
+      result.reportedPages = Number((summaryBody.match(/Page\s*1\s*\/\s*(\d+)/i) || [])[1] || 1);
+      result.occurrenceSummary = summary ? summary[0] : 'explicit no-results message';
+
+      const extractCurrentPage = async () => resultFrame.evaluate(() => {
+        const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+        const rows = Array.from(document.querySelectorAll('#wordsTbody > div[id^="bVerse_"]'));
+        const refs = rows.flatMap(row => Array.from(row.querySelectorAll('a[href^="/kjv/"]'))
+          .map(anchor => {
+            const href = anchor.getAttribute('href') || '';
+            if (!/^\/kjv\/(?!lexicon\/)[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?(?:\/s_\d+)?\/?$/i.test(href)) return null;
+            return { reference: clean(anchor.innerText || anchor.textContent), href };
+          }).filter(Boolean));
+        const unique = Array.from(new Map(refs.map(ref =>
+          [ref.href.toLowerCase().replace(/\/$/, ''), ref])).values());
+        const controls = Array.from(document.querySelectorAll('#pageCont a[rel]')).map(anchor => ({
+          rel: anchor.getAttribute('rel') || '',
+          text: clean(anchor.innerText || anchor.textContent)
+        }));
+        const pageMarker = (document.body?.innerText || '').match(/Page\s*(\d+)\s*\/\s*(\d+)/i);
+        return { references: unique, continuationLinks: controls,
+          pageNumber: pageMarker ? Number(pageMarker[1]) : 1,
+          pageCount: pageMarker ? Number(pageMarker[2]) : 1 };
+      });
+
+      let current = await extractCurrentPage();
+      result.pages.push({ page: 1, references: current.references });
+      result.paginationRequired = result.reportedVerses > 1;
+      result.paginationStatus = result.reportedVerses === 0 ? 'NOT_REQUIRED_ZERO_RESULTS' :
+        result.reportedVerses === 1 ? 'NOT_REQUIRED_SINGLE_VERSE' : 'REQUIRED_MULTI_VERSE';
+      if (result.reportedVerses === 1) {
+        if (result.reportedPages !== 1 || current.references.length !== 1) {
+          throw new Error('Single-verse result did not reconcile on first page: pages=' +
+            result.reportedPages + ', refs=' + current.references.length);
+        }
+      } else if (result.reportedVerses > 1) {
+        if (result.reportedPages < 2) {
+          throw new Error('Multi-verse result did not expose multiple pages: reportedPages=' + result.reportedPages);
+        }
+        for (let pageNumber = 2; pageNumber <= result.reportedPages; pageNumber++) {
+          const rel = 's_primary_0_' + pageNumber;
+          const link = current.continuationLinks.find(control => control.rel === rel);
+          if (!link) throw new Error('Missing BLB continuation control ' + rel + ' after page ' + (pageNumber - 1));
+          const range = link.text.match(/(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+\s*[–-]\s*(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+/);
+          if (!range) throw new Error('Could not read verse range from ' + rel + ': ' + link.text);
+          await resultFrame.locator('#pageCont a[rel="' + rel + '"]').dispatchEvent('click');
+          await resultFrame.waitForFunction(({ pageNumber, expectedRange }) => {
+            const body = document.body?.innerText || '';
+            return new RegExp('Page\\s*' + pageNumber + '\\s*\\/\\s*').test(body) &&
+              body.replace(/\s+/g, ' ').toLowerCase().includes(expectedRange.replace(/\s+/g, ' ').toLowerCase());
+          }, { pageNumber, expectedRange: range[0] }, { timeout: 30000 });
+          current = await extractCurrentPage();
+          if (current.pageNumber !== pageNumber) {
+            throw new Error('Expected page ' + pageNumber + ', observed ' + current.pageNumber);
+          }
+          result.pages.push({ page: pageNumber, expectedRange: range[0], references: current.references });
+        }
+      }
+      const allRefs = result.pages.flatMap(item => item.references);
+      const normalized = allRefs.map(ref => ref.href.toLowerCase().replace(/\/$/, ''));
+      const unique = new Set(normalized);
+      result.capturedReferenceCount = unique.size;
+      result.duplicateReferenceCount = normalized.length - unique.size;
+      result.status = result.reportedVerses === 0 && unique.size === 0 ? 'ALL_PAGES_RECONCILED' :
+        result.pages.length === result.reportedPages && unique.size === result.reportedVerses &&
+        result.duplicateReferenceCount === 0 ? 'ALL_PAGES_RECONCILED' : 'REFERENCE_COUNT_MISMATCH';
+      expect(result.status).toBe('ALL_PAGES_RECONCILED');
+      expect(result.capturedReferenceCount).toBe(result.reportedVerses);
+      expect(result.duplicateReferenceCount).toBe(0);
+    } catch (error) {
+      result.status = 'CAPTURE_ERROR';
+      result.error = String(error?.stack || error);
+      result.frameSnapshots = frameSnapshots;
+      throw error;
+    } finally {
+      result.finalUrl = searchPage.url();
+      fs.appendFileSync(RECONCILIATION_JSONL_PATH, JSON.stringify(result) + '\n');
+      const report = writeReconciliationReport();
+      process.stdout.write('[RECONCILIATION candidate ' + item.candidate + '] ' +
+        JSON.stringify({ status: result.status, verses: result.reportedVerses,
+          pages: result.pages.length, captured: result.capturedReferenceCount,
+          processed: report.processed + '/' + report.total }) + '\n');
+      await testInfo.attach('candidate-' + item.candidate + '-pagination-reconciliation.json', {
+        body: JSON.stringify(result, null, 2), contentType: 'application/json'
+      });
+      await searchPage.close().catch(() => {});
+    }
+  });
+}
