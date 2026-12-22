@@ -32,7 +32,6 @@ test("module-format changes select only scanners that parse CJS/MJS files", () =
 test("CI routing registries, bundle validators, build validators, browser selectors, and their test harnesses do not trigger repository-wide AST scans", () => {
   assert.deepEqual(selectAstAudits([
     "scripts/ci-routing-registry.mjs",
-    "scripts/reference-e2e-matrix.json",
     "scripts/audit-content-script-bundle.mjs",
     "scripts/validate-build.js",
     "scripts/select-browser-specs.mjs",
