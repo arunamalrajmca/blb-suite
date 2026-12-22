@@ -108,3 +108,10 @@ A quality pass corrected the generated all-result windows so the preceding verse
 Added [the target-reference reconciliation](holy-spirit-136-broad-query-target-reference-reconciliation.md) for the 14 exhaustive broad-result candidates. Ten mapped queries include their source-specific target passage; three mapped queries do not (candidates 19, 56, 62); candidate 6 remains unmapped. This checks retrieval only, not doctrinal support.
 
 The same report compares the seven previously tested quoted queries with the original unquoted totals. Quotation reduced the result count in all seven cases, from 22.9% to 93.4%, but did not always identify the source-specific passage. Keep both evidence sets separate.
+
+
+## Quoted exact-phrase results for all 14 broad candidates
+
+The original seven paginated candidates already had separate quoted-query captures. A new focused run now covers the other seven broad single-page candidates; all seven quoted searches captured and reconciled every returned reference. See [quoted single-page results CSV](holy-spirit-136-quoted-single-page-results.csv), [broad-query target reconciliation](holy-spirit-136-broad-query-target-reference-reconciliation.md), run [50992698843](https://github.com/arunamalrajmca/blb-suite/actions/runs/50992698843), artifact [17520285173](https://github.com/arunamalrajmca/blb-suite/actions/runs/50992698843/artifacts/17520285173).
+
+Across the 14 quoted variants, nine mapped target passages are returned, four are absent (candidates 19, 56, 62, 114), and candidate 6 remains unmapped. Quotation reduces result totals but is not a guarantee of source-specific retrieval.
