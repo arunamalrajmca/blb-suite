@@ -28,6 +28,8 @@ These reviews identify direct matches, unrelated lexical matches, broad multi-ve
 - Candidate 6 (“eternal life”) remains unmapped and requires source reassignment.
 - No final-126 membership decisions have been made. No production implementation has begun. PR #1494 remains draft and unmerged.
 
+- Candidate 6 (“eternal life”) now has all 30 returned KJV verses documented with preceding/result/following verse windows in Batch 1. This is the only candidate with a complete returned-reference context-window check so far; its source mapping remains unresolved.
+
 ## Remaining work
 
 1. Reconcile candidate-level query results against the prior 24 + 62 case evidence, including shared references and cases where a search result appears under a different revised point. Pagination for the seven multi-page searches is complete.
