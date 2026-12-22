@@ -15,7 +15,7 @@ async function searchExactKjvPhrase(page, item) {
   url.searchParams.set('Criteria', item.phrase);
   expect(url.pathname).toBe('/search/search.cfm');
   expect(url.searchParams.get('Criteria')).toBe(item.phrase);
-  expect(url.href).not.toContain('\\\\');
+  expect(url.href).not.toContain('\\');
 
   let response = null;
   let navigationError = '';
@@ -31,7 +31,7 @@ async function searchExactKjvPhrase(page, item) {
   }
   expect(navigationError, 'BLB navigation must succeed').toBe('');
 
-  const normalize = value => String(value || '').trim().replace(/\\s+/g,' ').toLowerCase();
+  const normalize = value => String(value || '').trim().replace(/\s+/g,' ').toLowerCase();
   const expected = normalize(item.phrase);
   const deadline = Date.now() + 35000;
   let resultFrame = null;
@@ -40,11 +40,11 @@ async function searchExactKjvPhrase(page, item) {
     for (const frame of page.frames()) {
       let parsed;
       try { parsed = new URL(frame.url()); } catch { continue; }
-      if (!/(^|\\.)blueletterbible\\.org$/i.test(parsed.hostname) ||
-          !/\\/search\\/search\\.cfm$/i.test(parsed.pathname) ||
+      if (!/(^|\.)blueletterbible\.org$/i.test(parsed.hostname) ||
+          !/\/search\/search\.cfm$/i.test(parsed.pathname) ||
           normalize(parsed.searchParams.get('Criteria')) !== expected) continue;
       const candidate = await frame.locator('body').innerText().catch(() => '');
-      if (/occurs?\\s+[\\d,]+\\s+times?\\s+in\\s+[\\d,]+\\s+verses?/i.test(candidate) ||
+      if (/occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(candidate) ||
           /no results|no verses found|no matches/i.test(candidate)) {
         resultFrame = frame;
         body = candidate;
@@ -55,13 +55,13 @@ async function searchExactKjvPhrase(page, item) {
   }
   expect(resultFrame, 'matching BLB Criteria result frame must render').toBeTruthy();
 
-  const summary = body.match(/occurs?\\s+([\\d,]+)\\s+times?\\s+in\\s+([\\d,]+)\\s+verses?/i);
+  const summary = body.match(/occurs?\s+([\d,]+)\s+times?\s+in\s+([\d,]+)\s+verses?/i);
   expect(summary, 'BLB must show an occurrence/verse summary').toBeTruthy();
   const reportedVerseCount = Number(summary[2].replace(/,/g,''));
   const refs = await resultFrame.locator('#wordsTbody > div[id^="bVerse_"] a[href^="/kjv/"]').evaluateAll(anchors =>
-    anchors.map(anchor => (anchor.innerText || anchor.textContent || '').replace(/\\s+/g,' ').trim())
+    anchors.map(anchor => (anchor.innerText || anchor.textContent || '').replace(/\s+/g,' ').trim())
   );
-  const normalizedRefs = refs.map(value => value.toLowerCase().replace(/\\s+/g,' ').trim());
+  const normalizedRefs = refs.map(value => value.toLowerCase().replace(/\s+/g,' ').trim());
   const expectedNormalized = item.expected.toLowerCase();
   const expectedFound = normalizedRefs.some(value => value === expectedNormalized);
   const result = {
