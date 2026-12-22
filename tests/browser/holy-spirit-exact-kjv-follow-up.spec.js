@@ -1,16 +1,19 @@
 const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const exactKjvFollowUps = [
-  { sourcePoint:41, phrase:'and perfect will of god', expected:'Rom 12:2' },
-  { sourcePoint:160, phrase:'and the power of his resurrection', expected:'Phl 3:10' },
-  { sourcePoint:160, phrase:'and the fellowship of his sufferings', expected:'Phl 3:10' },
-  { sourcePoint:169, phrase:'and increasing in the knowledge of god', expected:'Col 1:10' },
-  { sourcePoint:187, phrase:'with grace seasoned', expected:'Col 4:6' },
-  { sourcePoint:188, phrase:'and patience of hope', expected:'1Th 1:3' },
-  { sourcePoint:230, phrase:'and of a sound mind', expected:'2Ti 1:7' }
+  { sourcePoint:41, originalPhrase:'and perfect will of god', phrase:'perfect will of god', expected:'Rom 12:2' },
+  { sourcePoint:160, originalPhrase:'and the power of his resurrection', phrase:'the power of his resurrection', expected:'Phl 3:10' },
+  { sourcePoint:160, originalPhrase:'and the fellowship of his sufferings', phrase:'the fellowship of his sufferings', expected:'Phl 3:10' },
+  { sourcePoint:169, originalPhrase:'and increasing in the knowledge of god', phrase:'increasing in the knowledge of god', expected:'Col 1:10' },
+  { sourcePoint:187, originalPhrase:'with grace seasoned', phrase:'with grace seasoned', expected:'Col 4:6' },
+  { sourcePoint:188, originalPhrase:'and patience of hope', phrase:'patience of hope', expected:'1Th 1:3' },
+  { sourcePoint:230, originalPhrase:'and of a sound mind', phrase:'of a sound mind', expected:'2Ti 1:7' }
 ];
 
 async function searchExactKjvPhrase(page, item) {
+  expect(item.phrase).not.toMatch(/\\band\\b/i);
   const url = new URL('https://www.blueletterbible.org/search/search.cfm');
   url.searchParams.set('Criteria', item.phrase);
   expect(url.pathname).toBe('/search/search.cfm');
@@ -66,6 +69,7 @@ async function searchExactKjvPhrase(page, item) {
   const expectedFound = normalizedRefs.some(value => value === expectedNormalized);
   const result = {
     sourcePoint:item.sourcePoint,
+    originalPhrase:item.originalPhrase,
     phrase:item.phrase,
     expectedReference:item.expected,
     actualUrl:resultFrame.url(),
@@ -78,7 +82,10 @@ async function searchExactKjvPhrase(page, item) {
     body:Buffer.from(JSON.stringify(result,null,2)),
     contentType:'application/json'
   });
-  console.log('HOLY_SPIRIT_EXACT_REJECTED_PHRASE_RESULT ' + JSON.stringify(result));
+  const outputDir = path.join(process.cwd(), 'artifacts', 'holy-spirit-and-filtered-follow-up');
+  fs.mkdirSync(outputDir, { recursive:true });
+  fs.appendFileSync(path.join(outputDir, 'results.jsonl'), JSON.stringify(result) + '\\n');
+  console.log('HOLY_SPIRIT_AND_FILTERED_PHRASE_RESULT ' + JSON.stringify(result));
   expect(expectedFound, 'BLB results must include ' + item.expected).toBeTruthy();
   return result;
 }
