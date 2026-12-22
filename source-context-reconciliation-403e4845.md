@@ -70,6 +70,10 @@ The earlier alignment identifies these 15 items as partial rather than complete 
 - Appendix A's separated claims and Appendix B's 20 illustrations are unnumbered editorial candidates, not approved additions to the 126 inventory.
 - No further automatic expansion, conjunction splitting, or production routing change is recommended.
 
+## Prepared live follow-up (not yet validated)
+
+A separate three-query input has been added to the draft local-validation PR: [\`source-context-gap-validation-input.json\`](https://github.com/arunamalrajmca/blb-suite/blob/tools/local-live-blb-criteria-comparison/source-context-gap-validation-input.json). It searches the three possible anchors for revised points 10, 25, and 51 with double quotes in the Criteria parameter. It uses a separate output directory, `artifacts/source-context-gap-validation/`, and must not reuse or overwrite the completed 59-search or targeted-follow-up checkpoints. These three are not yet validated and are not yet part of the 126/121 candidate inventory.
+
 ## Remaining work
 
 1. Resolve the point 173/174 duplicated Colossians 1:17 claim in the source text.
