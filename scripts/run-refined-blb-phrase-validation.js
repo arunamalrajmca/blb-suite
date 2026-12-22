@@ -118,7 +118,7 @@ async function main() {
   if (pendingCount === 0) {
     const summary = saveReports(results, metadata);
     console.log('[SUMMARY] ' + summary.attemptedSearches + '/' + allRows.length + ' attempted; ' + summary.successfulSearches + ' successful; ' + summary.failedSearches + ' failed.');
-    console.log('[FILES] ' + FINAL_JSON + '\\n[FILES] ' + FINAL_CSV + '\\n[CHECKPOINT] ' + CHECKPOINT);
+    console.log('[FILES] ' + FINAL_JSON + '\n[FILES] ' + FINAL_CSV + '\n[CHECKPOINT] ' + CHECKPOINT);
     console.log('[COMPLETE] All searches were already complete; saved verse text was enriched without repeating BLB navigation.');
     return;
   }
