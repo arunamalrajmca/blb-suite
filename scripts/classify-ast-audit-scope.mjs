@@ -67,7 +67,6 @@ export function selectAstAudits(changedPaths, { full = false, versionOnlyPaths =
     // they are not application/runtime inputs for repository AST analysis.
     // Their behavior is covered by focused routing and selector contracts.
     if (path === "scripts/ci-routing-registry.mjs" ||
-        path === "scripts/reference-e2e-matrix.json" ||
         path === "scripts/audit-content-script-bundle.mjs" ||
         path === "scripts/validate-build.js" ||
         path === "scripts/test-suite-inventory.json" ||
