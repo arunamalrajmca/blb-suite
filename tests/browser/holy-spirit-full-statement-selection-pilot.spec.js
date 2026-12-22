@@ -2071,10 +2071,10 @@ for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
         ? 'ALL_QUOTED_RESULT_REFERENCES_CAPTURED'
         : 'QUOTED_RESULT_REFERENCE_COUNT_MISMATCH';
       Object.assign(result, {
-        occurrenceSummary: summary[0],
+        occurrenceSummary: summary ? summary[0] : 'explicit no-results message',
         reportedOccurrences,
         reportedVerses,
-        exactPhraseCount: exactPhraseCount ? Number(exactPhraseCount[1]) : null,
+        exactPhraseCount: exactPhraseCount ? Number(exactPhraseCount[1]) : null,\n        explicitNoResults,
         pageEvidence,
         pageMarker: (bodyText.match(/Page\s*1\s*\/\s*\d+/i) || [])[0] || 'implicit single page',
         navigationCompleted,
