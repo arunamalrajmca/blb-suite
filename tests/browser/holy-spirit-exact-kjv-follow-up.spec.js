@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const exactKjvFollowUps = [
+  { sourcePoint:29, originalPhrase:'we cry Abba', phrase:'we cry abba', expectedCorpusVerse:[45,8,15], expected:'Rom 8:15' },
   { sourcePoint:41, originalPhrase:'and perfect will of god', phrase:'perfect will of god', expectedCorpusVerse:[45,12,2], expected:'Rom 12:2' },
   { sourcePoint:160, originalPhrase:'and the power of his resurrection', phrase:'the power of his resurrection', expectedCorpusVerse:[50,3,10], expected:'Phl 3:10' },
   { sourcePoint:160, originalPhrase:'and the fellowship of his sufferings', phrase:'the fellowship of his sufferings', expectedCorpusVerse:[50,3,10], expected:'Phl 3:10' },
