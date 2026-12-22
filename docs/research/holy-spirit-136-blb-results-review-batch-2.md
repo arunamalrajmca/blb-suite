@@ -21,10 +21,15 @@
 | 36 | the father also anoints us / P73 | Zero results | Candidate wording not found. Do not treat the zero result as a doctrinal conclusion; review the cited source passage and derive a concise KJV phrase if this candidate is retained. |
 | 37 | triumph in christ / P77 | 2Co 2:14 | Direct result. The verse says God causes us to triumph in Christ and makes manifest the savour of His knowledge; it does not explicitly attribute the action to the Spirit. |
 | 38 | the light of the knowledge of the glory of god / P82 | 2Co 4:6 | Direct result. The verse says God shines in our hearts to give this light in the face of Jesus Christ; it does not explicitly identify the Spirit as the agent. |
-| 39 | day by day / P84 | 50 visible references; 116 verses reported | Highly nonspecific. The visible first-page matches begin with unrelated uses in Genesis 39:10, Exodus 29:38, Numbers 28:3, etc. Further pages were not captured. |
+| 39 | day by day / P84 | 50 visible references; 116 verses reported | Highly nonspecific. The visible first-page matches begin with unrelated uses in Genesis 39:10, Exodus 29:38, Numbers 28:3, etc. Full original pagination is now captured: 116 references across three pages. |
 | 40 | the inward man / P84 | Rom 7:22; 2Co 4:16; Pro 20:27 | Romans 7:22 and 2 Corinthians 4:16 are relevant to the inward man, but they occur in distinct contexts. Proverbs 20:27 is a different use of “inward parts.” |
 | 41 | through the word / P89 | Jhn 15:3; Mar 7:13; Tit 1:3 | John 15:3 directly says the disciples are clean through Christ's word. Other results concern tradition and preaching; query is broad and context-sensitive. |
 
 ## Outstanding work
 
 Continue candidate review from 42 onward; capture missing pages for paginated result sets; then reconcile the full 131-candidate set with the 86 prior test cases. Search relevance remains distinct from doctrinal approval.
+
+
+## Pagination addendum — original unquoted searches
+
+The original unquoted result sets for candidates 24 and 39 have now been captured in full. Candidate 24: 105 references across 3 pages (50 + 50 + 5); candidate 39: 116 across 3 pages (50 + 50 + 16). Both totals reconcile exactly with BLB's reported verse totals; no within-candidate duplicates or capture errors. Full reference lists: workflow run [50981385120](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120), artifact [17515241683](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120/artifacts/17515241683). This completes pagination only; broad-query relevance and immediate-context review remain open.
