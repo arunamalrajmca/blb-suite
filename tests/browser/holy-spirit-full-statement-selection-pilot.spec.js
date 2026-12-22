@@ -1568,15 +1568,6 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
 // the live first-page reconciliation has established the actual page count.
 const PAGINATION_CAPTURE_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-pagination-captures.jsonl');
 if (!fs.existsSync(PAGINATION_CAPTURE_PATH)) fs.writeFileSync(PAGINATION_CAPTURE_PATH, '');
-const completedPaginationCaptures = new Map();
-for (const line of fs.readFileSync(PAGINATION_CAPTURE_PATH, 'utf8').split(/\r?\n/)) {
-  if (!line.trim()) continue;
-  try {
-    const saved = JSON.parse(line);
-    if (saved.status === 'ALL_CONTINUATION_PAGES_CAPTURED') completedPaginationCaptures.set(saved.candidate, saved);
-  } catch {}
-}
-
 for (const item of PAGINATED_CANDIDATE_SEARCHES) {
   test('Pagination diagnostic capture remaining Criteria Search pages candidate ' + item.candidate, async ({ page }, testInfo) => {
     test.setTimeout(180000);
