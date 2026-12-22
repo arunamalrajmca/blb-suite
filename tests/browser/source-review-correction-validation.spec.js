@@ -148,10 +148,28 @@ test('source-context inventory accounts for all 134 unchanged points and every p
     }
   }
 
-  const pending173 = inventory.cases.find(item => item.point === 173).pendingAnchors;
-  expect(pending173).toHaveLength(1);
-  expect(pending173[0].phrase).toBe('by him were all things created');
-  expect(allAnchors.some(anchor => anchor.phrase === pending173[0].phrase)).toBeFalsy();
+  const point173 = inventory.cases.find(item => item.point === 173);
+  expect(point173.pendingAnchors).toHaveLength(0);
+  const live173 = point173.anchors.find(anchor => anchor.phrase === 'by him were all things created');
+  expect(live173).toBeTruthy();
+  expect(live173.liveBlb.status).toBe('unique-single-result');
+  expect(live173.liveBlb.returnedReferences).toEqual(['Col 1:16']);
+  expect(inventory.liveValidationSummary).toMatchObject({
+    searches:19,
+    successful:19,
+    failed:0,
+    uniqueSingleResultSearches:15,
+    ambiguousMultipleResultSearches:4,
+    uniqueDirectOpeningCandidates:15
+  });
+
+  for (const point of [33,123,147,196]) {
+    const item = inventory.cases.find(entry => entry.point === point);
+    const ambiguous = (item.anchors || []).filter(anchor =>
+      anchor.liveBlb && anchor.liveBlb.status === 'ambiguous-multiple-results'
+    );
+    expect(ambiguous.length, 'point ' + point + ' must preserve ambiguous BLB results').toBeGreaterThan(0);
+  }
   expect(inventory.notes.frozenQueryInventory).toBe('120-query baseline unchanged');
   expect(inventory.notes.liveBlbStatus).toContain('point 25\'s earlier phrase contains');
 });
