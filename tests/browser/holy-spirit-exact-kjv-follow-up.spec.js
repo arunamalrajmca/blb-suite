@@ -19,6 +19,13 @@ const corpusVerses = [...corpusSource.matchAll(/\[(\d+),(\d+),(\d+),"([^"]*)"\]/
 
 async function searchExactKjvPhrase(page, item) {
   expect(item.phrase.split(/\s+/)).not.toContain('and');
+  const expectedVerse = corpusVerses.find(verse =>
+    verse.book === item.expectedCorpusVerse[0] &&
+    verse.chapter === item.expectedCorpusVerse[1] &&
+    verse.verse === item.expectedCorpusVerse[2]
+  );
+  expect(expectedVerse, 'expected KJV corpus verse must exist').toBeTruthy();
+  expect(expectedVerse.text, 'AND-filtered phrase must occur contiguously in the punctuation-normalized KJV verse').toContain(item.phrase);
   const url = new URL('https://www.blueletterbible.org/search/search.cfm');
   url.searchParams.set('Criteria', item.phrase);
   expect(url.pathname).toBe('/search/search.cfm');
