@@ -1,0 +1,209 @@
+const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const inventory = JSON.parse(fs.readFileSync(
+  path.join(__dirname, '../fixtures/source-review-correction-validation.json'),
+  'utf8'
+));
+
+const allAnchors = inventory.cases.flatMap(item =>
+  (item.anchors || []).map(anchor => ({ point:item.point, ...anchor }))
+);
+
+function hasStandaloneAnd(value) {
+  return /(^|\s)and(\s|$)/i.test(String(value || ''));
+}
+
+function criteriaFromUrl(value) {
+  try {
+    return new URL(value).searchParams.get('Criteria');
+  } catch {
+    return null;
+  }
+}
+
+async function captureSelectionRoute(extensionWorker, selectionText) {
+  return extensionWorker.evaluate(async text => {
+    await ensureKjvVerseCorpusLoaded();
+    const decision = await classifySelectionForBlb(text);
+    const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const destinations = [];
+    const multiVerseCalls = [];
+
+    openBlbDestination = async (url, activeIfNew, activateExisting) => {
+      destinations.push({ url, activeIfNew, activateExisting });
+      return { ok:true };
+    };
+    openBlbMultiVerseRefs = async (...args) => {
+      multiVerseCalls.push(args);
+      return { ok:true };
+    };
+
+    try {
+      await openSelectedPdfBibleRefs(text, {
+        activeIfNew:true,
+        activateExisting:true
+      });
+    } finally {
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
+    }
+
+    return {
+      decisionType:decision.type,
+      classifierQuery:decision.kjvPassageQuery || '',
+      destinations,
+      multiVerseCalls
+    };
+  }, selectionText);
+}
+
+test('source-context inventory accounts for all 134 unchanged points and every proposed disposition', async () => {
+  expect(inventory.reviewedUnchangedPoints).toHaveLength(134);
+  expect(new Set(inventory.reviewedUnchangedPoints).size).toBe(134);
+  expect(inventory.cases.length).toBeGreaterThanOrEqual(20);
+  expect(new Set(inventory.cases.map(item => item.point)).size).toBe(inventory.cases.length);
+
+  const requiredProposalPoints = [
+    10, 11, 12, 13, 25, 33, 34, 36, 51, 64, 89, 98, 103, 118,
+    123, 126, 147, 152, 163, 173, 174, 193, 196, 249
+  ];
+  for (const point of requiredProposalPoints) {
+    expect(inventory.cases.some(item => item.point === point),
+      'source point ' + point + ' must have an explicit validation disposition').toBeTruthy();
+  }
+
+  for (const item of inventory.cases) {
+    if (item.action === 'no-search' || item.action === 'hold') {
+      expect(item.anchors || [], 'point ' + item.point + ' must not invent a search anchor').toHaveLength(0);
+    }
+    for (const anchor of item.anchors || []) {
+      expect(anchor.phrase.trim(), 'point ' + item.point + ' has a blank phrase').not.toBe('');
+      expect(hasStandaloneAnd(anchor.phrase),
+        'point ' + item.point + ' must not use standalone "and" as a searchable connector: ' + anchor.phrase).toBeFalsy();
+      expect(anchor.refs.length,
+        'point ' + item.point + ' anchor needs an expected KJV reference').toBeGreaterThan(0);
+    }
+  }
+
+  expect(inventory.notes.frozenQueryInventory).toBe('120-query baseline unchanged');
+  expect(inventory.notes.liveBlbStatus).toContain('Only points 10, 25, and 51');
+});
+
+test('every accepted anchor is an exact continuous phrase in its cited local KJV verse', async ({ extensionWorker }) => {
+  const checks = await extensionWorker.evaluate(async rows => {
+    await ensureKjvVerseCorpusLoaded();
+    const normalize = value => normalizeKjvPassageWords(value);
+    const containsSequence = (haystack, needle) => {
+      if (!needle.length || needle.length > haystack.length) return false;
+      for (let start = 0; start <= haystack.length - needle.length; start++) {
+        if (needle.every((word,index) => haystack[start + index] === word)) return true;
+      }
+      return false;
+    };
+
+    return rows.map(row => {
+      const phraseWords = normalize(row.phrase);
+      const references = row.refs.map(reference => {
+        const parsed = resolveBibleReferenceText(reference);
+        const verseTexts = parsed.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+        return {
+          reference,
+          foundInCitedVerse:verseTexts.some(text => containsSequence(normalize(text), phraseWords)),
+          verseTextCount:verseTexts.length
+        };
+      });
+      return {
+        point:row.point,
+        phrase:row.phrase,
+        phraseWords,
+        references
+      };
+    });
+  }, allAnchors);
+
+  expect(checks).toHaveLength(allAnchors.length);
+  for (const check of checks) {
+    expect(check.phraseWords.length,
+      'point ' + check.point + ' phrase did not normalize: ' + check.phrase).toBeGreaterThanOrEqual(3);
+    for (const ref of check.references) {
+      expect(ref.verseTextCount,
+        'point ' + check.point + ' could not resolve cited KJV reference ' + ref.reference).toBeGreaterThan(0);
+      expect(ref.foundInCitedVerse,
+        'point ' + check.point + ' phrase is not continuous KJV wording in ' + ref.reference + ': ' + check.phrase).toBeTruthy();
+    }
+  }
+});
+
+test('each actionable KJV anchor routes to one direct verse or its exact Criteria query, never MultiVerse', async ({ extensionWorker }) => {
+  test.setTimeout(5 * 60 * 1000);
+  const failures = [];
+
+  for (let index = 0; index < allAnchors.length; index++) {
+    const anchor = allAnchors[index];
+    const route = await captureSelectionRoute(extensionWorker, anchor.phrase);
+    const criteriaDestinations = route.destinations
+      .map(item => ({...item, criteria:criteriaFromUrl(item.url)}))
+      .filter(item => item.criteria !== null);
+    const directDestinations = route.destinations.filter(item =>
+      /\/kjv\/[a-z0-9]+\/\d+\/\d+\/?$/i.test(item.url)
+    );
+
+    const valid = route.multiVerseCalls.length === 0 &&
+      route.destinations.length === 1 &&
+      (criteriaDestinations.length === 1
+        ? criteriaDestinations[0].criteria.toLowerCase() === anchor.phrase.toLowerCase()
+        : directDestinations.length === 1);
+
+    if (!valid) {
+      failures.push({
+        point:anchor.point,
+        phrase:anchor.phrase,
+        decisionType:route.decisionType,
+        classifierQuery:route.classifierQuery,
+        destinations:route.destinations,
+        multiVerseCalls:route.multiVerseCalls.length
+      });
+    }
+  }
+
+  expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
+});
+
+test('manually verified omitted anchors remain mapped to their confirmed single verses', async ({ extensionWorker }) => {
+  const confirmed = inventory.cases
+    .filter(item => item.status === 'manually-verified')
+    .flatMap(item => item.anchors.map(anchor => ({
+      point:item.point,
+      phrase:anchor.phrase,
+      reference:anchor.refs[0]
+    })));
+
+  expect(confirmed).toEqual(expect.arrayContaining([
+    {point:10,phrase:'baptized into Jesus Christ',reference:'Romans 6:3'},
+    {point:25,phrase:'spiritually minded is life and peace',reference:'Romans 8:6'},
+    {point:51,phrase:'comfort of the scriptures',reference:'Romans 15:4'}
+  ]));
+
+  const routes = [];
+  for (const item of confirmed) {
+    routes.push({
+      point:item.point,
+      phrase:item.phrase,
+      route:await captureSelectionRoute(extensionWorker,item.phrase)
+    });
+  }
+
+  for (const item of routes) {
+    expect(item.route.multiVerseCalls, 'point ' + item.point + ' must not open MultiVerse').toHaveLength(0);
+    expect(item.route.destinations, 'point ' + item.point + ' must open a destination').toHaveLength(1);
+    const criteria = criteriaFromUrl(item.route.destinations[0].url);
+    if (criteria !== null) {
+      expect(criteria.toLowerCase()).toBe(item.phrase.toLowerCase());
+    } else {
+      expect(item.route.destinations[0].url).toMatch(/\/kjv\//i);
+    }
+  }
+});
