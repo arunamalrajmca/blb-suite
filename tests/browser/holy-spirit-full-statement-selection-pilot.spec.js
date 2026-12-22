@@ -1566,7 +1566,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       await searchPage.close().catch(() => {});
     }
     process.stdout.write('[PAGINATION RECHECK candidate ' + item.candidate + '] ' +
-      JSON.stringify(result) + '\\n');
+      JSON.stringify(result) + '\n');
     expect(result.status,
       'Each candidate must have a live first-page occurrence count and actual page total. ' +
       'Diagnostic: ' + JSON.stringify(result))
