@@ -1547,7 +1547,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       }
       if (!resultFrame) throw new Error('Could not locate the rendered KJV result frame and page-2 continuation link.');
       const firstPageBody = await resultFrame.locator('body').innerText();
-      const firstPageMarker = firstPageBody.match(/Page\\s*1\\s*\\/\\s*(\\d+)/i);
+      const firstPageMarker = firstPageBody.match(/Page\s*1\s*\/\s*(\d+)/i);
       if (!firstPageMarker) throw new Error('Could not read BLB total page count from the first-page marker.');
       const reportedTotalPages = Number(firstPageMarker[1]);
       if (!Number.isSafeInteger(reportedTotalPages) || reportedTotalPages < 1) {
