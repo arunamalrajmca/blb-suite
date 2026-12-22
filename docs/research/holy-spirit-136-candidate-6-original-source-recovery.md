@@ -42,3 +42,17 @@ Until those are recovered:
 - do not change production behavior or candidate status based solely on the broad search.
 
 **No production changes. No production smoke tests required.**
+
+
+## Expanded source-recovery audit (2026-12-22)
+
+The recovery attempt was extended beyond the initial workbook copy:
+
+- The Library inventory contains 19 files total. The Holy Spirit materials include the 250-point **destination audit/evidence**, the Step 1 exception checkpoint, three copies/versions of the 136-candidate reconciliation workbook, candidate result CSV/JSONL files, and a candidate-search diagnostic ZIP. No original 250-point source document appears in the inventory.
+- All three reconciliation workbook copies were opened and the candidate row compared. Each preserves the same truncated source-context fragment and incomplete `8:` citation; none supplies the missing lead-in or a complete reference.
+- The earliest workbook has a **Batch 1 review** sheet. Its candidate-6 row explicitly says `REMOVE / REASSIGN`, names revised point 14's references as Romans 6:4, Romans 8:11, and Colossians 2:12, says the “eternal life” phrase is not the revised point's stated claim, and instructs the reviewer not to map it to revised point 14.
+- The later workbook copies omit the Batch 1 review sheet and leave the candidate row's generic quality status as `retained` / `No exact tested-query match`. Those generic fields do not override the earlier explicit source-mismatch review; the candidate remains in the Needs reconciliation list.
+- The diagnostic ZIP contains only search-result JSON/JSONL files and a Playwright report. It contains no original source document or citation transcript.
+- The 250-point destination evidence JSON contains 250 revised statements and their BLB destinations. Revised point 14 is the resurrection/quickening statement described above; it is not the missing original statement and cannot reconstruct the source citation.
+
+This audit establishes that the missing source is not present in the currently accessible Library files or the available candidate diagnostic archive. It does **not** establish that no copy exists elsewhere (for example, on the user's local device or in an unconnected storage location). The remaining dependency is external to the accessible records: the original source file or a contemporaneous untruncated excerpt must be supplied or located.
