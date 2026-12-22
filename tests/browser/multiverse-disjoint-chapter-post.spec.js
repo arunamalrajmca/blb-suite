@@ -744,9 +744,9 @@ small{color:#555}.warning{border-left:4px solid #a66;padding:8px 12px;background
 function isExpectedBlbCriteriaFrameUrl(frameUrl, expectedPhrase) {
   try {
     const parsed = new URL(frameUrl);
-    const normalize = value => String(value || '').trim().replace(/\\s+/g,' ').toLocaleLowerCase();
-    return /(^|\\.)blueletterbible\\.org$/i.test(parsed.hostname) &&
-      /\\/search\\/search\\.cfm$/i.test(parsed.pathname) &&
+    const normalize = value => String(value || '').trim().replace(/\s+/g,' ').toLocaleLowerCase();
+    return /(^|\.)blueletterbible\.org$/i.test(parsed.hostname) &&
+      /\/search\/search\.cfm$/i.test(parsed.pathname) &&
       normalize(parsed.searchParams.get('Criteria')) === normalize(expectedPhrase);
   } catch {
     return false;
@@ -933,7 +933,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
 
           const normalizeCriteria = value => String(value || '')
             .trim()
-            .replace(/\\s+/g,' ')
+            .replace(/\s+/g,' ')
             .toLocaleLowerCase();
           const expectedCriteria = normalizeCriteria(phraseCheck.phrase);
           const renderDeadline = Date.now() + 35000;
@@ -945,8 +945,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
               let isBlbCriteriaFrame = false;
               try {
                 const parsedFrameUrl = new URL(frameUrl);
-                isBlbCriteriaFrame = /(^|\\.)blueletterbible\\.org$/i.test(parsedFrameUrl.hostname) &&
-                  /\\/search\\/search\\.cfm$/i.test(parsedFrameUrl.pathname);
+                isBlbCriteriaFrame = /(^|\.)blueletterbible\.org$/i.test(parsedFrameUrl.hostname) &&
+                  /\/search\/search\.cfm$/i.test(parsedFrameUrl.pathname);
                 frameCriteria = parsedFrameUrl.searchParams.get('Criteria') || '';
               } catch {}
               const matchesRequestedCriteria = isBlbCriteriaFrame &&
@@ -954,7 +954,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
               const body = matchesRequestedCriteria
                 ? await frame.locator('body').innerText().catch(() => '')
                 : '';
-              const hasSummary = /occurs?\\s+[\\d,]+\\s+times?\\s+in\\s+[\\d,]+\\s+verses?/i.test(body);
+              const hasSummary = /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
               const hasNoResults = /no results|no verses found|no matches/i.test(body);
               frameSnapshots.push({
                 url:frameUrl,
