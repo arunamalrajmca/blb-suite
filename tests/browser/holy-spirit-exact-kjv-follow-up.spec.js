@@ -3,14 +3,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const exactKjvFollowUps = [
-  { sourcePoint:29, originalPhrase:'we cry Abba', phrase:'we cry abba', expectedCorpusVerse:[45,8,15], expected:'Rom 8:15' },
+  { sourcePoint:29, originalPhrase:'we cry Abba, Father', phrase:'we cry abba father', expectedCorpusVerse:[45,8,15], expected:'Rom 8:15' },
   { sourcePoint:41, originalPhrase:'and perfect will of god', phrase:'perfect will of god', expectedCorpusVerse:[45,12,2], expected:'Rom 12:2' },
   { sourcePoint:160, originalPhrase:'and the power of his resurrection', phrase:'the power of his resurrection', expectedCorpusVerse:[50,3,10], expected:'Phl 3:10' },
   { sourcePoint:160, originalPhrase:'and the fellowship of his sufferings', phrase:'the fellowship of his sufferings', expectedCorpusVerse:[50,3,10], expected:'Phl 3:10' },
   { sourcePoint:169, originalPhrase:'and increasing in the knowledge of god', phrase:'increasing in the knowledge of god', expectedCorpusVerse:[51,1,10], expected:'Col 1:10' },
   { sourcePoint:187, originalPhrase:'with grace seasoned', phrase:'with grace seasoned', expectedCorpusVerse:[51,4,6], expected:'Col 4:6' },
   { sourcePoint:188, originalPhrase:'and patience of hope', phrase:'patience of hope', expectedCorpusVerse:[52,1,3], expected:'1Th 1:3' },
-  { sourcePoint:230, originalPhrase:'and of a sound mind', phrase:'of a sound mind', expectedCorpusVerse:[55,1,7], expected:'2Ti 1:7' }
+  { sourcePoint:230, originalPhrase:'and of a sound mind', phrase:'of a sound mind', expectedCorpusVerse:[55,1,7], expected:'2Ti 1:7' },
+  { sourcePoint:3, originalPhrase:'his eternal power and godhead', phrase:'his eternal power', expectedCorpusVerse:[45,1,20], expected:'Rom 1:20' },
+  { sourcePoint:128, originalPhrase:'rooted and grounded in love', phrase:'grounded in love', expectedCorpusVerse:[49,3,17], expected:'Eph 3:17' },
+  { sourcePoint:152, originalPhrase:'unto the glory and praise of god', phrase:'unto the glory', expectedCorpusVerse:[50,1,11], expected:'Phl 1:11' },
+  { sourcePoint:152, originalPhrase:'unto the glory and praise of god', phrase:'praise of god', expectedCorpusVerse:[50,1,11], expected:'Phl 1:11' },
+  { sourcePoint:250, originalPhrase:'discerner of the thoughts and intents of the heart', phrase:'discerner of the thoughts', expectedCorpusVerse:[58,4,12], expected:'Heb 4:12' },
+  { sourcePoint:250, originalPhrase:'discerner of the thoughts and intents of the heart', phrase:'intents of the heart', expectedCorpusVerse:[58,4,12], expected:'Heb 4:12' }
 ];
 
 const corpusSource = fs.readFileSync(path.join(process.cwd(), 'extension', 'kjv-corpus-verses.js'), 'utf8');
