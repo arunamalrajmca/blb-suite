@@ -1049,6 +1049,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       await searchPage.waitForTimeout(10000);
       await Promise.allSettled(scriptResponseTasks);
       const continuationClickTests = [];
+      const directNavigationTests = [];
       for (const frame of searchPage.frames()) {
         try {
           const link = frame.locator('a[rel="s_primary_0_2"]').first();
@@ -1115,10 +1116,12 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                 hashchangeHandler: String(window.onhashchange || '').slice(0, 1200),
                 historyState: (() => {
                   try { return { registeredModuleState: window.History?.getCurrentState?.('s') ?? null,
-                    registeredModuleStateAfterDispatch: window.History?.getCurrentState?.('s') ?? null,
                     hash: location.hash }; }
                   catch (error) { return { error: String(error?.message || error), hash: location.hash }; }
-                })()
+                })(),
+                displayedPage: (document.body?.innerText || '').match(/Page\\s*\\d+\\s*\\/\\s*\\d+/i)?.[0] || '',
+                displayedRange: (document.body?.innerText || '').match(/\\(([1-3]?[A-Za-z]{2,3}\\s+\\d+:\\d+\\s*[–-]\\s*[1-3]?[A-Za-z]{2,3}\\s+\\d+:\\d+)\\)/)?.[1] || '',
+                searchTerm: document.querySelector('#searchInputCriteria')?.value || ''
               };
               return {
                 href: location.href, hash: location.hash, anchorFound: !!anchor,
@@ -1142,15 +1145,45 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             continuationClickTests.push({
               frameUrl: frame.url(), link: linkInfo, dispatchResult, beforeState, afterState,
               beforeLength: before.length, afterLength: after.length,
-              beforeMarker: (before.match(/Page\s*1\s*\/\s*\d+/i) || [])[0] || '',
-              afterMarker: (after.match(/Page\s*1\s*\/\s*\d+/i) || [])[0] || '',
+              beforeMarker: (before.match(/Page\\s*\\d+\\s*\\/\\s*\\d+/i) || [])[0] || '',
+              afterMarker: (after.match(/Page\\s*\\d+\\s*\\/\\s*\\d+/i) || [])[0] || '',
+              afterDisplayedRange: (after.match(/\\(([1-3]?[A-Za-z]{2,3}\\s+\\d+:\\d+\\s*[–-]\\s*[1-3]?[A-Za-z]{2,3}\\s+\\d+:\\d+)\\)/) || [])[1] || '',
+              afterSearchTerm: await frame.locator('#searchInputCriteria').inputValue().catch(() => ''),
               beforeStart: before.slice(0, 500), afterStart: after.slice(0, 500),
-              bodyChanged: before !== after
+              bodyChanged: before !== after,
+              navigationVerified: /Page\\s*2\\s*\\//i.test(after) &&
+                /Gen\\s+5:1\\s*[–-]\\s*Gen\\s+21:12/i.test(after)
             });
           }
         } catch (error) {
           continuationClickTests.push({ error: String(error?.message || error), frameUrl: frame.url() });
         }
+      }
+      // Check direct hash navigation separately from the delegated continuation click.
+      const directPage = await searchPage.context().newPage();
+      const directUrl = searchUrl + '#s=s_primary_0_2';
+      try {
+        await directPage.goto(directUrl, { waitUntil: 'commit', timeout: 30000 });
+        await directPage.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
+        await directPage.waitForTimeout(10000);
+        for (const frame of directPage.frames()) {
+          const text = await frame.locator('body').innerText().catch(() => '');
+          if (/Search Results|occurs \\d+ times|Page\\s*\\d+\\s*\\//i.test(text)) {
+            directNavigationTests.push({
+              frameUrl: frame.url(), finalUrl: directPage.url(),
+              pageMarker: (text.match(/Page\\s*\\d+\\s*\\/\\s*\\d+/i) || [])[0] || '',
+              displayedRange: (text.match(/\\(([1-3]?[A-Za-z]{2,3}\\s+\\d+:\\d+\\s*[–-]\\s*[1-3]?[A-Za-z]{2,3}\\s+\\d+:\\d+)\\)/) || [])[1] || '',
+              searchTerm: await frame.locator('#searchInputCriteria').inputValue().catch(() => ''),
+              bodyStart: text.slice(0, 700),
+              navigationVerified: /Page\\s*2\\s*\\//i.test(text) &&
+                /Gen\\s+5:1\\s*[–-]\\s*Gen\\s+21:12/i.test(text)
+            });
+          }
+        }
+      } catch (error) {
+        directNavigationTests.push({ finalUrl: directPage.url(), error: String(error?.message || error) });
+      } finally {
+        await directPage.close().catch(() => {});
       }
       const frameSnapshots = [];
       for (const frame of searchPage.frames()) {
@@ -1374,6 +1407,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         paginationControls: resultFrames.flatMap(frame => frame.paginationControls || []),
         continuationIndexes: resultFrames.map(frame => frame.continuationIndex).filter(Boolean),
         continuationClickTests,
+        directNavigationTests,
         scriptResponses
       };
     } catch (error) {
@@ -1442,6 +1476,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         }))
     };
     reportSummary.continuationClickTests = result.continuationClickTests || [];
+    reportSummary.directNavigationTests = result.directNavigationTests || [];
     reportSummary.continuationIndexes = result.continuationIndexes || [];
     reportSummary.scriptResponses = (result.scriptResponses || []).map(script => ({ url: script.url, status: script.status, bodyLength: script.bodyLength, error: script.error || '', snippets: (script.snippets || []).slice(0, 18) }));
     if (process.env.GITHUB_STEP_SUMMARY) {
