@@ -38,4 +38,4 @@
 
 ## Next
 
-Continue with candidate IDs 21–41 using the same distinction between direct retrieval, immediate context, source mapping and editorial disposition. Capture later pages before treating multi-page result sets as complete.
+Continue with candidate IDs 21–41 using the same distinction between direct retrieval, immediate context, source mapping and editorial disposition. Candidates 24 and 39 now have complete original-query pagination captures (105 and 116 references respectively); their broad-query limitation remains, but missing-page capture is no longer outstanding.
