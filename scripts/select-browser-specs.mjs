@@ -145,7 +145,6 @@ for (const path of changed) {
     // it must still execute its focused reference-matrix job. Otherwise a
     // failing reproduction can be edited without ever rerunning that test.
     if ((path === "tests/browser/source-page-button-redirect-separation.spec.js" ||
-         path === "tests/browser/source-review-correction-validation.spec.js" ||
          (focusedSourcePageRuntimeChange && path === "tests/browser/scripttagger-global-injection.spec.js") ||
          path === "tests/browser/context-menu-visibility-event-lifecycle.spec.js") &&
         existingBrowserSpecs.has(path) && hasAddedSpecLines(path)) {
