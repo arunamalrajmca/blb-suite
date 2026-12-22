@@ -3,6 +3,7 @@ name: Holy Spirit 250-Point Live BLB Validation
 run-name: Holy Spirit 250-point validation — ${{ github.run_number }} — attempt ${{ github.run_attempt }}
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - validation/holy-spirit-250-point-live
