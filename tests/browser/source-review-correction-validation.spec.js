@@ -94,7 +94,7 @@ test('source-context inventory accounts for all 134 unchanged points and every p
   expect(pending173[0].phrase).toBe('by him were all things created');
   expect(allAnchors.some(anchor => anchor.phrase === pending173[0].phrase)).toBeFalsy();
   expect(inventory.notes.frozenQueryInventory).toBe('120-query baseline unchanged');
-  expect(inventory.notes.liveBlbStatus).toContain('Only points 10, 25, and 51');
+  expect(inventory.notes.liveBlbStatus).toContain('point 25\'s earlier phrase contains');
 });
 
 test('every accepted anchor is an exact continuous phrase in its cited local KJV verse', async ({ extensionWorker }) => {
@@ -177,6 +177,20 @@ test('each actionable KJV anchor routes to one direct verse or its exact Criteri
   expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
 });
 
+test('point 25 historical BLB evidence is retained but excluded from current searchable anchors', async () => {
+  const point = inventory.cases.find(item => item.point === 25);
+  expect(point.status).toBe('historical-manual-evidence-no-and-hold');
+  expect(point.action).toBe('hold');
+  expect(point.anchors).toHaveLength(0);
+  expect(point.historicalManualEvidence).toEqual({
+    phrase:'spiritually minded is life and peace',
+    refs:['Romans 8:6'],
+    evidence:'user-manual-BLB-verification',
+    searchableUnderCurrentRule:false
+  });
+  expect(allAnchors.some(anchor => anchor.phrase === point.historicalManualEvidence.phrase)).toBeFalsy();
+});
+
 test('manually verified omitted anchors remain mapped to their confirmed single verses', async ({ extensionWorker }) => {
   const confirmed = inventory.cases
     .filter(item => item.status === 'manually-verified')
@@ -189,7 +203,6 @@ test('manually verified omitted anchors remain mapped to their confirmed single 
 
   expect(confirmed).toEqual(expect.arrayContaining([
     {point:10,phrase:'baptized into Jesus Christ',reference:'Romans 6:3'},
-    {point:25,phrase:'spiritually minded is life and peace',reference:'Romans 8:6'},
     {point:51,phrase:'comfort of the scriptures',reference:'Romans 15:4'}
   ]));
 
