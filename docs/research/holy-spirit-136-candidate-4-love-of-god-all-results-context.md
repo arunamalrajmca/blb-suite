@@ -25,6 +25,7 @@ Romans 5:6 — For when we were yet without strength, in due time Christ died fo
 ### Romans 8:39
 Romans 8:38 — For I am persuaded, that neither death, nor life, nor angels, nor principalities, nor powers, nor things present, nor things to come,
 **Romans 8:39 — Nor height, nor depth, nor any other creature, shall be able to separate us from the love of God, which is in Christ Jesus our Lord.**
+Romans 9:1 — I say the truth in Christ, I lie not, my conscience also bearing me witness in the Holy Ghost,
 
 ### 2 Corinthians 13:14
 2 Corinthians 13:13 — All the saints salute you.
@@ -93,6 +94,7 @@ Deuteronomy 30:7 — And the LORD thy God will put all these curses upon thine e
 ### Deuteronomy 30:20
 Deuteronomy 30:19 — I call heaven and earth to record this day against you, that I have set before you life and death, blessing and cursing: therefore choose life, that both thou and thy seed may live:
 **Deuteronomy 30:20 — That thou mayest love the LORD thy God, and that thou mayest obey his voice, and that thou mayest cleave unto him: for he is thy life, and the length of thy days: that thou mayest dwell in the land which the LORD sware unto thy fathers, to Abraham, to Isaac, and to Jacob, to give them.**
+Deuteronomy 31:1 — And Moses went and spake these words unto all Israel.
 
 ### Joshua 22:5
 Joshua 22:4 — And now the LORD your God hath given rest unto your brethren, as he promised them: therefore now return ye, and get you unto your tents, and unto the land of your possession, which Moses the servant of the LORD gave you on the other side Jordan.
@@ -105,6 +107,7 @@ Nehemiah 1:4 — And it came to pass, when I heard these words, that I sat down 
 Nehemiah 1:6 — Let thine ear now be attentive, and thine eyes open, that thou mayest hear the prayer of thy servant, which I pray before thee now, day and night, for the children of Israel thy servants, and confess the sins of the children of Israel, which we have sinned against thee: both I and my father's house have sinned.
 
 ### Ecclesiastes 9:1
+Ecclesiastes 8:17 — Then I beheld all the work of God, that a man cannot find out the work that is done under the sun: because though a man labour to seek it out, yet he shall not find it; yea further; though a wise man think to know it, yet shall he not be able to find it.
 **Ecclesiastes 9:1 — For all this I considered in my heart even to declare all this, that the righteous, and the wise, and their works, are in the hand of God: no man knoweth either love or hatred by all that is before them.**
 Ecclesiastes 9:2 — All things come alike to all: there is one event to the righteous, and to the wicked; to the good and to the clean, and to the unclean; to him that sacrificeth, and to him that sacrificeth not: as is the good, so is the sinner; and he that sweareth, as he that feareth an oath.
 
@@ -199,6 +202,7 @@ James 2:4 — Are ye not then partial in yourselves, and are become judges of ev
 James 2:6 — But ye have despised the poor. Do not rich men oppress you, and draw you before the judgment seats?
 
 ### 1 John 3:1
+1 John 2:29 — If ye know that he is righteous, ye know that every one that doeth righteousness is born of him.
 **1 John 3:1 — Behold, what manner of love the Father hath bestowed upon us, that we should be called the sons of God: therefore the world knoweth us not, because it knew him not.**
 1 John 3:2 — Beloved, now are we the sons of God, and it doth not yet appear what we shall be: but we know that, when he shall appear, we shall be like him; for we shall see him as he is.
 
