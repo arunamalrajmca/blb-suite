@@ -1565,7 +1565,11 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       });
       await searchPage.close().catch(() => {});
     }
-    expect(result.status, 'Each candidate must have a live first-page occurrence count and actual page total.')
+    process.stdout.write('[PAGINATION RECHECK candidate ' + item.candidate + '] ' +
+      JSON.stringify(result) + '\\n');
+    expect(result.status,
+      'Each candidate must have a live first-page occurrence count and actual page total. ' +
+      'Diagnostic: ' + JSON.stringify(result))
       .toBe('FIRST_PAGE_RECONCILED');
   });
 }
