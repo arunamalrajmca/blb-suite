@@ -196,6 +196,7 @@ Ezekiel 39:26 — After that they have borne their shame, and all their trespass
 ### Ezekiel 39:29
 Ezekiel 39:28 — Then shall they know that I am the LORD their God, which caused them to be led into captivity among the heathen: but I have gathered them unto their own land, and have left none of them any more there.
 **Ezekiel 39:29 — Neither will I hide my face any more from them: for I have poured out my spirit upon the house of Israel, saith the Lord GOD.**
+Ezekiel 40:1 — In the five and twentieth year of our captivity, in the beginning of the year, in the tenth day of the month, in the fourteenth year after that the city was smitten, in the selfsame day the hand of the LORD was upon me, and brought me thither.
 
 ### Daniel 3:17
 Daniel 3:16 — Shadrach, Meshach, and Abednego, answered and said to the king, O Nebuchadnezzar, we are not careful to answer thee in this matter.
