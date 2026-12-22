@@ -1,0 +1,92 @@
+const { test, expect } = require('./fixtures');
+
+const exactKjvFollowUps = [
+  { sourcePoint:41, phrase:'and perfect will of god', expected:'Rom 12:2' },
+  { sourcePoint:160, phrase:'and the power of his resurrection', expected:'Phl 3:10' },
+  { sourcePoint:160, phrase:'and the fellowship of his sufferings', expected:'Phl 3:10' },
+  { sourcePoint:169, phrase:'and increasing in the knowledge of god', expected:'Col 1:10' },
+  { sourcePoint:187, phrase:'with grace seasoned', expected:'Col 4:6' },
+  { sourcePoint:188, phrase:'and patience of hope', expected:'1Th 1:3' },
+  { sourcePoint:230, phrase:'and of a sound mind', expected:'2Ti 1:7' }
+];
+
+async function searchExactKjvPhrase(page, item) {
+  const url = new URL('https://www.blueletterbible.org/search/search.cfm');
+  url.searchParams.set('Criteria', item.phrase);
+  expect(url.pathname).toBe('/search/search.cfm');
+  expect(url.searchParams.get('Criteria')).toBe(item.phrase);
+  expect(url.href).not.toContain('\\\\');
+
+  let response = null;
+  let navigationError = '';
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      response = await page.goto(url.toString(), { waitUntil:'commit', timeout:60000 });
+      navigationError = '';
+      break;
+    } catch (error) {
+      navigationError = String(error?.message || error);
+      if (attempt === 1) await page.waitForTimeout(3000);
+    }
+  }
+  expect(navigationError, 'BLB navigation must succeed').toBe('');
+
+  const normalize = value => String(value || '').trim().replace(/\\s+/g,' ').toLowerCase();
+  const expected = normalize(item.phrase);
+  const deadline = Date.now() + 35000;
+  let resultFrame = null;
+  let body = '';
+  while (Date.now() < deadline && !resultFrame) {
+    for (const frame of page.frames()) {
+      let parsed;
+      try { parsed = new URL(frame.url()); } catch { continue; }
+      if (!/(^|\\.)blueletterbible\\.org$/i.test(parsed.hostname) ||
+          !/\\/search\\/search\\.cfm$/i.test(parsed.pathname) ||
+          normalize(parsed.searchParams.get('Criteria')) !== expected) continue;
+      const candidate = await frame.locator('body').innerText().catch(() => '');
+      if (/occurs?\\s+[\\d,]+\\s+times?\\s+in\\s+[\\d,]+\\s+verses?/i.test(candidate) ||
+          /no results|no verses found|no matches/i.test(candidate)) {
+        resultFrame = frame;
+        body = candidate;
+        break;
+      }
+    }
+    if (!resultFrame) await page.waitForTimeout(300);
+  }
+  expect(resultFrame, 'matching BLB Criteria result frame must render').toBeTruthy();
+
+  const summary = body.match(/occurs?\\s+([\\d,]+)\\s+times?\\s+in\\s+([\\d,]+)\\s+verses?/i);
+  expect(summary, 'BLB must show an occurrence/verse summary').toBeTruthy();
+  const reportedVerseCount = Number(summary[2].replace(/,/g,''));
+  const refs = await resultFrame.locator('#wordsTbody > div[id^="bVerse_"] a[href^="/kjv/"]').evaluateAll(anchors =>
+    anchors.map(anchor => (anchor.innerText || anchor.textContent || '').replace(/\\s+/g,' ').trim())
+  );
+  const normalizedRefs = refs.map(value => value.toLowerCase().replace(/\\s+/g,' ').trim());
+  const expectedNormalized = item.expected.toLowerCase();
+  const expectedFound = normalizedRefs.some(value => value === expectedNormalized);
+  const result = {
+    sourcePoint:item.sourcePoint,
+    phrase:item.phrase,
+    expectedReference:item.expected,
+    actualUrl:resultFrame.url(),
+    httpStatus:response?.status() ?? null,
+    reportedVerseCount,
+    capturedReferences:refs,
+    expectedReferenceFound:expectedFound
+  };
+  await test.info().attach('source-point-' + item.sourcePoint + '-' + item.phrase.replace(/[^a-z0-9]+/gi,'-') + '.json', {
+    body:Buffer.from(JSON.stringify(result,null,2)),
+    contentType:'application/json'
+  });
+  console.log('HOLY_SPIRIT_EXACT_REJECTED_PHRASE_RESULT ' + JSON.stringify(result));
+  expect(expectedFound, 'BLB results must include ' + item.expected).toBeTruthy();
+  return result;
+}
+
+for (const item of exactKjvFollowUps) {
+  test('Exact KJV phrase follow-up — point ' + item.sourcePoint + ' — ' + item.phrase, async ({ page }) => {
+    test.setTimeout(120000);
+    console.log('HOLY_SPIRIT_EXACT_REJECTED_PHRASE_START ' + JSON.stringify(item));
+    await searchExactKjvPhrase(page, item);
+  });
+}
