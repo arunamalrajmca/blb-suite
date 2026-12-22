@@ -835,7 +835,7 @@ const holySpirit250CheckpointPath = holySpirit250Path.join(
 );
 const holySpirit250PreviouslyPassed = new Set();
 if (holySpirit250Fs.existsSync(holySpirit250CheckpointPath)) {
-  for (const line of holySpirit250Fs.readFileSync(holySpirit250CheckpointPath, 'utf8').split(/\\r?\\n/)) {
+  for (const line of holySpirit250Fs.readFileSync(holySpirit250CheckpointPath, 'utf8').split(/\r?\n/)) {
     if (!line.trim()) continue;
     try {
       const record = JSON.parse(line);
@@ -966,7 +966,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             }, { timeout:12000 }).catch(() => {});
             finalUrl = page.url();
             bodyText = await page.locator('body').innerText().catch(() => '');
-            const summary = bodyText.match(/([\\d,]+)\\s+occurrences?\\s+in\\s+([\\d,]+)\\s+KJV\\s+verses?/i);
+            const summary = bodyText.match(/([\d,]+)\s+occurrences?\s+in\s+([\d,]+)\s+KJV\s+verses?/i);
             if (summary) reportedVerseCount = Number(summary[2].replace(/,/g, ''));
             verseLinks = await page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
               const seen = new Set();
