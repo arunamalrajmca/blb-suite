@@ -937,30 +937,44 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           searchUrl.searchParams.set('t', 'KJV');
           let response = null;
           let navigationError = '';
+          let navigationAttempts = 0;
           let resultFrame = null;
           let frameSnapshots = [];
-          const navigation = page.goto(searchUrl.toString(), {
-            waitUntil:'commit',
-            timeout:30000
-          }).then(value => {
-            response = value;
-            return {completed:true};
-          }).catch(error => {
-            navigationError = String(error?.message || error);
-            return {completed:false,error:navigationError};
-          });
 
-          // Wait for the requested top-level navigation before inspecting
-          // frames. Scanning while page.goto() is pending can accept the
-          // previous phrase's still-live result frame.
-          await navigation;
+          // BLB occasionally fails before committing the document (the
+          // captured traces show ERR_CONNECTION_TIMED_OUT / ERR_ABORTED).
+          // Retry that transient transport failure once; do not mistake a
+          // stale result frame from the previous phrase for this search.
+          for (let attempt = 1; attempt <= 2; attempt += 1) {
+            navigationAttempts = attempt;
+            try {
+              response = await page.goto(searchUrl.toString(), {
+                waitUntil:'commit',
+                timeout:45000
+              });
+              navigationError = '';
+              break;
+            } catch (error) {
+              navigationError = String(error?.message || error);
+              console.log('HOLY_SPIRIT_BLB_NAVIGATION_ATTEMPT ' + JSON.stringify({
+                sourcePoint:sourcePoint.number,
+                phrase:phraseCheck.phrase,
+                attempt,
+                maxAttempts:2,
+                error:navigationError
+              }));
+              if (attempt < 2) await page.waitForTimeout(1500);
+            }
+          }
 
           const normalizeCriteria = value => String(value || '')
             .trim()
             .replace(/\s+/g,' ')
             .toLocaleLowerCase();
           const expectedCriteria = normalizeCriteria(phraseCheck.phrase);
-          const renderDeadline = Date.now() + 35000;
+          // A failed top-level navigation cannot produce this phrase's result
+          // frame. Skip the 35-second poll in that case and retain the error.
+          const renderDeadline = Date.now() + (navigationError ? 0 : 35000);
           while (Date.now() < renderDeadline && !resultFrame) {
             frameSnapshots = [];
             for (const frame of page.frames()) {
@@ -1130,6 +1144,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             bodyExcerpt:resultBody.slice(0,1200),
             frameSnapshots,
             navigationError,
+            navigationAttempts,
             paginationError
           };
           report.phrases.find(item => item.phrase === phraseCheck.phrase).blb = result;
