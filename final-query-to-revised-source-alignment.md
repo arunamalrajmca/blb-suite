@@ -23,11 +23,11 @@ Point 143's no-`and` phrase `be strong in the lord` passed live BLB validation: 
 
 ## Result
 
-- **126 candidate rows** were checked against the revised source text.
+- **Historical baseline before the 2026-12-22 no-`and` correction:** 126 candidate rows were checked against the revised source text.
 - All **250 numbered source points** remain present; every candidate maps to an existing revised source point.
 - No literal duplicate phrase strings remain in the 126-row candidate table.
-- Five additional pairs were found to be semantic duplicates even though their query strings differ. Consolidating the shorter query in each pair leaves **121 recommended distinct search intents**.
-- The 121 figure is a query-intent count, not a count of distinct Bible verses; several different phrases legitimately target different clauses in the same verse.
+- The original five-pair analysis produced 121 intents before the no-`and` correction. That figure is superseded by the corrected 120-intent inventory linked above.
+- The corrected **120** figure is a query-intent count, not a count of distinct Bible verses; several different phrases legitimately target different clauses in the same verse.
 - The remaining set contains direct anchors, partial anchors, and a secondary phrase for a separate sealing clause. Partial anchors are not full coverage of every clause in their source point.
 
 ## Historical five-pair consolidation (superseded by correction above)

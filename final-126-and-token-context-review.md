@@ -61,7 +61,7 @@ The 18 affected entries below are nine original KEEP phrases and nine replacemen
 ## Final disposition
 
 - 18 entries reviewed: 9 original KEEP phrases and 9 replacement queries.
-- The historical 126-row inventory is preserved for traceability; this report does not silently add, delete, or approve inventory members.
-- Any revised 121-intent recommendation must be recalculated after the no-`and` decisions and the point-188/209 consolidations are accepted.
+- The historical 126-row inventory is preserved for traceability; the current corrected inventory is 120 distinct intents. This report does not authorize production routing or a merge.
+- The corrected 120-intent inventory has now been recalculated and published in `final-126-corrected-120-query-inventory.md`; it supersedes the earlier 121-intent recommendation.
 - Keep all source-context coverage labels (GOOD ANCHOR, PARTIAL / QUALIFY, REVISE SOURCE CLAIM, CROSS-REFERENCE ONLY) distinct from BLB retrieval status.
 - No extension production files, routing behavior, release files, or version numbers are changed. PR #1486 and PR #1490 remain draft and unmerged. No merge is authorized.
