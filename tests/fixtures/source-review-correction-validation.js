@@ -319,11 +319,11 @@ module.exports = {
       "action": "search",
       "anchors": [
         {
-          "phrase": "he that ministereth to you the Spirit",
+          "phrase": "he therefore that ministereth to you the Spirit",
           "refs": [
             "Galatians 3:5"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated; retains the word 'therefore' in the exact KJV wording"
         }
       ]
     },
