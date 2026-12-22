@@ -44,6 +44,17 @@ function buildKjvCriteriaSearchUrl(query, sourceLabel) {
     encodeURIComponent(String(query)) + '&t=KJV';
 }
 
+function requiresBlbPagination(result) {
+  return Number(result?.reportedPages) > 1;
+}
+
+test('Pagination requirement follows reported page count, not verse count', () => {
+  expect(requiresBlbPagination({ reportedPages: 1, reportedVerses: 2 })).toBe(false);
+  expect(requiresBlbPagination({ reportedPages: 1, reportedVerses: 15 })).toBe(false);
+  expect(requiresBlbPagination({ reportedPages: 2, reportedVerses: 2 })).toBe(true);
+  expect(requiresBlbPagination({ reportedPages: 6, reportedVerses: 300 })).toBe(true);
+});
+
 const ALL_POINTS = [10, 14, 16, 25, 43, 51, 62, 68, 110, 120, 128, 131, 135, 136, 143, 156, 173, 175, 185, 187, 190, 229, 239, 250];
 
 test('KJV search-clause wording gate accepts exact KJV spans and rejects paraphrases or reordered fragments', () => {
@@ -2465,9 +2476,10 @@ for (const item of RECONCILIATION_CASES) {
 
       let current = await extractCurrentPage();
       result.pages.push({ page: 1, references: current.references });
-      result.paginationRequired = result.reportedPages > 1;
+      const paginationRequired = requiresBlbPagination(result);
+      result.paginationRequired = paginationRequired;
       result.paginationStatus = result.reportedVerses === 0 ? 'NOT_REQUIRED_ZERO_RESULTS' :
-        result.reportedPages > 1 ? 'REQUIRED_MULTIPLE_PAGES' :
+        paginationRequired ? 'REQUIRED_MULTIPLE_PAGES' :
         result.reportedVerses === 1 ? 'NOT_REQUIRED_SINGLE_VERSE' : 'NOT_REQUIRED_SINGLE_PAGE_MULTI_VERSE';
       if (result.reportedPages <= 1) {
         if (current.references.length !== result.reportedVerses) {
@@ -2477,7 +2489,7 @@ for (const item of RECONCILIATION_CASES) {
         if (result.reportedVerses === 1 && result.reportedPages !== 1) {
           throw new Error('Single-verse result exposed unexpected pagination: pages=' + result.reportedPages);
         }
-      } else if (result.reportedPages > 1) {
+      } else if (paginationRequired) {
         if (result.reportedVerses <= 1) {
           throw new Error('Multi-page result reported an invalid verse total: verses=' + result.reportedVerses);
         }
