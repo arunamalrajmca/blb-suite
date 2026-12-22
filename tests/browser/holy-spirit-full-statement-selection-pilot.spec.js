@@ -1121,7 +1121,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                   catch (error) { return { error: String(error?.message || error), hash: location.hash }; }
                 })(),
                 displayedPage: (document.body?.innerText || '').match(/Page\s*\d+\s*\/\s*\d+/i)?.[0] || '',
-                displayedRange: (text.match(/\(([1-3]?[A-Za-z]{2,3}\s+\d+:\d+\s*[–-]\s*[1-3]?[A-Za-z]{2,3}\s+\d+:\d+)\)/) || [])[1] || '',
+                displayedRange: ((document.body?.innerText || '').match(/\(([1-3]?[A-Za-z]{2,3}\s+\d+:\d+\s*[–-]\s*[1-3]?[A-Za-z]{2,3}\s+\d+:\d+)\)/) || [])[1] || '',
                 searchTerm: document.querySelector('#searchInputCriteria')?.value || ''
               };
               return {
