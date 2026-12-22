@@ -486,8 +486,8 @@
             "Phl 1:10"
           ],
           "blbExpectedReferenceFound": true,
-          "disposition": "retain",
-          "reason": "Distinctive two-word phrase; BLB returns only Philippians 1:10."
+          "disposition": "superseded",
+          "reason": "The longer exact phrase 'without offence till the day of christ' returns the same single intended verse and preserves more context."
         }
       ],
       "additionalContextPhraseUnits": [
@@ -989,8 +989,8 @@
             "Lam 3:26"
           ],
           "blbExpectedReferenceFound": true,
-          "disposition": "caution",
-          "reason": "BLB returns three verses, including 2 Thessalonians 2:16."
+          "disposition": "superseded",
+          "reason": "The longer exact phrase 'good hope through grace' returns only the intended verse and preserves more context."
         }
       ],
       "additionalContextPhraseUnits": [
@@ -1115,9 +1115,13 @@
     "liveSearchedPhraseUnits": 20,
     "additionalContextPhraseUnits": 8,
     "totalLiveSearchedInternalAndUnits": 20,
-    "retained": 11,
+    "retained": 9,
     "caution": 3,
     "rejectedAsTooBroad": 6,
-    "excludedShortOrGeneric": 20
-  }
+    "excludedShortOrGeneric": 20,
+    "supersededByLongerPhrase": 2
+  },
+  "rules": [
+    "When a longer exact KJV phrase from the same source context returns the same or fewer BLB verses, prefer the longer phrase and mark the shorter subphrase as superseded."
+  ]
 }
