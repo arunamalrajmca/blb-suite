@@ -9,7 +9,7 @@
 | Candidate | Original unquoted query | BLB verses | Source-specific target passage(s) | Target returned? | Finding |
 |---:|---|---:|---|---|---|
 | 4 | `love of god` | 43 | Romans 5:5 | Yes | Direct target is present; the other hits express different aspects of God's love. |
-| 6 | `eternal life` | 30 | Unmapped; legacy fragment mentions Romans 8:11 but does not preserve a complete source statement/citation | Unresolved | Do not map to revised P14 or P228 by phrase overlap. |
+| 6 | `eternal life` | 30 | Unmapped; legacy fragment is truncated after “8:” and does not preserve the complete source statement or citation | Unresolved | Do not map to revised P14 or P228 by phrase overlap. |
 | 13 | `sons of god` | 72 | Romans 8:14 | Yes | Intended sonship passage is present; Genesis 6 / Job and other sonship contexts are distinct. |
 | 16 | `children of god` | 136 | Romans 8:16 | Yes | Intended Spirit-witness passage is present; many other results concern different groups or settings. |
 | 19 | `by jesus christ` | 57 | Romans 8:28 (legacy revised-P34 association) | No | The broad phrase does not retrieve the mapped passage and does not validate the Father–Christ–Spirit calling formula. |
