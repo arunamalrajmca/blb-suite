@@ -1,0 +1,40 @@
+# Broad-query target-reference reconciliation — 14 high-volume candidates
+
+**Scope:** The 14 candidate searches with either at least 20 returned KJV verses or a separately unresolved source mapping, using the original unquoted BLB query and its complete returned-reference set. The purpose is to test whether the search returned the source-specific passage—not to approve the statement doctrinally.
+
+**Evidence basis:** The original candidate search artifact (run 50821373565), the complete seven-search pagination artifact (run 50981385120), the candidate-to-source mapping register, and the exhaustive immediate-context documents indexed in `holy-spirit-136-blb-results-review-index.md`.
+
+## Candidate-specific target check
+
+| Candidate | Original unquoted query | BLB verses | Source-specific target passage(s) | Target returned? | Finding |
+|---:|---|---:|---|---|---|
+| 4 | `love of god` | 43 | Romans 5:5 | Yes | Direct target is present; the other hits express different aspects of God's love. |
+| 6 | `eternal life` | 30 | Unmapped; legacy fragment mentions Romans 8:11 but does not preserve a complete source statement/citation | Unresolved | Do not map to revised P14 or P228 by phrase overlap. |
+| 13 | `sons of god` | 72 | Romans 8:14 | Yes | Intended sonship passage is present; Genesis 6 / Job and other sonship contexts are distinct. |
+| 16 | `children of god` | 136 | Romans 8:16 | Yes | Intended Spirit-witness passage is present; many other results concern different groups or settings. |
+| 19 | `by jesus christ` | 57 | Romans 8:28 (legacy revised-P34 association) | No | The broad phrase does not retrieve the mapped passage and does not validate the Father–Christ–Spirit calling formula. |
+| 24 | `lord jesus christ` | 105 | Romans 13:14 | Yes | Intended instruction is present, but the generic title phrase returns many unrelated occurrences. |
+| 39 | `day by day` | 116 | 2 Corinthians 4:16 | Yes | Intended renewal statement is present; most results use the temporal phrase in unrelated settings. |
+| 43 | `fear of god` | 68 | 2 Corinthians 7:1 | Yes | Intended exhortation is present; other fear-of-God contexts are not interchangeable. |
+| 56 | `all the saints` | 29 | Ephesians 2:19–22 | No | Ephesians 2:19 says “fellowcitizens with the saints,” not “all the saints”; Ephesians 2:21–22 are separate temple / habitation clauses. Ephesians 3:18 is a different “with all saints” context. |
+| 62 | `will of god` | 300 | Ephesians 3:16–17 | No | The broad query does not return the intended Ephesians 3 passage; its result set cannot validate the claim that Christ dwells in hearts by faith through the Spirit. |
+| 70 | `the old man` | 40 | Ephesians 4:22; Colossians 3:9 | Yes | Both intended old-man passages are present; other “old man” hits are ordinary age/person references. |
+| 114 | `father and christ` | 37 | 2 Thessalonians 2:16 | Yes | Intended everlasting-consolation passage is present; greetings and other Father/Christ pairings are different contexts. |
+| 130 | `good works` | 23 | Titus 2:7 | Yes | Intended “pattern of good works” passage is present; other good-works references are related but not the same instruction. |
+| 132 | `grace of god` | 43 | Titus 2:11–12 | Yes | Intended grace-that-brings-salvation-and-teaches passage is present; other grace references express different claims. |
+
+## Count summary
+
+- High-volume / unresolved candidates checked: **14**.
+- Mapped candidates whose source-specific target is present in the original broad result set: **10**.
+- Mapped candidates whose source-specific target is absent: **3** (candidates 19, 56, 62).
+- Unmapped candidate: **1** (candidate 6).
+- Exhaustive immediate-context windows across these 14 candidates: **1,099 returned-reference entries**.
+
+## Interpretation and next action
+
+A target reference appearing in a broad result set proves only that the search retrieved that passage. It does not make every other returned passage relevant or prove that the source statement's full agency, causal, or doctrinal wording is stated in that verse. Conversely, a target reference absent from a broad query means the query is not a reliable selector for that source passage; it does not by itself decide whether the source statement should be retained.
+
+The three mapped misses need source-specific KJV wording rather than the generic phrases “by Jesus Christ,” “all the saints,” and “will of God.” Candidate 6 remains a separate source-recovery task. Quoted exact-phrase searches should be run as a distinct diagnostic set and never overwrite these preserved original unquoted results.
+
+**Decision boundary:** No doctrinal approvals, final-126 membership decisions, or production changes are made by this report.
