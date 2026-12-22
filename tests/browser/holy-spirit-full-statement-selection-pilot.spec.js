@@ -1174,7 +1174,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             directNavigationTests.push({
               frameUrl: frame.url(), finalUrl: directPage.url(),
               pageMarker: (text.match(/Page\s*\d+\s*\/\s*\d+/i) || [])[0] || '',
-                displayedRange: (document.body?.innerText || '').match(/\(([1-3]?[A-Za-z]{2,3}\s+\d+:\d+\s*[–-]\s*[1-3]?[A-Za-z]{2,3}\s+\d+:\d+)\)/)?.[1] || '',
+                displayedRange: (text.match(/\(([1-3]?[A-Za-z]{2,3}\s+\d+:\d+\s*[–-]\s*[1-3]?[A-Za-z]{2,3}\s+\d+:\d+)\)/) || [])[1] || '',
               searchTerm: await frame.locator('#searchInputCriteria').inputValue().catch(() => ''),
               bodyStart: text.slice(0, 700),
               navigationVerified: /Page\s*2\s*\//i.test(text) &&
