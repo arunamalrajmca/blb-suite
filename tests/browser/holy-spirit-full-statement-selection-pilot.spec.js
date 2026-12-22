@@ -1660,10 +1660,26 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             /pagination|page[-_ ]?(?:link|nav|number|next|prev|control)|next[-_ ]?page|prev(?:ious)?[-_ ]?page/i.test(
               [control.aria, control.title, control.id, control.className, control.href].join(' ')
             ));
-        const pageTwo = document.querySelector('a[rel="s_primary_0_2"]');
-        const pageOneMarker = clean(document.body?.innerText || '').match(/Page\s*1\s*\/\s*\d+/i);
+        // BLB's dedicated #pageCont table is the authoritative continuation index.
+        // It is separate from #wordsTbody, which contains the actual passage rows.
+        const pageCont = document.querySelector('#pageCont');
+        const pageContAnchors = Array.from(pageCont?.querySelectorAll('a[rel^="s_primary_0_"]') || [])
+          .map(el => ({
+            rel: el.getAttribute('rel') || '',
+            pageIndex: Number((el.getAttribute('rel')?.match(/_(\\d+)$/) || [])[1]),
+            text: clean(el.innerText || el.textContent),
+            visible: visible(el),
+            href: el.getAttribute('href') || '',
+            outerHTML: (el.outerHTML || '').slice(0, 1200)
+          }));
+        const pageTwo = pageCont?.querySelector('a[rel="s_primary_0_2"]') || null;
+        const pageOneMarker = clean(document.body?.innerText || '').match(/Page\\s*1\\s*\\/\\s*\\d+/i);
         return {
           url: location.href, hash: location.hash,
+          pageContFound: !!pageCont,
+          pageContId: pageCont?.id || '',
+          pageContText: pageCont ? clean(pageCont.innerText || pageCont.textContent).slice(0, 2000) : '',
+          pageContAnchors,
           pageOneMarker: pageOneMarker ? pageOneMarker[0] : '',
           continuationLinkFound: !!pageTwo,
           continuationLinkVisible: visible(pageTwo),
@@ -1698,11 +1714,9 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       const explicitTotalVerified = actualTotalPages !== null;
       const resultReferencesMatchTotal = paginationSnapshot.resultRegionFound &&
         paginationSnapshot.resultRegionUniquePassageReferences === verses;
-      const noPaginationControlsInResultRegion =
-        paginationSnapshot.paginationControls.length === 0 &&
-        paginationSnapshot.relAnchors.length === 0;
+      const noContinuationTable = !paginationSnapshot.pageContFound;
       const singlePageStructurallyVerified = !explicitTotalVerified &&
-        resultReferencesMatchTotal && noPaginationControlsInResultRegion;
+        resultReferencesMatchTotal && noContinuationTable;
       const totalVerified = explicitTotalVerified || singlePageStructurallyVerified;
       const verifiedTotalPages = explicitTotalVerified
         ? actualTotalPages : singlePageStructurallyVerified ? 1 : null;
@@ -1717,7 +1731,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         reportedTotalPages: actualTotalPages,
         totalPagesEvidence: explicitTotalVerified ? 'BLB first-page marker' :
           singlePageStructurallyVerified
-            ? 'Displayed unique KJV passage references equal BLB verse total, and the result table plus its surrounding wrappers contain no pagination controls or continuation anchors'
+            ? 'Displayed unique KJV passage references equal BLB verse total, and BLB continuation index table #pageCont is absent'
             : 'Result structure did not establish a complete single-page result; inspect passage-table counts and wrapper controls',
         occurrenceSummary: occurrenceMarker[0], occurrences, verses,
         exactPhraseSummary: exactPhraseMarker ? exactPhraseMarker[0] : null,
