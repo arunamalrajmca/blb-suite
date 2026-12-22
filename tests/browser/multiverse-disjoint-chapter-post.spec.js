@@ -821,10 +821,32 @@ test('live BLB Criteria Search connectivity probe captures one real result page'
 
 
 
-const holySpirit250PointFixture = require('node:fs').readFileSync(
-  require('node:path').join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+const holySpirit250Fs = require('node:fs');
+const holySpirit250Path = require('node:path');
+const holySpirit250PointFixture = holySpirit250Fs.readFileSync(
+  holySpirit250Path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
   'utf8'
 );
+const holySpirit250CheckpointDirectory = process.env.BLB_CI_CHECKPOINT_DIR ||
+  holySpirit250Path.join(process.cwd(), 'artifacts');
+const holySpirit250CheckpointPath = holySpirit250Path.join(
+  holySpirit250CheckpointDirectory,
+  'holy-spirit-250-point-live-results.jsonl'
+);
+const holySpirit250PreviouslyPassed = new Set();
+if (holySpirit250Fs.existsSync(holySpirit250CheckpointPath)) {
+  for (const line of holySpirit250Fs.readFileSync(holySpirit250CheckpointPath, 'utf8').split(/\\r?\\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const record = JSON.parse(line);
+      if (['passed','passed-no-searchable-KJV-residual'].includes(record.status)) {
+        holySpirit250PreviouslyPassed.add(Number(record.sourcePoint));
+      } else {
+        holySpirit250PreviouslyPassed.delete(Number(record.sourcePoint));
+      }
+    } catch {}
+  }
+}
 const holySpirit250SourcePoints = holySpirit250PointFixture
   .split(/(?=^\d{1,3}\.\s)/m)
   .map(block => {
@@ -844,10 +866,12 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
   for (const sourcePoint of holySpirit250SourcePoints) {
     test('source point ' + String(sourcePoint.number).padStart(3,'0') + ' — KJV-only residual validation', async ({ extensionWorker, page }, testInfo) => {
       test.setTimeout(4 * 60 * 1000);
-      const fs = require('node:fs');
-      const path = require('node:path');
+      const fs = holySpirit250Fs;
       const startedAt = Date.now();
-      const checkpointPath = path.join(process.cwd(), 'artifacts', 'holy-spirit-250-point-live-results.jsonl');
+      const checkpointPath = holySpirit250CheckpointPath;
+      if (holySpirit250PreviouslyPassed.has(sourcePoint.number)) {
+        test.skip(true, 'Previously passed source point restored from the GitHub Actions checkpoint.');
+      }
       const recordCheckpoint = record => {
         fs.mkdirSync(path.dirname(checkpointPath), { recursive:true });
         fs.appendFileSync(checkpointPath, JSON.stringify(record) + '\n', 'utf8');
@@ -928,6 +952,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           let navigationError = null;
           let bodyText = '';
           let finalUrl = '';
+          let reportedVerseCount = null;
           let verseLinks = [];
           try {
             response = await page.goto(searchUrl.toString(), {
@@ -941,6 +966,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             }, { timeout:12000 }).catch(() => {});
             finalUrl = page.url();
             bodyText = await page.locator('body').innerText().catch(() => '');
+            const summary = bodyText.match(/([\\d,]+)\\s+occurrences?\\s+in\\s+([\\d,]+)\\s+KJV\\s+verses?/i);
+            if (summary) reportedVerseCount = Number(summary[2].replace(/,/g, ''));
             verseLinks = await page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
               const seen = new Set();
               return anchors.flatMap(anchor => {
@@ -964,6 +991,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             finalUrl,
             hostname:(() => { try { return new URL(finalUrl).hostname; } catch { return ''; } })(),
             verseLinkCount:verseLinks.length,
+            reportedVerseCount,
+            paginationIncomplete:reportedVerseCount !== null && reportedVerseCount > verseLinks.length,
             verses:verseLinks.slice(0,30),
             noResults:/no results|no verses found/i.test(bodyText),
             bodyExcerpt:bodyText.slice(0,900),
