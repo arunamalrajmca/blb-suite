@@ -63,10 +63,12 @@ Romans 5:16 — And not as it was by one that sinned, so is the gift: for the ju
 2 Corinthians 1:13 — For we write none other things unto you, than what ye read or acknowledge; and I trust ye shall acknowledge even to the end;
 
 ### 2 Corinthians 6:1
+2 Corinthians 5:21 — For he hath made him to be sin for us, who knew no sin; that we might be made the righteousness of God in him.
 **2 Corinthians 6:1 — We then, as workers together with him, beseech you also that ye receive not the grace of God in vain.**
 2 Corinthians 6:2 — (For he saith, I have heard thee in a time accepted, and in the day of salvation have I succoured thee: behold, now is the accepted time; behold, now is the day of salvation.)
 
 ### 2 Corinthians 8:1
+2 Corinthians 7:16 — I rejoice therefore that I have confidence in you in all things.
 **2 Corinthians 8:1 — Moreover, brethren, we do you to wit of the grace of God bestowed on the churches of Macedonia;**
 2 Corinthians 8:2 — How that in a great trial of affliction the abundance of their joy and their deep poverty abounded unto the riches of their liberality.
 
@@ -78,6 +80,7 @@ Romans 5:16 — And not as it was by one that sinned, so is the gift: for the ju
 ### Galatians 2:21
 Galatians 2:20 — I am crucified with Christ: nevertheless I live; yet not I, but Christ liveth in me: and the life which I now live in the flesh I live by the faith of the Son of God, who loved me, and gave himself for me.
 **Galatians 2:21 — I do not frustrate the grace of God: for if righteousness come by the law, then Christ is dead in vain.**
+Galatians 3:1 — O foolish Galatians, who hath bewitched you, that ye should not obey the truth, before whose eyes Jesus Christ hath been evidently set forth, crucified among you?
 
 ### Ephesians 3:2
 Ephesians 3:1 — For this cause I Paul, the prisoner of Jesus Christ for you Gentiles,
@@ -180,6 +183,7 @@ Ephesians 2:9 — Not of works, lest any man should boast.
 ### 2 Thessalonians 1:12
 2 Thessalonians 1:11 — Wherefore also we pray always for you, that our God would count you worthy of this calling, and fulfil all the good pleasure of his goodness, and the work of faith with power:
 **2 Thessalonians 1:12 — That the name of our Lord Jesus Christ may be glorified in you, and ye in him, according to the grace of our God and the Lord Jesus Christ.**
+2 Thessalonians 2:1 — Now we beseech you, brethren, by the coming of our Lord Jesus Christ, and by our gathering together unto him,
 
 ### Hebrews 10:29
 Hebrews 10:28 — He that despised Moses' law died without mercy under two or three witnesses:
