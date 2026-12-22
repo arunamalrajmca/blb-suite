@@ -522,7 +522,7 @@ module.exports = {
           ],
           "evidence": "KJV-corpus-anchor-not-live-BLB-validated; excludes conjunction and",
           "liveBlb": {
-            "status": "ambiguous-multiple-results",
+            "status": "multiple-results-single-exact-match",
             "returnedReferences": [
               "Eph 3:5",
               "Neh 9:30",
@@ -872,15 +872,15 @@ module.exports = {
     "successful": 19,
     "failed": 0,
     "uniqueSingleResultSearches": 15,
-    "ambiguousMultipleResultSearches": 4,
-    "uniqueDirectOpeningCandidates": 15,
+    "multipleResultSingleExactMatchSearches": 1,
+    "ambiguousMultipleExactPhraseSearches": 3,
+    "uniqueDirectOpeningCandidates": 16,
     "ambiguousPoints": [
       33,
-      123,
       147,
       196
     ],
-    "note": "A unique single-result BLB search is eligible for direct opening. Ambiguous searches remain Criteria searches even when the exact phrase occurs in one returned verse. Point 173's Colossians 1:16 candidate is now live-validated and no longer pending."
+    "note": "A phrase with exactly one exact KJV verse match may open directly even when BLB Criteria also lists fuzzy or related results. Point 123 returns three BLB results, but the exact phrase occurs only in Ephesians 3:5; routing CI confirms direct opening to that verse. Points 33, 147 helmet phrase, and 196 have multiple exact phrase occurrences and remain Criteria searches."
   },
   "sourceContextReconciliation": {
     "controllingSource": "docs/research/revised-holy-spirit-250-point-source.md@403e4845c1ac7f762ed4b37185874c02bedfdaa8",
@@ -903,7 +903,7 @@ module.exports = {
         "qualification": "Ephesians 3:5 directly says the mystery was revealed by the Spirit to apostles and prophets; phrase was mistakenly attached to point 123."
       }
     ],
-    "importantQualification": "Live BLB result uniqueness proves only search cardinality, not that a verse supports the source claim or identifies the Holy Spirit as agent.",
+    "importantQualification": "BLB result cardinality is not identical to exact KJV phrase cardinality. Exact phrase matching can identify one direct verse even when BLB Criteria includes additional fuzzy/related results. Neither kind of search evidence by itself validates the source claim.",
     "pointsRequiringSourceCorrection": [
       12,
       13,
