@@ -775,6 +775,12 @@ const holySpirit250SourcePoints = holySpirit250PointFixture
   })
   .filter(Boolean);
 
+// Re-evaluate previously passed points whose residual wording changes under
+// the new comma-boundary rule; retain checkpoints for unaffected points.
+for (const point of holySpirit250SourcePoints) {
+  if (/[,，]/.test(point.text)) holySpirit250PreviouslyPassed.delete(point.number);
+}
+
 if (holySpirit250SourcePoints.length !== 250 ||
     new Set(holySpirit250SourcePoints.map(point => point.number)).size !== 250) {
   throw new Error('Expected exactly 250 uniquely numbered Holy Spirit source points.');
