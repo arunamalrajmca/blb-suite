@@ -890,7 +890,7 @@ const COMPLETED_CANDIDATE_STATUSES = new Set([
 ]);
 
 for (const item of candidateCases) {
-  test('Supplementary Criteria Search point candidate ' + item.candidate + ': ' + item.query, async ({ page }, testInfo) => {
+  test('Supplementary Criteria Search point candidate ' + item.candidate + ': ' + item.query, async ({ page, request }, testInfo) => {
     if (!isKjvSearchClause(item.query)) {
       test.skip(true, 'NON_KJV_WORDING_REJECTED: historical candidate phrase is not a contiguous KJV clause; preserve old evidence but do not submit it again.');
     }
@@ -938,17 +938,29 @@ for (const item of candidateCases) {
         }
       });
 
-      // BLB's Criteria page can keep subresources or deferred scripts open after
-      // the document response has committed. Waiting for DOMContentLoaded here
-      // made every candidate appear to fail navigation when the document itself
-      // was already available. Commit is the navigation boundary; result capture
-      // below independently waits for rendered text, frames, and AJAX evidence.
+      // Separate BLB reachability from Chromium page-navigation behavior.
+      // The API request is a diagnostic only; it never supplies search-result
+      // evidence. A browser navigation timeout must not be misreported as a
+      // Criteria result or a KJV wording failure.
+      let httpPreflight = null;
       try {
-        await searchPage.goto(item.searchUrl, { waitUntil: 'commit', timeout: 30000 });
+        const response = await request.get(item.searchUrl, { timeout: 15000 });
+        httpPreflight = {
+          ok: response.ok(),
+          status: response.status(),
+          url: response.url(),
+          contentType: response.headers()['content-type'] || ''
+        };
+      } catch (error) {
+        httpPreflight = { ok: false, error: String(error?.stack || error) };
+      }
+
+      try {
+        await searchPage.goto(item.searchUrl, { waitUntil: 'commit', timeout: 15000 });
       } catch (error) {
         navigationError = String(error?.stack || error);
       }
-      await searchPage.waitForTimeout(10000);
+      if (!navigationError) await searchPage.waitForTimeout(5000);
       await Promise.allSettled(responseTasks);
 
       const frames = [];
@@ -993,6 +1005,7 @@ for (const item of candidateCases) {
         finalUrl: searchPage.url(),
         title: await searchPage.title().catch(() => ''),
         navigationError,
+        httpPreflight,
         status,
         pageText,
         pagePassageLinks: pageLinks,
@@ -1013,6 +1026,7 @@ for (const item of candidateCases) {
         sourceContext: item.sourceContext,
         searchUrl: item.searchUrl,
         navigationError: String(error?.stack || error),
+        httpPreflight,
         status,
         ajaxResponses,
         failedRequests,
