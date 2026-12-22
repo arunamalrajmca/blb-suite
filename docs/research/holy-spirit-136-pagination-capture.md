@@ -39,6 +39,40 @@ The capture supplements the existing candidate evidence; it does not overwrite t
 | Jude | 1:4, 1:17, 1:21 |
 | Revelation | 22:21 |
 
+
+## Remaining six quoted diagnostics — complete single-page reconciliations
+
+The six remaining diagnostics were each re-run with their exact quoted query. Each returned an implicit single-page result (no continuation control), and the unique KJV reference count exactly matched BLB's live verse total.
+
+| Diagnostic candidate | Exact query | BLB occurrences | BLB verses | Captured unique references | Result |
+|---:|---|---:|---:|---:|---|
+| 13 | `"sons of god"` | 11 | 11 | 11 | Single page reconciled |
+| 16 | `"children of god"` | 9 | 9 | 9 | Single page reconciled |
+| 19 | `"by jesus christ"` | 11 | 11 | 11 | Single page reconciled |
+| 39 | `"day by day"` | 11 | 11 | 11 | Single page reconciled |
+| 43 | `"fear of god"` | 8 | 8 | 8 | Single page reconciled |
+| 62 | `"will of god"` | 23 | 23 | 23 | Single page reconciled |
+
+### Captured references
+
+- Candidate 13 — `"sons of god"`: Gen 6:2; Gen 6:4; Job 1:6; Job 2:1; Job 38:7; Jhn 1:12; Rom 8:14; Rom 8:19; Phl 2:15; 1Jo 3:1; 1Jo 3:2.
+- Candidate 16 — `"children of god"`: Mat 5:9; Luk 20:36; Jhn 11:52; Rom 8:16; Rom 8:21; Rom 9:8; Gal 3:26; 1Jo 3:10; 1Jo 5:2.
+- Candidate 19 — `"by jesus christ"`: Jhn 1:17; Act 10:36; Rom 2:16; Rom 5:21; 1Co 1:4; 2Co 5:18; Gal 1:1; Eph 1:5; Eph 3:9; Phl 1:11; 1Pe 2:5.
+- Candidate 39 — `"day by day"`: Gen 39:10; Exo 29:38; Num 28:3; 1Ch 12:22; 2Ch 21:15; 2Ch 24:11; 2Ch 30:21; Ezr 6:9; Neh 8:18; Luk 11:3; 2Co 4:16.
+- Candidate 43 — `"fear of god"`: Gen 20:11; 2Sa 23:3; 2Ch 20:29; Neh 5:15; Psa 36:1; Rom 3:18; 2Co 7:1; Eph 5:21.
+- Candidate 62 — `"will of god"`: Mar 3:35; Act 13:36; Rom 1:10; Rom 8:27; Rom 12:2; Rom 15:32; 1Co 1:1; 2Co 1:1; 2Co 8:5; Gal 1:4; Eph 1:1; Eph 6:6; Col 1:1; Col 4:12; 1Th 4:3; 1Th 5:18; 2Ti 1:1; Heb 10:36; 1Pe 2:15; 1Pe 3:17; 1Pe 4:2; 1Pe 4:19; 1Jo 2:17.
+
+## Combined pagination status
+
+- All seven quoted diagnostics are now reconciled: six single-page result sets and one two-page result set (candidate 24).
+- Across the six newly reconciled single-page searches: 73 unique references, with every count matching BLB's reported verse total.
+- Candidate 24 remains 81 unique references across two pages (50 + 31), with no cross-page overlap.
+- The complete diagnostic set therefore contains 154 captured unique references across the seven queries. This is a sum across separate searches, not a deduplicated cross-query corpus.
+- Focused CI: [run 50979439329](https://github.com/arunamalrajmca/blb-suite/actions/runs/50979439329); 13 passed, 0 failed, 8 skipped. The six new single-page reconciliation tests passed; candidate 24's already-completed continuation capture and the superseded DOM diagnostics were skipped.
+- Artifact: [17514531899](https://github.com/arunamalrajmca/blb-suite/actions/runs/50979439329/artifacts/17514531899).
+- Capturing commit: `4fa9844b4e8ee75c24106699bd0d8962a1b82d2d`.
+
+
 ## Interpretation and limits
 
 - The 31 references are verified as the second-page KJV references returned by this exact quoted BLB query.
@@ -49,4 +83,4 @@ The capture supplements the existing candidate evidence; it does not overwrite t
 
 ## Remaining work
 
-The other six quoted pagination candidates still need full continuation capture (or verified single-page reconciliation). The 136-candidate pagination gate therefore remains open.
+The seven-query pagination diagnostic gate is complete. The separate 136-candidate evidence reconciliation, candidate-register review, immediate-context review, candidate 6 source reassignment, and doctrinal decision gates remain open.
