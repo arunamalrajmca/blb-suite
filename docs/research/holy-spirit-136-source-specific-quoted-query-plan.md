@@ -68,3 +68,16 @@ Candidate 6 (“eternal life”) is deliberately excluded: its original source m
 - **Unresolved result total or incomplete capture:** do not infer completion or report a successful reconciliation.
 
 The source-specific diagnostic now records `paginationRequired` and `paginationStatus` explicitly. It enters the continuation-control loop only when BLB reports more than one verse. The six verified source-specific searches are all single-verse cases and therefore require only their first-page reference capture. The updated implementation still requires a focused CI rerun before this code change is considered verified.
+
+
+## Multi-page pagination control — verified against the historical 72-verse result
+
+- Added an independent live BLB control using the exact original unquoted query `sons of god`. This is deliberately unquoted because the historical 72-verse baseline belongs to that exact query; the quoted phrase is a different search and is not used as a substitute.
+- Focused References & Double-click run [50999706180](https://github.com/arunamalrajmca/blb-suite/actions/runs/50999706180) completed the focused behavior job successfully. Playwright reported **7 expected, 0 skipped, 0 unexpected, 0 flaky**: the six quoted single-verse source-specific searches and this unquoted multi-page control.
+- Artifact [17522491116](https://github.com/arunamalrajmca/blb-suite/actions/runs/50999706180/artifacts/17522491116), file `test-results/holy-spirit-136-source-specific-quoted-searches.jsonl`, contains the complete live result record for the control.
+- BLB reported **356 occurrences in 72 verses across 2 pages**. The updated pagination branch was entered (`paginationRequired: true`, `paginationStatus: REQUIRED_MULTI_VERSE`).
+- Page 1 captured **50 references** (Gen 6:2 through Neh 13:25). Page 2 captured **22 references** (Job 1:5 through Gal 4:6; reported page range `Job 1:5–Gal 4:6`). Combined: **72 captured references, 72 unique, zero duplicates**, exactly matching BLB's reported 72 verses.
+- The intended target Genesis 6:2 was present. The result status is `ALL_PAGES_RECONCILED`; there was no capture error or count mismatch.
+- This reproduces and verifies the historical 72-verse / 2-page result with the current conditional pagination code. The six single-verse searches also passed and correctly report `NOT_REQUIRED_SINGLE_VERSE`, without entering pagination.
+- An earlier test draft mistakenly quoted the control phrase and was cancelled; it is excluded from this evidence. The final test uses the exact unquoted historical query, and the focused CI selector explicitly includes both the six quoted cases and the unquoted control.
+- No production extension behavior changed. This is live BLB diagnostic evidence only; it does not establish doctrinal relevance, approve candidate wording, or make final-126 decisions. PR #1494 remains draft and unmerged.
