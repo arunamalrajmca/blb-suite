@@ -799,12 +799,12 @@ if (holySpirit250SourcePoints.length !== 250 ||
 }
 
 test('live BLB result-frame matcher rejects a stale previous Criteria query', async () => {
-  const previous = 'https://www.blueletterbible.org/search/search.cfm?Criteria=by+jesus+christ&t=KJV#s=s_primary_0_2';
-  const requested = 'https://www.blueletterbible.org/search/search.cfm?Criteria=through+the+spirit&t=KJV';
+  const previous = 'https://www.blueletterbible.org/search/search.cfm?Criteria=by+jesus+christ#s=s_primary_0_2';
+  const requested = 'https://www.blueletterbible.org/search/search.cfm?Criteria=through+the+spirit';
   expect(isExpectedBlbCriteriaFrameUrl(previous, 'through the spirit')).toBe(false);
   expect(isExpectedBlbCriteriaFrameUrl(requested, 'through the spirit')).toBe(true);
   expect(isExpectedBlbCriteriaFrameUrl(
-    'https://www.blueletterbible.org/search/search.cfm?Criteria=Through%20the%20Spirit&t=KJV',
+    'https://www.blueletterbible.org/search/search.cfm?Criteria=Through%20the%20Spirit',
     'through the spirit'
   )).toBe(true);
 });
@@ -934,7 +934,6 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           activePhrase = phraseCheck.phrase;
           const searchUrl = new URL(extracted.searchBaseUrl);
           searchUrl.searchParams.set('Criteria', phraseCheck.phrase);
-          searchUrl.searchParams.set('t', 'KJV');
           let response = null;
           let navigationError = '';
           let navigationAttempts = 0;
