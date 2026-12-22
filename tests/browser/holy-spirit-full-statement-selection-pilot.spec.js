@@ -999,7 +999,7 @@ if (!fs.existsSync(PAGINATION_DIAGNOSTIC_PATH)) fs.writeFileSync(PAGINATION_DIAG
 
 for (const item of PAGINATED_CANDIDATE_SEARCHES) {
   test('Pagination diagnostic candidate ' + item.candidate, async ({ page }, testInfo) => {
-    test.setTimeout(90000);
+    test.setTimeout(150000);
     const searchPage = await page.context().newPage();
     const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
       encodeURIComponent(item.query) + '&t=KJV';
@@ -1031,7 +1031,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     });
     try {
       let navigationSucceeded = false;
-      for (let attempt = 1; attempt <= 2 && !navigationSucceeded; attempt += 1) {
+      for (let attempt = 1; attempt <= 3 && !navigationSucceeded; attempt += 1) {
         try {
           // Do not require DOMContentLoaded: BLB can keep subresources or frames busy.
           await searchPage.goto(searchUrl, { waitUntil: 'commit', timeout: 30000 });
@@ -1039,8 +1039,11 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           navigationAttempts.push({ attempt, status: 'COMMITTED', url: searchPage.url() });
         } catch (error) {
           navigationAttempts.push({ attempt, status: 'ERROR', error: String(error?.message || error) });
-          if (attempt === 2) throw error;
-          await searchPage.waitForTimeout(1500);
+          if (attempt === 3) throw error;
+          // BLB occasionally stalls before committing the document response; retry
+          // the same search URL rather than treating a transient network timeout as
+          // a pagination or diagnostic-code failure.
+          await searchPage.waitForTimeout(2000 * attempt);
         }
       }
       await searchPage.waitForLoadState('domcontentloaded', { timeout: 8000 }).catch(error => {
