@@ -42,7 +42,7 @@ async function inspectDestinationPage(extensionWorker, tabId) {
       target: { tabId: id },
       func: async () => {
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-        const clean = value => String(value || '').trim().replace(/\s+/g, ' ').slice(0, 2400);
+              const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
         const passagePath = href => {
           try {
             const url = new URL(href, location.href);
@@ -1056,7 +1056,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           if (await link.count()) {
             const before = await frame.locator('body').innerText().catch(() => '');
             const inspectState = () => frame.evaluate(rel => {
-              const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+              const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
               const visible = el => {
                 if (!el) return false;
                 const style = getComputedStyle(el);
@@ -1189,7 +1189,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       for (const frame of searchPage.frames()) {
         try {
           const snapshot = await frame.evaluate(() => {
-            const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+              const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
             const bodyText = clean(document.body?.innerText || document.body?.textContent || '');
             const markerMatch = bodyText.match(/Page\s*1\s*\/\s*\d+/i);
             const continuationMatch = bodyText.match(/Search Results Continued/i);
