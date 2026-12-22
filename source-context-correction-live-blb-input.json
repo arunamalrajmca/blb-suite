@@ -84,9 +84,9 @@
     {
       "sourcePoint": 123,
       "originalPhrase": "The mystery revealed by the Spirit",
-      "phrase": "revealed unto his holy apostles and prophets by the Spirit",
+      "phrase": "prophets by the Spirit",
       "reference": "Ephesians 3:5",
-      "reason": "Exact KJV phrase; keeps the claim tied to the separate revelation statement."
+      "reason": "Exact continuous KJV phrase after excluding the conjunction 'and'; validate actual BLB result and verse link."
     },
     {
       "sourcePoint": 126,
