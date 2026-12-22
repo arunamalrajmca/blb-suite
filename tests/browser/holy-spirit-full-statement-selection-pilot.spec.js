@@ -1539,6 +1539,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     let resultFrame = null;
     let lastFrameSnapshots = [];
     let navigationError = '';
+    let navigationCompleted = false;
     let result = {
       candidate: item.candidate, query: item.query, searchUrl,
       expectedOccurrences: item.expectedOccurrences ?? null,
@@ -1551,7 +1552,11 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       // navigation has started; keep polling even if Playwright's navigation wait times out.
       const navigation = searchPage.goto(searchUrl, {
         waitUntil: 'commit', timeout: 30000
-      }).then(() => ({ completed: true }), error => {
+      }).then(() => {
+        navigationCompleted = true;
+        return { completed: true };
+      }, error => {
+        navigationCompleted = true;
         navigationError = String(error?.message || error);
         return { completed: false, error: navigationError };
       });
@@ -1579,15 +1584,17 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         if (!resultFrame) await searchPage.waitForTimeout(300);
       }
       if (!resultFrame) {
-        const navigationResult = await navigation;
         throw new Error(
           'No frame contained the KJV occurrence summary within 35 seconds. ' +
           (navigationError ? 'Navigation wait: ' + navigationError + '. ' : '') +
-          'Navigation completed: ' + !!navigationResult.completed +
+          'Navigation completed: ' + navigationCompleted +
           '; inspect frameSnapshots.'
         );
       }
-      const navigationResult = await navigation;
+      // The occurrence summary proves the result document rendered. Do not wait
+      // for the top-level navigation promise: a child frame may be ready while
+      // Playwright's commit wait is still pending, and that wait can exhaust the
+      // test timeout after the useful result is already available.
       const bodyText = await resultFrame.locator('body').innerText();
       const pageMarker = bodyText.match(/Page\s*1\s*\/\s*(\d+)/i);
       const occurrenceMarker = bodyText.match(/occurs?\s+([\d,]+)\s+times?\s+in\s+([\d,]+)\s+verses?/i);
@@ -1754,7 +1761,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         exactPhrases,
         firstPageHasContinuationLink: continuation,
         paginationSnapshot,
-        navigationCompleted: !!navigationResult.completed,
+        navigationCompleted,
         navigationError: navigationError || '',
         firstPageUrl: searchPage.url(),
         bodyExcerpt: bodyText.slice(0, 12000)
