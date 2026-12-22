@@ -22,7 +22,15 @@ const exactKjvFollowUps = [
   { sourcePoint:157, originalPhrase:'be blameless and harmless', phrase:'be blameless', expectedCorpusVerse:[50,2,15], expected:'Phl 2:15' },
   { sourcePoint:197, originalPhrase:'good word and work', phrase:'good word', expectedCorpusVerse:[53,2,17], expected:'2Th 2:17' },
   { sourcePoint:209, originalPhrase:'everlasting consolation and good hope', phrase:'everlasting consolation', expectedCorpusVerse:[53,2,16], expected:'2Th 2:16' },
-  { sourcePoint:209, originalPhrase:'everlasting consolation and good hope', phrase:'good hope', expectedCorpusVerse:[53,2,16], expected:'2Th 2:16' }
+  { sourcePoint:209, originalPhrase:'everlasting consolation and good hope', phrase:'good hope', expectedCorpusVerse:[53,2,16], expected:'2Th 2:16' },
+  { sourcePoint:20, originalPhrase:'the law of sin and death', phrase:'the law of sin', expectedCorpusVerse:[45,8,2], expected:'Rom 8:2' },
+  { sourcePoint:52, originalPhrase:'joy and peace in believing', phrase:'peace in believing', expectedCorpusVerse:[45,15,13], expected:'Rom 15:13' },
+  { sourcePoint:151, originalPhrase:'be sincere and without offence till the day of christ', phrase:'without offence till the day of christ', expectedCorpusVerse:[50,1,10], expected:'Phl 1:10' },
+  { sourcePoint:152, originalPhrase:'which are by jesus christ unto the glory and praise of god', phrase:'which are by jesus christ', expectedCorpusVerse:[50,1,11], expected:'Phl 1:11' },
+  { sourcePoint:157, originalPhrase:'be blameless and harmless the sons of god', phrase:'the sons of god', expectedCorpusVerse:[50,2,15], expected:'Phl 2:15' },
+  { sourcePoint:175, originalPhrase:'holy and unblameable and unreproveable in his sight', phrase:'unreproveable in his sight', expectedCorpusVerse:[51,1,22], expected:'Col 1:22' },
+  { sourcePoint:197, originalPhrase:'in every good word and work', phrase:'in every good word', expectedCorpusVerse:[53,2,17], expected:'2Th 2:17' },
+  { sourcePoint:209, originalPhrase:'everlasting consolation and good hope through grace', phrase:'good hope through grace', expectedCorpusVerse:[53,2,16], expected:'2Th 2:16' }
 ];
 
 const corpusSource = fs.readFileSync(path.join(process.cwd(), 'extension', 'kjv-corpus-verses.js'), 'utf8');

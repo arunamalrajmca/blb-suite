@@ -93,6 +93,21 @@
           "eligibleForLiveBLB": false,
           "disposition": "exclude-short-or-generic"
         }
+      ],
+      "additionalContextPhraseUnits": [
+        {
+          "originalContext": "the law of sin and death",
+          "phrase": "the law of sin",
+          "wordCount": 4,
+          "kjvMatchCount": 3,
+          "kjvSampleMatches": [
+            "45:7:23",
+            "45:7:25",
+            "45:8:2"
+          ],
+          "matchesIntendedReference": true,
+          "eligibleForLiveBLB": true
+        }
       ]
     },
     {
@@ -144,6 +159,19 @@
           "matchesIntendedReference": true,
           "eligibleForLiveBLB": false,
           "disposition": "exclude-short-or-generic"
+        }
+      ],
+      "additionalContextPhraseUnits": [
+        {
+          "originalContext": "joy and peace in believing",
+          "phrase": "peace in believing",
+          "wordCount": 3,
+          "kjvMatchCount": 1,
+          "kjvSampleMatches": [
+            "45:15:13"
+          ],
+          "matchesIntendedReference": true,
+          "eligibleForLiveBLB": true
         }
       ]
     },
@@ -369,6 +397,19 @@
           "disposition": "reject",
           "reason": "BLB returns 36 verses; too broad despite including Philippians 1:11."
         }
+      ],
+      "additionalContextPhraseUnits": [
+        {
+          "originalContext": "which are by jesus christ unto the glory and praise of god",
+          "phrase": "which are by jesus christ",
+          "wordCount": 5,
+          "kjvMatchCount": 1,
+          "kjvSampleMatches": [
+            "50:1:11"
+          ],
+          "matchesIntendedReference": true,
+          "eligibleForLiveBLB": true
+        }
       ]
     },
     {
@@ -410,6 +451,19 @@
           "blbExpectedReferenceFound": true,
           "disposition": "retain",
           "reason": "Distinctive two-word phrase; BLB returns only Philippians 1:10."
+        }
+      ],
+      "additionalContextPhraseUnits": [
+        {
+          "originalContext": "be sincere and without offence till the day of christ",
+          "phrase": "without offence till the day of christ",
+          "wordCount": 7,
+          "kjvMatchCount": 1,
+          "kjvSampleMatches": [
+            "50:1:10"
+          ],
+          "matchesIntendedReference": true,
+          "eligibleForLiveBLB": true
         }
       ]
     },
@@ -467,6 +521,29 @@
           "eligibleForLiveBLB": false,
           "disposition": "exclude-short-or-generic"
         }
+      ],
+      "additionalContextPhraseUnits": [
+        {
+          "originalContext": "be blameless and harmless the sons of god",
+          "phrase": "the sons of god",
+          "wordCount": 4,
+          "kjvMatchCount": 11,
+          "kjvSampleMatches": [
+            "62:3:1",
+            "62:3:2",
+            "43:1:12",
+            "1:6:2",
+            "1:6:4",
+            "50:2:15",
+            "45:8:14",
+            "45:8:19",
+            "18:1:6",
+            "18:2:1",
+            "18:38:7"
+          ],
+          "matchesIntendedReference": true,
+          "eligibleForLiveBLB": true
+        }
       ]
     },
     {
@@ -508,6 +585,19 @@
           "matchesIntendedReference": true,
           "eligibleForLiveBLB": false,
           "disposition": "exclude-short-or-generic"
+        }
+      ],
+      "additionalContextPhraseUnits": [
+        {
+          "originalContext": "holy and unblameable and unreproveable in his sight",
+          "phrase": "unreproveable in his sight",
+          "wordCount": 4,
+          "kjvMatchCount": 1,
+          "kjvSampleMatches": [
+            "51:1:22"
+          ],
+          "matchesIntendedReference": true,
+          "eligibleForLiveBLB": true
         }
       ]
     },
@@ -626,6 +716,19 @@
           "matchesIntendedReference": true,
           "eligibleForLiveBLB": false,
           "disposition": "exclude-short-or-generic"
+        }
+      ],
+      "additionalContextPhraseUnits": [
+        {
+          "originalContext": "in every good word and work",
+          "phrase": "in every good word",
+          "wordCount": 4,
+          "kjvMatchCount": 1,
+          "kjvSampleMatches": [
+            "53:2:17"
+          ],
+          "matchesIntendedReference": true,
+          "eligibleForLiveBLB": true
         }
       ]
     },
@@ -775,6 +878,19 @@
           "disposition": "caution",
           "reason": "BLB returns three verses, including 2 Thessalonians 2:16."
         }
+      ],
+      "additionalContextPhraseUnits": [
+        {
+          "originalContext": "everlasting consolation and good hope through grace",
+          "phrase": "good hope through grace",
+          "wordCount": 4,
+          "kjvMatchCount": 1,
+          "kjvSampleMatches": [
+            "53:2:16"
+          ],
+          "matchesIntendedReference": true,
+          "eligibleForLiveBLB": true
+        }
       ]
     },
     {
@@ -879,6 +995,8 @@
     "retained": 6,
     "caution": 2,
     "rejectedAsTooBroad": 4,
-    "excludedShortOrGeneric": 20
+    "excludedShortOrGeneric": 20,
+    "additionalContextPhraseUnits": 8,
+    "totalLiveSearchedInternalAndUnits": 20
   }
 }
