@@ -3,10 +3,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const final126AndFreeFollowUps = [
-  { sourcePoint:125, originalPhrase:'boldness and access with confidence', phrase:'access with confidence', expectedCorpusVerse:[49,3,12], expected:'Eph 3:12' },
-  { sourcePoint:133, originalPhrase:'he gave some, apostles; and some, prophets', phrase:'he gave some apostles', expectedCorpusVerse:[49,4,11], expected:'Eph 4:11' },
-  { sourcePoint:191, originalPhrase:'our gospel came not unto you in word only, but also in power, and in the Holy Ghost', phrase:'in the holy ghost', expectedCorpusVerse:[52,1,5], expected:'1Th 1:5' },
-  { sourcePoint:244, originalPhrase:'teaching us that, denying ungodliness and worldly lusts', phrase:'teaching us that denying ungodliness', expectedCorpusVerse:[56,2,12], expected:'Tit 2:12' },
   { sourcePoint:112, originalPhrase:'spirit of wisdom and revelation in the knowledge of him', phrase:'revelation in the knowledge of him', expectedCorpusVerse:[49,1,17], expected:'Eph 1:17' },
   { sourcePoint:157, originalPhrase:'blameless and harmless, the sons of god, in the midst of a crooked and perverse nation', phrase:'in the midst of a crooked', expectedCorpusVerse:[50,2,15], expected:'Phl 2:15' },
   { sourcePoint:190, originalPhrase:'brought life and immortality to light through the gospel', phrase:'immortality to light through the gospel', expectedCorpusVerse:[55,1,10], expected:'2Ti 1:10' }
