@@ -53,7 +53,8 @@ jobs:
         with:
           name: holy-spirit-exact-kjv-follow-up-results
           path: |
-            artifacts/\n            test-results/
+            artifacts/
+            test-results/
             playwright-report/
           if-no-files-found: ignore
           retention-days: 30
