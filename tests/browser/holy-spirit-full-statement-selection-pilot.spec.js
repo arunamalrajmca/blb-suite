@@ -1525,15 +1525,18 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         lastFrameSnapshots = [];
         for (const frame of searchPage.frames()) {
           const body = await frame.locator('body').innerText().catch(() => '');
+          const hasOccurrenceSummary =
+            /occurs?\s+\d+\s+times?\s+in\s+\d+\s+verses?/i.test(body);
           lastFrameSnapshots.push({
             url: frame.url(),
             title: await frame.title().catch(() => ''),
             bodyExcerpt: body.slice(0, 5000),
             hasPageMarker: /Page\s*1\s*\/\s*\d+/i.test(body),
-            hasOccurrenceSummary: /occurs?\s+\d+\s+times?\s+in\s+\d+\s+verses?/i.test(body)
+            hasOccurrenceSummary
           });
-          if (/Page\s*1\s*\/\s*\d+/i.test(body) &&
-              /occurs?\s+\d+\s+times?\s+in\s+\d+\s+verses?/i.test(body)) {
+          // BLB's first page is sometimes implicit: it omits "Page 1 / N".
+          // The occurrence summary is the reliable signal that the result page rendered.
+          if (hasOccurrenceSummary) {
             resultFrame = frame;
             break;
           }
@@ -1541,25 +1544,92 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         if (!resultFrame) await searchPage.waitForTimeout(300);
       }
       if (!resultFrame) {
-        throw new Error('No frame contained both the first-page marker and occurrence summary within 12 seconds; inspect frameSnapshots.');
+        throw new Error('No frame contained the KJV occurrence summary within 12 seconds; inspect frameSnapshots.');
       }
       const bodyText = await resultFrame.locator('body').innerText();
       const pageMarker = bodyText.match(/Page\s*1\s*\/\s*(\d+)/i);
       const occurrenceMarker = bodyText.match(/occurs?\s+(\d+)\s+times?\s+in\s+(\d+)\s+verses?/i);
       const exactPhraseMarker = bodyText.match(/including\s+(\d+)\s+exact\s+phrases?/i);
-      if (!pageMarker || !occurrenceMarker) throw new Error('First-page pagination or total occurrence summary could not be parsed.');
-      const actualTotalPages = Number(pageMarker[1]);
+      if (!occurrenceMarker) throw new Error('KJV occurrence summary could not be parsed.');
+
+      const paginationSnapshot = await resultFrame.evaluate(() => {
+        const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+        const visible = el => {
+          if (!el) return false;
+          const style = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          return style.display !== 'none' && style.visibility !== 'hidden' &&
+            Number(style.opacity || 1) > 0 && rect.width > 0 && rect.height > 0;
+        };
+        const anchors = Array.from(document.querySelectorAll('a[rel]'))
+          .filter(el => /^s_primary_0_\d+$/.test(el.getAttribute('rel') || ''))
+          .map(el => ({
+            rel: el.getAttribute('rel'),
+            pageIndex: Number((el.getAttribute('rel').match(/_(\d+)$/) || [])[1]),
+            text: clean(el.innerText || el.textContent),
+            visible: visible(el),
+            href: el.getAttribute('href'),
+            outerHTML: (el.outerHTML || '').slice(0, 1200)
+          }));
+        const pageControls = Array.from(document.querySelectorAll('a,button,[role="button"],[onclick]'))
+          .filter(el => visible(el) && /^(?:\d+\.?|next|last|>|»|›)$/i.test(clean(el.innerText || el.textContent)))
+          .slice(0, 100)
+          .map(el => ({
+            tag: el.tagName, text: clean(el.innerText || el.textContent),
+            rel: el.getAttribute('rel') || '', href: el.getAttribute('href') || '',
+            className: String(el.className || '').slice(0, 160),
+            outerHTML: (el.outerHTML || '').slice(0, 1200)
+          }));
+        const pageTwo = document.querySelector('a[rel="s_primary_0_2"]');
+        const ancestry = [];
+        for (let el = pageTwo, depth = 0; el && depth < 8; el = el.parentElement, depth += 1) {
+          ancestry.push({
+            tag: el.tagName, id: el.id || '',
+            className: String(el.className || '').slice(0, 180),
+            text: clean(el.innerText || el.textContent).slice(0, 1800),
+            html: (el.outerHTML || '').slice(0, 5000)
+          });
+        }
+        const pageOneMarker = clean(document.body?.innerText || '').match(/Page\s*1\s*\/\s*\d+/i);
+        return {
+          url: location.href, hash: location.hash,
+          pageOneMarker: pageOneMarker ? pageOneMarker[0] : '',
+          continuationLinkFound: !!pageTwo,
+          continuationLinkVisible: visible(pageTwo),
+          continuationLink: pageTwo ? {
+            rel: pageTwo.getAttribute('rel'),
+            text: clean(pageTwo.innerText || pageTwo.textContent),
+            href: pageTwo.getAttribute('href'),
+            outerHTML: pageTwo.outerHTML
+          } : null,
+          relAnchors: anchors,
+          visiblePageControls: pageControls,
+          continuationAncestors: ancestry
+        };
+      });
+
+      const actualTotalPages = pageMarker ? Number(pageMarker[1]) : null;
       const occurrences = Number(occurrenceMarker[1]);
       const verses = Number(occurrenceMarker[2]);
       const exactPhrases = exactPhraseMarker ? Number(exactPhraseMarker[1]) : null;
-      if (!Number.isSafeInteger(actualTotalPages) || actualTotalPages < 1) throw new Error('Invalid first-page total: ' + pageMarker[1]);
+      if (actualTotalPages !== null &&
+          (!Number.isSafeInteger(actualTotalPages) || actualTotalPages < 1)) {
+        throw new Error('Invalid first-page total: ' + pageMarker[1]);
+      }
+      const continuation = paginationSnapshot.continuationLinkFound;
+      const totalVerified = actualTotalPages !== null;
       result = {
-        ...result, status: 'FIRST_PAGE_RECONCILED',
-        pageMarker: pageMarker[0], actualTotalPages,
+        ...result,
+        status: totalVerified ? 'FIRST_PAGE_RECONCILED' : 'FIRST_PAGE_LOADED_TOTAL_UNRESOLVED',
+        pageMarker: pageMarker ? pageMarker[0] : '',
+        firstPageIsImplicit: !pageMarker,
+        actualTotalPages,
+        totalPagesEvidence: totalVerified ? 'BLB first-page marker' : 'No explicit total marker; DOM controls captured for manual/mechanism analysis',
         occurrenceSummary: occurrenceMarker[0], occurrences, verses,
         exactPhraseSummary: exactPhraseMarker ? exactPhraseMarker[0] : null,
         exactPhrases,
-        firstPageHasContinuationLink: await resultFrame.locator('a[rel="s_primary_0_2"]').count() > 0,
+        firstPageHasContinuationLink: continuation,
+        paginationSnapshot,
         firstPageUrl: searchPage.url(),
         bodyExcerpt: bodyText.slice(0, 12000)
       };
@@ -1586,9 +1656,9 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     }
     process.stdout.write('[PAGINATION RECHECK candidate ' + item.candidate + '] ' +
       JSON.stringify(result) + '\n');
-    expect(result.status,
-      'Live first-page result details: ' + JSON.stringify(result))
-      .toBe('FIRST_PAGE_RECONCILED');
+    expect(['FIRST_PAGE_RECONCILED', 'FIRST_PAGE_LOADED_TOTAL_UNRESOLVED'],
+      'The KJV first page must load; unresolved page totals remain diagnostic and must not trigger continuation capture.')
+      .toContain(result.status);
   });
 }
 
