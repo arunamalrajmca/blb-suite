@@ -165,6 +165,7 @@ Philemon 1:4 — I thank my God, making mention of thee always in my prayers,
 1 John 1:4 — And these things write we unto you, that your joy may be full.
 
 ### 1 John 2:1
+1 John 1:10 — If we say that we have not sinned, we make him a liar, and his word is not in us.
 **1 John 2:1 — My little children, these things write I unto you, that ye sin not. And if any man sin, we have an advocate with the Father, Jesus Christ the righteous:**
 1 John 2:2 — And he is the propitiation for our sins: and not for ours only, but also for the sins of the whole world.
 
