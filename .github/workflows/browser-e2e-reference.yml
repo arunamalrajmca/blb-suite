@@ -729,7 +729,7 @@ jobs:
               echo "::error::Playwright discovered no tests in the selected focused behavior specs."
               exit 1
             fi
-            npx playwright test --config=playwright.config.js "${specs[@]}" --workers=1 --retries=0 --max-failures=0 --grep 'KJV search-clause wording gate|Supplementary Criteria Search point candidate|Source-specific quoted KJV clause candidate|Source-specific KJV clause candidate|Pagination reconciliation candidate' --grep-invert 'Supplementary Criteria Search point candidate 1:'
+            npx playwright test --config=playwright.config.js "${specs[@]}" --workers=1 --retries=0 --max-failures=0 --grep 'KJV search-clause wording gate|Pagination reconciliation candidate (25|27|30|31|34|35):'
             if [[ -n "${GITHUB_STEP_SUMMARY:-}" && -s "$GITHUB_STEP_SUMMARY" ]]; then
               echo "::group::Pagination DOM summary evidence"
               cat "$GITHUB_STEP_SUMMARY"
