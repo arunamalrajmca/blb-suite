@@ -830,6 +830,12 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           remaining = removeKjvVerseTextFromSelection(remaining, refs);
           remaining = removeQuotedTextFromSelection(remaining);
           remaining = normalizeMixedReferenceResidualText(remaining);
+          // A comma separates independently authored clauses/phrases in the
+          // source point. Do not let the residual quality stage join wording
+          // from opposite sides of a comma into one Criteria Search phrase.
+          // Newlines are preserved as independent context units by the
+          // experimental comparison helper; conjunctions remain untouched.
+          remaining = remaining.replace(/[,，]/g, '\n\n');
           const context = buildExperimentalContextPreservingResidualComparison(remaining, excludedVerseTexts);
           const quality = buildExperimentalContextResidualQualityStage(context);
           const terms = [...new Set((quality.terms || []).map(term =>
