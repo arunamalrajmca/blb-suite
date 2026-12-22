@@ -61,7 +61,7 @@ All five exact cases were included in the prior evidence and excluded from the l
 
 ## Remaining reconciliation gates
 
-1. **Complete:** reconcile all seven quoted pagination diagnostics and all seven original unquoted multi-page searches. The original searches now have 21/21 pages and 854/854 unique references reconciled to BLB totals.
+1. **Complete:** reconcile all seven quoted pagination diagnostics and all seven original unquoted multi-page searches. The original searches now have 21/21 pages and 854/854 candidate-reference entries reconciled to BLB totals (797 distinct references across the union).
 2. **Complete for the seven paginated candidates:** the candidate register now records each original query's returned verse total, page-by-page reference counts, capture run, URL, and `ALL_ORIGINAL_RESULT_PAGES_RECONCILED` status. The artifact retains the full reference list. Remaining 129 candidate rows still require any additional evidence updates supported by their own capture records.
 3. Reconcile every candidate's source-context mapping against its corresponding revised statement and all relevant prior/new BLB tests. Resolve candidate 6 explicitly.
 4. Review each relevant returned passage and its immediate KJV context; broad searches and cross-point overlaps require special scrutiny.
