@@ -178,7 +178,8 @@ test('manually verified omitted anchors remain mapped to their confirmed single 
     .flatMap(item => item.anchors.map(anchor => ({
       point:item.point,
       phrase:anchor.phrase,
-      reference:anchor.refs[0]
+      reference:anchor.refs[0],
+      expectedPath:anchor.expectedPath
     })));
 
   expect(confirmed).toEqual(expect.arrayContaining([
@@ -199,11 +200,8 @@ test('manually verified omitted anchors remain mapped to their confirmed single 
   for (const item of routes) {
     expect(item.route.multiVerseCalls, 'point ' + item.point + ' must not open MultiVerse').toHaveLength(0);
     expect(item.route.destinations, 'point ' + item.point + ' must open a destination').toHaveLength(1);
-    const criteria = criteriaFromUrl(item.route.destinations[0].url);
-    if (criteria !== null) {
-      expect(criteria.toLowerCase()).toBe(item.phrase.toLowerCase());
-    } else {
-      expect(item.route.destinations[0].url).toMatch(/\/kjv\//i);
-    }
+    expect(criteriaFromUrl(item.route.destinations[0].url),
+      'point ' + item.point + ' has a manually confirmed single-verse result and must open directly').toBeNull();
+    expect(item.route.destinations[0].url).toContain(item.expectedPath);
   }
 });
