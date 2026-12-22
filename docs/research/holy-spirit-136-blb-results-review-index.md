@@ -129,3 +129,16 @@ The quoted candidate-phrase comparison found four mapped target misses (candidat
 - Each search reported one occurrence in one verse on one page; each captured exactly one unique reference, zero duplicates, and an exact match to BLB's reported verse total. Aggregate: 6/6 target matches, 6/6 reconciled captures, zero mismatches.
 - The initial run did not select the new tests; the focused workflow selector was corrected to include their title prefix. The successful run confirms all six source-specific test titles executed. Playwright summary: 27 expected, 7 skipped, 0 unexpected, 0 flaky; the seven skips were older pagination diagnostic tests.
 - This resolves the source-specific retrieval misses for these six clauses. It does not approve candidate wording or final-126 membership. Candidate 6 remains unmapped. No production behavior changes; PR #1494 remains draft and unmerged.
+
+
+## Source-specific clause context review — candidates 19, 56, 62, and 114
+
+The six independently verified quoted KJV clauses have now been reviewed against their immediate passage context and the revised 250-point source statements: [source-specific clause context review](holy-spirit-136-source-specific-clause-context-review.md).
+
+Key distinctions preserved:
+- Candidate 19: Romans 8:28 supports God's working and calling according to His purpose, not the legacy Father–Christ–Spirit sequence.
+- Candidate 56: Ephesians 2:19 supports fellowcitizenship; the Spirit-habitation statement is separately in Ephesians 2:22.
+- Candidate 62: Ephesians 3:16 explicitly names Spirit-strengthening; verse 17 separately states Christ dwelling by faith. “By the will of God” is not stated in these verses.
+- Candidate 114: 2 Thessalonians 2:16–17 names Christ and the Father in the comfort context; the passage does not explicitly attribute this work to the Spirit.
+
+These are contextual/source-wording findings, not doctrinal approvals or final-126 decisions. Candidate 6 remains unmapped. No production behavior changed.
