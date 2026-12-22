@@ -2190,20 +2190,30 @@ for (const item of SOURCE_SPECIFIC_QUOTED_SEARCHES) {
       });
       let current = await extractPage();
       result.pages.push({ page: 1, references: current.references });
-      for (let pageNumber = 2; pageNumber <= result.reportedPages; pageNumber++) {
-        const rel = 's_primary_0_' + pageNumber;
-        const link = current.continuationLinks.find(item => item.rel === rel);
-        if (!link) throw new Error('Missing BLB continuation control ' + rel + ' on page ' + (pageNumber - 1));
-        const rangeMatch = link.text.match(/(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+\s*[–-]\s*(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+/);
-        if (!rangeMatch) throw new Error('Could not determine expected range for ' + rel + ': ' + link.text);
-        await resultFrame.locator('#pageCont a[rel="' + rel + '"]').dispatchEvent('click');
-        await resultFrame.waitForFunction(({ pageNumber, expectedRange }) => {
-          const body = document.body?.innerText || '';
-          return new RegExp('Page\\s*' + pageNumber + '\\s*\\/\\s*').test(body) &&
-            body.replace(/\s+/g, ' ').toLowerCase().includes(expectedRange.replace(/\s+/g, ' ').toLowerCase());
-        }, { pageNumber, expectedRange: rangeMatch[0] }, { timeout: 30000 });
-        current = await extractPage();
-        result.pages.push({ page: pageNumber, expectedRange: rangeMatch[0], references: current.references });
+      // A single returned verse is complete on page 1; do not inspect or invoke
+      // pagination controls for it. Pagination is required only for multi-verse results.
+      result.paginationRequired = result.reportedVerses > 1;
+      result.paginationStatus = result.reportedVerses === 0
+        ? 'NOT_REQUIRED_ZERO_RESULTS'
+        : result.reportedVerses === 1
+          ? 'NOT_REQUIRED_SINGLE_VERSE'
+          : 'REQUIRED_MULTI_VERSE';
+      if (result.paginationRequired) {
+        for (let pageNumber = 2; pageNumber <= result.reportedPages; pageNumber++) {
+          const rel = 's_primary_0_' + pageNumber;
+          const link = current.continuationLinks.find(item => item.rel === rel);
+          if (!link) throw new Error('Missing BLB continuation control ' + rel + ' on page ' + (pageNumber - 1));
+          const rangeMatch = link.text.match(/(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+\\s*[–-]\\s*(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+/);
+          if (!rangeMatch) throw new Error('Could not determine expected range for ' + rel + ': ' + link.text);
+          await resultFrame.locator('#pageCont a[rel="' + rel + '"]').dispatchEvent('click');
+          await resultFrame.waitForFunction(({ pageNumber, expectedRange }) => {
+            const body = document.body?.innerText || '';
+            return new RegExp('Page\\\\s*' + pageNumber + '\\\\s*\\\\/\\\\s*').test(body) &&
+              body.replace(/\\s+/g, ' ').toLowerCase().includes(expectedRange.replace(/\\s+/g, ' ').toLowerCase());
+          }, { pageNumber, expectedRange: rangeMatch[0] }, { timeout: 30000 });
+          current = await extractPage();
+          result.pages.push({ page: pageNumber, expectedRange: rangeMatch[0], references: current.references });
+        }
       }
       const all = result.pages.flatMap(item => item.references);
       const key = item => item.href.toLowerCase().replace(/\/$/, '');
