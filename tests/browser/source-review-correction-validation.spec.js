@@ -71,12 +71,11 @@ const BOOK_SLUGS = {
 
 function expectedVersePaths(references) {
   return references.map(reference => {
-    const match = String(reference).match(/^(.+) (\\d+):(\\d+)$/);
+    const match = String(reference).match(/^(.+) (\d+):(\d+)$/);
     if (!match || !BOOK_SLUGS[match[1]]) return null;
     return '/kjv/' + BOOK_SLUGS[match[1]] + '/' + match[2] + '/' + match[3] + '/';
   }).filter(Boolean);
 }
-
 async function captureSelectionRoute(extensionWorker, selectionText) {
   return extensionWorker.evaluate(async text => {
     await ensureKjvVerseCorpusLoaded();
@@ -216,7 +215,7 @@ test('each actionable KJV anchor routes to one direct verse or its exact Criteri
       .map(item => ({...item, criteria:criteriaFromUrl(item.url)}))
       .filter(item => item.criteria !== null);
     const directDestinations = route.destinations.filter(item =>
-      /\\/kjv\\/[a-z0-9]+\\/\\d+\\/\\d+(?:\\/|$)/i.test(item.url)
+      /\/kjv\/[a-z0-9]+\/\d+\/\d+(?:\/|$)/i.test(item.url)
     );
     const expectedPaths = expectedVersePaths(anchor.refs);
     const directDestinationMatchesExpectedVerse = directDestinations.length === 1 &&
