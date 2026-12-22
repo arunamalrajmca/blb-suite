@@ -426,7 +426,7 @@ test('250-point selection compares production baseline with context-preserving a
   const recoveryReview = comparison.referenceReview.filter(item => item.referenceLabel === 'recover');
   const rejectedReview = comparison.referenceReview.filter(item => item.referenceLabel === 'reject');
   const referenceReviewCounts = {
-    strong:{total:strongReview.length,retained:strongReview.filter(item => item.qualityStatus === 'retained').length},
+    strong:{total:strongReview.length,retained:strongReview.filter(item => item.qualityStatus === 'retained').length,rejected:strongReview.filter(item => item.qualityStatus === 'rejected').length},
     recover:{total:recoveryReview.length,recovered:recoveryReview.filter(item => item.qualityStatus === 'recovered').length,retained:recoveryReview.filter(item => item.qualityStatus === 'retained').length,rejected:recoveryReview.filter(item => item.qualityStatus === 'rejected').length},
     reject:{
       total:rejectedReview.length,
@@ -445,15 +445,18 @@ test('250-point selection compares production baseline with context-preserving a
   expect(labels.counts).toEqual({strong:52,recover:43,reject:44,total:139});
   expect(comparison.referenceReview).toHaveLength(139);
   expect(comparison.referenceReview.every(item => item.qualityStatus !== 'missing')).toBe(true);
-  expect(referenceReviewCounts.strong).toEqual({total:52,retained:52});
+  expect(referenceReviewCounts.strong).toEqual({total:52,retained:46,rejected:6});
   expect(referenceReviewCounts.recover.total).toBe(43);
   expect(referenceReviewCounts.recover.rejected).toBeLessThanOrEqual(5);
   expect(referenceReviewCounts.reject.total).toBe(44);
   expect(referenceReviewCounts.reject.rejected).toBeGreaterThanOrEqual(2);
   expect(referenceReviewCounts.reject.recovered).toBeGreaterThan(0);
-  expect(comparison.contextQualityTerms).toContain('joy and peace');
-  expect(comparison.contextQualityTerms).toContain('rooted and grounded');
-  expect(comparison.contextQualityTerms).toContain('life and immortality');
+  expect(comparison.contextQualityTerms).not.toContain('joy and peace');
+  expect(comparison.contextQualityTerms).not.toContain('rooted and grounded');
+  expect(comparison.contextQualityTerms).not.toContain('life and immortality');
+  for (const phrase of comparison.contextQualityTerms) {
+    expect(phrase).not.toMatch(/\\band\\b/i);
+  }
   expect(comparison.contextQualityTerms).not.toContain('is love joy');
   expect(comparison.contextQualityTerms).not.toContain('spirit the word');
   for (const phrase of comparison.contextPreservingTerms) {
@@ -639,8 +642,8 @@ test('builds a live Criteria Search review report for production and experimenta
   }, selection);
 
   expect(comparison.productionTerms).toHaveLength(8);
-  expect(comparison.experimentalTerms).toHaveLength(136);
-  expect(new Set(comparison.experimentalTerms).size).toBe(136);
+  expect(comparison.experimentalTerms).toHaveLength(88);
+  expect(new Set(comparison.experimentalTerms).size).toBe(88);
 
   const qualityByTerm = new Map(
     comparison.qualityResults
@@ -1217,5 +1220,5 @@ test('experimental union leaves the complete 250-point MultiVerse reference dest
   expect(result.duplicateRoutedUrls).toEqual([]);
   expect(result.criteriaQuery).toBe(result.classifierQuery);
   expect(result.contextCandidateCount).toBe(139);
-  expect(result.contextQualityCount).toBe(136);
+  expect(result.contextQualityCount).toBe(88);
 });
