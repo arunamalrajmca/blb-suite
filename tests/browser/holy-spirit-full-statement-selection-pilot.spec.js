@@ -1553,7 +1553,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       if (!occurrenceMarker) throw new Error('KJV occurrence summary could not be parsed.');
 
       const paginationSnapshot = await resultFrame.evaluate(() => {
-        const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+        const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
         const visible = el => {
           if (!el) return false;
           const style = getComputedStyle(el);
@@ -1564,15 +1564,15 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         const passagePath = href => {
           try {
             const url = new URL(href, location.href);
-            return /(^|\\.)blueletterbible\\.org$/i.test(url.hostname) &&
-              /^\\/kjv\\/[a-z0-9]{2,5}\\/\\d+\\/\\d+(?:-\\d+)?(?:\\/s_\\d+)?\\/?$/i.test(url.pathname);
+            return /(^|\.)blueletterbible\.org$/i.test(url.hostname) &&
+              /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?(?:\/s_\d+)?\/?$/i.test(url.pathname);
           } catch { return false; }
         };
         const anchors = Array.from(document.querySelectorAll('a[rel]'))
-          .filter(el => /^s_primary_0_\\d+$/.test(el.getAttribute('rel') || ''))
+          .filter(el => /^s_primary_0_\d+$/.test(el.getAttribute('rel') || ''))
           .map(el => ({
             rel: el.getAttribute('rel'),
-            pageIndex: Number((el.getAttribute('rel').match(/_(\\d+)$/) || [])[1]),
+            pageIndex: Number((el.getAttribute('rel').match(/_(\d+)$/) || [])[1]),
             text: clean(el.innerText || el.textContent),
             visible: visible(el),
             href: el.getAttribute('href') || '',
@@ -1628,13 +1628,13 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           });
         }
         const paginationControls = wrapperChain.flatMap(wrapper => wrapper.controls)
-          .filter(control => /^s_primary_0_\\d+$/.test(control.rel) ||
-            /^(?:\\d{1,3}\\.?|next|last|previous|prev|>|»|›)$/i.test(clean(control.text)) ||
+          .filter(control => /^s_primary_0_\d+$/.test(control.rel) ||
+            /^(?:\d{1,3}\.?|next|last|previous|prev|>|»|›)$/i.test(clean(control.text)) ||
             /pagination|page[-_ ]?(?:link|nav|number|next|prev|control)|next[-_ ]?page|prev(?:ious)?[-_ ]?page/i.test(
               [control.aria, control.title, control.id, control.className, control.href].join(' ')
             ));
         const pageTwo = document.querySelector('a[rel="s_primary_0_2"]');
-        const pageOneMarker = clean(document.body?.innerText || '').match(/Page\\s*1\\s*\\/\\s*\\d+/i);
+        const pageOneMarker = clean(document.body?.innerText || '').match(/Page\s*1\s*\/\s*\d+/i);
         return {
           url: location.href, hash: location.hash,
           pageOneMarker: pageOneMarker ? pageOneMarker[0] : '',
