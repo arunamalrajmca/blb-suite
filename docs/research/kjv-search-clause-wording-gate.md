@@ -72,3 +72,12 @@ The supplementary 1 Peter 1:23 query was corrected from the non-contiguous `inco
 ## CI correction from the first enforcement run
 
 The first focused run exposed one omission in the expected blocked-ID list: candidate 12, query `the father's will`, is also not a contiguous KJV verse span. It has been added to the blocked set. The corrected audit is **37 blocked / 94 eligible** among the 131 candidate rechecks, with five previously exact-query rows outside that subset. The focused run also timed out while waiting for BLB result frames on the source-specific searches; frame body reads are now bounded to one second per poll so an unresponsive frame cannot consume the whole test timeout. The updated focused CI run is pending; neither correction is called CI-verified yet.
+
+
+## Centralized Criteria URL enforcement and eligible rechecks
+
+The follow-up implementation now centralizes diagnostic BLB Criteria URL construction in `buildKjvCriteriaSearchUrl(query, sourceLabel)`. The helper invokes the canonical KJV exact-span validator before it creates a URL. All active Criteria Search navigation paths in this pilot spec use that helper; the only literal BLB Criteria URL template is inside the helper itself. Candidate-register source URLs are parsed only to recover their query text; the historical URL is not navigated directly.
+
+The focused preflight now explicitly includes every eligible candidate-register query as a dataset and asserts the expected inventory: 136 register rows, 131 non-exact candidate rechecks, 37 rejected non-KJV phrases, and **94 eligible candidate rechecks**. The focused References workflow selector now includes those 131 individual candidate tests: the 37 non-KJV entries are expected to skip before navigation, while the 94 eligible entries are submitted to live BLB Criteria Search and recorded independently. The same run continues to include the wording-gate tests and six source-specific quoted searches plus the separate 72-verse pagination control.
+
+**Current verification:** the new 94-query live recheck and centralized URL-builder enforcement are pending CI on the updated PR head. The prior 9/9 run verified the wording gate, six source-specific searches, and pagination control, but did not run the 94 candidate tests. Do not count that earlier run as verification of this expanded audit.
