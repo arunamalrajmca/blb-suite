@@ -934,6 +934,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           activePhrase = phraseCheck.phrase;
           const searchUrl = new URL(extracted.searchBaseUrl);
           searchUrl.searchParams.set('Criteria', phraseCheck.phrase);
+          expect(searchUrl.searchParams.has('t')).toBe(false);
           let response = null;
           let navigationError = '';
           let navigationAttempts = 0;
