@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const inventory = require('../fixtures/source-review-correction-validation.cjs');
+const inventory = require('../fixtures/source-review-correction-validation.js');
 
 const allAnchors = inventory.cases.flatMap(item =>
   (item.anchors || []).map(anchor => ({ point:item.point, ...anchor }))
