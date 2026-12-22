@@ -821,7 +821,10 @@ test('live BLB Criteria Search connectivity probe captures one real result page'
 
 
 
-const holySpirit250PointFixture = require('../fixtures/holy-spirit-250-point-selection.txt');
+const holySpirit250PointFixture = require('node:fs').readFileSync(
+  require('node:path').join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+  'utf8'
+);
 const holySpirit250SourcePoints = holySpirit250PointFixture
   .split(/(?=^\d{1,3}\.\s)/m)
   .map(block => {
