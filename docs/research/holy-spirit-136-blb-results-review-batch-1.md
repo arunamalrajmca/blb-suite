@@ -40,7 +40,7 @@
 ## Outstanding work
 
 1. Continue the same candidate-by-candidate review for candidates 21–136.
-2. Capture remaining pages for the seven paginated result sets before treating their reference lists as complete.
+2. Pagination is complete for all seven multi-page result sets; proceed to reference-level relevance and immediate-context review.
 3. Reconcile all 131 new searches with the prior 86-case evidence; do not double-count overlapping queries.
 4. Review cited passages and immediate context before assigning manual relevance or doctrinal approval.
 5. Keep candidate 6 unmapped until its source attribution is resolved.
