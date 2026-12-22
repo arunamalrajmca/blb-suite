@@ -25,9 +25,13 @@ function getNormalizedKjvVerseTexts() {
   return normalizedKjvVerseTexts;
 }
 
-function assertKjvSearchClause(query, sourceLabel) {
+function isKjvSearchClause(query) {
   const normalized = normalizeKjvSearchClause(query);
-  if (!normalized || !getNormalizedKjvVerseTexts().some(verse => verse.includes(normalized))) {
+  return !!normalized && getNormalizedKjvVerseTexts().some(verse => verse.includes(normalized));
+}
+
+function assertKjvSearchClause(query, sourceLabel) {
+  if (!isKjvSearchClause(query)) {
     throw new Error('NON_KJV_WORDING_REJECTED: ' + sourceLabel + ' query=' + JSON.stringify(query) +
       ' is not a contiguous wording match in the canonical KJV corpus.');
   }
@@ -884,6 +888,9 @@ const COMPLETED_CANDIDATE_STATUSES = new Set([
 
 for (const item of candidateCases) {
   test('Supplementary Criteria Search point candidate ' + item.candidate + ': ' + item.query, async ({ page }, testInfo) => {
+    if (!isKjvSearchClause(item.query)) {
+      test.skip(true, 'NON_KJV_WORDING_REJECTED: historical candidate phrase is not a contiguous KJV clause; preserve old evidence but do not submit it again.');
+    }
     assertKjvSearchClause(item.query, '136-candidate ' + item.candidate);
     test.setTimeout(60_000);
     const prior = candidateAuditResults.get(item.candidate);
@@ -2177,6 +2184,48 @@ const SOURCE_SPECIFIC_QUOTED_SEARCHES = [
   // Independent multi-page control: prior live BLB capture returned 72 verses across 2 pages.
   { candidate: 'pagination-control-13', target: 'Genesis 6:2', query: 'sons of god', quoted: false, expectedPath: '/kjv/gen/6/2/' }
 ];
+
+test('KJV search-clause wording gate preflights every configured Criteria Search input', async ({}, testInfo) => {
+  const literalDatasets = [
+    ['24-point', CASES],
+    ['supplementary-reference', SUPPLEMENTARY_CASES],
+    ['pagination', PAGINATED_CANDIDATE_SEARCHES],
+    ['quoted-candidate', QUOTED_SINGLE_PAGE_CANDIDATES],
+    ['source-specific', SOURCE_SPECIFIC_QUOTED_SEARCHES]
+  ];
+  const invalidLiteralQueries = [];
+  for (const [dataset, items] of literalDatasets) {
+    for (const item of items) {
+      if (!isKjvSearchClause(item.query)) {
+        invalidLiteralQueries.push({ dataset, id: item.id || item.candidate || item.point, query: item.query });
+      }
+    }
+  }
+  const rejectedCandidateIds = candidateCases
+    .filter(item => !isKjvSearchClause(item.query))
+    .map(item => item.candidate)
+    .sort((a, b) => a - b);
+  const expectedRejectedCandidateIds = [11,14,18,20,21,23,29,36,42,44,50,51,55,60,61,65,66,68,71,75,84,86,87,88,94,96,97,98,99,101,102,106,112,120,122,134];
+  const audit = {
+    canonicalCorpus: 'extension/kjv-corpus-verses.js',
+    corpusVerseCount: getNormalizedKjvVerseTexts().length,
+    literalQueryCount: literalDatasets.reduce((total, [, items]) => total + items.length, 0),
+    invalidLiteralQueries,
+    candidateRegisterRows: candidateRegister.length,
+    candidateCasesEligibleForRecheck: candidateCases.length,
+    rejectedCandidateIds,
+    rejectedCandidateCount: rejectedCandidateIds.length,
+    expectedRejectedCandidateIds
+  };
+  await testInfo.attach('kjv-search-clause-wording-audit.json', {
+    body: JSON.stringify(audit, null, 2), contentType: 'application/json'
+  });
+  expect(invalidLiteralQueries, 'Every active literal query must be an exact contiguous KJV span.').toEqual([]);
+  expect(rejectedCandidateIds, 'The non-KJV historical candidate phrases must remain explicitly blocked.')
+    .toEqual(expectedRejectedCandidateIds);
+  expect(candidateRegister.length).toBe(136);
+});
+
 const SOURCE_SPECIFIC_QUOTED_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-source-specific-quoted-searches.jsonl');
 if (!fs.existsSync(SOURCE_SPECIFIC_QUOTED_PATH)) fs.writeFileSync(SOURCE_SPECIFIC_QUOTED_PATH, '');
 
