@@ -1115,8 +1115,8 @@
     "liveSearchedPhraseUnits": 20,
     "additionalContextPhraseUnits": 8,
     "totalLiveSearchedInternalAndUnits": 20,
-    "retained": 9,
-    "caution": 3,
+    "retained": 10,
+    "caution": 2,
     "rejectedAsTooBroad": 6,
     "excludedShortOrGeneric": 20,
     "supersededByLongerPhrase": 2
