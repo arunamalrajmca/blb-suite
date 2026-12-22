@@ -837,7 +837,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
       const heartbeat = setInterval(() => {
         console.log('HOLY_SPIRIT_250_POINT_HEARTBEAT ' + JSON.stringify({
           item:sourcePoint.number,total:250,activePhrase,
-          elapsedSeconds:Math.round((Date.now() - startedAt) / 1000)
+          elapsedMs:Date.now() - startedAt,
+          elapsedSeconds:Number(((Date.now() - startedAt) / 1000).toFixed(3))
         }));
       }, 30000);
 
@@ -1125,7 +1126,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         clearInterval(heartbeat);
         report.status = extracted.phraseChecks.length ? 'passed' : 'passed-no-searchable-KJV-residual';
         report.completedAt = new Date().toISOString();
-        report.elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
+        report.elapsedMs = Date.now() - startedAt;
+        report.elapsedSeconds = Number((report.elapsedMs / 1000).toFixed(3));
         recordCheckpoint(report);
         await testInfo.attach('source-point-' + sourcePoint.number + '-result.json', {
           body:Buffer.from(JSON.stringify(report,null,2)),
@@ -1134,7 +1136,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         console.log('HOLY_SPIRIT_250_POINT_DONE ' + JSON.stringify({
           item:sourcePoint.number,total:250,status:report.status,
           references:report.referenceCount,candidates:report.candidateCount,
-          phrases:report.phrases.length,elapsedSeconds:report.elapsedSeconds
+          phrases:report.phrases.length,elapsedMs:report.elapsedMs,
+          elapsedSeconds:report.elapsedSeconds,displayStatus:'PASS'
         }));
       } catch (error) {
         clearInterval(heartbeat);
@@ -1149,7 +1152,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         }).catch(() => {});
         console.log('HOLY_SPIRIT_250_POINT_FAILED ' + JSON.stringify({
           item:sourcePoint.number,total:250,error:report.error,
-          elapsedSeconds:report.elapsedSeconds
+          elapsedMs:report.elapsedMs,elapsedSeconds:report.elapsedSeconds,
+          displayStatus:'FAIL'
         }));
         throw error;
       }
