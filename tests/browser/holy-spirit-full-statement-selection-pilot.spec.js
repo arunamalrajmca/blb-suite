@@ -1604,33 +1604,34 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             href: el.getAttribute('href') || '',
             outerHTML: (el.outerHTML || '').slice(0, 1200)
           }));
-        const passageTables = Array.from(document.querySelectorAll('table')).map(table => {
-          const links = Array.from(table.querySelectorAll('a[href]')).filter(a => passagePath(a.href));
-          const references = Array.from(new Set(links.map(a => {
-            const url = new URL(a.href, location.href);
-            return url.pathname.toLowerCase();
-          })));
-          return {
-            tag: table.tagName, id: table.id || '',
-            className: String(table.className || '').slice(0, 180),
-            rowCount: table.querySelectorAll('tr').length,
-            passageLinkCount: links.length,
-            uniquePassageReferenceCount: references.length,
-            passageReferences: references.slice(0, 120),
-            htmlStart: (table.outerHTML || '').slice(0, 2500)
-          };
-        }).filter(table => table.passageLinkCount > 0)
-          .sort((a, b) => b.uniquePassageReferenceCount - a.uniquePassageReferenceCount);
-        const primaryTable = passageTables.length
-          ? Array.from(document.querySelectorAll('table')).find(table =>
-              table.id === passageTables[0].id &&
-              String(table.className || '') === passageTables[0].className) ||
-            Array.from(document.querySelectorAll('table')).find(table =>
-              Array.from(table.querySelectorAll('a[href]')).filter(a => passagePath(a.href)).length ===
-              passageTables[0].passageLinkCount)
-          : null;
-        const resultRegion = primaryTable?.parentElement?.parentElement ||
-          primaryTable?.parentElement || primaryTable || null;
+        // BLB renders KJV criteria results as div rows inside #wordsTbody, not a table.
+        // Keep the ancestor chain so pagination controls outside the verse container are inspected.
+        const wordsTbody = document.querySelector('#wordsTbody');
+        const passageRows = Array.from(wordsTbody?.querySelectorAll(':scope > div[id^="bVerse_"]') || []);
+        const passageReferences = passageRows.flatMap(row =>
+          Array.from(row.querySelectorAll('a[href^="/kjv/"]'))
+            .map(anchor => {
+              const href = anchor.getAttribute('href') || '';
+              if (!/^\/kjv\/(?!lexicon\/)[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?(?:\/s_\d+)?\/?$/i.test(href)) return null;
+              const label = clean(anchor.innerText || anchor.textContent);
+              return label ? { reference: label, href, rowId: row.id } : null;
+            })
+            .filter(Boolean)
+        );
+        const uniquePassageReferences = Array.from(new Map(
+          passageReferences.map(item => [item.href.toLowerCase().replace(/\/$/, ''), item])
+        ).values());
+        // Preserve the old diagnostic field name while reporting the actual div-based result region.
+        const passageTables = wordsTbody ? [{
+          tag: wordsTbody.tagName, id: wordsTbody.id,
+          className: String(wordsTbody.className || '').slice(0, 180),
+          rowCount: passageRows.length,
+          passageLinkCount: passageReferences.length,
+          uniquePassageReferenceCount: uniquePassageReferences.length,
+          passageReferences: uniquePassageReferences.map(item => item.reference).slice(0, 120),
+          htmlStart: (wordsTbody.outerHTML || '').slice(0, 2500)
+        }] : [];
+        const resultRegion = wordsTbody || null;
         const wrapperChain = [];
         for (let el = resultRegion, depth = 0; el && depth < 5; el = el.parentElement, depth += 1) {
           const controls = Array.from(el.querySelectorAll('a,button,input,select,[role="button"],[role="link"],[onclick]'));
