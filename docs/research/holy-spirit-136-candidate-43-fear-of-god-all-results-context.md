@@ -28,6 +28,7 @@ Nehemiah 5:14 — Moreover from the time that I was appointed to be their govern
 Nehemiah 5:16 — Yea, also I continued in the work of this wall, neither bought we any land: and all my servants were gathered thither unto the work.
 
 ### Psalms 36:1
+Psalms 35:28 — And my tongue shall speak of thy righteousness and of thy praise all the day long.
 **Psalms 36:1 — To the chief Musician, A Psalm of David the servant of the LORD. The transgression of the wicked saith within my heart, that there is no fear of God before his eyes.**
 Psalms 36:2 — For he flattereth himself in his own eyes, until his iniquity be found to be hateful.
 
@@ -37,6 +38,7 @@ Romans 3:17 — And the way of peace have they not known:
 Romans 3:19 — Now we know that what things soever the law saith, it saith to them who are under the law: that every mouth may be stopped, and all the world may become guilty before God.
 
 ### 2 Corinthians 7:1
+2 Corinthians 6:18 — And will be a Father unto you, and ye shall be my sons and daughters, saith the Lord Almighty.
 **2 Corinthians 7:1 — Having therefore these promises, dearly beloved, let us cleanse ourselves from all filthiness of the flesh and spirit, perfecting holiness in the fear of God.**
 2 Corinthians 7:2 — Receive us; we have wronged no man, we have corrupted no man, we have defrauded no man.
 
@@ -153,6 +155,7 @@ Deuteronomy 31:13 — And that their children, which have not known any thing, m
 ### Joshua 4:24
 Joshua 4:23 — For the LORD your God dried up the waters of Jordan from before you, until ye were passed over, as the LORD your God did to the Red sea, which he dried up from before us, until we were gone over:
 **Joshua 4:24 — That all the people of the earth might know the hand of the LORD, that it is mighty: that ye might fear the LORD your God for ever.**
+Joshua 5:1 — And it came to pass, when all the kings of the Amorites, which were on the side of Jordan westward, and all the kings of the Canaanites, which were by the sea, heard that the LORD had dried up the waters of Jordan from before the children of Israel, until we were passed over, that their heart melted, neither was there spirit in them any more, because of the children of Israel.
 
 ### Joshua 22:24
 Joshua 22:23 — That we have built us an altar to turn from following the LORD, or if to offer thereon burnt offering or meat offering, or if to offer peace offerings thereon, let the LORD himself require it;
@@ -220,6 +223,7 @@ Psalms 61:4 — I will abide in thy tabernacle for ever: I will trust in the cov
 Psalms 61:6 — Thou wilt prolong the king's life: and his years as many generations.
 
 ### Psalms 64:1
+Psalms 63:11 — But the king shall rejoice in God; every one that sweareth by him shall glory: but the mouth of them that speak lies shall be stopped.
 **Psalms 64:1 — To the chief Musician, A Psalm of David. Hear my voice, O God, in my prayer: preserve my life from fear of the enemy.**
 Psalms 64:2 — Hide me from the secret counsel of the wicked; from the insurrection of the workers of iniquity:
 
@@ -231,6 +235,7 @@ Psalms 64:10 — The righteous shall be glad in the LORD, and shall trust in him
 ### Psalms 67:7
 Psalms 67:6 — Then shall the earth yield her increase; and God, even our own God, shall bless us.
 **Psalms 67:7 — God shall bless us; and all the ends of the earth shall fear him.**
+Psalms 68:1 — To the chief Musician, A Psalm or Song of David. Let God arise, let his enemies be scattered: let them also that hate him flee before him.
 
 ### Proverbs 2:5
 Proverbs 2:4 — If thou seekest her as silver, and searchest for her as for hid treasures;
@@ -290,6 +295,7 @@ Daniel 6:27 — He delivereth and rescueth, and he worketh signs and wonders in 
 ### Hosea 3:5
 Hosea 3:4 — For the children of Israel shall abide many days without a king, and without a prince, and without a sacrifice, and without an image, and without an ephod, and without teraphim:
 **Hosea 3:5 — Afterward shall the children of Israel return, and seek the LORD their God, and David their king; and shall fear the LORD and his goodness in the latter days.**
+Hosea 4:1 — Hear the word of the LORD, ye children of Israel: for the LORD hath a controversy with the inhabitants of the land, because there is no truth, nor mercy, nor knowledge of God in the land.
 
 ### Jonah 1:9
 Jonah 1:8 — Then said they unto him, Tell us, we pray thee, for whose cause this evil is upon us; What is thine occupation? and whence comest thou? what is thy country? and of what people art thou?
