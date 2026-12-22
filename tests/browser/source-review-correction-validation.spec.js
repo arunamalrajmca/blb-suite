@@ -170,6 +170,19 @@ test('source-context inventory accounts for all 134 unchanged points and every p
     );
     expect(ambiguous.length, 'point ' + point + ' must preserve ambiguous BLB results').toBeGreaterThan(0);
   }
+  const liveAnchors = allAnchors.filter(anchor => anchor.liveBlb);
+  expect(liveAnchors).toHaveLength(19);
+  for (const anchor of liveAnchors) {
+    expect(anchor.sourceContext,
+      'point ' + anchor.point + ' must distinguish BLB search success from source-context support').toBeTruthy();
+    expect(anchor.sourceContext.assessment).not.toBe('');
+    expect(anchor.sourceContext.reason).not.toBe('');
+    expect(anchor.sourceContext.recommendedDisposition).not.toBe('');
+  }
+  expect(inventory.sourceContextReconciliation.reviewedLiveSearchCandidates).toBe(19);
+  expect(inventory.sourceContextReconciliation.pointsRequiringSourceCorrection).toEqual(
+    expect.arrayContaining([12,13,33,34,36,64,98,103,118,123,147,152,163,173,196])
+  );
   expect(inventory.notes.frozenQueryInventory).toBe('120-query baseline unchanged');
   expect(inventory.notes.liveBlbStatus).toContain('point 25\'s earlier phrase contains');
 });
