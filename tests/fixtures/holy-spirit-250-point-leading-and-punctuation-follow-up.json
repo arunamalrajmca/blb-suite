@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Diagnostic-only validation of corrected exact-KJV search phrases after excluding leading 'and' and normalizing punctuation. No production behavior is changed.",
+  "sourceRun": 51054015066,
+  "sourceCommit": "8c8f109bb4db0f75ef3472eea0f5d50744e25ebf",
+  "rule": "Leading 'and' is excluded from the submitted phrase. Internal 'and' is a boundary between independent phrase units and must never be deleted to join words across it. Punctuation is normalized only for KJV phrase verification; word order and continuity remain mandatory.",
+  "counts": {
+    "total": 8,
+    "retain": 6,
+    "caution": 2,
+    "failed": 0
+  },
+  "entries": [
+    {
+      "sourcePoint": 29,
+      "originalPhrase": "we cry Abba, Father",
+      "submittedCriteriaPhrase": "we cry abba father",
+      "expectedReference": "Rom 8:15",
+      "blbReportedVerseCount": 1,
+      "blbSampleReferences": [
+        "Rom 8:15"
+      ],
+      "expectedReferenceFound": true,
+      "punctuationBoundary": false,
+      "disposition": "retain",
+      "reason": "Exact KJV phrase; BLB returns only the intended verse."
+    },
+    {
+      "sourcePoint": 41,
+      "originalPhrase": "and perfect will of god",
+      "submittedCriteriaPhrase": "perfect will of god",
+      "expectedReference": "Rom 12:2",
+      "blbReportedVerseCount": 3,
+      "blbSampleReferences": [
+        "Rom 12:2",
+        "1Ch 28:9",
+        "Col 4:12"
+      ],
+      "expectedReferenceFound": true,
+      "punctuationBoundary": false,
+      "disposition": "caution",
+      "reason": "BLB includes the intended verse but returns additional verses."
+    },
+    {
+      "sourcePoint": 160,
+      "originalPhrase": "and the power of his resurrection",
+      "submittedCriteriaPhrase": "the power of his resurrection",
+      "expectedReference": "Phl 3:10",
+      "blbReportedVerseCount": 1,
+      "blbSampleReferences": [
+        "Phl 3:10"
+      ],
+      "expectedReferenceFound": true,
+      "punctuationBoundary": false,
+      "disposition": "retain",
+      "reason": "Exact KJV phrase; BLB returns only the intended verse."
+    },
+    {
+      "sourcePoint": 160,
+      "originalPhrase": "and the fellowship of his sufferings",
+      "submittedCriteriaPhrase": "the fellowship of his sufferings",
+      "expectedReference": "Phl 3:10",
+      "blbReportedVerseCount": 1,
+      "blbSampleReferences": [
+        "Phl 3:10"
+      ],
+      "expectedReferenceFound": true,
+      "punctuationBoundary": false,
+      "disposition": "retain",
+      "reason": "Exact KJV phrase; BLB returns only the intended verse."
+    },
+    {
+      "sourcePoint": 169,
+      "originalPhrase": "and increasing in the knowledge of god",
+      "submittedCriteriaPhrase": "increasing in the knowledge of god",
+      "expectedReference": "Col 1:10",
+      "blbReportedVerseCount": 1,
+      "blbSampleReferences": [
+        "Col 1:10"
+      ],
+      "expectedReferenceFound": true,
+      "punctuationBoundary": false,
+      "disposition": "retain",
+      "reason": "Exact KJV phrase; BLB returns only the intended verse."
+    },
+    {
+      "sourcePoint": 187,
+      "originalPhrase": "with grace seasoned",
+      "submittedCriteriaPhrase": "with grace seasoned",
+      "expectedReference": "Col 4:6",
+      "blbReportedVerseCount": 1,
+      "blbSampleReferences": [
+        "Col 4:6"
+      ],
+      "expectedReferenceFound": true,
+      "punctuationBoundary": true,
+      "disposition": "retain",
+      "reason": "Exact KJV phrase; BLB returns only the intended verse."
+    },
+    {
+      "sourcePoint": 188,
+      "originalPhrase": "and patience of hope",
+      "submittedCriteriaPhrase": "patience of hope",
+      "expectedReference": "1Th 1:3",
+      "blbReportedVerseCount": 2,
+      "blbSampleReferences": [
+        "1Th 1:3",
+        "Rom 15:4"
+      ],
+      "expectedReferenceFound": true,
+      "punctuationBoundary": false,
+      "disposition": "caution",
+      "reason": "BLB includes the intended verse but returns additional verses."
+    },
+    {
+      "sourcePoint": 230,
+      "originalPhrase": "and of a sound mind",
+      "submittedCriteriaPhrase": "of a sound mind",
+      "expectedReference": "2Ti 1:7",
+      "blbReportedVerseCount": 1,
+      "blbSampleReferences": [
+        "2Ti 1:7"
+      ],
+      "expectedReferenceFound": true,
+      "punctuationBoundary": false,
+      "disposition": "retain",
+      "reason": "Exact KJV phrase; BLB returns only the intended verse."
+    }
+  ]
+}

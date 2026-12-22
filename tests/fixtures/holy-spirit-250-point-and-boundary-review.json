@@ -19,7 +19,14 @@
             "45:1:20"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "Rom 1:20"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive three-word phrase; BLB returns only Romans 1:20."
         },
         {
           "phrase": "godhead",
@@ -31,7 +38,8 @@
             "44:17:29"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -60,7 +68,8 @@
             "16:7:44"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         },
         {
           "phrase": "death",
@@ -81,7 +90,8 @@
             "8:1:17"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -110,7 +120,8 @@
             "14:20:27"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         },
         {
           "phrase": "peace",
@@ -131,7 +142,8 @@
             "7:11:13"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -160,7 +172,8 @@
             "46:2:6"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         },
         {
           "phrase": "revelation",
@@ -181,7 +194,8 @@
             "48:2:2"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -206,7 +220,8 @@
             "40:15:13"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         },
         {
           "phrase": "grounded in love",
@@ -216,7 +231,14 @@
             "49:3:17"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "Eph 3:17"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive phrase; BLB returns only Ephesians 3:17."
         }
       ]
     },
@@ -235,7 +257,63 @@
             "50:1:11"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 67,
+          "blbSampleReferences": [
+            "2Co 1:20",
+            "Phl 1:11",
+            "Exo 8:9",
+            "Exo 16:10",
+            "Exo 24:16",
+            "Lev 9:6",
+            "Lev 9:23",
+            "Num 16:19",
+            "Num 20:6",
+            "Jos 7:19",
+            "1Sa 6:5",
+            "1Ch 16:28",
+            "1Ch 16:29",
+            "Psa 29:1",
+            "Psa 29:2",
+            "Psa 30:12",
+            "Psa 96:7",
+            "Psa 96:8",
+            "Isa 6:3",
+            "Isa 21:16",
+            "Isa 24:16",
+            "Isa 28:5",
+            "Isa 35:2",
+            "Isa 42:12",
+            "Isa 60:7",
+            "Isa 60:13",
+            "Isa 60:19",
+            "Isa 66:19",
+            "Jer 13:11",
+            "Jer 13:18",
+            "Eze 20:6",
+            "Eze 20:15",
+            "Eze 31:18",
+            "Dan 4:36",
+            "Mic 1:15",
+            "Hab 2:16",
+            "Zec 2:5",
+            "Zec 2:8",
+            "Mal 2:2",
+            "Mat 6:2",
+            "Mat 19:28",
+            "Mar 10:37",
+            "Luk 4:6",
+            "Luk 12:27",
+            "Jhn 11:4",
+            "Jhn 11:40",
+            "Act 7:2",
+            "Rom 3:7",
+            "Rom 9:23",
+            "1Co 2:7"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "reject",
+          "reason": "BLB returns 67 verses; too broad despite including Philippians 1:11."
         },
         {
           "phrase": "praise of god",
@@ -247,7 +325,49 @@
             "50:1:11"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 36,
+          "blbSampleReferences": [
+            "Jhn 12:43",
+            "1Co 4:5",
+            "Phl 1:11",
+            "Jdg 5:3",
+            "1Ch 16:4",
+            "1Ch 16:35",
+            "2Ch 8:14",
+            "2Ch 20:19",
+            "Neh 12:24",
+            "Neh 12:46",
+            "Psa 42:4",
+            "Psa 42:5",
+            "Psa 42:11",
+            "Psa 43:4",
+            "Psa 43:5",
+            "Psa 48:10",
+            "Psa 50:23",
+            "Psa 65:1",
+            "Psa 66:8",
+            "Psa 69:30",
+            "Psa 71:22",
+            "Psa 106:48",
+            "Psa 108:1",
+            "Psa 109:1",
+            "Psa 145:1",
+            "Psa 150:1",
+            "Isa 25:1",
+            "Dan 2:23",
+            "Joe 2:26",
+            "Hab 3:3",
+            "Luk 19:37",
+            "Rom 2:29",
+            "1Co 11:22",
+            "Heb 13:15",
+            "1Pe 4:11",
+            "Rev 19:5"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "reject",
+          "reason": "BLB returns 36 verses; too broad despite including Philippians 1:11."
         }
       ]
     },
@@ -265,7 +385,14 @@
             "50:1:10"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "Phl 1:10"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive two-word phrase; BLB returns only Philippians 1:10."
         },
         {
           "phrase": "without offence",
@@ -275,7 +402,14 @@
             "50:1:10"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "Phl 1:10"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive two-word phrase; BLB returns only Philippians 1:10."
         }
       ]
     },
@@ -300,7 +434,25 @@
             "6:2:17"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 12,
+          "blbSampleReferences": [
+            "Gen 44:10",
+            "Jos 2:17",
+            "1Co 1:8",
+            "Phl 2:15",
+            "1Ti 3:2",
+            "1Ti 5:7",
+            "Tit 1:6",
+            "Tit 1:7",
+            "Jdg 15:3",
+            "1Th 5:23",
+            "1Ti 3:10",
+            "2Pe 3:14"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "reject",
+          "reason": "BLB returns 12 verses; too broad despite including Philippians 2:15."
         },
         {
           "phrase": "harmless",
@@ -312,7 +464,8 @@
             "58:7:26"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -341,7 +494,8 @@
             "16:11:18"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         },
         {
           "phrase": "unblameable",
@@ -352,7 +506,8 @@
             "52:3:13"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -381,7 +536,8 @@
             "46:6:3"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         },
         {
           "phrase": "immortality",
@@ -395,7 +551,8 @@
             "54:6:16"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -420,7 +577,33 @@
             "58:6:5"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 20,
+          "blbSampleReferences": [
+            "Pro 12:25",
+            "Jer 29:10",
+            "2Th 2:17",
+            "Heb 6:5",
+            "Deu 1:25",
+            "1Sa 1:23",
+            "2Sa 14:17",
+            "1Ki 2:42",
+            "1Ki 8:56",
+            "1Ki 22:13",
+            "2Ki 20:19",
+            "2Ch 18:12",
+            "Pro 15:23",
+            "Isa 39:8",
+            "Mat 13:23",
+            "Mar 4:20",
+            "Luk 8:15",
+            "Act 15:7",
+            "Gal 6:6",
+            "Tit 2:5"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "reject",
+          "reason": "BLB returns 20 verses; too broad despite including 2 Thessalonians 2:17."
         },
         {
           "phrase": "work",
@@ -441,7 +624,8 @@
             "16:4:6"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -470,7 +654,8 @@
             "55:2:9"
           ],
           "matchesIntendedReference": false,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         },
         {
           "phrase": "the spirit",
@@ -491,7 +676,8 @@
             "13:12:18"
           ],
           "matchesIntendedReference": false,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -520,7 +706,8 @@
             "55:2:9"
           ],
           "matchesIntendedReference": false,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         },
         {
           "phrase": "the",
@@ -541,7 +728,8 @@
             "53:1:12"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -559,7 +747,14 @@
             "53:2:16"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "2Th 2:16"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive two-word phrase; BLB returns only 2 Thessalonians 2:16."
         },
         {
           "phrase": "good hope",
@@ -569,7 +764,16 @@
             "53:2:16"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 3,
+          "blbSampleReferences": [
+            "2Th 2:16",
+            "Psa 31:24",
+            "Lam 3:26"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "caution",
+          "reason": "BLB returns three verses, including 2 Thessalonians 2:16."
         }
       ]
     },
@@ -598,7 +802,8 @@
             "16:7:71"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         },
         {
           "phrase": "christ",
@@ -619,7 +824,8 @@
             "53:3:18"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": false
+          "eligibleForLiveBLB": false,
+          "disposition": "exclude-short-or-generic"
         }
       ]
     },
@@ -637,7 +843,14 @@
             "58:4:12"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "Heb 4:12"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive phrase; BLB returns only Hebrews 4:12."
         },
         {
           "phrase": "intents of the heart",
@@ -647,9 +860,25 @@
             "58:4:12"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 2,
+          "blbSampleReferences": [
+            "Heb 4:12",
+            "Jer 30:24"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "caution",
+          "reason": "BLB returns two verses, including Hebrews 4:12."
         }
       ]
     }
-  ]
+  ],
+  "counts": {
+    "recordedAndContainingPhrases": 16,
+    "liveSearchedPhraseUnits": 20,
+    "retained": 6,
+    "caution": 2,
+    "rejectedAsTooBroad": 4,
+    "excludedShortOrGeneric": 20
+  }
 }
