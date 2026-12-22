@@ -8,6 +8,8 @@ on:
       - validation/holy-spirit-250-point-live
     paths:
       - '.github/workflows/holy-spirit-250-point-live.yml'
+      - 'tests/browser/multiverse-disjoint-chapter-post.spec.js'
+      - 'tests/fixtures/holy-spirit-250-point-selection.txt'
 
 permissions:
   contents: read
@@ -51,6 +53,7 @@ jobs:
           key: holy-spirit-250-point-live-${{ runner.os }}-${{ hashFiles('tests/browser/multiverse-disjoint-chapter-post.spec.js', 'tests/fixtures/holy-spirit-250-point-selection.txt', 'extension/background.js', 'extension/**', 'package-lock.json', 'playwright.config.js') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             holy-spirit-250-point-live-${{ runner.os }}-${{ hashFiles('tests/browser/multiverse-disjoint-chapter-post.spec.js', 'tests/fixtures/holy-spirit-250-point-selection.txt', 'extension/background.js', 'extension/**', 'package-lock.json', 'playwright.config.js') }}-
+            holy-spirit-250-point-live-${{ runner.os }}-
 
       - name: Run only the 250 independently tracked source points
         env:
