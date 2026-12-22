@@ -1,10 +1,50 @@
 const { test, expect } = require('./fixtures');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '../..');
 const SOURCE_PATH = path.join(ROOT, 'docs', 'research', 'revised-holy-spirit-250-point-source.md');
+const KJV_CORPUS_PATH = path.join(ROOT, 'extension', 'kjv-corpus-verses.js');
+let normalizedKjvVerseTexts;
+
+function normalizeKjvSearchClause(value) {
+  return String(value || '').toLowerCase().normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+
+function getNormalizedKjvVerseTexts() {
+  if (normalizedKjvVerseTexts) return normalizedKjvVerseTexts;
+  const source = fs.readFileSync(KJV_CORPUS_PATH, 'utf8');
+  const verses = vm.runInNewContext(source + '\nKJV_CORPUS_VERSES;', Object.create(null), { timeout: 15000 });
+  if (!Array.isArray(verses) || verses.length !== 31102) {
+    throw new Error('Canonical KJV corpus failed integrity check before Criteria Search validation.');
+  }
+  normalizedKjvVerseTexts = verses.map(row => row[3]).filter(value => typeof value === 'string');
+  return normalizedKjvVerseTexts;
+}
+
+function assertKjvSearchClause(query, sourceLabel) {
+  const normalized = normalizeKjvSearchClause(query);
+  if (!normalized || !getNormalizedKjvVerseTexts().some(verse => verse.includes(normalized))) {
+    throw new Error('NON_KJV_WORDING_REJECTED: ' + sourceLabel + ' query=' + JSON.stringify(query) +
+      ' is not a contiguous wording match in the canonical KJV corpus.');
+  }
+  return true;
+}
 const ALL_POINTS = [10, 14, 16, 25, 43, 51, 62, 68, 110, 120, 128, 131, 135, 136, 143, 156, 173, 175, 185, 187, 190, 229, 239, 250];
+
+test('KJV search-clause wording gate accepts exact KJV spans and rejects paraphrases or reordered fragments', () => {
+  expect(() => assertKjvSearchClause('raised up Jesus from the dead', 'validator-positive'))
+    .not.toThrow();
+  expect(() => assertKjvSearchClause('of incorruptible by the word of God', 'validator-positive'))
+    .not.toThrow();
+  expect(() => assertKjvSearchClause('agent who raised Christ from the dead', 'validator-negative'))
+    .toThrow(/NON_KJV_WORDING_REJECTED/);
+  expect(() => assertKjvSearchClause('incorruptible seed by the word of God', 'validator-negative'))
+    .toThrow(/NON_KJV_WORDING_REJECTED/);
+});
 
 function normalizeReferences(value) {
   let lastBook = '';
@@ -419,6 +459,7 @@ function passageLinksFromHtml(html, baseUrl) {
 
 for (const item of CASES) {
   test('Criteria Search point ' + item.point + ': ' + item.query, async ({ page }, testInfo) => {
+    assertKjvSearchClause(item.query, '24-point Criteria Search point ' + item.point);
     // Use a dedicated tab so this diagnostic cannot inherit a closed or repurposed fixture page.
     const searchPage = await page.context().newPage();
     test.setTimeout(60_000);
@@ -578,7 +619,7 @@ const SUPPLEMENTARY_CASES = [
   { id: "supp-40", point: 250, reference: "Psalm 119:11", query: "Thy word have I hid in mine heart" },
   { id: "supp-41", point: 250, reference: "John 15:3", query: "clean through the word" },
   { id: "supp-42", point: 250, reference: "Luke 8:11", query: "The seed is the word of God" },
-  { id: "supp-43", point: 250, reference: "1 Peter 1:23", query: "incorruptible seed by the word of God" },
+  { id: "supp-43", point: 250, reference: "1 Peter 1:23", query: "of incorruptible by the word of God" },
   { id: "supp-44", point: 250, reference: "Psalm 19:1-6", query: "In them hath he set a tabernacle for the sun" },
   { id: "supp-45", point: 250, reference: "Isaiah 55:10-11", query: "so shall my word be that goeth forth out of my mouth" },
   { id: "supp-46", point: 250, reference: "Job 23:12", query: "more than my necessary food" },
@@ -607,6 +648,7 @@ if (!fs.existsSync(SUPPLEMENTARY_JSONL_PATH)) fs.writeFileSync(SUPPLEMENTARY_JSO
 
 for (const item of SUPPLEMENTARY_CASES) {
   test('Supplementary Criteria Search point ' + item.point + ' [' + item.reference + ']: ' + item.query, async ({ page }, testInfo) => {
+    assertKjvSearchClause(item.query, 'supplementary reference ' + item.reference);
     const searchPage = await page.context().newPage();
     test.setTimeout(60_000);
     const startedAt = Date.now();
@@ -842,6 +884,7 @@ const COMPLETED_CANDIDATE_STATUSES = new Set([
 
 for (const item of candidateCases) {
   test('Supplementary Criteria Search point candidate ' + item.candidate + ': ' + item.query, async ({ page }, testInfo) => {
+    assertKjvSearchClause(item.query, '136-candidate ' + item.candidate);
     test.setTimeout(60_000);
     const prior = candidateAuditResults.get(item.candidate);
     test.skip(
@@ -1532,6 +1575,7 @@ if (!fs.existsSync(PAGINATION_RECHECK_PATH)) fs.writeFileSync(PAGINATION_RECHECK
 
 for (const item of PAGINATED_CANDIDATE_SEARCHES) {
   test('Pagination reality check — first-page totals candidate ' + item.candidate, async ({ page }, testInfo) => {
+    assertKjvSearchClause(item.query, 'pagination first-page candidate ' + item.candidate);
     test.setTimeout(55000);
     const searchPage = await page.context().newPage();
     const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
@@ -1802,6 +1846,7 @@ if (!fs.existsSync(PAGINATION_CAPTURE_PATH)) fs.writeFileSync(PAGINATION_CAPTURE
 
 for (const item of PAGINATED_CANDIDATE_SEARCHES) {
   test('Original candidate pagination — complete result set ' + item.candidate, async ({ page }, testInfo) => {
+    assertKjvSearchClause(item.query, 'original pagination candidate ' + item.candidate);
     test.setTimeout(240000);
     const searchPage = await page.context().newPage();
     const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
@@ -1998,6 +2043,7 @@ if (!fs.existsSync(QUOTED_SINGLE_PAGE_PATH)) fs.writeFileSync(QUOTED_SINGLE_PAGE
 
 for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
   test('Quoted exact-phrase diagnostic candidate ' + item.candidate + ': "' + item.query + '"', async ({ page }, testInfo) => {
+    assertKjvSearchClause(item.query, 'quoted candidate ' + item.candidate);
     test.setTimeout(60000);
     const searchPage = await page.context().newPage();
     const quotedQuery = '"' + item.query + '"';
@@ -2136,6 +2182,7 @@ if (!fs.existsSync(SOURCE_SPECIFIC_QUOTED_PATH)) fs.writeFileSync(SOURCE_SPECIFI
 
 for (const item of SOURCE_SPECIFIC_QUOTED_SEARCHES) {
   test('Source-specific KJV clause candidate ' + item.candidate + ': ' + (item.quoted === false ? item.query : '"' + item.query + '"'), async ({ page }, testInfo) => {
+    assertKjvSearchClause(item.query, 'source-specific candidate ' + item.candidate);
     test.setTimeout(120000);
     const searchPage = await page.context().newPage();
     const searchTerm = item.quoted === false ? item.query : '"' + item.query + '"';
