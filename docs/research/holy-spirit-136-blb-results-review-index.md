@@ -147,3 +147,8 @@ These are contextual/source-wording findings, not doctrinal approvals or final-1
 ## Candidate 6 original-source recovery status
 
 A targeted Library search and review of the surviving reconciliation workbook and 250-point destination audit did not recover the original complete point statement or citation. The candidate register preserves only a truncated clause ending in an incomplete `8:` citation. The workbook's Batch 1 review already marks it REMOVE / REASSIGN from revised point 14. See [candidate 6 original-source recovery status](holy-spirit-136-candidate-6-original-source-recovery.md). Keep it UNMAPPED — REASSIGN and final-126 membership UNDECIDED until the original source is recovered; do not infer a citation from lexical overlap. No production changes.
+
+
+### Candidate 6 — expanded recovery audit
+
+The recovery report now records an inventory of all 19 accessible Library files, inspection of all three reconciliation workbook copies, and inspection of the diagnostic ZIP. None contains the original complete point statement or citation. The earliest workbook's Batch 1 review explicitly says REMOVE / REASSIGN from revised point 14; later generic `retained` status fields do not supersede that explicit source-mismatch decision. See [expanded candidate 6 source recovery](holy-spirit-136-candidate-6-original-source-recovery.md). External recovery of the original source remains the only unresolved dependency.
