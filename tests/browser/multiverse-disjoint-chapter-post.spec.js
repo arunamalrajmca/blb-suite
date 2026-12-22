@@ -872,6 +872,13 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             normalizeKjvPassageWords(term).join(' ')
           ).filter(Boolean))];
           const verses = KJV_CORPUS_VERSES || [];
+          const findKjvMatches = phraseWords => verses.filter(verse => {
+            const verseWords = normalizeKjvPassageWords(verse[3]);
+            for (let i = 0; i <= verseWords.length - phraseWords.length; i++) {
+              if (phraseWords.every((word, offset) => verseWords[i + offset] === word)) return true;
+            }
+            return false;
+          }).map(verse => ({ book:Number(verse[0]),chapter:Number(verse[1]),verse:Number(verse[2]) }));
           const phraseChecks = terms.map(phrase => {
             const phraseWords = normalizeKjvPassageWords(phrase);
             return {
@@ -879,14 +886,47 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
               // Compare normalized KJV word sequences, not raw display text:
               // capitalization and punctuation must not create false negatives.
               // The match remains exact and contiguous at word boundaries.
-              kjvMatches:verses.filter(verse => {
-                const verseWords = normalizeKjvPassageWords(verse[3]);
-                for (let i = 0; i <= verseWords.length - phraseWords.length; i++) {
-                  if (phraseWords.every((word, offset) => verseWords[i + offset] === word)) return true;
-                }
-                return false;
-              }).map(verse => ({ book:Number(verse[0]),chapter:Number(verse[1]),verse:Number(verse[2]) }))
+              kjvMatches:findKjvMatches(phraseWords)
             };
+          });
+
+          // A reconstructed candidate can contain a valid, more specific KJV
+          // clause even when the whole candidate is not verbatim. Recover only
+          // the longest exact contiguous KJV fragment (minimum four words),
+          // then submit that fragment to live BLB Criteria Search. This avoids
+          // weak 2–3-word starts and prevents broad contained fragments such as
+          // "the old man" from displacing "put off the old man".
+          const recoveredFragments = [];
+          for (const candidate of phraseChecks.filter(item => !item.kjvMatches.length)) {
+            const words = normalizeKjvPassageWords(candidate.phrase);
+            let recovered = null;
+            for (let length = words.length - 1; length >= 4 && !recovered; length--) {
+              for (let start = 0; start + length <= words.length; start++) {
+                const fragmentWords = words.slice(start, start + length);
+                const matches = findKjvMatches(fragmentWords);
+                if (matches.length) {
+                  recovered = {phrase:fragmentWords.join(' '),kjvMatches:matches};
+                  break;
+                }
+              }
+            }
+            if (recovered && !phraseChecks.some(item => item.phrase === recovered.phrase) &&
+                !recoveredFragments.some(item => item.phrase === recovered.phrase)) {
+              recoveredFragments.push(recovered);
+            }
+          }
+          const allPhraseChecks = [...phraseChecks,...recoveredFragments];
+          const searchablePhraseChecks = allPhraseChecks.filter(item => {
+            const words = item.phrase.split(' ');
+            if (words.length > 3) return true;
+            return !allPhraseChecks.some(other => {
+              if (other === item || !other.kjvMatches.length) return false;
+              const otherWords = other.phrase.split(' ');
+              if (otherWords.length <= words.length) return false;
+              return otherWords.some((_, index) =>
+                words.every((word, offset) => otherWords[index + offset] === word)
+              );
+            });
           });
           return {
             referenceCount:refs.length,
@@ -896,7 +936,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             contextTerms:context.terms || [],
             qualityCandidateCount:terms.length,
             qualityResults:quality.results || [],
-            phraseChecks,
+            phraseChecks:searchablePhraseChecks,
             searchBaseUrl:BLBShared.urls.blbSearch
           };
         }, sourcePoint.text);
