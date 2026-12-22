@@ -30,6 +30,8 @@ These reviews identify direct matches, unrelated lexical matches, broad multi-ve
 
 ## Immediate KJV context-window work
 
+- Selected point-relevant citations for candidates 1–5 and 7–20 now have preceding/result/following KJV windows in `holy-spirit-136-passage-context-windows-batch-1-continuation.md`. Candidate 6 remains separately documented with all 30 returned references context-window checked.
+
 - Candidate 6 (“eternal life”) has preceding/result/following KJV windows for all 30 returned verses in `holy-spirit-136-passage-context-review-batch-1.md`. This is a complete returned-reference window check for that candidate, but it does not resolve its source mapping.
 - Selected point-relevant citations for candidates 21–41 now have preceding/result/following KJV windows in `holy-spirit-136-passage-context-windows-batch-2.md`. This is a targeted context pass, not an exhaustive review of every lexical hit returned by each broad BLB search.
 - Selected point-relevant citations for candidates 42–64 now have preceding/result/following KJV windows in `holy-spirit-136-passage-context-windows-batch-3.md`. Candidates 56 (“all the saints”), 60 (unmapped paraphrase), and 62 (“will of God”) were intentionally left without guessed citations because the available query evidence does not isolate a source-specific passage.
@@ -41,7 +43,7 @@ These reviews identify direct matches, unrelated lexical matches, broad multi-ve
 
 ## Remaining work
 
-1. Add immediate context windows for candidates 1–20 beyond the already complete candidate 6 check, then review broad-query extras and unresolved source mappings.
+1. Review broad-query extras and unresolved source mappings; the selected-citation context-window pass now covers candidates 1–5 and 7–136, while candidates 56, 60, 62, 130, and 132 remain intentionally unresolved for lack of a unique passage.
 2. Review broad-query extras separately; do not claim every returned reference has been context-checked based on a selected-citation window.
 3. Reconcile candidate-level query results against the prior 24 + 62 case evidence, including shared references and cases where a search result appears under a different revised point. Pagination for the seven multi-page searches is complete.
 4. Resolve candidate 6's source attribution.
