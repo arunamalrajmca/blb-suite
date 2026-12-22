@@ -2203,7 +2203,7 @@ for (const item of SOURCE_SPECIFIC_QUOTED_SEARCHES) {
           const rel = 's_primary_0_' + pageNumber;
           const link = current.continuationLinks.find(item => item.rel === rel);
           if (!link) throw new Error('Missing BLB continuation control ' + rel + ' on page ' + (pageNumber - 1));
-          const rangeMatch = link.text.match(/(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+\\s*[–-]\\s*(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+/);
+          const rangeMatch = link.text.match(/(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+\s*[–-]\s*(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+/);
           if (!rangeMatch) throw new Error('Could not determine expected range for ' + rel + ': ' + link.text);
           await resultFrame.locator('#pageCont a[rel="' + rel + '"]').dispatchEvent('click');
           await resultFrame.waitForFunction(({ pageNumber, expectedRange }) => {
