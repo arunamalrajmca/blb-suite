@@ -10,7 +10,7 @@
 - 101 searches returned KJV result text; 30 returned zero KJV results.
 - Structured passage-link arrays: 0. This is an extractor limitation, not absence of result evidence: the captured BLB page text contains the result references and verse text.
 - 1,317 total verses reported across searches; 813 visible reference labels extracted from captured page text.
-- Seven result sets were paginated and only page 1 was captured (50 visible references each): candidates 13, 16, 19, 24, 39, 43, and 62. Their reported totals exceed the visible references.
+- Seven result sets were paginated in the first-pass run. Their complete page sets were captured later in run [50981385120](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120); see the pagination addendum below.
 
 ## Candidate-by-candidate initial result review
 
@@ -28,13 +28,13 @@
 | 10 | sin and death / P20 | Rom 8:2 plus nine other visible references | Rom 8:2 directly supports the claim and explicitly names the law of the Spirit of life in Christ Jesus. Other results include unrelated uses of sin and death. |
 | 11 | the law through love / P21 | Zero KJV results | Candidate wording is not retrievable as written. P21 cites Rom 8:4; use the actual KJV wording in a replacement query, not this composite paraphrase. |
 | 12 | the father's will / P22 | Jhn 6:39 plus 13 other visible references | John 6:39 is the intended direct phrase. It states the Father's will concerning the Son's keeping and raising those given to Him; it does not say the Spirit keeps believers focused on that will. |
-| 13 | sons of god / P28 | 50 visible references; 72 verses reported | Very broad and ambiguous: visible results include Genesis 6 and Job 1–2 as well as John 1:12 and Romans 8:14, 8:19. Requires context filtering; raw query cannot establish the intended believer/sonship claim. Page 2 was not captured. |
+| 13 | sons of god / P28 | 50 visible references; 72 verses reported | Very broad and ambiguous: visible results include Genesis 6 and Job 1–2 as well as John 1:12 and Romans 8:14, 8:19. Requires context filtering; raw query cannot establish the intended believer/sonship claim. The original full pagination is now captured: 72 references across two pages; see the addendum. |
 | 14 | adoption because he will / P29 | Zero KJV results | Composite paraphrase not found. The intended source distinction between the Spirit of adoption (Rom 8:15) and redemption of the body (Rom 8:23) should remain separate. |
 | 15 | we cry abba father / P29 | Rom 8:15 | Direct result. The verse explicitly says believers have received the Spirit of adoption, whereby they cry, Abba, Father. |
-| 16 | children of god / P30 | 50 visible references; 136 verses reported | Broad query. Visible matches include Matt 5:9, Luke 20:36, John 11:52; not all refer to the same group or context. Page 2–3 were not captured. |
+| 16 | children of god / P30 | 50 visible references; 136 verses reported | Broad query. Visible matches include Matt 5:9, Luke 20:36, John 11:52; not all refer to the same group or context. The original full pagination is now captured: 136 references across three pages; see the addendum. |
 | 17 | the manifestation of the sons of god / P31 | Rom 8:19 | Exact intended phrase. Context concerns creation's earnest expectation; the verse does not explicitly say the Spirit brings about the manifestation. |
 | 18 | until the redemption of our physical bodies / P32 | Zero KJV results | Composite paraphrase not found. Romans 8:23 uses “the redemption of our body”; retain the source's distinction from resurrection-body passages. |
-| 19 | by jesus christ / P34 | 50 visible references; 57 verses reported | Broad phrase with many unrelated results. Only the first 50 are captured; requires a shorter phrase tied to the exact cited passage. |
+| 19 | by jesus christ / P34 | 50 visible references; 57 verses reported | Broad phrase with many unrelated results. The full original search has 57 references across two pages; the query remains broad and requires a shorter phrase tied to the exact cited passage. |
 | 20 | christ through the spirit / P35 | Rom 15:19; Gal 3:14; Phil 1:19 and other results | Results contain distinct formulations: preaching the gospel by the power of the Spirit (Rom 15:19), receiving the promise of the Spirit through faith (Gal 3:14), and the supply of the Spirit of Jesus Christ (Phil 1:19). Do not merge these into one formula without reviewing the source claim and each context. |
 
 ## Outstanding work
@@ -45,3 +45,8 @@
 4. Review cited passages and immediate context before assigning manual relevance or doctrinal approval.
 5. Keep candidate 6 unmapped until its source attribution is resolved.
 6. Do not decide final-126 membership or begin production implementation.
+
+
+## Pagination addendum — original unquoted searches
+
+The original unquoted result sets for candidates 13, 16, and 19 have now been captured in full. Candidate 13: 72 references across 2 pages (50 + 22); candidate 16: 136 across 3 pages (50 + 50 + 36); candidate 19: 57 across 2 pages (50 + 7). All page totals reconcile exactly with BLB's reported verse totals; no within-candidate duplicates or capture errors. Full reference lists: workflow run [50981385120](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120), artifact [17515241683](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120/artifacts/17515241683). This completes pagination only; broad-query relevance and immediate-context review remain open.
