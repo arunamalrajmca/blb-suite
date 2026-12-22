@@ -1808,7 +1808,8 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       encodeURIComponent(item.query) + '&t=KJV';
     let captureError = '';
     let resultFrame = null;
-    let occurrenceSummary = '';
+    let lastFrameSnapshots = [];
+    let occurrenceSummary = ''
     let reportedOccurrences = null;
     let reportedVerses = null;
     let reportedTotalPages = null;
@@ -1846,8 +1847,17 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       navigationAttempts.push({ status: 'STARTED', url: searchUrl });
       const renderDeadline = Date.now() + 35000;
       while (Date.now() < renderDeadline && !resultFrame) {
+        lastFrameSnapshots = [];
         for (const frame of searchPage.frames()) {
           const body = await frame.locator('body').innerText().catch(() => '');
+          lastFrameSnapshots.push({
+            url: frame.url(),
+            title: await frame.title().catch(() => ''),
+            bodyExcerpt: body.slice(0, 5000),
+            bodyLength: body.length,
+            hasOccurrenceSummary: /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body),
+            hasPageMarker: /Page\s*1\s*\/\s*\d+/i.test(body)
+          });
           if (/occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body)) {
             resultFrame = frame;
             break;
@@ -1858,7 +1868,8 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       if (!resultFrame) {
         const nav = await navigation;
         throw new Error('BLB occurrence summary did not render within 35 seconds. Navigation: ' +
-          JSON.stringify(nav) + '; final URL: ' + searchPage.url());
+          JSON.stringify(nav) + '; final URL: ' + searchPage.url() +
+          '; frame snapshots: ' + JSON.stringify(lastFrameSnapshots));
       }
 
       const firstBody = await resultFrame.locator('body').innerText();
