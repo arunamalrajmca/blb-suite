@@ -1539,7 +1539,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       await searchPage.waitForTimeout(10000);
       for (const frame of searchPage.frames()) {
         const body = await frame.locator('body').innerText().catch(() => '');
-        if (new RegExp('Page\\s*1\\s*\\/\\s*' + item.pages, 'i').test(body) &&
+        if (new RegExp('Page\\s*1\\s*/\\s*' + item.pages, 'i').test(body) &&
             await frame.locator('a[rel="s_primary_0_2"]').count()) {
           resultFrame = frame;
           break;
@@ -1552,23 +1552,23 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         if (!await link.count()) throw new Error('Missing BLB continuation link ' + rel + ' for page ' + pageNumber + '.');
         const linkInfo = await link.evaluate(el => ({
           rel: el.getAttribute('rel') || '',
-          text: (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim(),
+          text: (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim(),
           outerHTML: el.outerHTML
         }));
-        const expectedRange = (linkInfo.text.match(/(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+\\s*[–-]\\s*(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+/) || [])[0] || '';
+        const expectedRange = (linkInfo.text.match(/(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+\s*[–-]\s*(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+/) || [])[0] || '';
         if (!expectedRange) throw new Error('Could not parse the expected KJV range from continuation link ' + rel + ': ' + linkInfo.text);
         await link.evaluate(el => el.dispatchEvent(new MouseEvent('click', {
           bubbles: true, cancelable: true, view: window
         })));
         await resultFrame.waitForFunction(({ pageNumber, totalPages, expectedRange }) => {
           const body = document.body?.innerText || '';
-          const marker = new RegExp('Page\\s*' + pageNumber + '\\s*\\/\\s*' + totalPages, 'i');
-          return marker.test(body) && body.replace(/\\s+/g, ' ').toLowerCase()
-            .includes(expectedRange.replace(/\\s+/g, ' ').toLowerCase());
+          const marker = new RegExp('Page\\s*' + pageNumber + '\\s*/\\s*' + totalPages, 'i');
+          return marker.test(body) && body.replace(/\s+/g, ' ').toLowerCase()
+            .includes(expectedRange.replace(/\s+/g, ' ').toLowerCase());
         }, { pageNumber, totalPages: item.pages, expectedRange }, { timeout: 20000 });
         const bodyText = await resultFrame.locator('body').innerText();
-        const pageMarker = (bodyText.match(/Page\\s*\\d+\\s*\\/\\s*\\d+/i) || [])[0] || '';
-        const displayedRange = (bodyText.match(/(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+\\s*[–-]\\s*(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+/) || [])[0] || '';
+        const pageMarker = (bodyText.match(/Page\s*\d+\s*\/\s*\d+/i) || [])[0] || '';
+        const displayedRange = (bodyText.match(/(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+\s*[–-]\s*(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+/) || [])[0] || '';
         const pagePassageLinks = await passageLinks(resultFrame).catch(() => []);
         const capture = {
           candidate: item.candidate, query: item.query, page: pageNumber, totalPages: item.pages,
@@ -1577,11 +1577,11 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           hash: await resultFrame.evaluate(() => location.hash),
           bodyText: bodyText.slice(0, 100000), pagePassageLinks,
           verified: pageMarker.toLowerCase().includes('page ' + pageNumber + ' / ' + item.pages) &&
-            bodyText.replace(/\\s+/g, ' ').toLowerCase().includes(expectedRange.toLowerCase())
+            bodyText.replace(/\s+/g, ' ').toLowerCase().includes(expectedRange.toLowerCase())
         };
         captures.push(capture);
         process.stdout.write('[PAGINATION CAPTURE ' + item.candidate + '] ' +
-          pageMarker + ' — ' + displayedRange + ' — passageLinks=' + pagePassageLinks.length + '\\n');
+          pageMarker + ' — ' + displayedRange + ' — passageLinks=' + pagePassageLinks.length + '\n');
       }
     } catch (error) {
       captureError = String(error?.stack || error);
@@ -1595,7 +1595,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         capturedContinuationPages: captures.length,
         expectedContinuationPages: item.pages - 1
       };
-      fs.appendFileSync(PAGINATION_CAPTURE_PATH, JSON.stringify(result) + '\\n');
+      fs.appendFileSync(PAGINATION_CAPTURE_PATH, JSON.stringify(result) + '\n');
       await testInfo.attach('candidate-' + item.candidate + '-pagination-captures.json', {
         body: JSON.stringify(result, null, 2), contentType: 'application/json'
       });
