@@ -44,3 +44,9 @@ Candidate 6 context window,preceding verse + result verse + following verse
 All returned-reference context windows completed across exhaustive candidates,1099
 Remaining original paginated candidates awaiting exhaustive context windows,0
 Boundary-aware context windows regenerated,18 all-result documents
+Quoted exact-phrase candidate variants captured,14
+New quoted single-page candidate variants captured,7
+New quoted single-page returned-reference entries,95
+Quoted variants with source-specific target present,9
+Quoted variants with mapped target absent,4
+Quoted variants with source mapping unresolved,1
