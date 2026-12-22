@@ -13,7 +13,7 @@ const exactKjvFollowUps = [
 ];
 
 const corpusSource = fs.readFileSync(path.join(process.cwd(), 'extension', 'kjv-corpus-verses.js'), 'utf8');
-const corpusVerses = [...corpusSource.matchAll(/\\[(\\d+),(\\d+),(\\d+),"([^"]*)"\\]/g)].map(match => ({
+const corpusVerses = [...corpusSource.matchAll(/\[(\d+),(\d+),(\d+),"([^"]*)"\]/g)].map(match => ({
   book:Number(match[1]), chapter:Number(match[2]), verse:Number(match[3]), text:match[4]
 }));
 
