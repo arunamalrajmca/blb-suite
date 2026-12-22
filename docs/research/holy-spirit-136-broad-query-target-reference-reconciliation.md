@@ -57,3 +57,29 @@ The prior quoted-query diagnostics are a separate evidence set. Compared with th
 The six non-candidate-24 quoted captures were preserved in run [50979439329](https://github.com/arunamalrajmca/blb-suite/actions/runs/50979439329), artifact [17514531899](https://github.com/arunamalrajmca/blb-suite/actions/runs/50979439329/artifacts/17514531899). Candidate 24's quoted 81-reference capture is separately documented in the PR pagination evidence.
 
 **Finding:** quotation substantially reduces broad multiword AND-search noise in six of these seven cases, but it does not guarantee a source-specific result. For example, quoted “sons of God” still returns Genesis 6 and Job 1–2 as well as Romans 8:14; quoted “by Jesus Christ” still does not retrieve the mapped Romans 8:28 passage; and quoted “will of God” still does not retrieve Ephesians 3:16–17. Preserve quoted and unquoted evidence separately, and prefer a distinctive KJV clause tied to the intended citation over either generic form.
+
+
+## Complete quoted-query comparison across the 14 high-volume candidates
+
+The earlier seven quoted diagnostics cover the original multi-page searches. A further seven quoted single-page captures have now passed in focused run [50992698843](https://github.com/arunamalrajmca/blb-suite/actions/runs/50992698843), artifact [17520285173](https://github.com/arunamalrajmca/blb-suite/actions/runs/50992698843/artifacts/17520285173). Their complete captured reference lists are in `holy-spirit-136-quoted-single-page-results.csv`.
+
+| Candidate | Unquoted verses | Quoted verses | Reduction | Source target in quoted results? |
+|---:|---:|---:|---:|---|
+| 4 — love of God | 43 | 13 | 69.8% | Yes — Rom. 5:5 |
+| 6 — eternal life | 30 | 26 | 13.3% | Unresolved — source mapping remains open |
+| 13 — sons of God | 72 | 11 | 84.7% | Yes — Rom. 8:14 |
+| 16 — children of God | 136 | 9 | 93.4% | Yes — Rom. 8:16 |
+| 19 — by Jesus Christ | 57 | 11 | 80.7% | No — Rom. 8:28 absent |
+| 24 — Lord Jesus Christ | 105 | 81 | 22.9% | Yes — Rom. 13:14 |
+| 39 — day by day | 116 | 11 | 90.5% | Yes — 2 Cor. 4:16 |
+| 43 — fear of God | 68 | 8 | 88.2% | Yes — 2 Cor. 7:1 |
+| 56 — all the saints | 29 | 9 | 69.0% | No — Eph. 2:19 absent |
+| 62 — will of God | 300 | 23 | 92.3% | No — Eph. 3:16–17 absent |
+| 70 — the old man | 40 | 7 | 82.5% | Yes — Eph. 4:22; Col. 3:9 |
+| 114 — father and Christ | 37 | 1 | 97.3% | No — 2 Thess. 2:16 absent; only 2 Tim. 1:2 returned |
+| 130 — good works | 23 | 16 | 30.4% | Yes — Titus 2:7 |
+| 132 — grace of God | 43 | 23 | 46.5% | Yes — Titus 2:11 |
+
+**Quoted-search result:** 9 mapped targets appear, 4 mapped targets are absent (candidates 19, 56, 62, 114), and candidate 6 remains unmapped. The candidate-24 quoted result is supported by its separate two-page capture, where Romans 13:14 is on page 1.
+
+Quotation is a useful retrieval precision aid, not a correctness guarantee. In particular, candidate 114's quoted contiguous phrase suppresses the intended 2 Thessalonians 2:16 result because the verse's wording does not contain the exact contiguous sequence “Father and Christ.” A distinctive KJV clause or direct citation search is preferable when the source wording is a paraphrase or joins separate clauses.
