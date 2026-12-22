@@ -1,9 +1,43 @@
 const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
 const inventory = require('../fixtures/source-review-correction-validation.js');
 
 const allAnchors = inventory.cases.flatMap(item =>
   (item.anchors || []).map(anchor => ({ point:item.point, ...anchor }))
 );
+
+const KJV_BOOK_NUMBERS = {
+  '1 Corinthians':46,
+  Romans:45,
+  Colossians:51,
+  Ephesians:49,
+  Galatians:48,
+  Philippians:50,
+  '2 Thessalonians':53
+};
+const corpusSource = fs.readFileSync(
+  path.join(__dirname, '../../extension/kjv-corpus-verses.js'),
+  'utf8'
+);
+const corpusAssignment = 'const KJV_CORPUS_VERSES = ';
+const corpusStart = corpusSource.indexOf(corpusAssignment);
+const corpusEnd = corpusSource.lastIndexOf('];') + 1;
+if (corpusStart < 0 || corpusEnd <= corpusStart) {
+  throw new Error('Could not locate the normalized KJV verse corpus assignment');
+}
+const corpusEntries = JSON.parse(corpusSource.slice(
+  corpusStart + corpusAssignment.length,
+  corpusEnd
+));
+const corpusByReference = new Map(corpusEntries.map(entry => [
+  entry[0] + ':' + entry[1] + ':' + entry[2],
+  entry[3]
+]));
+
+function normalizeKjvWords(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\\s+/).filter(Boolean);
+}
 
 function hasStandaloneAnd(value) {
   return /(^|\s)and(\s|$)/i.test(String(value || ''));
@@ -97,42 +131,33 @@ test('source-context inventory accounts for all 134 unchanged points and every p
   expect(inventory.notes.liveBlbStatus).toContain('point 25\'s earlier phrase contains');
 });
 
-test('every accepted anchor is an exact continuous phrase in its cited local KJV verse', async ({ extensionWorker }) => {
-  const checks = await extensionWorker.evaluate(async rows => {
-    await ensureKjvVerseCorpusLoaded();
-    const normalize = value => normalizeKjvPassageWords(value);
-    const containsSequence = (haystack, needle) => {
-      if (!needle.length || needle.length > haystack.length) return false;
-      for (let start = 0; start <= haystack.length - needle.length; start++) {
-        if (needle.every((word,index) => haystack[start + index] === word)) return true;
+test('every accepted anchor is an exact continuous phrase in its cited local KJV verse', async () => {
+  const checks = allAnchors.map(row => {
+    const phraseWords = normalizeKjvWords(row.phrase);
+    const references = row.refs.map(reference => {
+      const match = String(reference).match(/^(.*?)\\s+(\\d+):(\\d+)$/);
+      const bookNumber = match ? KJV_BOOK_NUMBERS[match[1]] : null;
+      const key = bookNumber && match
+        ? bookNumber + ':' + Number(match[2]) + ':' + Number(match[3])
+        : '';
+      const verseText = key ? corpusByReference.get(key) : null;
+      const verseWords = normalizeKjvWords(verseText || '');
+      let foundInCitedVerse = false;
+      for (let start = 0; start <= verseWords.length - phraseWords.length; start++) {
+        if (phraseWords.every((word,index) => verseWords[start + index] === word)) {
+          foundInCitedVerse = true;
+          break;
+        }
       }
-      return false;
-    };
-
-    return rows.map(row => {
-      const phraseWords = normalize(row.phrase);
-      const references = row.refs.map(reference => {
-        const match = String(reference).match(/^(.*?)\s+(\d+):(\d+)$/);
-        const book = match ? resolveBibleBook(match[1]) : null;
-        const verseText = book
-          ? getKjvVerseTextByRefKey(book.bookNumber, Number(match[2]), Number(match[3]))
-          : null;
-        const verseTexts = verseText ? [verseText] : [];
-        return {
-          reference,
-          bookResolved:Boolean(book),
-          foundInCitedVerse:verseTexts.some(text => containsSequence(normalize(text), phraseWords)),
-          verseTextCount:verseTexts.length
-        };
-      });
       return {
-        point:row.point,
-        phrase:row.phrase,
-        phraseWords,
-        references
+        reference,
+        bookResolved:Boolean(bookNumber),
+        foundInCitedVerse,
+        verseTextCount:verseText ? 1 : 0
       };
     });
-  }, allAnchors);
+    return {point:row.point,phrase:row.phrase,phraseWords,references};
+  });
 
   expect(checks).toHaveLength(allAnchors.length);
   for (const check of checks) {
