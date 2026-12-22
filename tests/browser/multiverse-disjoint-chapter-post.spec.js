@@ -484,7 +484,7 @@ test('250-point selection compares production baseline with context-preserving a
   });
 });
 
-test('experimental context quality stage rejects fragments, repairs obvious continuations, and preserves conjunctions', async ({ extensionWorker }) => {
+test('experimental context quality stage accepts only exact continuous KJV phrases without searchable and', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const examples = [
@@ -494,33 +494,44 @@ test('experimental context quality stage rejects fragments, repairs obvious cont
       {phrase:'press toward the', unit:'162. I press toward the mark for the prize.'},
       {phrase:'joy and peace', unit:'52. The Lord fills us with joy and peace in believing.'},
       {phrase:'rooted and grounded', unit:'128. That ye, being rooted and grounded in love.'},
+      {phrase:'comfort of the scriptures', unit:'51. Through patience and comfort of the scriptures might have hope.'},
       {phrase:'is love joy', unit:'108. His fruit is love, joy, peace, longsuffering.'},
       {phrase:'spirit the word', unit:'The Spirit and the Word work together.'},
       {phrase:'is the power', unit:'The Spirit is the power of God to us.'},
       {phrase:'to our works', unit:'The Lord is not according to our works.'},
       {phrase:'spirit is given', unit:'The fruit of the Spirit is given in all goodness.'}
     ];
-    return examples.map(item => ({
+    const classified = examples.map(item => ({
       ...item,
       result:classifyExperimentalContextResidualPhrase(item.phrase, item.unit)
     }));
+    const stage = buildExperimentalContextResidualQualityStage({
+      units:[
+        '52. The Lord fills us with joy and peace in believing.',
+        '51. Through patience and comfort of the scriptures might have hope.'
+      ],
+      candidates:[
+        {phrase:'joy and peace',unitIndex:0},
+        {phrase:'comfort of the scriptures',unitIndex:1}
+      ]
+    });
+    return {classified,stageTerms:stage.terms,stageRejected:stage.rejected.map(item=>item.phrase)};
   });
-  const byPhrase = Object.fromEntries(result.map(item => [item.phrase, item.result]));
-  expect(byPhrase['the law through'].status).toBe('recovered');
-  expect(byPhrase['the law through'].outputPhrase).toBe('the law through love');
-  expect(byPhrase['christ through the'].status).toBe('recovered');
-  expect(byPhrase['christ through the'].outputPhrase).toBe('christ through the spirit');
-  expect(byPhrase['up the gift'].status).toBe('recovered');
-  expect(byPhrase['up the gift'].outputPhrase).toBe('stirring up the gift');
+  const byPhrase = Object.fromEntries(result.classified.map(item => [item.phrase, item.result]));
+  for (const phrase of ['the law through','christ through the','up the gift','joy and peace','rooted and grounded']) {
+    expect(byPhrase[phrase].status).toBe('rejected');
+    expect(byPhrase[phrase].outputPhrase).toBeNull();
+  }
   expect(byPhrase['press toward the'].status).toBe('recovered');
   expect(byPhrase['press toward the'].outputPhrase).toBe('press toward the mark');
-  expect(byPhrase['joy and peace'].status).toBe('retained');
-  expect(byPhrase['rooted and grounded'].status).toBe('retained');
+  expect(byPhrase['comfort of the scriptures'].status).toBe('retained');
   expect(byPhrase['is love joy'].status).toBe('rejected');
   expect(byPhrase['spirit the word'].status).toBe('rejected');
   expect(byPhrase['is the power'].status).toBe('rejected');
   expect(byPhrase['to our works'].status).toBe('rejected');
   expect(byPhrase['spirit is given'].status).toBe('rejected');
+  expect(result.stageTerms).toEqual(['comfort of the scriptures']);
+  expect(result.stageRejected).toContain('joy and peace');
 });
 
 test('250-point selection experimental union preserves both extraction approaches and captures the complete comparison', async ({ extensionWorker }, testInfo) => {
