@@ -28,6 +28,24 @@ function atomicWrite(file, data) {
   fs.renameSync(temp, file);
 }
 function csvCell(value) { return '"' + String(value ?? '').replace(/"/g, '""') + '"'; }
+function extractVerseText(bodyExcerpt, reference) {
+  const lines = String(bodyExcerpt || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const target = String(reference || '').replace(/\s+/g, ' ').toLowerCase();
+  const referenceLine = /^(?:[1-3]\s*)?[a-z]{2,5}\s+\d+:\d+(?:-\d+)?$/i;
+  const stopLine = /^(?:sponsors|partner with the blb|search results in other versions|search results by book|blb searches|multi-verse retrieval|let's connect|daily devotionals)$/i;
+  const index = lines.findIndex(line => line.replace(/\s+/g, ' ').toLowerCase() === target);
+  if (index < 0) return '';
+  const verseLines = [];
+  for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+    const line = lines[cursor];
+    if (referenceLine.test(line) || stopLine.test(line)) break;
+    verseLines.push(line);
+  }
+  return verseLines.join(' ').replace(/\s+/g, ' ').trim().slice(0, 1200);
+}
+function normalizePhrase(value) {
+  return String(value || '').toLowerCase().match(/[a-z0-9]+/g)?.join(' ') || '';
+}
 function saveReports(rows, metadata) {
   const complete = rows.filter(Boolean);
   const summary = {
@@ -91,7 +109,15 @@ async function main() {
         const byPhrase = new Map(old.summary.results.map(x => [x.phrase, x]));
         results = allRows.map(row => {
           const previous = byPhrase.get(row.phrase);
-          return previous?.httpStatus === 200 && previous.hostname === 'www.blueletterbible.org' && !previous.navigationError && (previous.noResults || previous.uniqueKjvVerseLinkCount > 0) ? previous : undefined;
+          if (!(previous?.httpStatus === 200 && previous.hostname === 'www.blueletterbible.org' && !previous.navigationError && (previous.noResults || previous.uniqueKjvVerseLinkCount > 0))) return undefined;
+          // Enrich already-completed live searches from their saved full-page text.
+          // This repairs reference-only snippets without repeating BLB navigation.
+          const verses = (previous.verses || []).map(verse => {
+            const verseText = extractVerseText(previous.bodyExcerpt, verse.reference);
+            return verseText ? { ...verse, snippet: verseText } : verse;
+          });
+          const exactPhraseVerseCount = verses.filter(verse => normalizePhrase(verse.snippet).includes(normalizePhrase(row.phrase))).length;
+          return { ...previous, verses, exactPhraseVerseCount };
         });
         console.log('[RESUME] Reusing ' + results.filter(Boolean).length + ' successful searches; retrying incomplete/failed phrases.');
       }
