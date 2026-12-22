@@ -71,7 +71,8 @@ All five exact cases were included in the prior evidence and excluded from the l
 
 - First-pass review notes exist for all 136 candidate rows.
 - All 136 phrases have a BLB search attempt across the combined evidence.
-- Pagination is not yet complete.
+- Pagination is partially complete: diagnostic candidate 24 (`"lord jesus christ"`) has both pages captured and reconciled (50 + 31 = 81 unique references, matching BLB's reported 81 verses); the other six pagination candidates remain to be verified.
+- The observed 50-reference first page is provisional and is not yet treated as a universal page-size rule.
 - Immediate-context review of every returned reference is not complete.
 - Manual doctrinal approvals: 0.
 - Final-126 membership decisions: 0.
