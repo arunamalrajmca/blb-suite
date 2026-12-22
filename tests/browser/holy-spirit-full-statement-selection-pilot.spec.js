@@ -2129,21 +2129,21 @@ const SOURCE_SPECIFIC_QUOTED_SEARCHES = [
   { candidate: 62, target: 'Ephesians 3:17', query: 'Christ may dwell in your hearts by faith', expectedPath: '/kjv/eph/3/17/' },
   { candidate: 114, target: '2 Thessalonians 2:16', query: 'everlasting consolation', expectedPath: '/kjv/2th/2/16/' },
   // Independent multi-page control: prior live BLB capture returned 72 verses across 2 pages.
-  { candidate: 'pagination-control-13', target: 'Genesis 6:2', query: 'sons of god', expectedPath: '/kjv/gen/6/2/' }
+  { candidate: 'pagination-control-13', target: 'Genesis 6:2', query: 'sons of god', quoted: false, expectedPath: '/kjv/gen/6/2/' }
 ];
 const SOURCE_SPECIFIC_QUOTED_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-source-specific-quoted-searches.jsonl');
 if (!fs.existsSync(SOURCE_SPECIFIC_QUOTED_PATH)) fs.writeFileSync(SOURCE_SPECIFIC_QUOTED_PATH, '');
 
 for (const item of SOURCE_SPECIFIC_QUOTED_SEARCHES) {
-  test('Source-specific quoted KJV clause candidate ' + item.candidate + ': "' + item.query + '"', async ({ page }, testInfo) => {
+  test('Source-specific KJV clause candidate ' + item.candidate + ': ' + (item.quoted === false ? item.query : '"' + item.query + '"'), async ({ page }, testInfo) => {
     test.setTimeout(120000);
     const searchPage = await page.context().newPage();
-    const quotedQuery = '"' + item.query + '"';
+    const searchTerm = item.quoted === false ? item.query : '"' + item.query + '"';
     const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
-      encodeURIComponent(quotedQuery) + '&t=KJV';
+      encodeURIComponent(searchTerm) + '&t=KJV';
     const result = {
-      candidate: item.candidate, target: item.target, query: quotedQuery,
-      unquotedClause: item.query, expectedPath: item.expectedPath, searchUrl,
+      candidate: item.candidate, target: item.target, query: searchTerm,
+      quoted: item.quoted !== false, unquotedClause: item.query, expectedPath: item.expectedPath, searchUrl,
       status: 'CAPTURE_PENDING', pages: []
     };
     let resultFrame = null;
