@@ -882,7 +882,9 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             references:refs.map(ref => ref.url || ref.reference || ''),
             residualText:remaining,
             candidateCount:(context.terms || []).length,
+            contextTerms:context.terms || [],
             qualityCandidateCount:terms.length,
+            qualityResults:quality.results || [],
             phraseChecks,
             searchBaseUrl:BLBShared.urls.blbSearch
           };
@@ -891,7 +893,10 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         report.referenceCount = extracted.referenceCount;
         report.references = extracted.references;
         report.candidateCount = extracted.candidateCount;
+        report.contextTerms = extracted.contextTerms;
         report.qualityCandidateCount = extracted.qualityCandidateCount;
+        report.residualText = extracted.residualText;
+        report.qualityResults = extracted.qualityResults;
         report.phrases = extracted.phraseChecks.map(item => ({
           phrase:item.phrase,
           kjvMatchCount:item.kjvMatches.length,
@@ -903,6 +908,13 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           report.status = 'failed';
           report.error = 'Non-KJV or non-verbatim candidate phrase(s) rejected before BLB submission.';
           report.nonKjvPhrases = nonKjv.map(item => item.phrase);
+          console.log('HOLY_SPIRIT_250_REJECTION_DETAIL ' + JSON.stringify({
+            item:sourcePoint.number,
+            residualText:report.residualText,
+            contextTerms:report.contextTerms,
+            qualityResults:report.qualityResults,
+            rejectedPhrases:report.nonKjvPhrases
+          }));
           throw new Error(report.error + ' ' + report.nonKjvPhrases.join(' | '));
         }
 
