@@ -2127,7 +2127,9 @@ const SOURCE_SPECIFIC_QUOTED_SEARCHES = [
   { candidate: 56, target: 'Ephesians 2:19', query: 'fellowcitizens with the saints', expectedPath: '/kjv/eph/2/19/' },
   { candidate: 62, target: 'Ephesians 3:16', query: 'strengthened with might by his Spirit', expectedPath: '/kjv/eph/3/16/' },
   { candidate: 62, target: 'Ephesians 3:17', query: 'Christ may dwell in your hearts by faith', expectedPath: '/kjv/eph/3/17/' },
-  { candidate: 114, target: '2 Thessalonians 2:16', query: 'everlasting consolation', expectedPath: '/kjv/2th/2/16/' }
+  { candidate: 114, target: '2 Thessalonians 2:16', query: 'everlasting consolation', expectedPath: '/kjv/2th/2/16/' },
+  // Independent multi-page control: prior live BLB capture returned 72 verses across 2 pages.
+  { candidate: 'pagination-control-13', target: 'Genesis 6:2', query: 'sons of god', expectedPath: '/kjv/gen/6/2/' }
 ];
 const SOURCE_SPECIFIC_QUOTED_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-source-specific-quoted-searches.jsonl');
 if (!fs.existsSync(SOURCE_SPECIFIC_QUOTED_PATH)) fs.writeFileSync(SOURCE_SPECIFIC_QUOTED_PATH, '');
