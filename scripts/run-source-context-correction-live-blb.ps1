@@ -14,10 +14,11 @@ Write-Host "[CHECK] Repository: $repoRoot"
 
 $branch = (git branch --show-current).Trim()
 if ($LASTEXITCODE -ne 0) { Stop-Run "Unable to read the current Git branch." }
-if ($branch -ne 'tools/local-live-blb-criteria-comparison') {
-    Stop-Run "Wrong branch '$branch'. Switch to tools/local-live-blb-criteria-comparison first. No files were changed."
+$allowedBranches = @('tools/local-live-blb-criteria-comparison', 'fix/source-context-blb-frame-extraction')
+if ($branch -notin $allowedBranches) {
+    Stop-Run "Wrong branch '$branch'. Switch to one of the designated diagnostic branches first. No files were changed."
 }
-Write-Host "[OK] Correct diagnostic branch."
+Write-Host "[OK] Correct diagnostic branch: $branch"
 
 $changes = @(git status --porcelain)
 if ($LASTEXITCODE -ne 0) { Stop-Run "Unable to check Git working-tree status." }
