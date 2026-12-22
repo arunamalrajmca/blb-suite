@@ -15,7 +15,7 @@ This is an evidence reconciliation, not approval of the 136 phrases and not a de
 - Those 131 attempts produced KJV result text for 101 candidates and confirmed zero KJV results for 30; there were no navigation errors or test errors.
 - The rendered page text contained 813 visible KJV reference labels and 1,317 total reported verse matches.
 - Structured passage-link extraction returned zero links. References were read from captured rendered result text, not from a successful structured-link extractor.
-- Seven searches reported multiple result pages. Only their first pages are presently verified. Later-page capture remains pending; do not treat first-page counts as complete result sets.
+- Seven original searches reported multiple result pages. All 21 pages are now captured: 854 unique KJV references across the seven original unquoted queries, matching each BLB verse total exactly with zero within-candidate duplicates. Full page-by-page evidence is recorded in `holy-spirit-136-pagination-capture.md` and artifact `17515241683` from run `50981385120`.
 
 ## Candidate-to-source reconciliation
 
@@ -61,8 +61,8 @@ All five exact cases were included in the prior evidence and excluded from the l
 
 ## Remaining reconciliation gates
 
-1. **Complete:** reconcile all seven quoted pagination diagnostics. Six were verified as single-page results; candidate 24 was fully captured across two pages.
-2. Update the 136-candidate register with relevant returned references and page coverage where candidate-to-source mapping is established; retain zero-result and capture-status distinctions.
+1. **Complete:** reconcile all seven quoted pagination diagnostics and all seven original unquoted multi-page searches. The original searches now have 21/21 pages and 854/854 unique references reconciled to BLB totals.
+2. Update the 136-candidate register with the captured original-query references and page coverage where candidate-to-source mapping is established; retain zero-result and capture-status distinctions.
 3. Reconcile every candidate's source-context mapping against its corresponding revised statement and all relevant prior/new BLB tests. Resolve candidate 6 explicitly.
 4. Review each relevant returned passage and its immediate KJV context; broad searches and cross-point overlaps require special scrutiny.
 5. Record retain, revise, separate, or omit recommendations with reasons. Keep doctrinal approval and final-126 membership undecided until this review is complete.
