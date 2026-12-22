@@ -400,6 +400,17 @@ jobs:
             else
               npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep "$MATRIX_GREP"
             fi
+      - name: Export per-source-point JSONL checkpoint
+        if: ${{ always() && matrix.group == 'multiverse-disjoint-chapter-post' }}
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          checkpoint="$RUNNER_TEMP/blb-ci-checkpoints/reference-matrix-multiverse-disjoint-chapter-post/holy-spirit-250-point-live-results.jsonl"
+          if [[ -f "$checkpoint" ]]; then
+            cp "$checkpoint" artifacts/holy-spirit-250-point-live-results.jsonl
+          else
+            echo "No per-source-point checkpoint was created in this attempt."
+          fi
       - name: Upload Playwright diagnostics — ${{ matrix.group }}
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -408,6 +419,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            artifacts/
           if-no-files-found: ignore
           retention-days: 14
 
