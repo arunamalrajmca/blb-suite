@@ -5,7 +5,7 @@
 | # | Candidate / revised point | Actual BLB KJV result evidence | Initial relevance note |
 |---:|---|---|---|
 | 42 | cleanse ourselves from all filthiness of flesh / P90 | 2Co 7:1 | Exact intended verse. It instructs believers to cleanse themselves from filthiness of flesh and spirit, perfecting holiness in the fear of God; the verse does not explicitly name the Spirit as the agent enabling the cleansing. |
-| 43 | fear of god / P90 | 50 visible references; 68 verses reported | Broad phrase with many unrelated contexts (e.g. Gen 20:11, 2Sam 23:3, 2Chr 20:29). First page only; not a precise selector for 2Cor 7:1. |
+| 43 | fear of god / P90 | 50 visible references; 68 verses reported | Broad phrase with many unrelated contexts (e.g. Gen 20:11, 2Sam 23:3, 2Chr 20:29). Full original pagination is now captured: 68 references across two pages; not a precise selector for 2Cor 7:1. |
 | 44 | is able to make all grace abound toward us / P92 | Zero results | Candidate wording differs from the KJV wording in 2Cor 9:8 (“toward you”). Test a corrected exact phrase. |
 | 45 | always having all sufficiency in all things / P93 | 2Co 9:8 | Direct and specific. The verse says God is able to make grace abound toward the recipients so they may abound to every good work. |
 | 46 | may abound to every good work / P94 | 2Co 9:8 | Direct result; same verse as candidate 45. Keep the two candidate claims distinct if the source separates God's provision from the resulting good works. |
@@ -23,10 +23,15 @@
 | 59 | the manifold wisdom of god / P124 | Eph 3:10 | Direct result. The verse says God's manifold wisdom is made known by the church to principalities and powers in heavenly places; context is the mystery and Paul's ministry (Eph 3:1–12). |
 | 60 | god because we are in christ / P125 | Zero results | Composite paraphrase not found. The intended citation should be reviewed and a phrase taken from its KJV wording. |
 | 61 | christ may dwell in our hearts / P127 | Zero results | The wording is a paraphrase of Ephesians 3:17 (“that Christ may dwell in your hearts by faith”). Test that exact phrase. |
-| 62 | will of god / P127 | 50 visible references; 300 verses reported | Extremely broad, with six result pages. First visible result is Mark 3:35; the result set cannot identify the intended Ephesians 3 context. Additional pages not captured. |
+| 62 | will of god / P127 | 50 visible references; 300 verses reported | Extremely broad, with six result pages. First visible result is Mark 3:35; the result set cannot identify the intended Ephesians 3 context. Full original pagination is now captured: 300 references across six pages. |
 | 63 | rooted and grounded / P128 | Eph 3:17 | Direct result; the verse says believers are rooted and grounded in love, in the context of Paul's prayer that Christ dwell in their hearts by faith. |
 | 64 | the love of christ which passeth knowledge / P129 | Eph 3:19 | Direct result. Ephesians 3:19 says to know the love of Christ which passeth knowledge, that believers might be filled with all the fulness of God. |
 
 ## Outstanding work
 
 Continue candidate review from 65 onward. Candidate result pages are not complete for paginated searches; full result capture and immediate-context review remain necessary. Search relevance is not doctrinal approval.
+
+
+## Pagination addendum — original unquoted searches
+
+The original unquoted result sets for candidates 43 and 62 have now been captured in full. Candidate 43: 68 references across 2 pages (50 + 18); candidate 62: 300 references across 6 pages (50 + 50 + 50 + 50 + 50 + 50). Both totals reconcile exactly with BLB's reported verse totals; no within-candidate duplicates or capture errors. Full reference lists: workflow run [50981385120](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120), artifact [17515241683](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120/artifacts/17515241683). This completes pagination only; broad-query relevance and immediate-context review remain open.
