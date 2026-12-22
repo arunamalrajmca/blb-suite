@@ -741,6 +741,18 @@ small{color:#555}.warning{border-left:4px solid #a66;padding:8px 12px;background
 
 
 
+function isExpectedBlbCriteriaFrameUrl(frameUrl, expectedPhrase) {
+  try {
+    const parsed = new URL(frameUrl);
+    const normalize = value => String(value || '').trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+    return /(^|\\.)blueletterbible\\.org$/i.test(parsed.hostname) &&
+      /\\/search\\/search\\.cfm$/i.test(parsed.pathname) &&
+      normalize(parsed.searchParams.get('Criteria')) === normalize(expectedPhrase);
+  } catch {
+    return false;
+  }
+}
+
 const holySpirit250Fs = require('node:fs');
 const holySpirit250Path = require('node:path');
 const holySpirit250PointFixture = holySpirit250Fs.readFileSync(
@@ -785,6 +797,17 @@ if (holySpirit250SourcePoints.length !== 250 ||
     new Set(holySpirit250SourcePoints.map(point => point.number)).size !== 250) {
   throw new Error('Expected exactly 250 uniquely numbered Holy Spirit source points.');
 }
+
+test('live BLB result-frame matcher rejects a stale previous Criteria query', async () => {
+  const previous = 'https://www.blueletterbible.org/search/search.cfm?Criteria=by+jesus+christ&t=KJV#s=s_primary_0_2';
+  const requested = 'https://www.blueletterbible.org/search/search.cfm?Criteria=through+the+spirit&t=KJV';
+  expect(isExpectedBlbCriteriaFrameUrl(previous, 'through the spirit')).toBe(false);
+  expect(isExpectedBlbCriteriaFrameUrl(requested, 'through the spirit')).toBe(true);
+  expect(isExpectedBlbCriteriaFrameUrl(
+    'https://www.blueletterbible.org/search/search.cfm?Criteria=Through%20the%20Spirit&t=KJV',
+    'through the spirit'
+  )).toBe(true);
+});
 
 test.describe('250 independently tracked Holy Spirit source points — live BLB KJV Criteria Search', () => {
   test.describe.configure({ mode:'parallel' });
@@ -903,20 +926,45 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             return {completed:false,error:navigationError};
           });
 
+          // Wait for the requested top-level navigation before inspecting
+          // frames. Scanning while page.goto() is pending can accept the
+          // previous phrase's still-live result frame.
+          await navigation;
+
+          const normalizeCriteria = value => String(value || '')
+            .trim()
+            .replace(/\\s+/g,' ')
+            .toLocaleLowerCase();
+          const expectedCriteria = normalizeCriteria(phraseCheck.phrase);
           const renderDeadline = Date.now() + 35000;
           while (Date.now() < renderDeadline && !resultFrame) {
             frameSnapshots = [];
             for (const frame of page.frames()) {
-              const body = await frame.locator('body').innerText().catch(() => '');
-              const hasSummary = /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
+              const frameUrl = frame.url();
+              let frameCriteria = '';
+              let isBlbCriteriaFrame = false;
+              try {
+                const parsedFrameUrl = new URL(frameUrl);
+                isBlbCriteriaFrame = /(^|\\.)blueletterbible\\.org$/i.test(parsedFrameUrl.hostname) &&
+                  /\\/search\\/search\\.cfm$/i.test(parsedFrameUrl.pathname);
+                frameCriteria = parsedFrameUrl.searchParams.get('Criteria') || '';
+              } catch {}
+              const matchesRequestedCriteria = isBlbCriteriaFrame &&
+                normalizeCriteria(frameCriteria) === expectedCriteria;
+              const body = matchesRequestedCriteria
+                ? await frame.locator('body').innerText().catch(() => '')
+                : '';
+              const hasSummary = /occurs?\\s+[\\d,]+\\s+times?\\s+in\\s+[\\d,]+\\s+verses?/i.test(body);
               const hasNoResults = /no results|no verses found|no matches/i.test(body);
               frameSnapshots.push({
-                url:frame.url(),
+                url:frameUrl,
+                criteria:frameCriteria,
+                matchesRequestedCriteria,
                 bodyExcerpt:body.slice(0,1200),
                 hasSummary,
                 hasNoResults
               });
-              if (hasSummary || hasNoResults) {
+              if (matchesRequestedCriteria && (hasSummary || hasNoResults)) {
                 resultFrame = frame;
                 break;
               }
