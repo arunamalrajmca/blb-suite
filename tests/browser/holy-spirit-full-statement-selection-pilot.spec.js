@@ -1795,7 +1795,7 @@ const PAGINATION_CAPTURE_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-
 if (!fs.existsSync(PAGINATION_CAPTURE_PATH)) fs.writeFileSync(PAGINATION_CAPTURE_PATH, '');
 
 for (const item of PAGINATED_CANDIDATE_SEARCHES) {
-  test('Pagination reconciliation — remaining candidate ' + item.candidate, async ({ page }, testInfo) => {
+  test('Pagination diagnostic capture remaining Criteria Search pages candidate ' + item.candidate, async ({ page }, testInfo) => {
     test.setTimeout(120000);
     test.skip(item.candidate === 24,
       'Candidate 24 already has a verified complete two-page capture.');
