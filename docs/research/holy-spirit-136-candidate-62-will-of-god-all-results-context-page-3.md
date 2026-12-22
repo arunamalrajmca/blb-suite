@@ -26,6 +26,7 @@ Ezra 7:27 — Blessed be the LORD God of our fathers, which hath put such a thin
 ### Nehemiah 2:20
 Nehemiah 2:19 — But when Sanballat the Horonite, and Tobiah the servant, the Ammonite, and Geshem the Arabian, heard it, they laughed us to scorn, and despised us, and said, What is this thing that ye do? will ye rebel against the king?
 **Nehemiah 2:20 — Then answered I them, and said unto them, The God of heaven, he will prosper us; therefore we his servants will arise and build: but ye have no portion, nor right, nor memorial, in Jerusalem.**
+Nehemiah 3:1 — Then Eliashib the high priest rose up with his brethren the priests, and they builded the sheep gate; they sanctified it, and set up the doors of it; even unto the tower of Meah they sanctified it, unto the tower of Hananeel.
 
 ### Nehemiah 6:10
 Nehemiah 6:9 — For they all made us afraid, saying, Their hands shall be weakened from the work, that it be not done. Now therefore, O God, strengthen my hands.
@@ -35,6 +36,7 @@ Nehemiah 6:11 — And I said, Should such a man as I flee? and who is there, tha
 ### Nehemiah 10:39
 Nehemiah 10:38 — And the priest the son of Aaron shall be with the Levites, when the Levites take tithes: and the Levites shall bring up the tithe of the tithes unto the house of our God, to the chambers, into the treasure house.
 **Nehemiah 10:39 — For the children of Israel and the children of Levi shall bring the offering of the corn, of the new wine, and the oil, unto the chambers, where are the vessels of the sanctuary, and the priests that minister, and the porters, and the singers: and we will not forsake the house of our God.**
+Nehemiah 11:1 — And the rulers of the people dwelt at Jerusalem: the rest of the people also cast lots, to bring one of ten to dwell in Jerusalem the holy city, and nine parts to dwell in other cities.
 
 ### Job 27:11
 Job 27:10 — Will he delight himself in the Almighty? will he always call upon God?
@@ -104,12 +106,15 @@ Psalms 49:16 — Be not thou afraid when one is made rich, when the glory of his
 ### Psalms 50:23
 Psalms 50:22 — Now consider this, ye that forget God, lest I tear you in pieces, and there be none to deliver.
 **Psalms 50:23 — Whoso offereth praise glorifieth me: and to him that ordereth his conversation aright will I shew the salvation of God.**
+Psalms 51:1 — To the chief Musician, A Psalm of David, when Nathan the prophet came unto him, after he had gone in to Bathsheba. Have mercy upon me, O God, according to thy lovingkindness: according unto the multitude of thy tender mercies blot out my transgressions.
 
 ### Psalms 55:23
 Psalms 55:22 — Cast thy burden upon the LORD, and he shall sustain thee: he shall never suffer the righteous to be moved.
 **Psalms 55:23 — But thou, O God, shalt bring them down into the pit of destruction: bloody and deceitful men shall not live out half their days; but I will trust in thee.**
+Psalms 56:1 — To the chief Musician upon Jonathelemrechokim, Michtam of David, when the Philistines took him in Gath. Be merciful unto me, O God: for man would swallow me up; he fighting daily oppresseth me.
 
 ### Psalms 57:1
+Psalms 56:13 — For thou hast delivered my soul from death: wilt not thou deliver my feet from falling, that I may walk before God in the light of the living?
 **Psalms 57:1 — To the chief Musician, Altaschith, Michtam of David, when he fled from Saul in the cave. Be merciful unto me, O God, be merciful unto me: for my soul trusteth in thee: yea, in the shadow of thy wings will I make my refuge, until these calamities be overpast.**
 Psalms 57:2 — I will cry unto God most high; unto God that performeth all things for me.
 
@@ -121,6 +126,7 @@ Psalms 59:10 — The God of my mercy shall prevent me: God shall let me see my d
 ### Psalms 59:17
 Psalms 59:16 — But I will sing of thy power; yea, I will sing aloud of thy mercy in the morning: for thou hast been my defence and refuge in the day of my trouble.
 **Psalms 59:17 — Unto thee, O my strength, will I sing: for God is my defence, and the God of my mercy.**
+Psalms 60:1 — To the chief Musician upon Shushaneduth, Michtam of David, to teach; when he strove with Aramnaharaim and with Aramzobah, when Joab returned, and smote of Edom in the valley of salt twelve thousand. O God, thou hast cast us off, thou hast scattered us, thou hast been displeased; O turn thyself to us again.
 
 ### Psalms 60:6
 Psalms 60:5 — That thy beloved may be delivered; save with thy right hand, and hear me.
@@ -128,6 +134,7 @@ Psalms 60:5 — That thy beloved may be delivered; save with thy right hand, and
 Psalms 60:7 — Gilead is mine, and Manasseh is mine; Ephraim also is the strength of mine head; Judah is my lawgiver;
 
 ### Psalms 63:1
+Psalms 62:12 — Also unto thee, O Lord, belongeth mercy: for thou renderest to every man according to his work.
 **Psalms 63:1 — A Psalm of David, when he was in the wilderness of Judah. O God, thou art my God; early will I seek thee: my soul thirsteth for thee, my flesh longeth for thee in a dry and thirsty land, where no water is;**
 Psalms 63:2 — To see thy power and thy glory, so as I have seen thee in the sanctuary.
 
@@ -172,6 +179,7 @@ Psalms 95:6 — O come, let us worship and bow down: let us kneel before the LOR
 Psalms 95:8 — Harden not your heart, as in the provocation, and as in the day of temptation in the wilderness:
 
 ### Psalms 108:1
+Psalms 107:43 — Whoso is wise, and will observe these things, even they shall understand the lovingkindness of the LORD.
 **Psalms 108:1 — A Song or Psalm of David. O God, my heart is fixed; I will sing and give praise, even with my glory.**
 Psalms 108:2 — Awake, psaltery and harp: I myself will awake early.
 
@@ -188,6 +196,7 @@ Psalms 119:116 — Uphold me according unto thy word, that I may live: and let m
 ### Psalms 122:9
 Psalms 122:8 — For my brethren and companions' sakes, I will now say, Peace be within thee.
 **Psalms 122:9 — Because of the house of the LORD our God I will seek thy good.**
+Psalms 123:1 — A Song of degrees. Unto thee lift I up mine eyes, O thou that dwellest in the heavens.
 
 ### Psalms 143:10
 Psalms 143:9 — Deliver me, O LORD, from mine enemies: I flee unto thee to hide me.
@@ -200,6 +209,7 @@ Psalms 144:8 — Whose mouth speaketh vanity, and their right hand is a right ha
 Psalms 144:10 — It is he that giveth salvation unto kings: who delivereth David his servant from the hurtful sword.
 
 ### Psalms 145:1
+Psalms 144:15 — Happy is that people, that is in such a case: yea, happy is that people, whose God is the LORD.
 **Psalms 145:1 — David's Psalm of praise. I will extol thee, my God, O king; and I will bless thy name for ever and ever.**
 Psalms 145:2 — Every day will I bless thee; and I will praise thy name for ever and ever.
 
@@ -224,6 +234,7 @@ Isaiah 14:12 — How art thou fallen from heaven, O Lucifer, son of the morning!
 Isaiah 14:14 — I will ascend above the heights of the clouds; I will be like the most High.
 
 ### Isaiah 25:1
+Isaiah 24:23 — Then the moon shall be confounded, and the sun ashamed, when the LORD of hosts shall reign in mount Zion, and in Jerusalem, and before his ancients gloriously.
 **Isaiah 25:1 — O LORD, thou art my God; I will exalt thee, I will praise thy name; for thou hast done wonderful things; thy counsels of old are faithfulness and truth.**
 Isaiah 25:2 — For thou hast made of a city an heap; of a defenced city a ruin: a palace of strangers to be no city; it shall never be built.
 
@@ -233,6 +244,7 @@ Isaiah 25:7 — And he will destroy in this mountain the face of the covering ca
 Isaiah 25:9 — And it shall be said in that day, Lo, this is our God; we have waited for him, and he will save us: this is the LORD; we have waited for him, we will be glad and rejoice in his salvation.
 
 ### Isaiah 26:1
+Isaiah 25:12 — And the fortress of the high fort of thy walls shall he bring down, lay low, and bring to the ground, even to the dust.
 **Isaiah 26:1 — In that day shall this song be sung in the land of Judah; We have a strong city; salvation will God appoint for walls and bulwarks.**
 Isaiah 26:2 — Open ye the gates, that the righteous nation which keepeth the truth may enter in.
 
