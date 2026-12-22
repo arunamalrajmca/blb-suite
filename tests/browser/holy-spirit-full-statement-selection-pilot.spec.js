@@ -1666,14 +1666,14 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         const pageContAnchors = Array.from(pageCont?.querySelectorAll('a[rel^="s_primary_0_"]') || [])
           .map(el => ({
             rel: el.getAttribute('rel') || '',
-            pageIndex: Number((el.getAttribute('rel')?.match(/_(\\d+)$/) || [])[1]),
+            pageIndex: Number((el.getAttribute('rel')?.match(/_(\d+)$/) || [])[1]),
             text: clean(el.innerText || el.textContent),
             visible: visible(el),
             href: el.getAttribute('href') || '',
             outerHTML: (el.outerHTML || '').slice(0, 1200)
           }));
         const pageTwo = pageCont?.querySelector('a[rel="s_primary_0_2"]') || null;
-        const pageOneMarker = clean(document.body?.innerText || '').match(/Page\\s*1\\s*\\/\\s*\\d+/i);
+        const pageOneMarker = clean(document.body?.innerText || '').match(/Page\s*1\s*\/\s*\d+/i);
         return {
           url: location.href, hash: location.hash,
           pageContFound: !!pageCont,
