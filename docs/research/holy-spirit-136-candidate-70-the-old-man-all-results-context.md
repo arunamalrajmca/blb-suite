@@ -180,6 +180,7 @@ Luke 5:38 — But new wine must be put into new bottles; and both are preserved.
 ### Luke 5:39
 Luke 5:38 — But new wine must be put into new bottles; and both are preserved.
 **Luke 5:39 — No man also having drunk old wine straightway desireth new: for he saith, The old is better.**
+Luke 6:1 — And it came to pass on the second sabbath after the first, that he went through the corn fields; and his disciples plucked the ears of corn, and did eat, rubbing them in their hands.
 
 ### John 3:4
 John 3:3 — Jesus answered and said unto him, Verily, verily, I say unto thee, Except a man be born again, he cannot see the kingdom of God.
@@ -204,3 +205,4 @@ Romans 6:7 — For he that is dead is freed from sin.
 ### 2 Peter 1:21
 2 Peter 1:20 — Knowing this first, that no prophecy of the scripture is of any private interpretation.
 **2 Peter 1:21 — For the prophecy came not in old time by the will of man: but holy men of God spake as they were moved by the Holy Ghost.**
+2 Peter 2:1 — But there were false prophets also among the people, even as there shall be false teachers among you, who privily shall bring in damnable heresies, even denying the Lord that bought them, and bring upon themselves swift destruction.
