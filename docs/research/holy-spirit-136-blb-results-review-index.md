@@ -34,12 +34,13 @@ These reviews identify direct matches, unrelated lexical matches, broad multi-ve
 - Selected point-relevant citations for candidates 21–41 now have preceding/result/following KJV windows in `holy-spirit-136-passage-context-windows-batch-2.md`. This is a targeted context pass, not an exhaustive review of every lexical hit returned by each broad BLB search.
 - Selected point-relevant citations for candidates 42–64 now have preceding/result/following KJV windows in `holy-spirit-136-passage-context-windows-batch-3.md`. Candidates 56 (“all the saints”), 60 (unmapped paraphrase), and 62 (“will of God”) were intentionally left without guessed citations because the available query evidence does not isolate a source-specific passage.
 - Selected point-relevant citations for candidates 65–88 now have preceding/result/following KJV windows in `holy-spirit-136-passage-context-windows-batch-4.md`. This batch records the agency mismatch in candidate 68, the separate contexts for candidate 73 and 83, the phrase/source mismatch in candidate 81, and the syntax distinction in candidate 88.
+- Selected point-relevant citations for candidates 89–113 now have preceding/result/following KJV windows in `holy-spirit-136-passage-context-windows-batch-5.md`. The batch keeps distinct passages and clauses separate, including candidates 90, 91, 103–106, and 108; candidate 101's three-source composite; and the different contexts for candidate 105's 2 Timothy and Romans references.
 - The new windows preserve distinctions between direct textual support, related passages, separate clauses, and unrelated lexical matches. In particular, the two resurrection passages for candidate 29, the two joy-and-peace passages for candidate 27, and the two inward-man passages for candidate 40 remain separate rather than being combined into one proposition.
 - Candidate 32 remains tied to the prior-86 evidence and is not counted as a new query in this batch.
 
 ## Remaining work
 
-1. Continue targeted immediate-context review for candidates outside 21–88, prioritizing passages that directly correspond to the source wording or revised-point citation.
+1. Continue targeted immediate-context review for candidates outside 21–113, prioritizing passages that directly correspond to the source wording or revised-point citation.
 2. Review broad-query extras separately; do not claim every returned reference has been context-checked based on a selected-citation window.
 3. Reconcile candidate-level query results against the prior 24 + 62 case evidence, including shared references and cases where a search result appears under a different revised point. Pagination for the seven multi-page searches is complete.
 4. Resolve candidate 6's source attribution.
