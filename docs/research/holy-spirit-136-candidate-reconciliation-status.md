@@ -82,7 +82,7 @@ All five exact cases were included in the prior evidence and excluded from the l
 - The seven original paginated candidate rows (13, 16, 19, 24, 39, 43, 62) are now updated in `holy-spirit-136-candidate-register.csv` with exact BLB verse totals, per-page reference counts, test run `50981385120`, query URLs, and full-pagination capture status. The complete individual reference lists remain in artifact `17515241683`.
 - Pagination diagnostics are complete: six quoted searches are single-page reconciliations (11, 9, 11, 11, 8, and 23 unique references, each matching BLB's reported verse total); diagnostic candidate 24 (`"lord jesus christ"`) has both pages captured and reconciled (50 + 31 = 81 unique references, matching BLB's reported 81 verses).
 - The seven quoted-query diagnostics include one two-page result; separately, all seven original unquoted searches are now fully captured, with six multi-page searches. Each full non-final page in those original result sets contained 50 references. This is a verified observation across these seven searches, not a universal page-size rule.
-- Immediate-context review of every returned reference across all 136 candidate searches is not complete. Twelve candidates (4, 6, 13, 19, 24, 39, 43, 56, 70, 114, 130, 132) now have exhaustive preceding/result/following windows for all 663 returned-reference entries. Other candidate documents contain selected point-relevant windows only. The seven original multi-page searches are fully paginated but still need separate exhaustive context windows. Candidate 6 remains source-mapping unresolved.
+- Immediate-context review of every returned reference across all 136 candidate searches is not complete. Fourteen candidates (4, 6, 13, 16, 19, 24, 39, 43, 56, 62, 70, 114, 130, 132) now have exhaustive preceding/result/following windows for all 1,099 returned-reference entries. Other candidate documents contain selected point-relevant windows only. All seven original multi-page searches now also have exhaustive context windows for every returned reference. Candidate 6 remains source-mapping unresolved.
 - Manual doctrinal approvals: 0.
 - Final-126 membership decisions: 0.
 - Production changes found: No; this remains diagnostic and editorial research only.
@@ -103,3 +103,10 @@ Candidates 13 (72 refs), 19 (57 refs), and 43 (68 refs) now have preceding/resul
 ### Candidate 24 and 39 exhaustive context completed
 
 Candidate 24 (105 references) and candidate 39 (116 references) now have preceding/result/following KJV windows for every captured result. Cumulative exhaustive coverage is **12 candidates / 663 returned-reference entries**. Of the original seven paginated searches, only candidate 16 (136 references) and candidate 62 (300 references) remain without exhaustive all-result context windows.
+
+
+### All seven original paginated searches now have exhaustive context windows
+
+Candidate 16 has all 136 returned references windowed. Candidate 62 has all 300 returned references windowed across six page-aligned documents. Together with the earlier completed candidates, all seven original multi-page searches (13, 16, 19, 24, 39, 43, 62) are now both pagination-complete and exhaustive immediate-context-window complete.
+
+The cumulative all-result context record covers **14 candidates / 1,099 returned-reference entries**. Candidate 6 remains source-mapping unresolved. No doctrinal approvals or final-126 decisions have been made.
