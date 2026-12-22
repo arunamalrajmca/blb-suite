@@ -64,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check tests/browser/multiverse-disjoint-chapter-post.spec.js
-          npx playwright test --config=playwright.config.js tests/browser/multiverse-disjoint-chapter-post.spec.js --grep "250 independently tracked Holy Spirit source points" --max-failures=0 --workers=2 --reporter=line
+          npx playwright test --config=playwright.config.js tests/browser/multiverse-disjoint-chapter-post.spec.js --grep "250 independently tracked Holy Spirit source points" --max-failures=1 --workers=2 --reporter=line
 
       - name: Save per-point checkpoint
         if: ${{ always() }}
