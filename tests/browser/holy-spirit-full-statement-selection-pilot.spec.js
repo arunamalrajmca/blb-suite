@@ -1145,9 +1145,9 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             continuationClickTests.push({
               frameUrl: frame.url(), link: linkInfo, dispatchResult, beforeState, afterState,
               beforeLength: before.length, afterLength: after.length,
-              beforeMarker: (before.match(/Page\\s*\\d+\\s*\\/\\s*\\d+/i) || [])[0] || '',
-              afterMarker: (after.match(/Page\\s*\\d+\\s*\\/\\s*\\d+/i) || [])[0] || '',
-              afterDisplayedRange: (after.match(/\\(([1-3]?[A-Za-z]{2,3}\\s+\\d+:\\d+\\s*[–-]\\s*[1-3]?[A-Za-z]{2,3}\\s+\\d+:\\d+)\\)/) || [])[1] || '',
+              beforeMarker: (before.match(/Page\s*\d+\s*\/\s*\d+/i) || [])[0] || '',
+              afterMarker: (after.match(/Page\s*\d+\s*\/\s*\d+/i) || [])[0] || '',
+              afterDisplayedRange: (after.match(/\(([1-3]?[A-Za-z]{2,3}\s+\d+:\d+\s*[–-]\s*[1-3]?[A-Za-z]{2,3}\s+\d+:\d+)\)/) || [])[1] || '',
               afterSearchTerm: await frame.locator('#searchInputCriteria').inputValue().catch(() => ''),
               beforeStart: before.slice(0, 500), afterStart: after.slice(0, 500),
               bodyChanged: before !== after,
