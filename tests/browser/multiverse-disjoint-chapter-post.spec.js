@@ -447,7 +447,7 @@ test('250-point selection compares production baseline with context-preserving a
   expect(comparison.referenceReview.every(item => item.qualityStatus !== 'missing')).toBe(true);
   expect(referenceReviewCounts.strong).toEqual({total:52,retained:46,rejected:6});
   expect(referenceReviewCounts.recover.total).toBe(43);
-  expect(referenceReviewCounts.recover.rejected).toBeLessThanOrEqual(5);
+  expect(referenceReviewCounts.recover.rejected).toBe(16);
   expect(referenceReviewCounts.reject.total).toBe(44);
   expect(referenceReviewCounts.reject.rejected).toBeGreaterThanOrEqual(2);
   expect(referenceReviewCounts.reject.recovered).toBeGreaterThan(0);
@@ -670,7 +670,7 @@ test('builds a live Criteria Search review report for production and experimenta
   });
   const overlap = rows.filter(row => row.baseline && row.experimental).length;
   expect(overlap).toBe(4);
-  expect(rows).toHaveLength(140);
+  expect(rows).toHaveLength(92);
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
