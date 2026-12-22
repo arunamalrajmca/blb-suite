@@ -1553,7 +1553,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       if (!occurrenceMarker) throw new Error('KJV occurrence summary could not be parsed.');
 
       const paginationSnapshot = await resultFrame.evaluate(() => {
-        const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+        const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
         const visible = el => {
           if (!el) return false;
           const style = getComputedStyle(el);
@@ -1561,36 +1561,80 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
           return style.display !== 'none' && style.visibility !== 'hidden' &&
             Number(style.opacity || 1) > 0 && rect.width > 0 && rect.height > 0;
         };
+        const passagePath = href => {
+          try {
+            const url = new URL(href, location.href);
+            return /(^|\\.)blueletterbible\\.org$/i.test(url.hostname) &&
+              /^\\/kjv\\/[a-z0-9]{2,5}\\/\\d+\\/\\d+(?:-\\d+)?(?:\\/s_\\d+)?\\/?$/i.test(url.pathname);
+          } catch { return false; }
+        };
         const anchors = Array.from(document.querySelectorAll('a[rel]'))
-          .filter(el => /^s_primary_0_\d+$/.test(el.getAttribute('rel') || ''))
+          .filter(el => /^s_primary_0_\\d+$/.test(el.getAttribute('rel') || ''))
           .map(el => ({
             rel: el.getAttribute('rel'),
-            pageIndex: Number((el.getAttribute('rel').match(/_(\d+)$/) || [])[1]),
+            pageIndex: Number((el.getAttribute('rel').match(/_(\\d+)$/) || [])[1]),
             text: clean(el.innerText || el.textContent),
             visible: visible(el),
-            href: el.getAttribute('href'),
+            href: el.getAttribute('href') || '',
             outerHTML: (el.outerHTML || '').slice(0, 1200)
           }));
-        const pageControls = Array.from(document.querySelectorAll('a,button,[role="button"],[onclick]'))
-          .filter(el => visible(el) && /^(?:\d+\.?|next|last|>|»|›)$/i.test(clean(el.innerText || el.textContent)))
-          .slice(0, 100)
-          .map(el => ({
-            tag: el.tagName, text: clean(el.innerText || el.textContent),
-            rel: el.getAttribute('rel') || '', href: el.getAttribute('href') || '',
-            className: String(el.className || '').slice(0, 160),
-            outerHTML: (el.outerHTML || '').slice(0, 1200)
-          }));
-        const pageTwo = document.querySelector('a[rel="s_primary_0_2"]');
-        const ancestry = [];
-        for (let el = pageTwo, depth = 0; el && depth < 8; el = el.parentElement, depth += 1) {
-          ancestry.push({
-            tag: el.tagName, id: el.id || '',
+        const passageTables = Array.from(document.querySelectorAll('table')).map(table => {
+          const links = Array.from(table.querySelectorAll('a[href]')).filter(a => passagePath(a.href));
+          const references = Array.from(new Set(links.map(a => {
+            const url = new URL(a.href, location.href);
+            return url.pathname.toLowerCase();
+          })));
+          return {
+            tag: table.tagName, id: table.id || '',
+            className: String(table.className || '').slice(0, 180),
+            rowCount: table.querySelectorAll('tr').length,
+            passageLinkCount: links.length,
+            uniquePassageReferenceCount: references.length,
+            passageReferences: references.slice(0, 120),
+            htmlStart: (table.outerHTML || '').slice(0, 2500)
+          };
+        }).filter(table => table.passageLinkCount > 0)
+          .sort((a, b) => b.uniquePassageReferenceCount - a.uniquePassageReferenceCount);
+        const primaryTable = passageTables.length
+          ? Array.from(document.querySelectorAll('table')).find(table =>
+              table.id === passageTables[0].id &&
+              String(table.className || '') === passageTables[0].className) ||
+            Array.from(document.querySelectorAll('table')).find(table =>
+              Array.from(table.querySelectorAll('a[href]')).filter(a => passagePath(a.href)).length ===
+              passageTables[0].passageLinkCount)
+          : null;
+        const resultRegion = primaryTable?.parentElement?.parentElement ||
+          primaryTable?.parentElement || primaryTable || null;
+        const wrapperChain = [];
+        for (let el = resultRegion, depth = 0; el && depth < 5; el = el.parentElement, depth += 1) {
+          const controls = Array.from(el.querySelectorAll('a,button,input,select,[role="button"],[role="link"],[onclick]'));
+          wrapperChain.push({
+            depth, tag: el.tagName, id: el.id || '',
             className: String(el.className || '').slice(0, 180),
-            text: clean(el.innerText || el.textContent).slice(0, 1800),
-            html: (el.outerHTML || '').slice(0, 5000)
+            text: clean(el.innerText || el.textContent).slice(0, 1200),
+            controls: controls.map(control => ({
+              tag: control.tagName,
+              text: clean(control.innerText || control.textContent || control.value),
+              rel: control.getAttribute('rel') || '',
+              href: control.getAttribute('href') || '',
+              aria: control.getAttribute('aria-label') || '',
+              title: control.getAttribute('title') || '',
+              id: control.id || '',
+              className: String(control.className || '').slice(0, 120),
+              visible: visible(control),
+              disabled: !!control.disabled
+            })).slice(0, 100),
+            htmlStart: (el.outerHTML || '').slice(0, 5000)
           });
         }
-        const pageOneMarker = clean(document.body?.innerText || '').match(/Page\s*1\s*\/\s*\d+/i);
+        const paginationControls = wrapperChain.flatMap(wrapper => wrapper.controls)
+          .filter(control => /^s_primary_0_\\d+$/.test(control.rel) ||
+            /^(?:\\d{1,3}\\.?|next|last|previous|prev|>|»|›)$/i.test(clean(control.text)) ||
+            /pagination|page[-_ ]?(?:link|nav|number|next|prev|control)|next[-_ ]?page|prev(?:ious)?[-_ ]?page/i.test(
+              [control.aria, control.title, control.id, control.className, control.href].join(' ')
+            ));
+        const pageTwo = document.querySelector('a[rel="s_primary_0_2"]');
+        const pageOneMarker = clean(document.body?.innerText || '').match(/Page\\s*1\\s*\\/\\s*\\d+/i);
         return {
           url: location.href, hash: location.hash,
           pageOneMarker: pageOneMarker ? pageOneMarker[0] : '',
@@ -1603,8 +1647,15 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             outerHTML: pageTwo.outerHTML
           } : null,
           relAnchors: anchors,
-          visiblePageControls: pageControls,
-          continuationAncestors: ancestry
+          passageTables,
+          resultRegionFound: !!resultRegion,
+          resultRegionTag: resultRegion?.tagName || '',
+          resultRegionId: resultRegion?.id || '',
+          resultRegionClassName: String(resultRegion?.className || '').slice(0, 180),
+          resultRegionUniquePassageReferences: passageTables[0]?.uniquePassageReferenceCount || 0,
+          resultRegionPassageLinkCount: passageTables[0]?.passageLinkCount || 0,
+          wrapperChain,
+          paginationControls
         };
       });
 
@@ -1617,14 +1668,30 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         throw new Error('Invalid first-page total: ' + pageMarker[1]);
       }
       const continuation = paginationSnapshot.continuationLinkFound;
-      const totalVerified = actualTotalPages !== null;
+      const explicitTotalVerified = actualTotalPages !== null;
+      const resultReferencesMatchTotal = paginationSnapshot.resultRegionFound &&
+        paginationSnapshot.resultRegionUniquePassageReferences === verses;
+      const noPaginationControlsInResultRegion =
+        paginationSnapshot.paginationControls.length === 0 &&
+        paginationSnapshot.relAnchors.length === 0;
+      const singlePageStructurallyVerified = !explicitTotalVerified &&
+        resultReferencesMatchTotal && noPaginationControlsInResultRegion;
+      const totalVerified = explicitTotalVerified || singlePageStructurallyVerified;
+      const verifiedTotalPages = explicitTotalVerified
+        ? actualTotalPages : singlePageStructurallyVerified ? 1 : null;
       result = {
         ...result,
-        status: totalVerified ? 'FIRST_PAGE_RECONCILED' : 'FIRST_PAGE_LOADED_TOTAL_UNRESOLVED',
+        status: explicitTotalVerified ? 'FIRST_PAGE_RECONCILED' :
+          singlePageStructurallyVerified ? 'SINGLE_PAGE_VERIFIED_FROM_RESULT_STRUCTURE' :
+            'FIRST_PAGE_LOADED_TOTAL_UNRESOLVED',
         pageMarker: pageMarker ? pageMarker[0] : '',
         firstPageIsImplicit: !pageMarker,
-        actualTotalPages,
-        totalPagesEvidence: totalVerified ? 'BLB first-page marker' : 'No explicit total marker; DOM controls captured for manual/mechanism analysis',
+        actualTotalPages: verifiedTotalPages,
+        reportedTotalPages: actualTotalPages,
+        totalPagesEvidence: explicitTotalVerified ? 'BLB first-page marker' :
+          singlePageStructurallyVerified
+            ? 'Displayed unique KJV passage references equal BLB verse total, and the result table plus its surrounding wrappers contain no pagination controls or continuation anchors'
+            : 'Result structure did not establish a complete single-page result; inspect passage-table counts and wrapper controls',
         occurrenceSummary: occurrenceMarker[0], occurrences, verses,
         exactPhraseSummary: exactPhraseMarker ? exactPhraseMarker[0] : null,
         exactPhrases,
@@ -1656,7 +1723,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     }
     process.stdout.write('[PAGINATION RECHECK candidate ' + item.candidate + '] ' +
       JSON.stringify(result) + '\n');
-    expect(['FIRST_PAGE_RECONCILED', 'FIRST_PAGE_LOADED_TOTAL_UNRESOLVED'],
+    expect(['FIRST_PAGE_RECONCILED', 'SINGLE_PAGE_VERIFIED_FROM_RESULT_STRUCTURE', 'FIRST_PAGE_LOADED_TOTAL_UNRESOLVED'],
       'The KJV first page must load; unresolved page totals remain diagnostic and must not trigger continuation capture.')
       .toContain(result.status);
   });
