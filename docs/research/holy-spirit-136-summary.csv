@@ -38,3 +38,6 @@ Original pagination capture errors,0
 Candidate 6 eternal-life query reported occurrences,64
 Candidate 6 eternal-life query reported verses,30
 Candidate 6 source mapping status,UNMAPPED — REASSIGNMENT REQUIRED
+Candidates with all returned references immediate-context checked,1
+Candidate 6 returned references immediate-context checked,30
+Candidate 6 context window,preceding verse + result verse + following verse
