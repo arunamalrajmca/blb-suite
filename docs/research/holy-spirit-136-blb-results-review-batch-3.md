@@ -29,7 +29,7 @@
 
 ## Outstanding work
 
-Continue candidate review from 65 onward. Candidate result pages are not complete for paginated searches; full result capture and immediate-context review remain necessary. Search relevance is not doctrinal approval.
+Continue candidate review from 65 onward. All seven paginated result sets are now complete; reference-level relevance and immediate-context review remain necessary. Search relevance is not doctrinal approval.
 
 
 ## Pagination addendum — original unquoted searches
