@@ -153,7 +153,7 @@ test('each actionable KJV anchor routes to one direct verse or its exact Criteri
       .map(item => ({...item, criteria:criteriaFromUrl(item.url)}))
       .filter(item => item.criteria !== null);
     const directDestinations = route.destinations.filter(item =>
-      /\/kjv\/[a-z0-9]+\/\d+\/\d+\/?$/i.test(item.url)
+      /\/kjv\/[a-z0-9]+\/\d+\/\d+(?:\/|$)/i.test(item.url)
     );
 
     const valid = route.multiVerseCalls.length === 0 &&
