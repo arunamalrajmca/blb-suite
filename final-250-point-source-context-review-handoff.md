@@ -58,6 +58,14 @@ Summary:
 - A separate creation phrase for Colossians 1:16 remains a candidate pending live BLB validation.
 - The source text has not been modified; these remain documented editorial recommendations pending source-owner acceptance.
 
+## Proposed editorial patch
+
+A point-by-point proposed correction set, including replacement wording where the KJV context supports it, is now recorded separately:
+
+[Proposed source editorial corrections and query addendum](https://github.com/arunamalrajmca/blb-suite/blob/diagnostics/live-blb-criteria-comparison-results/proposed-source-editorial-corrections-and-query-addendum.md)
+
+This is a reviewable proposal only. The controlling source and frozen 120-query inventory remain unchanged. The proposed Colossians 1:16 phrase `by him were all things created` still needs live BLB Criteria validation; the BLB search URL could not be retrieved in this session, so no new validation result is claimed.
+
 ## Preservation and boundaries
 
 - The 120-query inventory is unchanged.
