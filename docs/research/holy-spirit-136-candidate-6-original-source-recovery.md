@@ -56,3 +56,15 @@ The recovery attempt was extended beyond the initial workbook copy:
 - The 250-point destination evidence JSON contains 250 revised statements and their BLB destinations. Revised point 14 is the resurrection/quickening statement described above; it is not the missing original statement and cannot reconstruct the source citation.
 
 This audit establishes that the missing source is not present in the currently accessible Library files or the available candidate diagnostic archive. It does **not** establish that no copy exists elsewhere (for example, on the user's local device or in an unconnected storage location). The remaining dependency is external to the accessible records: the original source file or a contemporaneous untruncated excerpt must be supplied or located.
+
+
+## Final recovery pass — prior conversation and external search (2026-12-22)
+
+A further targeted retrieval pass was made after the expanded Library/repository audit:
+
+- Prior-conversation retrieval confirms that the user supplied a 250-point selection on 2026-12-20 and explicitly said original point 14 contains “eternal life.” However, the retrieved conversation record does not preserve the full point-14 wording or its citation.
+- A second targeted prior-conversation search for the exact selected text did not recover the missing wording.
+- Public-web searches using the distinctive surviving fragment and close phrase variants did not identify a source that can be tied reliably to this user's original point 14. Similar discussions of Romans 8:11 or eternal life are not sufficient evidence of source identity.
+- Repository search and the current revised-source document do not recover the original point wording. The revised source's point 14 is a later rewritten destination statement, not a verbatim copy of the original.
+
+This strengthens the conclusion that the source is absent from currently retrievable records; it does not prove that the original source never existed or cannot be recovered from the user's own copy/history. No candidate-to-point reassignment is justified. Candidate 6 remains UNMAPPED — REASSIGN, and final-126 membership remains UNDECIDED.
