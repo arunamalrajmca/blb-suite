@@ -25,7 +25,7 @@ Same-point candidates with non-exact phrase/query wording,18
 Additional candidates with cross-point-only cited-reference overlap,13
 Mapped candidates with neither same-point test nor cross-point citation overlap,99
 Candidate-by-candidate first-pass result reviews documented,131
-Immediate-context review completed for all returned references,0
+Immediate-context review completed for all returned references,7
 Manual doctrinal approval,0
 Final-126 membership decided,0
 Original paginated candidate result sets fully reconciled,7
@@ -38,6 +38,7 @@ Original pagination capture errors,0
 Candidate 6 eternal-life query reported occurrences,64
 Candidate 6 eternal-life query reported verses,30
 Candidate 6 source mapping status,UNMAPPED — REASSIGNMENT REQUIRED
-Candidates with all returned references immediate-context checked,1
+Candidates with all returned references immediate-context checked,7
 Candidate 6 returned references immediate-context checked,30
 Candidate 6 context window,preceding verse + result verse + following verse
+All returned-reference context windows completed across exhaustive candidates,245
