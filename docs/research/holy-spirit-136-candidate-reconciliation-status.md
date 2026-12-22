@@ -115,3 +115,10 @@ The cumulative all-result context record covers **14 candidates / 1,099 returned
 ### Boundary-aware context-window correction
 
 The all-result context documents were regenerated to include adjacent verses across chapter boundaries within the same book. The earlier generator had omitted those neighbors at chapter starts/ends; this was corrected before treating the windows as complete. Candidate 6's separate 30-reference document already included cross-chapter neighbors. The set remains 14 candidates / 1,099 target references; counts and result identities did not change.
+
+
+## Broad-query target-reference and quote comparison
+
+The report `holy-spirit-136-broad-query-target-reference-reconciliation.md` now checks source-specific target retrieval across the 14 exhaustive context candidates: 10 mapped target references appear in their original broad result set, three mapped targets are absent (candidates 19, 56, 62), and candidate 6 remains unmapped. This is retrieval evidence, not doctrinal approval.
+
+The seven quoted exact-phrase diagnostics reduce the original unquoted result totals by 22.9%–93.4%. The reduction helps limit AND-term noise but does not guarantee a source-specific match; quoted and unquoted captures remain separate.
