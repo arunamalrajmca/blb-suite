@@ -152,3 +152,6 @@ A targeted Library search and review of the surviving reconciliation workbook an
 ### Candidate 6 — expanded recovery audit
 
 The recovery report now records an inventory of all 19 accessible Library files, inspection of all three reconciliation workbook copies, and inspection of the diagnostic ZIP. None contains the original complete point statement or citation. The earliest workbook's Batch 1 review explicitly says REMOVE / REASSIGN from revised point 14; later generic `retained` status fields do not supersede that explicit source-mismatch decision. See [expanded candidate 6 source recovery](holy-spirit-136-candidate-6-original-source-recovery.md). External recovery of the original source remains the only unresolved dependency.
+
+
+Final recovery pass also searched the prior conversation for the user's original 2026-12-20 selected point 14 and searched the public web using the distinctive fragment. The prior record confirms that original point 14 contained “eternal life” but does not preserve its complete wording or citation; public results cannot be reliably tied to that source. Candidate 6 therefore remains unresolved, not reassigned. See the final recovery-pass section in the candidate 6 report.
