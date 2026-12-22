@@ -155,3 +155,8 @@ The recovery report now records an inventory of all 19 accessible Library files,
 
 
 Final recovery pass also searched the prior conversation for the user's original 2026-12-20 selected point 14 and searched the public web using the distinctive fragment. The prior record confirms that original point 14 contained “eternal life” but does not preserve its complete wording or citation; public results cannot be reliably tied to that source. Candidate 6 therefore remains unresolved, not reassigned. See the final recovery-pass section in the candidate 6 report.
+
+
+## KJV search-clause wording gate
+
+A strict KJV wording requirement is now documented in [KJV search-clause wording gate](kjv-search-clause-wording-gate.md). Every clause/fragment submitted to BLB must be a contiguous wording match from the project's canonical KJV text; paraphrases and editorial substitutions are rejected before search. The rule is documented but not yet enforced by code. Candidate 6's preserved “agent who raised Christ from the dead…” fragment is not an approved KJV query; its incomplete `8:` citation remains unresolved. Do not infer a reference or silently repair the wording.
