@@ -51,6 +51,14 @@ function criteriaFromUrl(value) {
   }
 }
 
+function normalizedCriteria(value) {
+  const query = String(value || '');
+  const unquoted = query.startsWith('"') && query.endsWith('"')
+    ? query.slice(1, -1)
+    : query;
+  return unquoted.toLowerCase();
+}
+
 async function captureSelectionRoute(extensionWorker, selectionText) {
   return extensionWorker.evaluate(async text => {
     await ensureKjvVerseCorpusLoaded();
@@ -196,7 +204,7 @@ test('each actionable KJV anchor routes to one direct verse or its exact Criteri
     const valid = route.multiVerseCalls.length === 0 &&
       route.destinations.length === 1 &&
       (criteriaDestinations.length === 1
-        ? criteriaDestinations[0].criteria.toLowerCase() === anchor.phrase.toLowerCase()
+        ? normalizedCriteria(criteriaDestinations[0].criteria) === anchor.phrase.toLowerCase()
         : directDestinations.length === 1);
 
     if (!valid) {
