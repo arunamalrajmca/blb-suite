@@ -986,7 +986,7 @@ for (const item of candidateCases) {
 // result page reported additional pages. Capture the actual rendered controls and
 // surrounding DOM so the next run can use the real BLB pagination mechanism.
 const PAGINATED_CANDIDATE_SEARCHES = [
-  { candidate: 13, query: 'sons of god', expectedOccurrences: 11, expectedVerses: 11 },
+  { candidate: 13, query: 'sons of god', expectedExactPhrases: 11 },
   { candidate: 16, query: 'children of god' },
   { candidate: 19, query: 'by jesus christ' },
   { candidate: 24, query: 'lord jesus christ' },
@@ -1500,7 +1500,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
 
 
 // Reconcile live first-page counts before trusting any historical pagination assumptions.
-// This diagnostic intentionally does not click continuation links or overwrite old captures.
+// This diagnostic does not click continuation links or overwrite old captures.
 const PAGINATION_RECHECK_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-pagination-recheck.jsonl');
 if (!fs.existsSync(PAGINATION_RECHECK_PATH)) fs.writeFileSync(PAGINATION_RECHECK_PATH, '');
 
@@ -1511,53 +1511,72 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
       encodeURIComponent(item.query) + '&t=KJV';
     let resultFrame = null;
+    let lastFrameSnapshots = [];
     let result = {
       candidate: item.candidate, query: item.query, searchUrl,
       expectedOccurrences: item.expectedOccurrences ?? null,
-      expectedVerses: item.expectedVerses ?? null
+      expectedVerses: item.expectedVerses ?? null,
+      expectedExactPhrases: item.expectedExactPhrases ?? null
     };
     try {
-      // One bounded navigation attempt: a stalled BLB request must not consume
-      // three 30-second retries or hold the diagnostic suite for 90+ seconds.
       await searchPage.goto(searchUrl, { waitUntil: 'commit', timeout: 12000 });
-      const renderDeadline = Date.now() + 8000;
+      const renderDeadline = Date.now() + 12000;
       while (Date.now() < renderDeadline && !resultFrame) {
+        lastFrameSnapshots = [];
         for (const frame of searchPage.frames()) {
           const body = await frame.locator('body').innerText().catch(() => '');
+          lastFrameSnapshots.push({
+            url: frame.url(),
+            title: await frame.title().catch(() => ''),
+            bodyExcerpt: body.slice(0, 5000),
+            hasPageMarker: /Page\s*1\s*\/\s*\d+/i.test(body),
+            hasOccurrenceSummary: /occurs?\s+\d+\s+times?\s+in\s+\d+\s+verses?/i.test(body)
+          });
           if (/Page\s*1\s*\/\s*\d+/i.test(body) &&
               /occurs?\s+\d+\s+times?\s+in\s+\d+\s+verses?/i.test(body)) {
             resultFrame = frame;
             break;
           }
         }
-        if (!resultFrame) await searchPage.waitForTimeout(250);
+        if (!resultFrame) await searchPage.waitForTimeout(300);
       }
-      if (!resultFrame) throw new Error('Could not locate first-page marker and occurrence count within the 8-second render window.');
+      if (!resultFrame) {
+        throw new Error('No frame contained both the first-page marker and occurrence summary within 12 seconds; inspect frameSnapshots.');
+      }
       const bodyText = await resultFrame.locator('body').innerText();
       const pageMarker = bodyText.match(/Page\s*1\s*\/\s*(\d+)/i);
       const occurrenceMarker = bodyText.match(/occurs?\s+(\d+)\s+times?\s+in\s+(\d+)\s+verses?/i);
-      if (!pageMarker || !occurrenceMarker) throw new Error('First-page pagination or occurrence summary could not be parsed.');
+      const exactPhraseMarker = bodyText.match(/including\s+(\d+)\s+exact\s+phrases?/i);
+      if (!pageMarker || !occurrenceMarker) throw new Error('First-page pagination or total occurrence summary could not be parsed.');
       const actualTotalPages = Number(pageMarker[1]);
       const occurrences = Number(occurrenceMarker[1]);
       const verses = Number(occurrenceMarker[2]);
+      const exactPhrases = exactPhraseMarker ? Number(exactPhraseMarker[1]) : null;
       if (!Number.isSafeInteger(actualTotalPages) || actualTotalPages < 1) throw new Error('Invalid first-page total: ' + pageMarker[1]);
       result = {
         ...result, status: 'FIRST_PAGE_RECONCILED',
         pageMarker: pageMarker[0], actualTotalPages,
         occurrenceSummary: occurrenceMarker[0], occurrences, verses,
+        exactPhraseSummary: exactPhraseMarker ? exactPhraseMarker[0] : null,
+        exactPhrases,
         firstPageHasContinuationLink: await resultFrame.locator('a[rel="s_primary_0_2"]').count() > 0,
         firstPageUrl: searchPage.url(),
         bodyExcerpt: bodyText.slice(0, 12000)
       };
       if (item.expectedOccurrences !== undefined && occurrences !== item.expectedOccurrences) {
-        throw new Error('Manual occurrence count mismatch: expected ' + item.expectedOccurrences + ', BLB reports ' + occurrences + '.');
+        throw new Error('Total occurrence mismatch: expected ' + item.expectedOccurrences + ', BLB reports ' + occurrences + '.');
       }
       if (item.expectedVerses !== undefined && verses !== item.expectedVerses) {
-        throw new Error('Manual verse count mismatch: expected ' + item.expectedVerses + ', BLB reports ' + verses + '.');
+        throw new Error('Total verse mismatch: expected ' + item.expectedVerses + ', BLB reports ' + verses + '.');
+      }
+      if (item.expectedExactPhrases !== undefined && exactPhrases !== item.expectedExactPhrases) {
+        throw new Error('Exact phrase count mismatch: expected ' + item.expectedExactPhrases + ', BLB reports ' + exactPhrases + '.');
       }
     } catch (error) {
       result.status = 'RECHECK_FAILED';
       result.error = String(error?.stack || error);
+      result.finalUrl = searchPage.url();
+      result.frameSnapshots = lastFrameSnapshots;
     } finally {
       fs.appendFileSync(PAGINATION_RECHECK_PATH, JSON.stringify(result) + '\n');
       await testInfo.attach('candidate-' + item.candidate + '-pagination-recheck.json', {
@@ -1568,8 +1587,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     process.stdout.write('[PAGINATION RECHECK candidate ' + item.candidate + '] ' +
       JSON.stringify(result) + '\n');
     expect(result.status,
-      'Each candidate must have a live first-page occurrence count and actual page total. ' +
-      'Diagnostic: ' + JSON.stringify(result))
+      'Live first-page result details: ' + JSON.stringify(result))
       .toBe('FIRST_PAGE_RECONCILED');
   });
 }
