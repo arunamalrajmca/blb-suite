@@ -873,7 +873,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         test.skip(true, 'Previously passed source point restored from the GitHub Actions checkpoint.');
       }
       const recordCheckpoint = record => {
-        fs.mkdirSync(path.dirname(checkpointPath), { recursive:true });
+        fs.mkdirSync(holySpirit250Path.dirname(checkpointPath), { recursive:true });
         fs.appendFileSync(checkpointPath, JSON.stringify(record) + '\n', 'utf8');
       };
       const report = {
