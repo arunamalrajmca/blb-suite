@@ -1,11 +1,5 @@
 const { test, expect } = require('./fixtures');
-const fs = require('node:fs');
-const path = require('node:path');
-
-const inventory = JSON.parse(fs.readFileSync(
-  path.join(__dirname, '../fixtures/source-review-correction-validation.json'),
-  'utf8'
-));
+const inventory = require('../fixtures/source-review-correction-validation.cjs');
 
 const allAnchors = inventory.cases.flatMap(item =>
   (item.anchors || []).map(anchor => ({ point:item.point, ...anchor }))
