@@ -188,7 +188,16 @@ module.exports = {
           "refs": [
             "Romans 6:4"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Rom 6:4"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -202,14 +211,32 @@ module.exports = {
           "refs": [
             "Colossians 2:12"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Col 2:12"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         },
         {
           "phrase": "raised us up together",
           "refs": [
             "Ephesians 2:6"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Eph 2:6"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -238,7 +265,17 @@ module.exports = {
           "refs": [
             "Romans 8:26"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "ambiguous-multiple-results",
+            "returnedReferences": [
+              "Rom 8:26",
+              "Rom 8:34"
+            ],
+            "exactPhraseVerseCount": 2,
+            "totalResultCount": 2,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -252,7 +289,16 @@ module.exports = {
           "refs": [
             "Romans 8:28"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Rom 8:28"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -266,7 +312,16 @@ module.exports = {
           "refs": [
             "Romans 9:1"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Rom 9:1"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -295,14 +350,32 @@ module.exports = {
           "refs": [
             "1 Corinthians 8:6"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "1Co 8:6"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         },
         {
           "phrase": "one Lord Jesus Christ by whom are all things",
           "refs": [
             "1 Corinthians 8:6"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "1Co 8:6"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -323,7 +396,16 @@ module.exports = {
           "refs": [
             "Galatians 3:5"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated; retains the word 'therefore' in the exact KJV wording"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated; retains the word 'therefore' in the exact KJV wording",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Gal 3:5"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -337,7 +419,16 @@ module.exports = {
           "refs": [
             "Galatians 4:29"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Gal 4:29"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -351,7 +442,16 @@ module.exports = {
           "refs": [
             "Ephesians 2:10"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Eph 2:10"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -365,7 +465,18 @@ module.exports = {
           "refs": [
             "Ephesians 3:5"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated; excludes conjunction and"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated; excludes conjunction and",
+          "liveBlb": {
+            "status": "ambiguous-multiple-results",
+            "returnedReferences": [
+              "Eph 3:5",
+              "Neh 9:30",
+              "Zec 7:12"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 3,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -379,7 +490,16 @@ module.exports = {
           "refs": [
             "Ephesians 3:16"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Eph 3:16"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -393,14 +513,34 @@ module.exports = {
           "refs": [
             "Ephesians 6:17"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "ambiguous-multiple-results",
+            "returnedReferences": [
+              "Isa 59:17",
+              "Eph 6:17",
+              "1Th 5:8"
+            ],
+            "exactPhraseVerseCount": 2,
+            "totalResultCount": 3,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         },
         {
           "phrase": "sword of the Spirit which is the word of God",
           "refs": [
             "Ephesians 6:17"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Eph 6:17"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -414,7 +554,16 @@ module.exports = {
           "refs": [
             "Philippians 1:11"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Phl 1:11"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -428,13 +577,22 @@ module.exports = {
           "refs": [
             "Philippians 3:20"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Phl 3:20"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
     {
       "point": 173,
-      "status": "mapping-approved-new-anchor-pending",
+      "status": "mapping-approved-new-anchor-live-validated",
       "action": "search-existing-only",
       "anchors": [
         {
@@ -443,17 +601,25 @@ module.exports = {
             "Colossians 1:17"
           ],
           "evidence": "existing-query-mapping"
-        }
-      ],
-      "pendingAnchors": [
+        },
         {
           "phrase": "by him were all things created",
           "refs": [
             "Colossians 1:16"
           ],
-          "reason": "Must receive an actual live BLB Criteria validation before acceptance."
+          "evidence": "actual-live-BLB-Criteria-search-returned-Colossians-1:16-as-the-only-result",
+          "liveBlb": {
+            "status": "unique-single-result",
+            "returnedReferences": [
+              "Col 1:16"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
-      ]
+      ],
+      "pendingAnchors": []
     },
     {
       "point": 174,
@@ -479,7 +645,19 @@ module.exports = {
           "refs": [
             "2 Thessalonians 2:17"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated",
+          "liveBlb": {
+            "status": "ambiguous-multiple-results",
+            "returnedReferences": [
+              "Eph 6:22",
+              "Col 4:8",
+              "2Th 2:17",
+              "Gen 18:5"
+            ],
+            "exactPhraseVerseCount": 3,
+            "totalResultCount": 4,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-22"
+          }
         }
       ]
     },
@@ -592,5 +770,21 @@ module.exports = {
     "frozenQueryInventory": "120-query baseline unchanged",
     "liveBlbStatus": "Manual BLB evidence exists for points 10, 25, and 51; point 25's earlier phrase contains 'and' and is retained as historical evidence only under the current no-and query rule.",
     "automationBoundary": "Corpus phrase existence and inventory integrity are deterministic. Contextual/doctrinal approval and actual live BLB search outcomes require separate review/validation."
+  },
+  "liveValidationSummary": {
+    "date": "2026-12-22",
+    "searches": 19,
+    "successful": 19,
+    "failed": 0,
+    "uniqueSingleResultSearches": 15,
+    "ambiguousMultipleResultSearches": 4,
+    "uniqueDirectOpeningCandidates": 15,
+    "ambiguousPoints": [
+      33,
+      123,
+      147,
+      196
+    ],
+    "note": "A unique single-result BLB search is eligible for direct opening. Ambiguous searches remain Criteria searches even when the exact phrase occurs in one returned verse. Point 173's Colossians 1:16 candidate is now live-validated and no longer pending."
   }
 };
