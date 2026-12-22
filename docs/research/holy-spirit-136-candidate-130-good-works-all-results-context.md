@@ -45,6 +45,7 @@ Ephesians 2:11 — Wherefore remember, that ye being in time past Gentiles in th
 ### 1 Timothy 5:25
 1 Timothy 5:24 — Some men's sins are open beforehand, going before to judgment; and some men they follow after.
 **1 Timothy 5:25 — Likewise also the good works of some are manifest beforehand; and they that are otherwise cannot be hid.**
+1 Timothy 6:1 — Let as many servants as are under the yoke count their own masters worthy of all honour, that the name of God and his doctrine be not blasphemed.
 
 ### 1 Timothy 6:18
 1 Timothy 6:17 — Charge them that are rich in this world, that they be not highminded, nor trust in uncertain riches, but in the living God, who giveth us richly all things to enjoy;
@@ -54,6 +55,7 @@ Ephesians 2:11 — Wherefore remember, that ye being in time past Gentiles in th
 ### 2 Timothy 3:17
 2 Timothy 3:16 — All scripture is given by inspiration of God, and is profitable for doctrine, for reproof, for correction, for instruction in righteousness:
 **2 Timothy 3:17 — That the man of God may be perfect, throughly furnished unto all good works.**
+2 Timothy 4:1 — I charge thee therefore before God, and the Lord Jesus Christ, who shall judge the quick and the dead at his appearing and his kingdom;
 
 ### Titus 2:7
 Titus 2:6 — Young men likewise exhort to be sober minded.
@@ -91,12 +93,14 @@ Hebrews 10:25 — Not forsaking the assembling of ourselves together, as the man
 1 Samuel 19:5 — For he did put his life in his hand, and slew the Philistine, and the LORD wrought a great salvation for all Israel: thou sawest it, and didst rejoice: wherefore then wilt thou sin against innocent blood, to slay David without a cause?
 
 ### Psalms 14:1
+Psalms 13:6 — I will sing unto the LORD, because he hath dealt bountifully with me.
 **Psalms 14:1 — To the chief Musician, A Psalm of David. The fool hath said in his heart, There is no God. They are corrupt, they have done abominable works, there is none that doeth good.**
 Psalms 14:2 — The LORD looked down from heaven upon the children of men, to see if there were any that did understand, and seek God.
 
 ### Psalms 73:28
 Psalms 73:27 — For, lo, they that are far from thee shall perish: thou hast destroyed all them that go a whoring from thee.
 **Psalms 73:28 — But it is good for me to draw near to God: I have put my trust in the Lord GOD, that I may declare all thy works.**
+Psalms 74:1 — Maschil of Asaph. O God, why hast thou cast us off for ever? why doth thine anger smoke against the sheep of thy pasture?
 
 ### Psalms 145:9
 Psalms 145:8 — The LORD is gracious, and full of compassion; slow to anger, and of great mercy.
@@ -111,6 +115,7 @@ Romans 9:12 — It was said unto her, The elder shall serve the younger.
 ### Titus 1:16
 Titus 1:15 — Unto the pure all things are pure: but unto them that are defiled and unbelieving is nothing pure; but even their mind and conscience is defiled.
 **Titus 1:16 — They profess that they know God; but in works they deny him, being abominable, and disobedient, and unto every good work reprobate.**
+Titus 2:1 — But speak thou the things which become sound doctrine:
 
 ### James 3:13
 James 3:12 — Can the fig tree, my brethren, bear olive berries? either a vine, figs? so can no fountain both yield salt water and fresh.
