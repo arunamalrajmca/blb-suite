@@ -73,10 +73,12 @@ Psalms 89:8 — O LORD God of hosts, who is a strong LORD like unto thee? or to 
 ### Psalms 148:14
 Psalms 148:13 — Let them praise the name of the LORD: for his name alone is excellent; his glory is above the earth and heaven.
 **Psalms 148:14 — He also exalteth the horn of his people, the praise of all his saints; even of the children of Israel, a people near unto him. Praise ye the LORD.**
+Psalms 149:1 — Praise ye the LORD. Sing unto the LORD a new song, and his praise in the congregation of saints.
 
 ### Psalms 149:9
 Psalms 149:8 — To bind their kings with chains, and their nobles with fetters of iron;
 **Psalms 149:9 — To execute upon them the judgment written: this honour have all his saints. Praise ye the LORD.**
+Psalms 150:1 — Praise ye the LORD. Praise God in his sanctuary: praise him in the firmament of his power.
 
 ### Daniel 7:27
 Daniel 7:26 — But the judgment shall sit, and they shall take away his dominion, to consume and to destroy it unto the end.
@@ -121,6 +123,7 @@ Ephesians 6:19 — And for me, that utterance may be given unto me, that I may o
 ### 1 Thessalonians 3:13
 1 Thessalonians 3:12 — And the Lord make you to increase and abound in love one toward another, and toward all men, even as we do toward you:
 **1 Thessalonians 3:13 — To the end he may stablish your hearts unblameable in holiness before God, even our Father, at the coming of our Lord Jesus Christ with all his saints.**
+1 Thessalonians 4:1 — Furthermore then we beseech you, brethren, and exhort you by the Lord Jesus, that as ye have received of us how ye ought to walk and to please God, so ye would abound more and more.
 
 ### Philemon 1:5
 Philemon 1:4 — I thank my God, making mention of thee always in my prayers,
@@ -145,3 +148,4 @@ Revelation 13:8 — And all that dwell upon the earth shall worship him, whose n
 ### Revelation 18:24
 Revelation 18:23 — And the light of a candle shall shine no more at all in thee; and the voice of the bridegroom and of the bride shall be heard no more at all in thee: for thy merchants were the great men of the earth; for by thy sorceries were all nations deceived.
 **Revelation 18:24 — And in her was found the blood of prophets, and of saints, and of all that were slain upon the earth.**
+Revelation 19:1 — And after these things I heard a great voice of much people in heaven, saying, Alleluia; Salvation, and glory, and honour, and power, unto the Lord our God:
