@@ -22,7 +22,7 @@ This is an evidence reconciliation, not approval of the 136 phrases and not a de
 The CSV's `source_point` field is a legacy/context anchor, not a reliable revised-point number. Mapping was therefore done from the source-context wording and the prior/new context-review records, not by matching the numeric labels.
 
 - 135 of 136 candidates are mapped to a revised point or Appendix B.
-- Candidate 6, “eternal life”, remains unmapped and requires source reassignment.
+- Candidate 6, “eternal life”, remains unmapped and requires source reassignment. Its new BLB query returned 64 occurrences in 30 KJV verses; the references and source-mapping caution are recorded in the candidate register and Batch 1 review.
 - 23 mapped candidates have at least one BLB test case under the mapped revised point: five exact phrase/query matches and 18 non-exact phrase/query matches.
 - 13 additional candidates have only a cited-reference overlap with a test under a different revised point. These are cross-point coverage indicators, not same-point query validation.
 - 99 mapped candidates have neither a same-point test nor a cross-point cited-reference overlap in the 86-case evidence.
