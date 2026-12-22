@@ -101,3 +101,10 @@ All seven original multi-page searches now have exhaustive preceding/result/foll
 ## Context-window boundary correction
 
 A quality pass corrected the generated all-result windows so the preceding verse at a chapter's first verse and the following verse at a chapter's last verse are included from the adjacent chapter of the same book. The target references and all 1,099-reference totals are unchanged. Candidate 6's earlier 30 windows already contained cross-chapter neighbors. The 18 all-result context documents (12 single-file candidate documents plus six page-aligned candidate-62 documents) were regenerated from the verified repository KJV corpus with boundary-aware adjacency.
+
+
+## Broad-query target-reference reconciliation
+
+Added [the target-reference reconciliation](holy-spirit-136-broad-query-target-reference-reconciliation.md) for the 14 exhaustive broad-result candidates. Ten mapped queries include their source-specific target passage; three mapped queries do not (candidates 19, 56, 62); candidate 6 remains unmapped. This checks retrieval only, not doctrinal support.
+
+The same report compares the seven previously tested quoted queries with the original unquoted totals. Quotation reduced the result count in all seven cases, from 22.9% to 93.4%, but did not always identify the source-specific passage. Keep both evidence sets separate.
