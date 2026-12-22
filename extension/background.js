@@ -5540,6 +5540,14 @@ function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex
   if (!outputPhrase || hardReject.has(outputPhrase) || isWeak(recoveredWords)) {
     return {phrase, status:'rejected', outputPhrase:null, reason:'incomplete or malformed after source-context recovery', sourcePoint};
   }
+  // Criteria candidates must be exact, continuous KJV wording. The standalone
+  // conjunction "and" is not searchable and must not be carried into a query.
+  if (recoveredWords.includes('and')) {
+    return {phrase, status:'rejected', outputPhrase:null, reason:'standalone and is a non-searchable connector', sourcePoint};
+  }
+  if (!findExactKjvPhraseInLoadedCorpus(recoveredWords)) {
+    return {phrase, status:'rejected', outputPhrase:null, reason:'not an exact continuous KJV phrase', sourcePoint};
+  }
 
   const contextStart = Math.max(0, sourceTokens[start]?.start ?? 0);
   const contextEnd = Math.min(String(sourceUnit || '').length, sourceTokens[Math.max(start, end - 1)]?.end ?? String(sourceUnit || '').length);
