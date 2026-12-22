@@ -43,3 +43,4 @@ Candidate 6 returned references immediate-context checked,30
 Candidate 6 context window,preceding verse + result verse + following verse
 All returned-reference context windows completed across exhaustive candidates,1099
 Remaining original paginated candidates awaiting exhaustive context windows,0
+Boundary-aware context windows regenerated,18 all-result documents
