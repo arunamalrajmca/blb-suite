@@ -1495,3 +1495,115 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       .toBeGreaterThan(0);
   });
 }
+
+
+// Capture every remaining rendered result page using BLB's verified continuation
+// anchors. The existing first-page evidence remains untouched; this is append-only.
+const PAGINATION_CAPTURE_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-pagination-captures.jsonl');
+if (!fs.existsSync(PAGINATION_CAPTURE_PATH)) fs.writeFileSync(PAGINATION_CAPTURE_PATH, '');
+const completedPaginationCaptures = new Map();
+for (const line of fs.readFileSync(PAGINATION_CAPTURE_PATH, 'utf8').split(/\r?\n/)) {
+  if (!line.trim()) continue;
+  try {
+    const saved = JSON.parse(line);
+    if (saved.status === 'ALL_CONTINUATION_PAGES_CAPTURED') completedPaginationCaptures.set(saved.candidate, saved);
+  } catch {}
+}
+
+for (const item of PAGINATED_CANDIDATE_SEARCHES) {
+  test('Capture remaining Criteria Search pages candidate ' + item.candidate, async ({ page }, testInfo) => {
+    test.setTimeout(180000);
+    test.skip(completedPaginationCaptures.has(item.candidate),
+      'All continuation pages already have a preserved capture checkpoint.');
+    const searchPage = await page.context().newPage();
+    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
+      encodeURIComponent(item.query) + '&t=KJV';
+    const captures = [];
+    const navigationAttempts = [];
+    let captureError = '';
+    let resultFrame = null;
+    try {
+      let committed = false;
+      for (let attempt = 1; attempt <= 3 && !committed; attempt += 1) {
+        try {
+          await searchPage.goto(searchUrl, { waitUntil: 'commit', timeout: 30000 });
+          committed = true;
+          navigationAttempts.push({ attempt, status: 'COMMITTED', url: searchPage.url() });
+        } catch (error) {
+          navigationAttempts.push({ attempt, status: 'ERROR', error: String(error?.message || error) });
+          if (attempt === 3) throw error;
+          await searchPage.waitForTimeout(2000 * attempt);
+        }
+      }
+      await searchPage.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
+      await searchPage.waitForTimeout(10000);
+      for (const frame of searchPage.frames()) {
+        const body = await frame.locator('body').innerText().catch(() => '');
+        if (new RegExp('Page\\s*1\\s*\\/\\s*' + item.pages, 'i').test(body) &&
+            await frame.locator('a[rel="s_primary_0_2"]').count()) {
+          resultFrame = frame;
+          break;
+        }
+      }
+      if (!resultFrame) throw new Error('Could not locate the rendered KJV result frame and page-2 continuation link.');
+      for (let pageNumber = 2; pageNumber <= item.pages; pageNumber += 1) {
+        const rel = 's_primary_0_' + pageNumber;
+        const link = resultFrame.locator('a[rel="' + rel + '"]').first();
+        if (!await link.count()) throw new Error('Missing BLB continuation link ' + rel + ' for page ' + pageNumber + '.');
+        const linkInfo = await link.evaluate(el => ({
+          rel: el.getAttribute('rel') || '',
+          text: (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim(),
+          outerHTML: el.outerHTML
+        }));
+        const expectedRange = (linkInfo.text.match(/(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+\\s*[–-]\\s*(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+/) || [])[0] || '';
+        if (!expectedRange) throw new Error('Could not parse the expected KJV range from continuation link ' + rel + ': ' + linkInfo.text);
+        await link.evaluate(el => el.dispatchEvent(new MouseEvent('click', {
+          bubbles: true, cancelable: true, view: window
+        })));
+        await resultFrame.waitForFunction(({ pageNumber, totalPages, expectedRange }) => {
+          const body = document.body?.innerText || '';
+          const marker = new RegExp('Page\\s*' + pageNumber + '\\s*\\/\\s*' + totalPages, 'i');
+          return marker.test(body) && body.replace(/\\s+/g, ' ').toLowerCase()
+            .includes(expectedRange.replace(/\\s+/g, ' ').toLowerCase());
+        }, { pageNumber, totalPages: item.pages, expectedRange }, { timeout: 20000 });
+        const bodyText = await resultFrame.locator('body').innerText();
+        const pageMarker = (bodyText.match(/Page\\s*\\d+\\s*\\/\\s*\\d+/i) || [])[0] || '';
+        const displayedRange = (bodyText.match(/(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+\\s*[–-]\\s*(?:[1-3]?[A-Za-z]{2,3})\\s+\\d+:\\d+/) || [])[0] || '';
+        const pagePassageLinks = await passageLinks(resultFrame).catch(() => []);
+        const capture = {
+          candidate: item.candidate, query: item.query, page: pageNumber, totalPages: item.pages,
+          continuationRel: rel, continuationLinkText: linkInfo.text, expectedRange,
+          pageMarker, displayedRange, finalUrl: searchPage.url(),
+          hash: await resultFrame.evaluate(() => location.hash),
+          bodyText: bodyText.slice(0, 100000), pagePassageLinks,
+          verified: pageMarker.toLowerCase().includes('page ' + pageNumber + ' / ' + item.pages) &&
+            bodyText.replace(/\\s+/g, ' ').toLowerCase().includes(expectedRange.toLowerCase())
+        };
+        captures.push(capture);
+        process.stdout.write('[PAGINATION CAPTURE ' + item.candidate + '] ' +
+          pageMarker + ' — ' + displayedRange + ' — passageLinks=' + pagePassageLinks.length + '\\n');
+      }
+    } catch (error) {
+      captureError = String(error?.stack || error);
+    } finally {
+      const status = !captureError && captures.length === item.pages - 1 &&
+        captures.every(capture => capture.verified)
+        ? 'ALL_CONTINUATION_PAGES_CAPTURED' : 'PARTIAL_OR_FAILED_CAPTURE';
+      const result = {
+        candidate: item.candidate, query: item.query, expectedPages: item.pages,
+        status, captureError, navigationAttempts, captures,
+        capturedContinuationPages: captures.length,
+        expectedContinuationPages: item.pages - 1
+      };
+      fs.appendFileSync(PAGINATION_CAPTURE_PATH, JSON.stringify(result) + '\\n');
+      await testInfo.attach('candidate-' + item.candidate + '-pagination-captures.json', {
+        body: JSON.stringify(result, null, 2), contentType: 'application/json'
+      });
+      await searchPage.close().catch(() => {});
+    }
+    expect(captureError, 'All remaining BLB continuation pages must be reachable and captured.').toBe('');
+    expect(captures.length, 'Every continuation page must have a capture.').toBe(item.pages - 1);
+    expect(captures.every(capture => capture.verified),
+      'Every captured page must show its expected page marker and KJV reference range.').toBe(true);
+  });
+}
