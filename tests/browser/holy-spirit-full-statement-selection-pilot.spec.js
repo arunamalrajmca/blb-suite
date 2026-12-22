@@ -938,12 +938,17 @@ for (const item of candidateCases) {
         }
       });
 
+      // BLB's Criteria page can keep subresources or deferred scripts open after
+      // the document response has committed. Waiting for DOMContentLoaded here
+      // made every candidate appear to fail navigation when the document itself
+      // was already available. Commit is the navigation boundary; result capture
+      // below independently waits for rendered text, frames, and AJAX evidence.
       try {
-        await searchPage.goto(item.searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-        await searchPage.waitForTimeout(10000);
+        await searchPage.goto(item.searchUrl, { waitUntil: 'commit', timeout: 30000 });
       } catch (error) {
         navigationError = String(error?.stack || error);
       }
+      await searchPage.waitForTimeout(10000);
       await Promise.allSettled(responseTasks);
 
       const frames = [];
@@ -968,11 +973,13 @@ for (const item of candidateCases) {
       const hasSearchText = !!pageText.trim() || frames.some(frame => !!(frame.bodyText || '').trim()) ||
         ajaxResponses.some(response => !!(response.body || '').trim());
 
-      status = navigationError ? 'NAVIGATION_ERROR' :
-        allPassageLinks.length ? 'PASSAGE_LINKS_CAPTURED' :
+      // Captured result evidence takes precedence over a navigation warning:
+      // a late navigation event must not erase valid page/AJAX evidence.
+      status = allPassageLinks.length ? 'PASSAGE_LINKS_CAPTURED' :
         noResultsText ? 'ZERO_RESULTS_CONFIRMED' :
         ajaxResponses.length ? 'AJAX_CAPTURED_NO_PASSAGE_LINKS' :
-        hasSearchText ? 'SEARCH_TEXT_CAPTURED_NO_LINKS' : 'SEARCH_PAGE_ONLY';
+        hasSearchText ? 'SEARCH_TEXT_CAPTURED_NO_LINKS' :
+        navigationError ? 'NAVIGATION_ERROR' : 'SEARCH_PAGE_ONLY';
 
       result = {
         candidate: item.candidate,
