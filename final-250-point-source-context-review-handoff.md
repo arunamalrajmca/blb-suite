@@ -66,6 +66,14 @@ A point-by-point proposed correction set, including replacement wording where th
 
 This is a reviewable proposal only. The controlling source and frozen 120-query inventory remain unchanged. The proposed Colossians 1:16 phrase `by him were all things created` still needs live BLB Criteria validation; the BLB search URL could not be retrieved in this session, so no new validation result is claimed.
 
+## Separate live BLB revalidation (2026-12-22)
+
+A subsequent experimental-branch validation corrected two independent issues: candidate phrases that were not exact continuous KJV wording (including phrases containing standalone `and`) and stale BLB result frames being read before the requested Criteria page had rendered.
+
+The corrected run completed **265/265 tests successfully**. All 250 source points were recorded; 109 actual BLB Criteria searches returned HTTP 200 with no navigation or pagination errors. The quality stage separately recorded 55 rejected candidates with reasons. This was an experimental validation only; it did not change the controlling source or frozen 120-query inventory.
+
+[Live BLB 250-point revalidation report](https://github.com/arunamalrajmca/blb-suite/blob/diagnostics/live-blb-criteria-comparison-results/live-blb-250-point-revalidation-2026-12-22.md)
+
 ## Preservation and boundaries
 
 - The 120-query inventory is unchanged.
