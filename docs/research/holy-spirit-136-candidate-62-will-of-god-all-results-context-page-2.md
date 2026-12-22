@@ -39,6 +39,7 @@ Deuteronomy 23:20 — Unto a stranger thou mayest lend upon usury; but unto thy 
 Deuteronomy 23:22 — But if thou shalt forbear to vow, it shall be no sin in thee.
 
 ### Deuteronomy 28:1
+Deuteronomy 27:26 — Cursed be he that confirmeth not all the words of this law to do them. And all the people shall say, Amen.
 **Deuteronomy 28:1 — And it shall come to pass, if thou shalt hearken diligently unto the voice of the LORD thy God, to observe and to do all his commandments which I command thee this day, that the LORD thy God will set thee on high above all nations of the earth:**
 Deuteronomy 28:2 — And all these blessings shall come on thee, and overtake thee, if thou shalt hearken unto the voice of the LORD thy God.
 
@@ -235,6 +236,7 @@ Judges 5:4 — LORD, when thou wentest out of Seir, when thou marchedst out of t
 ### 1 Chronicles 28:21
 1 Chronicles 28:20 — And David said to Solomon his son, Be strong and of good courage, and do it: fear not, nor be dismayed: for the LORD God, even my God, will be with thee; he will not fail thee, nor forsake thee, until thou hast finished all the work for the service of the house of the LORD.
 **1 Chronicles 28:21 — And, behold, the courses of the priests and the Levites, even they shall be with thee for all the service of the house of God: and there shall be with thee for all manner of workmanship every willing skilful man, for any manner of service: also the princes and all the people will be wholly at thy commandment.**
+1 Chronicles 29:1 — Furthermore David the king said unto all the congregation, Solomon my son, whom alone God hath chosen, is yet young and tender, and the work is great: for the palace is not for man, but for the LORD God.
 
 ### 2 Chronicles 6:18
 2 Chronicles 6:17 — Now then, O LORD God of Israel, let thy word be verified, which thou hast spoken unto thy servant David.
