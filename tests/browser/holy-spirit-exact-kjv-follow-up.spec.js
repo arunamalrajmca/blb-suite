@@ -16,7 +16,13 @@ const exactKjvFollowUps = [
   { sourcePoint:152, originalPhrase:'unto the glory and praise of god', phrase:'unto the glory', expectedCorpusVerse:[50,1,11], expected:'Phl 1:11' },
   { sourcePoint:152, originalPhrase:'unto the glory and praise of god', phrase:'praise of god', expectedCorpusVerse:[50,1,11], expected:'Phl 1:11' },
   { sourcePoint:250, originalPhrase:'discerner of the thoughts and intents of the heart', phrase:'discerner of the thoughts', expectedCorpusVerse:[58,4,12], expected:'Heb 4:12' },
-  { sourcePoint:250, originalPhrase:'discerner of the thoughts and intents of the heart', phrase:'intents of the heart', expectedCorpusVerse:[58,4,12], expected:'Heb 4:12' }
+  { sourcePoint:250, originalPhrase:'discerner of the thoughts and intents of the heart', phrase:'intents of the heart', expectedCorpusVerse:[58,4,12], expected:'Heb 4:12' },
+  { sourcePoint:151, originalPhrase:'be sincere and without offence', phrase:'be sincere', expectedCorpusVerse:[50,1,10], expected:'Phl 1:10' },
+  { sourcePoint:151, originalPhrase:'be sincere and without offence', phrase:'without offence', expectedCorpusVerse:[50,1,10], expected:'Phl 1:10' },
+  { sourcePoint:157, originalPhrase:'be blameless and harmless', phrase:'be blameless', expectedCorpusVerse:[50,2,15], expected:'Phl 2:15' },
+  { sourcePoint:197, originalPhrase:'good word and work', phrase:'good word', expectedCorpusVerse:[53,2,17], expected:'2Th 2:17' },
+  { sourcePoint:209, originalPhrase:'everlasting consolation and good hope', phrase:'everlasting consolation', expectedCorpusVerse:[53,2,16], expected:'2Th 2:16' },
+  { sourcePoint:209, originalPhrase:'everlasting consolation and good hope', phrase:'good hope', expectedCorpusVerse:[53,2,16], expected:'2Th 2:16' }
 ];
 
 const corpusSource = fs.readFileSync(path.join(process.cwd(), 'extension', 'kjv-corpus-verses.js'), 'utf8');
