@@ -848,6 +848,12 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             candidateCount:(context.terms || []).length,
             qualityCandidateCount:terms.length,
             phraseChecks,
+            rejectedCandidates:(quality.rejected || []).map(item => ({
+              phrase:item.phrase,
+              sourcePoint:item.sourcePoint,
+              reason:item.reason,
+              context:item.context || null
+            })),
             searchBaseUrl:BLBShared.urls.blbSearch
           };
         }, sourcePoint.text);
@@ -861,6 +867,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           kjvMatchCount:item.kjvMatches.length,
           kjvMatches:item.kjvMatches
         }));
+        report.rejectedCandidates = extracted.rejectedCandidates || [];
+        report.rejectedCandidateCount = report.rejectedCandidates.length;
 
         const nonKjv = extracted.phraseChecks.filter(item => item.kjvMatches.length === 0);
         if (nonKjv.length) {
@@ -890,21 +898,42 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             navigationError = String(error?.message || error);
             return {completed:false,error:navigationError};
           });
+          // Do not accept a previous query's still-rendered result frame. Wait
+          // for the requested Criteria URL to commit before inspecting results.
+          await navigation;
+          const expectedSearchUrl = new URL(searchUrl.toString());
+          const isExpectedSearchFrame = frame => {
+            try {
+              const current = new URL(frame.url());
+              return current.hostname.toLowerCase() === expectedSearchUrl.hostname.toLowerCase() &&
+                current.pathname === '/search/search.cfm' &&
+                String(current.searchParams.get('Criteria') || '').trim().toLowerCase() ===
+                  phraseCheck.phrase.toLowerCase() &&
+                String(current.searchParams.get('t') || 'KJV').toUpperCase() === 'KJV';
+            } catch {
+              return false;
+            }
+          };
 
           const renderDeadline = Date.now() + 35000;
           while (Date.now() < renderDeadline && !resultFrame) {
             frameSnapshots = [];
             for (const frame of page.frames()) {
-              const body = await frame.locator('body').innerText().catch(() => '');
+              const frameUrl = frame.url();
+              const expectedUrl = isExpectedSearchFrame(frame);
+              const body = expectedUrl
+                ? await frame.locator('body').innerText().catch(() => '')
+                : '';
               const hasSummary = /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
               const hasNoResults = /no results|no verses found|no matches/i.test(body);
               frameSnapshots.push({
-                url:frame.url(),
+                url:frameUrl,
+                expectedSearchUrl:expectedUrl,
                 bodyExcerpt:body.slice(0,1200),
                 hasSummary,
                 hasNoResults
               });
-              if (hasSummary || hasNoResults) {
+              if (expectedUrl && (hasSummary || hasNoResults)) {
                 resultFrame = frame;
                 break;
               }
@@ -1050,7 +1079,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           };
           report.phrases.find(item => item.phrase === phraseCheck.phrase).blb = result;
           if (!(response && response.status() >= 200 && response.status() < 400 &&
-              /(^|\.)blueletterbible\.org$/i.test(new URL(page.url()).hostname) &&
+              /(^|\.)blueletterbible\.org$/i.test(new URL(finalUrl).hostname) &&
+              isExpectedSearchFrame(resultFrame) &&
               !paginationError && !navigationError)) {
             searchFailures.push(result);
           }
