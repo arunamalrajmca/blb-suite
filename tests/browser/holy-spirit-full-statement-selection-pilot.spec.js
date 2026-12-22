@@ -986,13 +986,13 @@ for (const item of candidateCases) {
 // result page reported additional pages. Capture the actual rendered controls and
 // surrounding DOM so the next run can use the real BLB pagination mechanism.
 const PAGINATED_CANDIDATE_SEARCHES = [
-  { candidate: 13, query: 'sons of god', pages: 2 },
-  { candidate: 16, query: 'children of god', pages: 3 },
-  { candidate: 19, query: 'by jesus christ', pages: 2 },
-  { candidate: 24, query: 'lord jesus christ', pages: 3 },
-  { candidate: 39, query: 'day by day', pages: 3 },
-  { candidate: 43, query: 'fear of god', pages: 2 },
-  { candidate: 62, query: 'will of god', pages: 6 }
+  { candidate: 13, query: 'sons of god', expectedOccurrences: 11, expectedVerses: 11 },
+  { candidate: 16, query: 'children of god' },
+  { candidate: 19, query: 'by jesus christ' },
+  { candidate: 24, query: 'lord jesus christ' },
+  { candidate: 39, query: 'day by day' },
+  { candidate: 43, query: 'fear of god' },
+  { candidate: 62, query: 'will of god' }
 ];
 const PAGINATION_DIAGNOSTIC_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-pagination-controls.jsonl');
 if (!fs.existsSync(PAGINATION_DIAGNOSTIC_PATH)) fs.writeFileSync(PAGINATION_DIAGNOSTIC_PATH, '');
@@ -1497,8 +1497,75 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
 }
 
 
-// Capture every remaining rendered result page using BLB's verified continuation
-// anchors. The existing first-page evidence remains untouched; this is append-only.
+// Reconcile live first-page counts before trusting any historical pagination assumptions.
+// This diagnostic intentionally does not click continuation links or overwrite old captures.
+const PAGINATION_RECHECK_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-pagination-recheck.jsonl');
+if (!fs.existsSync(PAGINATION_RECHECK_PATH)) fs.writeFileSync(PAGINATION_RECHECK_PATH, '');
+
+for (const item of PAGINATED_CANDIDATE_SEARCHES) {
+  test('Pagination reality check — first-page totals candidate ' + item.candidate, async ({ page }, testInfo) => {
+    test.setTimeout(90000);
+    const searchPage = await page.context().newPage();
+    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
+      encodeURIComponent(item.query) + '&t=KJV';
+    let resultFrame = null;
+    let result = {
+      candidate: item.candidate, query: item.query, searchUrl,
+      expectedOccurrences: item.expectedOccurrences ?? null,
+      expectedVerses: item.expectedVerses ?? null
+    };
+    try {
+      await searchPage.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await searchPage.waitForTimeout(8000);
+      for (const frame of searchPage.frames()) {
+        const body = await frame.locator('body').innerText().catch(() => '');
+        if (/Page\s*1\s*\/\s*\d+/i.test(body) &&
+            /occurs?\s+\d+\s+times?\s+in\s+\d+\s+verses?/i.test(body)) {
+          resultFrame = frame;
+          break;
+        }
+      }
+      if (!resultFrame) throw new Error('Could not locate first-page marker and occurrence count for this KJV search.');
+      const bodyText = await resultFrame.locator('body').innerText();
+      const pageMarker = bodyText.match(/Page\s*1\s*\/\s*(\d+)/i);
+      const occurrenceMarker = bodyText.match(/occurs?\s+(\d+)\s+times?\s+in\s+(\d+)\s+verses?/i);
+      if (!pageMarker || !occurrenceMarker) throw new Error('First-page pagination or occurrence summary could not be parsed.');
+      const actualTotalPages = Number(pageMarker[1]);
+      const occurrences = Number(occurrenceMarker[1]);
+      const verses = Number(occurrenceMarker[2]);
+      if (!Number.isSafeInteger(actualTotalPages) || actualTotalPages < 1) throw new Error('Invalid first-page total: ' + pageMarker[1]);
+      result = {
+        ...result, status: 'FIRST_PAGE_RECONCILED',
+        pageMarker: pageMarker[0], actualTotalPages,
+        occurrenceSummary: occurrenceMarker[0], occurrences, verses,
+        firstPageHasContinuationLink: await resultFrame.locator('a[rel="s_primary_0_2"]').count() > 0,
+        firstPageUrl: searchPage.url(),
+        bodyExcerpt: bodyText.slice(0, 12000)
+      };
+      if (item.expectedOccurrences !== undefined && occurrences !== item.expectedOccurrences) {
+        throw new Error('Manual occurrence count mismatch: expected ' + item.expectedOccurrences + ', BLB reports ' + occurrences + '.');
+      }
+      if (item.expectedVerses !== undefined && verses !== item.expectedVerses) {
+        throw new Error('Manual verse count mismatch: expected ' + item.expectedVerses + ', BLB reports ' + verses + '.');
+      }
+    } catch (error) {
+      result.status = 'RECHECK_FAILED';
+      result.error = String(error?.stack || error);
+    } finally {
+      fs.appendFileSync(PAGINATION_RECHECK_PATH, JSON.stringify(result) + '\n');
+      await testInfo.attach('candidate-' + item.candidate + '-pagination-recheck.json', {
+        body: JSON.stringify(result, null, 2), contentType: 'application/json'
+      });
+      await searchPage.close().catch(() => {});
+    }
+    expect(result.status, 'Each candidate must have a live first-page occurrence count and actual page total.')
+      .toBe('FIRST_PAGE_RECONCILED');
+  });
+}
+
+// Historical continuation captures are retained as evidence, but their configured
+// page totals are not authoritative. Do not repeat continuation navigation until
+// the live first-page reconciliation has established the actual page count.
 const PAGINATION_CAPTURE_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-pagination-captures.jsonl');
 if (!fs.existsSync(PAGINATION_CAPTURE_PATH)) fs.writeFileSync(PAGINATION_CAPTURE_PATH, '');
 const completedPaginationCaptures = new Map();
@@ -1513,8 +1580,8 @@ for (const line of fs.readFileSync(PAGINATION_CAPTURE_PATH, 'utf8').split(/\r?\n
 for (const item of PAGINATED_CANDIDATE_SEARCHES) {
   test('Pagination diagnostic capture remaining Criteria Search pages candidate ' + item.candidate, async ({ page }, testInfo) => {
     test.setTimeout(180000);
-    test.skip(completedPaginationCaptures.has(item.candidate),
-      'All continuation pages already have a preserved capture checkpoint.');
+    test.skip(true,
+      'Historical continuation captures are retained; live first-page totals must be reconciled before any recapture.');
     const searchPage = await page.context().newPage();
     const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
       encodeURIComponent(item.query) + '&t=KJV';
