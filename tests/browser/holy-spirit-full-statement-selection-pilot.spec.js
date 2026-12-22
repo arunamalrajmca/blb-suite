@@ -2208,8 +2208,8 @@ for (const item of SOURCE_SPECIFIC_QUOTED_SEARCHES) {
           await resultFrame.locator('#pageCont a[rel="' + rel + '"]').dispatchEvent('click');
           await resultFrame.waitForFunction(({ pageNumber, expectedRange }) => {
             const body = document.body?.innerText || '';
-            return new RegExp('Page\\\\s*' + pageNumber + '\\\\s*\\\\/\\\\s*').test(body) &&
-              body.replace(/\\s+/g, ' ').toLowerCase().includes(expectedRange.replace(/\\s+/g, ' ').toLowerCase());
+            return new RegExp('Page\\s*' + pageNumber + '\\s*\\/\\s*').test(body) &&
+              body.replace(/\s+/g, ' ').toLowerCase().includes(expectedRange.replace(/\s+/g, ' ').toLowerCase());
           }, { pageNumber, expectedRange: rangeMatch[0] }, { timeout: 30000 });
           current = await extractPage();
           result.pages.push({ page: pageNumber, expectedRange: rangeMatch[0], references: current.references });
