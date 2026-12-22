@@ -74,7 +74,7 @@ All five exact cases were included in the prior evidence and excluded from the l
 - The seven original paginated candidate rows (13, 16, 19, 24, 39, 43, 62) are now updated in `holy-spirit-136-candidate-register.csv` with exact BLB verse totals, per-page reference counts, test run `50981385120`, query URLs, and full-pagination capture status. The complete individual reference lists remain in artifact `17515241683`.
 - Pagination diagnostics are complete: six quoted searches are single-page reconciliations (11, 9, 11, 11, 8, and 23 unique references, each matching BLB's reported verse total); diagnostic candidate 24 (`"lord jesus christ"`) has both pages captured and reconciled (50 + 31 = 81 unique references, matching BLB's reported 81 verses).
 - The seven quoted-query diagnostics include one two-page result; separately, all seven original unquoted searches are now fully captured, with six multi-page searches. Each full non-final page in those original result sets contained 50 references. This is a verified observation across these seven searches, not a universal page-size rule.
-- Immediate-context review of every returned reference is not complete.
+- Immediate-context review of every returned reference is not complete. Candidate 6 is the first fully context-window checked candidate: all 30 returned verses now have preceding/result/following KJV text recorded in Batch 1; source mapping remains unresolved.
 - Manual doctrinal approvals: 0.
 - Final-126 membership decisions: 0.
 - Production changes found: No; this remains diagnostic and editorial research only.
