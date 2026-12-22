@@ -115,3 +115,8 @@ The same report compares the seven previously tested quoted queries with the ori
 The original seven paginated candidates already had separate quoted-query captures. A new focused run now covers the other seven broad single-page candidates; all seven quoted searches captured and reconciled every returned reference. See [quoted single-page results CSV](holy-spirit-136-quoted-single-page-results.csv), [broad-query target reconciliation](holy-spirit-136-broad-query-target-reference-reconciliation.md), run [50992698843](https://github.com/arunamalrajmca/blb-suite/actions/runs/50992698843), artifact [17520285173](https://github.com/arunamalrajmca/blb-suite/actions/runs/50992698843/artifacts/17520285173).
 
 Across the 14 quoted variants, nine mapped target passages are returned, four are absent (candidates 19, 56, 62, 114), and candidate 6 remains unmapped. Quotation reduces result totals but is not a guarantee of source-specific retrieval.
+
+
+## Source-specific quoted KJV clause follow-up
+
+The quoted candidate-phrase comparison found four mapped target misses (candidates 19, 56, 62, and 114). A separate, not-yet-run plan now lists six exact KJV clause queries tied directly to Romans 8:28, Ephesians 2:19, Ephesians 3:16–17, and 2 Thessalonians 2:16: [source-specific quoted query plan](holy-spirit-136-source-specific-quoted-query-plan.md). These must remain separate searches and separate evidence from the original candidate phrases. Candidate 6 is excluded because its source mapping remains unresolved. No results or doctrinal conclusions are claimed until the live BLB searches are captured and reconciled.
