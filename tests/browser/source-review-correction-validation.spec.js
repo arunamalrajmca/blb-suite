@@ -252,11 +252,20 @@ test('each actionable KJV anchor routes to one direct verse or its exact Criteri
     const directDestinationMatchesExpectedVerse = directDestinations.length === 1 &&
       expectedPaths.includes(new URL(directDestinations[0].url).pathname);
 
+    const isUniqueLiveSearch = anchor.liveBlb &&
+      anchor.liveBlb.status === 'unique-single-result';
+    const isAmbiguousLiveSearch = anchor.liveBlb &&
+      anchor.liveBlb.status === 'ambiguous-multiple-results';
     const valid = route.multiVerseCalls.length === 0 &&
       route.destinations.length === 1 &&
-      (criteriaDestinations.length === 1
-        ? normalizedCriteria(criteriaDestinations[0].criteria) === anchor.phrase.toLowerCase()
-        : directDestinationMatchesExpectedVerse);
+      (isUniqueLiveSearch
+        ? directDestinationMatchesExpectedVerse
+        : isAmbiguousLiveSearch
+          ? criteriaDestinations.length === 1 &&
+            normalizedCriteria(criteriaDestinations[0].criteria) === anchor.phrase.toLowerCase()
+          : criteriaDestinations.length === 1
+            ? normalizedCriteria(criteriaDestinations[0].criteria) === anchor.phrase.toLowerCase()
+            : directDestinationMatchesExpectedVerse);
 
     if (!valid) {
       failures.push({
