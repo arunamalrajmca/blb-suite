@@ -81,6 +81,71 @@ The seven original search terms were rerun **without quotation marks**, preservi
 | 62 | `will of god` | 1,347 | 300 | 6 | 50 + 50 + 50 + 50 + 50 + 50 | 300 | 0 |
 | **Total** | | | **854** | **21** | | **854 candidate-reference entries** | **0 within each candidate** |
 
+
+### Cross-query reference overlap index
+
+The following 55 reference labels occur in more than one of the seven original unquoted searches. Candidate IDs identify the original search sets; these are query overlaps, not duplicate entries within an individual candidate.
+
+| KJV reference | Candidate IDs |
+|---|---|
+| 1Ch 28:20 | 43, 62 |
+| 1Co 15:31 | 19, 24 |
+| 1Co 1:10 | 19, 24 |
+| 1Co 1:9 | 19, 24 |
+| 1Co 8:6 | 19, 24 |
+| 1Ki 1:30 | 39, 62 |
+| 1Pe 1:3 | 19, 24 |
+| 1Sa 12:14 | 43, 62 |
+| 1Sa 7:8 | 16, 62 |
+| 1Th 5:9 | 19, 24 |
+| 1Ti 1:1 | 19, 24 |
+| 1Ti 5:21 | 19, 24 |
+| 2Ch 30:6 | 16, 62 |
+| 2Co 1:1 | 19, 62 |
+| 2Th 2:1 | 19, 24 |
+| 2Th 2:14 | 19, 24 |
+| 2Th 3:12 | 19, 24 |
+| 2Ti 1:1 | 19, 62 |
+| Act 10:36 | 16, 19, 24 |
+| Act 2:17 | 13, 62 |
+| Col 1:1 | 19, 62 |
+| Dan 5:21 | 13, 62 |
+| Deu 31:12 | 16, 43 |
+| Deu 31:6 | 43, 62 |
+| Eph 1:1 | 19, 62 |
+| Exo 13:19 | 16, 62 |
+| Exo 29:45 | 16, 62 |
+| Eze 20:31 | 13, 39, 62 |
+| Eze 24:21 | 13, 62 |
+| Eze 30:13 | 43, 62 |
+| Eze 37:21 | 16, 62 |
+| Eze 3:11 | 16, 62 |
+| Eze 44:15 | 13, 16 |
+| Gal 3:26 | 16, 19 |
+| Gal 6:14 | 19, 24 |
+| Gen 20:11 | 43, 62 |
+| Gen 26:24 | 43, 62 |
+| Gen 46:3 | 43, 62 |
+| Gen 50:25 | 16, 62 |
+| Gen 6:4 | 13, 16 |
+| Hos 1:10 | 13, 16 |
+| Hos 3:5 | 16, 43 |
+| Hos 4:6 | 16, 62 |
+| Isa 29:23 | 16, 43 |
+| Isa 35:4 | 43, 62 |
+| Isa 41:10 | 43, 62 |
+| Jer 49:5 | 43, 62 |
+| Joe 2:23 | 16, 62 |
+| Jos 22:24 | 16, 43 |
+| Neh 10:39 | 16, 62 |
+| Rom 16:18 | 19, 24 |
+| Rom 2:16 | 19, 39 |
+| Rom 5:1 | 19, 24 |
+| Rom 5:11 | 19, 24 |
+| Rom 5:21 | 19, 24 |
+
+These overlaps should be retained in each candidate's captured result set. They may be useful when comparing candidate coverage, but they do not independently establish that a passage supports either candidate's claim.
+
 All seven records have status `ALL_ORIGINAL_RESULT_PAGES_RECONCILED`. Each page's live marker was observed, every page's KJV reference links were captured, and each candidate's combined distinct-reference count exactly matches BLB's reported verse total. No candidate had a capture error or within-candidate duplicate. Across the seven candidate result sets there are 854 candidate-reference entries and 797 distinct reference labels; 55 labels occur in more than one candidate search. Those cross-candidate overlaps are preserved because each query is a separate evidence set.
 
 - Workflow run: [50981385120](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120).
