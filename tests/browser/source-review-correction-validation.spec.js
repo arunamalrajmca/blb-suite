@@ -36,7 +36,7 @@ const corpusByReference = new Map(corpusEntries.map(entry => [
 ]));
 
 function normalizeKjvWords(value) {
-  return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\\s+/).filter(Boolean);
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
 }
 
 function hasStandaloneAnd(value) {
@@ -135,10 +135,15 @@ test('every accepted anchor is an exact continuous phrase in its cited local KJV
   const checks = allAnchors.map(row => {
     const phraseWords = normalizeKjvWords(row.phrase);
     const references = row.refs.map(reference => {
-      const match = String(reference).match(/^(.*?)\\s+(\\d+):(\\d+)$/);
-      const bookNumber = match ? KJV_BOOK_NUMBERS[match[1]] : null;
-      const key = bookNumber && match
-        ? bookNumber + ':' + Number(match[2]) + ':' + Number(match[3])
+      const referenceText = String(reference).trim();
+      const separator = referenceText.lastIndexOf(' ');
+      const bookName = separator > 0 ? referenceText.slice(0, separator) : '';
+      const numericParts = separator > 0 ? referenceText.slice(separator + 1).split(':') : [];
+      const bookNumber = KJV_BOOK_NUMBERS[bookName];
+      const chapter = Number(numericParts[0]);
+      const verse = Number(numericParts[1]);
+      const key = bookNumber && Number.isInteger(chapter) && Number.isInteger(verse)
+        ? bookNumber + ':' + chapter + ':' + verse
         : '';
       const verseText = key ? corpusByReference.get(key) : null;
       const verseWords = normalizeKjvWords(verseText || '');
