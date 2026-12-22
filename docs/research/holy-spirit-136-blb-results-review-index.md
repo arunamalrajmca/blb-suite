@@ -74,3 +74,11 @@ Three of the original multi-page broad searches now also have preceding/result/f
 - Candidate 43, “fear of God”: 68/68 references — [all-result context windows](holy-spirit-136-candidate-43-fear-of-god-all-results-context.md).
 
 This raises the exhaustive immediate-context total to **10 candidates / 442 returned-reference entries**. The remaining original paginated searches are candidates 16, 24, 39, and 62.
+
+
+### Two more fully paginated searches now context-windowed
+
+- Candidate 24, “lord Jesus Christ”: 105/105 references — [all-result context windows](holy-spirit-136-candidate-24-lord-jesus-christ-all-results-context.md).
+- Candidate 39, “day by day”: 116/116 references — [all-result context windows](holy-spirit-136-candidate-39-day-by-day-all-results-context.md).
+
+The cumulative exhaustive context-window record now covers **12 candidates / 663 returned-reference entries**. Only candidates 16 (136 refs) and 62 (300 refs) remain from the seven original multi-page searches.
