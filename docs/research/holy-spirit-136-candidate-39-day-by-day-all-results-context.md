@@ -51,6 +51,7 @@ Ezra 6:10 — That they may offer sacrifices of sweet savours unto the God of he
 ### Nehemiah 8:18
 Nehemiah 8:17 — And all the congregation of them that were come again out of the captivity made booths, and sat under the booths: for since the days of Jeshua the son of Nun unto that day had not the children of Israel done so. And there was very great gladness.
 **Nehemiah 8:18 — Also day by day, from the first day unto the last day, he read in the book of the law of God. And they kept the feast seven days; and on the eighth day was a solemn assembly, according unto the manner.**
+Nehemiah 9:1 — Now in the twenty and fourth day of this month the children of Israel were assembled with fasting, and with sackclothes, and earth upon them.
 
 ### Luke 11:3
 Luke 11:2 — And he said unto them, When ye pray, say, Our Father which art in heaven, Hallowed be thy name. Thy kingdom come. Thy will be done, as in heaven, so in earth.
@@ -85,6 +86,7 @@ Exodus 12:18 — In the first month, on the fourteenth day of the month at even,
 ### Exodus 12:51
 Exodus 12:50 — Thus did all the children of Israel; as the LORD commanded Moses and Aaron, so did they.
 **Exodus 12:51 — And it came to pass the selfsame day, that the LORD did bring the children of Israel out of the land of Egypt by their armies.**
+Exodus 13:1 — And the LORD spake unto Moses, saying,
 
 ### Exodus 13:3
 Exodus 13:2 — Sanctify unto me all the firstborn, whatsoever openeth the womb among the children of Israel, both of man and of beast: it is mine.
@@ -99,6 +101,7 @@ Exodus 13:22 — He took not away the pillar of the cloud by day, nor the pillar
 ### Exodus 13:22
 Exodus 13:21 — And the LORD went before them by day in a pillar of a cloud, to lead them the way; and by night in a pillar of fire, to give them light; to go by day and night:
 **Exodus 13:22 — He took not away the pillar of the cloud by day, nor the pillar of fire by night, from before the people.**
+Exodus 14:1 — And the LORD spake unto Moses, saying,
 
 ### Exodus 40:38
 Exodus 40:37 — But if the cloud were not taken up, then they journeyed not till the day that it was taken up.
@@ -240,6 +243,7 @@ Judges 19:12 — And his master said unto him, We will not turn aside hither int
 1 Samuel 26:25 — Then Saul said to David, Blessed be thou, my son David: thou shalt both do great things, and also shalt still prevail. So David went on his way, and Saul returned to his place.
 
 ### 1 Samuel 27:1
+1 Samuel 26:25 — Then Saul said to David, Blessed be thou, my son David: thou shalt both do great things, and also shalt still prevail. So David went on his way, and Saul returned to his place.
 **1 Samuel 27:1 — And David said in his heart, I shall now perish one day by the hand of Saul: there is nothing better for me than that I should speedily escape into the land of the Philistines; and Saul shall despair of me, to seek me any more in any coast of Israel: so shall I escape out of his hand.**
 1 Samuel 27:2 — And David arose, and he passed over with the six hundred men that were with him unto Achish, the son of Maoch, king of Gath.
 
@@ -359,6 +363,7 @@ Psalms 136:7 — To him that made great lights: for his mercy endureth for ever:
 Psalms 136:9 — The moon and stars to rule by night: for his mercy endureth for ever.
 
 ### Isaiah 4:1
+Isaiah 3:26 — And her gates shall lament and mourn; and she being desolate shall sit upon the ground.
 **Isaiah 4:1 — And in that day seven women shall take hold of one man, saying, We will eat our own bread, and wear our own apparel: only let us be called by thy name, to take away our reproach.**
 Isaiah 4:2 — In that day shall the branch of the LORD be beautiful and glorious, and the fruit of the earth shall be excellent and comely for them that are escaped of Israel.
 
@@ -469,12 +474,14 @@ Daniel 10:5 — Then I lifted up mine eyes, and looked, and behold a certain man
 ### Zephaniah 1:18
 Zephaniah 1:17 — And I will bring distress upon men, that they shall walk like blind men, because they have sinned against the LORD: and their blood shall be poured out as dust, and their flesh as the dung.
 **Zephaniah 1:18 — Neither their silver nor their gold shall be able to deliver them in the day of the LORD'S wrath; but the whole land shall be devoured by the fire of his jealousy: for he shall make even a speedy riddance of all them that dwell in the land.**
+Zephaniah 2:1 — Gather yourselves together, yea, gather together, O nation not desired;
 
 ### Haggai 1:1
 **Haggai 1:1 — In the second year of Darius the king, in the sixth month, in the first day of the month, came the word of the LORD by Haggai the prophet unto Zerubbabel the son of Shealtiel, governor of Judah, and to Joshua the son of Josedech, the high priest, saying,**
 Haggai 1:2 — Thus speaketh the LORD of hosts, saying, This people say, The time is not come, the time that the LORD'S house should be built.
 
 ### Haggai 2:1
+Haggai 1:15 — In the four and twentieth day of the sixth month, in the second year of Darius the king.
 **Haggai 2:1 — In the seventh month, in the one and twentieth day of the month, came the word of the LORD by the prophet Haggai, saying,**
 Haggai 2:2 — Speak now to Zerubbabel the son of Shealtiel, governor of Judah, and to Joshua the son of Josedech, the high priest, and to the residue of the people, saying,
 
@@ -489,6 +496,7 @@ Zechariah 8:8 — And I will bring them, and they shall dwell in the midst of Je
 Zechariah 8:10 — For before these days there was no hire for man, nor any hire for beast; neither was there any peace to him that went out or came in because of the affliction: for I set all men every one against his neighbour.
 
 ### Matthew 13:1
+Matthew 12:50 — For whosoever shall do the will of my Father which is in heaven, the same is my brother, and sister, and mother.
 **Matthew 13:1 — The same day went Jesus out of the house, and sat by the sea side.**
 Matthew 13:2 — And great multitudes were gathered together unto him, so that he went into a ship, and sat; and the whole multitude stood on the shore.
 
