@@ -7,7 +7,7 @@
 | 21 | casting away of israel / P39 | Zero results | Candidate wording is not retrievable as written. Romans 11:15 uses “casting away” and “reconciling of the world”; a shorter KJV-worded query is needed. |
 | 22 | the higher powers / P43 | Rom 13:1 | Direct phrase and intended verse. The verse commands subjection to higher powers and says the powers are ordained of God; it does not identify the Spirit as the instructor. |
 | 23 | able to put on the lord / P44 | Zero results | Paraphrase not found. Romans 13:14 says “put ye on the Lord Jesus Christ”; test that exact KJV wording. |
-| 24 | lord jesus christ / P44 | 50 visible references; 105 verses reported | Extremely broad. First-page matches include Acts 11:17, Acts 15:11, Acts 15:26, etc.; page 2–3 not captured. Not a useful precise selector for Romans 13:14. |
+| 24 | lord jesus christ / P44 | 50 visible references; 105 verses reported | Extremely broad. First-page matches include Acts 11:17, Acts 15:11, Acts 15:26, etc.; full pagination is now captured: 105 references across three pages. Not a useful precise selector for Romans 13:14. |
 | 25 | follow after the things / P49 | Rom 14:19; Luke 5:27 | Romans 14:19 is the intended direct result; Luke 5:27 is an unrelated match. The verse itself instructs believers to pursue peace and mutual edification, without naming the Spirit as agent. |
 | 26 | things wherewith one may edify another / P49 | Rom 14:19 | Direct and highly specific result. Romans 14:19 supports mutual edification; no explicit Spirit agency in the verse. |
 | 27 | joy and peace / P52 | Rom 15:13 plus other matches | Romans 15:13 directly states that the God of hope fills believers with joy and peace in believing, so that they abound in hope through the power of the Holy Ghost. This is strong support for the qualified wording of P52. |
@@ -27,7 +27,7 @@
 
 ## Outstanding work
 
-Continue candidate review from 42 onward; capture missing pages for paginated result sets; then reconcile the full 131-candidate set with the 86 prior test cases. Search relevance remains distinct from doctrinal approval.
+Continue candidate review from 42 onward; pagination is complete for all seven multi-page result sets; continue reconciling the full 131-candidate set with the 86 prior test cases. Search relevance remains distinct from doctrinal approval.
 
 
 ## Pagination addendum — original unquoted searches
