@@ -280,6 +280,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            artifacts/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -359,6 +360,7 @@ jobs:
             set -euo pipefail
             TEST_FILES="${{ matrix['files'] && join(matrix['files'], ' ') || matrix['file'] || 'tests/browser/extension-reference-actions.spec.js' }}"
             MATRIX_GREP="${{ matrix.grep }}"
+            MATRIX_GROUP="${{ matrix.group }}"
             read -r -a specs <<< "$TEST_FILES"
             total="${#specs[@]}"
             if (( total == 0 )); then
@@ -390,7 +392,10 @@ jobs:
               echo "::error::Playwright discovered no tests in the reference matrix group."
               exit 1
             fi
-            if [[ "$MATRIX_GREP" == ".*" ]]; then
+            if [[ "$MATRIX_GROUP" == "multiverse-disjoint-chapter-post" ]]; then
+              # Keep all 250 source-point cases running so one bad item cannot hide later results.
+              npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --max-failures=0 --workers=2
+            elif [[ "$MATRIX_GREP" == ".*" ]]; then
               npx playwright test --config=playwright.config.js "${runnable_specs[@]}"
             else
               npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep "$MATRIX_GREP"
