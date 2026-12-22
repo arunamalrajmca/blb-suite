@@ -11,6 +11,7 @@
 ### Mark 3:35
 Mark 3:34 — And he looked round about on them which sat about him, and said, Behold my mother and my brethren!
 **Mark 3:35 — For whosoever shall do the will of God, the same is my brother, and my sister, and mother.**
+Mark 4:1 — And he began again to teach by the sea side: and there was gathered unto him a great multitude, so that he entered into a ship, and sat in the sea; and the whole multitude was by the sea on the land.
 
 ### Acts 13:36
 Acts 13:35 — Wherefore he saith also in another psalm, Thou shalt not suffer thine Holy One to see corruption.
@@ -110,6 +111,7 @@ Hebrews 10:37 — For yet a little while, and he that shall come will come, and 
 ### 1 Peter 4:19
 1 Peter 4:18 — And if the righteous scarcely be saved, where shall the ungodly and the sinner appear?
 **1 Peter 4:19 — Wherefore let them that suffer according to the will of God commit the keeping of their souls to him in well doing, as unto a faithful Creator.**
+1 Peter 5:1 — The elders which are among you I exhort, who am also an elder, and a witness of the sufferings of Christ, and also a partaker of the glory that shall be revealed:
 
 ### 1 John 2:17
 1 John 2:16 — For all that is in the world, the lust of the flesh, and the lust of the eyes, and the pride of life, is not of the Father, but is of the world.
