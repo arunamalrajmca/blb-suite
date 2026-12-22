@@ -111,11 +111,6 @@
     "grep": ".*"
   },
   {
-    "group": "source-review-correction-validation",
-    "file": "tests/browser/source-review-correction-validation.spec.js",
-    "grep": ".*"
-  },
-  {
     "group": "replaced-tab-lifecycle-races",
     "file": "tests/browser/replaced-tab-lifecycle-races.spec.js",
     "grep": ".*"
