@@ -957,62 +957,184 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           searchUrl.searchParams.set('Criteria', phraseCheck.phrase);
           searchUrl.searchParams.set('t', 'KJV');
           let response = null;
-          let navigationError = null;
-          let bodyText = '';
-          let finalUrl = '';
-          let reportedVerseCount = null;
-          let verseLinks = [];
-          try {
-            response = await page.goto(searchUrl.toString(), {
-              waitUntil:'domcontentloaded',
-              timeout:45000
-            });
-            await page.waitForFunction(() => {
-              const body = document.body?.innerText || '';
-              return /\bKJV\s+verses?\b|no results|no verses/i.test(body) ||
-                document.querySelectorAll('a[href*="/kjv/"]').length > 0;
-            }, { timeout:12000 }).catch(() => {});
-            finalUrl = page.url();
-            bodyText = await page.locator('body').innerText().catch(() => '');
-            const summary = bodyText.match(/([\d,]+)\s+occurrences?\s+in\s+([\d,]+)\s+KJV\s+verses?/i);
-            if (summary) reportedVerseCount = Number(summary[2].replace(/,/g, ''));
-            verseLinks = await page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
-              const seen = new Set();
-              return anchors.flatMap(anchor => {
-                const href = anchor.href;
-                if (seen.has(href)) return [];
-                seen.add(href);
-                return [{
-                  reference:(anchor.innerText || anchor.textContent || '').trim(),
-                  href
-                }];
-              });
-            });
-          } catch (error) {
+          let navigationError = '';
+          let resultFrame = null;
+          let frameSnapshots = [];
+          const navigation = page.goto(searchUrl.toString(), {
+            waitUntil:'commit',
+            timeout:30000
+          }).then(value => {
+            response = value;
+            return {completed:true};
+          }).catch(error => {
             navigationError = String(error?.message || error);
-            finalUrl = page.url();
-            bodyText = await page.locator('body').innerText().catch(() => '');
+            return {completed:false,error:navigationError};
+          });
+
+          const renderDeadline = Date.now() + 35000;
+          while (Date.now() < renderDeadline && !resultFrame) {
+            frameSnapshots = [];
+            for (const frame of page.frames()) {
+              const body = await frame.locator('body').innerText().catch(() => '');
+              const hasSummary = /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
+              const hasNoResults = /no results|no verses found|no matches/i.test(body);
+              frameSnapshots.push({
+                url:frame.url(),
+                bodyExcerpt:body.slice(0,1200),
+                hasSummary,
+                hasNoResults
+              });
+              if (hasSummary || hasNoResults) {
+                resultFrame = frame;
+                break;
+              }
+            }
+            if (!resultFrame) await page.waitForTimeout(300);
           }
+
+          let reportedOccurrences = 0;
+          let reportedVerseCount = 0;
+          let reportedPages = 1;
+          let noResults = false;
+          let allReferences = [];
+          let pageCaptures = [];
+          let resultBody = '';
+          let paginationError = '';
+
+          if (resultFrame) {
+            resultBody = await resultFrame.locator('body').innerText().catch(() => '');
+            const summary = resultBody.match(/occurs?\s+([\d,]+)\s+times?\s+in\s+([\d,]+)\s+verses?/i);
+            noResults = /no results|no verses found|no matches/i.test(resultBody);
+            if (summary) {
+              reportedOccurrences = Number(summary[1].replace(/,/g,''));
+              reportedVerseCount = Number(summary[2].replace(/,/g,''));
+            } else if (!noResults) {
+              paginationError = 'BLB result frame contained neither an occurrence summary nor an explicit no-results message.';
+            }
+            reportedPages = Number((resultBody.match(/Page\s*1\s*\/\s*(\d+)/i) || [])[1] || 1);
+
+            const extractCurrentPage = async () => resultFrame.evaluate(() => {
+              const clean = value => String(value || '').replace(/\s+/g,' ').trim();
+              const rows = Array.from(document.querySelectorAll('#wordsTbody > div[id^="bVerse_"]'));
+              const refs = rows.flatMap(row => Array.from(row.querySelectorAll('a[href^="/kjv/"]'))
+                .map(anchor => {
+                  const href = anchor.getAttribute('href') || '';
+                  if (!/^\/kjv\/(?!lexicon\/)[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?(?:\/s_\d+)?\/?$/i.test(href)) return null;
+                  return {reference:clean(anchor.innerText || anchor.textContent),href:new URL(href,location.href).href};
+                }).filter(Boolean));
+              const unique = Array.from(new Map(refs.map(ref =>
+                [ref.href.toLowerCase().replace(/\/$/,''),ref])).values());
+              const controls = Array.from(document.querySelectorAll('#pageCont a[rel]')).map(anchor => ({
+                rel:anchor.getAttribute('rel') || '',
+                text:clean(anchor.innerText || anchor.textContent)
+              }));
+              const marker = (document.body?.innerText || '').match(/Page\s*(\d+)\s*\/\s*(\d+)/i);
+              return {
+                references:unique,
+                continuationLinks:controls,
+                pageNumber:marker ? Number(marker[1]) : 1,
+                pageCount:marker ? Number(marker[2]) : 1,
+                bodyText:document.body?.innerText || ''
+              };
+            });
+
+            if (!paginationError && !noResults) {
+              let current = await extractCurrentPage();
+              pageCaptures.push({
+                page:1,
+                references:current.references
+              });
+              allReferences.push(...current.references);
+
+              if (reportedPages <= 1) {
+                if (current.references.length !== reportedVerseCount) {
+                  paginationError = 'Single-page BLB result did not reconcile: reported ' +
+                    reportedVerseCount + ' verses; captured ' + current.references.length + '.';
+                }
+              } else {
+                if (reportedVerseCount <= 1) {
+                  paginationError = 'BLB reported multiple pages for a result containing one or fewer verses.';
+                } else {
+                  for (let pageNumber = 2; pageNumber <= reportedPages; pageNumber += 1) {
+                    const rel = 's_primary_0_' + pageNumber;
+                    const control = current.continuationLinks.find(item => item.rel === rel);
+                    if (!control) {
+                      paginationError = 'Missing BLB continuation control ' + rel + ' after page ' + (pageNumber - 1) + '.';
+                      break;
+                    }
+                    const range = control.text.match(/(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+\s*[–-]\s*(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+/);
+                    if (!range) {
+                      paginationError = 'Could not parse the expected verse range from ' + rel + ': ' + control.text;
+                      break;
+                    }
+                    await resultFrame.locator('#pageCont a[rel="' + rel + '"]').dispatchEvent('click');
+                    try {
+                      await resultFrame.waitForFunction(({pageNumber,expectedRange}) => {
+                        const body = document.body?.innerText || '';
+                        return new RegExp('Page\\s*' + pageNumber + '\\s*\\/\\s*').test(body) &&
+                          body.replace(/\s+/g,' ').toLowerCase().includes(
+                            expectedRange.replace(/\s+/g,' ').toLowerCase()
+                          );
+                      }, {pageNumber,expectedRange:range[0]}, {timeout:30000});
+                    } catch (error) {
+                      paginationError = 'BLB did not advance to page ' + pageNumber + ': ' +
+                        String(error?.message || error);
+                      break;
+                    }
+                    current = await extractCurrentPage();
+                    if (current.pageNumber !== pageNumber) {
+                      paginationError = 'Expected BLB page ' + pageNumber + ' but observed ' + current.pageNumber + '.';
+                      break;
+                    }
+                    pageCaptures.push({
+                      page:pageNumber,
+                      references:current.references
+                    });
+                    allReferences.push(...current.references);
+                  }
+                  const uniqueUrls = new Set(allReferences.map(item =>
+                    item.href.toLowerCase().replace(/\/$/,'')
+                  ));
+                  if (!paginationError && uniqueUrls.size !== allReferences.length) {
+                    paginationError = 'Duplicate KJV references were captured across BLB result pages.';
+                  }
+                  if (!paginationError && allReferences.length !== reportedVerseCount) {
+                    paginationError = 'Paginated BLB result did not reconcile: reported ' +
+                      reportedVerseCount + ' verses; captured ' + allReferences.length + '.';
+                  }
+                }
+              }
+            }
+          } else {
+            paginationError = 'No BLB result frame rendered an occurrence summary or explicit no-results message within 35 seconds.';
+          }
+
+          const finalUrl = resultFrame?.url() || page.url();
           const result = {
             phrase:phraseCheck.phrase,
             httpStatus:response?.status() ?? null,
             finalUrl,
             hostname:(() => { try { return new URL(finalUrl).hostname; } catch { return ''; } })(),
-            verseLinkCount:verseLinks.length,
+            reportedOccurrences,
             reportedVerseCount,
-            paginationIncomplete:reportedVerseCount !== null && reportedVerseCount > verseLinks.length,
-            verses:verseLinks.slice(0,30),
-            noResults:/no results|no verses found/i.test(bodyText),
-            bodyExcerpt:bodyText.slice(0,900),
-            navigationError
+            reportedPages,
+            paginationRequired:reportedPages > 1,
+            pageCaptures,
+            verseLinkCount:allReferences.length,
+            verses:allReferences.slice(0,300),
+            noResults,
+            bodyExcerpt:resultBody.slice(0,1200),
+            frameSnapshots,
+            navigationError,
+            paginationError
           };
           report.phrases.find(item => item.phrase === phraseCheck.phrase).blb = result;
-          if (!(result.httpStatus >= 200 && result.httpStatus < 400 &&
-              /(^|\.)blueletterbible\.org$/i.test(result.hostname) && !navigationError)) {
+          if (!(response && response.status() >= 200 && response.status() < 400 &&
+              /(^|\.)blueletterbible\.org$/i.test(new URL(page.url()).hostname) &&
+              !paginationError && !navigationError)) {
             searchFailures.push(result);
           }
         }
-
         if (searchFailures.length) {
           report.status = 'failed';
           report.error = 'One or more actual BLB Criteria Search navigations failed.';
