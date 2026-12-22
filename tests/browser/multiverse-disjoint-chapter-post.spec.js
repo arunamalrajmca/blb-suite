@@ -1078,3 +1078,84 @@ test('live BLB evaluates every production and experimental residual phrase again
   expect(complete).toHaveLength(140);
   expect(failed, 'every phrase must return a real BLB KJV Criteria Search page').toEqual([]);
 });
+
+test('experimental union leaves the complete 250-point MultiVerse reference destinations unchanged', async ({ extensionWorker }) => {
+  const fs = require('fs');
+  const path = require('path');
+  const selection = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+
+  const result = await extensionWorker.evaluate(async rawSelection => {
+    await ensureKjvVerseCorpusLoaded();
+    const decision = await classifySelectionForBlb(rawSelection);
+    const originalReferenceUrls = (decision.refs || []).map(ref => ref.url).sort();
+    const originalOpenDestination = openBlbDestination;
+    const originalOpenMultiVerse = openBlbMultiVerseRefs;
+    const destinations = [];
+    const multiVerseCalls = [];
+
+    openBlbDestination = async (url, activeIfNew, activateExisting) => {
+      destinations.push({url, activeIfNew, activateExisting});
+      return {ok:true};
+    };
+    openBlbMultiVerseRefs = async (...args) => {
+      multiVerseCalls.push(args);
+      return {ok:true};
+    };
+
+    try {
+      await openSelectedPdfBibleRefs(rawSelection, {
+        activeIfNew:true,
+        activateExisting:true
+      });
+    } finally {
+      openBlbDestination = originalOpenDestination;
+      openBlbMultiVerseRefs = originalOpenMultiVerse;
+    }
+
+    const excludedVerseTexts = (decision.refs || [])
+      .map(ref => getKjvVerseTextForSelectionRef(ref))
+      .filter(Boolean);
+    const contextPreserving = buildExperimentalContextPreservingResidualComparison(
+      decision.remainingText || '',
+      excludedVerseTexts
+    );
+    const contextQuality = buildExperimentalContextResidualQualityStage(contextPreserving);
+    const routedRefs = multiVerseCalls[0]?.[0] || [];
+    const routedReferenceUrls = routedRefs.map(ref => ref.url).sort();
+    const criteriaDestination = destinations.find(item => item.url.includes('Criteria='));
+    const criteriaQuery = criteriaDestination
+      ? new URL(criteriaDestination.url).searchParams.get('Criteria') || ''
+      : '';
+
+    return {
+      decisionType:decision.type,
+      referenceCount:originalReferenceUrls.length,
+      originalReferenceUrls,
+      routedReferenceUrls,
+      routedCallCount:multiVerseCalls.length,
+      criteriaQuery,
+      classifierQuery:decision.kjvPassageQuery || '',
+      contextCandidateCount:contextPreserving.terms.length,
+      contextQualityCount:contextQuality.terms.length,
+      duplicateOriginalUrls:originalReferenceUrls.filter((url,index) =>
+        originalReferenceUrls.indexOf(url) !== index
+      ),
+      duplicateRoutedUrls:routedReferenceUrls.filter((url,index) =>
+        routedReferenceUrls.indexOf(url) !== index
+      )
+    };
+  }, selection);
+
+  expect(result.decisionType).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(result.referenceCount).toBeGreaterThan(20);
+  expect(result.routedCallCount).toBe(1);
+  expect(result.routedReferenceUrls).toEqual(result.originalReferenceUrls);
+  expect(result.duplicateOriginalUrls).toEqual([]);
+  expect(result.duplicateRoutedUrls).toEqual([]);
+  expect(result.criteriaQuery).toBe(result.classifierQuery);
+  expect(result.contextCandidateCount).toBe(139);
+  expect(result.contextQualityCount).toBe(136);
+});
