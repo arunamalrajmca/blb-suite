@@ -202,8 +202,8 @@ test('manually verified omitted anchors remain mapped to their confirmed single 
     })));
 
   expect(confirmed).toEqual(expect.arrayContaining([
-    {point:10,phrase:'baptized into Jesus Christ',reference:'Romans 6:3'},
-    {point:51,phrase:'comfort of the scriptures',reference:'Romans 15:4'}
+    {point:10,phrase:'baptized into Jesus Christ',reference:'Romans 6:3',expectedPath:'/kjv/rom/6/3/'},
+    {point:51,phrase:'comfort of the scriptures',reference:'Romans 15:4',expectedPath:'/kjv/rom/15/4/'}
   ]));
 
   const routes = [];
