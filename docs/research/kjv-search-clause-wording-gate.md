@@ -1,6 +1,6 @@
 # KJV search-clause wording gate
 
-**Status:** required diagnostic policy; implementation and corpus-backed automated enforcement are pending.
+**Status:** implemented in the PR's diagnostic test harness; focused CI verification pending.
 
 ## Requirement
 
@@ -50,3 +50,20 @@ The shorter phrase `eternal life` does occur in the KJV, but that fact alone doe
 PR #1494 currently defines the 24-point, supplementary, and quoted-query cases as literal strings and submits them to BLB without a corpus-backed exact-span validation step. Therefore, the rule is **documented but not yet enforced by code**. Do not describe the gate as implemented or verified until a validator using the project's canonical KJV corpus rejects non-matching queries and focused tests prove that rejection occurs before any BLB navigation.
 
 No production extension behavior, doctrinal approval, or final-126 decision is authorized by this policy.
+
+
+## Corpus audit and code enforcement
+
+The diagnostic harness now reads the project's canonical normalized KJV verse corpus from `extension/kjv-corpus-verses.js` and checks each active query for an exact contiguous match within a verse. The comparison normalizes case, Unicode combining marks, whitespace, and punctuation only. It does not permit word insertion, deletion, substitution, stemming, or reordering.
+
+The validator is called before BLB navigation for the 24-point cases, supplementary reference cases, 136-candidate rechecks, pagination diagnostics, quoted candidate diagnostics, and source-specific quoted searches. A focused preflight test checks all configured literal query sets and audits the candidate register. Negative tests verify that “agent who raised Christ from the dead” and the non-contiguous “incorruptible seed by the word of God” are rejected.
+
+The 136-row candidate register audit found **36 historical candidate queries that are not contiguous KJV wording**. Those candidate IDs are blocked from any future BLB re-search:
+
+`11, 14, 18, 20, 21, 23, 29, 36, 42, 44, 50, 51, 55, 60, 61, 65, 66, 68, 71, 75, 84, 86, 87, 88, 94, 96, 97, 98, 99, 101, 102, 106, 112, 120, 122, 134`.
+
+The remaining 95 eligible candidate rechecks are required to pass the same corpus gate. Five rows already marked `Exact query match` are outside the candidate recheck subset. Historical BLB captures are preserved unchanged; this audit does not rewrite what was previously searched or imply those historical searches complied with the new rule.
+
+The supplementary 1 Peter 1:23 query was corrected from the non-contiguous `incorruptible seed by the word of God` to the exact KJV fragment `of incorruptible by the word of God`.
+
+**Verification boundary:** the implementation and focused preflight test are committed, but CI has not yet run on this head. Do not report the code gate as CI-verified until the focused browser workflow passes. No production extension behavior, doctrinal approval, or final-126 decision is included.
