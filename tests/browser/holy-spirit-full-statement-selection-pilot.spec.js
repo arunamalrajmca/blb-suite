@@ -986,13 +986,13 @@ for (const item of candidateCases) {
 // result page reported additional pages. Capture the actual rendered controls and
 // surrounding DOM so the next run can use the real BLB pagination mechanism.
 const PAGINATED_CANDIDATE_SEARCHES = [
-  { candidate: 13, query: 'sons of god', expectedExactPhrases: 11 },
-  { candidate: 16, query: 'children of god' },
-  { candidate: 19, query: 'by jesus christ' },
-  { candidate: 24, query: 'lord jesus christ' },
-  { candidate: 39, query: 'day by day' },
-  { candidate: 43, query: 'fear of god' },
-  { candidate: 62, query: 'will of god' }
+  { candidate: 13, query: '"sons of god"' },
+  { candidate: 16, query: '"children of god"' },
+  { candidate: 19, query: '"by jesus christ"' },
+  { candidate: 24, query: '"lord jesus christ"' },
+  { candidate: 39, query: '"day by day"' },
+  { candidate: 43, query: '"fear of god"' },
+  { candidate: 62, query: '"will of god"' }
 ];
 const PAGINATION_DIAGNOSTIC_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-pagination-controls.jsonl');
 if (!fs.existsSync(PAGINATION_DIAGNOSTIC_PATH)) fs.writeFileSync(PAGINATION_DIAGNOSTIC_PATH, '');
