@@ -142,3 +142,8 @@ Key distinctions preserved:
 - Candidate 114: 2 Thessalonians 2:16–17 names Christ and the Father in the comfort context; the passage does not explicitly attribute this work to the Spirit.
 
 These are contextual/source-wording findings, not doctrinal approvals or final-126 decisions. Candidate 6 remains unmapped. No production behavior changed.
+
+
+## Candidate 6 original-source recovery status
+
+A targeted Library search and review of the surviving reconciliation workbook and 250-point destination audit did not recover the original complete point statement or citation. The candidate register preserves only a truncated clause ending in an incomplete `8:` citation. The workbook's Batch 1 review already marks it REMOVE / REASSIGN from revised point 14. See [candidate 6 original-source recovery status](holy-spirit-136-candidate-6-original-source-recovery.md). Keep it UNMAPPED — REASSIGN and final-126 membership UNDECIDED until the original source is recovered; do not infer a citation from lexical overlap. No production changes.
