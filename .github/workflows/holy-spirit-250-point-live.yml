@@ -11,6 +11,7 @@ on:
     paths:
       - '.github/workflows/holy-spirit-250-point-live.yml'
       - 'tests/browser/multiverse-disjoint-chapter-post.spec.js'
+      - 'scripts/summarize-holy-spirit-250-results.js'
       - 'tests/fixtures/holy-spirit-250-point-selection.txt'
 
 permissions:
@@ -84,6 +85,14 @@ jobs:
           else
             echo "No per-source-point checkpoint was created."
           fi
+
+      - name: Generate sorted per-source-point CSV, Markdown, and JSON reports
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          node scripts/summarize-holy-spirit-250-results.js \
+            "$RUNNER_TEMP/blb-ci-checkpoints/holy-spirit-250-point-live/holy-spirit-250-point-live-results.jsonl" \
+            artifacts
 
       - name: Upload per-point results and Playwright diagnostics
         if: ${{ always() }}
