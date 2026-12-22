@@ -6,15 +6,20 @@
 **Alignment baseline:** `final-query-to-revised-source-alignment.md` at `fe256eb857402ef6f06b89e22876562d0a46f2d4`  
 **Scope:** First tranche of the 130 points left unchanged by the 120-point editorial pass. This is source-context review only; no production code, phrase inventory, BLB results, or source text was changed.
 
-## 1. Baseline reconciliation — correction required
+## 1. Baseline reconciliation — corrected against the original fixture
 
-The earlier attempt to derive the 130 unchanged points from the query-alignment table was invalid: query alignment identifies candidate coverage, not which source statements were edited. That derived 130-point list must not be used.
+The original fixture was located at `tests/fixtures/holy-spirit-250-point-selection.txt` on branch `validation/holy-spirit-250-point-live` (blob `58946bb5c24b18dd2e5ecbdcdfee1cb6d3345551`). I compared its 250 numbered statements with the 250 numbered statements in the pinned revised source (blob `0824475cba133621ab09c574cb2b9aa1c0df3b9f`), excluding appendices.
 
-I compared the 250 numbered statements in the pinned revised source against the original selection fixture at `tests/fixtures/holy-spirit-250-point-selection.txt` on branch `validation/holy-spirit-250-point-live` (blob `58946bb5c24b18dd2e5ecbdcdfee1cb6d3345551`). The direct text comparison finds **116 changed statements and 134 text-identical statements**.
+- Earlier revised-source version at `5e3fc319a683266dc37103c468e9907437fca0f4`: 112 distinct points differ from the fixture.
+- Latest source commit `403e4845c1ac7f762ed4b37185874c02bedfdaa8`: 116 distinct points differ from the fixture.
+- The latest pass changed eight point texts relative to its parent: 10, 25, 51, 156, 173, 185, 190, and 250. Four (156, 185, 190, 250) were already among the 112 changed points, so only four new distinct points (10, 25, 51, 173) were added.
+- The latest source change log says 120 revised points and describes eight additional points. That count double-counts the four points revised again. The distinct point count supported by the direct comparison is **116 revised and 134 unchanged**.
 
-The revised source's own change log says **120 revised points**, leaving **130 points** outside that editorial review. There is therefore a four-point discrepancy between the source change-log count and the direct fixture comparison. The fixture may already contain four earlier corrections, or the source change-log count may need reconciliation. The exact 130-point set is not yet proven. Until that is resolved, this review must not label the 134 text-identical points as the exact 130 unchanged set.
+The exact 134 unchanged point numbers are:
 
-The 29 findings in tranche 1 below are individually grounded against the KJV corpus and remain useful as a preliminary review. The next work is to resolve the four-point baseline discrepancy and add the four text-identical points 8, 20, 28, and 30 that were omitted from the first tranche. No further tranche should be represented as complete coverage of the 130 until the baseline set is reconciled.
+`1, 2, 4, 5, 6, 7, 8, 9, 11, 12, 13, 17, 19, 20, 23, 24, 26, 27, 28, 30, 33, 34, 36, 37, 38, 40, 41, 42, 45, 46, 47, 48, 50, 53, 54, 55, 56, 57, 58, 59, 60, 61, 64, 65, 66, 67, 74, 75, 76, 78, 79, 80, 81, 83, 85, 86, 87, 88, 89, 91, 97, 98, 99, 100, 101, 103, 104, 105, 106, 107, 108, 109, 111, 118, 119, 122, 123, 126, 132, 134, 137, 138, 139, 140, 142, 144, 146, 147, 152, 154, 155, 159, 161, 163, 166, 167, 176, 177, 178, 180, 181, 182, 192, 193, 194, 195, 196, 199, 200, 201, 202, 205, 206, 212, 213, 214, 215, 216, 217, 218, 219, 220, 222, 223, 224, 225, 226, 234, 235, 236, 240, 241, 245, 249.`
+
+This direct fixture comparison is the controlling basis for the remaining review. The earlier alignment-derived 130-point list was incorrect and must not be reused.
 
 ## 2. Tranche 1 — unchanged points 1–50
 
@@ -28,6 +33,10 @@ The cited KJV wording was checked against the repository's original-case KJV cor
 | 5 | **Unsupported attribution** | Romans 2:5–6, 9 describes God's righteous judgment, wrath, and rendering according to works. It does not identify the Spirit as the one revealing these matters to believers. |
 | 6 | **Partial / inference** | Romans 3:4 affirms that God is true and every man a liar, quoting Scripture. It does not say that the Spirit-inspired Word “ensures” this truth; the doctrinal statement about inspiration needs a separate support reference. |
 | 7 | **Direct support, wording refinement** | Romans 5:5, 8:9, and 8:11; 1 Corinthians 3:16 and 6:19; and 1 Thessalonians 4:8 support the Spirit being given and indwelling believers. The claim is sound, though the multiple references should be retained accurately and not compressed into a single verse claim. |
+| 8 | **Direct support** | Romans 5:5 explicitly says the love of God is shed abroad in believers' hearts by the Holy Ghost given unto them. |
+| 20 | **Direct support** | Romans 8:2 explicitly says the law of the Spirit of life in Christ Jesus hath made believers free from the law of sin and death. |
+| 28 | **Direct support** | Romans 8:14 says those led by the Spirit are the sons of God; Galatians 5:18 says those led by the Spirit are not under the law. |
+| 30 | **Direct support** | Romans 8:16 explicitly says the Spirit itself beareth witness with our spirit that we are the children of God. |
 | 9 | **Partial / attribution qualification** | Romans 5:11 says believers joy in God through the Lord Jesus Christ. It does not say “by the Spirit.” Romans 5:5 mentions the Holy Ghost in the nearby context, but that does not make the Spirit an explicit agent in verse 11. |
 | 11 | **Unsupported agent; overlaps point 10** | Romans 6:3 says believers were baptized into Jesus Christ and His death; it does not name the Holy Spirit as the baptizer. This now conflicts with revised point 10, which explicitly says neither Romans 6:3 nor Galatians 2:20 identifies the Spirit as baptizing agent. |
 | 12 | **Unsupported agent** | Romans 6:4 says believers were buried with Christ by baptism into death and connects this with Christ's resurrection by the glory of the Father. It does not identify the Spirit as the agent of the burial. |
@@ -64,9 +73,10 @@ The cited KJV wording was checked against the repository's original-case KJV cor
 
 ## 4. Progress and preservation
 
-- **130-point target:** not yet fully reconciled; direct fixture comparison yields 134 text-identical points.
-- **Tranche 1:** 29 source points reviewed; four text-identical points in the 1–50 range remain to be reviewed.
-- **Remaining review:** paused at the baseline-reconciliation issue; do not count the earlier alignment-derived list as authoritative.
+- **Unchanged-point baseline:** 134 points, directly compared with the original fixture.
+- **Tranche 1 (points 1–50):** 33 unchanged points reviewed.
+- **Remaining unchanged points:** 101, in ranges 53–249.
+- **Prior successful BLB evidence:** preserved; no reruns.
 - **Previously successful BLB Criteria results:** untouched; no reruns.
 - **120-query inventory:** untouched.
 - **Source document:** untouched.
