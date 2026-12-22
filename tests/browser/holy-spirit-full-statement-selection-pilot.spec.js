@@ -1050,6 +1050,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       await Promise.allSettled(scriptResponseTasks);
       const continuationClickTests = [];
       const directNavigationTests = [];
+      let expectedSecondRange = '';
       for (const frame of searchPage.frames()) {
         try {
           const link = frame.locator('a[rel="s_primary_0_2"]').first();
@@ -1120,7 +1121,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                   catch (error) { return { error: String(error?.message || error), hash: location.hash }; }
                 })(),
                 displayedPage: (document.body?.innerText || '').match(/Page\s*\d+\s*\/\s*\d+/i)?.[0] || '',
-                displayedRange: (document.body?.innerText || '').match(/\(([1-3]?[A-Za-z]{2,3}\s+\d+:\d+\s*[–-]\s*[1-3]?[A-Za-z]{2,3}\s+\d+:\d+)\)/)?.[1] || '',
+                displayedRange: (text.match(/\(([1-3]?[A-Za-z]{2,3}\s+\d+:\d+\s*[–-]\s*[1-3]?[A-Za-z]{2,3}\s+\d+:\d+)\)/) || [])[1] || '',
                 searchTerm: document.querySelector('#searchInputCriteria')?.value || ''
               };
               return {
@@ -1134,6 +1135,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             }, 's_primary_0_2');
             const beforeState = await inspectState();
             const linkInfo = await link.evaluate(el => ({ rel: el.getAttribute('rel'), text: (el.innerText || el.textContent || '').trim(), href: el.getAttribute('href'), outerHTML: el.outerHTML }));
+            expectedSecondRange = linkInfo.text.replace(/^\s*\d+\.\s*/, '').replace(/\s+/g, ' ').trim();
             const dispatchResult = await link.evaluate(el => {
               const event = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
               const notCanceled = el.dispatchEvent(event);
@@ -1151,8 +1153,8 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
               afterSearchTerm: await frame.locator('#searchInputCriteria').inputValue().catch(() => ''),
               beforeStart: before.slice(0, 500), afterStart: after.slice(0, 500),
               bodyChanged: before !== after,
-              navigationVerified: /Page\\s*2\\s*\\//i.test(after) &&
-                /Gen\\s+5:1\\s*[–-]\\s*Gen\\s+21:12/i.test(after)
+              navigationVerified: /Page\s*2\s*\//i.test(after) &&
+                after.replace(/\s+/g, ' ').toLowerCase().includes(expectedSecondRange.toLowerCase())
             });
           }
         } catch (error) {
@@ -1168,15 +1170,15 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         await directPage.waitForTimeout(10000);
         for (const frame of directPage.frames()) {
           const text = await frame.locator('body').innerText().catch(() => '');
-          if (/Search Results|occurs \\d+ times|Page\\s*\\d+\\s*\\//i.test(text)) {
+          if (/Search Results|occurs \d+ times|Page\s*\d+\s*\//i.test(text)) {
             directNavigationTests.push({
               frameUrl: frame.url(), finalUrl: directPage.url(),
-              pageMarker: (text.match(/Page\\s*\\d+\\s*\\/\\s*\\d+/i) || [])[0] || '',
+              pageMarker: (text.match(/Page\s*\d+\s*\/\s*\d+/i) || [])[0] || '',
                 displayedRange: (document.body?.innerText || '').match(/\(([1-3]?[A-Za-z]{2,3}\s+\d+:\d+\s*[–-]\s*[1-3]?[A-Za-z]{2,3}\s+\d+:\d+)\)/)?.[1] || '',
               searchTerm: await frame.locator('#searchInputCriteria').inputValue().catch(() => ''),
               bodyStart: text.slice(0, 700),
-              navigationVerified: /Page\\s*2\\s*\\//i.test(text) &&
-                /Gen\\s+5:1\\s*[–-]\\s*Gen\\s+21:12/i.test(text)
+              navigationVerified: /Page\s*2\s*\//i.test(text) &&
+                text.replace(/\s+/g, ' ').toLowerCase().includes(expectedSecondRange.toLowerCase())
             });
           }
         }
@@ -1278,7 +1280,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                 el.getAttribute('title'), el.getAttribute('data-page'),
                 el.getAttribute('data-page-number'), el.getAttribute('onclick'),
                 el.getAttribute('href')].join(' ');
-              return /^\\d{1,2}$/.test(text) ||
+              return /^\d{1,2}$/.test(text) ||
                 /pagination|page[-_ ]?(?:link|nav|number|next|prev|control)|next[-_ ]?page|prev(?:ious)?[-_ ]?page/i.test(attrs);
             }).map(el => ({
               tag: el.tagName, text: clean(el.innerText || el.textContent || el.value).trim().slice(0, 100),
@@ -1468,7 +1470,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
             controls: frame.surroundingRegionSnapshot.controls, forms: frame.surroundingRegionSnapshot.forms
           } : null,
           resultFrameLinks: (frame.controls || []).filter(control =>
-            control.tag === 'A' && (control.href || /^\\d+$/.test(control.text || '') ||
+            control.tag === 'A' && (control.href || /^\d+$/.test(control.text || '') ||
               /page|next|prev|older|newer|pagination/i.test(
                 [control.text, control.aria, control.title, control.id, control.className].join(' ')
               ))
