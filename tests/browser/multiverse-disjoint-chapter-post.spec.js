@@ -905,7 +905,11 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
                 const fragmentWords = words.slice(start, start + length);
                 const matches = findKjvMatches(fragmentWords);
                 if (matches.length) {
-                  recovered = {phrase:fragmentWords.join(' '),kjvMatches:matches};
+                  recovered = {
+                    phrase:fragmentWords.join(' '),
+                    kjvMatches:matches,
+                    recoveredFrom:candidate.phrase
+                  };
                   break;
                 }
               }
@@ -937,6 +941,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
             qualityCandidateCount:terms.length,
             qualityResults:quality.results || [],
             phraseChecks:searchablePhraseChecks,
+            recoveredFragments,
             searchBaseUrl:BLBShared.urls.blbSearch
           };
         }, sourcePoint.text);
@@ -953,6 +958,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           kjvMatchCount:item.kjvMatches.length,
           kjvMatches:item.kjvMatches
         }));
+        report.recoveredFragments = extracted.recoveredFragments || [];
 
         const nonKjv = extracted.phraseChecks.filter(item => item.kjvMatches.length === 0);
         const kjvPhraseChecks = extracted.phraseChecks.filter(item => item.kjvMatches.length > 0);
@@ -963,14 +969,21 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           report.nonKjvPhrases = nonKjv.map(item => item.phrase);
           report.rejectedPhraseDetails = nonKjv.map(item => ({
             phrase:item.phrase,
-            reason:'No exact contiguous KJV verse match'
+            reason:'No exact contiguous KJV verse match',
+            recoveredFragments:report.recoveredFragments
+              .filter(fragment => fragment.recoveredFrom === item.phrase)
+              .map(fragment => ({
+                phrase:fragment.phrase,
+                kjvMatches:fragment.kjvMatches
+              }))
           }));
           console.log('HOLY_SPIRIT_250_REJECTION_DETAIL ' + JSON.stringify({
             item:sourcePoint.number,
             residualText:report.residualText,
             contextTerms:report.contextTerms,
             qualityResults:report.qualityResults,
-            rejectedPhrases:report.nonKjvPhrases
+            rejectedPhrases:report.nonKjvPhrases,
+            recoveredFragments:report.recoveredFragments
           }));
         }
 
@@ -991,14 +1004,15 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
 
           // BLB occasionally fails before committing the document (the
           // captured traces show ERR_CONNECTION_TIMED_OUT / ERR_ABORTED).
-          // Retry that transient transport failure once; do not mistake a
-          // stale result frame from the previous phrase for this search.
+          // This workflow runs one worker to avoid concurrent BLB navigations
+          // from independent source points. Retry a transient transport failure
+          // once; do not mistake a stale result frame for this search.
           for (let attempt = 1; attempt <= 2; attempt += 1) {
             navigationAttempts = attempt;
             try {
               response = await page.goto(searchUrl.toString(), {
                 waitUntil:'commit',
-                timeout:45000
+                timeout:60000
               });
               navigationError = '';
               break;
@@ -1011,7 +1025,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
                 maxAttempts:2,
                 error:navigationError
               }));
-              if (attempt < 2) await page.waitForTimeout(1500);
+              if (attempt < 2) await page.waitForTimeout(3000);
             }
           }
 
