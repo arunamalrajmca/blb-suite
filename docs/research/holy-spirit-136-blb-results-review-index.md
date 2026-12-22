@@ -44,8 +44,22 @@ These reviews identify direct matches, unrelated lexical matches, broad multi-ve
 
 ## Remaining work
 
-1. Review broad-query extras and unresolved source mappings; the selected-citation context-window pass now covers candidates 1–5 and 7–136, while candidates 56, 60, 62, 130, and 132 remain intentionally unresolved for lack of a unique passage.
-2. Review broad-query extras separately; do not claim every returned reference has been context-checked based on a selected-citation window.
+1. Continue exhaustive immediate-context review for the remaining broad result sets, especially the seven fully paginated searches; pagination completion is not the same as context completion. Candidate 6 remains source-mapping unresolved.
+2. Keep all-result context windows distinct from selected-citation windows. Seven candidates (6, 4, 56, 70, 114, 130, 132) now have every returned reference checked with a preceding/result/following KJV window.
 3. Reconcile candidate-level query results against the prior 24 + 62 case evidence, including shared references and cases where a search result appears under a different revised point. Pagination for the seven multi-page searches is complete.
 4. Resolve candidate 6's source attribution.
 5. Only after those steps, revisit final-126 membership. Production implementation remains out of scope until then.
+
+
+## Exhaustive context windows for broad, single-page result sets
+
+The following six additional candidates now have preceding/result/following KJV windows for **every** reference returned by the original unquoted BLB search. This is separate from the selected-point context windows above and from doctrinal assessment:
+
+- Candidate 4, “love of God”: 43/43 references — [all-result context windows](holy-spirit-136-candidate-4-love-of-god-all-results-context.md).
+- Candidate 56, “all the saints”: 29/29 references — [all-result context windows](holy-spirit-136-candidate-56-all-the-saints-all-results-context.md).
+- Candidate 70, “the old man”: 40/40 references — [all-result context windows](holy-spirit-136-candidate-70-the-old-man-all-results-context.md).
+- Candidate 114, “father and Christ”: 37/37 references — [all-result context windows](holy-spirit-136-candidate-114-father-and-christ-all-results-context.md).
+- Candidate 130, “good works”: 23/23 references — [all-result context windows](holy-spirit-136-candidate-130-good-works-all-results-context.md).
+- Candidate 132, “grace of God”: 43/43 references — [all-result context windows](holy-spirit-136-candidate-132-grace-of-god-all-results-context.md).
+
+Together with candidate 6's 30/30 complete reference windows, **7 candidates and 245 returned-reference entries** now have exhaustive immediate-context windows. The 50+ reference multi-page result sets (candidates 13, 16, 19, 24, 39, 43, and 62) are not included in this count; their pagination is complete, but exhaustive three-verse context windows for every hit remain separate work.
