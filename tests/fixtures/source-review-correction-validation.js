@@ -215,18 +215,18 @@ module.exports = {
     },
     {
       "point": 25,
-      "status": "manually-verified",
-      "action": "search",
-      "anchors": [
-        {
-          "phrase": "spiritually minded is life and peace",
-          "refs": [
-            "Romans 8:6"
-          ],
-          "evidence": "user-manual-BLB-verification",
-          "expectedPath": "/kjv/rom/8/6/"
-        }
-      ]
+      "status": "historical-manual-evidence-no-and-hold",
+      "action": "hold",
+      "anchors": [],
+      "reason": "The prior manual BLB check found Romans 8:6 for this phrase, but the phrase contains 'and'. Preserve that evidence separately; do not use it as a current searchable anchor under the no-and query rule.",
+      "historicalManualEvidence": {
+        "phrase": "spiritually minded is life and peace",
+        "refs": [
+          "Romans 8:6"
+        ],
+        "evidence": "user-manual-BLB-verification",
+        "searchableUnderCurrentRule": false
+      }
     },
     {
       "point": 33,
@@ -590,7 +590,7 @@ module.exports = {
   ],
   "notes": {
     "frozenQueryInventory": "120-query baseline unchanged",
-    "liveBlbStatus": "Only points 10, 25, and 51 have the cited user-manual live BLB confirmation in this review. Other anchors are local KJV phrase candidates pending individual live BLB validation.",
+    "liveBlbStatus": "Manual BLB evidence exists for points 10, 25, and 51; point 25's earlier phrase contains 'and' and is retained as historical evidence only under the current no-and query rule.",
     "automationBoundary": "Corpus phrase existence and inventory integrity are deterministic. Contextual/doctrinal approval and actual live BLB search outcomes require separate review/validation."
   }
 };
