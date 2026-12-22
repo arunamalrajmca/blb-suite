@@ -1,0 +1,94 @@
+name: Holy Spirit 250-Point Live BLB Validation
+
+run-name: Holy Spirit 250-point validation — ${{ github.run_number }} — attempt ${{ github.run_attempt }}
+
+on:
+  push:
+    branches:
+      - validation/holy-spirit-250-point-live
+    paths:
+      - '.github/workflows/holy-spirit-250-point-live.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: holy-spirit-250-point-live
+  cancel-in-progress: false
+
+jobs:
+  live-blb-250-points:
+    name: Live BLB KJV Criteria Search — 250 independent source points
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout validation snapshot
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --prefer-online --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Prepare resumable checkpoint
+        shell: bash
+        run: mkdir -p "$RUNNER_TEMP/blb-ci-checkpoints/holy-spirit-250-point-live"
+
+      - name: Restore previous per-point results
+        id: restore
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/blb-ci-checkpoints/holy-spirit-250-point-live
+          key: holy-spirit-250-point-live-${{ runner.os }}-${{ hashFiles('tests/browser/multiverse-disjoint-chapter-post.spec.js', 'tests/fixtures/holy-spirit-250-point-selection.txt', 'extension/background.js', 'extension/**', 'package-lock.json', 'playwright.config.js') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            holy-spirit-250-point-live-${{ runner.os }}-${{ hashFiles('tests/browser/multiverse-disjoint-chapter-post.spec.js', 'tests/fixtures/holy-spirit-250-point-selection.txt', 'extension/background.js', 'extension/**', 'package-lock.json', 'playwright.config.js') }}-
+
+      - name: Run only the 250 independently tracked source points
+        env:
+          BLB_CI_CHECKPOINT_DIR: ${{ runner.temp }}/blb-ci-checkpoints/holy-spirit-250-point-live
+        run: |
+          set -euo pipefail
+          node --check tests/browser/multiverse-disjoint-chapter-post.spec.js
+          npx playwright test --config=playwright.config.js tests/browser/multiverse-disjoint-chapter-post.spec.js --grep "250 independently tracked Holy Spirit source points" --max-failures=0 --workers=2 --reporter=line
+
+      - name: Save per-point checkpoint
+        if: ${{ always() }}
+        uses: actions/cache/save@v5
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/blb-ci-checkpoints/holy-spirit-250-point-live
+          key: holy-spirit-250-point-live-${{ runner.os }}-${{ hashFiles('tests/browser/multiverse-disjoint-chapter-post.spec.js', 'tests/fixtures/holy-spirit-250-point-selection.txt', 'extension/background.js', 'extension/**', 'package-lock.json', 'playwright.config.js') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Export per-source-point JSONL checkpoint
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          checkpoint="$RUNNER_TEMP/blb-ci-checkpoints/holy-spirit-250-point-live/holy-spirit-250-point-live-results.jsonl"
+          if [[ -f "$checkpoint" ]]; then
+            cp "$checkpoint" artifacts/holy-spirit-250-point-live-results.jsonl
+          else
+            echo "No per-source-point checkpoint was created."
+          fi
+
+      - name: Upload per-point results and Playwright diagnostics
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: holy-spirit-250-point-live-results
+          path: |
+            artifacts/
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 30
