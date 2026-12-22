@@ -1088,9 +1088,40 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                     text: clean(el.innerText || el.textContent).slice(0, 900)
                   };
                 });
+              const describeMethods = value => {
+                if (!value) return null;
+                const proto = Object.getPrototypeOf(value);
+                const methods = {};
+                for (const key of new Set([...Object.keys(value), ...Object.getOwnPropertyNames(proto || {})])) {
+                  try {
+                    const member = value[key];
+                    if (typeof member === 'function') methods[key] = String(member).slice(0, 2600);
+                  } catch (error) { methods[key] = 'READ_ERROR: ' + String(error?.message || error); }
+                }
+                return { type: typeof value, constructor: value.constructor?.name || '',
+                  ownKeys: Object.keys(value).slice(0, 80),
+                  prototypeKeys: Object.getOwnPropertyNames(proto || {}).slice(0, 100), methods };
+              };
+              const historyObjects = {
+                History: describeMethods(window.History),
+                yahooHistory: describeMethods(window.YAHOO?.util?.History),
+                searchTabs: describeMethods(window.BLB?.Search?.mySearchTabs),
+                badgesCalc: describeMethods(window.BLB?.Search?.badgesCalc),
+                search: {
+                  lastPrimaryTab: window.BLB?.Search?.lastPrimaryTab || '',
+                  insertTabs: window.BLB?.Search?.insertTabs || '',
+                  onClickHndlr: String(window.BLB?.Search?.onClickHndlr || '').slice(0, 5000)
+                },
+                hashchangeHandler: String(window.onhashchange || '').slice(0, 1200),
+                historyState: (() => {
+                  try { return { state: window.History?.getCurrentState?.('s') ?? null,
+                    stateAll: window.History?.getCurrentState?.() ?? null }; }
+                  catch (error) { return { error: String(error?.message || error) }; }
+                })()
+              };
               return {
                 href: location.href, hash: location.hash, anchorFound: !!anchor,
-                anchorVisible: visible(anchor), ancestry, targets,
+                anchorVisible: visible(anchor), ancestry, targets, historyObjects,
                 activeTabs: Array.from(document.querySelectorAll('[aria-selected="true"],.active,.selected'))
                   .filter(el => /primary|search|tab/i.test(String(el.id || '') + ' ' + String(el.className || '')))
                   .slice(0, 20)
