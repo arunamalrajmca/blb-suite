@@ -24,6 +24,7 @@ Job 1:5 — And it was so, when the days of their feasting were gone about, that
 Job 1:7 — And the LORD said unto Satan, Whence comest thou? Then Satan answered the LORD, and said, From going to and fro in the earth, and from walking up and down in it.
 
 ### Job 2:1
+Job 1:22 — In all this Job sinned not, nor charged God foolishly.
 **Job 2:1 — Again there was a day when the sons of God came to present themselves before the LORD, and Satan came also among them to present himself before the LORD.**
 Job 2:2 — And the LORD said unto Satan, From whence comest thou? And Satan answered the LORD, and said, From going to and fro in the earth, and from walking up and down in it.
 
@@ -53,6 +54,7 @@ Philippians 2:14 — Do all things without murmurings and disputings:
 Philippians 2:16 — Holding forth the word of life; that I may rejoice in the day of Christ, that I have not run in vain, neither laboured in vain.
 
 ### 1 John 3:1
+1 John 2:29 — If ye know that he is righteous, ye know that every one that doeth righteousness is born of him.
 **1 John 3:1 — Behold, what manner of love the Father hath bestowed upon us, that we should be called the sons of God: therefore the world knoweth us not, because it knew him not.**
 1 John 3:2 — Beloved, now are we the sons of God, and it doth not yet appear what we shall be: but we know that, when he shall appear, we shall be like him; for we shall see him as he is.
 
@@ -144,6 +146,7 @@ Deuteronomy 28:54 — So that the man that is tender among you, and very delicat
 ### 2 Kings 19:37
 2 Kings 19:36 — So Sennacherib king of Assyria departed, and went and returned, and dwelt at Nineveh.
 **2 Kings 19:37 — And it came to pass, as he was worshipping in the house of Nisroch his god, that Adrammelech and Sharezer his sons smote him with the sword: and they escaped into the land of Armenia. And Esarhaddon his son reigned in his stead.**
+2 Kings 20:1 — In those days was Hezekiah sick unto death. And the prophet Isaiah the son of Amoz came to him, and said unto him, Thus saith the LORD, Set thine house in order; for thou shalt die, and not live.
 
 ### 1 Chronicles 6:49
 1 Chronicles 6:48 — Their brethren also the Levites were appointed unto all manner of service of the tabernacle of the house of God.
@@ -203,6 +206,7 @@ Deuteronomy 28:54 — So that the man that is tender among you, and very delicat
 ### 2 Chronicles 24:27
 2 Chronicles 24:26 — And these are they that conspired against him; Zabad the son of Shimeath an Ammonitess, and Jehozabad the son of Shimrith a Moabitess.
 **2 Chronicles 24:27 — Now concerning his sons, and the greatness of the burdens laid upon him, and the repairing of the house of God, behold, they are written in the story of the book of the kings. And Amaziah his son reigned in his stead.**
+2 Chronicles 25:1 — Amaziah was twenty and five years old when he began to reign, and he reigned twenty and nine years in Jerusalem. And his mother's name was Jehoaddan of Jerusalem.
 
 ### 2 Chronicles 26:18
 2 Chronicles 26:17 — And Azariah the priest went in after him, and with him fourscore priests of the LORD, that were valiant men:
@@ -260,26 +264,32 @@ Job 1:4 — And his sons went and feasted in their houses, every one his day; an
 Job 1:6 — Now there was a day when the sons of God came to present themselves before the LORD, and Satan came also among them.
 
 ### Psalms 42:1
+Psalms 41:13 — Blessed be the LORD God of Israel from everlasting, and to everlasting. Amen, and Amen.
 **Psalms 42:1 — To the chief Musician, Maschil, for the sons of Korah. As the hart panteth after the water brooks, so panteth my soul after thee, O God.**
 Psalms 42:2 — My soul thirsteth for God, for the living God: when shall I come and appear before God?
 
 ### Psalms 44:1
+Psalms 43:5 — Why art thou cast down, O my soul? and why art thou disquieted within me? hope in God: for I shall yet praise him, who is the health of my countenance, and my God.
 **Psalms 44:1 — To the chief Musician for the sons of Korah, Maschil. We have heard with our ears, O God, our fathers have told us, what work thou didst in their days, in the times of old.**
 Psalms 44:2 — How thou didst drive out the heathen with thy hand, and plantedst them; how thou didst afflict the people, and cast them out.
 
 ### Psalms 46:1
+Psalms 45:17 — I will make thy name to be remembered in all generations: therefore shall the people praise thee for ever and ever.
 **Psalms 46:1 — To the chief Musician for the sons of Korah, A Song upon Alamoth. God is our refuge and strength, a very present help in trouble.**
 Psalms 46:2 — Therefore will not we fear, though the earth be removed, and though the mountains be carried into the midst of the sea;
 
 ### Psalms 47:1
+Psalms 46:11 — The LORD of hosts is with us; the God of Jacob is our refuge. Selah.
 **Psalms 47:1 — To the chief Musician, A Psalm for the sons of Korah. O clap your hands, all ye people; shout unto God with the voice of triumph.**
 Psalms 47:2 — For the LORD most high is terrible; he is a great King over all the earth.
 
 ### Psalms 48:1
+Psalms 47:9 — The princes of the people are gathered together, even the people of the God of Abraham: for the shields of the earth belong unto God: he is greatly exalted.
 **Psalms 48:1 — A Song and Psalm for the sons of Korah. Great is the LORD, and greatly to be praised in the city of our God, in the mountain of his holiness.**
 Psalms 48:2 — Beautiful for situation, the joy of the whole earth, is mount Zion, on the sides of the north, the city of the great King.
 
 ### Psalms 88:1
+Psalms 87:7 — As well the singers as the players on instruments shall be there: all my springs are in thee.
 **Psalms 88:1 — A Song or Psalm for the sons of Korah, to the chief Musician upon Mahalath Leannoth, Maschil of Heman the Ezrahite. O LORD God of my salvation, I have cried day and night before thee:**
 Psalms 88:2 — Let my prayer come before thee: incline thine ear unto my cry;
 
@@ -301,6 +311,7 @@ Ecclesiastes 3:19 — For that which befalleth the sons of men befalleth beasts;
 ### Isaiah 37:38
 Isaiah 37:37 — So Sennacherib king of Assyria departed, and went and returned, and dwelt at Nineveh.
 **Isaiah 37:38 — And it came to pass, as he was worshipping in the house of Nisroch his god, that Adrammelech and Sharezer his sons smote him with the sword; and they escaped into the land of Armenia: and Esarhaddon his son reigned in his stead.**
+Isaiah 38:1 — In those days was Hezekiah sick unto death. And Isaiah the prophet the son of Amoz came unto him, and said unto him, Thus saith the LORD, Set thine house in order: for thou shalt die, and not live.
 
 ### Isaiah 51:20
 Isaiah 51:19 — These two things are come unto thee; who shall be sorry for thee? desolation, and destruction, and the famine, and the sword: by whom shall I comfort thee?
