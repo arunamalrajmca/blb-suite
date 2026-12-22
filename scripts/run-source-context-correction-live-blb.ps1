@@ -21,11 +21,20 @@ Write-Host "[OK] Correct diagnostic branch."
 
 $changes = @(git status --porcelain)
 if ($LASTEXITCODE -ne 0) { Stop-Run "Unable to check Git working-tree status." }
-if ($changes.Count -gt 0) {
-    Write-Host ($changes -join [Environment]::NewLine)
-    Stop-Run "Working tree is not clean. Commit or safely set aside these changes first. No files were changed."
+# The runner's own untracked output is resumable state, not a source change.
+# Permit only this exact diagnostic output directory; block every other change.
+$unexpectedChanges = @($changes | Where-Object {
+    $_ -notmatch '^\?\? artifacts/source-context-correction-live-blb(?:/|$)'
+})
+if ($unexpectedChanges.Count -gt 0) {
+    Write-Host ($unexpectedChanges -join [Environment]::NewLine)
+    Stop-Run "Working tree has changes outside the diagnostic output directory. Preserve them and resolve before running."
 }
-Write-Host "[OK] Working tree clean."
+if ($changes.Count -gt 0) {
+    Write-Host "[OK] Preserving existing source-context diagnostic artifacts for checkpoint resume."
+} else {
+    Write-Host "[OK] Working tree clean."
+}
 
 $inputFile = Join-Path $repoRoot 'source-context-correction-live-blb-input.json'
 if (-not (Test-Path $inputFile)) { Stop-Run "Missing source-context input: $inputFile" }
