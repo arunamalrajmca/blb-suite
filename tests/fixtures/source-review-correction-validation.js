@@ -293,8 +293,8 @@ module.exports = {
           },
           "sourceContext": {
             "assessment": "direct-Spirit-reference-but-ambiguous-query",
-            "reason": "Romans 8:26 explicitly says the Spirit makes intercession for us, but the same query also returns Romans 8:34, where Christ makes intercession. A narrower phrase containing 'the Spirit itself' may isolate the intended statement and needs its own live BLB validation.",
-            "recommendedDisposition": "retain-claim-narrow-query-and-live-validate"
+            "reason": "Romans 8:26 explicitly says the Spirit makes intercession for us. The same query also returns Romans 8:34, where Christ makes intercession. The basic Spirit-intercession clause is supported, but the source's proposed direction contrast ('on behalf of the Father to us') is not stated; narrow the claim to the wording of Romans 8:26. A phrase containing 'the Spirit itself' may isolate the intended statement and needs its own live BLB validation.",
+            "recommendedDisposition": "retain-basic-intercession-claim-correct-direction-wording-and-narrow-query"
           }
         }
       ]
@@ -886,14 +886,28 @@ module.exports = {
     "controllingSource": "docs/research/revised-holy-spirit-250-point-source.md@403e4845c1ac7f762ed4b37185874c02bedfdaa8",
     "reviewedLiveSearchCandidates": 19,
     "directSpiritSupportIdentified": [
-      33,
-      126,
-      147
+      {
+        "sourcePoint": 33,
+        "qualification": "Spirit makes intercession for us; revise the unsupported direction contrast and use a narrower phrase after live validation."
+      },
+      {
+        "sourcePoint": 126,
+        "qualification": "Ephesians 3:16 directly identifies God's Spirit as the agent; remove the unsupported 'through His Word' wording."
+      },
+      {
+        "sourcePoint": 146,
+        "qualification": "Ephesians 6:17 directly calls the Word the sword of the Spirit; phrase was mistakenly attached to point 147."
+      },
+      {
+        "sourcePoint": 121,
+        "qualification": "Ephesians 3:5 directly says the mystery was revealed by the Spirit to apostles and prophets; phrase was mistakenly attached to point 123."
+      }
     ],
     "importantQualification": "Live BLB result uniqueness proves only search cardinality, not that a verse supports the source claim or identifies the Holy Spirit as agent.",
     "pointsRequiringSourceCorrection": [
       12,
       13,
+      33,
       34,
       36,
       64,
