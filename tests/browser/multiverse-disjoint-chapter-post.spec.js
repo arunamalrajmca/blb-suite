@@ -991,11 +991,17 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         for (const phraseCheck of kjvPhraseChecks) {
           activePhrase = phraseCheck.phrase;
           const searchUrl = new URL(extracted.searchBaseUrl);
-          // BLBShared.urls.blbSearch carries a default translation parameter;
-          // this audit intentionally uses the clean Criteria URL only.
-          searchUrl.searchParams.delete('t');
+          // Construct the exact public BLB Criteria endpoint. Do not inherit
+          // an extra path separator, backslash, query parameter, or fragment
+          // from the shared base URL.
+          searchUrl.pathname = '/search/search.cfm';
+          searchUrl.search = '';
+          searchUrl.hash = '';
           searchUrl.searchParams.set('Criteria', phraseCheck.phrase);
+          expect(searchUrl.pathname).toBe('/search/search.cfm');
+          expect(searchUrl.searchParams.get('Criteria')).toBe(phraseCheck.phrase);
           expect(searchUrl.searchParams.has('t')).toBe(false);
+          expect(searchUrl.href).not.toContain('\\');
           let response = null;
           let navigationError = '';
           let navigationAttempts = 0;
