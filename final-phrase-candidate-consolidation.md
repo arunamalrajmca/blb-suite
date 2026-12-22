@@ -1,3 +1,21 @@
+## Correction — 2026-12-22 no-`and` inventory
+
+The earlier 126-query / 121-intent summary is superseded by the corrected inventory: **120 distinct query intents**. The correction applies the no-`and` rule to all 18 affected entries (9 original KEEP phrases and 9 refined replacements), preserves prior successful BLB evidence, and removes the three remaining semantic duplicate rows. See [the complete corrected 120-query inventory](final-126-corrected-120-query-inventory.md).
+
+The current composition is 67 retained KEEP-lineage queries plus 53 refined-replacement queries. The 18 affected rows were resolved as follows: nine KEEP phrases received contextual exact KJV anchors; six replacement rows received distinct no-`and` queries; one replacement reuses the existing `work of faith` query; one replacement was excluded because `in the holy ghost` returned 31 verses; and the two point-209 entries were merged into one `good hope through grace` query.
+
+The corrected distinct-intent count removes three semantic duplicates only:
+- Point 29: keep the fuller Romans 8:15 Spirit-of-adoption phrase.
+- Point 84: keep the fuller 2 Corinthians 4:16 inward-man renewal phrase.
+- Point 243: keep the fuller Titus 2:7 pattern-of-good-works phrase.
+
+The previous point-188 duplicate pair no longer applies because the triad containing `and` is excluded; `work of faith` remains as the existing KEEP anchor. The previous point-209 pair no longer applies because both old phrases were replaced by one shared query.
+
+Point 143's no-`and` phrase `be strong in the lord` passed live BLB validation: 10 results, including Ephesians 6:10. It is a multi-result search, not a direct-open candidate.
+
+
+---
+
 # PR #1486 — Final phrase-candidate consolidation
 
 **Status:** Research consolidation only. No production routing, feature code, or release files are changed by this document.

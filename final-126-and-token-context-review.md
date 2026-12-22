@@ -1,6 +1,6 @@
 # Final 126 candidate review — `and` token handling
 
-**Status:** diagnostic source-context correction only. The historical 126-candidate inventory is preserved; this report does not approve a production query set, change extension behavior, or authorize a merge.
+**Status:** diagnostic source-context correction only. The historical 126-candidate inventory is preserved for traceability, but the corrected current inventory contains 120 distinct query intents; see [the corrected 120-query inventory](final-126-corrected-120-query-inventory.md). This report does not approve production routing or authorize a merge.
 
 ## Controlling evidence
 
