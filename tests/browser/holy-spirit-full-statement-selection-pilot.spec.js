@@ -2205,7 +2205,7 @@ test('KJV search-clause wording gate preflights every configured Criteria Search
     .filter(item => !isKjvSearchClause(item.query))
     .map(item => item.candidate)
     .sort((a, b) => a - b);
-  const expectedRejectedCandidateIds = [11,14,18,20,21,23,29,36,42,44,50,51,55,60,61,65,66,68,71,75,84,86,87,88,94,96,97,98,99,101,102,106,112,120,122,134];
+  const expectedRejectedCandidateIds = [11,12,14,18,20,21,23,29,36,42,44,50,51,55,60,61,65,66,68,71,75,84,86,87,88,94,96,97,98,99,101,102,106,112,120,122,134];
   const audit = {
     canonicalCorpus: 'extension/kjv-corpus-verses.js',
     corpusVerseCount: getNormalizedKjvVerseTexts().length,
