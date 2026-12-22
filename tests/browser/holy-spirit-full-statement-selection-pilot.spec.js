@@ -1615,7 +1615,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       while (Date.now() < renderDeadline && !resultFrame) {
         lastFrameSnapshots = [];
         for (const frame of searchPage.frames()) {
-          const body = await frame.locator('body').innerText().catch(() => '');
+          const body = await frame.locator('body').innerText({ timeout: 1000 }).catch(() => '');
           const hasOccurrenceSummary =
             /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
           lastFrameSnapshots.push({
