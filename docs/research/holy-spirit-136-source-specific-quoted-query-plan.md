@@ -1,6 +1,6 @@
 # Source-specific KJV clause query plan — four quoted-query misses
 
-**Status:** proposed diagnostic queries only. These searches have not yet been run or verified against live BLB results. They do not replace the original unquoted or quoted candidate captures.
+**Status:** executed and fully reconciled against live BLB KJV Criteria Search results in run [50994998830](https://github.com/arunamalrajmca/blb-suite/actions/runs/50994998830), artifact [17521210001](https://github.com/arunamalrajmca/blb-suite/actions/runs/50994998830/artifacts/17521210001). All six target matches are confirmed; each query returned exactly one verse and one occurrence. They do not replace the original unquoted or quoted candidate captures.
 
 ## Why this follow-up is needed
 
@@ -23,6 +23,23 @@ The misses are understandable because these candidate labels are broad or paraph
 | 62 | Ephesians 3:16 | `"strengthened with might by his Spirit"` | Targets the Spirit-strengthening clause, separately from verse 17. |
 | 62 | Ephesians 3:17 | `"Christ may dwell in your hearts by faith"` | Targets the distinct Christ-dwelling clause. |
 | 114 | 2 Thessalonians 2:16 | `"everlasting consolation"` | Distinctive wording in the intended verse; avoids joining “Father” and “Christ” as though they formed a contiguous phrase. |
+
+## Verified live results
+
+All six independent quoted searches ran successfully. Each reported `occurs 1 time in 1 verse`, returned exactly one reference on one page, captured one unique reference, had zero duplicates, and reconciled exactly with BLB's reported verse total. All six intended target references were present:
+
+| Candidate | Quoted query | BLB summary | Captured reference | Target | Result |
+|---:|---|---|---|---|---|
+| 19 | `"work together for good"` | 1 occurrence / 1 verse / 1 page | Romans 8:28 | Romans 8:28 | PASS |
+| 19 | `"called according to his purpose"` | 1 occurrence / 1 verse / 1 page | Romans 8:28 | Romans 8:28 | PASS |
+| 56 | `"fellowcitizens with the saints"` | 1 occurrence / 1 verse / 1 page | Ephesians 2:19 | Ephesians 2:19 | PASS |
+| 62 | `"strengthened with might by his Spirit"` | 1 occurrence / 1 verse / 1 page | Ephesians 3:16 | Ephesians 3:16 | PASS |
+| 62 | `"Christ may dwell in your hearts by faith"` | 1 occurrence / 1 verse / 1 page | Ephesians 3:17 | Ephesians 3:17 | PASS |
+| 114 | `"everlasting consolation"` | 1 occurrence / 1 verse / 1 page | 2 Thessalonians 2:16 | 2 Thessalonians 2:16 | PASS |
+
+Aggregate reconciliation: **6/6 searches; 6/6 intended targets found; 6/6 reported verses captured; 6/6 unique references; 0 duplicates; 6/6 one-page captures; 0 count mismatches.** The artifact's `holy-spirit-136-source-specific-quoted-searches.jsonl` contains all six complete per-query records.
+
+The first CI attempt did not select these tests and produced an empty JSONL file. The test-title prefix was then added to the focused workflow selector; the successful run above confirms all six source-specific test titles executed and passed. Playwright reported 27 expected, 7 skipped, 0 unexpected, 0 flaky. The seven skips were older pagination diagnostic cases, not these six source-specific searches.
 
 ## Capture requirements
 
