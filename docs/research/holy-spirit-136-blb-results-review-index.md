@@ -63,3 +63,14 @@ The following six additional candidates now have preceding/result/following KJV 
 - Candidate 132, “grace of God”: 43/43 references — [all-result context windows](holy-spirit-136-candidate-132-grace-of-god-all-results-context.md).
 
 Together with candidate 6's 30/30 complete reference windows, **7 candidates and 245 returned-reference entries** now have exhaustive immediate-context windows. The 50+ reference multi-page result sets (candidates 13, 16, 19, 24, 39, 43, and 62) are not included in this count; their pagination is complete, but exhaustive three-verse context windows for every hit remain separate work.
+
+
+### Additional exhaustive context windows for paginated searches
+
+Three of the original multi-page broad searches now also have preceding/result/following KJV windows for every reference across all captured pages:
+
+- Candidate 13, “sons of God”: 72/72 references — [all-result context windows](holy-spirit-136-candidate-13-sons-of-god-all-results-context.md).
+- Candidate 19, “by Jesus Christ”: 57/57 references — [all-result context windows](holy-spirit-136-candidate-19-by-jesus-christ-all-results-context.md).
+- Candidate 43, “fear of God”: 68/68 references — [all-result context windows](holy-spirit-136-candidate-43-fear-of-god-all-results-context.md).
+
+This raises the exhaustive immediate-context total to **10 candidates / 442 returned-reference entries**. The remaining original paginated searches are candidates 16, 24, 39, and 62.
