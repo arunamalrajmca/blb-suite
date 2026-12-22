@@ -52,3 +52,5 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 30
+
+# Trigger a dedicated run for the four corrected final-126 queries.
