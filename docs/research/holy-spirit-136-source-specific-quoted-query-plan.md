@@ -58,3 +58,13 @@ A returned target reference establishes retrieval only. It does not establish th
 Candidate 6 (“eternal life”) is deliberately excluded: its original source mapping remains unresolved, and no source-specific target passage should be guessed from the phrase alone.
 
 **No doctrinal approvals, final-126 decisions, or production changes are made by this plan.**
+
+
+## Pagination policy clarification
+
+- **Zero verses:** record the confirmed zero-result outcome; pagination is not required.
+- **Exactly one verse:** capture and reconcile the single reference on the first result page; pagination is not required, even if page-navigation controls are present.
+- **More than one verse:** capture every reported result page and reconcile the complete unique-reference set against BLB's reported verse total.
+- **Unresolved result total or incomplete capture:** do not infer completion or report a successful reconciliation.
+
+The source-specific diagnostic now records `paginationRequired` and `paginationStatus` explicitly. It enters the continuation-control loop only when BLB reports more than one verse. The six verified source-specific searches are all single-verse cases and therefore require only their first-page reference capture. The updated implementation still requires a focused CI rerun before this code change is considered verified.
