@@ -2465,17 +2465,21 @@ for (const item of RECONCILIATION_CASES) {
 
       let current = await extractCurrentPage();
       result.pages.push({ page: 1, references: current.references });
-      result.paginationRequired = result.reportedVerses > 1;
+      result.paginationRequired = result.reportedPages > 1;
       result.paginationStatus = result.reportedVerses === 0 ? 'NOT_REQUIRED_ZERO_RESULTS' :
-        result.reportedVerses === 1 ? 'NOT_REQUIRED_SINGLE_VERSE' : 'REQUIRED_MULTI_VERSE';
-      if (result.reportedVerses === 1) {
-        if (result.reportedPages !== 1 || current.references.length !== 1) {
-          throw new Error('Single-verse result did not reconcile on first page: pages=' +
-            result.reportedPages + ', refs=' + current.references.length);
+        result.reportedPages > 1 ? 'REQUIRED_MULTIPLE_PAGES' :
+        result.reportedVerses === 1 ? 'NOT_REQUIRED_SINGLE_VERSE' : 'NOT_REQUIRED_SINGLE_PAGE_MULTI_VERSE';
+      if (result.reportedPages <= 1) {
+        if (current.references.length !== result.reportedVerses) {
+          throw new Error('Single-page result did not reconcile: reportedVerses=' +
+            result.reportedVerses + ', refs=' + current.references.length);
         }
-      } else if (result.reportedVerses > 1) {
-        if (result.reportedPages < 2) {
-          throw new Error('Multi-verse result did not expose multiple pages: reportedPages=' + result.reportedPages);
+        if (result.reportedVerses === 1 && result.reportedPages !== 1) {
+          throw new Error('Single-verse result exposed unexpected pagination: pages=' + result.reportedPages);
+        }
+      } else if (result.reportedPages > 1) {
+        if (result.reportedVerses <= 1) {
+          throw new Error('Multi-page result reported an invalid verse total: verses=' + result.reportedVerses);
         }
         for (let pageNumber = 2; pageNumber <= result.reportedPages; pageNumber++) {
           const rel = 's_primary_0_' + pageNumber;
