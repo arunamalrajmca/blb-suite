@@ -1980,3 +1980,125 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
     expect(pageCaptures.length, 'All pages reported by BLB must be captured.').toBe(reportedTotalPages);
   });
 }
+
+
+// Quoted exact-phrase follow-up for broad single-page candidates.
+// Keep these results separate from the original unquoted candidate captures.
+const QUOTED_SINGLE_PAGE_CANDIDATES = [
+  { candidate: 4, query: 'love of god', unquotedVerses: 43 },
+  { candidate: 6, query: 'eternal life', unquotedVerses: 30 },
+  { candidate: 56, query: 'all the saints', unquotedVerses: 29 },
+  { candidate: 70, query: 'the old man', unquotedVerses: 40 },
+  { candidate: 114, query: 'father and christ', unquotedVerses: 37 },
+  { candidate: 130, query: 'good works', unquotedVerses: 23 },
+  { candidate: 132, query: 'grace of god', unquotedVerses: 43 }
+];
+const QUOTED_SINGLE_PAGE_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-quoted-single-page-searches.jsonl');
+if (!fs.existsSync(QUOTED_SINGLE_PAGE_PATH)) fs.writeFileSync(QUOTED_SINGLE_PAGE_PATH, '');
+
+for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
+  test('Quoted exact-phrase diagnostic candidate ' + item.candidate + ': "' + item.query + '"', async ({ page }, testInfo) => {
+    test.setTimeout(60000);
+    const searchPage = await page.context().newPage();
+    const quotedQuery = '"' + item.query + '"';
+    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
+      encodeURIComponent(quotedQuery) + '&t=KJV';
+    let resultFrame = null;
+    let navigationCompleted = false;
+    let navigationError = '';
+    let frameSnapshots = [];
+    const result = {
+      candidate: item.candidate, query: quotedQuery, unquotedQuery: item.query,
+      unquotedVerses: item.unquotedVerses, searchUrl
+    };
+    try {
+      // Inspect result frames as soon as the KJV occurrence summary appears.
+      // Do not let a slow top-level navigation wait hide a rendered child frame.
+      searchPage.goto(searchUrl, { waitUntil: 'commit', timeout: 30000 }).then(() => {
+        navigationCompleted = true;
+      }, error => {
+        navigationCompleted = true;
+        navigationError = String(error?.message || error);
+      });
+      const deadline = Date.now() + 35000;
+      while (Date.now() < deadline && !resultFrame) {
+        frameSnapshots = [];
+        for (const frame of searchPage.frames()) {
+          const body = await frame.locator('body').innerText().catch(() => '');
+          const hasSummary = /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
+          frameSnapshots.push({
+            url: frame.url(),
+            title: await frame.title().catch(() => ''),
+            bodyExcerpt: body.slice(0, 3000),
+            hasSummary
+          });
+          if (hasSummary) {
+            resultFrame = frame;
+            break;
+          }
+        }
+        if (!resultFrame) await searchPage.waitForTimeout(300);
+      }
+      if (!resultFrame) {
+        throw new Error('Quoted KJV result summary did not render within 35 seconds. ' +
+          'Navigation completed: ' + navigationCompleted + '; navigation error: ' + navigationError);
+      }
+      const bodyText = await resultFrame.locator('body').innerText();
+      const summary = bodyText.match(/occurs?\s+([\d,]+)\s+times?\s+in\s+([\d,]+)\s+verses?/i);
+      const exactPhraseCount = bodyText.match(/including\s+(\d+)\s+exact\s+phrases?/i);
+      const pageEvidence = await resultFrame.evaluate(() => {
+        const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+        const rows = Array.from(document.querySelectorAll('#wordsTbody > div[id^="bVerse_"]'));
+        const references = rows.flatMap(row =>
+          Array.from(row.querySelectorAll('a[href^="/kjv/"]')).map(anchor => {
+            const href = anchor.getAttribute('href') || '';
+            if (!/^\/kjv\/(?!lexicon\/)[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?(?:\/s_\d+)?\/?$/i.test(href)) return null;
+            return { reference: clean(anchor.innerText || anchor.textContent), href };
+          }).filter(Boolean)
+        );
+        const unique = Array.from(new Map(references.map(item => [item.href.toLowerCase().replace(/\/$/, ''), item])).values());
+        return {
+          resultRegionFound: !!document.querySelector('#wordsTbody'),
+          rowCount: rows.length,
+          referenceCount: references.length,
+          uniqueReferenceCount: unique.length,
+          references: unique.map(item => item.reference)
+        };
+      });
+      const reportedOccurrences = Number(summary[1].replace(/,/g, ''));
+      const reportedVerses = Number(summary[2].replace(/,/g, ''));
+      result.status = pageEvidence.resultRegionFound && pageEvidence.uniqueReferenceCount === reportedVerses
+        ? 'ALL_QUOTED_RESULT_REFERENCES_CAPTURED'
+        : 'QUOTED_RESULT_REFERENCE_COUNT_MISMATCH';
+      Object.assign(result, {
+        occurrenceSummary: summary[0],
+        reportedOccurrences,
+        reportedVerses,
+        exactPhraseCount: exactPhraseCount ? Number(exactPhraseCount[1]) : null,
+        pageEvidence,
+        pageMarker: (bodyText.match(/Page\s*1\s*\/\s*\d+/i) || [])[0] || 'implicit single page',
+        navigationCompleted,
+        navigationError,
+        finalUrl: searchPage.url(),
+        bodyExcerpt: bodyText.slice(0, 12000)
+      });
+      expect(pageEvidence.resultRegionFound, 'BLB should render its KJV result region.').toBe(true);
+      expect(pageEvidence.uniqueReferenceCount, 'Every quoted result reference should be captured.').toBe(reportedVerses);
+      expect(new Set(pageEvidence.references).size, 'Quoted result references must be unique.').toBe(pageEvidence.references.length);
+    } catch (error) {
+      result.status = result.status || 'QUOTED_CAPTURE_ERROR';
+      result.error = String(error?.stack || error);
+      result.finalUrl = searchPage.url();
+      result.frameSnapshots = frameSnapshots;
+      throw error;
+    } finally {
+      fs.appendFileSync(QUOTED_SINGLE_PAGE_PATH, JSON.stringify(result) + '\n');
+      await testInfo.attach('quoted-candidate-' + item.candidate + '-criteria-search.json', {
+        body: JSON.stringify(result, null, 2), contentType: 'application/json'
+      });
+      await searchPage.close().catch(() => {});
+      process.stdout.write('[QUOTED SINGLE-PAGE candidate ' + item.candidate + '] ' +
+        JSON.stringify({ status: result.status, verses: result.reportedVerses, unquotedVerses: item.unquotedVerses }) + '\n');
+    }
+  });
+}
