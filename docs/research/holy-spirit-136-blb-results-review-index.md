@@ -5,7 +5,7 @@
 - New individual candidate run: [GitHub Actions run 50821373565](https://github.com/arunamalrajmca/blb-suite/actions/runs/50821373565)
 - Artifact ID: `17448983937`; artifact name: `blb-suite-holy-spirit-supplementary-criteria-diagnostics`.
 - The run completed all 131 non-exact candidate queries: 101 returned KJV result text, 30 returned zero results, and there were no navigation or test errors.
-- The captured page text yielded 813 visible KJV reference labels and 1,317 total reported verse matches. Seven result sets were paginated and only the first page was captured.
+- The captured page text yielded 813 visible KJV reference labels and 1,317 total reported verse matches in the 131-query run. The seven original multi-page candidate searches were subsequently fully captured in run [50981385120](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120): 21/21 pages, 854 candidate-reference entries (797 distinct reference labels across the union), each candidate total matching BLB's reported verse count, with zero within-candidate duplicates. See [pagination capture record](holy-spirit-136-pagination-capture.md) and artifact [17515241683](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120/artifacts/17515241683).
 - The structured passage-link arrays remained empty. The actual search-result page text nevertheless contains references and verse text.
 - Five exact-phrase candidates were excluded from this new run because their exact queries were already in the prior 86-case evidence. Together, the prior exact queries and the new 131 queries provide a BLB search attempt for all 136 candidate phrases. This is search coverage, not doctrinal approval.
 
@@ -30,8 +30,7 @@ These reviews identify direct matches, unrelated lexical matches, broad multi-ve
 
 ## Remaining work
 
-1. Retrieve full later pages for the seven paginated result sets.
-2. Reconcile candidate-level query results against the prior 24 + 62 case evidence, including shared references and cases where a search result appears under a different revised point.
-3. Review each relevant returned verse with its immediate context and record retain/revise/separate/omit rationale.
-4. Resolve candidate 6's source attribution.
-5. Only after those steps, revisit final-126 membership. Production implementation remains out of scope until then.
+1. Reconcile candidate-level query results against the prior 24 + 62 case evidence, including shared references and cases where a search result appears under a different revised point. Pagination for the seven multi-page searches is complete.
+2. Review each relevant returned verse with its immediate context and record retain/revise/separate/omit rationale.
+3. Resolve candidate 6's source attribution.
+4. Only after those steps, revisit final-126 membership. Production implementation remains out of scope until then.
