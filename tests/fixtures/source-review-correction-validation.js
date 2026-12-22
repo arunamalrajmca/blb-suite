@@ -361,11 +361,11 @@ module.exports = {
       "action": "search",
       "anchors": [
         {
-          "phrase": "revealed unto his holy apostles and prophets by the Spirit",
+          "phrase": "prophets by the Spirit",
           "refs": [
             "Ephesians 3:5"
           ],
-          "evidence": "KJV-corpus-anchor-not-live-BLB-validated"
+          "evidence": "KJV-corpus-anchor-not-live-BLB-validated; excludes conjunction and"
         }
       ]
     },
