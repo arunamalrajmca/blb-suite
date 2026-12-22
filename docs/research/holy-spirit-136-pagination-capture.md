@@ -70,7 +70,7 @@ For these original unquoted searches, the first-pass review records 50 visible r
 
 The seven original search terms were rerun **without quotation marks**, preserving the query form used in the original 136-candidate search. This capture is separate from every quoted exact-phrase diagnostic above.
 
-| Candidate | Original unquoted query | BLB occurrences | BLB verses | Pages | References by page | Unique references | Duplicates |
+| Candidate | Original unquoted query | BLB occurrences | BLB verses | Pages | References by page | Candidate-level unique references | Within-candidate duplicates |
 |---:|---|---:|---:|---:|---|---:|---:|
 | 13 | `sons of god` | 356 | 72 | 2 | 50 + 22 | 72 | 0 |
 | 16 | `children of god` | 647 | 136 | 3 | 50 + 50 + 36 | 136 | 0 |
@@ -79,9 +79,9 @@ The seven original search terms were rerun **without quotation marks**, preservi
 | 39 | `day by day` | 286 | 116 | 3 | 50 + 50 + 16 | 116 | 0 |
 | 43 | `fear of god` | 295 | 68 | 2 | 50 + 18 | 68 | 0 |
 | 62 | `will of god` | 1,347 | 300 | 6 | 50 + 50 + 50 + 50 + 50 + 50 | 300 | 0 |
-| **Total** | | | **854** | **21** | | **854** | **0** |
+| **Total** | | | **854** | **21** | | **854 candidate-reference entries** | **0 within each candidate** |
 
-All seven records have status `ALL_ORIGINAL_RESULT_PAGES_RECONCILED`. Each page's live marker was observed, every page's KJV reference links were captured, and the combined unique-reference count exactly matches BLB's reported verse total. No candidate had a capture error or duplicate reference.
+All seven records have status `ALL_ORIGINAL_RESULT_PAGES_RECONCILED`. Each page's live marker was observed, every page's KJV reference links were captured, and each candidate's combined distinct-reference count exactly matches BLB's reported verse total. No candidate had a capture error or within-candidate duplicate. Across the seven candidate result sets there are 854 candidate-reference entries and 797 distinct reference labels; 55 labels occur in more than one candidate search. Those cross-candidate overlaps are preserved because each query is a separate evidence set.
 
 - Workflow run: [50981385120](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120).
 - Artifact: [17515241683](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120/artifacts/17515241683).
@@ -95,7 +95,7 @@ All seven records have status `ALL_ORIGINAL_RESULT_PAGES_RECONCILED`. Each page'
 
 - The 31 references are verified as the second-page KJV references returned by the exact quoted query `\"lord jesus christ\"`; they are not the second page of the original unquoted candidate-24 search.
 - This establishes pagination completeness for that quoted query only. The original unquoted candidate-24 search (105 verses) remains incomplete.
-- The original seven unquoted candidate searches have now been fully captured and reconciled: 854 unique references across 21 pages. Full non-final pages contained 50 references in all seven observed result sets; do not generalize this as an invariant for all BLB queries.
+- The original seven unquoted candidate searches have now been fully captured and reconciled: 854 candidate-reference entries across 21 pages (797 distinct references across the union). Full non-final pages contained 50 references in all seven observed result sets; do not generalize this as an invariant for all BLB queries.
 - Search-result presence is not a doctrinal pass. Each reference still requires relevance and immediate-context review against the relevant revised statement.
 - Do not assign these references to a revised point based only on the diagnostic candidate number. The query is relevant to the candidate phrase “lord jesus christ” in the candidate register, whose legacy source point is 44; that source mapping remains governed by the reconciliation evidence, not this pagination test.
 
