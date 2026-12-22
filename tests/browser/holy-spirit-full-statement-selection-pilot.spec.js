@@ -1114,9 +1114,10 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                 },
                 hashchangeHandler: String(window.onhashchange || '').slice(0, 1200),
                 historyState: (() => {
-                  try { return { state: window.History?.getCurrentState?.('s') ?? null,
-                    stateAll: window.History?.getCurrentState?.() ?? null }; }
-                  catch (error) { return { error: String(error?.message || error) }; }
+                  try { return { registeredModuleState: window.History?.getCurrentState?.('s') ?? null,
+                    registeredModuleStateAfterDispatch: window.History?.getCurrentState?.('s') ?? null,
+                    hash: location.hash }; }
+                  catch (error) { return { error: String(error?.message || error), hash: location.hash }; }
                 })()
               };
               return {
