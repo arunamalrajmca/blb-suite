@@ -820,264 +820,199 @@ test('live BLB Criteria Search connectivity probe captures one real result page'
 });
 
 
-test('live BLB evaluates every production and experimental residual phrase against actual KJV results', async ({ extensionWorker, page }, testInfo) => {
-  test.setTimeout(15 * 60 * 1000);
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const selection = fs.readFileSync(
-    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
-    'utf8'
-  );
 
-  const comparison = await extensionWorker.evaluate(async rawSelection => {
-    await ensureKjvVerseCorpusLoaded();
-    const decision = await classifySelectionForBlb(rawSelection);
-    const refs = decision.refs || [];
-    const excluded = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
-    const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
-      .map(match => normalizeKjvPassageWords(match[1]).join(' '))
-      .filter(Boolean);
-    const productionTerms = [...new Set(parseTerms(decision.kjvPassageQuery))];
-    const contextComparison = buildExperimentalContextPreservingResidualComparison(
-      decision.remainingText || '',
-      excluded
-    );
-    const quality = buildExperimentalContextResidualQualityStage(contextComparison);
-    return {
-      productionTerms,
-      experimentalTerms:quality.terms,
-      qualityResults:quality.results,
-      searchBaseUrl:BLBShared.urls.blbSearch
-    };
-  }, selection);
+const holySpirit250PointFixture = require('../fixtures/holy-spirit-250-point-selection.txt');
+const holySpirit250SourcePoints = holySpirit250PointFixture
+  .split(/(?=^\d{1,3}\.\s)/m)
+  .map(block => {
+    const match = block.trim().match(/^(\d{1,3})\.\s*([\s\S]+)$/);
+    return match ? { number:Number(match[1]), text:match[2].trim() } : null;
+  })
+  .filter(Boolean);
 
-  expect(comparison.productionTerms).toHaveLength(8);
-  expect(comparison.experimentalTerms).toHaveLength(136);
-  expect(new Set(comparison.experimentalTerms).size).toBe(136);
+if (holySpirit250SourcePoints.length !== 250 ||
+    new Set(holySpirit250SourcePoints.map(point => point.number)).size !== 250) {
+  throw new Error('Expected exactly 250 uniquely numbered Holy Spirit source points.');
+}
 
-  const productionSet = new Set(comparison.productionTerms);
-  const experimentalSet = new Set(comparison.experimentalTerms);
-  const qualityByTerm = new Map(comparison.qualityResults
-    .filter(item => item.outputPhrase)
-    .map(item => [item.outputPhrase, item]));
-  const allTerms = [...new Set([...comparison.productionTerms, ...comparison.experimentalTerms])];
-  expect(allTerms).toHaveLength(140);
+test.describe('250 independently tracked Holy Spirit source points — live BLB KJV Criteria Search', () => {
+  test.describe.configure({ mode:'parallel' });
 
-  const rows = allTerms.map(phrase => {
-    const url = new URL(comparison.searchBaseUrl);
-    url.searchParams.set('Criteria', phrase);
-    url.searchParams.set('t', 'KJV');
-    const quality = qualityByTerm.get(phrase);
-    return {
-      phrase,
-      baseline:productionSet.has(phrase),
-      experimental:experimentalSet.has(phrase),
-      qualityStatus:quality?.status || 'baseline-only',
-      sourcePoint:quality?.sourcePoint ?? '',
-      sourceContext:quality?.context || '',
-      url:url.toString()
-    };
-  });
+  for (const sourcePoint of holySpirit250SourcePoints) {
+    test('source point ' + String(sourcePoint.number).padStart(3,'0') + ' — KJV-only residual validation', async ({ extensionWorker, page }, testInfo) => {
+      test.setTimeout(4 * 60 * 1000);
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const startedAt = Date.now();
+      const checkpointPath = path.join(process.cwd(), 'artifacts', 'holy-spirit-250-point-live-results.jsonl');
+      const recordCheckpoint = record => {
+        fs.mkdirSync(path.dirname(checkpointPath), { recursive:true });
+        fs.appendFileSync(checkpointPath, JSON.stringify(record) + '\n', 'utf8');
+      };
+      const report = {
+        sourcePoint:sourcePoint.number,
+        sourceText:sourcePoint.text,
+        status:'running',
+        startedAt:new Date(startedAt).toISOString(),
+        phrases:[],
+        error:null
+      };
 
-  // Two independent pages keep the request rate controlled while avoiding a
-  // long serial run. Every Criteria URL is fetched from the real BLB host.
-  const pages = [await page.context().newPage(), await page.context().newPage()];
-  const results = new Array(rows.length);
-  let nextIndex = 0;
-  let completedCount = 0;
-  const startedAt = Date.now();
-  const activeSearches = new Map();
-  console.log('LIVE_BLB_PROGRESS_START ' + JSON.stringify({
-    total:rows.length,
-    concurrency:pages.length,
-    message:'Starting live BLB Criteria Search comparisons'
-  }));
-  const heartbeat = setInterval(() => {
-    console.log('LIVE_BLB_PROGRESS_HEARTBEAT ' + JSON.stringify({
-      completed:completedCount,
-      total:rows.length,
-      successful:results.filter(item => item?.httpStatus === 200 && item.hostname === 'www.blueletterbible.org' && !item.navigationError).length,
-      failed:results.filter(item => item && !(item.httpStatus === 200 && item.hostname === 'www.blueletterbible.org' && !item.navigationError)).length,
-      active:[...activeSearches.values()],
-      elapsedSeconds:Math.round((Date.now() - startedAt) / 1000)
-    }));
-  }, 30000);
-  const workers = pages.map(async (searchPage, workerIndex) => {
-    try {
-      while (true) {
-        const index = nextIndex++;
-        if (index >= rows.length) break;
-        const row = rows[index];
-        activeSearches.set(workerIndex, {index:index + 1,phrase:row.phrase});
-        console.log('LIVE_BLB_PROGRESS_ITEM_START ' + JSON.stringify({
-          item:index + 1,total:rows.length,phrase:row.phrase,
-          completed:completedCount,elapsedSeconds:Math.round((Date.now() - startedAt) / 1000)
+      console.log('HOLY_SPIRIT_250_POINT_START ' + JSON.stringify({
+        item:sourcePoint.number,total:250,sourcePoint:sourcePoint.text.slice(0,180)
+      }));
+
+      try {
+        const extracted = await extensionWorker.evaluate(async rawPoint => {
+          await ensureKjvVerseCorpusLoaded();
+          const normalized = normalizeSelectedScriptureText(rawPoint);
+          const source = stripLeadingSelectionMarkers(normalized);
+          const refs = extractBibleRefsFromSelectedTextUncached(source);
+          let remaining = source.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, match => {
+            const inner = match.replace(/[()]/g, '').trim();
+            return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
+          });
+          const excludedVerseTexts = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+          remaining = removeKjvVerseTextFromSelection(remaining, refs);
+          remaining = removeQuotedTextFromSelection(remaining);
+          remaining = normalizeMixedReferenceResidualText(remaining);
+          const context = buildExperimentalContextPreservingResidualComparison(remaining, excludedVerseTexts);
+          const quality = buildExperimentalContextResidualQualityStage(context);
+          const terms = [...new Set((quality.terms || []).map(term =>
+            normalizeKjvPassageWords(term).join(' ')
+          ).filter(Boolean))];
+          const verses = KJV_CORPUS_VERSES || [];
+          const phraseChecks = terms.map(phrase => ({
+            phrase,
+            kjvMatches:verses.filter(verse => String(verse[3] || '').includes(phrase))
+              .map(verse => ({ book:Number(verse[0]),chapter:Number(verse[1]),verse:Number(verse[2]) }))
+          }));
+          return {
+            referenceCount:refs.length,
+            references:refs.map(ref => ref.url || ref.reference || ''),
+            residualText:remaining,
+            candidateCount:(context.terms || []).length,
+            qualityCandidateCount:terms.length,
+            phraseChecks,
+            searchBaseUrl:BLBShared.urls.blbSearch
+          };
+        }, sourcePoint.text);
+
+        report.referenceCount = extracted.referenceCount;
+        report.references = extracted.references;
+        report.candidateCount = extracted.candidateCount;
+        report.qualityCandidateCount = extracted.qualityCandidateCount;
+        report.phrases = extracted.phraseChecks.map(item => ({
+          phrase:item.phrase,
+          kjvMatchCount:item.kjvMatches.length,
+          kjvMatches:item.kjvMatches
         }));
-        const pageErrors = [];
-        const onPageError = error => pageErrors.push(String(error?.message || error));
-        searchPage.on('pageerror', onPageError);
-        let response = null;
-        let navigationError = null;
-        let finalUrl = '';
-        let title = '';
-        let bodyText = '';
-        let verseRows = [];
-        let occurrenceCount = null;
-        let verseCount = null;
-        try {
-          response = await searchPage.goto(row.url, {
-            waitUntil:'domcontentloaded',
-            timeout:45000
-          });
-          await searchPage.waitForFunction(() => {
-            const body = document.body?.innerText || '';
-            return /\\bKJV\\s+verses?\\b|no results|no verses/i.test(body) ||
-              document.querySelectorAll('a[href*="/kjv/"]').length > 0;
-          }, {timeout:12000}).catch(() => {});
-          finalUrl = searchPage.url();
-          title = await searchPage.title().catch(() => '');
-          bodyText = await searchPage.locator('body').innerText().catch(() => '');
-          const summary = bodyText.match(/([\\d,]+)\\s+occurrences?\\s+in\\s+([\\d,]+)\\s+KJV\\s+verses?/i);
-          if (summary) {
-            occurrenceCount = Number(summary[1].replace(/,/g, ''));
-            verseCount = Number(summary[2].replace(/,/g, ''));
-          }
-          verseRows = await searchPage.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
-            const seen = new Set();
-            const rows = [];
-            for (const anchor of anchors) {
-              const href = anchor.href;
-              if (seen.has(href)) continue;
-              seen.add(href);
-              const container = anchor.closest('tr') || anchor.closest('li') ||
-                anchor.parentElement?.parentElement || anchor.parentElement;
-              rows.push({
-                reference:(anchor.innerText || anchor.textContent || '').trim(),
-                href,
-                snippet:(container?.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 700)
-              });
-            }
-            return rows;
-          });
-        } catch (error) {
-          navigationError = String(error?.message || error);
-          finalUrl = searchPage.url();
-          title = await searchPage.title().catch(() => '');
-          bodyText = await searchPage.locator('body').innerText().catch(() => '');
-        } finally {
-          searchPage.off('pageerror', onPageError);
+
+        const nonKjv = extracted.phraseChecks.filter(item => item.kjvMatches.length === 0);
+        if (nonKjv.length) {
+          report.status = 'failed';
+          report.error = 'Non-KJV or non-verbatim candidate phrase(s) rejected before BLB submission.';
+          report.nonKjvPhrases = nonKjv.map(item => item.phrase);
+          throw new Error(report.error + ' ' + report.nonKjvPhrases.join(' | '));
         }
-        const normalize = value => String(value || '').toLowerCase().match(/[a-z0-9]+/g)?.join(' ') || '';
-        const normalizedPhrase = normalize(row.phrase);
-        const exactPhraseVerseCount = verseRows.filter(item =>
-          normalize(item.snippet).includes(normalizedPhrase)
-        ).length;
-        results[index] = {
-          ...row,
-          httpStatus:response?.status() ?? null,
-          finalUrl,
-          hostname:(() => { try { return new URL(finalUrl).hostname; } catch { return ''; } })(),
-          title,
-          occurrenceCount,
-          verseCount,
-          uniqueKjvVerseLinkCount:verseRows.length,
-          exactPhraseVerseCount,
-          verses:verseRows.slice(0, 30),
-          noResults:/no results|no verses found/i.test(bodyText),
-          bodyExcerpt:bodyText.slice(0, 1800),
-          pageErrors,
-          navigationError
-        };
-        completedCount++;
-        activeSearches.delete(workerIndex);
-        console.log('LIVE_BLB_PROGRESS_ITEM_DONE ' + JSON.stringify({
-          item:index + 1,total:rows.length,phrase:row.phrase,
-          completed:completedCount,
-          httpStatus:results[index].httpStatus,
-          verseCount:results[index].verseCount,
-          uniqueKjvVerseLinkCount:results[index].uniqueKjvVerseLinkCount,
-          exactPhraseVerseCount:results[index].exactPhraseVerseCount,
-          navigationError:results[index].navigationError,
-          elapsedSeconds:Math.round((Date.now() - startedAt) / 1000)
+
+        const searchFailures = [];
+        for (const phraseCheck of extracted.phraseChecks) {
+          const searchUrl = new URL(extracted.searchBaseUrl);
+          searchUrl.searchParams.set('Criteria', phraseCheck.phrase);
+          searchUrl.searchParams.set('t', 'KJV');
+          let response = null;
+          let navigationError = null;
+          let bodyText = '';
+          let finalUrl = '';
+          let verseLinks = [];
+          try {
+            response = await page.goto(searchUrl.toString(), {
+              waitUntil:'domcontentloaded',
+              timeout:45000
+            });
+            await page.waitForFunction(() => {
+              const body = document.body?.innerText || '';
+              return /\bKJV\s+verses?\b|no results|no verses/i.test(body) ||
+                document.querySelectorAll('a[href*="/kjv/"]').length > 0;
+            }, { timeout:12000 }).catch(() => {});
+            finalUrl = page.url();
+            bodyText = await page.locator('body').innerText().catch(() => '');
+            verseLinks = await page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
+              const seen = new Set();
+              return anchors.flatMap(anchor => {
+                const href = anchor.href;
+                if (seen.has(href)) return [];
+                seen.add(href);
+                return [{
+                  reference:(anchor.innerText || anchor.textContent || '').trim(),
+                  href
+                }];
+              });
+            });
+          } catch (error) {
+            navigationError = String(error?.message || error);
+            finalUrl = page.url();
+            bodyText = await page.locator('body').innerText().catch(() => '');
+          }
+          const result = {
+            phrase:phraseCheck.phrase,
+            httpStatus:response?.status() ?? null,
+            finalUrl,
+            hostname:(() => { try { return new URL(finalUrl).hostname; } catch { return ''; } })(),
+            verseLinkCount:verseLinks.length,
+            verses:verseLinks.slice(0,30),
+            noResults:/no results|no verses found/i.test(bodyText),
+            bodyExcerpt:bodyText.slice(0,900),
+            navigationError
+          };
+          report.phrases.find(item => item.phrase === phraseCheck.phrase).blb = result;
+          if (!(result.httpStatus >= 200 && result.httpStatus < 400 &&
+              /(^|\.)blueletterbible\.org$/i.test(result.hostname) && !navigationError)) {
+            searchFailures.push(result);
+          }
+        }
+
+        if (searchFailures.length) {
+          report.status = 'failed';
+          report.error = 'One or more actual BLB Criteria Search navigations failed.';
+          report.searchFailures = searchFailures;
+          throw new Error(report.error);
+        }
+
+        report.status = extracted.phraseChecks.length ? 'passed' : 'passed-no-searchable-KJV-residual';
+        report.completedAt = new Date().toISOString();
+        report.elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
+        recordCheckpoint(report);
+        await testInfo.attach('source-point-' + sourcePoint.number + '-result.json', {
+          body:Buffer.from(JSON.stringify(report,null,2)),
+          contentType:'application/json'
+        });
+        console.log('HOLY_SPIRIT_250_POINT_DONE ' + JSON.stringify({
+          item:sourcePoint.number,total:250,status:report.status,
+          references:report.referenceCount,candidates:report.candidateCount,
+          phrases:report.phrases.length,elapsedSeconds:report.elapsedSeconds
         }));
+      } catch (error) {
+        if (report.status === 'running') report.status = 'failed';
+        report.error = report.error || String(error?.message || error);
+        report.completedAt = new Date().toISOString();
+        report.elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
+        recordCheckpoint(report);
+        await testInfo.attach('source-point-' + sourcePoint.number + '-result.json', {
+          body:Buffer.from(JSON.stringify(report,null,2)),
+          contentType:'application/json'
+        }).catch(() => {});
+        console.log('HOLY_SPIRIT_250_POINT_FAILED ' + JSON.stringify({
+          item:sourcePoint.number,total:250,error:report.error,
+          elapsedSeconds:report.elapsedSeconds
+        }));
+        throw error;
       }
-    } finally {
-      activeSearches.delete(workerIndex);
-      await searchPage.close().catch(() => {});
-    }
-  });
-  try {
-    await Promise.all(workers);
-  } finally {
-    clearInterval(heartbeat);
+    });
   }
-
-  const complete = results.filter(Boolean);
-  const successful = complete.filter(item =>
-    item.httpStatus === 200 && item.hostname === 'www.blueletterbible.org' && !item.navigationError
-  );
-  const failed = complete.filter(item => !(
-    item.httpStatus === 200 && item.hostname === 'www.blueletterbible.org' && !item.navigationError
-  ));
-  const summary = {
-    method:'Real browser navigations to individual Blue Letter Bible KJV Criteria Search pages',
-    productionRoutingChanged:false,
-    sourceFixture:'holy-spirit-250-point-selection.txt',
-    productionPhraseCount:comparison.productionTerms.length,
-    experimentalPhraseCount:comparison.experimentalTerms.length,
-    sharedPhraseCount:comparison.productionTerms.filter(term => experimentalSet.has(term)).length,
-    uniquePhraseCount:allTerms.length,
-    completedSearches:complete.length,
-    successfulSearches:successful.length,
-    failedSearches:failed.length,
-    pagesWithVerseLinks:complete.filter(item => item.uniqueKjvVerseLinkCount > 0).length,
-    pagesWithParsedVerseCount:complete.filter(item => item.verseCount !== null).length,
-    pagesWithExactPhraseInReturnedSnippet:complete.filter(item => item.exactPhraseVerseCount > 0).length,
-    failures:failed.map(item => ({
-      phrase:item.phrase,
-      httpStatus:item.httpStatus,
-      finalUrl:item.finalUrl,
-      navigationError:item.navigationError,
-      bodyExcerpt:item.bodyExcerpt.slice(0, 500)
-    })),
-    results:complete
-  };
-
-  await testInfo.attach('live-blb-criteria-results-comparison.json', {
-    body:Buffer.from(JSON.stringify(summary, null, 2)),
-    contentType:'application/json'
-  });
-  const csvCell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
-  const csv = [
-    ['phrase','baseline','experimental','quality_status','source_point','http_status','occurrences','kjv_verse_count','unique_kjv_verse_links','exact_phrase_snippet_verse_count','no_results','criteria_url','useful_references','source_context','navigation_error'].map(csvCell).join(','),
-    ...complete.map(item => [
-      item.phrase,item.baseline,item.experimental,item.qualityStatus,item.sourcePoint,
-      item.httpStatus,item.occurrenceCount,item.verseCount,item.uniqueKjvVerseLinkCount,
-      item.exactPhraseVerseCount,item.noResults,item.url,
-      item.verses.map(verse => verse.reference + ' ' + verse.href).join(' | '),
-      item.sourceContext,item.navigationError
-    ].map(csvCell).join(','))
-  ].join('\\n');
-  await testInfo.attach('live-blb-criteria-results-comparison.csv', {
-    body:Buffer.from(csv),
-    contentType:'text/csv'
-  });
-
-  console.log('LIVE_BLB_CRITERIA_RESULTS_COMPARISON', JSON.stringify({
-    productionPhraseCount:summary.productionPhraseCount,
-    experimentalPhraseCount:summary.experimentalPhraseCount,
-    sharedPhraseCount:summary.sharedPhraseCount,
-    uniquePhraseCount:summary.uniquePhraseCount,
-    completedSearches:summary.completedSearches,
-    successfulSearches:summary.successfulSearches,
-    failedSearches:summary.failedSearches,
-    pagesWithVerseLinks:summary.pagesWithVerseLinks,
-    pagesWithParsedVerseCount:summary.pagesWithParsedVerseCount,
-    pagesWithExactPhraseInReturnedSnippet:summary.pagesWithExactPhraseInReturnedSnippet
-  }));
-  expect(complete).toHaveLength(140);
-  expect(failed, 'every phrase must return a real BLB KJV Criteria Search page').toEqual([]);
 });
+
 
 test('experimental union leaves the complete 250-point MultiVerse reference destinations unchanged', async ({ extensionWorker }) => {
   const fs = require('fs');
