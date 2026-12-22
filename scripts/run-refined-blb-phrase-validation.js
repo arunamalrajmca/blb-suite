@@ -126,40 +126,62 @@ async function main() {
         page.on('pageerror', onError);
         try {
           response = await page.goto(row.url, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-          // BLB initially renders category tabs; open Primary before extracting verse links.
-          await page.waitForFunction(() => {
-            const body = document.body?.innerText || '';
-            return /\bPrimary\b/i.test(body) || /no results|no verses found/i.test(body);
-          }, { timeout: 15000 }).catch(() => {});
-          const primaryTab = page.getByText(/^Primary(?:\s*[\d,]+)?$/).first();
+          // BLB may render Primary results inside a frame or after the initial page shell.
+          // Open the Primary tab when available, then poll all frames for actual result evidence.
+          const primaryTab = page.getByText(/^Primary(?:\\s*[\\d,]+)?$/).first();
           if (await primaryTab.count().catch(() => 0)) {
             await primaryTab.click({ timeout: 5000 }).catch(() => {});
           }
-          await page.waitForFunction(() => {
-            const body = document.body?.innerText || '';
-            return /PRIMARY RESULTS|occurs?\s+[\d,]+\s+(?:times?|occurrences?)\s+in\s+[\d,]+\s+verses?\s+in\s+the\s+KJV/i.test(body) ||
-              /no results|no verses found/i.test(body);
-          }, { timeout: 15000 }).catch(() => {});
+
+          const collectEvidence = async () => {
+            const frames = [];
+            for (const frame of page.frames()) {
+              try {
+                const evidence = await frame.evaluate(() => {
+                  const body = document.body?.innerText || '';
+                  const anchors = Array.from(document.querySelectorAll('a[href*="/kjv/"]')).map(a => {
+                    let pathname = '';
+                    try { pathname = new URL(a.href).pathname; } catch { return null; }
+                    if (!/^\\/kjv\\/[a-z0-9]+\\/\\d+\\/\\d+(?:\\/|$)/i.test(pathname)) return null;
+                    const container = a.closest('tr') || a.closest('li') || a.parentElement?.parentElement || a.parentElement;
+                    return {
+                      reference: (a.innerText || a.textContent || '').trim(),
+                      href: a.href,
+                      snippet: (container?.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 700)
+                    };
+                  }).filter(Boolean);
+                  return { url: location.href, body, anchors };
+                });
+                frames.push(evidence);
+              } catch (error) {
+                frames.push({ url: frame.url(), body: '', anchors: [], frameError: String(error?.message || error) });
+              }
+            }
+            return frames;
+          };
+
+          let frameEvidence = [];
+          const resultSignal = /PRIMARY RESULTS|occurs?\\s+[\\d,]+\\s+(?:times?|occurrences?)\\s+in\\s+[\\d,]+\\s+verses?\\s+in\\s+the\\s+KJV|no results|no verses found/i;
+          const waitDeadline = Date.now() + 30000;
+          do {
+            frameEvidence = await collectEvidence();
+            const combined = frameEvidence.map(frame => frame.body).join('\\n');
+            const verseLinkCount = frameEvidence.reduce((count, frame) => count + frame.anchors.length, 0);
+            if (resultSignal.test(combined) || verseLinkCount > 0) break;
+            await new Promise(resolve => setTimeout(resolve, 500));
+          } while (Date.now() < waitDeadline);
+
           finalUrl = page.url();
           title = await page.title().catch(() => '');
-          bodyText = await page.locator('body').innerText().catch(() => '');
-          const summary = bodyText.match(/(?:occurs?\s+)?([\d,]+)\s+(?:occurrences?|times?)\s+in\s+([\d,]+)\s+verses?\s+in\s+the\s+KJV/i) ||
-            bodyText.match(/([\d,]+)\s+KJV\s+verses?\s*[,;:]?\s*([\d,]+)\s+(?:occurrences?|times?)/i);
+          bodyText = frameEvidence.map(frame => frame.body).filter(Boolean).join('\\n');
+          const summary = bodyText.match(/(?:occurs?\\s+)?([\\d,]+)\\s+(?:occurrences?|times?)\\s+in\\s+([\\d,]+)\\s+verses?\\s+in\\s+the\\s+KJV/i) ||
+            bodyText.match(/([\\d,]+)\\s+KJV\\s+verses?\\s*[,;:]?\\s*([\\d,]+)\\s+(?:occurrences?|times?)/i);
           if (summary) { occurrenceCount = Number(summary[1].replace(/,/g,'')); verseCount = Number(summary[2].replace(/,/g,'')); }
-          verseRows = await page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
-            const seen = new Set(), rows = [];
-            for (const a of anchors) {
-              let pathname = '';
-              try { pathname = new URL(a.href).pathname; } catch { continue; }
-              // Keep Bible verse routes only; /lexicon/.../kjv/ are Strong's entries, not verses.
-              if (!/^\/kjv\/[a-z0-9]+\/\d+\/\d+(?:\/|$)/i.test(pathname)) continue;
-              if (seen.has(a.href)) continue;
-              seen.add(a.href);
-              const container = a.closest('tr') || a.closest('li') || a.parentElement?.parentElement || a.parentElement;
-              rows.push({ reference: (a.innerText || a.textContent || '').trim(), href: a.href,
-                snippet: (container?.innerText || '').trim().replace(/\s+/g,' ').slice(0,700) });
-            }
-            return rows;
+          const seenVerseLinks = new Set();
+          verseRows = frameEvidence.flatMap(frame => frame.anchors).filter(row => {
+            if (seenVerseLinks.has(row.href)) return false;
+            seenVerseLinks.add(row.href);
+            return true;
           });
         } catch (error) {
           navigationError = String(error?.message || error);
