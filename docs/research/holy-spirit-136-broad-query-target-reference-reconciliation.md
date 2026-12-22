@@ -38,3 +38,22 @@ A target reference appearing in a broad result set proves only that the search r
 The three mapped misses need source-specific KJV wording rather than the generic phrases “by Jesus Christ,” “all the saints,” and “will of God.” Candidate 6 remains a separate source-recovery task. Quoted exact-phrase searches should be run as a distinct diagnostic set and never overwrite these preserved original unquoted results.
 
 **Decision boundary:** No doctrinal approvals, final-126 membership decisions, or production changes are made by this report.
+
+
+## Quoted exact-phrase comparison for the seven paginated searches
+
+The prior quoted-query diagnostics are a separate evidence set. Compared with the original unquoted queries, quotation reduced BLB's reported KJV verse totals as follows:
+
+| Candidate | Original unquoted verses | Quoted exact-phrase verses | Reduction |
+|---:|---:|---:|---:|
+| 13 — “sons of God” | 72 | 11 | 84.7% |
+| 16 — “children of God” | 136 | 9 | 93.4% |
+| 19 — “by Jesus Christ” | 57 | 11 | 80.7% |
+| 24 — “Lord Jesus Christ” | 105 | 81 | 22.9% |
+| 39 — “day by day” | 116 | 11 | 90.5% |
+| 43 — “fear of God” | 68 | 8 | 88.2% |
+| 62 — “will of God” | 300 | 23 | 92.3% |
+
+The six non-candidate-24 quoted captures were preserved in run [50979439329](https://github.com/arunamalrajmca/blb-suite/actions/runs/50979439329), artifact [17514531899](https://github.com/arunamalrajmca/blb-suite/actions/runs/50979439329/artifacts/17514531899). Candidate 24's quoted 81-reference capture is separately documented in the PR pagination evidence.
+
+**Finding:** quotation substantially reduces broad multiword AND-search noise in six of these seven cases, but it does not guarantee a source-specific result. For example, quoted “sons of God” still returns Genesis 6 and Job 1–2 as well as Romans 8:14; quoted “by Jesus Christ” still does not retrieve the mapped Romans 8:28 passage; and quoted “will of God” still does not retrieve Ephesians 3:16–17. Preserve quoted and unquoted evidence separately, and prefer a distinctive KJV clause tied to the intended citation over either generic form.
