@@ -110,3 +110,8 @@ Candidate 24 (105 references) and candidate 39 (116 references) now have precedi
 Candidate 16 has all 136 returned references windowed. Candidate 62 has all 300 returned references windowed across six page-aligned documents. Together with the earlier completed candidates, all seven original multi-page searches (13, 16, 19, 24, 39, 43, 62) are now both pagination-complete and exhaustive immediate-context-window complete.
 
 The cumulative all-result context record covers **14 candidates / 1,099 returned-reference entries**. Candidate 6 remains source-mapping unresolved. No doctrinal approvals or final-126 decisions have been made.
+
+
+### Boundary-aware context-window correction
+
+The all-result context documents were regenerated to include adjacent verses across chapter boundaries within the same book. The earlier generator had omitted those neighbors at chapter starts/ends; this was corrected before treating the windows as complete. Candidate 6's separate 30-reference document already included cross-chapter neighbors. The set remains 14 candidates / 1,099 target references; counts and result identities did not change.
