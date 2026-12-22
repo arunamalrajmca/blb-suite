@@ -16,6 +16,7 @@ Amos 5:16 — Therefore the LORD, the God of hosts, the Lord, saith thus; Wailin
 ### Amos 5:27
 Amos 5:26 — But ye have borne the tabernacle of your Moloch and Chiun your images, the star of your god, which ye made to yourselves.
 **Amos 5:27 — Therefore will I cause you to go into captivity beyond Damascus, saith the LORD, whose name is The God of hosts.**
+Amos 6:1 — Woe to them that are at ease in Zion, and trust in the mountain of Samaria, which are named chief of the nations, to whom the house of Israel came!
 
 ### Amos 6:8
 Amos 6:7 — Therefore now shall they go captive with the first that go captive, and the banquet of them that stretched themselves shall be removed.
@@ -25,6 +26,7 @@ Amos 6:9 — And it shall come to pass, if there remain ten men in one house, th
 ### Amos 6:14
 Amos 6:13 — Ye which rejoice in a thing of nought, which say, Have we not taken to us horns by our own strength?
 **Amos 6:14 — But, behold, I will raise up against you a nation, O house of Israel, saith the LORD the God of hosts; and they shall afflict you from the entering in of Hemath unto the river of the wilderness.**
+Amos 7:1 — Thus hath the Lord GOD shewed unto me; and, behold, he formed grasshoppers in the beginning of the shooting up of the latter growth; and, lo, it was the latter growth after the king's mowings.
 
 ### Amos 8:11
 Amos 8:10 — And I will turn your feasts into mourning, and all your songs into lamentation; and I will bring up sackcloth upon all loins, and baldness upon every head; and I will make it as the mourning of an only son, and the end thereof as a bitter day.
@@ -68,6 +70,7 @@ Zephaniah 3:18 — I will gather them that are sorrowful for the solemn assembly
 ### Zechariah 6:15
 Zechariah 6:14 — And the crowns shall be to Helem, and to Tobijah, and to Jedaiah, and to Hen the son of Zephaniah, for a memorial in the temple of the LORD.
 **Zechariah 6:15 — And they that are far off shall come and build in the temple of the LORD, and ye shall know that the LORD of hosts hath sent me unto you. And this shall come to pass, if ye will diligently obey the voice of the LORD your God.**
+Zechariah 7:1 — And it came to pass in the fourth year of king Darius, that the word of the LORD came unto Zechariah in the fourth day of the ninth month, even in Chisleu;
 
 ### Zechariah 8:8
 Zechariah 8:7 — Thus saith the LORD of hosts; Behold, I will save my people from the east country, and from the west country;
@@ -77,6 +80,7 @@ Zechariah 8:9 — Thus saith the LORD of hosts; Let your hands be strong, ye tha
 ### Zechariah 8:23
 Zechariah 8:22 — Yea, many people and strong nations shall come to seek the LORD of hosts in Jerusalem, and to pray before the LORD.
 **Zechariah 8:23 — Thus saith the LORD of hosts; In those days it shall come to pass, that ten men shall take hold out of all languages of the nations, even shall take hold of the skirt of him that is a Jew, saying, We will go with you: for we have heard that God is with you.**
+Zechariah 9:1 — The burden of the word of the LORD in the land of Hadrach, and Damascus shall be the rest thereof: when the eyes of man, as of all the tribes of Israel, shall be toward the LORD.
 
 ### Zechariah 9:7
 Zechariah 9:6 — And a bastard shall dwell in Ashdod, and I will cut off the pride of the Philistines.
@@ -196,6 +200,7 @@ Acts 28:29 — And when he had said these words, the Jews departed, and had grea
 ### 2 Corinthians 12:21
 2 Corinthians 12:20 — For I fear, lest, when I come, I shall not find you such as I would, and that I shall be found unto you such as ye would not: lest there be debates, envyings, wraths, strifes, backbitings, whisperings, swellings, tumults:
 **2 Corinthians 12:21 — And lest, when I come again, my God will humble me among you, and that I shall bewail many which have sinned already, and have not repented of the uncleanness and fornication and lasciviousness which they have committed.**
+2 Corinthians 13:1 — This is the third time I am coming to you. In the mouth of two or three witnesses shall every word be established.
 
 ### Philippians 2:13
 Philippians 2:12 — Wherefore, my beloved, as ye have always obeyed, not as in my presence only, but now much more in my absence, work out your own salvation with fear and trembling.
@@ -230,6 +235,7 @@ James 4:5 — Do ye think that the scripture saith in vain, The spirit that dwel
 ### 2 Peter 1:21
 2 Peter 1:20 — Knowing this first, that no prophecy of the scripture is of any private interpretation.
 **2 Peter 1:21 — For the prophecy came not in old time by the will of man: but holy men of God spake as they were moved by the Holy Ghost.**
+2 Peter 2:1 — But there were false prophets also among the people, even as there shall be false teachers among you, who privily shall bring in damnable heresies, even denying the Lord that bought them, and bring upon themselves swift destruction.
 
 ### Revelation 2:7
 Revelation 2:6 — But this thou hast, that thou hatest the deeds of the Nicolaitans, which I also hate.
