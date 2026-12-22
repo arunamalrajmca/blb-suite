@@ -884,6 +884,13 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         phrases:[],
         error:null
       };
+      let activePhrase = 'preparing source-point extraction';
+      const heartbeat = setInterval(() => {
+        console.log('HOLY_SPIRIT_250_POINT_HEARTBEAT ' + JSON.stringify({
+          item:sourcePoint.number,total:250,activePhrase,
+          elapsedSeconds:Math.round((Date.now() - startedAt) / 1000)
+        }));
+      }, 30000);
 
       console.log('HOLY_SPIRIT_250_POINT_START ' + JSON.stringify({
         item:sourcePoint.number,total:250,sourcePoint:sourcePoint.text.slice(0,180)
@@ -945,6 +952,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
 
         const searchFailures = [];
         for (const phraseCheck of extracted.phraseChecks) {
+          activePhrase = phraseCheck.phrase;
           const searchUrl = new URL(extracted.searchBaseUrl);
           searchUrl.searchParams.set('Criteria', phraseCheck.phrase);
           searchUrl.searchParams.set('t', 'KJV');
@@ -1012,6 +1020,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           throw new Error(report.error);
         }
 
+        clearInterval(heartbeat);
         report.status = extracted.phraseChecks.length ? 'passed' : 'passed-no-searchable-KJV-residual';
         report.completedAt = new Date().toISOString();
         report.elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
@@ -1026,6 +1035,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
           phrases:report.phrases.length,elapsedSeconds:report.elapsedSeconds
         }));
       } catch (error) {
+        clearInterval(heartbeat);
         if (report.status === 'running') report.status = 'failed';
         report.error = report.error || String(error?.message || error);
         report.completedAt = new Date().toISOString();
