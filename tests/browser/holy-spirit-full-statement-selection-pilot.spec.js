@@ -1546,7 +1546,19 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         }
       }
       if (!resultFrame) throw new Error('Could not locate the rendered KJV result frame and page-2 continuation link.');
-      for (let pageNumber = 2; pageNumber <= item.pages; pageNumber += 1) {
+      const firstPageBody = await resultFrame.locator('body').innerText();
+      const firstPageMarker = firstPageBody.match(/Page\\s*1\\s*\\/\\s*(\\d+)/i);
+      if (!firstPageMarker) throw new Error('Could not read BLB total page count from the first-page marker.');
+      const reportedTotalPages = Number(firstPageMarker[1]);
+      if (!Number.isSafeInteger(reportedTotalPages) || reportedTotalPages < 1) {
+        throw new Error('BLB reported an invalid total page count: ' + firstPageMarker[1]);
+      }
+      if (reportedTotalPages !== item.pages) {
+        throw new Error('Configured page count (' + item.pages + ') does not match BLB total (' + reportedTotalPages + ').');
+      }
+      // The total is inclusive: with 72 pages, capture through 72 and stop;
+      // page 73 is outside the result set and must never be requested.
+      for (let pageNumber = 2; pageNumber <= reportedTotalPages; pageNumber += 1) {
         const rel = 's_primary_0_' + pageNumber;
         const link = resultFrame.locator('a[rel="' + rel + '"]').first();
         if (!await link.count()) throw new Error('Missing BLB continuation link ' + rel + ' for page ' + pageNumber + '.');
@@ -1593,7 +1605,9 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         candidate: item.candidate, query: item.query, expectedPages: item.pages,
         status, captureError, navigationAttempts, captures,
         capturedContinuationPages: captures.length,
-        expectedContinuationPages: item.pages - 1
+        expectedContinuationPages: item.pages - 1,
+        lastValidPage: item.pages,
+        nextPageNotAttempted: item.pages + 1
       };
       fs.appendFileSync(PAGINATION_CAPTURE_PATH, JSON.stringify(result) + '\n');
       await testInfo.attach('candidate-' + item.candidate + '-pagination-captures.json', {
