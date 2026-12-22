@@ -128,7 +128,7 @@ async function main() {
           response = await page.goto(row.url, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
           // BLB may render Primary results inside a frame or after the initial page shell.
           // Open the Primary tab when available, then poll all frames for actual result evidence.
-          const primaryTab = page.getByText(/^Primary(?:\\s*[\\d,]+)?$/).first();
+          const primaryTab = page.getByText(/^Primary(?:\s*[\d,]+)?$/).first();
           if (await primaryTab.count().catch(() => 0)) {
             await primaryTab.click({ timeout: 5000 }).catch(() => {});
           }
@@ -142,12 +142,12 @@ async function main() {
                   const anchors = Array.from(document.querySelectorAll('a[href*="/kjv/"]')).map(a => {
                     let pathname = '';
                     try { pathname = new URL(a.href).pathname; } catch { return null; }
-                    if (!/^\\/kjv\\/[a-z0-9]+\\/\\d+\\/\\d+(?:\\/|$)/i.test(pathname)) return null;
+                    if (!/^\/kjv\/[a-z0-9]+\/\d+\/\d+(?:\/|$)/i.test(pathname)) return null;
                     const container = a.closest('tr') || a.closest('li') || a.parentElement?.parentElement || a.parentElement;
                     return {
                       reference: (a.innerText || a.textContent || '').trim(),
                       href: a.href,
-                      snippet: (container?.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 700)
+                      snippet: (container?.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 700)
                     };
                   }).filter(Boolean);
                   return { url: location.href, body, anchors };
@@ -161,11 +161,11 @@ async function main() {
           };
 
           let frameEvidence = [];
-          const resultSignal = /PRIMARY RESULTS|occurs?\\s+[\\d,]+\\s+(?:times?|occurrences?)\\s+in\\s+[\\d,]+\\s+verses?\\s+in\\s+the\\s+KJV|no results|no verses found/i;
+          const resultSignal = /PRIMARY RESULTS|occurs?\s+[\d,]+\s+(?:times?|occurrences?)\s+in\s+[\d,]+\s+verses?\s+in\s+the\s+KJV|no results|no verses found/i;
           const waitDeadline = Date.now() + 30000;
           do {
             frameEvidence = await collectEvidence();
-            const combined = frameEvidence.map(frame => frame.body).join('\\n');
+            const combined = frameEvidence.map(frame => frame.body).join('\n');
             const verseLinkCount = frameEvidence.reduce((count, frame) => count + frame.anchors.length, 0);
             if (resultSignal.test(combined) || verseLinkCount > 0) break;
             await new Promise(resolve => setTimeout(resolve, 500));
@@ -173,9 +173,9 @@ async function main() {
 
           finalUrl = page.url();
           title = await page.title().catch(() => '');
-          bodyText = frameEvidence.map(frame => frame.body).filter(Boolean).join('\\n');
-          const summary = bodyText.match(/(?:occurs?\\s+)?([\\d,]+)\\s+(?:occurrences?|times?)\\s+in\\s+([\\d,]+)\\s+verses?\\s+in\\s+the\\s+KJV/i) ||
-            bodyText.match(/([\\d,]+)\\s+KJV\\s+verses?\\s*[,;:]?\\s*([\\d,]+)\\s+(?:occurrences?|times?)/i);
+          bodyText = frameEvidence.map(frame => frame.body).filter(Boolean).join('\n');
+          const summary = bodyText.match(/(?:occurs?\s+)?([\d,]+)\s+(?:occurrences?|times?)\s+in\s+([\d,]+)\s+verses?\s+in\s+the\s+KJV/i) ||
+            bodyText.match(/([\d,]+)\s+KJV\s+verses?\s*[,;:]?\s*([\d,]+)\s+(?:occurrences?|times?)/i);
           if (summary) { occurrenceCount = Number(summary[1].replace(/,/g,'')); verseCount = Number(summary[2].replace(/,/g,'')); }
           const seenVerseLinks = new Set();
           verseRows = frameEvidence.flatMap(frame => frame.anchors).filter(row => {
