@@ -81,6 +81,7 @@ Exodus 2:24 — And God heard their groaning, and God remembered his covenant wi
 ### Exodus 2:25
 Exodus 2:24 — And God heard their groaning, and God remembered his covenant with Abraham, with Isaac, and with Jacob.
 **Exodus 2:25 — And God looked upon the children of Israel, and God had respect unto them.**
+Exodus 3:1 — Now Moses kept the flock of Jethro his father in law, the priest of Midian: and he led the flock to the backside of the desert, and came to the mountain of God, even to Horeb.
 
 ### Exodus 3:11
 Exodus 3:10 — Come now therefore, and I will send thee unto Pharaoh, that thou mayest bring forth my people the children of Israel out of Egypt.
@@ -170,6 +171,7 @@ Leviticus 24:16 — And he that blasphemeth the name of the LORD, he shall surel
 ### Leviticus 25:55
 Leviticus 25:54 — And if he be not redeemed in these years, then he shall go out in the year of jubile, both he, and his children with him.
 **Leviticus 25:55 — For unto me the children of Israel are servants; they are my servants whom I brought forth out of the land of Egypt: I am the LORD your God.**
+Leviticus 26:1 — Ye shall make you no idols nor graven image, neither rear you up a standing image, neither shall ye set up any image of stone in your land, to bow down unto it: for I am the LORD your God.
 
 ### Numbers 14:2
 Numbers 14:1 — And all the congregation lifted up their voice, and cried; and the people wept that night.
@@ -189,6 +191,7 @@ Deuteronomy 2:30 — But Sihon king of Heshbon would not let us pass by him: for
 ### Deuteronomy 2:37
 Deuteronomy 2:36 — From Aroer, which is by the brink of the river of Arnon, and from the city that is by the river, even unto Gilead, there was not one city too strong for us: the LORD our God delivered all unto us:
 **Deuteronomy 2:37 — Only unto the land of the children of Ammon thou camest not, nor unto any place of the river Jabbok, nor unto the cities in the mountains, nor unto whatsoever the LORD our God forbad us.**
+Deuteronomy 3:1 — Then we turned, and went up the way to Bashan: and Og the king of Bashan came out against us, he and all his people, to battle at Edrei.
 
 ### Deuteronomy 3:18
 Deuteronomy 3:17 — The plain also, and Jordan, and the coast thereof, from Chinnereth even unto the sea of the plain, even the salt sea, under Ashdothpisgah eastward.
@@ -216,12 +219,14 @@ Deuteronomy 12:27 — And thou shalt offer thy burnt offerings, the flesh and th
 Deuteronomy 12:29 — When the LORD thy God shall cut off the nations from before thee, whither thou goest to possess them, and thou succeedest them, and dwellest in their land;
 
 ### Deuteronomy 14:1
+Deuteronomy 13:18 — When thou shalt hearken to the voice of the LORD thy God, to keep all his commandments which I command thee this day, to do that which is right in the eyes of the LORD thy God.
 **Deuteronomy 14:1 — Ye are the children of the LORD your God: ye shall not cut yourselves, nor make any baldness between your eyes for the dead.**
 Deuteronomy 14:2 — For thou art an holy people unto the LORD thy God, and the LORD hath chosen thee to be a peculiar people unto himself, above all the nations that are upon the earth.
 
 ### Deuteronomy 29:29
 Deuteronomy 29:28 — And the LORD rooted them out of their land in anger, and in wrath, and in great indignation, and cast them into another land, as it is this day.
 **Deuteronomy 29:29 — The secret things belong unto the LORD our God: but those things which are revealed belong unto us and to our children for ever, that we may do all the words of this law.**
+Deuteronomy 30:1 — And it shall come to pass, when all these things are come upon thee, the blessing and the curse, which I have set before thee, and thou shalt call them to mind among all the nations, whither the LORD thy God hath driven thee,
 
 ### Deuteronomy 31:12
 Deuteronomy 31:11 — When all Israel is come to appear before the LORD thy God in the place which he shall choose, thou shalt read this law before all Israel in their hearing.
@@ -229,6 +234,7 @@ Deuteronomy 31:11 — When all Israel is come to appear before the LORD thy God 
 Deuteronomy 31:13 — And that their children, which have not known any thing, may hear, and learn to fear the LORD your God, as long as ye live in the land whither ye go over Jordan to possess it.
 
 ### Deuteronomy 33:1
+Deuteronomy 32:52 — Yet thou shalt see the land before thee; but thou shalt not go thither unto the land which I give the children of Israel.
 **Deuteronomy 33:1 — And this is the blessing, wherewith Moses the man of God blessed the children of Israel before his death.**
 Deuteronomy 33:2 — And he said, The LORD came from Sinai, and rose up from Seir unto them; he shined forth from mount Paran, and he came with ten thousands of saints: from his right hand went a fiery law for them.
 
@@ -270,6 +276,7 @@ Joshua 22:34 — And the children of Reuben and the children of Gad called the a
 ### Joshua 22:34
 Joshua 22:33 — And the thing pleased the children of Israel; and the children of Israel blessed God, and did not intend to go up against them in battle, to destroy the land wherein the children of Reuben and Gad dwelt.
 **Joshua 22:34 — And the children of Reuben and the children of Gad called the altar Ed: for it shall be a witness between us that the LORD is God.**
+Joshua 23:1 — And it came to pass a long time after that the LORD had given rest unto Israel from all their enemies round about, that Joshua waxed old and stricken in age.
 
 ### Judges 3:7
 Judges 3:6 — And they took their daughters to be their wives, and gave their daughters to their sons, and served their gods.
@@ -444,8 +451,10 @@ Judges 20:32 — And the children of Benjamin said, They are smitten down before
 ### 2 Chronicles 34:33
 2 Chronicles 34:32 — And he caused all that were present in Jerusalem and Benjamin to stand to it. And the inhabitants of Jerusalem did according to the covenant of God, the God of their fathers.
 **2 Chronicles 34:33 — And Josiah took away all the abominations out of all the countries that pertained to the children of Israel, and made all that were present in Israel to serve, even to serve the LORD their God. And all his days they departed not from following the LORD, the God of their fathers.**
+2 Chronicles 35:1 — Moreover Josiah kept a passover unto the LORD in Jerusalem: and they killed the passover on the fourteenth day of the first month.
 
 ### Ezra 4:1
+Ezra 3:13 — So that the people could not discern the noise of the shout of joy from the noise of the weeping of the people: for the people shouted with a loud shout, and the noise was heard afar off.
 **Ezra 4:1 — Now when the adversaries of Judah and Benjamin heard that the children of the captivity builded the temple unto the LORD God of Israel;**
 Ezra 4:2 — Then they came to Zerubbabel, and to the chief of the fathers, and said unto them, Let us build with you: for we seek your God, as ye do; and we do sacrifice unto him since the days of Esarhaddon king of Assur, which brought us up hither.
 
@@ -465,12 +474,14 @@ Ezra 8:34 — By number and by weight of every one: and all the weight was writt
 Ezra 8:36 — And they delivered the king's commissions unto the king's lieutenants, and to the governors on this side the river: and they furthered the people, and the house of God.
 
 ### Ezra 10:1
+Ezra 9:15 — O LORD God of Israel, thou art righteous: for we remain yet escaped, as it is this day: behold, we are before thee in our trespasses: for we cannot stand before thee because of this.
 **Ezra 10:1 — Now when Ezra had prayed, and when he had confessed, weeping and casting himself down before the house of God, there assembled unto him out of Israel a very great congregation of men and women and children: for the people wept very sore.**
 Ezra 10:2 — And Shechaniah the son of Jehiel, one of the sons of Elam, answered and said unto Ezra, We have trespassed against our God, and have taken strange wives of the people of the land: yet now there is hope in Israel concerning this thing.
 
 ### Nehemiah 10:39
 Nehemiah 10:38 — And the priest the son of Aaron shall be with the Levites, when the Levites take tithes: and the Levites shall bring up the tithe of the tithes unto the house of our God, to the chambers, into the treasure house.
 **Nehemiah 10:39 — For the children of Israel and the children of Levi shall bring the offering of the corn, of the new wine, and the oil, unto the chambers, where are the vessels of the sanctuary, and the priests that minister, and the porters, and the singers: and we will not forsake the house of our God.**
+Nehemiah 11:1 — And the rulers of the people dwelt at Jerusalem: the rest of the people also cast lots, to bring one of ten to dwell in Jerusalem the holy city, and nine parts to dwell in other cities.
 
 ### Nehemiah 12:43
 Nehemiah 12:42 — And Maaseiah, and Shemaiah, and Eleazar, and Uzzi, and Jehohanan, and Malchijah, and Elam, and Ezer. And the singers sang loud, with Jezrahiah their overseer.
@@ -510,6 +521,7 @@ Psalms 66:6 — He turned the sea into dry land: they went through the flood on 
 ### Isaiah 21:17
 Isaiah 21:16 — For thus hath the Lord said unto me, Within a year, according to the years of an hireling, and all the glory of Kedar shall fail:
 **Isaiah 21:17 — And the residue of the number of archers, the mighty men of the children of Kedar, shall be diminished: for the LORD God of Israel hath spoken it.**
+Isaiah 22:1 — The burden of the valley of vision. What aileth thee now, that thou art wholly gone up to the housetops?
 
 ### Isaiah 29:23
 Isaiah 29:22 — Therefore thus saith the LORD, who redeemed Abraham, concerning the house of Jacob, Jacob shall not now be ashamed, neither shall his face now wax pale.
@@ -564,8 +576,10 @@ Hosea 1:11 — Then shall the children of Judah and the children of Israel be ga
 ### Hosea 3:5
 Hosea 3:4 — For the children of Israel shall abide many days without a king, and without a prince, and without a sacrifice, and without an image, and without an ephod, and without teraphim:
 **Hosea 3:5 — Afterward shall the children of Israel return, and seek the LORD their God, and David their king; and shall fear the LORD and his goodness in the latter days.**
+Hosea 4:1 — Hear the word of the LORD, ye children of Israel: for the LORD hath a controversy with the inhabitants of the land, because there is no truth, nor mercy, nor knowledge of God in the land.
 
 ### Hosea 4:1
+Hosea 3:5 — Afterward shall the children of Israel return, and seek the LORD their God, and David their king; and shall fear the LORD and his goodness in the latter days.
 **Hosea 4:1 — Hear the word of the LORD, ye children of Israel: for the LORD hath a controversy with the inhabitants of the land, because there is no truth, nor mercy, nor knowledge of God in the land.**
 Hosea 4:2 — By swearing, and lying, and killing, and stealing, and committing adultery, they break out, and blood toucheth blood.
 
@@ -655,6 +669,7 @@ Romans 9:25 — As he saith also in Osee, I will call them my people, which were
 Romans 9:27 — Esaias also crieth concerning Israel, Though the number of the children of Israel be as the sand of the sea, a remnant shall be saved:
 
 ### Ephesians 5:1
+Ephesians 4:32 — And be ye kind one to another, tenderhearted, forgiving one another, even as God for Christ's sake hath forgiven you.
 **Ephesians 5:1 — Be ye therefore followers of God, as dear children;**
 Ephesians 5:2 — And walk in love, as Christ also hath loved us, and hath given himself for us an offering and a sacrifice to God for a sweetsmelling savour.
 
