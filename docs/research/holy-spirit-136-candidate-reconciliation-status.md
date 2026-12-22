@@ -15,7 +15,7 @@ This is an evidence reconciliation, not approval of the 136 phrases and not a de
 - Those 131 attempts produced KJV result text for 101 candidates and confirmed zero KJV results for 30; there were no navigation errors or test errors.
 - The rendered page text contained 813 visible KJV reference labels and 1,317 total reported verse matches.
 - Structured passage-link extraction returned zero links. References were read from captured rendered result text, not from a successful structured-link extractor.
-- Seven original searches reported multiple result pages. All 21 pages are now captured: 854 unique KJV references across the seven original unquoted queries, matching each BLB verse total exactly with zero within-candidate duplicates. Full page-by-page evidence is recorded in `holy-spirit-136-pagination-capture.md` and artifact `17515241683` from run `50981385120`.
+- Seven original searches reported multiple result pages. All 21 pages are now captured: 854 candidate-reference entries (797 distinct references across the union) across the seven original unquoted queries, matching each BLB verse total exactly with zero within-candidate duplicates. Fifty-five reference labels occur in more than one candidate search and remain assigned to each relevant query. Full page-by-page evidence is recorded in `holy-spirit-136-pagination-capture.md` and artifact `17515241683` from run `50981385120`.
 
 ## Candidate-to-source reconciliation
 
