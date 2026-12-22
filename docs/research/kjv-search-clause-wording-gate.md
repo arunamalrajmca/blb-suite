@@ -58,12 +58,17 @@ The diagnostic harness now reads the project's canonical normalized KJV verse co
 
 The validator is called before BLB navigation for the 24-point cases, supplementary reference cases, 136-candidate rechecks, pagination diagnostics, quoted candidate diagnostics, and source-specific quoted searches. A focused preflight test checks all configured literal query sets and audits the candidate register. Negative tests verify that “agent who raised Christ from the dead” and the non-contiguous “incorruptible seed by the word of God” are rejected.
 
-The 136-row candidate register audit found **36 historical candidate queries that are not contiguous KJV wording**. Those candidate IDs are blocked from any future BLB re-search:
+The 136-row candidate register audit found **37 historical candidate queries that are not contiguous KJV wording**. Those candidate IDs are blocked from any future BLB re-search:
 
-`11, 14, 18, 20, 21, 23, 29, 36, 42, 44, 50, 51, 55, 60, 61, 65, 66, 68, 71, 75, 84, 86, 87, 88, 94, 96, 97, 98, 99, 101, 102, 106, 112, 120, 122, 134`.
+`11, 12, 14, 18, 20, 21, 23, 29, 36, 42, 44, 50, 51, 55, 60, 61, 65, 66, 68, 71, 75, 84, 86, 87, 88, 94, 96, 97, 98, 99, 101, 102, 106, 112, 120, 122, 134`.
 
-The remaining 95 eligible candidate rechecks are required to pass the same corpus gate. Five rows already marked `Exact query match` are outside the candidate recheck subset. Historical BLB captures are preserved unchanged; this audit does not rewrite what was previously searched or imply those historical searches complied with the new rule.
+The remaining 94 eligible candidate rechecks are required to pass the same corpus gate. Five rows already marked `Exact query match` are outside the candidate recheck subset. Historical BLB captures are preserved unchanged; this audit does not rewrite what was previously searched or imply those historical searches complied with the new rule.
 
 The supplementary 1 Peter 1:23 query was corrected from the non-contiguous `incorruptible seed by the word of God` to the exact KJV fragment `of incorruptible by the word of God`.
 
 **Verification boundary:** the implementation and focused preflight test are committed, but CI has not yet run on this head. Do not report the code gate as CI-verified until the focused browser workflow passes. No production extension behavior, doctrinal approval, or final-126 decision is included.
+
+
+## CI correction from the first enforcement run
+
+The first focused run exposed one omission in the expected blocked-ID list: candidate 12, query `the father's will`, is also not a contiguous KJV verse span. It has been added to the blocked set. The corrected audit is **37 blocked / 94 eligible** among the 131 candidate rechecks, with five previously exact-query rows outside that subset. The focused run also timed out while waiting for BLB result frames on the source-specific searches; frame body reads are now bounded to one second per poll so an unresponsive frame cannot consume the whole test timeout. The updated focused CI run is pending; neither correction is called CI-verified yet.
