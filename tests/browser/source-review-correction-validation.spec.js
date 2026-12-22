@@ -159,14 +159,15 @@ test('source-context inventory accounts for all 134 unchanged points and every p
     successful:19,
     failed:0,
     uniqueSingleResultSearches:15,
-    ambiguousMultipleResultSearches:4,
-    uniqueDirectOpeningCandidates:15
+    multipleResultSingleExactMatchSearches:1,
+    ambiguousMultipleExactPhraseSearches:3,
+    uniqueDirectOpeningCandidates:16
   });
 
-  for (const point of [33,123,147,196]) {
+  for (const point of [33,147,196]) {
     const item = inventory.cases.find(entry => entry.point === point);
     const ambiguous = (item.anchors || []).filter(anchor =>
-      anchor.liveBlb && anchor.liveBlb.status === 'ambiguous-multiple-results'
+      anchor.liveBlb && anchor.liveBlb.exactPhraseVerseCount > 1
     );
     expect(ambiguous.length, 'point ' + point + ' must preserve ambiguous BLB results').toBeGreaterThan(0);
   }
@@ -252,15 +253,15 @@ test('each actionable KJV anchor routes to one direct verse or its exact Criteri
     const directDestinationMatchesExpectedVerse = directDestinations.length === 1 &&
       expectedPaths.includes(new URL(directDestinations[0].url).pathname);
 
-    const isUniqueLiveSearch = anchor.liveBlb &&
-      anchor.liveBlb.status === 'unique-single-result';
-    const isAmbiguousLiveSearch = anchor.liveBlb &&
-      anchor.liveBlb.status === 'ambiguous-multiple-results';
+    const isUniqueExactPhraseMatch = anchor.liveBlb &&
+      anchor.liveBlb.exactPhraseVerseCount === 1;
+    const isAmbiguousExactPhraseMatch = anchor.liveBlb &&
+      anchor.liveBlb.exactPhraseVerseCount > 1;
     const valid = route.multiVerseCalls.length === 0 &&
       route.destinations.length === 1 &&
-      (isUniqueLiveSearch
+      (isUniqueExactPhraseMatch
         ? directDestinationMatchesExpectedVerse
-        : isAmbiguousLiveSearch
+        : isAmbiguousExactPhraseMatch
           ? criteriaDestinations.length === 1 &&
             normalizedCriteria(criteriaDestinations[0].criteria) === anchor.phrase.toLowerCase()
           : criteriaDestinations.length === 1
