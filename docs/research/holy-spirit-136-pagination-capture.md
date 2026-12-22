@@ -66,14 +66,39 @@ The quoted candidate-24 search (`"lord jesus christ"`) was separately captured a
 
 For these original unquoted searches, the first-pass review records 50 visible references on page one, and the later pages were not captured. The quoted-query checks therefore **do not close** the original seven pagination gaps and do not justify appending their references as if they were the complete original candidate results. Keep the two evidence sets distinct in the candidate register.
 
+## Original unquoted 136-candidate searches — full pagination reconciled
+
+The seven original search terms were rerun **without quotation marks**, preserving the query form used in the original 136-candidate search. This capture is separate from every quoted exact-phrase diagnostic above.
+
+| Candidate | Original unquoted query | BLB occurrences | BLB verses | Pages | References by page | Unique references | Duplicates |
+|---:|---|---:|---:|---:|---|---:|---:|
+| 13 | `sons of god` | 356 | 72 | 2 | 50 + 22 | 72 | 0 |
+| 16 | `children of god` | 647 | 136 | 3 | 50 + 50 + 36 | 136 | 0 |
+| 19 | `by jesus christ` | 200 | 57 | 2 | 50 + 7 | 57 | 0 |
+| 24 | `lord jesus christ` | 337 | 105 | 3 | 50 + 50 + 5 | 105 | 0 |
+| 39 | `day by day` | 286 | 116 | 3 | 50 + 50 + 16 | 116 | 0 |
+| 43 | `fear of god` | 295 | 68 | 2 | 50 + 18 | 68 | 0 |
+| 62 | `will of god` | 1,347 | 300 | 6 | 50 + 50 + 50 + 50 + 50 + 50 | 300 | 0 |
+| **Total** | | | **854** | **21** | | **854** | **0** |
+
+All seven records have status `ALL_ORIGINAL_RESULT_PAGES_RECONCILED`. Each page's live marker was observed, every page's KJV reference links were captured, and the combined unique-reference count exactly matches BLB's reported verse total. No candidate had a capture error or duplicate reference.
+
+- Workflow run: [50981385120](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120).
+- Artifact: [17515241683](https://github.com/arunamalrajmca/blb-suite/actions/runs/50981385120/artifacts/17515241683).
+- Artifact file: `test-results/holy-spirit-136-original-pagination-captures.jsonl`.
+- Capturing test: `tests/browser/holy-spirit-full-statement-selection-pilot.spec.js`.
+- Capturing commit: `2f7a02c9d9aaae52afbd40c676f518467db17ba9`; focused workflow selection correction: `a58f01155863a3b843403d82fcbba95642e4ccf4`.
+
+**Page-size finding:** across these seven live result sets, every non-final page contained 50 references; final pages contained 22, 36, 7, 5, 16, 18, and 50 references respectively. This is supported by seven original searches (six multi-page searches), but remains an observed BLB behavior rather than a universal rule for every query or future site change.
+
 ## Interpretation and limits
 
 - The 31 references are verified as the second-page KJV references returned by the exact quoted query `\"lord jesus christ\"`; they are not the second page of the original unquoted candidate-24 search.
 - This establishes pagination completeness for that quoted query only. The original unquoted candidate-24 search (105 verses) remains incomplete.
-- The original seven candidate searches each showed 50 visible first-page references; candidate 62 reports six pages. **50 per page remains a provisional hypothesis** until the original unquoted result sets are fully captured and reconciled.
+- The original seven unquoted candidate searches have now been fully captured and reconciled: 854 unique references across 21 pages. Full non-final pages contained 50 references in all seven observed result sets; do not generalize this as an invariant for all BLB queries.
 - Search-result presence is not a doctrinal pass. Each reference still requires relevance and immediate-context review against the relevant revised statement.
 - Do not assign these references to a revised point based only on the diagnostic candidate number. The query is relevant to the candidate phrase “lord jesus christ” in the candidate register, whose legacy source point is 44; that source mapping remains governed by the reconciliation evidence, not this pagination test.
 
 ## Remaining work
 
-The quoted-query diagnostic gate is complete, but it does not close pagination for the original seven unquoted 136-candidate searches. Those seven original result sets still need continuation capture. The broader 136-candidate evidence reconciliation, candidate-register review, immediate-context review, candidate 6 source reassignment, and doctrinal decision gates also remain open.
+Both the quoted-query diagnostics and the seven original unquoted pagination captures are complete. The broader 136-candidate evidence reconciliation, candidate-register update, immediate-context review, candidate 6 source reassignment, and doctrinal decision gates remain open. The broader 136-candidate evidence reconciliation, candidate-register review, immediate-context review, candidate 6 source reassignment, and doctrinal decision gates also remain open.
