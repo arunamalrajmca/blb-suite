@@ -1144,7 +1144,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         if (report.status === 'running') report.status = 'failed';
         report.error = report.error || String(error?.message || error);
         report.completedAt = new Date().toISOString();
-        report.elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
+        report.elapsedMs = Date.now() - startedAt;
+        report.elapsedSeconds = Number((report.elapsedMs / 1000).toFixed(3));
         recordCheckpoint(report);
         await testInfo.attach('source-point-' + sourcePoint.number + '-result.json', {
           body:Buffer.from(JSON.stringify(report,null,2)),
