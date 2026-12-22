@@ -3,7 +3,7 @@
   "purpose": "Diagnostic-only review of all 16 recorded 250-point candidate phrases containing the token 'and'. No production behavior is changed.",
   "sourceRun": 51048064488,
   "sourceCommit": "1250c748b34b03495877a9d48c333d8e194ca941",
-  "rule": "Treat 'and' as a non-searchable boundary. Remove leading/trailing 'and'; when internal, split into independent phrase units and never concatenate words across it. A unit is eligible for live BLB validation only if it is an exact contiguous KJV phrase of at least two words and occurs in the intended cited verse.",
+  "rule": "Treat 'and' as a non-searchable word in a submitted Criteria phrase, but do not mechanically split at every occurrence. Examine the original source sentence and cited KJV context; retain only a meaningful, contiguous, exact KJV fragment that can stand without 'and'. If no contextually sound fragment exists, exclude the candidate or mark its coverage partial. The listed fragments are diagnostic candidates considered, not an instruction to split every phrase or add every fragment to the final 126.",
   "entries": [
     {
       "sourcePoint": 3,
@@ -1119,9 +1119,11 @@
     "caution": 2,
     "rejectedAsTooBroad": 6,
     "excludedShortOrGeneric": 20,
-    "supersededByLongerPhrase": 2
+    "supersededByLongerPhrase": 2,
+    "scope": "diagnostic review only; not final-126 membership"
   },
   "rules": [
     "When a longer exact KJV phrase from the same source context returns the same or fewer BLB verses, prefer the longer phrase and mark the shorter subphrase as superseded."
-  ]
+  ],
+  "methodNote": "The phraseUnits and additionalContextPhraseUnits fields record context-specific fragments that were examined. Corpus matches and live BLB counts are evidence only; they do not automatically approve a fragment for the final 126 inventory."
 }
