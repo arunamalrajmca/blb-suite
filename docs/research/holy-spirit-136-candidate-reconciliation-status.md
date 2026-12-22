@@ -62,7 +62,7 @@ All five exact cases were included in the prior evidence and excluded from the l
 ## Remaining reconciliation gates
 
 1. **Complete:** reconcile all seven quoted pagination diagnostics and all seven original unquoted multi-page searches. The original searches now have 21/21 pages and 854/854 unique references reconciled to BLB totals.
-2. Update the 136-candidate register with the captured original-query references and page coverage where candidate-to-source mapping is established; retain zero-result and capture-status distinctions.
+2. **Complete for the seven paginated candidates:** the candidate register now records each original query's returned verse total, page-by-page reference counts, capture run, URL, and `ALL_ORIGINAL_RESULT_PAGES_RECONCILED` status. The artifact retains the full reference list. Remaining 129 candidate rows still require any additional evidence updates supported by their own capture records.
 3. Reconcile every candidate's source-context mapping against its corresponding revised statement and all relevant prior/new BLB tests. Resolve candidate 6 explicitly.
 4. Review each relevant returned passage and its immediate KJV context; broad searches and cross-point overlaps require special scrutiny.
 5. Record retain, revise, separate, or omit recommendations with reasons. Keep doctrinal approval and final-126 membership undecided until this review is complete.
@@ -71,6 +71,7 @@ All five exact cases were included in the prior evidence and excluded from the l
 
 - First-pass review notes exist for all 136 candidate rows.
 - All 136 phrases have a BLB search attempt across the combined evidence.
+- The seven original paginated candidate rows (13, 16, 19, 24, 39, 43, 62) are now updated in `holy-spirit-136-candidate-register.csv` with exact BLB verse totals, per-page reference counts, test run `50981385120`, query URLs, and full-pagination capture status. The complete individual reference lists remain in artifact `17515241683`.
 - Pagination diagnostics are complete: six quoted searches are single-page reconciliations (11, 9, 11, 11, 8, and 23 unique references, each matching BLB's reported verse total); diagnostic candidate 24 (`"lord jesus christ"`) has both pages captured and reconciled (50 + 31 = 81 unique references, matching BLB's reported 81 verses).
 - The 50-reference first page remains a provisional observation, not a universal page-size rule: only one of the seven diagnostics was multi-page.
 - Immediate-context review of every returned reference is not complete.
