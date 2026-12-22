@@ -256,6 +256,7 @@ test('manually verified omitted anchors remain mapped to their confirmed single 
     routes.push({
       point:item.point,
       phrase:item.phrase,
+      expectedPath:item.expectedPath,
       route:await captureSelectionRoute(extensionWorker,item.phrase)
     });
   }
