@@ -1260,6 +1260,31 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
                 })).slice(0, 100)
               });
             }
+            const occurrenceSummaryAncestry = [];
+            const occurrenceWalker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+            let occurrenceNode = null;
+            while ((occurrenceNode = occurrenceWalker.nextNode())) {
+              if (/occurs?\\s+\\d+\\s+times?\\s+in\\s+\\d+\\s+verses?/i.test(clean(occurrenceNode.nodeValue))) {
+                let node = occurrenceNode.parentElement;
+                for (let depth = 0; depth < 8 && node; depth += 1, node = node.parentElement) {
+                  occurrenceSummaryAncestry.push({
+                    depth, tag: node.tagName, id: node.id || '',
+                    className: String(node.className || '').slice(0, 180),
+                    text: clean(node.innerText || node.textContent).slice(0, 2200),
+                    html: (node.outerHTML || '').slice(0, 12000),
+                    links: Array.from(node.querySelectorAll('a,button,[role="button"],[onclick]')).map(el => ({
+                      tag: el.tagName, text: clean(el.innerText || el.textContent).slice(0, 160),
+                      href: el.getAttribute('href') || '', rel: el.getAttribute('rel') || '',
+                      id: el.id || '', className: String(el.className || '').slice(0, 120),
+                      onclick: el.getAttribute('onclick') || '',
+                      onclickProperty: typeof el.onclick === 'function' ? String(el.onclick).slice(0, 900) : '',
+                      outerHTML: (el.outerHTML || '').slice(0, 1200)
+                    })).slice(0, 120)
+                  });
+                }
+                break;
+              }
+            }
             const resultTable = markerElement?.closest('table');
             const resultRegion = resultTable?.parentElement?.parentElement || resultTable?.parentElement || resultTable;
             const summarizeControls = root => Array.from(root?.querySelectorAll('a,button,input,select,[role="button"],[role="link"],[onclick]') || []).map(el => ({
@@ -1367,6 +1392,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
               pageMarker: markerMatch ? markerMatch[0] : '',
               continuationIndex,
               markerAncestry,
+              occurrenceSummaryAncestry,
               resultRegionSnapshot,
               surroundingRegionSnapshot,
               controlCount: controls.length,
