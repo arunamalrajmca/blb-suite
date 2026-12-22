@@ -83,3 +83,21 @@ The earlier seven quoted diagnostics cover the original multi-page searches. A f
 **Quoted-search result:** 9 mapped targets appear, 4 mapped targets are absent (candidates 19, 56, 62, 114), and candidate 6 remains unmapped. The candidate-24 quoted result is supported by its separate two-page capture, where Romans 13:14 is on page 1.
 
 Quotation is a useful retrieval precision aid, not a correctness guarantee. In particular, candidate 114's quoted contiguous phrase suppresses the intended 2 Thessalonians 2:16 result because the verse's wording does not contain the exact contiguous sequence “Father and Christ.” A distinctive KJV clause or direct citation search is preferable when the source wording is a paraphrase or joins separate clauses.
+
+
+## Source-specific quoted-clause follow-up — six targets recovered
+
+The four target misses in the generic quoted-query comparison have now been checked with six separate exact KJV clause searches. Live BLB run [50994998830](https://github.com/arunamalrajmca/blb-suite/actions/runs/50994998830), artifact [17521210001](https://github.com/arunamalrajmca/blb-suite/actions/runs/50994998830/artifacts/17521210001), returned the intended source passage for every query:
+
+| Candidate | Exact quoted KJV clause | Target | BLB verses / captured unique refs | Target |
+|---:|---|---|---:|---|
+| 19 | `"work together for good"` | Romans 8:28 | 1 / 1 | Found |
+| 19 | `"called according to his purpose"` | Romans 8:28 | 1 / 1 | Found |
+| 56 | `"fellowcitizens with the saints"` | Ephesians 2:19 | 1 / 1 | Found |
+| 62 | `"strengthened with might by his Spirit"` | Ephesians 3:16 | 1 / 1 | Found |
+| 62 | `"Christ may dwell in your hearts by faith"` | Ephesians 3:17 | 1 / 1 | Found |
+| 114 | `"everlasting consolation"` | 2 Thessalonians 2:16 | 1 / 1 | Found |
+
+All six were single-page captures with one occurrence, one verse, one unique reference, zero duplicates, and no count mismatch. This updates the retrieval conclusion: the generic quoted candidate phrases remain inadequate selectors for the four source passages, but the distinctive source-specific KJV clauses successfully retrieve all four targets (with two separate clauses each for candidates 19 and 62). Preserve the generic and source-specific query sets as separate evidence; do not retroactively relabel the generic searches as successful.
+
+This resolves retrieval only. It does not establish that the complete candidate statements are accurate or approve final-126 membership. Candidate 6 remains unmapped.
