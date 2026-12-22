@@ -84,16 +84,6 @@ async function main() {
     throw new Error('Expected ' + expectedCount + ' candidate phrases; found ' + (input.phrases?.length ?? 'invalid') + '.');
   }
   const candidateCount = input.phrases.length;
-  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kjv-scripture-tools-refined-blb-profile-'));
-  console.log('[SETUP] Launching a separate temporary Chromium profile for ' + candidateCount + ' live BLB searches.');
-  console.log('[SETUP] No extension is loaded; your normal browser profile and installed extension will not be modified.');
-  context = await chromium.launchPersistentContext(profileDir, { headless: false });
-  context.on('close', () => {
-    if (runFinalizing) return;
-    contextClosed = true;
-    stopping = true;
-    console.error('[BROWSER-CLOSED] Temporary Chromium closed before validation finished.');
-  });
   const allRows = input.phrases.map(item => {
     const url = new URL('https://www.blueletterbible.org/search/search.cfm');
     url.searchParams.set('Criteria', item.phrase);
@@ -123,6 +113,26 @@ async function main() {
       }
     } catch (error) { console.log('[RESUME] Existing checkpoint could not be read; starting fresh: ' + error.message); }
   }
+
+  const pendingCount = results.filter(result => !result).length;
+  if (pendingCount === 0) {
+    const summary = saveReports(results, metadata);
+    console.log('[SUMMARY] ' + summary.attemptedSearches + '/' + allRows.length + ' attempted; ' + summary.successfulSearches + ' successful; ' + summary.failedSearches + ' failed.');
+    console.log('[FILES] ' + FINAL_JSON + '\\n[FILES] ' + FINAL_CSV + '\\n[CHECKPOINT] ' + CHECKPOINT);
+    console.log('[COMPLETE] All searches were already complete; saved verse text was enriched without repeating BLB navigation.');
+    return;
+  }
+
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kjv-scripture-tools-refined-blb-profile-'));
+  console.log('[SETUP] Launching a separate temporary Chromium profile for ' + pendingCount + ' incomplete live BLB searches.');
+  console.log('[SETUP] No extension is loaded; your normal browser profile and installed extension will not be modified.');
+  context = await chromium.launchPersistentContext(profileDir, { headless: false });
+  context.on('close', () => {
+    if (runFinalizing) return;
+    contextClosed = true;
+    stopping = true;
+    console.error('[BROWSER-CLOSED] Temporary Chromium closed before validation finished.');
+  });
 
   let nextIndex = 0;
   const active = new Map();
