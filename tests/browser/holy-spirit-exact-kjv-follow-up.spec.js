@@ -13,7 +13,7 @@ const exactKjvFollowUps = [
 ];
 
 async function searchExactKjvPhrase(page, item) {
-  expect(item.phrase).not.toMatch(/\\band\\b/i);
+  expect(item.phrase.split(/\s+/)).not.toContain('and');
   const url = new URL('https://www.blueletterbible.org/search/search.cfm');
   url.searchParams.set('Criteria', item.phrase);
   expect(url.pathname).toBe('/search/search.cfm');
@@ -84,7 +84,7 @@ async function searchExactKjvPhrase(page, item) {
   });
   const outputDir = path.join(process.cwd(), 'artifacts', 'holy-spirit-and-filtered-follow-up');
   fs.mkdirSync(outputDir, { recursive:true });
-  fs.appendFileSync(path.join(outputDir, 'results.jsonl'), JSON.stringify(result) + '\\n');
+  fs.appendFileSync(path.join(outputDir, 'results.jsonl'), JSON.stringify(result) + '\n');
   console.log('HOLY_SPIRIT_AND_FILTERED_PHRASE_RESULT ' + JSON.stringify(result));
   expect(expectedFound, 'BLB results must include ' + item.expected).toBeTruthy();
   return result;
