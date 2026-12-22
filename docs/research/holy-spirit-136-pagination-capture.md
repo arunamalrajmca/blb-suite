@@ -153,6 +153,7 @@ All seven records have status `ALL_ORIGINAL_RESULT_PAGES_RECONCILED`. Each page'
 - Artifact file: `test-results/holy-spirit-136-original-pagination-captures.jsonl`.
 - Capturing test: `tests/browser/holy-spirit-full-statement-selection-pilot.spec.js`.
 - Capturing commit: `2f7a02c9d9aaae52afbd40c676f518467db17ba9`; focused workflow selection correction: `a58f01155863a3b843403d82fcbba95642e4ccf4`.
+- Focused Playwright result: 14 expected, 7 passed for first-page checks + 7 passed for complete pagination capture, 0 unexpected, 0 flaky, 7 skipped (the separate earlier quoted-diagnostic tests).
 
 **Page-size finding:** across these seven live result sets, every non-final page contained 50 references; final pages contained 22, 36, 7, 5, 16, 18, and 50 references respectively. This is supported by seven original searches (six multi-page searches), but remains an observed BLB behavior rather than a universal rule for every query or future site change.
 
