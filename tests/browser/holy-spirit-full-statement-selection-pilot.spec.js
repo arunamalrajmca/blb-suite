@@ -47,7 +47,7 @@ async function inspectDestinationPage(extensionWorker, tabId) {
           try {
             const url = new URL(href, location.href);
             if (!/(^|\.)blueletterbible\.org$/i.test(url.hostname)) return false;
-            return /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?\/?$/i.test(url.pathname);
+            return /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?(?:\/s_\d+)?\/?$/i.test(url.pathname);
           } catch { return false; }
         };
         const controls = Array.from(document.querySelectorAll('button, a, input[type="button"], [role="button"]'));
@@ -392,7 +392,7 @@ function passageLinks(frame) {
       text: (anchor.innerText || anchor.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 240),
       href: url.href,
       isKjvPassage: /(^|\.)blueletterbible\.org$/i.test(url.hostname) &&
-        /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?\/?$/i.test(url.pathname)
+        /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?(?:\/s_\d+)?\/?$/i.test(url.pathname)
     };
   })).then(rows => rows.filter(row => row.isKjvPassage));
 }
@@ -404,7 +404,7 @@ function passageLinksFromHtml(html, baseUrl) {
     try {
       const url = new URL(match[1].replace(/&amp;/g, '&'), baseUrl);
       if (/(^|\.)blueletterbible\.org$/i.test(url.hostname) &&
-          /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?\/?$/i.test(url.pathname)) {
+          /^\/kjv\/[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?(?:\/s_\d+)?\/?$/i.test(url.pathname)) {
         links.push({
           text: match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240),
           href: url.href,
