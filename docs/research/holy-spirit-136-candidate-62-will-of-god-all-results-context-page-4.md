@@ -81,6 +81,7 @@ Jeremiah 11:5 — That I may perform the oath which I have sworn unto your fathe
 ### Jeremiah 14:22
 Jeremiah 14:21 — Do not abhor us, for thy name's sake, do not disgrace the throne of thy glory: remember, break not thy covenant with us.
 **Jeremiah 14:22 — Are there any among the vanities of the Gentiles that can cause rain? or can the heavens give showers? art not thou he, O LORD our God? therefore we will wait upon thee: for thou hast made all these things.**
+Jeremiah 15:1 — Then said the LORD unto me, Though Moses and Samuel stood before me, yet my mind could not be toward this people: cast them out of my sight, and let them go forth.
 
 ### Jeremiah 16:9
 Jeremiah 16:8 — Thou shalt not also go into the house of feasting, to sit with them to eat and to drink.
@@ -95,6 +96,7 @@ Jeremiah 19:4 — Because they have forsaken me, and have estranged this place, 
 ### Jeremiah 19:15
 Jeremiah 19:14 — Then came Jeremiah from Tophet, whither the LORD had sent him to prophesy; and he stood in the court of the LORD'S house; and said to all the people,
 **Jeremiah 19:15 — Thus saith the LORD of hosts, the God of Israel; Behold, I will bring upon this city and upon all her towns all the evil that I have pronounced against it, because they have hardened their necks, that they might not hear my words.**
+Jeremiah 20:1 — Now Pashur the son of Immer the priest, who was also chief governor in the house of the LORD, heard that Jeremiah prophesied these things.
 
 ### Jeremiah 21:4
 Jeremiah 21:3 — Then said Jeremiah unto them, Thus shall ye say to Zedekiah:
@@ -127,6 +129,7 @@ Jeremiah 29:20 — Hear ye therefore the word of the LORD, all ye of the captivi
 Jeremiah 29:22 — And of them shall be taken up a curse by all the captivity of Judah which are in Babylon, saying, The LORD make thee like Zedekiah and like Ahab, whom the king of Babylon roasted in the fire;
 
 ### Jeremiah 31:1
+Jeremiah 30:24 — The fierce anger of the LORD shall not return, until he have done it, and until he have performed the intents of his heart: in the latter days ye shall consider it.
 **Jeremiah 31:1 — At the same time, saith the LORD, will I be the God of all the families of Israel, and they shall be my people.**
 Jeremiah 31:2 — Thus saith the LORD, The people which were left of the sword found grace in the wilderness; even Israel, when I went to cause him to rest.
 
