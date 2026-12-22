@@ -1175,7 +1175,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         await directPage.waitForTimeout(10000);
         for (const frame of directPage.frames()) {
           const text = await frame.locator('body').innerText().catch(() => '');
-          if (/Search Results|occurs \d+ times|Page\s*\d+\s*\//i.test(text)) {
+          if (/Search Results|occurs [\d,]+ times|Page\s*\d+\s*\//i.test(text)) {
             directNavigationTests.push({
               frameUrl: frame.url(), finalUrl: directPage.url(),
               pageMarker: (text.match(/Page\s*\d+\s*\/\s*\d+/i) || [])[0] || '',
@@ -1561,7 +1561,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
         for (const frame of searchPage.frames()) {
           const body = await frame.locator('body').innerText().catch(() => '');
           const hasOccurrenceSummary =
-            /occurs?\s+\d+\s+times?\s+in\s+\d+\s+verses?/i.test(body);
+            /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
           lastFrameSnapshots.push({
             url: frame.url(),
             title: await frame.title().catch(() => ''),
@@ -1590,7 +1590,7 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       const navigationResult = await navigation;
       const bodyText = await resultFrame.locator('body').innerText();
       const pageMarker = bodyText.match(/Page\s*1\s*\/\s*(\d+)/i);
-      const occurrenceMarker = bodyText.match(/occurs?\s+(\d+)\s+times?\s+in\s+(\d+)\s+verses?/i);
+      const occurrenceMarker = bodyText.match(/occurs?\s+([\d,]+)\s+times?\s+in\s+([\d,]+)\s+verses?/i);
       const exactPhraseMarker = bodyText.match(/including\s+(\d+)\s+exact\s+phrases?/i);
       if (!occurrenceMarker) throw new Error('KJV occurrence summary could not be parsed.');
 
@@ -1719,8 +1719,8 @@ for (const item of PAGINATED_CANDIDATE_SEARCHES) {
       });
 
       const actualTotalPages = pageMarker ? Number(pageMarker[1]) : null;
-      const occurrences = Number(occurrenceMarker[1]);
-      const verses = Number(occurrenceMarker[2]);
+      const occurrences = Number(occurrenceMarker[1].replace(/,/g, ''));
+      const verses = Number(occurrenceMarker[2].replace(/,/g, ''));
       const exactPhrases = exactPhraseMarker ? Number(exactPhraseMarker[1]) : null;
       if (actualTotalPages !== null &&
           (!Number.isSafeInteger(actualTotalPages) || actualTotalPages < 1)) {
