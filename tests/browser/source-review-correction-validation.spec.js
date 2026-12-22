@@ -112,10 +112,15 @@ test('every accepted anchor is an exact continuous phrase in its cited local KJV
     return rows.map(row => {
       const phraseWords = normalize(row.phrase);
       const references = row.refs.map(reference => {
-        const parsed = resolveBibleReferenceText(reference);
-        const verseTexts = parsed.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+        const match = String(reference).match(/^(.*?)\\s+(\\d+):(\\d+)$/);
+        const book = match ? resolveBibleBook(match[1]) : null;
+        const verseText = book
+          ? getKjvVerseTextByRefKey(book.bookNumber, Number(match[2]), Number(match[3]))
+          : null;
+        const verseTexts = verseText ? [verseText] : [];
         return {
           reference,
+          bookResolved:Boolean(book),
           foundInCitedVerse:verseTexts.some(text => containsSequence(normalize(text), phraseWords)),
           verseTextCount:verseTexts.length
         };
