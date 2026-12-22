@@ -96,3 +96,8 @@ The cumulative exhaustive context-window record now covers **12 candidates / 663
   - [Page 6](holy-spirit-136-candidate-62-will-of-god-all-results-context-page-6.md)
 
 All seven original multi-page searches now have exhaustive preceding/result/following KJV context windows for every returned reference. Across all 14 exhaustively checked candidates, the record now covers **1,099 returned-reference entries**. This is still a context aid, not doctrinal approval.
+
+
+## Context-window boundary correction
+
+A quality pass corrected the generated all-result windows so the preceding verse at a chapter's first verse and the following verse at a chapter's last verse are included from the adjacent chapter of the same book. The target references and all 1,099-reference totals are unchanged. Candidate 6's earlier 30 windows already contained cross-chapter neighbors. The 18 all-result context documents (12 single-file candidate documents plus six page-aligned candidate-62 documents) were regenerated from the verified repository KJV corpus with boundary-aware adjacency.
