@@ -82,3 +82,17 @@ This raises the exhaustive immediate-context total to **10 candidates / 442 retu
 - Candidate 39, “day by day”: 116/116 references — [all-result context windows](holy-spirit-136-candidate-39-day-by-day-all-results-context.md).
 
 The cumulative exhaustive context-window record now covers **12 candidates / 663 returned-reference entries**. Only candidates 16 (136 refs) and 62 (300 refs) remain from the seven original multi-page searches.
+
+
+### Final two paginated searches now context-windowed
+
+- Candidate 16, “children of God”: 136/136 references — [all-result context windows](holy-spirit-136-candidate-16-children-of-god-all-results-context.md).
+- Candidate 62, “will of God”: 300/300 references, split into six page-aligned documents:
+  - [Page 1](holy-spirit-136-candidate-62-will-of-god-all-results-context-page-1.md)
+  - [Page 2](holy-spirit-136-candidate-62-will-of-god-all-results-context-page-2.md)
+  - [Page 3](holy-spirit-136-candidate-62-will-of-god-all-results-context-page-3.md)
+  - [Page 4](holy-spirit-136-candidate-62-will-of-god-all-results-context-page-4.md)
+  - [Page 5](holy-spirit-136-candidate-62-will-of-god-all-results-context-page-5.md)
+  - [Page 6](holy-spirit-136-candidate-62-will-of-god-all-results-context-page-6.md)
+
+All seven original multi-page searches now have exhaustive preceding/result/following KJV context windows for every returned reference. Across all 14 exhaustively checked candidates, the record now covers **1,099 returned-reference entries**. This is still a context aid, not doctrinal approval.
