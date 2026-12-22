@@ -97,7 +97,7 @@ These are deliberate gaps or editorial decisions, not reasons to add phrases aut
 2. **Point 173** has no separate candidate in the 120 inventory, and its source statement still overlaps point 174 at Colossians 1:17. Resolve the source wording before deciding whether a separate creation query is needed.
 3. **Appendix A** contains separated statements from former points 25, 173, 185, and 190. These are unnumbered editorial candidates and are not approved additions to the 120-query set.
 4. **Appendix B** contains 20 retained Word illustrations, three contextual comparisons, and three omissions. These are not automatically included in the 120-query set.
-5. The 120 revised numbered points are not the same as a full fresh review of all 250 source statements. The other 130 numbered points remain unchanged in this editorial pass and still need ordinary source-context review before publication. The 120-query inventory also does not purport to cover every source point.
+5. The source document's change log says 120 revised points, but a direct comparison of its 250 numbered statements against the original fixture finds 116 distinct point texts changed and 134 text-identical. Four points were edited again in the latest pass after already being changed in the prior 112-point pass. The exact unchanged review set is therefore 134 points by direct fixture comparison; all 134 have since received source-context review in three diagnostic tranches. The 120-query inventory remains a separate count and does not purport to cover every source point.
 
 ## 6. Assessment of the no-`and` rule
 
@@ -112,7 +112,9 @@ Therefore the rule is a demonstrated improvement in search-query discipline, not
 1. Correct or explicitly distinguish source points 173 and 174.
 2. Decide whether points 10, 25, and 51 should remain intentionally outside the query inventory or receive separately validated candidates.
 3. Keep Appendix A and B as unnumbered editorial material until each candidate is reviewed and approved.
-4. Review the remaining 130 unchanged source points against their cited KJV contexts before claiming a complete 250-point audit.
+4. Complete the direct-fixture comparison and review of all 134 text-identical source points against their cited KJV contexts. The tranche reports record that review.
 5. Preserve the current 120-query inventory and all successful BLB evidence; run only new, specifically approved gap queries.
+
+**Follow-up:** see `unchanged-130-source-context-review-tranche-1.md`, `unchanged-source-context-review-tranche-2.md`, and `unchanged-source-context-review-tranche-3.md` for the completed 134-point review and its findings. The source document itself remains unchanged pending editorial approval.
 
 **Production boundary:** no extension production changes are proposed or made. PR #1486 and PR #1490 remain draft and unmerged. No merge is authorized.
