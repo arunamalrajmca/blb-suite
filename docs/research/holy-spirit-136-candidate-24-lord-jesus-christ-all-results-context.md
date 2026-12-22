@@ -43,6 +43,7 @@ Romans 1:6 — Among whom are ye also the called of Jesus Christ:
 Romans 1:8 — First, I thank my God through Jesus Christ for you all, that your faith is spoken of throughout the whole world.
 
 ### Romans 5:1
+Romans 4:25 — Who was delivered for our offences, and was raised again for our justification.
 **Romans 5:1 — Therefore being justified by faith, we have peace with God through our Lord Jesus Christ:**
 Romans 5:2 — By whom also we have access by faith into this grace wherein we stand, and rejoice in hope of the glory of God.
 
@@ -54,6 +55,7 @@ Romans 5:12 — Wherefore, as by one man sin entered into the world, and death b
 ### Romans 13:14
 Romans 13:13 — Let us walk honestly, as in the day; not in rioting and drunkenness, not in chambering and wantonness, not in strife and envying.
 **Romans 13:14 — But put ye on the Lord Jesus Christ, and make not provision for the flesh, to fulfil the lusts thereof.**
+Romans 14:1 — Him that is weak in the faith receive ye, but not to doubtful disputations.
 
 ### Romans 15:6
 Romans 15:5 — Now the God of patience and consolation grant you to be likeminded one toward another according to Christ Jesus:
@@ -238,6 +240,7 @@ Colossians 1:4 — Since we heard of your faith in Christ Jesus, and of the love
 ### 1 Thessalonians 3:13
 1 Thessalonians 3:12 — And the Lord make you to increase and abound in love one toward another, and toward all men, even as we do toward you:
 **1 Thessalonians 3:13 — To the end he may stablish your hearts unblameable in holiness before God, even our Father, at the coming of our Lord Jesus Christ with all his saints.**
+1 Thessalonians 4:1 — Furthermore then we beseech you, brethren, and exhort you by the Lord Jesus, that as ye have received of us how ye ought to walk and to please God, so ye would abound more and more.
 
 ### 1 Thessalonians 5:9
 1 Thessalonians 5:8 — But let us, who are of the day, be sober, putting on the breastplate of faith and love; and for an helmet, the hope of salvation.
@@ -270,8 +273,10 @@ Colossians 1:4 — Since we heard of your faith in Christ Jesus, and of the love
 ### 2 Thessalonians 1:12
 2 Thessalonians 1:11 — Wherefore also we pray always for you, that our God would count you worthy of this calling, and fulfil all the good pleasure of his goodness, and the work of faith with power:
 **2 Thessalonians 1:12 — That the name of our Lord Jesus Christ may be glorified in you, and ye in him, according to the grace of our God and the Lord Jesus Christ.**
+2 Thessalonians 2:1 — Now we beseech you, brethren, by the coming of our Lord Jesus Christ, and by our gathering together unto him,
 
 ### 2 Thessalonians 2:1
+2 Thessalonians 1:12 — That the name of our Lord Jesus Christ may be glorified in you, and ye in him, according to the grace of our God and the Lord Jesus Christ.
 **2 Thessalonians 2:1 — Now we beseech you, brethren, by the coming of our Lord Jesus Christ, and by our gathering together unto him,**
 2 Thessalonians 2:2 — That ye be not soon shaken in mind, or be troubled, neither by spirit, nor by word, nor by letter as from us, as that the day of Christ is at hand.
 
@@ -319,6 +324,7 @@ Colossians 1:4 — Since we heard of your faith in Christ Jesus, and of the love
 1 Timothy 6:15 — Which in his times he shall shew, who is the blessed and only Potentate, the King of kings, and Lord of lords;
 
 ### 2 Timothy 4:1
+2 Timothy 3:17 — That the man of God may be perfect, throughly furnished unto all good works.
 **2 Timothy 4:1 — I charge thee therefore before God, and the Lord Jesus Christ, who shall judge the quick and the dead at his appearing and his kingdom;**
 2 Timothy 4:2 — Preach the word; be instant in season, out of season; reprove, rebuke, exhort with all longsuffering and doctrine.
 
@@ -345,6 +351,7 @@ Philemon 1:24 — Marcus, Aristarchus, Demas, Lucas, my fellowlabourers.
 James 1:2 — My brethren, count it all joy when ye fall into divers temptations;
 
 ### James 2:1
+James 1:27 — Pure religion and undefiled before God and the Father is this, To visit the fatherless and widows in their affliction, and to keep himself unspotted from the world.
 **James 2:1 — My brethren, have not the faith of our Lord Jesus Christ, the Lord of glory, with respect of persons.**
 James 2:2 — For if there come unto your assembly a man with a gold ring, in goodly apparel, and there come in also a poor man in vile raiment;
 
@@ -410,6 +417,7 @@ Romans 1:4 — And declared to be the Son of God with power, according to the sp
 ### Romans 5:21
 Romans 5:20 — Moreover the law entered, that the offence might abound. But where sin abounded, grace did much more abound:
 **Romans 5:21 — That as sin hath reigned unto death, even so might grace reign through righteousness unto eternal life by Jesus Christ our Lord.**
+Romans 6:1 — What shall we say then? Shall we continue in sin, that grace may abound?
 
 ### Romans 6:11
 Romans 6:10 — For in that he died, he died unto sin once: but in that he liveth, he liveth unto God.
@@ -419,14 +427,17 @@ Romans 6:12 — Let not sin therefore reign in your mortal body, that ye should 
 ### Romans 6:23
 Romans 6:22 — But now being made free from sin, and become servants to God, ye have your fruit unto holiness, and the end everlasting life.
 **Romans 6:23 — For the wages of sin is death; but the gift of God is eternal life through Jesus Christ our Lord.**
+Romans 7:1 — Know ye not, brethren, (for I speak to them that know the law,) how that the law hath dominion over a man as long as he liveth?
 
 ### Romans 7:25
 Romans 7:24 — O wretched man that I am! who shall deliver me from the body of this death?
 **Romans 7:25 — I thank God through Jesus Christ our Lord. So then with the mind I myself serve the law of God; but with the flesh the law of sin.**
+Romans 8:1 — There is therefore now no condemnation to them which are in Christ Jesus, who walk not after the flesh, but after the Spirit.
 
 ### Romans 8:39
 Romans 8:38 — For I am persuaded, that neither death, nor life, nor angels, nor principalities, nor powers, nor things present, nor things to come,
 **Romans 8:39 — Nor height, nor depth, nor any other creature, shall be able to separate us from the love of God, which is in Christ Jesus our Lord.**
+Romans 9:1 — I say the truth in Christ, I lie not, my conscience also bearing me witness in the Holy Ghost,
 
 ### 1 Corinthians 1:2
 1 Corinthians 1:1 — Paul, called to be an apostle of Jesus Christ through the will of God, and Sosthenes our brother,
@@ -439,6 +450,7 @@ Romans 8:38 — For I am persuaded, that neither death, nor life, nor angels, no
 1 Corinthians 1:10 — Now I beseech you, brethren, by the name of our Lord Jesus Christ, that ye all speak the same thing, and that there be no divisions among you; but that ye be perfectly joined together in the same mind and in the same judgment.
 
 ### 1 Corinthians 9:1
+1 Corinthians 8:13 — Wherefore, if meat make my brother to offend, I will eat no flesh while the world standeth, lest I make my brother to offend.
 **1 Corinthians 9:1 — Am I not an apostle? am I not free? have I not seen Jesus Christ our Lord? are not ye my work in the Lord?**
 1 Corinthians 9:2 — If I be not an apostle unto others, yet doubtless I am to you: for the seal of mine apostleship are ye in the Lord.
 
