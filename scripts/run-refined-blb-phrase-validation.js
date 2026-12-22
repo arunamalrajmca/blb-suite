@@ -143,11 +143,25 @@ async function main() {
                     let pathname = '';
                     try { pathname = new URL(a.href).pathname; } catch { return null; }
                     if (!/^\/kjv\/[a-z0-9]+\/\d+\/\d+(?:\/|$)/i.test(pathname)) return null;
-                    const container = a.closest('tr') || a.closest('li') || a.parentElement?.parentElement || a.parentElement;
+                    const reference = (a.innerText || a.textContent || '').trim().replace(/\s+/g, ' ');
+                    // BLB verse links can sit in a narrow reference-only wrapper.
+                    // Walk outward and retain the smallest ancestor that also contains
+                    // meaningful verse text, rather than recording only "Rom 6:4".
+                    let container = a;
+                    let snippet = '';
+                    for (let depth = 0; depth < 9 && container; depth += 1, container = container.parentElement) {
+                      const candidate = (container.innerText || container.textContent || '').trim().replace(/\s+/g, ' ');
+                      const referenceIndex = candidate.toLowerCase().indexOf(reference.toLowerCase());
+                      const trailingText = referenceIndex >= 0 ? candidate.slice(referenceIndex + reference.length).trim() : '';
+                      if (trailingText.length >= 35) {
+                        snippet = candidate.slice(0, 1200);
+                        break;
+                      }
+                    }
                     return {
-                      reference: (a.innerText || a.textContent || '').trim(),
+                      reference,
                       href: a.href,
-                      snippet: (container?.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 700)
+                      snippet
                     };
                   }).filter(Boolean);
                   return { url: location.href, body, anchors };
