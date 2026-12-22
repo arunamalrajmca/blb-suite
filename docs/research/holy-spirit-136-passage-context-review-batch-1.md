@@ -39,3 +39,167 @@
 ## Next
 
 Continue with candidate IDs 21–41 using the same distinction between direct retrieval, immediate context, source mapping and editorial disposition. Candidates 24 and 39 now have complete original-query pagination captures (105 and 116 references respectively); their broad-query limitation remains, but missing-page capture is no longer outstanding.
+
+## Candidate 6 — immediate KJV context review
+
+**Scope:** all 30 KJV verses returned by the original BLB query `eternal life` (64 occurrences). Each entry shows the preceding verse, the returned verse, and the following verse from the repository's verified original-case KJV corpus. This is a local textual-context check; it does not decide which source statement the candidate belongs to.
+
+Corpus source: `extension/kjv-corpus-original-case.js` (same verse-key/order as `extension/kjv-corpus-verses.js`).
+
+### Matthew 19:16 (Exact phrase result)
+- **Before:** Matthew 19:15 — And he laid his hands on them, and departed thence.
+- **Result:** Matthew 19:16 — And, behold, one came and said unto him, Good Master, what good thing shall I do, that I may have eternal life?
+- **After:** Matthew 19:17 — And he said unto him, Why callest thou me good? there is none good but one, that is, God: but if thou wilt enter into life, keep the commandments.
+
+### Mark 10:17 (Exact phrase result)
+- **Before:** Mark 10:16 — And he took them up in his arms, put his hands upon them, and blessed them.
+- **Result:** Mark 10:17 — And when he was gone forth into the way, there came one running, and kneeled to him, and asked him, Good Master, what shall I do that I may inherit eternal life?
+- **After:** Mark 10:18 — And Jesus said unto him, Why callest thou me good? there is none good but one, that is, God.
+
+### Mark 10:30 (Exact phrase result)
+- **Before:** Mark 10:29 — And Jesus answered and said, Verily I say unto you, There is no man that hath left house, or brethren, or sisters, or father, or mother, or wife, or children, or lands, for my sake, and the gospel's,
+- **Result:** Mark 10:30 — But he shall receive an hundredfold now in this time, houses, and brethren, and sisters, and mothers, and children, and lands, with persecutions; and in the world to come eternal life.
+- **After:** Mark 10:31 — But many that are first shall be last; and the last first.
+
+### Luke 10:25 (Exact phrase result)
+- **Before:** Luke 10:24 — For I tell you, that many prophets and kings have desired to see those things which ye see, and have not seen them; and to hear those things which ye hear, and have not heard them.
+- **Result:** Luke 10:25 — And, behold, a certain lawyer stood up, and tempted him, saying, Master, what shall I do to inherit eternal life?
+- **After:** Luke 10:26 — He said unto him, What is written in the law? how readest thou?
+
+### Luke 18:18 (Exact phrase result)
+- **Before:** Luke 18:17 — Verily I say unto you, Whosoever shall not receive the kingdom of God as a little child shall in no wise enter therein.
+- **Result:** Luke 18:18 — And a certain ruler asked him, saying, Good Master, what shall I do to inherit eternal life?
+- **After:** Luke 18:19 — And Jesus said unto him, Why callest thou me good? none is good, save one, that is, God.
+
+### John 3:15 (Exact phrase result)
+- **Before:** John 3:14 — And as Moses lifted up the serpent in the wilderness, even so must the Son of man be lifted up:
+- **Result:** John 3:15 — That whosoever believeth in him should not perish, but have eternal life.
+- **After:** John 3:16 — For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.
+
+### John 5:39 (Exact phrase result)
+- **Before:** John 5:38 — And ye have not his word abiding in you: for whom he hath sent, him ye believe not.
+- **Result:** John 5:39 — Search the scriptures; for in them ye think ye have eternal life: and they are they which testify of me.
+- **After:** John 5:40 — And ye will not come to me, that ye might have life.
+
+### John 6:54 (Exact phrase result)
+- **Before:** John 6:53 — Then Jesus said unto them, Verily, verily, I say unto you, Except ye eat the flesh of the Son of man, and drink his blood, ye have no life in you.
+- **Result:** John 6:54 — Whoso eateth my flesh, and drinketh my blood, hath eternal life; and I will raise him up at the last day.
+- **After:** John 6:55 — For my flesh is meat indeed, and my blood is drink indeed.
+
+### John 6:68 (Exact phrase result)
+- **Before:** John 6:67 — Then said Jesus unto the twelve, Will ye also go away?
+- **Result:** John 6:68 — Then Simon Peter answered him, Lord, to whom shall we go? thou hast the words of eternal life.
+- **After:** John 6:69 — And we believe and are sure that thou art that Christ, the Son of the living God.
+
+### John 10:28 (Exact phrase result)
+- **Before:** John 10:27 — My sheep hear my voice, and I know them, and they follow me:
+- **Result:** John 10:28 — And I give unto them eternal life; and they shall never perish, neither shall any man pluck them out of my hand.
+- **After:** John 10:29 — My Father, which gave them me, is greater than all; and no man is able to pluck them out of my Father's hand.
+
+### John 17:2 (Exact phrase result)
+- **Before:** John 17:1 — These words spake Jesus, and lifted up his eyes to heaven, and said, Father, the hour is come; glorify thy Son, that thy Son also may glorify thee:
+- **Result:** John 17:2 — As thou hast given him power over all flesh, that he should give eternal life to as many as thou hast given him.
+- **After:** John 17:3 — And this is life eternal, that they might know thee the only true God, and Jesus Christ, whom thou hast sent.
+
+### Acts 13:48 (Exact phrase result)
+- **Before:** Acts 13:47 — For so hath the Lord commanded us, saying, I have set thee to be a light of the Gentiles, that thou shouldest be for salvation unto the ends of the earth.
+- **Result:** Acts 13:48 — And when the Gentiles heard this, they were glad, and glorified the word of the Lord: and as many as were ordained to eternal life believed.
+- **After:** Acts 13:49 — And the word of the Lord was published throughout all the region.
+
+### Romans 2:7 (Exact phrase result)
+- **Before:** Romans 2:6 — Who will render to every man according to his deeds:
+- **Result:** Romans 2:7 — To them who by patient continuance in well doing seek for glory and honour and immortality, eternal life:
+- **After:** Romans 2:8 — But unto them that are contentious, and do not obey the truth, but obey unrighteousness, indignation and wrath,
+
+### Romans 5:21 (Exact phrase result)
+- **Before:** Romans 5:20 — Moreover the law entered, that the offence might abound. But where sin abounded, grace did much more abound:
+- **Result:** Romans 5:21 — That as sin hath reigned unto death, even so might grace reign through righteousness unto eternal life by Jesus Christ our Lord.
+- **After:** Romans 6:1 — What shall we say then? Shall we continue in sin, that grace may abound?
+
+### Romans 6:23 (Exact phrase result)
+- **Before:** Romans 6:22 — But now being made free from sin, and become servants to God, ye have your fruit unto holiness, and the end everlasting life.
+- **Result:** Romans 6:23 — For the wages of sin is death; but the gift of God is eternal life through Jesus Christ our Lord.
+- **After:** Romans 7:1 — Know ye not, brethren, (for I speak to them that know the law,) how that the law hath dominion over a man as long as he liveth?
+
+### 1 Timothy 6:12 (Exact phrase result)
+- **Before:** 1 Timothy 6:11 — But thou, O man of God, flee these things; and follow after righteousness, godliness, faith, love, patience, meekness.
+- **Result:** 1 Timothy 6:12 — Fight the good fight of faith, lay hold on eternal life, whereunto thou art also called, and hast professed a good profession before many witnesses.
+- **After:** 1 Timothy 6:13 — I give thee charge in the sight of God, who quickeneth all things, and before Christ Jesus, who before Pontius Pilate witnessed a good confession;
+
+### 1 Timothy 6:19 (Exact phrase result)
+- **Before:** 1 Timothy 6:18 — That they do good, that they be rich in good works, ready to distribute, willing to communicate;
+- **Result:** 1 Timothy 6:19 — Laying up in store for themselves a good foundation against the time to come, that they may lay hold on eternal life.
+- **After:** 1 Timothy 6:20 — O Timothy, keep that which is committed to thy trust, avoiding profane and vain babblings, and oppositions of science falsely so called:
+
+### Titus 1:2 (Exact phrase result)
+- **Before:** Titus 1:1 — Paul, a servant of God, and an apostle of Jesus Christ, according to the faith of God's elect, and the acknowledging of the truth which is after godliness;
+- **Result:** Titus 1:2 — In hope of eternal life, which God, that cannot lie, promised before the world began;
+- **After:** Titus 1:3 — But hath in due times manifested his word through preaching, which is committed unto me according to the commandment of God our Saviour;
+
+### Titus 3:7 (Exact phrase result)
+- **Before:** Titus 3:6 — Which he shed on us abundantly through Jesus Christ our Saviour;
+- **Result:** Titus 3:7 — That being justified by his grace, we should be made heirs according to the hope of eternal life.
+- **After:** Titus 3:8 — This is a faithful saying, and these things I will that thou affirm constantly, that they which have believed in God might be careful to maintain good works. These things are good and profitable unto men.
+
+### 1 John 1:2 (Exact phrase result)
+- **Before:** 1 John 1:1 — That which was from the beginning, which we have heard, which we have seen with our eyes, which we have looked upon, and our hands have handled, of the Word of life;
+- **Result:** 1 John 1:2 — (For the life was manifested, and we have seen it, and bear witness, and shew unto you that eternal life, which was with the Father, and was manifested unto us;)
+- **After:** 1 John 1:3 — That which we have seen and heard declare we unto you, that ye also may have fellowship with us: and truly our fellowship is with the Father, and with his Son Jesus Christ.
+
+### 1 John 2:25 (Exact phrase result)
+- **Before:** 1 John 2:24 — Let that therefore abide in you, which ye have heard from the beginning. If that which ye have heard from the beginning shall remain in you, ye also shall continue in the Son, and in the Father.
+- **Result:** 1 John 2:25 — And this is the promise that he hath promised us, even eternal life.
+- **After:** 1 John 2:26 — These things have I written unto you concerning them that seduce you.
+
+### 1 John 3:15 (Exact phrase result)
+- **Before:** 1 John 3:14 — We know that we have passed from death unto life, because we love the brethren. He that loveth not his brother abideth in death.
+- **Result:** 1 John 3:15 — Whosoever hateth his brother is a murderer: and ye know that no murderer hath eternal life abiding in him.
+- **After:** 1 John 3:16 — Hereby perceive we the love of God, because he laid down his life for us: and we ought to lay down our lives for the brethren.
+
+### 1 John 5:11 (Exact phrase result)
+- **Before:** 1 John 5:10 — He that believeth on the Son of God hath the witness in himself: he that believeth not God hath made him a liar; because he believeth not the record that God gave of his Son.
+- **Result:** 1 John 5:11 — And this is the record, that God hath given to us eternal life, and this life is in his Son.
+- **After:** 1 John 5:12 — He that hath the Son hath life; and he that hath not the Son of God hath not life.
+
+### 1 John 5:13 (Exact phrase result)
+- **Before:** 1 John 5:12 — He that hath the Son hath life; and he that hath not the Son of God hath not life.
+- **Result:** 1 John 5:13 — These things have I written unto you that believe on the name of the Son of God; that ye may know that ye have eternal life, and that ye may believe on the name of the Son of God.
+- **After:** 1 John 5:14 — And this is the confidence that we have in him, that, if we ask any thing according to his will, he heareth us:
+
+### 1 John 5:20 (Exact phrase result)
+- **Before:** 1 John 5:19 — And we know that we are of God, and the whole world lieth in wickedness.
+- **Result:** 1 John 5:20 — And we know that the Son of God is come, and hath given us an understanding, that we may know him that is true, and we are in him that is true, even in his Son Jesus Christ. This is the true God, and eternal life.
+- **After:** 1 John 5:21 — Little children, keep yourselves from idols. Amen.
+
+### Jude 1:21 (Exact phrase result)
+- **Before:** Jude 1:20 — But ye, beloved, building up yourselves on your most holy faith, praying in the Holy Ghost,
+- **Result:** Jude 1:21 — Keep yourselves in the love of God, looking for the mercy of our Lord Jesus Christ unto eternal life.
+- **After:** Jude 1:22 — And of some have compassion, making a difference:
+
+### Matthew 25:46 (Inexact phrase result)
+- **Before:** Matthew 25:45 — Then shall he answer them, saying, Verily I say unto you, Inasmuch as ye did it not to one of the least of these, ye did it not to me.
+- **Result:** Matthew 25:46 — And these shall go away into everlasting punishment: but the righteous into life eternal.
+- **After:** Matthew 26:1 — And it came to pass, when Jesus had finished all these sayings, he said unto his disciples,
+
+### John 4:36 (Inexact phrase result)
+- **Before:** John 4:35 — Say not ye, There are yet four months, and then cometh harvest? behold, I say unto you, Lift up your eyes, and look on the fields; for they are white already to harvest.
+- **Result:** John 4:36 — And he that reapeth receiveth wages, and gathereth fruit unto life eternal: that both he that soweth and he that reapeth may rejoice together.
+- **After:** John 4:37 — And herein is that saying true, One soweth, and another reapeth.
+
+### John 12:25 (Inexact phrase result)
+- **Before:** John 12:24 — Verily, verily, I say unto you, Except a corn of wheat fall into the ground and die, it abideth alone: but if it die, it bringeth forth much fruit.
+- **Result:** John 12:25 — He that loveth his life shall lose it; and he that hateth his life in this world shall keep it unto life eternal.
+- **After:** John 12:26 — If any man serve me, let him follow me; and where I am, there shall also my servant be: if any man serve me, him will my Father honour.
+
+### John 17:3 (Inexact phrase result)
+- **Before:** John 17:2 — As thou hast given him power over all flesh, that he should give eternal life to as many as thou hast given him.
+- **Result:** John 17:3 — And this is life eternal, that they might know thee the only true God, and Jesus Christ, whom thou hast sent.
+- **After:** John 17:4 — I have glorified thee on the earth: I have finished the work which thou gavest me to do.
+
+### Context findings
+
+- The results are not one continuous argument: they span Gospel encounters/teaching, Acts, Romans, the Pastoral Epistles, John's writings, and Jude.
+- The phrase occurs in contexts of receiving/inheriting life, Christ giving life, God's gift through Jesus Christ, Paul's exhortation to Timothy, God's promise/hope, and John's testimony that life is in the Son. The inexact results include the expression “life eternal” and therefore add further distinct contexts.
+- Romans 6:23 explicitly calls eternal life “the gift of God” through Jesus Christ. First Timothy 6:12 and 6:19 are exhortations to lay hold on eternal life; Titus 1:2 and 3:7 speak of its hope/promise/heirship; 1 John 5:11–13 places the record in God's gift and the life in His Son. These are related but not interchangeable statements.
+- None of these context windows establishes that the candidate originated in revised P14's resurrection statement. First Timothy 6:12 is a possible phrase overlap with revised P228, but its immediate context is Paul's charge to Timothy (1 Tim. 6:11–16), not evidence of the candidate's original source attribution.
+- **Disposition remains unresolved:** retain the 30-verse search evidence, but do not assign a revised point until the original source statement and citation are recovered.
