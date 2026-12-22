@@ -6,13 +6,15 @@
 **Alignment baseline:** `final-query-to-revised-source-alignment.md` at `fe256eb857402ef6f06b89e22876562d0a46f2d4`  
 **Scope:** First tranche of the 130 points left unchanged by the 120-point editorial pass. This is source-context review only; no production code, phrase inventory, BLB results, or source text was changed.
 
-## 1. Reconstructed review set
+## 1. Baseline reconciliation — correction required
 
-The alignment file maps 116 distinct numbered source points. Adding the four revised-but-unrepresented points 10, 25, 51, and 173 gives the 120 revised points recorded by the source change log. The complement is exactly 130 unchanged points:
+The earlier attempt to derive the 130 unchanged points from the query-alignment table was invalid: query alignment identifies candidate coverage, not which source statements were edited. That derived 130-point list must not be used.
 
-`1, 2, 4, 5, 6, 7, 9, 11, 12, 13, 17, 19, 23, 24, 26, 27, 33, 34, 36, 37, 38, 40, 41, 42, 45, 46, 47, 48, 50, 53, 54, 55, 56, 57, 59, 60, 61, 64, 65, 67, 72, 74, 75, 76, 78, 79, 80, 81, 83, 85, 86, 87, 88, 89, 91, 95, 96, 97, 98, 99, 100, 103, 105, 106, 107, 108, 109, 111, 113, 114, 115, 118, 119, 122, 123, 126, 132, 134, 137, 138, 140, 142, 144, 146, 147, 152, 154, 155, 159, 161, 163, 166, 176, 177, 178, 180, 181, 182, 192, 193, 194, 195, 196, 199, 200, 201, 202, 205, 206, 212, 213, 214, 215, 216, 217, 218, 219, 220, 222, 223, 224, 225, 226, 234, 235, 236, 240, 241, 245, 249.`
+I compared the 250 numbered statements in the pinned revised source against the original selection fixture at `tests/fixtures/holy-spirit-250-point-selection.txt` on branch `validation/holy-spirit-250-point-live` (blob `58946bb5c24b18dd2e5ecbdcdfee1cb6d3345551`). The direct text comparison finds **116 changed statements and 134 text-identical statements**.
 
-This point set is derived from the source/alignment documents, not from the earlier 120-query inventory alone.
+The revised source's own change log says **120 revised points**, leaving **130 points** outside that editorial review. There is therefore a four-point discrepancy between the source change-log count and the direct fixture comparison. The fixture may already contain four earlier corrections, or the source change-log count may need reconciliation. The exact 130-point set is not yet proven. Until that is resolved, this review must not label the 134 text-identical points as the exact 130 unchanged set.
+
+The 29 findings in tranche 1 below are individually grounded against the KJV corpus and remain useful as a preliminary review. The next work is to resolve the four-point baseline discrepancy and add the four text-identical points 8, 20, 28, and 30 that were omitted from the first tranche. No further tranche should be represented as complete coverage of the 130 until the baseline set is reconciled.
 
 ## 2. Tranche 1 — unchanged points 1–50
 
@@ -62,9 +64,9 @@ The cited KJV wording was checked against the repository's original-case KJV cor
 
 ## 4. Progress and preservation
 
-- **130 unchanged points identified:** complete.
-- **Tranche 1 (unchanged points numbered 1–50):** 29 points reviewed.
-- **Remaining unchanged points:** 101.
+- **130-point target:** not yet fully reconciled; direct fixture comparison yields 134 text-identical points.
+- **Tranche 1:** 29 source points reviewed; four text-identical points in the 1–50 range remain to be reviewed.
+- **Remaining review:** paused at the baseline-reconciliation issue; do not count the earlier alignment-derived list as authoritative.
 - **Previously successful BLB Criteria results:** untouched; no reruns.
 - **120-query inventory:** untouched.
 - **Source document:** untouched.
