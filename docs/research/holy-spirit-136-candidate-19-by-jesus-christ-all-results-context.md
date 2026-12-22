@@ -26,6 +26,7 @@ Romans 2:17 — Behold, thou art called a Jew, and restest in the law, and makes
 ### Romans 5:21
 Romans 5:20 — Moreover the law entered, that the offence might abound. But where sin abounded, grace did much more abound:
 **Romans 5:21 — That as sin hath reigned unto death, even so might grace reign through righteousness unto eternal life by Jesus Christ our Lord.**
+Romans 6:1 — What shall we say then? Shall we continue in sin, that grace may abound?
 
 ### 1 Corinthians 1:4
 1 Corinthians 1:3 — Grace be unto you, and peace, from God our Father, and from the Lord Jesus Christ.
@@ -74,6 +75,7 @@ Acts 4:11 — This is the stone which was set at nought of you builders, which i
 ### Acts 18:28
 Acts 18:27 — And when he was disposed to pass into Achaia, the brethren wrote, exhorting the disciples to receive him: who, when he was come, helped them much which had believed through grace:
 **Acts 18:28 — For he mightily convinced the Jews, and that publickly, shewing by the scriptures that Jesus was Christ.**
+Acts 19:1 — And it came to pass, that, while Apollos was at Corinth, Paul having passed through the upper coasts came to Ephesus: and finding certain disciples,
 
 ### Romans 3:22
 Romans 3:21 — But now the righteousness of God without the law is manifested, being witnessed by the law and the prophets;
@@ -86,6 +88,7 @@ Romans 3:23 — For all have sinned, and come short of the glory of God;
 Romans 3:25 — Whom God hath set forth to be a propitiation through faith in his blood, to declare his righteousness for the remission of sins that are past, through the forbearance of God;
 
 ### Romans 5:1
+Romans 4:25 — Who was delivered for our offences, and was raised again for our justification.
 **Romans 5:1 — Therefore being justified by faith, we have peace with God through our Lord Jesus Christ:**
 Romans 5:2 — By whom also we have access by faith into this grace wherein we stand, and rejoice in hope of the glory of God.
 
@@ -190,6 +193,7 @@ Ephesians 2:14 — For he is our peace, who hath made both one, and hath broken 
 ### Ephesians 3:21
 Ephesians 3:20 — Now unto him that is able to do exceeding abundantly above all that we ask or think, according to the power that worketh in us,
 **Ephesians 3:21 — Unto him be glory in the church by Christ Jesus throughout all ages, world without end. Amen.**
+Ephesians 4:1 — I therefore, the prisoner of the Lord, beseech you that ye walk worthy of the vocation wherewith ye are called,
 
 ### Philippians 1:26
 Philippians 1:25 — And having this confidence, I know that I shall abide and continue with you all for your furtherance and joy of faith;
@@ -211,6 +215,7 @@ Colossians 1:2 — To the saints and faithful brethren in Christ which are at Co
 1 Thessalonians 5:10 — Who died for us, that, whether we wake or sleep, we should live together with him.
 
 ### 2 Thessalonians 2:1
+2 Thessalonians 1:12 — That the name of our Lord Jesus Christ may be glorified in you, and ye in him, according to the grace of our God and the Lord Jesus Christ.
 **2 Thessalonians 2:1 — Now we beseech you, brethren, by the coming of our Lord Jesus Christ, and by our gathering together unto him,**
 2 Thessalonians 2:2 — That ye be not soon shaken in mind, or be troubled, neither by spirit, nor by word, nor by letter as from us, as that the day of Christ is at hand.
 
