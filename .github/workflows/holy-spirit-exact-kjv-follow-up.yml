@@ -1,5 +1,6 @@
 name: Holy Spirit Exact-KJV Rejected Phrase Follow-up
 
+# Retry after correcting Playwright regex escaping.
 run-name: Exact-KJV phrase follow-up — ${{ github.run_number }} — attempt ${{ github.run_attempt }}
 
 on:
