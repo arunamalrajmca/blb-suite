@@ -122,3 +122,10 @@ The all-result context documents were regenerated to include adjacent verses acr
 The report `holy-spirit-136-broad-query-target-reference-reconciliation.md` now checks source-specific target retrieval across the 14 exhaustive context candidates: 10 mapped target references appear in their original broad result set, three mapped targets are absent (candidates 19, 56, 62), and candidate 6 remains unmapped. This is retrieval evidence, not doctrinal approval.
 
 The seven quoted exact-phrase diagnostics reduce the original unquoted result totals by 22.9%–93.4%. The reduction helps limit AND-term noise but does not guarantee a source-specific match; quoted and unquoted captures remain separate.
+
+
+## Quoted exact-phrase diagnostics now cover all 14 broad candidates
+
+The seven previously tested quoted variants for the original paginated candidates are now complemented by seven new single-page quoted captures (candidates 4, 6, 56, 70, 114, 130, 132). Focused run 50992698843 passed, and artifact 17520285173 records all seven. The new captures reconciled 95 returned-reference entries across seven searches.
+
+Combined with the prior seven quoted variants, quoted diagnostics now cover all 14 broad candidates. Nine mapped target passages are present, four mapped target passages are absent (19, 56, 62, 114), and candidate 6 remains unmapped. This is search-precision evidence, not doctrinal approval.
