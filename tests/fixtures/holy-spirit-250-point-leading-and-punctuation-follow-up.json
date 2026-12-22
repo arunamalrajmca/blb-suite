@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "purpose": "Diagnostic-only validation of corrected exact-KJV search phrases after excluding leading 'and' and normalizing punctuation. No production behavior is changed.",
-  "sourceRun": 51054015066,
-  "sourceCommit": "8c8f109bb4db0f75ef3472eea0f5d50744e25ebf",
+  "sourceRun": 51055142981,
+  "sourceCommit": "2fb5b92e27e04af69e7915ab7b6b67ab222abad7",
   "rule": "Leading 'and' is excluded from the submitted phrase. Internal 'and' is a boundary between independent phrase units and must never be deleted to join words across it. Punctuation is normalized only for KJV phrase verification; word order and continuity remain mandatory.",
   "counts": {
     "total": 8,

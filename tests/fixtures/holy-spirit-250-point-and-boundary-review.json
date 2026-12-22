@@ -26,7 +26,7 @@
           ],
           "blbExpectedReferenceFound": true,
           "disposition": "retain",
-          "reason": "Distinctive three-word phrase; BLB returns only Romans 1:20."
+          "reason": "Distinctive phrase; BLB returns only Romans 1:20."
         },
         {
           "phrase": "godhead",
@@ -106,7 +106,27 @@
             "45:8:2"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 14,
+          "blbSampleReferences": [
+            "Rom 7:23",
+            "Rom 7:25",
+            "Rom 8:2",
+            "Lev 6:25",
+            "Lev 7:37",
+            "2Ki 10:31",
+            "2Ki 14:6",
+            "2Ch 25:4",
+            "Rom 3:20",
+            "Rom 7:8",
+            "Rom 8:3",
+            "1Co 15:56",
+            "Jas 2:9",
+            "1Jo 3:4"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "reject",
+          "reason": "BLB returns 14 verses; too broad despite including Romans 8:2."
         }
       ]
     },
@@ -171,7 +191,14 @@
             "45:15:13"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "Rom 15:13"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive phrase; BLB returns only Romans 15:13."
         }
       ]
     },
@@ -408,7 +435,17 @@
             "50:1:11"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 4,
+          "blbSampleReferences": [
+            "Phl 1:11",
+            "2Co 1:1",
+            "Eph 1:1",
+            "Heb 10:10"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "caution",
+          "reason": "BLB returns four verses, including Philippians 1:11."
         }
       ]
     },
@@ -463,7 +500,14 @@
             "50:1:10"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "Phl 1:10"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive phrase; BLB returns only Philippians 1:10."
         }
       ]
     },
@@ -542,7 +586,63 @@
             "18:38:7"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 71,
+          "blbSampleReferences": [
+            "Gen 6:2",
+            "Gen 6:4",
+            "Job 1:6",
+            "Job 2:1",
+            "Job 38:7",
+            "Jhn 1:12",
+            "Rom 8:14",
+            "Rom 8:19",
+            "Phl 2:15",
+            "1Jo 3:1",
+            "1Jo 3:2",
+            "Gen 35:5",
+            "Exo 4:20",
+            "Exo 18:5",
+            "Deu 18:5",
+            "Deu 21:5",
+            "Deu 28:53",
+            "1Sa 4:4",
+            "1Sa 4:11",
+            "1Sa 4:17",
+            "1Sa 30:6",
+            "2Sa 6:3",
+            "1Ki 1:25",
+            "1Ki 13:11",
+            "1Ki 13:12",
+            "1Ki 13:31",
+            "1Ki 21:10",
+            "2Ki 19:37",
+            "1Ch 6:49",
+            "1Ch 16:42",
+            "1Ch 23:14",
+            "1Ch 23:28",
+            "1Ch 24:5",
+            "1Ch 25:5",
+            "1Ch 28:4",
+            "2Ch 13:5",
+            "2Ch 13:10",
+            "2Ch 23:3",
+            "2Ch 24:7",
+            "2Ch 24:27",
+            "2Ch 26:18",
+            "Ezr 3:9",
+            "Ezr 6:10",
+            "Ezr 7:23",
+            "Ezr 8:18",
+            "Ezr 10:2",
+            "Neh 10:28",
+            "Neh 10:36",
+            "Neh 11:22",
+            "Job 1:5"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "reject",
+          "reason": "BLB returns 71 verses; too broad despite including Philippians 2:15."
         }
       ]
     },
@@ -597,7 +697,14 @@
             "51:1:22"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "Col 1:22"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive phrase; BLB returns only Colossians 1:22."
         }
       ]
     },
@@ -728,7 +835,14 @@
             "53:2:17"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "2Th 2:17"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive phrase; BLB returns only 2 Thessalonians 2:17."
         }
       ]
     },
@@ -889,7 +1003,14 @@
             "53:2:16"
           ],
           "matchesIntendedReference": true,
-          "eligibleForLiveBLB": true
+          "eligibleForLiveBLB": true,
+          "blbReportedVerseCount": 1,
+          "blbSampleReferences": [
+            "2Th 2:16"
+          ],
+          "blbExpectedReferenceFound": true,
+          "disposition": "retain",
+          "reason": "Distinctive phrase; BLB returns only 2 Thessalonians 2:16."
         }
       ]
     },
@@ -992,11 +1113,11 @@
   "counts": {
     "recordedAndContainingPhrases": 16,
     "liveSearchedPhraseUnits": 20,
-    "retained": 6,
-    "caution": 2,
-    "rejectedAsTooBroad": 4,
-    "excludedShortOrGeneric": 20,
     "additionalContextPhraseUnits": 8,
-    "totalLiveSearchedInternalAndUnits": 20
+    "totalLiveSearchedInternalAndUnits": 20,
+    "retained": 11,
+    "caution": 3,
+    "rejectedAsTooBroad": 6,
+    "excludedShortOrGeneric": 20
   }
 }
