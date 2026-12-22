@@ -32,7 +32,7 @@ function extractVerseText(bodyExcerpt, reference) {
   const lines = String(bodyExcerpt || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const target = String(reference || '').replace(/\s+/g, ' ').toLowerCase();
   const referenceLine = /^(?:[1-3]\s*)?[a-z]{2,5}\s+\d+:\d+(?:-\d+)?$/i;
-  const stopLine = /^(?:tools|inexact matches(?:\\s+tools)?|sponsors|partner with the blb|search results in other versions|search results by book|blb searches|multi-verse retrieval|let's connect|daily devotionals)$/i;
+  const stopLine = /^(?:tools|inexact matches(?:\s+tools)?|sponsors|partner with the blb|search results in other versions|search results by book|blb searches|multi-verse retrieval|let's connect|daily devotionals)$/i;
   const index = lines.findIndex(line => line.replace(/\s+/g, ' ').toLowerCase() === target);
   if (index < 0) return '';
   const verseLines = [];
