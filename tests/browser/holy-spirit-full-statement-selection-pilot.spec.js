@@ -2116,3 +2116,122 @@ for (const item of QUOTED_SINGLE_PAGE_CANDIDATES) {
     }
   });
 }
+
+
+// Source-specific exact KJV clause searches for mapped target passages.
+// Capture every page, reconcile unique reference counts, and report target inclusion.
+// These are separate from broad candidate-phrase searches and do not imply doctrinal approval.
+const SOURCE_SPECIFIC_QUOTED_SEARCHES = [
+  { candidate: 19, target: 'Romans 8:28', query: 'work together for good', expectedPath: '/kjv/rom/8/28/' },
+  { candidate: 19, target: 'Romans 8:28', query: 'called according to his purpose', expectedPath: '/kjv/rom/8/28/' },
+  { candidate: 56, target: 'Ephesians 2:19', query: 'fellowcitizens with the saints', expectedPath: '/kjv/eph/2/19/' },
+  { candidate: 62, target: 'Ephesians 3:16', query: 'strengthened with might by his Spirit', expectedPath: '/kjv/eph/3/16/' },
+  { candidate: 62, target: 'Ephesians 3:17', query: 'Christ may dwell in your hearts by faith', expectedPath: '/kjv/eph/3/17/' },
+  { candidate: 114, target: '2 Thessalonians 2:16', query: 'everlasting consolation', expectedPath: '/kjv/2th/2/16/' }
+];
+const SOURCE_SPECIFIC_QUOTED_PATH = path.join(CRITERIA_OUTPUT_DIR, 'holy-spirit-136-source-specific-quoted-searches.jsonl');
+if (!fs.existsSync(SOURCE_SPECIFIC_QUOTED_PATH)) fs.writeFileSync(SOURCE_SPECIFIC_QUOTED_PATH, '');
+
+for (const item of SOURCE_SPECIFIC_QUOTED_SEARCHES) {
+  test('Source-specific quoted KJV clause candidate ' + item.candidate + ': "' + item.query + '"', async ({ page }, testInfo) => {
+    test.setTimeout(120000);
+    const searchPage = await page.context().newPage();
+    const quotedQuery = '"' + item.query + '"';
+    const searchUrl = 'https://www.blueletterbible.org/search/search.cfm?Criteria=' +
+      encodeURIComponent(quotedQuery) + '&t=KJV';
+    const result = {
+      candidate: item.candidate, target: item.target, query: quotedQuery,
+      unquotedClause: item.query, expectedPath: item.expectedPath, searchUrl,
+      status: 'CAPTURE_PENDING', pages: []
+    };
+    let resultFrame = null;
+    let frameSnapshots = [];
+    try {
+      searchPage.goto(searchUrl, { waitUntil: 'commit', timeout: 30000 }).catch(() => {});
+      const deadline = Date.now() + 35000;
+      while (Date.now() < deadline && !resultFrame) {
+        frameSnapshots = [];
+        for (const frame of searchPage.frames()) {
+          const body = await frame.locator('body').innerText().catch(() => '');
+          const hasSummary = /occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body);
+          const hasNoResults = /no results|no verses found|no matches/i.test(body);
+          frameSnapshots.push({ url: frame.url(), title: await frame.title().catch(() => ''),
+            bodyExcerpt: body.slice(0, 3000), hasSummary, hasNoResults });
+          if (hasSummary || hasNoResults) { resultFrame = frame; break; }
+        }
+        if (!resultFrame) await searchPage.waitForTimeout(300);
+      }
+      if (!resultFrame) throw new Error('BLB result summary did not render; frame snapshots: ' + JSON.stringify(frameSnapshots));
+      const summaryBody = await resultFrame.locator('body').innerText();
+      const summary = summaryBody.match(/occurs?\s+([\d,]+)\s+times?\s+in\s+([\d,]+)\s+verses?/i);
+      const noResults = /no results|no verses found|no matches/i.test(summaryBody);
+      if (!summary && !noResults) throw new Error('Neither occurrence summary nor explicit zero-result message was present.');
+      result.reportedOccurrences = summary ? Number(summary[1].replace(/,/g, '')) : 0;
+      result.reportedVerses = summary ? Number(summary[2].replace(/,/g, '')) : 0;
+      result.reportedPages = Number((summaryBody.match(/Page\s*1\s*\/\s*(\d+)/i) || [])[1] || 1);
+      result.occurrenceSummary = summary ? summary[0] : 'explicit no-results message';
+
+      const extractPage = async () => resultFrame.evaluate(() => {
+        const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
+        const rows = Array.from(document.querySelectorAll('#wordsTbody > div[id^="bVerse_"]'));
+        const references = rows.flatMap(row => Array.from(row.querySelectorAll('a[href^="/kjv/"]'))
+          .map(anchor => {
+            const href = anchor.getAttribute('href') || '';
+            if (!/^\/kjv\/(?!lexicon\/)[a-z0-9]{2,5}\/\d+\/\d+(?:-\d+)?(?:\/s_\d+)?\/?$/i.test(href)) return null;
+            return { reference: clean(anchor.innerText || anchor.textContent), href };
+          }).filter(Boolean));
+        const unique = Array.from(new Map(references.map(item =>
+          [item.href.toLowerCase().replace(/\/$/, ''), item])).values());
+        const controls = Array.from(document.querySelectorAll('#pageCont a[rel]')).map(anchor => ({
+          rel: anchor.getAttribute('rel') || '', text: clean(anchor.innerText || anchor.textContent)
+        }));
+        return { bodyText: document.body?.innerText || '', rowCount: rows.length,
+          references: unique, continuationLinks: controls };
+      });
+      let current = await extractPage();
+      result.pages.push({ page: 1, references: current.references });
+      for (let pageNumber = 2; pageNumber <= result.reportedPages; pageNumber++) {
+        const rel = 's_primary_0_' + pageNumber;
+        const link = current.continuationLinks.find(item => item.rel === rel);
+        if (!link) throw new Error('Missing BLB continuation control ' + rel + ' on page ' + (pageNumber - 1));
+        const rangeMatch = link.text.match(/(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+\s*[–-]\s*(?:[1-3]?[A-Za-z]{2,3})\s+\d+:\d+/);
+        if (!rangeMatch) throw new Error('Could not determine expected range for ' + rel + ': ' + link.text);
+        await resultFrame.locator('#pageCont a[rel="' + rel + '"]').dispatchEvent('click');
+        await resultFrame.waitForFunction(({ pageNumber, expectedRange }) => {
+          const body = document.body?.innerText || '';
+          return new RegExp('Page\\s*' + pageNumber + '\\s*\\/\\s*').test(body) &&
+            body.replace(/\s+/g, ' ').toLowerCase().includes(expectedRange.replace(/\s+/g, ' ').toLowerCase());
+        }, { pageNumber, expectedRange: rangeMatch[0] }, { timeout: 30000 });
+        current = await extractPage();
+        result.pages.push({ page: pageNumber, expectedRange: rangeMatch[0], references: current.references });
+      }
+      const all = result.pages.flatMap(item => item.references);
+      const key = item => item.href.toLowerCase().replace(/\/$/, '');
+      const unique = new Set(all.map(key));
+      result.capturedReferenceCount = unique.size;
+      result.duplicateReferenceCount = all.length - unique.size;
+      result.targetFound = Array.from(unique).some(href => href.includes(item.expectedPath.toLowerCase()));
+      result.status = result.reportedVerses === 0 && all.length === 0 ? 'ZERO_RESULTS_CONFIRMED' :
+        result.pages.length === result.reportedPages && unique.size === result.reportedVerses &&
+        result.duplicateReferenceCount === 0 ? 'ALL_PAGES_RECONCILED' : 'REFERENCE_COUNT_MISMATCH';
+      expect(result.status).toMatch(/^(ZERO_RESULTS_CONFIRMED|ALL_PAGES_RECONCILED)$/);
+      expect(result.capturedReferenceCount).toBe(result.reportedVerses);
+    } catch (error) {
+      result.status = 'CAPTURE_ERROR';
+      result.error = String(error?.stack || error);
+      result.frameSnapshots = frameSnapshots;
+      throw error;
+    } finally {
+      result.finalUrl = searchPage.url();
+      fs.appendFileSync(SOURCE_SPECIFIC_QUOTED_PATH, JSON.stringify(result) + '\n');
+      await testInfo.attach('source-specific-candidate-' + item.candidate + '-' +
+        item.query.replace(/[^a-z0-9]+/gi, '-') + '.json', {
+        body: JSON.stringify(result, null, 2), contentType: 'application/json'
+      });
+      await searchPage.close().catch(() => {});
+      process.stdout.write('[SOURCE-SPECIFIC QUOTED candidate ' + item.candidate + '] ' +
+        JSON.stringify({ status: result.status, verses: result.reportedVerses,
+          captured: result.capturedReferenceCount, targetFound: result.targetFound }) + '\n');
+    }
+  });
+}
