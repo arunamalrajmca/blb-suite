@@ -57,6 +57,13 @@ async function captureSelectionRoute(extensionWorker, selectionText) {
 test('source-context inventory accounts for all 134 unchanged points and every proposed disposition', async () => {
   expect(inventory.reviewedUnchangedPoints).toHaveLength(134);
   expect(new Set(inventory.reviewedUnchangedPoints).size).toBe(134);
+  expect(inventory.additionalReviewPoints).toHaveLength(95);
+  expect(new Set(inventory.additionalReviewPoints).size).toBe(95);
+  const reviewedPointSet = new Set(inventory.reviewedUnchangedPoints);
+  for (const point of inventory.additionalReviewPoints) {
+    expect(reviewedPointSet.has(point),
+      'additional review point ' + point + ' must belong to the reviewed unchanged-point baseline').toBeTruthy();
+  }
   expect(inventory.cases.length).toBeGreaterThanOrEqual(20);
   expect(new Set(inventory.cases.map(item => item.point)).size).toBe(inventory.cases.length);
 
@@ -82,6 +89,10 @@ test('source-context inventory accounts for all 134 unchanged points and every p
     }
   }
 
+  const pending173 = inventory.cases.find(item => item.point === 173).pendingAnchors;
+  expect(pending173).toHaveLength(1);
+  expect(pending173[0].phrase).toBe('by him were all things created');
+  expect(allAnchors.some(anchor => anchor.phrase === pending173[0].phrase)).toBeFalsy();
   expect(inventory.notes.frozenQueryInventory).toBe('120-query baseline unchanged');
   expect(inventory.notes.liveBlbStatus).toContain('Only points 10, 25, and 51');
 });
