@@ -1511,7 +1511,7 @@ for (const line of fs.readFileSync(PAGINATION_CAPTURE_PATH, 'utf8').split(/\r?\n
 }
 
 for (const item of PAGINATED_CANDIDATE_SEARCHES) {
-  test('Capture remaining Criteria Search pages candidate ' + item.candidate, async ({ page }, testInfo) => {
+  test('Pagination diagnostic capture remaining Criteria Search pages candidate ' + item.candidate, async ({ page }, testInfo) => {
     test.setTimeout(180000);
     test.skip(completedPaginationCaptures.has(item.candidate),
       'All continuation pages already have a preserved capture checkpoint.');
