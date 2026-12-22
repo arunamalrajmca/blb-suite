@@ -3,14 +3,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const exactKjvFollowUps = [
-  { sourcePoint:41, originalPhrase:'and perfect will of god', phrase:'perfect will of god', expected:'Rom 12:2' },
-  { sourcePoint:160, originalPhrase:'and the power of his resurrection', phrase:'the power of his resurrection', expected:'Phl 3:10' },
-  { sourcePoint:160, originalPhrase:'and the fellowship of his sufferings', phrase:'the fellowship of his sufferings', expected:'Phl 3:10' },
-  { sourcePoint:169, originalPhrase:'and increasing in the knowledge of god', phrase:'increasing in the knowledge of god', expected:'Col 1:10' },
-  { sourcePoint:187, originalPhrase:'with grace seasoned', phrase:'with grace seasoned', expected:'Col 4:6' },
-  { sourcePoint:188, originalPhrase:'and patience of hope', phrase:'patience of hope', expected:'1Th 1:3' },
-  { sourcePoint:230, originalPhrase:'and of a sound mind', phrase:'of a sound mind', expected:'2Ti 1:7' }
+  { sourcePoint:41, originalPhrase:'and perfect will of god', phrase:'perfect will of god', expectedCorpusVerse:[45,12,2], expected:'Rom 12:2' },
+  { sourcePoint:160, originalPhrase:'and the power of his resurrection', phrase:'the power of his resurrection', expectedCorpusVerse:[50,3,10], expected:'Phl 3:10' },
+  { sourcePoint:160, originalPhrase:'and the fellowship of his sufferings', phrase:'the fellowship of his sufferings', expectedCorpusVerse:[50,3,10], expected:'Phl 3:10' },
+  { sourcePoint:169, originalPhrase:'and increasing in the knowledge of god', phrase:'increasing in the knowledge of god', expectedCorpusVerse:[51,1,10], expected:'Col 1:10' },
+  { sourcePoint:187, originalPhrase:'with grace seasoned', phrase:'with grace seasoned', expectedCorpusVerse:[51,4,6], expected:'Col 4:6' },
+  { sourcePoint:188, originalPhrase:'and patience of hope', phrase:'patience of hope', expectedCorpusVerse:[52,1,3], expected:'1Th 1:3' },
+  { sourcePoint:230, originalPhrase:'and of a sound mind', phrase:'of a sound mind', expectedCorpusVerse:[55,1,7], expected:'2Ti 1:7' }
 ];
+
+const corpusSource = fs.readFileSync(path.join(process.cwd(), 'extension', 'kjv-corpus-verses.js'), 'utf8');
+const corpusVerses = [...corpusSource.matchAll(/\\[(\\d+),(\\d+),(\\d+),"([^"]*)"\\]/g)].map(match => ({
+  book:Number(match[1]), chapter:Number(match[2]), verse:Number(match[3]), text:match[4]
+}));
 
 async function searchExactKjvPhrase(page, item) {
   expect(item.phrase.split(/\s+/)).not.toContain('and');
