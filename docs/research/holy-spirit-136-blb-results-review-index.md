@@ -120,3 +120,12 @@ Across the 14 quoted variants, nine mapped target passages are returned, four ar
 ## Source-specific quoted KJV clause follow-up
 
 The quoted candidate-phrase comparison found four mapped target misses (candidates 19, 56, 62, and 114). A separate, not-yet-run plan now lists six exact KJV clause queries tied directly to Romans 8:28, Ephesians 2:19, Ephesians 3:16–17, and 2 Thessalonians 2:16: [source-specific quoted query plan](holy-spirit-136-source-specific-quoted-query-plan.md). These must remain separate searches and separate evidence from the original candidate phrases. Candidate 6 is excluded because its source mapping remains unresolved. No results or doctrinal conclusions are claimed until the live BLB searches are captured and reconciled.
+
+
+## Six source-specific quoted KJV clause searches — complete
+
+- Six separate live BLB KJV Criteria searches were executed in References & Double-click run [50994998830](https://github.com/arunamalrajmca/blb-suite/actions/runs/50994998830); artifact [17521210001](https://github.com/arunamalrajmca/blb-suite/actions/runs/50994998830/artifacts/17521210001), file `test-results/holy-spirit-136-source-specific-quoted-searches.jsonl`.
+- All six intended targets were returned: both Romans 8:28 clauses, Ephesians 2:19, Ephesians 3:16, Ephesians 3:17, and 2 Thessalonians 2:16.
+- Each search reported one occurrence in one verse on one page; each captured exactly one unique reference, zero duplicates, and an exact match to BLB's reported verse total. Aggregate: 6/6 target matches, 6/6 reconciled captures, zero mismatches.
+- The initial run did not select the new tests; the focused workflow selector was corrected to include their title prefix. The successful run confirms all six source-specific test titles executed. Playwright summary: 27 expected, 7 skipped, 0 unexpected, 0 flaky; the seven skips were older pagination diagnostic tests.
+- This resolves the source-specific retrieval misses for these six clauses. It does not approve candidate wording or final-126 membership. Candidate 6 remains unmapped. No production behavior changes; PR #1494 remains draft and unmerged.
