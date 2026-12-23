@@ -758,3 +758,26 @@ The owner explicitly approved all five Group 6 recommendations. These are resear
 - The corrected 120-query inventory remains unchanged.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## X. Owner-approved Group 7 source-context dispositions — 2026-12-23
+
+Under the owner's standing advance approval for recommendations in this source-context reconciliation workflow, the following Group 7 dispositions are accepted and recorded. This is research-review approval only; it does not authorize edits to the controlling 250-point source.
+
+| Point | Approved wording or disposition | Context and qualification |
+|---:|---|---|
+| 45 | Remove from the numbered Holy Spirit action list. If retained separately, describe the instruction to receive the brother who is weak in the faith without attributing that action to the Spirit. | Romans 14:1–12 addresses receiving and not judging a brother; it does not explicitly identify the Holy Spirit as the agent helping believers minister to weaker brethren. |
+| 46 | Replace “He gives us righteousness” with the direct contextual statement: **“The kingdom of God is not meat and drink; but righteousness, and peace, and joy in the Holy Ghost” (Rom. 14:17).** Do not state that the Spirit gives righteousness. | Romans 14:17 describes the character of the kingdom of God and places righteousness, peace, and joy “in the Holy Ghost”; it does not grammatically say that the Spirit gives these three things. |
+| 47 | Replace “He gives us peace” with the Romans 14:17 wording: **“The kingdom of God is … righteousness, and peace, and joy in the Holy Ghost” (Rom. 14:17).** Keep Romans 15:13 distinct: **“The God of hope fill you with all joy and peace in believing,”** with the stated purpose that believers may abound in hope through the power of the Holy Ghost. | Romans 14:17 locates peace in the Holy Ghost in its description of the kingdom. Romans 15:13 names the God of hope as the one who fills believers with joy and peace; the Spirit's power is expressly connected with abounding in hope. Do not collapse these grammatical relationships into “the Spirit gives us peace.” |
+| 48 | Replace “He gives us joy” with the Romans 14:17 wording: **“The kingdom of God is … righteousness, and peace, and joy in the Holy Ghost” (Rom. 14:17).** Keep Romans 15:13 distinct as the God of hope filling believers with joy and peace in believing. | Romans 14:17 describes joy in the Holy Ghost; Romans 15:13 identifies the God of hope as the one who fills believers with joy and peace. Neither verse should be paraphrased as an unqualified claim that the Spirit gives joy. |
+| 49 | Remove from the numbered Holy Spirit action list. If retained separately, state the direct instruction: **“Let us therefore follow after the things which make for peace, and things wherewith one may edify another” (Rom. 14:19).** | Romans 14:19 instructs believers to pursue peace and mutual edification; it does not explicitly identify the Spirit as the agent helping them do so. |
+
+### X.1 Change-control boundary
+
+- Group 7 points 45, 46, 47, 48, and 49 are accepted under the owner's standing advance approval for research-review recommendations.
+- Point 45 and point 49 are not retained as explicit Holy Spirit actions; their Christian instructions may be stated separately without Spirit-agency attribution.
+- Points 46–48 are narrowed to preserve the wording and grammatical relationships of Romans 14:17 and 15:13. “In the Holy Ghost” is not rewritten as “the Spirit gives.”
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
