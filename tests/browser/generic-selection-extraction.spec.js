@@ -189,3 +189,51 @@ test('generic selection from an unrelated webpage routes through the shared acti
   expect(outcome.destinations.length).toBeGreaterThan(0);
   expect(outcome.destinations.some(tab => tab.active)).toBe(true);
 });
+
+test('generic KJV clause from an unrelated webpage opens Criteria Search when its verse match is ambiguous', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'The just shall live by faith';
+    document.body.append(paragraph);
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+
+  const outcome = await extensionWorker.evaluate(async ({ text, sourceUrl }) => {
+    const sourceTab = (await chrome.tabs.query({ url: sourceUrl }))[0];
+    if (!sourceTab?.id) throw new Error('The unrelated source webpage tab was not found');
+    const searchBase = BLB_SEARCH_URL;
+    const result = await openSharedSelectionAction({
+      tabId: sourceTab.id,
+      tabUrl: sourceUrl,
+      text,
+      contextualReferenceResolved: true,
+      behavior: { activeIfNew: true, activateExisting: true }
+    });
+    const tabs = await chrome.tabs.query({});
+    return {
+      result,
+      searchBase,
+      searches: tabs
+        .filter(tab => String(tab.url || tab.pendingUrl || '').startsWith(searchBase))
+        .map(tab => ({ active: !!tab.active, url: tab.url || tab.pendingUrl || '' }))
+    };
+  }, { text: selectedText, sourceUrl: page.url() });
+
+  expect(outcome.result.ok).toBe(true);
+  expect(outcome.searches.length).toBeGreaterThan(0);
+  expect(outcome.searches.some(tab => new URL(tab.url).searchParams.has('Criteria'))).toBe(true);
+});
