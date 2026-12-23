@@ -74,7 +74,7 @@ function quoteBlbCriteriaClauses(value) {
   for (let i = 0; i < source.length; i++) {
     if (source[i] === '"') { inDoubleQuotes = !inDoubleQuotes; continue; }
     if (inDoubleQuotes) continue;
-    const match = source.slice(i).match(/^(AND|OR)\\b/i);
+    const match = source.slice(i).match(/^(AND|OR|NOT)\\b/i);
     if (!match || (i > 0 && /[\\w]/.test(source[i - 1])) ||
         (i + match[0].length < source.length && /[\\w]/.test(source[i + match[0].length]))) continue;
     const left = source.slice(start, i).trim();
@@ -858,7 +858,9 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   // phrases joined with OR. Resolve the union, not just the first phrase:
   // direct navigation is safe only when every matching term points to the
   // same single KJV verse.
-  const quotedTerms = [...source.matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
+  const normalizedSource = quoteBlbCriteriaClauses(source);
+  if (!normalizedSource) return null;
+  const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
   const terms = (quotedTerms.length ? quotedTerms : [source])
     .map(normalizeOmniboxSearchPhrase).filter(Boolean);
   if (!terms.length) return null;
@@ -1277,11 +1279,12 @@ async function handleBCommand(text, disposition = 'currentTab') {
 
 function caseSensitiveNativeSearchUrl(query) {
   const q = String(query || '').trim();
-  return buildBlbCriteriaSearchUrl(q) || BLB_SEARCH_URL + '?Criteria=';
+  return buildBlbCriteriaSearchUrl(q);
 }
 
 function openCaseSensitiveNativeSearch(query, disposition = 'currentTab') {
   const url = caseSensitiveNativeSearchUrl(query);
+  if (!url) return false;
   if (disposition === 'newForegroundTab') return openBlbDestination(url, true, true);
   if (disposition === 'newBackgroundTab') return openBlbDestination(url, false, false);
   return chrome.tabs.update({url});
@@ -4009,8 +4012,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return true;
         }
         if (criteriaSearchText) {
+          const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaSearchText);
+          if (!criteriaUrl) {
+            sendResponse({ok:false, reason:'invalid-criteria-query'});
+            return true;
+          }
           await openBlbDestination(
-            buildBlbCriteriaSearchUrl(criteriaSearchText),
+            criteriaUrl,
             !!behavior.activeIfNew,
             !!behavior.activateExisting
           );
@@ -4069,8 +4077,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ok:false, reason:'invalid-numbered-book-search'});
           return true;
         }
+        const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaBook.name);
+        if (!criteriaUrl) {
+          sendResponse({ok:false, reason:'invalid-criteria-query'});
+          return true;
+        }
         await openBlbDestination(
-          buildBlbCriteriaSearchUrl(criteriaBook.name),
+          criteriaUrl,
           !!behavior.activeIfNew,
           !!behavior.activateExisting
         );
