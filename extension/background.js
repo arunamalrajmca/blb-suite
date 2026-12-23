@@ -1336,7 +1336,7 @@ async function fetchPackagedJsonAssignment(filename, assignment, terminator, all
   if (!response.ok) {
     throw new Error('Unable to fetch packaged KJV search data ' + filename + ': HTTP ' + response.status);
   }
-  const source = await response.text();
+  const source = (await response.text()).replace(/\r\n?/g, '\n');
   const start = source.indexOf(assignment);
   // Match the build-time generator: terminator text can legitimately occur
   // inside a quoted phrase in the generated JavaScript payload, so the final
