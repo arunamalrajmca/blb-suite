@@ -82,17 +82,20 @@
       "DIRECT": 26,
       "REVISE": 4,
       "CRITERIA": 0
-    }
+    },
+    "status": "Four proposed replacements accepted and applied",
+    "structuredReviewBlobSha": "d6e519115f5bda0a121defcb81973ab835cf732a",
+    "replacementDecision": "ACCEPTED_AND_APPLIED"
   },
   "routing": {
     "markdownPath": "docs/research/controlling-114-query-routing-readiness-audit-2026-12-23.md",
-    "markdownBlobSha": "389cc785c3400170294a40c9e4096675b99d3f39",
+    "markdownBlobSha": "f2e3596020b02c39239ebce2fc85cb966ad50e1c",
     "jsonPath": "docs/research/controlling-114-query-routing-decisions-2026-12-23.json",
-    "jsonBlobSha": "588d898390a1568f767bc6fbd0acd23cf8c01ece",
+    "jsonBlobSha": "a67ed00ec9d7f811c8e12675de842fd9d66e641b",
     "entries": 114,
     "counts": {
-      "DIRECT": 110,
-      "REVISE": 4,
+      "DIRECT": 114,
+      "REVISE": 0,
       "CRITERIA": 0,
       "MULTIVERSE": 0,
       "EXCLUDE": 0
@@ -100,8 +103,8 @@
     "allRowsMatchInventory": true,
     "markdownDecisionRows": 114,
     "markdownCounts": {
-      "DIRECT": 110,
-      "REVISE": 4
+      "DIRECT": 114,
+      "REVISE": 0
     },
     "recommendationCounts": {
       "DIRECT": 114,
@@ -162,7 +165,7 @@
     "branch": "tools/local-live-blb-criteria-comparison",
     "blobSha": "f3d2d56155794eef47e1d14ec3cc8e89e6192cc6",
     "expectedCount": 114,
-    "inventoryMarkdownBlobSha": "60b44efca06f9d52e73c389eebd50c6510cca424"
+    "inventoryMarkdownBlobSha": "293752a05c5fe7def7fd4ec9049beba3d95ec471"
   },
   "boundaries": {
     "approvedSourceChanged": false,
