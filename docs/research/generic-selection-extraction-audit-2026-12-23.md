@@ -127,3 +127,36 @@ For each test, record the raw selection, normalized selection, explicit referenc
 The core extraction design is already corpus-driven and substantially site-independent. The main missing proof is a dedicated generic end-to-end regression suite, plus explicit characterization of the BLB-origin plain-text route. The 250-point work should strengthen validation, not narrow or dictate the generic feature.
 
 **No production code was changed. No source or inventory was changed. No pull request was opened or merged. No release was created.**
+
+
+## 8. 250-point source-to-inventory mapping check
+
+A mechanical comparison was performed against the approved 250-point source snapshot and the current controlling 114-entry inventory.
+
+| Measure | Result |
+|---|---:|
+| Numbered source points | 250 (IDs 1–250, continuous) |
+| Controlling phrase queries | 114 |
+| Distinct source points represented in the inventory | 110 |
+| Source points with no current inventory mapping | 140 |
+| Routing decisions | 114 |
+| Routing recommendation counts | 114 DIRECT; 0 REVISE; 0 CRITERIA; 0 MULTIVERSE; 0 EXCLUDE |
+| Inventory-to-routing row mismatches | 0 |
+| Four owner-approved replacement phrases present | 4/4 |
+
+The four replacement phrases checked were:
+
+- Point 49: `follow after the things which make for peace`
+- Point 131: `do exceeding abundantly above all that we ask or think`
+- Point 157: `among whom ye shine as lights in the world`
+- Point 211: `charity out of a pure heart`
+
+The 140 unmapped source-point IDs are:
+
+`1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 17, 19, 23, 24, 25, 26, 27, 33, 34, 36, 37, 38, 40, 41, 42, 43, 45, 46, 47, 48, 50, 51, 53, 54, 55, 56, 57, 59, 60, 61, 64, 65, 67, 72, 74, 75, 76, 78, 79, 80, 81, 83, 85, 86, 87, 88, 89, 91, 93, 94, 95, 96, 97, 98, 99, 100, 103, 105, 106, 107, 108, 109, 113, 114, 115, 118, 119, 122, 123, 126, 127, 132, 134, 137, 138, 140, 142, 143, 146, 147, 152, 154, 155, 159, 162, 163, 166, 173, 176, 177, 178, 180, 181, 182, 183, 191, 192, 193, 194, 195, 196, 199, 200, 201, 202, 205, 206, 212, 213, 214, 215, 216, 217, 218, 219, 220, 222, 223, 224, 225, 226, 234, 235, 236, 240, 241, 245, 249, 250`
+
+**Interpretation:** This is a source-point-to-curated-query mapping result, not a test of whether the generic runtime extractor can process all 250 source statements. The 114-entry inventory was intentionally curated and is not a complete index of every point. Several unmapped source points explicitly describe removals or consolidations (for example points 11, 43, 45, 50, 65, 67, 76, 81, 93–94, 113, 123, 126, 143, 162, 197, 206, 219, 249, and 250). Other unmapped points have no current phrase row; their absence must not be interpreted automatically as either an extraction defect or a confirmed editorial exclusion.
+
+**What remains unproven:** No execution of the production classifier against all 250 full source statements was performed in this audit. The GitHub source review and mapping comparison establish the architecture and inventory relationship, but not end-to-end runtime behavior for every point. That requires focused local extension/browser tests using the actual extension bundle and corpus.
+
+The correct next test is to feed representative source-point statements through the generic classifier without point IDs or whitelist assistance, then compare the extracted clauses and destinations against the approved phrase evidence. Include unmapped points as negative/qualification cases so the engine is not rewarded for manufacturing matches. This dataset must remain test-only; it must not become a runtime ruleset.
