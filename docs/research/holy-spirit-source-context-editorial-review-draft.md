@@ -329,7 +329,7 @@ This is a separate, later shell-only live validation batch for the 19 numbered s
 - Combined phrase/reference/URL/status failures: **0**.
 - 43 searches returned one KJV verse. The phrase “put on the new man” returned two KJV verses, Ephesians 4:24 and Colossians 3:10; both were expected and must be retained.
 - The previously unresolved Romans 6:4 search (“we are buried with him by baptism into death”) now returned Romans 6:4.
-- The `exactPhraseVerseCount` diagnostic metric is defective in this batch because it compares against verse-link labels (reference labels), not verse body text; its zero values are false negatives and are not used as evidence here.
+- The `exactPhraseVerseCount` diagnostic metric is defective in this batch because it compares against verse-link labels (reference labels), not verse body text; its zero values are false negatives and are not used as evidence here. A corrected offline metric-v2 report is now preserved as `results-metric-v2.json` and `results-metric-v2.csv` on the diagnostic branch: all 44 rows have complete verse-body text, all 44 phrases match, and the phrase-to-verse match count is 45 because the new-man phrase occurs in two expected verses. The original JSON/CSV remain unchanged.
 
 ### K.2 Phrase-to-reference evidence
 
