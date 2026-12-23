@@ -95,12 +95,36 @@ function quoteOneBlbCriteriaClause(clause) {
   const value = String(clause || '').trim();
   if (!value) return null;
   if (value.startsWith('"') || value.endsWith('"')) {
-    return value.startsWith('"') && value.endsWith('"') && value.length >= 2 ? value : null;
+    if (!value.startsWith('"') || !value.endsWith('"') || value.length < 2) return null;
+    let escaped = false;
+    for (let i = 1; i < value.length - 1; i++) {
+      if (escaped) { escaped = false; continue; }
+      if (value[i] === '\\\\') { escaped = true; continue; }
+      if (value[i] === '"') return null;
+    }
+    return escaped ? null : value;
   }
   const unwrapped = value.startsWith("'") && value.endsWith("'") && value.length >= 2
     ? value.slice(1, -1).trim() : value;
   if (!unwrapped || unwrapped.includes('"')) return null;
   return '"' + unwrapped + '"';
+}
+function extractSingleOuterQuotedPhrase(value) {
+  const source = String(value || '').trim();
+  if (source.length < 2) return null;
+  const quote = source[0];
+  if ((quote !== '"' && quote !== "'") || source[source.length - 1] !== quote) return null;
+  let escaped = false;
+  for (let i = 1; i < source.length - 1; i++) {
+    const character = source[i];
+    if (escaped) { escaped = false; continue; }
+    if (character === '\\\\') { escaped = true; continue; }
+    const wordApostrophe = quote === "'" && character === "'" && i > 0 &&
+      i + 1 < source.length && /[A-Za-z0-9]/.test(source[i - 1]) &&
+      /[A-Za-z0-9]/.test(source[i + 1]);
+    if (character === quote && !wordApostrophe) return null;
+  }
+  return escaped ? null : source.slice(1, -1).trim();
 }
 function buildBlbCriteriaSearchUrl(query) {
   const quoted = quoteBlbCriteriaClauses(query);
@@ -1138,17 +1162,14 @@ async function handleBCommand(text, disposition = 'currentTab') {
   // Quoted text is always a literal search phrase. Do not let any word
   // inside the quotes (for example "is" -> Isaiah) be interpreted as a
   // Bible-book command. This applies to both single and double quotes.
-  const quotedMatch = t.match(/^[\s]*([\"\']).*\1[\s]*$/);
-  if (quotedMatch) {
-    const phrase = t.replace(/^[\s]*([\"\'])|([\"\'])[\s]*$/g, "").trim();
+  const phrase = extractSingleOuterQuotedPhrase(t);
+  if (phrase !== null) {
     if (phrase) {
       // Quoting means literal phrase semantics, but it must not bypass the
       // exact single-result optimization. A quoted phrase with exactly one
       // KJV verse match opens that verse directly; multiple/zero matches keep
       // the established native BLB quoted-search behavior.
-      // Multi-word exact phrase matching scans only the normalized verse
-      // entries. Defer the larger word→verse index unless this is a single word.
-      if (/\s/.test(normalizeOmniboxSearchPhrase(phrase))) {
+      if (/\\s/.test(normalizeOmniboxSearchPhrase(phrase))) {
         await ensureKjvVerseEntriesLoaded();
       } else {
         await ensureKjvVerseCorpusLoaded();
@@ -1270,6 +1291,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
   const f=parseSearchInputForFallback(t);
   const criteriaUrl = f.searchCriteria ? buildBlbCriteriaSearchUrl(f.searchCriteria) : BLB_SEARCH_URL + '?Criteria=';
   if (!f.searchCriteria && f.searchBookNumber===null && f.searchCsr===null) { redirectToHomepage(); return; }
+  if (f.searchCriteria && !criteriaUrl) { redirectToHomepage(); return; }
   let url = criteriaUrl;
   if (f.searchCsr!==null) url += `&csr=${f.searchCsr}`;
   chrome.tabs.update({url});
