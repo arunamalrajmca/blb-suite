@@ -2,7 +2,7 @@
   "description": "Live BLB validation input for the owner-approved controlling 114-entry KJV phrase inventory. The 21 editorially revised phrases have passed fresh live BLB exact KJV phrase validation; the other retained phrases preserve their earlier baseline validation evidence. This input does not authorize production routing, PR merge, or release.",
   "expectedCount": 114,
   "inventoryPath": "final-126-corrected-120-query-inventory.md",
-  "inventoryBlobSha": "29b5059cef8763ab842341643530744f66386009",
+  "inventoryBlobSha": "60b44efca06f9d52e73c389eebd50c6510cca424",
   "sourcePath": "docs/research/revised-holy-spirit-250-point-source.md",
   "sourceBranch": "research/apply-approved-group-w-source-dispositions",
   "sourceBlobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
@@ -595,7 +595,7 @@
       "sourcePoint": 14,
       "originalPhrase": "",
       "phrase": "raised up Christ from the dead",
-      "reference": "Rom 8:11; Rom 6:4",
+      "reference": "Rom 8:11; Rom 6:4; Col 2:12",
       "reason": "GOOD ANCHOR — FINAL QUERY"
     },
     {
