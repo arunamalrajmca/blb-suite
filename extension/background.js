@@ -140,7 +140,7 @@ function buildBlbCriteriaSearchUrl(query) {
   if (!quoted) return null;
   const encoded = encodeURIComponent(quoted).replace(/%20/g, '+')
     .replace(/[!'()*]/g, character => '%' + character.charCodeAt(0).toString(16).toUpperCase());
-  return BLB_SEARCH_URL + '?Criteria=' + encoded;
+  return BLB_SEARCH_URL + '?Criteria=' + encoded + '&t=KJV#s=s_primary_0_1';
 }
 const bookData = BOOKS;
 const DEFAULT_HOMEPAGE_URL = BLB_HOME_URL;
@@ -1303,8 +1303,8 @@ async function handleBCommand(text, disposition = 'currentTab') {
   if (!f.searchCriteria && f.searchBookNumber===null && f.searchCsr===null) { redirectToHomepage(); return; }
   if (f.searchCriteria && !criteriaUrl) { redirectToHomepage(); return; }
   let url = criteriaUrl;
-  if (f.searchCsr!==null) url += `&csr=${f.searchCsr}`;
-  else if (f.searchBookNumber!==null) url += `#s=s_primary_${f.searchBookNumber}_1`;
+  if (f.searchCsr!==null) url = url.replace('#s=s_primary_0_1', `&csr=${f.searchCsr}#s=s_primary_0_1`);
+  else if (f.searchBookNumber!==null) url = url.replace('#s=s_primary_0_1', `#s=s_primary_${f.searchBookNumber}_1`);
   chrome.tabs.update({url});
 }
 
