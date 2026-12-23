@@ -666,3 +666,26 @@ The owner explicitly approved the following Group 2 dispositions for this resear
 - The corrected 120-query inventory remains unchanged.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## T. Owner-approved Group 3 source-correction dispositions — 2026-12-23
+
+The owner explicitly approved the following Group 3 dispositions for this research review only. This approval does **not** authorize editing the controlling 250-point source, the corrected 120-query inventory, or production code.
+
+| Point | Approved wording or disposition | Editorial basis |
+|---:|---|---|
+| 126 | Remove the added phrase “through His Word” and consolidate with point 127, retaining the direct wording: **“strengthened with might by His Spirit in the inner man.”** | Ephesians 3:16 explicitly identifies God's Spirit as the source of strengthening in the inner man, but does not say “through His Word.” Point 127 already records the direct Spirit-strengthening statement. |
+| 147 | Remove the unsupported mind-protection explanation from the numbered Holy Spirit actions. If retained separately outside that list, state: **“The helmet is the helmet of salvation.”** Keep the sword-of-the-Spirit wording with point 146. | Ephesians 6:17 identifies the helmet as salvation and separately identifies the sword of the Spirit as the Word of God; it does not state that the Spirit protects the mind through the Word by means of the helmet. |
+| 152 | **“The fruits of righteousness are by Jesus Christ, unto the glory and praise of God.”** | Philippians 1:11 attributes the fruits of righteousness to Jesus Christ; it does not identify the Holy Spirit as the agent who fills believers with them. This is a Christological statement, not an explicit Holy Spirit action. |
+| 163 | Remove the claim about speaking heavenly conversations. If retained separately outside the numbered Holy Spirit actions, state: **“Our conversation (citizenship/commonwealth) is in heaven, from whence also we look for the Saviour.”** | In Philippians 3:20, “conversation” refers to citizenship/commonwealth, not spoken conversation. The verse does not describe the Spirit helping believers speak heavenly conversations. |
+| 196 | Remove the Spirit attribution and consolidate with point 197; do not retain it as a separate Spirit-action claim. | The immediate context, 2 Thessalonians 2:16–17, identifies the Lord Jesus Christ and God the Father in the comfort and establishment described. Point 197 already records the Father-and-Son statement. |
+
+### T.1 Change-control boundary
+
+- Group 3 points 126, 147, 152, 163, and 196 have the owner's explicit approval for the research-review dispositions above.
+- Points 147 and 163 may be retained separately as non-Spirit statements, but not as numbered Holy Spirit actions.
+- Point 126 is consolidated with point 127; point 196 is consolidated with point 197.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
