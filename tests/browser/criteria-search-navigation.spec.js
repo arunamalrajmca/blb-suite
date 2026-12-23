@@ -290,27 +290,27 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
     source: BLB_SEARCH_URL
   }));
   expect(result.plain).toBe(
-    result.source + '?Criteria=%22that+I+may+make+it+manifest%2C+as+I+ought+to+speak%22'
+    result.source + '?Criteria=%22that+I+may+make+it+manifest%2C+as+I+ought+to+speak%22&t=KJV#s=s_primary_0_1'
   );
   expect(result.alreadyQuoted).toBe(result.plain);
   expect(result.boolean).toBe(
-    result.source + '?Criteria=%22faith%22+AND+%22hope%22+OR+%22two+words%22'
+    result.source + '?Criteria=%22faith%22+AND+%22hope%22+OR+%22two+words%22&t=KJV#s=s_primary_0_1'
   );
-  expect(result.unaryNot).toBe(result.source + '?Criteria=NOT+%22hope%22');
-  expect(result.andNot).toBe(result.source + '?Criteria=%22faith%22+AND+NOT+%22hope%22');
+  expect(result.unaryNot).toBe(result.source + '?Criteria=NOT+%22hope%22&t=KJV#s=s_primary_0_1');
+  expect(result.andNot).toBe(result.source + '?Criteria=%22faith%22+AND+NOT+%22hope%22&t=KJV#s=s_primary_0_1');
   expect(result.quotedBooleanWord).toBe(
-    result.source + '?Criteria=%22faith+AND+hope%22'
+    result.source + '?Criteria=%22faith+AND+hope%22&t=KJV#s=s_primary_0_1'
   );
   expect(result.apostrophe).toBe(
-    result.source + '?Criteria=%22the+LORD%27S+word%22'
+    result.source + '?Criteria=%22the+LORD%27S+word%22&t=KJV#s=s_primary_0_1'
   );
   expect(result.reservedCharacters).toBe(
-    result.source + '?Criteria=%22grace+%26+truth+%2B+love+%23hope%22'
+    result.source + '?Criteria=%22grace+%26+truth+%2B+love+%23hope%22&t=KJV#s=s_primary_0_1'
   );
   expect(result.malformed).toBe(null);
   expect(result.nestedQuotes).toBe(null);
   expect(result.multiClauseInput).toBe(null);
   expect(result.caseSensitive).toBe(result.plain);
-  expect(result.plain).not.toContain('&t=KJV');
-  expect(result.plain).not.toContain('#s=s_primary_0_1');
+  expect(result.plain).toContain('&t=KJV');
+  expect(result.plain).toContain('#s=s_primary_0_1');
 });
