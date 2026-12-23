@@ -1103,3 +1103,17 @@ The three deferred phrases remain excluded. No final-126 membership decision or 
 The corrected inventory file is on `diagnostics/live-blb-criteria-comparison-results`; it is not included in PR #1486 or PR #1496. PR #1486 is the separate experimental residual-quality branch, not the inventory PR. The historical `final-query-to-revised-source-alignment.md` preserves the pre-correction 126-row alignment table and its earlier disposition; use its linked corrected 120-query inventory for current membership. Its statement column is historical and differs from the current source for nine inventory mappings (points 20, 28, 30, 70, 156, 164, 174, 185, and 246). Use the current 250-point source snapshot for those statements; the inventory phrases and their expected references remain aligned.
 
 This cross-check found no remaining source-to-inventory mapping or count inconsistency. It does not certify a complete fresh contextual audit of all 250 points or doctrinal approval of all 120 queries. Both PRs remain draft and unmerged; no merge or release is authorized.
+
+
+## User-manually confirmed live BLB results for corrected inventory phrases — 2026-12-23
+
+After the final source/inventory cross-check, the owner manually opened the official Blue Letter Bible KJV Criteria Search links for both corrected phrases and confirmed that each search **opens its respective verse**:
+
+| Inventory row | Source point | Exact corrected phrase | User-confirmed destination |
+|---:|---:|---|---|
+| 19 | 90 | `cleanse ourselves from all filthiness of the flesh` | 2 Corinthians 7:1 |
+| 52 | 208 | `to the obtaining of the glory of our Lord Jesus Christ` | 2 Thessalonians 2:14 |
+
+**Validation method:** User manually opened the official BLB KJV Criteria Search links and reported that each opens its respective verse. This is direct user-reported manual live validation, not an automated Playwright run or a result captured by the local batch runner.
+
+These two corrected phrases therefore have fresh live BLB confirmation in addition to the repository KJV-corpus exact-phrase check. This evidence applies only to these two phrases; it does not constitute a fresh live validation of all 120 inventory queries. The corrected 120-query inventory remains on the separate diagnostics branch and is not added to this PR. No inventory membership, source wording, production code, routing, package, or release artifact is changed by this evidence update. PR #1496 remains draft and unmerged.
