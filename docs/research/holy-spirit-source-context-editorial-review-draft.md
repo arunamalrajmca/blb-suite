@@ -416,20 +416,55 @@ This is a separate, later shell-only live validation batch for the 19 numbered s
 
 ### L.3 Candidate inventory arithmetic — not final membership approval
 
-The recorded candidate reconciliation reports 70 KEEP candidates plus 56 unique replacement queries, giving 126 retained candidate phrases. Five cross-group semantic overlaps have a recommended consolidation to 121 distinct search intents:
+The recorded candidate reconciliation reports 70 KEEP candidates plus 56 unique replacement queries, giving 126 historical retained candidate phrases. The earlier five-overlap recommendation to 121 distinct search intents is provisional and is superseded as a search-phrase recommendation for points 188 and 209: their combined “keep” phrases contain standalone “and” and must be represented by separate exact KJV Criteria searches. Three other proposed semantic overlaps remain; 123 is therefore only provisional distinct-intent arithmetic, not approved inventory membership:
 
 | Source point | Remove | Keep |
 |---:|---|---|
 | 29 | 'we cry abba father' | 'the Spirit of adoption, whereby we cry, Abba, Father' |
 | 84 | 'the inward man' | 'the inward man is renewed day by day' |
-| 188 | 'work of faith' | 'work of faith, and labour of love, and patience of hope' |
-| 209 | 'everlasting consolation and good hope' | 'everlasting consolation and good hope through grace' |
+| 188 | The earlier combined replacement phrase is not a valid quoted Criteria query because it contains standalone “and”. Use three separate exact KJV anchors: `work of faith`; `labour of love`; `patience of hope in our Lord Jesus Christ`. |
+| 209 | The earlier combined replacement phrase is not a valid quoted Criteria query because it contains standalone “and”. Use two separate exact KJV anchors: `everlasting consolation`; `good hope through grace`. |
 | 243 | 'a pattern of good works' | 'in all things shewing thyself a pattern of good works' |
 
 The 126-row inventory remains the historical retained candidate set; 121 is a distinct-intent recommendation, not a user-approved production set. The accessible 136-candidate reconciliation workbook explicitly records **0 final-126 membership decisions**, so it cannot be used to reconstruct or edit the 126 rows. The exact row-level final-126 review/alignment files are not present in the accessible repository branch or Library results retrieved for this follow-up. Do not infer final membership from the 136-row workbook or from the 44-query batch.
 
 ### L.4 Completion boundary
 
-This research pass has completed the available 44-query evidence reconciliation and the 250-point editorial coverage cross-check. It has not resolved the owner-held references (193 and 249), approved the 173/174 source correction, or finalized the row-level 126/121 candidate inventory. Those items remain explicitly open rather than being guessed or silently changed.
+This research pass has completed the available 44-query evidence reconciliation, the supplemental five-phrase live BLB validation for points 188 and 209 (including the isolated retry that resolved the one incomplete capture), and the 250-point editorial coverage cross-check. It has not resolved the owner-held references (193 and 249), approved the 173/174 source correction, or finalized the row-level 126/123 candidate inventory. Those items remain explicitly open rather than being guessed or silently changed.
 
 No controlling source text, frozen 120-query inventory, final 126-candidate membership, production routing, extension code, package, or release artifact is modified by this draft. PR #1496 remains a draft research document and is not approved for merge.
+
+
+## M. Supplemental live BLB validation for points 188 and 209 — 2026-12-23
+
+This follow-up resolves the incomplete capture for the five clause-level searches proposed for points 188 and 209. All searches used real Playwright navigations to official Blue Letter Bible KJV Criteria pages in a separate temporary Chromium profile with no extension loaded.
+
+### M.1 Consolidated outcomes
+
+| Point | Exact quoted KJV Criteria phrase | Returned KJV references | Outcome |
+|---:|---|---|---|
+| 188 | `work of faith` | 1 Thessalonians 1:3; 2 Thessalonians 1:11 | PASS — both verse bodies contain the exact phrase. |
+| 188 | `labour of love` | 1 Thessalonians 1:3; Hebrews 6:10 | PASS — both verse bodies contain the exact phrase. |
+| 188 | `patience of hope in our Lord Jesus Christ` | 1 Thessalonians 1:3 | PASS — the verse body contains the exact phrase. |
+| 209 | `everlasting consolation` | 2 Thessalonians 2:16 | PASS — the verse body contains the exact phrase. |
+| 209 | `good hope through grace` | 2 Thessalonians 2:16 | PASS — the verse body contains the exact phrase. |
+
+### M.2 Run accounting and artifacts
+
+- Initial clause-follow-up batch: 5/5 attempted; 4 successful and 1 incomplete capture. The incomplete `work of faith` capture returned HTTP 200 but no verse links, so it was not treated as a no-results outcome.
+- Isolated retry of `work of faith`: 1/1 successful; HTTP 200; two unique KJV verse links; no navigation or page errors.
+- Effective final evidence: **5/5 distinct phrase searches have usable results**. The retry supplies the missing capture without rerunning or replacing the four successful earlier searches.
+- Initial batch artifacts: `artifacts/point-188-209-clause-followup-20261223/results.json`, `.csv`, and `checkpoint.json`.
+- Retry artifacts: `artifacts/point-188-work-of-faith-retry-20261223/results.json`, `.csv`, and `checkpoint.json`.
+- The diagnostic `exactPhraseVerseCount` field is zero in these captures despite the exact phrase being visible in the returned KJV verse-body text. Do not use that field as a phrase-match verdict; inspect the captured verse bodies and returned references.
+- One-verse results require no pagination. The two multi-verse results (`work of faith` and `labour of love`) captured both returned references in the available result page.
+
+### M.3 Reconciliation and limits
+
+- Point 188's original wording contains three separate exact KJV fragments. The standalone conjunction “and” is not included in any Criteria query. All three fragments retrieve 1 Thessalonians 1:3; the first two also retrieve additional KJV occurrences in 2 Thessalonians 1:11 and Hebrews 6:10 respectively.
+- Point 209's original wording contains two separate exact KJV fragments. Both retrieve 2 Thessalonians 2:16. They are not combined across standalone “and”.
+- These results validate phrase retrieval and the returned verse references. They do not independently establish the full source claim, doctrinal interpretation, or final-126 inventory membership.
+- The earlier proposed combined “keep” phrases for points 188 and 209 must not be used as quoted Criteria search terms. Retain the clause-level phrases above as validated diagnostic anchors only; do not alter the frozen 120-query inventory or assert that these five phrases are final-126 members.
+- The earlier five-overlap/121 distinct-intent proposal is no longer a valid phrase-query recommendation for points 188 and 209. Three other semantic overlap proposals remain provisional; 123 is only arithmetic for those remaining proposed consolidations, not a verified or approved final inventory count.
+
+**Disposition:** Accept the five clause-level phrases as live-validated BLB retrieval anchors with the additional references recorded above. The 250-point controlling source, frozen 120-query inventory, final-126 membership, production routing, extension code, packages, and release artifacts remain unchanged.
