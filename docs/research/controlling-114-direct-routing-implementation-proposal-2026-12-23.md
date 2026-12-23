@@ -1,7 +1,7 @@
 # Controlling 114 DIRECT recommendations — production implementation proposal
 
 **Date:** 2026-12-23  
-**Status:** implementation proposal and test-only review diff; not merged and not released.  
+**Status:** implementation proposal and test-only review diff; focused CI passed 114/114 routing cases; not merged and not released.  
 **Baseline:** `main` at `55bcc438f9a33dfed5270742f30862051fdb9d56`.  
 **Controlling inventory:** 114 entries; Markdown blob `293752a05c5fe7def7fd4ec9049beba3d95ec471`.  
 **Routing decisions:** `controlling-114-query-routing-decisions-2026-12-23.json`, blob `a67ed00ec9d7f811c8e12675de842fd9d66e641b`.  
@@ -78,14 +78,15 @@ The new test adds complete 114/114 inventory coverage through the selection-rout
 
 ## 7. Validation plan and acceptance criteria
 
-The draft PR CI must establish:
+### Completed focused CI
 
-1. The changed Playwright spec passes syntax and test discovery.
-2. All 114 cases execute against the real extension worker and normalized KJV corpus.
-3. All 114 open the expected exact-match verse URL.
-4. No case is sent to MultiVerse.
-5. No errors occur, and requested tab behavior is preserved.
-6. Existing unique/ambiguous/OR and mixed-reference tests in the spec remain green.
+- References & Double-click workflow: [run 51316281613](https://github.com/arunamalrajmca/blb-suite/actions/runs/51316281613) — success.
+- Focused behavior job: 33/33 tests completed; 27 passed, 0 failed, 6 skipped.
+- The new 114-case regression passed: **114/114 expected direct verse destinations**, with zero errors and zero MultiVerse calls.
+- Existing unique/ambiguous/OR and mixed-reference tests in the selected spec passed.
+- HARD-GATE: [run 51316281426](https://github.com/arunamalrajmca/blb-suite/actions/runs/51316281426) — success.
+- CI Checkpoint Contract Validation: [run 51316281427](https://github.com/arunamalrajmca/blb-suite/actions/runs/51316281427) — success.
+- Repository-wide AST audit scope classifier ran; full repository-wide AST audit stages were correctly skipped for this test-only change.
 
 A passing browser test proves the local production classifier and routing path behave as expected for these 114 inputs. It does not rerun BLB's live search engine; live BLB result evidence is separately preserved in the controlling validation artifacts.
 
