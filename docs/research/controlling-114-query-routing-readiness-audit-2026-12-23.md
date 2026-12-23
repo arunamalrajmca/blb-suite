@@ -1,7 +1,7 @@
 # 114-Entry Live BLB Validation and Routing-Readiness Audit
 
 **Date:** 2026-12-23  
-**Status:** Complete — reconciled research audit only; four validated replacement phrases remain pending separate owner approval before inventory changes or production implementation.
+**Status:** Complete — reconciled research audit only; four owner-approved validated replacement phrases have been applied to the controlling research inventory; production implementation remains unauthorized.
 
 ## 1. Executive result
 
@@ -12,7 +12,7 @@
 - Current 114 phrases reconcile to **93 baseline-evidence phrases + 21 fresh-evidence phrases**.
 - All 114 have traceable result records, HTTP 200, one unique KJV verse link, and one exact contiguous KJV phrase match.
 - All 114 exact-match result references are singular. **No current entry qualifies for MULTIVERSE.**
-- Routing recommendations: **DIRECT 110; CRITERIA 0; MULTIVERSE 0; REVISE 4; EXCLUDE 0.**
+- Routing recommendations: **DIRECT 114; CRITERIA 0; MULTIVERSE 0; REVISE 0; EXCLUDE 0.**
 
 ## 2. Validation reconciliation
 
@@ -39,7 +39,7 @@ The earlier 119-query run had five multi-verse searches. The `created all things
 - **DIRECT:** one exact phrase-match verse, unique KJV link, reference agrees, and no unresolved contextual/editorial qualification that makes the phrase a poor standalone trigger.
 - **CRITERIA:** the search is technically single-verse, but the phrase is partial, context-dependent, needs qualification/consolidation, or has reference metadata that should be clarified. Keep the Criteria results rather than automatically opening a verse.
 - **MULTIVERSE:** reserved for a phrase with multiple distinct exact-match verse results that are all intended. None remain in this 114-entry set.
-- **REVISE:** reserved for a phrase that should be replaced by a better-supported, complete KJV anchor. Four entries are REVISE; each proposed replacement has passed fresh live BLB validation, but none has been applied to the controlling inventory.
+- **REVISE:** reserved for a phrase that should be replaced by a better-supported, complete KJV anchor. All four owner-approved replacements have now been applied; no REVISE entries remain.
 - **EXCLUDE:** reserved for an anchor that should not be used at all. None of the 114 retained entries require a new exclusion in this audit.
 
 ## 4. Consolidated decision table
@@ -51,7 +51,7 @@ The earlier 119-query run had five multi-verse searches. The `created all things
 | 3 | 16 | our old man is crucified with him | Rom 6:6 | Rom 6:6 | Fresh 21 | **DIRECT** |
 | 4 | 18 | fruit unto holiness | Rom 6:22 | Rom 6:22 | Baseline 119 | **DIRECT** |
 | 5 | 31 | the manifestation of the sons of god | Rom 8:19 | Rom 8:19 | Baseline 119 | **DIRECT** |
-| 6 | 49 | follow after the things | Rom 14:19 | Rom 14:19 | Baseline 119 | **REVISE** |
+| 6 | 49 | follow after the things which make for peace | Rom 14:19 | Rom 14:19 | Replacement validation | **DIRECT** |
 | 7 | 49 | things wherewith one may edify another | Rom 14:19 | Rom 14:19 | Baseline 119 | **DIRECT** |
 | 8 | 52 | peace in believing | Rom 15:13 | Rom 15:13 | Baseline 119 | **DIRECT** |
 | 9 | 58 | spiritual things with spiritual | 1Co 2:13 | 1Co 2:13 | Baseline 119 | **DIRECT** |
@@ -71,14 +71,14 @@ The earlier 119-query run had five multi-verse searches. The `created all things
 | 23 | 120 | holy temple in the lord | Eph 2:21 | Eph 2:21 | Baseline 119 | **DIRECT** |
 | 24 | 121 | his holy apostles | Eph 3:5 | Eph 3:5 | Baseline 119 | **DIRECT** |
 | 25 | 128 | grounded in love | Eph 3:17 | Eph 3:17 | Baseline 119 | **DIRECT** |
-| 26 | 131 | do exceeding abundantly above | Eph 3:20 | Eph 3:20 | Baseline 119 | **REVISE** |
+| 26 | 131 | do exceeding abundantly above all that we ask or think | Eph 3:20 | Eph 3:20 | Replacement validation | **DIRECT** |
 | 27 | 135 | unto the edifying of itself in love | Eph 4:16 | Eph 4:16 | Fresh 21 | **DIRECT** |
 | 28 | 139 | in all goodness | Eph 5:9 | Eph 5:9 | Baseline 119 | **DIRECT** |
 | 29 | 148 | he which hath begun a good work in you | Phl 1:6 | Phl 1:6 | Fresh 21 | **DIRECT** |
 | 30 | 149 | that your love may abound yet more | Phl 1:9 | Phl 1:9 | Fresh 21 | **DIRECT** |
 | 31 | 150 | approve things that are excellent | Phl 1:10 | Phl 1:10 | Baseline 119 | **DIRECT** |
 | 32 | 151 | without offence till the day of christ | Phl 1:10 | Phl 1:10 | Baseline 119 | **DIRECT** |
-| 33 | 157 | in the midst of a crooked | Phl 2:15 | Phl 2:15 | Baseline 119 | **REVISE** |
+| 33 | 157 | among whom ye shine as lights in the world | Phl 2:15 | Phl 2:15 | Replacement validation | **DIRECT** |
 | 34 | 161 | press toward the mark | Phl 3:14 | Phl 3:14 | Baseline 119 | **DIRECT** |
 | 35 | 168 | be filled with the knowledge of his will | Col 1:9 | Col 1:9 | Baseline 119 | **DIRECT** |
 | 36 | 169 | walk worthy of the lord | Col 1:10 | Col 1:10 | Baseline 119 | **DIRECT** |
@@ -96,7 +96,7 @@ The earlier 119-query run had five multi-verse searches. The `created all things
 | 48 | 208 | to the obtaining of the glory of our Lord Jesus Christ | 2Th 2:14 | 2Th 2:14 | Baseline 119 | **DIRECT** |
 | 49 | 209 | good hope through grace | 2Th 2:16 | 2Th 2:16 | Baseline 119 | **DIRECT** |
 | 50 | 210 | direct your hearts into the love of God | 2Th 3:5 | 2Th 3:5 | Fresh 21 | **DIRECT** |
-| 51 | 211 | charity out of a | 1Ti 1:5 | 1Ti 1:5 | Baseline 119 | **REVISE** |
+| 51 | 211 | charity out of a pure heart | 1Ti 1:5 | 1Ti 1:5 | Replacement validation | **DIRECT** |
 | 52 | 221 | nourished up in the words of faith | 1Ti 4:6 | 1Ti 4:6 | Baseline 119 | **DIRECT** |
 | 53 | 227 | follow after righteousness, godliness | 1Ti 6:11 | 1Ti 6:11 | Fresh 21 | **DIRECT** |
 | 54 | 228 | fight the good fight of faith | 1Ti 6:12 | 1Ti 6:12 | Baseline 119 | **DIRECT** |
@@ -189,7 +189,7 @@ Entry #64 / source point 14 uses `raised up Christ from the dead`. The owner con
 ## 7. Stale 119-entry references
 
 - The controlling Markdown inventory now states 114 entries and replaces the former 119-query inventory.
-- The active validation input `corrected-120-query-live-blb-input.json` declares `expectedCount: 114` and points to the current inventory blob SHA `60b44efca06f9d52e73c389eebd50c6510cca424`. Its point 14 reference metadata matches the owner-confirmed all-related-references convention; the four proposed replacement phrases remain unapplied.
+- The active validation input `corrected-120-query-live-blb-input.json` declares `expectedCount: 114` and points to the current inventory blob SHA `293752a05c5fe7def7fd4ec9049beba3d95ec471`. Its point 14 reference metadata matches the owner-confirmed all-related-references convention; the four proposed replacement phrases remain unapplied.
 - The approved source SHA in the active validation input still matches the approved 250-point source.
 - Earlier 119-query reports and raw artifacts remain in the repository as historical evidence and must not be treated as current controlling inputs.
 - Repository code search did not return matching indexed hits for the checked active-input query; this is not a complete branch-wide scan. The directly fetched controlling inventory and active validation input were verified.
