@@ -116,7 +116,9 @@ async function main() {
             ...verse,
             verseText: verseTextByReference.get(verse.reference) || ''
           }));
-          const metricAvailable = verses.length > 0 && verses.every(verse => verse.verseText);
+          const metricAvailable = verses.length > 0 &&
+            Number(previous.uniqueKjvVerseLinkCount || verses.length) <= verses.length &&
+            verses.every(verse => verse.verseText);
           return {
             ...previous,
             legacyExactPhraseSnippetVerseCount: previous.exactPhraseVerseCount,
@@ -208,7 +210,11 @@ async function main() {
           ...verse,
           verseText: verseTextByReference.get(verse.reference) || ''
         }));
-        const phraseMatchMetricAvailable = verseRows.length > 0 && verseRows.every(verse => verse.verseText);
+        // The JSON report intentionally retains at most 30 verse rows. If a result has
+        // more than 30 references, do not publish a count that cannot be audited
+        // from the saved verseText records.
+        const phraseMatchMetricAvailable = verseRows.length > 0 && verseRows.length <= 30 &&
+          verseRows.every(verse => verse.verseText);
         const exactPhraseVerseCount = phraseMatchMetricAvailable
           ? countExactPhraseVerseMatches(verseRows, row.phrase)
           : null;
