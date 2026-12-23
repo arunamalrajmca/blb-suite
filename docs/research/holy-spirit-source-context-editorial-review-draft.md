@@ -1019,3 +1019,19 @@ This is the single consolidated final review group for every remaining numbered 
 - The corrected 120-query inventory remains unchanged. No phrase is added, removed, or reinstated in that inventory by this review.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## Final audit corrections applied to the controlling source — 2026-12-23
+
+Following the owner's approval, the final audit corrections were applied to `docs/research/revised-holy-spirit-250-point-source.md` and included in this PR.
+
+- 37 source points received targeted editorial line replacements.
+- Corrections address unsupported Spirit attribution, KJV wording, grammatical agency, context, and the point 173/174 distinction.
+- Point 193 now cites 1 Thessalonians 1:6; point 249 is removed as a numbered Holy Spirit action.
+- Source numbering was rechecked: exactly 250 points, IDs 1–250 each present once, with no missing or duplicate IDs.
+- KJV phrase checks were run against the repository's KJV corpus for the reviewed replacement wording, including a final exact-wording correction to Romans 2:6.
+- This is not a claim that all 250 points have received a complete fresh contextual audit. The 15 partial-coverage qualifications and the unavailable tranche-report limitation remain part of the audit record.
+- The corrected 120-query inventory remains unchanged at 120 distinct query rows mapped to 115 source-point IDs. The three deferred phrases remain excluded.
+- No production code, routing, package, or release artifact changed.
+
+The source and review are included in PR #1496. It remains open, draft, and unmerged. Source-edit approval does not authorize merging or release.
