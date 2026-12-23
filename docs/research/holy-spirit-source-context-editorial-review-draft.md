@@ -270,3 +270,19 @@ The existing 19-search live batch and the separate point 33 follow-up remain ind
 - No destination export result by itself establishes the theological claim or the identity of the Spirit as an agent.
 
 **No new BLB searches were run in this reconciliation.** No successful live searches were repeated. The destination JSON remains diagnostic evidence; it was not modified.
+
+
+## I. Point-numbering correction for earlier conversational tables
+
+A comparison against the controlling source's explicit 1-based numbering found that some earlier conversational audit tables drifted from the source point numbers. Do not use those earlier table labels as the numbering authority. The fixture's point IDs and this draft's register are keyed to the controlling source.
+
+Examples checked directly against the source:
+- **74** is the sealing statement (2 Corinthians 1:22; Ephesians 1:13 and 4:30).
+- **75** is the earnest/pledge statement (2 Corinthians 1:22 and 5:5).
+- **76** is the statement about not being ignorant of Satan's devices (2 Corinthians 2:11).
+- **77** is God's leading in triumph (2 Corinthians 2:14).
+- **78** is the epistle-of-Christ statement (2 Corinthians 3:3).
+- **101** is the Spirit in believers' hearts crying “Abba, Father” (Galatians 4:6); **102** is the children-of-promise statement (Galatians 4:28); **103** is the Hagar/Sarah allegory (Galatians 4:29); **104** is waiting for the hope of righteousness by faith (Galatians 5:5); **105** is walking in the Spirit (Galatians 5:16).
+- **151** is the prayer for sincerity and being without offence (Philippians 1:10); **152** is the fruits of righteousness by Jesus Christ (Philippians 1:11); **153** is the conversation becoming the gospel of Christ (Philippians 1:27); **154** concerns not being terrified by adversaries (Philippians 1:28); **155** is fellowship of the Spirit (Philippians 2:1); **156** is the connected mind-of-Christ exhortation (Philippians 2:1–5).
+
+This is a numbering correction only. It does not change any source wording, disposition, query inventory, or production behavior. Use the exact source number in the controlling file for every future reference.
