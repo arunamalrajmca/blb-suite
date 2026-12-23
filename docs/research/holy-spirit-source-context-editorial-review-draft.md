@@ -516,3 +516,32 @@ The other two validated phrases, `work of faith` and `good hope through grace`, 
 - **136** — experimental candidate workbook; 60 rows have batch-review notes, but its Summary explicitly records zero final-126 membership decisions.
 
 No source text, frozen 120-query production inventory, candidate membership file, production routing, extension code, package, or release was changed by this recovery. The recovered branch was read-only. PR #1496 remains draft and unmerged.
+
+
+## O. Recovered original exception checkpoint — points 193 and 249
+
+A targeted Library search recovered the original `holy-spirit-step1-exception-checkpoint.xlsx` and the corresponding 250-point destination evidence. This adds direct KJV context to the earlier reference investigation; it does not authorize a source correction.
+
+### O.1 Point 193 — 1 Thessalonians 1:6 is a strong intended-reference candidate
+
+The exception checkpoint records point 193 as `INVALID_REFERENCE / LIKELY_TYPO`. Its exact note says the source citation `1 Thess. 1:16` does not exist, the captured destination `1 Thess. 1:10` does not support the wording, and 1 Thessalonians 1:6 is the likely intended reference.
+
+The recovered KJV destination evidence contains the exact verse:
+
+> And ye became followers of us, and of the Lord, having received the word in much affliction, with joy of the Holy Ghost:
+
+This is a strong contextual match for the phrase “suffer with joy”; it is materially stronger than a merely similar reference. The likely correction is therefore **1 Thessalonians 1:6**, not 1:10. However, the checkpoint itself says to confirm and correct; owner confirmation remains required before changing the controlling source. Also preserve the distinction between the verse's wording and the source's broader formulation “He helps us”.
+
+### O.2 Point 249 — Philemon 1:18 is the likely book/abbreviation correction, not proof of Spirit agency
+
+The exception checkpoint records point 249 as `BOOK/CHAPTER TYPO / DOCTRINAL_QUALIFICATION`. The source says `Phil. 18`, its exported parsed citation list is empty, and the captured destination incorrectly opens Philippians 4.
+
+Philemon 1:18 is the likely intended reference. It says, in substance, that if Onesimus wronged Philemon or owed him anything, Paul asks that it be charged to Paul's account. This illustrates Paul's willingness to assume another person's debt. It does **not** say that the Holy Spirit moves believers to take on others' consequences, and it does not by itself establish the comparison to Christ's work.
+
+Do not convert the likely citation repair into approval of the source claim. Point 249 remains owner-held for both reference confirmation and doctrinal/source-context treatment.
+
+### O.3 Updated disposition
+
+- Point 193: **strong reference candidate — 1 Thessalonians 1:6; confirmation still required**.
+- Point 249: **likely reference typo — Philemon 1:18; claim remains unsupported as a direct Holy Spirit action by that verse**.
+- No controlling source text, 120-query inventory, final candidate membership, production code, package, or release changed.
