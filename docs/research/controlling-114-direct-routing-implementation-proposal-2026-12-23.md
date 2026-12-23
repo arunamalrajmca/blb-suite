@@ -3,6 +3,7 @@
 **Date:** 2026-12-23  
 **Status:** test-only validation merged in PR #1502 on 2026-12-23; all post-merge GitHub workflows passed; no production runtime changes and no release created.  
 **Baseline:** `main` at PR #1505 merge commit `ef9039a718a4f35e42a7cfb2d466af7e91df56ea` (includes PR #1502 at `b7ffb9ccd184facb66bcc7a881875a9aab6c8662`).  
+**Branch ancestry:** proposal branch refreshed directly from the current `main` baseline before this documentation-only update.  
 **Controlling inventory:** 114 entries; Markdown blob `293752a05c5fe7def7fd4ec9049beba3d95ec471`.  
 **Routing decisions:** `controlling-114-query-routing-decisions-2026-12-23.json`, blob `a67ed00ec9d7f811c8e12675de842fd9d66e641b`.  
 **Approved source:** 250-point source blob `6d6a184a12eb9d148f38a697e207a120ad06448f`.
