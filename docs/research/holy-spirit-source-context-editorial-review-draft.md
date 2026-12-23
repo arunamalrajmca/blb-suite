@@ -807,3 +807,29 @@ Under the owner's standing advance approval for recommendations in this source-c
 - The corrected 120-query inventory remains unchanged.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## Z. Owner-approved Group 9 source-context dispositions — 2026-12-23
+
+Under the owner's standing advance approval for recommendations in this source-context reconciliation workflow, the following Group 9 dispositions are accepted and recorded. This is research-review approval only; it does not authorize edits to the controlling 250-point source.
+
+| Point | Approved wording or disposition | Context and qualification |
+|---:|---|---|
+| 55 | Remove the claim that the Spirit “convicts through the simplicity of speech.” If retained separately, state: **Paul's speech and preaching were in demonstration of the Spirit and of power, not with enticing words of man's wisdom** (1 Cor. 2:4). | First Corinthians 2:4 describes Paul's preaching in demonstration of the Spirit and power. It does not say that the Spirit convicts through simplicity of speech. |
+| 56 | Retain the explicit revelation claim, narrowed to: **“God hath revealed them unto us by his Spirit”** (1 Cor. 2:10); compare the purpose that believers might know the things freely given to them of God (1 Cor. 2:12). | First Corinthians 2:9–12 says the Spirit searches the deep things of God, reveals what God has prepared, and is received so that believers might know the things freely given by God. Avoid the broader wording “only the Spirit is capable of revealing” as a separate claim beyond the passage's wording. |
+| 57 | Retain the teaching claim from 1 Corinthians 2:13: **“which the Holy Ghost teacheth.”** Remove 1 Corinthians 12:13 from this teaching point and treat it separately as the Spirit's baptism of believers into one body. | First Corinthians 2:13 explicitly says the Holy Ghost teaches; 1 Corinthians 12:13 concerns baptism by one Spirit into one body, not teaching. The two references should not be combined as proof of one action. |
+| 58 | Narrow to the direct clause: **“comparing spiritual things with spiritual”** (1 Cor. 2:13), keeping it in the context of the preceding statement that the Holy Ghost teaches. | The clause occurs in 1 Corinthians 2:13. Retain the KJV wording and avoid adding a separate mechanism or explanatory claim not stated in the verse. |
+| 59 | Replace “He helps us to discern the spiritual things of God” with the passage's wording: **“they are spiritually discerned”** (1 Cor. 2:14). | First Corinthians 2:14 says the things of the Spirit of God are spiritually discerned and that the natural man receiveth them not. The verse describes the manner of discernment; it does not grammatically state that the Spirit “helps us” to discern them. Read this with the contrast and context in 1 Corinthians 2:10–16. |
+
+### Z.1 Change-control boundary
+
+- Group 9 points 55–59 are accepted under the owner's standing advance approval for recommendations in this source-context reconciliation workflow.
+- Point 55 is narrowed to Paul's preaching in demonstration of the Spirit and power; the unsupported “convicts through simplicity” claim is removed.
+- Point 56 retains the explicit revelation by the Spirit and the stated purpose of knowing what God has freely given.
+- Point 57 retains the Holy Ghost's teaching in 1 Corinthians 2:13 and separates the baptismal statement in 1 Corinthians 12:13.
+- Point 58 preserves the KJV clause in its teaching context.
+- Point 59 is restated as “they are spiritually discerned,” without assigning the verse an additional grammatical claim that the Spirit helps believers discern.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
