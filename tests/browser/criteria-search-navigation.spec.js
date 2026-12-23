@@ -271,3 +271,32 @@ test('Criteria Search pending fallback is canceled when its listener is replaced
   await page.waitForTimeout(500);
   await expect(page).toHaveURL(SEARCH_URL);
 });
+
+
+test('BLB Criteria URL builder quotes each text clause once and leaves commands separate', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => ({
+    plain: buildBlbCriteriaSearchUrl('that I may make it manifest, as I ought to speak'),
+    alreadyQuoted: buildBlbCriteriaSearchUrl('"that I may make it manifest, as I ought to speak"'),
+    boolean: buildBlbCriteriaSearchUrl('faith AND hope OR "two words"'),
+    quotedBooleanWord: buildBlbCriteriaSearchUrl('"faith AND hope"'),
+    apostrophe: buildBlbCriteriaSearchUrl("the LORD'S word"),
+    malformed: buildBlbCriteriaSearchUrl('"unclosed phrase'),
+    source: BLB_SEARCH_URL
+  }));
+  expect(result.plain).toBe(
+    result.source + '?Criteria=%22that+I+may+make+it+manifest%2C+as+I+ought+to+speak%22'
+  );
+  expect(result.alreadyQuoted).toBe(result.plain);
+  expect(result.boolean).toBe(
+    result.source + '?Criteria=%22faith%22+AND+%22hope%22+OR+%22two+words%22'
+  );
+  expect(result.quotedBooleanWord).toBe(
+    result.source + '?Criteria=%22faith+AND+hope%22'
+  );
+  expect(result.apostrophe).toBe(
+    result.source + '?Criteria=%22the+LORD%27S+word%22'
+  );
+  expect(result.malformed).toBe(null);
+  expect(result.plain).not.toContain('&t=KJV');
+  expect(result.plain).not.toContain('#s=s_primary_0_1');
+});
