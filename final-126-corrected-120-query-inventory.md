@@ -84,7 +84,7 @@ These are partial anchors where indicated by the source context. For example, `p
 | 16 | Original KEEP 35 | 71 | — | `promises of god` | 2Co 1:20 | Previously validated; prior evidence preserved | PARTIAL |
 | 17 | Original KEEP 37 | 77 | — | `triumph in christ` | 2Co 2:14 | Previously validated; prior evidence preserved | PARTIAL |
 | 18 | Original KEEP 38 | 82 | — | `the light of the knowledge of the glory of god` | 2Co 4:6 | Previously validated; prior evidence preserved | PARTIAL |
-| 19 | Original KEEP 42 | 90 | — | `cleanse ourselves from all filthiness of flesh` | 2Co 7:1 | Previously validated; prior evidence preserved | PARTIAL |
+| 19 | Original KEEP 42 | 90 | — | `cleanse ourselves from all filthiness of the flesh` | 2Co 7:1 | Previously validated; prior evidence preserved | PARTIAL |
 | 20 | Original KEEP 45 | 93 | — | `always having all sufficiency in all things` | 2Co 9:8 | Previously validated; prior evidence preserved | PARTIAL |
 | 21 | Original KEEP 46 | 94 | — | `may abound to every good work` | 2Co 9:8 | Previously validated; prior evidence preserved | PARTIAL |
 | 22 | Original KEEP 47 | 101 | — | `hearts crying abba father` | Gal 4:6 | Previously validated; prior evidence preserved | SUPPORTED |
@@ -117,7 +117,7 @@ These are partial anchors where indicated by the source context. For example, `p
 | 49 | Original KEEP 109 | 203 | — | `abstain from all appearance of evil` | 1Th 5:22 | Previously validated; prior evidence preserved | SUPPORTED |
 | 50 | Original KEEP 110 | 204 | — | `be preserved blameless` | 1Th 5:23 | Previously validated; prior evidence preserved | SUPPORTED |
 | 51 | Original KEEP 111 | 207 | — | `the mystery of iniquity` | 2Th 2:7 | Previously validated; prior evidence preserved | QUALIFY |
-| 52 | Original KEEP 112 | 208 | — | `gospel to the obtaining of the glory of christ` | 2Th 2:14 | Previously validated; prior evidence preserved | PARTIAL |
+| 52 | Original KEEP 112 | 208 | — | `to the obtaining of the glory of our Lord Jesus Christ` | 2Th 2:14 | Previously validated; prior evidence preserved | PARTIAL |
 | 53 | Original KEEP 113 | 209 | `everlasting consolation and good hope` | `good hope through grace` | 2Th 2:16 | 1 verse | REPLACED — contextual no-and anchor |
 | 54 | Original KEEP 115 | 210 | — | `hearts into the love of god` | 2Th 3:5 | Previously validated; prior evidence preserved | PARTIAL |
 | 55 | Original KEEP 116 | 211 | — | `charity out of a` | 1Ti 1:5 | Previously validated; prior evidence preserved | SUPPORTED |
