@@ -2,11 +2,11 @@
 
 const STOP_HEADINGS = new Set([
   'sponsors',
-  'partner with the blb (disclaimer)',
+  'partner with the blb disclaimer',
   'search results in other versions',
   'search results by book',
   'blb searches',
-  'multi-verse retrieval',
+  'multi verse retrieval',
   'lets connect'
 ]);
 
@@ -44,7 +44,7 @@ function extractVerseTextSegments(bodyText, references) {
       }
     }
     for (let index = headerIndex + 1; index < endIndex; index += 1) {
-      if (STOP_HEADINGS.has(lines[index].toLowerCase())) {
+      if (STOP_HEADINGS.has(normalizePhraseText(lines[index]))) {
         endIndex = index;
         break;
       }
