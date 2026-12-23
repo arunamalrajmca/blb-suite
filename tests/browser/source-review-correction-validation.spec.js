@@ -187,7 +187,7 @@ test('source-context inventory accounts for all 134 unchanged points and every p
   expect(inventory.sourceContextReconciliation.pointsRequiringSourceCorrection).toEqual(
     expect.arrayContaining([12,13,33,34,36,64,98,103,118,123,147,152,163,173,196])
   );
-  expect(inventory.notes.frozenQueryInventory).toBe('120-query baseline unchanged');
+  expect(inventory.notes.frozenQueryInventory).toBe('historical 120-query baseline preserved; current controlling inventory is the separate 114-entry record');
   expect(inventory.notes.liveBlbStatus).toContain('point 25\'s earlier phrase contains');
 });
 
