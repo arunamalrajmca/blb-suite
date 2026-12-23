@@ -54,7 +54,7 @@ test.describe('remaining omnibox command routing', () => {
 
     expect(result.omniboxCalls).toEqual(['popup']);
     expect(result.directCalls).toEqual([
-      ['navigate', 'https://www.blueletterbible.org/search/search.cfm?Criteria=study']
+      ['navigate', 'https://www.blueletterbible.org/search/search.cfm?Criteria=%22study%22&t=KJV#s=s_primary_0_1']
     ]);
   });
 
