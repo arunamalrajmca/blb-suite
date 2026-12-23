@@ -115,4 +115,9 @@
     "file": "tests/browser/replaced-tab-lifecycle-races.spec.js",
     "grep": ".*"
   }
+  ,{
+    "group": "generic-selection-extraction",
+    "file": "tests/browser/generic-selection-extraction.spec.js",
+    "grep": ".*"
+  }
 ]
