@@ -817,7 +817,8 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         for (const phraseCheck of extracted.phraseChecks) {
           activePhrase = phraseCheck.phrase;
           const searchUrl = new URL(extracted.searchBaseUrl);
-          searchUrl.searchParams.set('Criteria', '"' + phraseCheck.phrase + '"');
+          const exactCriteria = '"' + phraseCheck.phrase + '"';
+          searchUrl.searchParams.set('Criteria', exactCriteria);
           searchUrl.searchParams.set('t', 'KJV');
           let response = null;
           let navigationError = '';
@@ -843,7 +844,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
               return current.hostname.toLowerCase() === expectedSearchUrl.hostname.toLowerCase() &&
                 current.pathname === '/search/search.cfm' &&
                 String(current.searchParams.get('Criteria') || '').trim().toLowerCase() ===
-                  phraseCheck.phrase.toLowerCase() &&
+                  exactCriteria.toLowerCase() &&
                 String(current.searchParams.get('t') || 'KJV').toUpperCase() === 'KJV';
             } catch {
               return false;
