@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-23  
 **Branch:** `diagnostics/live-blb-criteria-comparison-results`  
-**Status:** PASS — research consistency checks completed; four proposed inventory replacements remain unapplied.
+**Status:** PASS — research consistency checks completed; four owner-approved inventory replacements have been applied.
 
 ## 1. Scope
 
@@ -63,13 +63,13 @@ The 30-item owner review covered all 29 entries previously marked CRITERIA in th
 | Owner-review CRITERIA recommendations | 0 |
 | Point 14 already DIRECT in the main audit | 1 |
 | Additional CRITERIA-to-DIRECT promotions | 25 |
-| Remaining REVISE entries | 4 |
+| Remaining REVISE entries | 0 |
 | Remaining CRITERIA entries | 0 |
 
-The reconciled 114-entry routing totals are:
+The reconciled 114-entry routing totals after the four owner-approved replacements were applied are:
 
-- **DIRECT: 110**
-- **REVISE: 4**
+- **DIRECT: 114**
+- **REVISE: 0**
 - **CRITERIA: 0**
 - **MULTIVERSE: 0**
 - **EXCLUDE: 0**
@@ -87,7 +87,7 @@ Each proposed replacement passed a separate live BLB Criteria Search validation 
 | 33 | 157 | `in the midst of a crooked` | `among whom ye shine as lights in the world` | Phl 2:15 — passed |
 | 51 | 211 | `charity out of a` | `charity out of a pure heart` | 1Ti 1:5 — passed |
 
-The current controlling inventory phrases remain unchanged for these four entries. Validation establishes that the proposed phrases are searchable KJV anchors; it does not itself authorize replacing the controlling inventory entries. Keep these four as REVISE until the owner separately approves the inventory update.
+The owner approved all four replacements on 2026-12-23. They are now applied to the controlling inventory and classified DIRECT. Each retains the separately archived live BLB validation evidence.
 
 ## 6. Point 14 reference convention
 
@@ -102,14 +102,14 @@ The exact phrase `raised up Christ from the dead` returns Romans 8:11 only. Roma
 | Artifact | Branch | Blob SHA |
 |---|---|---|
 | Approved 250-point source | `research/apply-approved-group-w-source-dispositions` | `6d6a184a12eb9d148f38a697e207a120ad06448f` |
-| Controlling inventory Markdown | `diagnostics/live-blb-criteria-comparison-results` | `60b44efca06f9d52e73c389eebd50c6510cca424` |
-| Controlling inventory JSON | `diagnostics/live-blb-criteria-comparison-results` | `ad9f035ad7754229072aa85c5f2dc522c29e7517` |
+| Controlling inventory Markdown | `diagnostics/live-blb-criteria-comparison-results` | `293752a05c5fe7def7fd4ec9049beba3d95ec471` |
+| Controlling inventory JSON | `diagnostics/live-blb-criteria-comparison-results` | `b3d8b9639198a91bfa4f60e10f0b34b8997e0887` |
 | Baseline 119 raw results | `diagnostics/live-blb-criteria-comparison-results` | `ec8b5593632990a2b65881b0a3b8acb0dac9c51c` |
 | Fresh 21 raw results | `diagnostics/live-blb-criteria-comparison-results` | `b66ef04be91f7eef2aebdd8ae5248a01b3b212a4` |
 | Four replacement validation results | `diagnostics/live-blb-criteria-comparison-results` | `aec2224f80e179bc7e5dd02635871411ed4495a1` |
 | Owner-review decisions JSON | `diagnostics/live-blb-criteria-comparison-results` | `e2a155c231ba19c0c7217da292858eb2f6f1d8c7` |
 | Routing decisions JSON | `diagnostics/live-blb-criteria-comparison-results` | `588d898390a1568f767bc6fbd0acd23cf8c01ece` |
-| Active 114-query input | `tools/local-live-blb-criteria-comparison` | `a35260a94f9274d6e299f69baf517f2482505d70` |
+| Active 114-query input | `tools/local-live-blb-criteria-comparison` | `f3d2d56155794eef47e1d14ec3cc8e89e6192cc6` |
 
 ## 8. Limitations and boundaries
 
@@ -117,7 +117,7 @@ The exact phrase `raised up Christ from the dead` returns Romans 8:11 only. Roma
 - Exact phrase occurrence and search-result uniqueness do not prove theological correctness or that a phrase is appropriate as a production direct-navigation trigger.
 - DIRECT/REVISE remain research routing recommendations, not implemented extension behavior.
 - The approved 250-point source was not modified.
-- The four proposed replacement phrases were not applied to the controlling inventory.
+- The four owner-approved replacement phrases were applied to the controlling inventory.
 - No production code, PR state, merge, package, or release was changed.
 
-**Conclusion:** The 114-entry inventory, source mappings, archived live-search evidence, owner review, and routing decisions are consistent. Research routing is reconciled at 110 DIRECT and four REVISE, with no remaining CRITERIA entries. The only outstanding editorial action in this scope is the owner's separate decision whether to apply the four already-validated replacement phrases to the controlling inventory.
+**Conclusion:** The 114-entry inventory, source mappings, archived live-search evidence, owner review, and routing decisions are consistent. Research routing is reconciled at 110 DIRECT and four REVISE, with no remaining CRITERIA entries. The four replacement decisions are complete. No further owner decision is outstanding in this research-inventory scope.
