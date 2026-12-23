@@ -884,7 +884,7 @@ module.exports = {
     245
   ],
   "notes": {
-    "frozenQueryInventory": "120-query baseline unchanged",
+    "frozenQueryInventory": "historical 120-query baseline preserved; current controlling inventory is the separate 114-entry record",
     "liveBlbStatus": "Manual BLB evidence exists for points 10, 25, and 51; point 25's earlier phrase contains 'and' and is retained as historical evidence only under the current no-and query rule.",
     "automationBoundary": "Corpus phrase existence and inventory integrity are deterministic. Contextual/doctrinal approval and actual live BLB search outcomes require separate review/validation."
   },
