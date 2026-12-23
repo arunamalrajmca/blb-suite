@@ -1,8 +1,8 @@
 {
   "description": "Live validation input derived without modification from the corrected 120-query inventory. Use quoted KJV Criteria searches against the official Blue Letter Bible.",
-  "expectedCount": 120,
+  "expectedCount": 119,
   "inventoryPath": "final-126-corrected-120-query-inventory.md",
-  "inventoryBlobSha": "e5e66dd82153e58fc3bafe01310fa14f284823f0",
+  "inventoryBlobSha": "aa63940aa75ab85b1f5a4294b4ac3d8424a2e3ad",
   "sourcePath": "docs/research/revised-holy-spirit-250-point-source.md",
   "sourceBranch": "research/apply-approved-group-w-source-dispositions",
   "sourceBlobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
@@ -63,15 +63,6 @@
     },
     {
       "index": 7,
-      "lineage": "Original KEEP 22",
-      "sourcePoint": 43,
-      "originalPhrase": "",
-      "phrase": "the higher powers",
-      "reference": "Rom 13:1",
-      "reason": "SUPPORTED"
-    },
-    {
-      "index": 8,
       "lineage": "Original KEEP 25",
       "sourcePoint": 49,
       "originalPhrase": "",
@@ -80,7 +71,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 9,
+      "index": 8,
       "lineage": "Original KEEP 26",
       "sourcePoint": 49,
       "originalPhrase": "",
@@ -89,7 +80,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 10,
+      "index": 9,
       "lineage": "Original KEEP 27",
       "sourcePoint": 52,
       "originalPhrase": "joy and peace",
@@ -98,7 +89,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 11,
+      "index": 10,
       "lineage": "Original KEEP 28",
       "sourcePoint": 58,
       "originalPhrase": "",
@@ -107,7 +98,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 12,
+      "index": 11,
       "lineage": "Original KEEP 30",
       "sourcePoint": 63,
       "originalPhrase": "",
@@ -116,7 +107,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 13,
+      "index": 12,
       "lineage": "Original KEEP 32",
       "sourcePoint": 68,
       "originalPhrase": "",
@@ -125,7 +116,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 14,
+      "index": 13,
       "lineage": "Original KEEP 33",
       "sourcePoint": 69,
       "originalPhrase": "",
@@ -134,7 +125,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 15,
+      "index": 14,
       "lineage": "Original KEEP 34",
       "sourcePoint": 70,
       "originalPhrase": "",
@@ -143,7 +134,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 16,
+      "index": 15,
       "lineage": "Original KEEP 35",
       "sourcePoint": 71,
       "originalPhrase": "",
@@ -152,7 +143,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 17,
+      "index": 16,
       "lineage": "Original KEEP 37",
       "sourcePoint": 77,
       "originalPhrase": "",
@@ -161,7 +152,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 18,
+      "index": 17,
       "lineage": "Original KEEP 38",
       "sourcePoint": 82,
       "originalPhrase": "",
@@ -170,7 +161,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 19,
+      "index": 18,
       "lineage": "Original KEEP 42",
       "sourcePoint": 90,
       "originalPhrase": "",
@@ -179,25 +170,25 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 20,
+      "index": 19,
       "lineage": "Original KEEP 45",
-      "sourcePoint": 93,
+      "sourcePoint": 92,
       "originalPhrase": "",
       "phrase": "always having all sufficiency in all things",
       "reference": "2Co 9:8",
       "reason": "PARTIAL"
     },
     {
-      "index": 21,
+      "index": 20,
       "lineage": "Original KEEP 46",
-      "sourcePoint": 94,
+      "sourcePoint": 92,
       "originalPhrase": "",
       "phrase": "may abound to every good work",
       "reference": "2Co 9:8",
       "reason": "PARTIAL"
     },
     {
-      "index": 22,
+      "index": 21,
       "lineage": "Original KEEP 47",
       "sourcePoint": 101,
       "originalPhrase": "",
@@ -206,7 +197,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 23,
+      "index": 22,
       "lineage": "Original KEEP 48",
       "sourcePoint": 102,
       "originalPhrase": "",
@@ -215,7 +206,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 24,
+      "index": 23,
       "lineage": "Original KEEP 49",
       "sourcePoint": 104,
       "originalPhrase": "",
@@ -224,7 +215,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 25,
+      "index": 24,
       "lineage": "Original KEEP 52",
       "sourcePoint": 112,
       "originalPhrase": "wisdom and revelation",
@@ -233,7 +224,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 26,
+      "index": 25,
       "lineage": "Original KEEP 54",
       "sourcePoint": 117,
       "originalPhrase": "",
@@ -242,7 +233,7 @@
       "reason": "QUALIFY"
     },
     {
-      "index": 27,
+      "index": 26,
       "lineage": "Original KEEP 57",
       "sourcePoint": 120,
       "originalPhrase": "",
@@ -251,7 +242,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 28,
+      "index": 27,
       "lineage": "Original KEEP 58",
       "sourcePoint": 121,
       "originalPhrase": "",
@@ -260,7 +251,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 29,
+      "index": 28,
       "lineage": "Original KEEP 63",
       "sourcePoint": 128,
       "originalPhrase": "rooted and grounded",
@@ -269,7 +260,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 30,
+      "index": 29,
       "lineage": "Original KEEP 67",
       "sourcePoint": 131,
       "originalPhrase": "",
@@ -278,7 +269,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 31,
+      "index": 30,
       "lineage": "Original KEEP 69",
       "sourcePoint": 135,
       "originalPhrase": "",
@@ -287,7 +278,7 @@
       "reason": "QUALIFY"
     },
     {
-      "index": 32,
+      "index": 31,
       "lineage": "Original KEEP 72",
       "sourcePoint": 139,
       "originalPhrase": "",
@@ -296,7 +287,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 33,
+      "index": 32,
       "lineage": "Original KEEP 76",
       "sourcePoint": 148,
       "originalPhrase": "",
@@ -305,7 +296,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 34,
+      "index": 33,
       "lineage": "Original KEEP 77",
       "sourcePoint": 149,
       "originalPhrase": "",
@@ -314,7 +305,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 35,
+      "index": 34,
       "lineage": "Original KEEP 78",
       "sourcePoint": 150,
       "originalPhrase": "",
@@ -323,7 +314,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 36,
+      "index": 35,
       "lineage": "Original KEEP 79",
       "sourcePoint": 151,
       "originalPhrase": "be sincere and without offence",
@@ -332,7 +323,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 37,
+      "index": 36,
       "lineage": "Original KEEP 82",
       "sourcePoint": 157,
       "originalPhrase": "blameless and harmless",
@@ -341,16 +332,16 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 38,
+      "index": 37,
       "lineage": "Original KEEP 85",
-      "sourcePoint": 162,
+      "sourcePoint": 161,
       "originalPhrase": "",
       "phrase": "press toward the mark",
       "reference": "Phl 3:14",
       "reason": "SUPPORTED"
     },
     {
-      "index": 39,
+      "index": 38,
       "lineage": "Original KEEP 89",
       "sourcePoint": 168,
       "originalPhrase": "",
@@ -359,7 +350,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 40,
+      "index": 39,
       "lineage": "Original KEEP 90",
       "sourcePoint": 169,
       "originalPhrase": "",
@@ -368,7 +359,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 41,
+      "index": 40,
       "lineage": "Original KEEP 91",
       "sourcePoint": 170,
       "originalPhrase": "",
@@ -377,7 +368,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 42,
+      "index": 41,
       "lineage": "Original KEEP 92",
       "sourcePoint": 171,
       "originalPhrase": "",
@@ -386,7 +377,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 43,
+      "index": 42,
       "lineage": "Original KEEP 93",
       "sourcePoint": 172,
       "originalPhrase": "",
@@ -395,7 +386,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 44,
+      "index": 43,
       "lineage": "Original KEEP 95",
       "sourcePoint": 175,
       "originalPhrase": "holy and unblameable",
@@ -404,7 +395,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 45,
+      "index": 44,
       "lineage": "Original KEEP 100",
       "sourcePoint": 186,
       "originalPhrase": "",
@@ -413,7 +404,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 46,
+      "index": 45,
       "lineage": "Original KEEP 103",
       "sourcePoint": 188,
       "originalPhrase": "",
@@ -422,7 +413,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 47,
+      "index": 46,
       "lineage": "Original KEEP 107",
       "sourcePoint": 197,
       "originalPhrase": "good word and work",
@@ -431,7 +422,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 48,
+      "index": 47,
       "lineage": "Original KEEP 108",
       "sourcePoint": 198,
       "originalPhrase": "",
@@ -440,7 +431,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 49,
+      "index": 48,
       "lineage": "Original KEEP 109",
       "sourcePoint": 203,
       "originalPhrase": "",
@@ -449,7 +440,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 50,
+      "index": 49,
       "lineage": "Original KEEP 110",
       "sourcePoint": 204,
       "originalPhrase": "",
@@ -458,7 +449,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 51,
+      "index": 50,
       "lineage": "Original KEEP 111",
       "sourcePoint": 207,
       "originalPhrase": "",
@@ -467,7 +458,7 @@
       "reason": "QUALIFY"
     },
     {
-      "index": 52,
+      "index": 51,
       "lineage": "Original KEEP 112",
       "sourcePoint": 208,
       "originalPhrase": "",
@@ -476,7 +467,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 53,
+      "index": 52,
       "lineage": "Original KEEP 113",
       "sourcePoint": 209,
       "originalPhrase": "everlasting consolation and good hope",
@@ -485,7 +476,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 54,
+      "index": 53,
       "lineage": "Original KEEP 115",
       "sourcePoint": 210,
       "originalPhrase": "",
@@ -494,7 +485,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 55,
+      "index": 54,
       "lineage": "Original KEEP 116",
       "sourcePoint": 211,
       "originalPhrase": "",
@@ -503,7 +494,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 56,
+      "index": 55,
       "lineage": "Original KEEP 117",
       "sourcePoint": 221,
       "originalPhrase": "",
@@ -512,7 +503,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 57,
+      "index": 56,
       "lineage": "Original KEEP 118",
       "sourcePoint": 227,
       "originalPhrase": "",
@@ -521,7 +512,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 58,
+      "index": 57,
       "lineage": "Original KEEP 119",
       "sourcePoint": 228,
       "originalPhrase": "",
@@ -530,7 +521,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 59,
+      "index": 58,
       "lineage": "Original KEEP 121",
       "sourcePoint": 230,
       "originalPhrase": "",
@@ -539,7 +530,7 @@
       "reason": "QUALIFY"
     },
     {
-      "index": 60,
+      "index": 59,
       "lineage": "Original KEEP 123",
       "sourcePoint": 232,
       "originalPhrase": "",
@@ -548,7 +539,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 61,
+      "index": 60,
       "lineage": "Original KEEP 124",
       "sourcePoint": 233,
       "originalPhrase": "",
@@ -557,7 +548,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 62,
+      "index": 61,
       "lineage": "Original KEEP 125",
       "sourcePoint": 237,
       "originalPhrase": "",
@@ -566,7 +557,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 63,
+      "index": 62,
       "lineage": "Original KEEP 126",
       "sourcePoint": 238,
       "originalPhrase": "",
@@ -575,7 +566,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 64,
+      "index": 63,
       "lineage": "Original KEEP 127",
       "sourcePoint": 238,
       "originalPhrase": "",
@@ -584,7 +575,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 65,
+      "index": 64,
       "lineage": "Original KEEP 129",
       "sourcePoint": 242,
       "originalPhrase": "",
@@ -593,7 +584,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 66,
+      "index": 65,
       "lineage": "Original KEEP 133",
       "sourcePoint": 246,
       "originalPhrase": "",
@@ -602,7 +593,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 67,
+      "index": 66,
       "lineage": "Original KEEP 136",
       "sourcePoint": 250,
       "originalPhrase": "discerner of the thoughts and intents of the heart",
@@ -611,7 +602,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 68,
+      "index": 67,
       "lineage": "Refined replacement 4",
       "sourcePoint": 8,
       "originalPhrase": "",
@@ -620,7 +611,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 69,
+      "index": 68,
       "lineage": "Refined replacement 6",
       "sourcePoint": 14,
       "originalPhrase": "",
@@ -629,7 +620,7 @@
       "reason": "GOOD ANCHOR — FINAL QUERY"
     },
     {
-      "index": 70,
+      "index": 69,
       "lineage": "Refined replacement 10",
       "sourcePoint": 20,
       "originalPhrase": "",
@@ -638,7 +629,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 71,
+      "index": 70,
       "lineage": "Refined replacement 11",
       "sourcePoint": 21,
       "originalPhrase": "",
@@ -647,7 +638,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 72,
+      "index": 71,
       "lineage": "Refined replacement 12",
       "sourcePoint": 22,
       "originalPhrase": "",
@@ -656,7 +647,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 73,
+      "index": 72,
       "lineage": "Refined replacement 13",
       "sourcePoint": 28,
       "originalPhrase": "",
@@ -665,7 +656,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 74,
+      "index": 73,
       "lineage": "Refined replacement 14",
       "sourcePoint": 29,
       "originalPhrase": "",
@@ -674,7 +665,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 75,
+      "index": 74,
       "lineage": "Refined replacement 16",
       "sourcePoint": 30,
       "originalPhrase": "",
@@ -683,7 +674,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 76,
+      "index": 75,
       "lineage": "Refined replacement 18",
       "sourcePoint": 32,
       "originalPhrase": "",
@@ -692,7 +683,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 77,
+      "index": 76,
       "lineage": "Refined replacement 20",
       "sourcePoint": 35,
       "originalPhrase": "",
@@ -701,7 +692,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 78,
+      "index": 77,
       "lineage": "Refined replacement 21",
       "sourcePoint": 39,
       "originalPhrase": "",
@@ -710,7 +701,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 79,
+      "index": 78,
       "lineage": "Refined replacement 24",
       "sourcePoint": 44,
       "originalPhrase": "",
@@ -719,7 +710,7 @@
       "reason": "CONSOLIDATE DUPLICATE"
     },
     {
-      "index": 80,
+      "index": 79,
       "lineage": "Refined replacement 29",
       "sourcePoint": 62,
       "originalPhrase": "",
@@ -728,7 +719,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 81,
+      "index": 80,
       "lineage": "Refined replacement 31",
       "sourcePoint": 66,
       "originalPhrase": "",
@@ -737,7 +728,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 82,
+      "index": 81,
       "lineage": "Refined replacement 36",
       "sourcePoint": 73,
       "originalPhrase": "",
@@ -746,7 +737,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 83,
+      "index": 82,
       "lineage": "Refined replacement 39",
       "sourcePoint": 84,
       "originalPhrase": "",
@@ -755,7 +746,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 84,
+      "index": 83,
       "lineage": "Refined replacement 43",
       "sourcePoint": 90,
       "originalPhrase": "",
@@ -764,7 +755,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 85,
+      "index": 84,
       "lineage": "Refined replacement 44",
       "sourcePoint": 92,
       "originalPhrase": "",
@@ -773,7 +764,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 86,
+      "index": 85,
       "lineage": "Refined replacement 50",
       "sourcePoint": 110,
       "originalPhrase": "",
@@ -782,7 +773,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 87,
+      "index": 86,
       "lineage": "Refined replacement 51",
       "sourcePoint": 110,
       "originalPhrase": "",
@@ -791,7 +782,7 @@
       "reason": "CROSS-REFERENCE ONLY"
     },
     {
-      "index": 88,
+      "index": 87,
       "lineage": "Refined replacement 53",
       "sourcePoint": 116,
       "originalPhrase": "",
@@ -800,7 +791,7 @@
       "reason": "GOOD ANCHOR — CONTEXT REQUIRED"
     },
     {
-      "index": 89,
+      "index": 88,
       "lineage": "Refined replacement 59",
       "sourcePoint": 124,
       "originalPhrase": "",
@@ -809,7 +800,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 90,
+      "index": 89,
       "lineage": "Refined replacement 60",
       "sourcePoint": 125,
       "originalPhrase": "boldness and access with confidence",
@@ -818,7 +809,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 91,
+      "index": 90,
       "lineage": "Refined replacement 61",
       "sourcePoint": 127,
       "originalPhrase": "",
@@ -827,7 +818,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 92,
+      "index": 91,
       "lineage": "Refined replacement 65",
       "sourcePoint": 129,
       "originalPhrase": "",
@@ -836,7 +827,7 @@
       "reason": "CONSOLIDATE DUPLICATE PASSAGE"
     },
     {
-      "index": 93,
+      "index": 92,
       "lineage": "Refined replacement 66",
       "sourcePoint": 130,
       "originalPhrase": "",
@@ -845,7 +836,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 94,
+      "index": 93,
       "lineage": "Refined replacement 68",
       "sourcePoint": 133,
       "originalPhrase": "he gave some, apostles; and some, prophets",
@@ -854,7 +845,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 95,
+      "index": 94,
       "lineage": "Refined replacement 71",
       "sourcePoint": 136,
       "originalPhrase": "",
@@ -863,7 +854,7 @@
       "reason": "CONSOLIDATE DUPLICATE"
     },
     {
-      "index": 96,
+      "index": 95,
       "lineage": "Refined replacement 73",
       "sourcePoint": 141,
       "originalPhrase": "",
@@ -872,16 +863,16 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 97,
+      "index": 96,
       "lineage": "Refined replacement 74",
-      "sourcePoint": 143,
+      "sourcePoint": 144,
       "originalPhrase": "be strong in the Lord, and in the power of his might",
       "phrase": "be strong in the lord",
       "reference": "Eph 6:10",
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 98,
+      "index": 97,
       "lineage": "Refined replacement 75",
       "sourcePoint": 145,
       "originalPhrase": "",
@@ -890,7 +881,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 99,
+      "index": 98,
       "lineage": "Refined replacement 80",
       "sourcePoint": 153,
       "originalPhrase": "",
@@ -899,7 +890,7 @@
       "reason": "GOOD ANCHOR — CORRECT REFERENCE"
     },
     {
-      "index": 100,
+      "index": 99,
       "lineage": "Refined replacement 81",
       "sourcePoint": 156,
       "originalPhrase": "",
@@ -908,7 +899,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 101,
+      "index": 100,
       "lineage": "Refined replacement 83",
       "sourcePoint": 158,
       "originalPhrase": "",
@@ -917,7 +908,7 @@
       "reason": "GOOD ANCHOR — CONTEXT REQUIRED"
     },
     {
-      "index": 102,
+      "index": 101,
       "lineage": "Refined replacement 84",
       "sourcePoint": 160,
       "originalPhrase": "that I may know him, and the power of his resurrection",
@@ -926,7 +917,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 103,
+      "index": 102,
       "lineage": "Refined replacement 86",
       "sourcePoint": 164,
       "originalPhrase": "",
@@ -935,7 +926,7 @@
       "reason": "REVISE SOURCE ATTRIBUTION"
     },
     {
-      "index": 104,
+      "index": 103,
       "lineage": "Refined replacement 87",
       "sourcePoint": 165,
       "originalPhrase": "",
@@ -944,7 +935,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 105,
+      "index": 104,
       "lineage": "Refined replacement 88",
       "sourcePoint": 167,
       "originalPhrase": "",
@@ -953,7 +944,7 @@
       "reason": "GOOD ANCHOR — THREE RELATED RESULTS"
     },
     {
-      "index": 106,
+      "index": 105,
       "lineage": "Refined replacement 94",
       "sourcePoint": 174,
       "originalPhrase": "",
@@ -962,7 +953,7 @@
       "reason": "REVISE SOURCE CLAIM"
     },
     {
-      "index": 107,
+      "index": 106,
       "lineage": "Refined replacement 96",
       "sourcePoint": 179,
       "originalPhrase": "",
@@ -971,7 +962,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 108,
+      "index": 107,
       "lineage": "Refined replacement 97",
       "sourcePoint": 183,
       "originalPhrase": "",
@@ -980,7 +971,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 109,
+      "index": 108,
       "lineage": "Refined replacement 98",
       "sourcePoint": 184,
       "originalPhrase": "",
@@ -989,7 +980,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 110,
+      "index": 109,
       "lineage": "Refined replacement 99",
       "sourcePoint": 185,
       "originalPhrase": "",
@@ -998,7 +989,7 @@
       "reason": "GOOD ANCHOR — READ CONTEXT"
     },
     {
-      "index": 111,
+      "index": 110,
       "lineage": "Refined replacement 101",
       "sourcePoint": 187,
       "originalPhrase": "",
@@ -1007,7 +998,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 112,
+      "index": 111,
       "lineage": "Refined replacement 104",
       "sourcePoint": 189,
       "originalPhrase": "",
@@ -1016,7 +1007,7 @@
       "reason": "GOOD ANCHOR — CORRECT REFERENCE"
     },
     {
-      "index": 113,
+      "index": 112,
       "lineage": "Refined replacement 105",
       "sourcePoint": 190,
       "originalPhrase": "brought life and immortality to light through the gospel",
@@ -1025,7 +1016,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 114,
+      "index": 113,
       "lineage": "Refined replacement 120",
       "sourcePoint": 229,
       "originalPhrase": "",
@@ -1034,7 +1025,7 @@
       "reason": "CORRECT SOURCE WORDING AND REFERENCE"
     },
     {
-      "index": 115,
+      "index": 114,
       "lineage": "Refined replacement 122",
       "sourcePoint": 231,
       "originalPhrase": "",
@@ -1043,7 +1034,7 @@
       "reason": "GOOD ANCHOR — FINAL QUERY"
     },
     {
-      "index": 116,
+      "index": 115,
       "lineage": "Refined replacement 128",
       "sourcePoint": 239,
       "originalPhrase": "",
@@ -1052,7 +1043,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 117,
+      "index": 116,
       "lineage": "Refined replacement 130",
       "sourcePoint": 243,
       "originalPhrase": "",
@@ -1061,7 +1052,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 118,
+      "index": 117,
       "lineage": "Refined replacement 132",
       "sourcePoint": 244,
       "originalPhrase": "teaching us that, denying ungodliness and worldly lusts",
@@ -1070,7 +1061,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 119,
+      "index": 118,
       "lineage": "Refined replacement 134",
       "sourcePoint": 247,
       "originalPhrase": "",
@@ -1079,7 +1070,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 120,
+      "index": 119,
       "lineage": "Refined replacement 135",
       "sourcePoint": 248,
       "originalPhrase": "",
