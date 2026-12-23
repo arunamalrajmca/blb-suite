@@ -689,3 +689,23 @@ The owner explicitly approved the following Group 3 dispositions for this resear
 - The corrected 120-query inventory remains unchanged.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## U. Owner-approved Group 4 source-context dispositions — 2026-12-23
+
+The owner explicitly approved both Group 4 recommendations. These are research-review decisions only; they do not authorize edits to the controlling 250-point source.
+
+| Point | Approved research disposition | Context and qualification |
+|---:|---|---|
+| 75 | Replace the existing wording with: **“God hath also given unto us the earnest of the Spirit in our hearts” (2 Cor. 1:22; 5:5).** Classify this as a statement about the Spirit's role, not an action performed by the Spirit. | Second Corinthians 1:22 and 5:5 identify God as the giver and the Spirit as the earnest. Remove “non-refundable deposit” and “God's purchased possession forever” from this sentence; those expressions go beyond the direct wording of these cited verses. |
+| 89 | Remove point 89 from the numbered Holy Spirit action list. Do not substitute a replacement reference. | Second Corinthians 5:7 says believers walk by faith, not by sight. Its immediate context does not support the claim that the Spirit helps believers in suffering through the Word. |
+
+### U.1 Change-control boundary
+
+- Group 4 points 75 and 89 have the owner's explicit approval for the research-review dispositions above.
+- Point 75's revised wording preserves the cited teaching while distinguishing God's giving from the Spirit's role as the earnest.
+- Point 89 is removed from the numbered Spirit-action list because its cited verse does not support the statement.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
