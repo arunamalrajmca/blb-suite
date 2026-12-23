@@ -2,12 +2,12 @@
 
 **Date:** 2026-12-23  
 **Scope:** All 30 entries previously classified CRITERIA in the 114-entry routing-readiness audit.  
-**Status:** Research recommendations only. The controlling 114-entry inventory is unchanged.
+**Status:** Review complete. All four validated replacement recommendations were owner-approved and applied to the controlling 114-entry research inventory.
 
 ## Recommendation summary
 
 - **DIRECT: 26** — phrase-specific single-verse opening is suitable; the verse itself supplies any needed immediate context.
-- **REVISE: 4** — the proposed fuller KJV phrases have now passed fresh live BLB validation; they remain replacement recommendations pending an explicitly authorized inventory update.
+- **REVISE: 4** — the proposed fuller KJV phrases have now passed fresh live BLB validation; they were subsequently approved by the owner and applied to the controlling inventory.
 - **CRITERIA: 0** — no remaining item is held solely for the point 14 reference-field clarification.
 - **MULTIVERSE: 0; EXCLUDE: 0.**
 
@@ -22,7 +22,7 @@ These recommendations concern navigation, not whether a verse describes a direct
 | 33 | in the midst of a crooked | **among whom ye shine as lights in the world** | Phl 2:15 |
 | 51 | charity out of a | **charity out of a pure heart** | 1Ti 1:5 |
 
-All four proposed strings have now passed fresh live BLB Criteria validation. Each returned HTTP 200, exactly one KJV verse, one unique verse link, and one exact contiguous phrase match at its expected reference. This validates the proposed replacement strings as research recommendations; it does not itself change the controlling inventory or authorize production use.
+All four proposed strings have now passed fresh live BLB Criteria validation. Each returned HTTP 200, exactly one KJV verse, one unique verse link, and one exact contiguous phrase match at its expected reference. The owner approved all four replacements on 2026-12-23. They are now present in the controlling inventory; this remains a research-only change and does not authorize production use.
 
 ## Point 14 reference discrepancy
 
@@ -39,7 +39,7 @@ Entry #64, `raised up Christ from the dead`, has one exact phrase result: Romans
 | 6 | 49 | follow after the things | Rom 14:19 | **REVISE** | The phrase stops before its object and purpose. Proposed replacement: `follow after the things which make for peace` (Rom. 14:19). Fresh live BLB validation passed: HTTP 200; one KJV verse/link; one exact contiguous phrase match. |
 | 16 | 82 | the light of the knowledge of the glory of god | 2Co 4:6 | **DIRECT** | Distinctive phrase with one exact result, 2 Corinthians 4:6. Opening the verse reveals God as the stated agent. |
 | 17 | 90 | cleanse ourselves from all filthiness of the flesh | 2Co 7:1 | **DIRECT** | An intentional partial clause because the separate `and` connector is excluded. It remains a distinctive exact anchor to 2 Corinthians 7:1; opening the verse restores the full flesh-and-spirit instruction. |
-| 26 | 131 | do exceeding abundantly above | Eph 3:20 | **REVISE** | The phrase ends at `above` before its object. Proposed replacement: `do exceeding abundantly above all that we ask or think` (Eph. 3:20). Fresh live BLB validation is required. |
+| 26 | 131 | do exceeding abundantly above | Eph 3:20 | **REVISE** | The phrase ends at `above` before its object. Proposed replacement: `do exceeding abundantly above all that we ask or think` (Eph. 3:20). Fresh live BLB validation passed: HTTP 200; one KJV verse/link; one exact contiguous phrase match. |
 | 33 | 157 | in the midst of a crooked | Phl 2:15 | **REVISE** | The phrase ends mid-description. Proposed replacement: `among whom ye shine as lights in the world` (Phil. 2:15), a complete and distinctive clause from the same verse. Fresh live BLB validation is required. |
 | 43 | 197 | in every good word | 2Th 2:17 | **DIRECT** | A deliberate no-`and` fragment, but distinctive and exact to 2 Thessalonians 2:17. Opening the verse restores the coordinated wording. |
 | 48 | 208 | to the obtaining of the glory of our Lord Jesus Christ | 2Th 2:14 | **DIRECT** | Complete, distinctive phrase from 2 Thessalonians 2:14. The verse context makes clear that the gospel call is in view; do not infer Spirit agency. |
@@ -70,7 +70,7 @@ Entry #64, `raised up Christ from the dead`, has one exact phrase result: Romans
 - Every previously flagged entry has a recorded recommendation.
 - All four proposed replacements passed fresh live BLB validation (4/4; 0 failures).
 - Point 14's reference convention needs owner clarification.
-- The controlling inventory, approved 250-point source, active validation input, production code, and PR state remain unchanged.
+- The controlling inventory and active validation input were updated with the four approved replacements. The approved 250-point source, production code, and PR state remain unchanged.
 - No PR merge or release is requested or authorized.
 
-**Recommended next action:** decide whether point 14's inventory reference field should contain only the exact phrase result (`Rom 8:11`) or all related source references. The four validated replacements are ready for consideration in a separately authorized research-inventory revision.
+**Owner decision recorded:** all four proposed replacements were approved and applied to the controlling inventory. Point 14's separate all-related-reference convention remains confirmed.
