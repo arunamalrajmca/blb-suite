@@ -30,10 +30,10 @@ Write-Host "[OK] Working tree clean."
 $inputFile = Join-Path $repoRoot 'shell-only-criteria-followup-input.json'
 if (-not (Test-Path $inputFile)) { Stop-Run "Missing source-context input: $inputFile" }
 $input = Get-Content $inputFile -Raw | ConvertFrom-Json
-if ($input.expectedCount -ne 37 -or $input.phrases.Count -ne 37) {
-    Stop-Run "Expected exactly 37 shell-only Criteria follow-up anchors; found $($input.phrases.Count). No searches were started."
+if ($input.expectedCount -ne 44 -or $input.phrases.Count -ne 44) {
+    Stop-Run "Expected exactly 44 connector-safe shell-only Criteria follow-up anchors; found $($input.phrases.Count). No searches were started."
 }
-Write-Host "[OK] 37 exact-KJV searches across 19 source points."
+Write-Host "[OK] 44 exact-KJV searches across 19 source points."
 
 $node = Get-Command node -ErrorAction SilentlyContinue
 $npm = Get-Command npm -ErrorAction SilentlyContinue
@@ -70,7 +70,7 @@ $env:BLB_SEARCH_CONCURRENCY = '2'
 $env:BLB_SEARCH_TIMEOUT_MS = '45000'
 
 Write-Host ""
-Write-Host "[READY] Starting 37 actual BLB Criteria searches." -ForegroundColor Green
+Write-Host "[READY] Starting 44 actual BLB Criteria searches." -ForegroundColor Green
 Write-Host "[INFO] Concurrency=2; heartbeat=30 seconds."
 Write-Host "[INFO] The runner opens a separate temporary Chromium profile; your normal browser profile is untouched."
 Write-Host "[INFO] Successful searches and checkpoints are preserved. Only failed or unresolved searches are retried."
@@ -90,4 +90,4 @@ if ($runnerExit -ne 0) {
     Stop-Run "Live BLB validation exited with code $runnerExit. Keep checkpoint.json and rerun this launcher to resume."
 }
 Write-Host ""
-Write-Host "[OK] All 37 BLB searches completed. Review results.json and results.csv before accepting any anchor." -ForegroundColor Green
+Write-Host "[OK] All 44 BLB searches completed. Review results.json and results.csv before accepting any anchor." -ForegroundColor Green
