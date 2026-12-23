@@ -172,7 +172,10 @@ test('source-context inventory accounts for all 134 unchanged points and every p
     expect(ambiguous.length, 'point ' + point + ' must preserve ambiguous BLB results').toBeGreaterThan(0);
   }
   const liveAnchors = allAnchors.filter(anchor => anchor.liveBlb);
-  expect(liveAnchors).toHaveLength(19);
+  // 19 original batch anchors plus the separately tracked point 33 follow-up.
+  expect(liveAnchors).toHaveLength(20);
+  expect(liveAnchors.filter(anchor => anchor.point === 33 &&
+    anchor.phrase === 'the Spirit itself maketh intercession')).toHaveLength(1);
   for (const anchor of liveAnchors) {
     expect(anchor.sourceContext,
       'point ' + anchor.point + ' must distinguish BLB search success from source-context support').toBeTruthy();
