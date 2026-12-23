@@ -26,7 +26,7 @@
 | 10 | 63 | `joined unto the lord` | 1Co 6:17 | UNCHANGED |
 | 11 | 68 | `pray with the spirit` | 1Co 14:15 | UNCHANGED |
 | 12 | 69 | `sing with the spirit` | 1Co 14:15 | UNCHANGED |
-| 13 | 70 | `comforteth us in all our tribulation` | 2Co 1:3, 2Co 1:4 | REPLACE |
+| 13 | 70 | `comforteth us in all our tribulation` | 2Co 1:4 | REPLACE |
 | 14 | 71 | `all the promises of God in him` | 2Co 1:20 | REPLACE |
 | 15 | 77 | `causeth us to triumph in Christ` | 2Co 2:14 | REPLACE |
 | 16 | 82 | `the light of the knowledge of the glory of god` | 2Co 4:6 | UNCHANGED |
@@ -100,7 +100,7 @@
 | 84 | 116 | `the working of his mighty power` | Eph 1:19 | UNCHANGED |
 | 85 | 124 | `the manifold wisdom of God` | Eph 3:10 | UNCHANGED |
 | 86 | 125 | `access with confidence` | Eph 3:12 | UNCHANGED |
-| 87 | 129 | `may be able to comprehend with all saints` | Eph 3:19 | REPLACE |
+| 87 | 129 | `may be able to comprehend with all saints` | Eph 3:18 | REPLACE |
 | 88 | 130 | `filled with all the fulness of God` | Eph 3:19 | UNCHANGED |
 | 89 | 133 | `he gave some apostles` | Eph 4:11 | UNCHANGED |
 | 90 | 136 | `put off concerning the former conversation the old man` | Eph 4:22 | UNCHANGED |
