@@ -311,3 +311,79 @@ These are query-to-source coverage limits from the earlier candidate reconciliat
 | 250 | Hebrews 4:12 validates only the discerner illustration, not the other Word metaphors in Appendix B. |
 
 These fifteen limitations remain visible in the final register. Do not silently expand a phrase, combine unrelated clauses, or treat a one-verse anchor as proof of every cross-reference in its source point.
+
+
+## K. Supplemental 44-query live BLB validation — 2026-12-23
+
+This is a separate, later shell-only live validation batch for the 19 numbered source points listed below. It supplements, but does not overwrite or relabel, the earlier 19-search batch described in sections E and G.1. The 44 searches were issued individually against Blue Letter Bible using quoted Criteria values, the KJV translation selector, and the canonical primary-results fragment. The validation ran in a separate temporary Chromium profile with no extension loaded; it did not alter the user's normal browser profile.
+
+### K.1 Batch totals and validation method
+
+- Searches attempted/completed: **44/44**; successful: **44**; failed: **0**.
+- Distinct source points: **19** (14, 16, 43, 62, 68, 110, 120, 128, 131, 135, 136, 143, 156, 175, 185, 187, 190, 229, 239).
+- Canonical quoted KJV Criteria URLs: **44/44** (URL version 3; `Criteria=%22…%22&t=KJV#s=s_primary_0_1`).
+- Expected destination references present: **44/44**.
+- Candidate phrases found in the corresponding captured KJV verse text: **44/44** (checked in the verse-body segment, not merely in the query title or verse-link label).
+- Searches with HTTP 200, verse result(s), no page errors, and no navigation error: **44/44**.
+- Combined phrase/reference/URL/status failures: **0**.
+- 43 searches returned one KJV verse. The phrase “put on the new man” returned two KJV verses, Ephesians 4:24 and Colossians 3:10; both were expected and must be retained.
+- The previously unresolved Romans 6:4 search (“we are buried with him by baptism into death”) now returned Romans 6:4.
+- The `exactPhraseVerseCount` diagnostic metric is defective in this batch because it compares against verse-link labels (reference labels), not verse body text; its zero values are false negatives and are not used as evidence here.
+
+### K.2 Phrase-to-reference evidence
+
+| Point | Exact quoted Criteria phrase | Expected reference(s) | Returned KJV reference(s) | Result |
+|---:|---|---|---|---|
+| 14 | “we are buried with him by baptism into death” | Romans 6:4 | Rom 6:4 | PASS |
+| 14 | “shall also quicken your mortal bodies by his Spirit that dwelleth in you” | Romans 8:11 | Rom 8:11 | PASS |
+| 14 | “risen with him through the faith of the operation of God” | Colossians 2:12 | Col 2:12 | PASS |
+| 16 | “our old man is crucified with him” | Romans 6:6 | Rom 6:6 | PASS |
+| 16 | “I am crucified with Christ” | Galatians 2:20 | Gal 2:20 | PASS |
+| 43 | “be subject unto the higher powers” | Romans 13:1 | Rom 13:1 | PASS |
+| 43 | “to be subject to principalities” | Titus 3:1 | Tit 3:1 | PASS |
+| 43 | “to obey magistrates” | Titus 3:1 | Tit 3:1 | PASS |
+| 62 | “God hath both raised up the Lord” | 1 Corinthians 6:14 | 1Co 6:14 | PASS |
+| 62 | “will also raise up us by his own power” | 1 Corinthians 6:14 | 1Co 6:14 | PASS |
+| 62 | “he which raised up the Lord Jesus shall raise up us also by Jesus” | 2 Corinthians 4:14 | 2Co 4:14 | PASS |
+| 68 | “I will pray with the spirit” | 1 Corinthians 14:15 | 1Co 14:15 | PASS |
+| 68 | “I will pray with the understanding also” | 1 Corinthians 14:15 | 1Co 14:15 | PASS |
+| 68 | “praying always with all prayer” | Ephesians 6:18 | Eph 6:18 | PASS |
+| 68 | “supplication in the Spirit” | Ephesians 6:18 | Eph 6:18 | PASS |
+| 110 | “all spiritual blessings in heavenly places in Christ” | Ephesians 1:3 | Eph 1:3 | PASS |
+| 110 | “sealed with that holy Spirit of promise” | Ephesians 1:13 | Eph 1:13 | PASS |
+| 120 | “an holy temple in the Lord” | Ephesians 2:21 | Eph 2:21 | PASS |
+| 120 | “an habitation of God through the Spirit” | Ephesians 2:22 | Eph 2:22 | PASS |
+| 128 | “may be able to comprehend with all saints” | Ephesians 3:18 | Eph 3:18 | PASS |
+| 128 | “built up in him” | Colossians 2:7 | Col 2:7 | PASS |
+| 131 | “strengthened with might by his Spirit in the inner man” | Ephesians 3:16 | Eph 3:16 | PASS |
+| 131 | “according to the power that worketh in us” | Ephesians 3:20 | Eph 3:20 | PASS |
+| 135 | “from whom the whole body fitly joined together” | Ephesians 4:16 | Eph 4:16 | PASS |
+| 135 | “compacted by that which every joint supplieth” | Ephesians 4:16 | Eph 4:16 | PASS |
+| 135 | “the unity of the Spirit in the bond of peace” | Ephesians 4:3 | Eph 4:3 | PASS |
+| 136 | “put off concerning the former conversation the old man” | Ephesians 4:22 | Eph 4:22 | PASS |
+| 136 | “put on the new man” | Ephesians 4:24; Colossians 3:10 | Eph 4:24; Col 3:10 | PASS |
+| 136 | “put off the old man with his deeds” | Colossians 3:9 | Col 3:9 | PASS |
+| 143 | “in the power of his might” | Ephesians 6:10 | Eph 6:10 | PASS |
+| 143 | “I can do all things through Christ which strengtheneth me” | Philippians 4:13 | Phl 4:13 | PASS |
+| 156 | “let this mind be in you, which was also in Christ Jesus” | Philippians 2:5 | Phl 2:5 | PASS |
+| 175 | “in the body of his flesh through death” | Colossians 1:22 | Col 1:22 | PASS |
+| 175 | “stablish your hearts unblameable in holiness” | 1 Thessalonians 3:13 | 1Th 3:13 | PASS |
+| 185 | “that I may make it manifest, as I ought to speak” | Colossians 4:4 | Col 4:4 | PASS |
+| 187 | “let your speech be alway with grace, seasoned with salt” | Colossians 4:6 | Col 4:6 | PASS |
+| 187 | “speaking the truth in love” | Ephesians 4:15 | Eph 4:15 | PASS |
+| 187 | “shewing all meekness unto all men” | Titus 3:2 | Tit 3:2 | PASS |
+| 190 | “hath brought life” | 2 Timothy 1:10 | 2Ti 1:10 | PASS |
+| 190 | “immortality to light through the gospel” | 2 Timothy 1:10 | 2Ti 1:10 | PASS |
+| 229 | “stir up the gift of God, which is in thee” | 2 Timothy 1:6 | 2Ti 1:6 | PASS |
+| 239 | “in the last days perilous times shall come” | 2 Timothy 3:1 | 2Ti 3:1 | PASS |
+| 239 | “preach the word; be instant in season, out of season” | 2 Timothy 4:2 | 2Ti 4:2 | PASS |
+| 143 | “be strong in the Lord” | Ephesians 6:10 | Eph 6:10 | PASS |
+
+### K.3 Scope and limitations
+
+- This batch establishes that the exact quoted KJV phrase searches retrieve the recorded destination verse(s), and that each phrase occurs in the corresponding captured KJV verse text. It does not establish that the numbered source statement is doctrinally correct, that the Spirit is the grammatical agent, or that the query covers every clause or cross-reference in the source point.
+- The one two-verse result is intentionally multi-destination; do not collapse it to one verse or treat it as a mismatch.
+- This batch does not modify the controlling 250-point source, the frozen 120-query inventory, extension code, production routing, packages, or release artifacts.
+- The JSON/CSV are diagnostic artifacts on branch `tools/local-live-blb-criteria-comparison`; the source evidence is recorded here as a research summary. The raw artifacts remain the detailed record.
+
+**Disposition:** Accept all 44 as live-validated phrase-to-reference anchors, subject to the source-context and partial-coverage qualifications elsewhere in this document. This is not doctrinal approval or authorization to modify the controlling source.
