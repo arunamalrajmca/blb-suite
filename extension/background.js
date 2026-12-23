@@ -74,7 +74,7 @@ function quoteBlbCriteriaClauses(value) {
   let escaped = false;
   for (let i = 0; i < source.length; i++) {
     if (escaped) { escaped = false; continue; }
-    if (inDoubleQuotes && source[i] === '\\\\') { escaped = true; continue; }
+    if (inDoubleQuotes && source[i] === '\\') { escaped = true; continue; }
     if (source[i] === '"') { inDoubleQuotes = !inDoubleQuotes; continue; }
     if (inDoubleQuotes) continue;
     // BLB Boolean keywords are explicit uppercase tokens separated by whitespace.
@@ -110,7 +110,7 @@ function quoteOneBlbCriteriaClause(clause) {
     let escaped = false;
     for (let i = 1; i < value.length - 1; i++) {
       if (escaped) { escaped = false; continue; }
-      if (value[i] === '\\\\') { escaped = true; continue; }
+      if (value[i] === '\\') { escaped = true; continue; }
       if (value[i] === '"') return null;
     }
     return escaped ? null : value;
@@ -129,7 +129,7 @@ function extractSingleOuterQuotedPhrase(value) {
   for (let i = 1; i < source.length - 1; i++) {
     const character = source[i];
     if (escaped) { escaped = false; continue; }
-    if (character === '\\\\') { escaped = true; continue; }
+    if (character === '\\') { escaped = true; continue; }
     const wordApostrophe = quote === "'" && character === "'" && i > 0 &&
       i + 1 < source.length && /[A-Za-z0-9]/.test(source[i - 1]) &&
       /[A-Za-z0-9]/.test(source[i + 1]);
