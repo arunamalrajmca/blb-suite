@@ -734,3 +734,27 @@ The owner explicitly approved all five Group 5 recommendations. These are resear
 - The corrected 120-query inventory remains unchanged.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## W. Owner-approved Group 6 source-context dispositions — 2026-12-23
+
+The owner explicitly approved all five Group 6 recommendations. These are research-review decisions only; they do not authorize edits to the controlling 250-point source.
+
+| Point | Approved wording or disposition | Context and qualification |
+|---:|---|---|
+| 14 | Separate the statements: **“God raised Christ from the dead” (Rom. 6:4; Col. 2:12).** Retain the explicit Spirit statement: **“He shall also quicken your mortal bodies by His Spirit that dwelleth in you” (Rom. 8:11).** | Romans 6:4 and Colossians 2:12 describe Christ's resurrection and believers' identification with Him. Romans 8:11 explicitly connects the indwelling Spirit with God's promise to quicken believers' mortal bodies. Do not attribute Christ's resurrection in the other references directly to the Spirit. |
+| 16 | Remove the Spirit-agency attribution. Retain separately: **“Our old man is crucified with Christ” (Rom. 6:6).** | Romans 6:6 and Galatians 2:20 describe crucifixion with Christ; neither passage explicitly identifies the Holy Spirit as the agent. |
+| 18 | Remove the Spirit-agency attribution. Retain separately: **“Being made free from sin, and become servants to God, ye have your fruit unto holiness” (Rom. 6:22).** | Romans 6:22 states the fruit unto holiness as the result of being made free from sin and becoming servants to God; it does not explicitly identify the Spirit as the agent producing that fruit. |
+| 43 | Remove from the numbered Holy Spirit action list. The instructions may be retained separately as Christian conduct without assigning the action to the Spirit. | Romans 13:1–7 and Titus 3:1 give instructions concerning submission to authorities and readiness for good works; neither passage explicitly identifies the Spirit as the agent teaching or enabling these instructions. |
+| 44 | Remove the Spirit-agency attribution. Retain the direct instruction: **“Put ye on the Lord Jesus Christ, and make not provision for the flesh, to fulfil the lusts thereof” (Rom. 13:14).** | Romans 13:14 directly instructs believers to put on the Lord Jesus Christ and make no provision for the flesh; it does not explicitly identify the Spirit as the agent. |
+
+### W.1 Change-control boundary
+
+- Group 6 points 14, 16, 18, 43, and 44 have the owner's explicit approval for the research-review dispositions above.
+- Point 14 preserves Romans 8:11 as the explicit Spirit-quickening statement and separates it from Christ's resurrection and believers' identification with Him.
+- Points 16 and 18 retain their biblical statements without unsupported Spirit-agency attribution.
+- Points 43 and 44 are retained, if useful, as Christian instructions rather than numbered Holy Spirit actions.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
