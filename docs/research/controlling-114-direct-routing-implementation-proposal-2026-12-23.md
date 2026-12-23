@@ -1,8 +1,9 @@
 # Controlling 114 DIRECT recommendations — production implementation proposal
 
 **Date:** 2026-12-23  
-**Status:** implementation proposal and test-only review diff; focused CI passed 114/114 routing cases; not merged and not released.  
-**Baseline:** `main` at `c096ae07c484e6755684dba05997b6df1bf7680e`.  
+**Status:** test-only validation merged in PR #1502 on 2026-12-23; all post-merge GitHub workflows passed; no production runtime changes and no release created.  
+**Baseline:** `main` at PR #1505 merge commit `ef9039a718a4f35e42a7cfb2d466af7e91df56ea` (includes PR #1502 at `b7ffb9ccd184facb66bcc7a881875a9aab6c8662`).  
+**Branch ancestry:** proposal branch refreshed directly from the current `main` baseline before this documentation-only update.  
 **Controlling inventory:** 114 entries; Markdown blob `293752a05c5fe7def7fd4ec9049beba3d95ec471`.  
 **Routing decisions:** `controlling-114-query-routing-decisions-2026-12-23.json`, blob `a67ed00ec9d7f811c8e12675de842fd9d66e641b`.  
 **Approved source:** 250-point source blob `6d6a184a12eb9d148f38a697e207a120ad06448f`.
@@ -13,7 +14,7 @@ The requested single-verse direct-routing capability is already present in produ
 
 The controlling research inventory now contains 114 DIRECT recommendations. The appropriate implementation step is **not** to add 114 hardcoded phrase rules. It is to prove that the existing generic corpus-driven selection route handles all 114 validated phrases and opens each expected unique verse.
 
-This branch therefore proposes a test-only diff against the current production implementation. It does not change runtime code. If the regression exposes a genuine routing defect, a narrowly scoped production fix can be proposed from that evidence.
+PR #1502 completed this validation as a test-and-research-only change. It did not change runtime code. The regression passed, so this work produced no evidence requiring a production routing fix.
 
 ## 2. What production already does
 
@@ -48,20 +49,18 @@ The regression uses the exact-match result reference as its expected route. This
 
 The test dataset is embedded in `tests/browser/kjv-corpus-lazy-loading.spec.js` so it remains a test-only edit under the existing focused CI routing. Each row retains its inventory index, source point, exact phrase, exact-match reference, and expected verse URL. The dataset is validation input only; runtime does not import it.
 
-## 5. Proposed diff
+## 5. Completed validation diff — merged in PR #1502
 
-One file is changed:
+PR #1502 combined the 114-case DIRECT routing validation with the generic selection-extraction browser regressions. It changed eight test, CI-support, and research-documentation files:
 
-- `tests/browser/kjv-corpus-lazy-loading.spec.js`
-  - Adds all 114 owner-approved DIRECT phrase cases.
-  - Runs each phrase through the actual `openSelectedPdfBibleRefs` selection-routing entry point.
-  - Captures the real destination helper call while stubbing tab creation.
-  - Requires exactly one direct verse destination per phrase.
-  - Requires the destination to match the live-validated exact-match reference.
-  - Requires the expected active/new-tab behavior.
-  - Fails if a DIRECT phrase is routed to MultiVerse or produces an error.
+- `tests/browser/kjv-corpus-lazy-loading.spec.js` — adds all 114 owner-approved DIRECT phrase cases and checks the actual selection-routing entry point against each live-validated exact-match verse.
+- `tests/browser/generic-selection-extraction.spec.js` — adds generic selection extraction coverage independent of the Holy Spirit inventory.
+- `docs/research/controlling-114-direct-routing-implementation-proposal-2026-12-23.md` — records the rationale and validation boundary.
+- `scripts/ci-routing-registry.mjs`, `scripts/reference-e2e-matrix.json`, and `scripts/test-ci-routing-selector.js` — register and validate CI ownership for the generic-selection suite.
+- `tests/selector/browser-selector-decisions.test.mjs` — adds selector/fixture contract coverage.
+- `tests/browser/fixtures.js` — adds `https://www.bibleref.com/*` only to worker-scoped Playwright test fixture permissions for the existing BibleRef regression.
 
-No production file, manifest, host permission, sensitive-site rule, site opt-in, or injection behavior is changed.
+No production runtime file, extension manifest, production host permission, sensitive-site rule, site opt-in behavior, or injection behavior changed. The BibleRef permission change is test-fixture-only.
 
 ## 6. Existing and added test coverage
 
@@ -76,19 +75,35 @@ Existing coverage in the same spec already checks:
 
 The new test adds complete 114/114 inventory coverage through the selection-routing entry point. It is intentionally separate from the generic arbitrary-webpage regression suite: the 114 entries validate phrase-to-verse routing, while the generic suite validates site-independent selection extraction and entry-point behavior.
 
-## 7. Validation plan and acceptance criteria
+## 7. Validation results
 
-### Completed focused CI
+### Pre-merge PR #1502 validation
 
-- References & Double-click workflow: [run 51316281613](https://github.com/arunamalrajmca/blb-suite/actions/runs/51316281613) — success.
-- Focused behavior job: 33/33 tests completed; 27 passed, 0 failed, 6 skipped.
-- The new 114-case regression passed: **114/114 expected direct verse destinations**, with zero errors and zero MultiVerse calls.
-- Existing unique/ambiguous/OR and mixed-reference tests in the selected spec passed.
-- HARD-GATE: [run 51316281426](https://github.com/arunamalrajmca/blb-suite/actions/runs/51316281426) — success.
-- CI Checkpoint Contract Validation: [run 51316281427](https://github.com/arunamalrajmca/blb-suite/actions/runs/51316281427) — success.
-- Repository-wide AST audit scope classifier ran; full repository-wide AST audit stages were correctly skipped for this test-only change.
+PR #1502's final pre-merge head was `3ce310348daab56f7fa98581e853648f330da799`. Applicable GitHub Actions passed:
 
-A passing browser test proves the local production classifier and routing path behave as expected for these 114 inputs. It does not rerun BLB's live search engine; live BLB result evidence is separately preserved in the controlling validation artifacts.
+- References & Double-click — PR: success.
+- HARD-GATE — PR: success.
+- CI Checkpoint Contract Validation: success.
+- Native Browser Regressions (X11/Chromium): success.
+- Full Browser Concurrency Equivalence: success.
+- Generic selection extraction browser suite: passed.
+- Generic verse-context gate: passed.
+- BibleRef command-and-redirect batch: passed after the test-fixture host permission correction.
+- Selected References batches: passed.
+
+### Post-merge validation
+
+PR #1502 was squash-merged as commit `b7ffb9ccd184facb66bcc7a881875a9aab6c8662`. The post-merge Native Browser Regressions, HARD-GATE, and References & Double-click workflows completed successfully.
+
+One existing BibleRef redirect-race test initially timed out after the first seven tests passed. The failed job was rerun in isolation and passed; the final workflow completed with 44/44 jobs and zero failures.
+
+### Post-merge selection-routing edge cases — PR #1505
+
+PR #1505 was merged as `ef9039a718a4f35e42a7cfb2d466af7e91df56ea`. It adds test-only coverage for ampersand-separated same-book references (`Romans 3:10, 3:28 & 5:8`) and confirms standalone `and` remains on Criteria Search while unrelated prose and nonsense do not produce arbitrary verse matches. Both post-merge GitHub Actions workflows completed successfully: References & Double-click (run `51362027168`) and HARD-GATE (run `51362027070`). The PR changed only `tests/browser/kjv-corpus-lazy-loading.spec.js`; no production code or release files changed.
+
+No local Playwright Chromium run was requested because GitHub Actions executed the applicable browser suites. This follows the rule to use local Chromium only when GitHub automation cannot cover a required test.
+
+A passing browser test proves the local production classifier and routing path behave as expected for these 114 inputs. It does not rerun BLB's live search engine; live BLB result evidence remains separately preserved in the controlling validation artifacts.
 
 ## 8. Manual smoke tests still required before any production release
 
@@ -99,8 +114,25 @@ A passing browser test proves the local production classifier and routing path b
 - Select explicit references with unrelated residual prose; verify reference routing and residual Criteria behavior remain intact.
 - Confirm disabled-site, missing-permission, and sensitive-site safeguards are unchanged.
 
-## 9. Decision
+## 9. Controlling inventory/source reconciliation — PR #1504
 
-**Recommendation:** retain the existing generic production implementation and add the 114-case regression. Do not add a 114-item runtime whitelist or special-case table. Only introduce production changes if the complete regression or a separate generic test demonstrates a concrete defect.
+The follow-up reconciliation was documented in draft PR [#1504](https://github.com/arunamalrajmca/blb-suite/pull/1504), based on the approved 250-point source, controlling 114-entry inventory, and KJV corpus.
 
-This proposal and its test diff are reviewable research work. They do not authorize merging, changing the production branch, or making a release.
+Results:
+
+- 250/250 numbered source points present.
+- 114/114 inventory rows map to valid source-point IDs (110 distinct points).
+- All 114 reference fields are supported by their mapped source points; point 207's Second Thessalonians 2:7 citation is explicitly stated in prose.
+- All 114 phrases occur contiguously in the KJV corpus at one or more references listed for the row.
+- All 114 phrase/reference mappings were reviewed against the mapped source-point context; no contextual mismatch or inventory correction was identified.
+- Contextual qualifications remain material and are not to be erased by a direct-navigation result. Examples include the related-reference convention at point 14, the interpretive caution at point 207, the “spirit of fear” ambiguity at point 230, and the Titus 3:5 wording at point 246.
+
+The two reports in #1504 are documentation-only and do not change the approved source, inventory, production behavior, permissions, or release state. Its applicable GitHub checks completed successfully: HARD-GATE, latest-main ancestry, Full Browser Concurrency Equivalence, and References & Double-click. Performance and focused regressions were skipped as not applicable to this documentation-only change.
+
+This reconciliation strengthens the research provenance and phrase/context alignment evidence. It does not change the implementation conclusion: keep the generic corpus-driven runtime and do not introduce phrase-specific production rules.
+
+## 10. Decision
+
+**Result:** retain the existing generic production implementation. The 114-case regression and generic selection suite are now merged as test coverage; do not add a 114-item runtime whitelist or special-case table. The validation exposed no production routing defect requiring a fix.
+
+The 114 DIRECT recommendations are research/test inputs, not production runtime rules. Manual smoke tests listed above remain the practical release checks. No release was created by PR #1502, and this proposal does not authorize a future release.
