@@ -1,0 +1,174 @@
+{
+  "title": "Controlling 114-Query Final Consistency Audit",
+  "date": "2026-12-23",
+  "status": "PASS_WITH_FOUR_PENDING_INVENTORY_REVISIONS",
+  "branch": "diagnostics/live-blb-criteria-comparison-results",
+  "scope": "Documentation and evidence consistency only; no production implementation.",
+  "source": {
+    "path": "docs/research/revised-holy-spirit-250-point-source.md",
+    "branch": "research/apply-approved-group-w-source-dispositions",
+    "blobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
+    "topLevelPointCount": 250,
+    "idsComplete": true,
+    "appendixExcluded": true
+  },
+  "inventory": {
+    "markdownPath": "final-126-corrected-120-query-inventory.md",
+    "markdownBlobSha": "60b44efca06f9d52e73c389eebd50c6510cca424",
+    "jsonPath": "docs/research/corrected-119-query-editorial-final-inventory-revision-2026-12-23.json",
+    "jsonBlobSha": "ad9f035ad7754229072aa85c5f2dc522c29e7517",
+    "count": 114,
+    "expectedCount": 114,
+    "distinctPhrases": 114,
+    "distinctSourcePoints": 110,
+    "validSourcePointIds": 114,
+    "sourceReferenceCoverage": 114,
+    "duplicatePhrases": 0,
+    "standaloneAnd": 0,
+    "point14Reference": "Rom 8:11; Rom 6:4; Col 2:12"
+  },
+  "evidence": {
+    "baseline": {
+      "path": "artifacts/corrected-120-query-live-blb/results.json",
+      "blobSha": "ec8b5593632990a2b65881b0a3b8acb0dac9c51c",
+      "attempted": 119,
+      "completed": 119,
+      "successful": 119,
+      "failed": 0
+    },
+    "fresh21": {
+      "path": "artifacts/corrected-119-query-editorial-change-validation/results.json",
+      "blobSha": "b66ef04be91f7eef2aebdd8ae5248a01b3b212a4",
+      "attempted": 21,
+      "completed": 21,
+      "successful": 21,
+      "failed": 0
+    },
+    "currentInventoryCoverage": {
+      "fromBaseline": 93,
+      "fromFresh21": 21,
+      "total": 114,
+      "uniquePhraseRecords": 114,
+      "http200": 114,
+      "oneUniqueKjvVerseLink": 114,
+      "oneExactPhraseVerse": 114,
+      "contiguousPhraseInVerse": 114,
+      "exactResultReferenceListedInInventory": 114,
+      "allInventoryReferencesCitedBySourcePoint": 114,
+      "failures": 0
+    },
+    "knownSourcePointProvenanceDifferences": [
+      {
+        "entry": 82,
+        "phrase": "sealed with that holy Spirit of promise",
+        "rawEvidenceSourcePoint": 110,
+        "correctedInventorySourcePoint": 111,
+        "reason": "Accepted editorial remap: Eph 1:13 sealing statement is point 111; point 110 is Eph 1:3."
+      },
+      {
+        "entry": 102,
+        "phrase": "whatsoever ye do, do it heartily, as to the Lord",
+        "rawEvidenceSourcePoint": 183,
+        "correctedInventorySourcePoint": 184,
+        "reason": "Accepted editorial remap: Col 3:23–24 is point 184; point 183 is Col 3:17."
+      }
+    ]
+  },
+  "ownerReview": {
+    "path": "docs/research/controlling-114-query-30-item-owner-review-2026-12-23.json",
+    "blobSha": "e2a155c231ba19c0c7217da292858eb2f6f1d8c7",
+    "entries": 30,
+    "recommendations": {
+      "DIRECT": 26,
+      "REVISE": 4,
+      "CRITERIA": 0
+    }
+  },
+  "routing": {
+    "markdownPath": "docs/research/controlling-114-query-routing-readiness-audit-2026-12-23.md",
+    "markdownBlobSha": "389cc785c3400170294a40c9e4096675b99d3f39",
+    "jsonPath": "docs/research/controlling-114-query-routing-decisions-2026-12-23.json",
+    "jsonBlobSha": "588d898390a1568f767bc6fbd0acd23cf8c01ece",
+    "entries": 114,
+    "counts": {
+      "DIRECT": 110,
+      "REVISE": 4,
+      "CRITERIA": 0,
+      "MULTIVERSE": 0,
+      "EXCLUDE": 0
+    },
+    "allRowsMatchInventory": true,
+    "markdownDecisionRows": 114,
+    "markdownCounts": {
+      "DIRECT": 110,
+      "REVISE": 4
+    }
+  },
+  "reviseProposals": {
+    "resultPath": "artifacts/controlling-114-query-30-item-routing-review-validation/results.json",
+    "resultBlobSha": "aec2224f80e179bc7e5dd02635871411ed4495a1",
+    "attempted": 4,
+    "completed": 4,
+    "successful": 4,
+    "failed": 0,
+    "records": [
+      {
+        "entry": 6,
+        "sourcePoint": 49,
+        "currentPhrase": "follow after the things",
+        "proposedPhrase": "follow after the things which make for peace",
+        "reference": "Rom 14:19",
+        "httpStatus": 200,
+        "uniqueKjvVerseLinkCount": 1,
+        "exactPhraseVerseCount": 1
+      },
+      {
+        "entry": 26,
+        "sourcePoint": 131,
+        "currentPhrase": "do exceeding abundantly above",
+        "proposedPhrase": "do exceeding abundantly above all that we ask or think",
+        "reference": "Eph 3:20",
+        "httpStatus": 200,
+        "uniqueKjvVerseLinkCount": 1,
+        "exactPhraseVerseCount": 1
+      },
+      {
+        "entry": 33,
+        "sourcePoint": 157,
+        "currentPhrase": "in the midst of a crooked",
+        "proposedPhrase": "among whom ye shine as lights in the world",
+        "reference": "Phl 2:15",
+        "httpStatus": 200,
+        "uniqueKjvVerseLinkCount": 1,
+        "exactPhraseVerseCount": 1
+      },
+      {
+        "entry": 51,
+        "sourcePoint": 211,
+        "currentPhrase": "charity out of a",
+        "proposedPhrase": "charity out of a pure heart",
+        "reference": "1Ti 1:5",
+        "httpStatus": 200,
+        "uniqueKjvVerseLinkCount": 1,
+        "exactPhraseVerseCount": 1
+      }
+    ],
+    "appliedToControllingInventory": false
+  },
+  "activeInput": {
+    "path": "corrected-120-query-live-blb-input.json",
+    "branch": "tools/local-live-blb-criteria-comparison",
+    "blobSha": "a35260a94f9274d6e299f69baf517f2482505d70",
+    "expectedCount": 114,
+    "inventoryMarkdownBlobSha": "60b44efca06f9d52e73c389eebd50c6510cca424"
+  },
+  "boundaries": {
+    "approvedSourceChanged": false,
+    "inventoryPhraseChangesInThisAudit": false,
+    "point14MetadataConventionAlreadyApplied": true,
+    "productionCodeChanged": false,
+    "prMerged": false,
+    "releaseCreated": false,
+    "liveBlbRunInitiatedByAssistant": false
+  }
+}
