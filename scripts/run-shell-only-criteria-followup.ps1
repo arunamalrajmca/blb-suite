@@ -72,6 +72,8 @@ $env:BLB_SEARCH_TIMEOUT_MS = '45000'
 Write-Host ""
 Write-Host "[READY] Starting 44 actual BLB Criteria searches." -ForegroundColor Green
 Write-Host "[INFO] Concurrency=2; heartbeat=30 seconds."
+Write-Host "[INFO] Every Criteria phrase is double-quoted; URLs contain only Criteria (no t=KJV or result fragment)."
+Write-Host "[INFO] Previous unquoted-URL checkpoints are intentionally not reusable."
 Write-Host "[INFO] The runner opens a separate temporary Chromium profile; your normal browser profile is untouched."
 Write-Host "[INFO] Successful searches and checkpoints are preserved. Only failed or unresolved searches are retried."
 Write-Host "[INFO] Keep the temporary Chromium window open until [COMPLETE]."
