@@ -85,7 +85,7 @@ The three possible anchors for points 10, 25, and 51 were manually verified by t
 
 ## G. Supplemental point-by-point source-context register
 
-**Purpose:** This section closes the fixture's enumeration gap by recording the separate review of the 105 source points that were not listed in either `reviewedUnchangedPoints` or `cases` in PR #1495. Point numbers below are the controlling source's 1-based numbers, not zero-based row indices.
+**Purpose:** This section closes the fixture's enumeration gap by recording the separate review of the 111 source points that were not listed in either `reviewedUnchangedPoints` or `cases` in PR #1495. Point numbers below are the controlling source's 1-based numbers, not zero-based row indices.
 
 **Boundary:** This is a source-context/editorial review of the stated claim against its cited KJV passage. It is not a live BLB search result, does not create a query anchor, and does not approve an edit to the controlling source. Where a verse gives a related context but does not name the Spirit as agent, the disposition says so.
 
@@ -206,8 +206,8 @@ The three possible anchors for points 10, 25, and 51 were manually verified by t
 ### G.1 Supplemental coverage accounting
 
 - Fixture-enumerated points: 134 unchanged-point baseline plus 24 explicit correction cases, with overlap.
-- Unique fixture-enumerated points: 145.
-- Points receiving this supplemental point-by-point pass: 105.
+- Unique fixture-enumerated points: 139.
+- Points receiving this supplemental point-by-point pass: 111.
 - Combined numbered-point coverage: 250/250.
 - The 95 additional candidate-level reviews are a subset of the 134 unchanged baseline, not additional unique points.
 - The 15 partial-coverage qualifications remain: **3, 14, 32, 52, 120, 131, 136, 160, 185, 197, 210, 231, 243, 244, 250**. “Covered” means reviewed and classified, not that every clause in each point is fully supported.
