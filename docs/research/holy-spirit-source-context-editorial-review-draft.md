@@ -833,3 +833,28 @@ Under the owner's standing advance approval for recommendations in this source-c
 - The corrected 120-query inventory remains unchanged.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## AA. Owner-approved Group 10 source-context dispositions — 2026-12-23
+
+Under the owner's standing advance approval for recommendations in this source-context reconciliation workflow, the following Group 10 dispositions are accepted and recorded. This is research-review approval only; it does not authorize edits to the controlling 250-point source.
+
+| Point | Approved wording or disposition | Context and qualification |
+|---:|---|---|
+| 60 | Retain with the direct wording: **“ye are washed, but ye are sanctified, but ye are justified in the name of the Lord Jesus, and by the Spirit of our God”** (1 Cor. 6:11). | First Corinthians 6:11 explicitly connects the Spirit of God with the believers' washing, sanctification, and justification. Preserve the verse's full coordinated wording rather than isolating “spiritually cleanses” as though it were the verse's only statement. |
+| 61 | Retain the justification statement with its full wording and relationship: **“ye are justified in the name of the Lord Jesus, and by the Spirit of our God”** (1 Cor. 6:11). | The verse explicitly names justification and associates it with the name of the Lord Jesus and the Spirit of our God. Do not omit either relationship or imply that the Spirit alone is named as the agent. |
+| 62 | Retain the existing corrected wording: **God raised up the Lord Jesus and will also raise believers by His power** (1 Cor. 6:14); **“he which raised up the Lord Jesus shall raise up us also by Jesus”** (2 Cor. 4:14). Do not attribute these statements directly to the Spirit. | The cited verses name God and His power, and in 2 Corinthians 4:14 say God will raise believers by Jesus. Neither verse explicitly identifies the Spirit as the agent of this resurrection. |
+| 63 | Retain the direct statement: **“he that is joined unto the Lord is one spirit”** (1 Cor. 6:17), but do not describe the Spirit as the grammatical agent who joins the believer to the Lord. | First Corinthians 6:17 states the believer's union with the Lord as “one spirit”; it does not explicitly identify the Spirit as the agent performing the joining. |
+| 64 | Remove the Spirit attribution. Retain the distinct statement: **“one God, the Father, of whom are all things, and we in him; and one Lord Jesus Christ, by whom are all things, and we by him”** (1 Cor. 8:6). | First Corinthians 8:6 names the Father as the one “of whom are all things” and the Lord Jesus Christ as the one “by whom are all things.” The verse does not mention the Holy Spirit or say that all things are “through the Spirit.” |
+
+### AA.1 Change-control boundary
+
+- Group 10 points 60–64 are accepted under the owner's standing advance approval for recommendations in this source-context reconciliation workflow.
+- Points 60 and 61 retain the explicit Spirit-related wording of 1 Corinthians 6:11, preserving the full relationships stated in the verse.
+- Point 62 remains a statement about God's raising work and is not attributed to the Spirit on the cited evidence.
+- Point 63 remains a statement of union with the Lord, not an explicit action by which the Spirit joins the believer.
+- Point 64 is corrected to preserve the Father/Christ wording of 1 Corinthians 8:6 without adding the Spirit.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
