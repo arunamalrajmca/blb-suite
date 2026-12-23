@@ -1067,3 +1067,37 @@ The owner approved both proposed phrase substitutions. They have been applied to
 The corrected inventory remains exactly 120 rows and 120 distinct query phrases mapped to 115 source-point IDs. All row numbers 1–120 are present, no query contains standalone `and`, and the three deferred phrases remain excluded. No final-126 membership expansion was made.
 
 The inventory file is maintained in the diagnostics branch / PR #1486; it is not added to PR #1496. The source-context review and updated 250-point source remain in PR #1496. Both PRs remain draft and unmerged.
+
+
+## Final cross-check: current 250-point source against corrected 120-query inventory — 2026-12-23
+
+The current source snapshot and the corrected inventory were checked together after the two owner-approved KJV phrase corrections.
+
+### Structural and reference checks
+
+- The current source contains exactly 250 numbered points, IDs 1–250 once each.
+- The inventory contains exactly 120 numbered rows, 120 distinct query phrases, and 115 distinct source-point IDs. Every mapped source-point ID exists in the current 250-point source.
+- All 120 query phrases comply with the no-standalone-`and` rule.
+- The five repeated source-point IDs (3, 49, 90, 110, and 238) are intentional multi-clause or separately labelled cross-reference mappings, as documented in Section P.
+- The inventory's expected references agree with the mapped source points' cited passages. Three special cases remain explicitly qualified: row 1 / point 3 has no single expected result reference and is a partial creation anchor; row 30 / point 131 uses Ephesians 3:20, which is included in the source's combined Ephesians 3:16, 20 citation; row 67 / point 250 is the Hebrews 4:12 illustration in Appendix B, not a numbered Holy Spirit action.
+- Point 173 (Colossians 1:16) is intentionally absent from the 120-query inventory; point 174 (Colossians 1:17) is represented by `by him all things consist`. Point 249 is removed from the numbered Holy Spirit actions and has no inventory query. Point 193's corrected 1 Thessalonians 1:6 wording is not represented in this frozen 120-query set.
+
+### Cross-check of source edits affecting inventory mappings
+
+The current source differs from the reviewed baseline by 37 approved point-level replacements. Eight of those points are mapped in the 120-query inventory: 20, 28, 30, 70, 164, 174, 190, and 246. Their retained query phrases still match the revised point wording and cited passage. Point 246's `the washing of regeneration` remains a textual anchor only; it must not be read as proving an unsupported claim that the Spirit is the direct agent of the washing.
+
+### Partial anchors and interpretation boundary
+
+The existing partial-anchor qualifications remain important, especially point 3 / row 1 (`created all things`), point 3 / row 2 (`his eternal power`), point 35 / row 77 (`them he also glorified`), point 73 / row 82 (`hath anointed us`), and point 250 / row 67 (Appendix B illustration). The inventory labels describe KJV phrase retrieval or textual alignment; they do not independently prove that the Holy Spirit is the agent of every broader source statement.
+
+The two owner-approved KJV corrections remain:
+- Row 19 / point 90: `cleanse ourselves from all filthiness of the flesh` (2 Cor. 7:1).
+- Row 52 / point 208: `to the obtaining of the glory of our Lord Jesus Christ` (2 Thess. 2:14).
+
+The three deferred phrases remain excluded. No final-126 membership decision or production specification is created by this cross-check.
+
+### Artifact and PR boundaries
+
+The corrected inventory file is on `diagnostics/live-blb-criteria-comparison-results`; it is not included in PR #1486 or PR #1496. PR #1486 is the separate experimental residual-quality branch, not the inventory PR. The historical `final-query-to-revised-source-alignment.md` preserves the pre-correction 126-row alignment table and its earlier disposition; use its linked corrected 120-query inventory for current membership. Its statement column is historical and should not be treated as the current source snapshot for the eight mapped points whose source wording was subsequently revised.
+
+This cross-check found no remaining source-to-inventory mapping or count inconsistency. It does not certify a complete fresh contextual audit of all 250 points or doctrinal approval of all 120 queries. Both PRs remain draft and unmerged; no merge or release is authorized.
