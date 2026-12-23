@@ -2063,3 +2063,858 @@ test('Grace Life mixed-reference paragraph preserves clean residual wording', as
   expect(criteria).toBeTruthy();
   expect(decodeURIComponent(criteria.url)).not.toMatch(/\+\+\+|\(\s*\)/);
 });
+
+const CONTROLLING_114_DIRECT_CASES = [
+  {
+    "index": 1,
+    "sourcePoint": 3,
+    "phrase": "his eternal power",
+    "expectedReference": "Rom 1:20",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/1/20/"
+  },
+  {
+    "index": 2,
+    "sourcePoint": 15,
+    "phrase": "newness of life",
+    "expectedReference": "Rom 6:4",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/6/4/"
+  },
+  {
+    "index": 3,
+    "sourcePoint": 16,
+    "phrase": "our old man is crucified with him",
+    "expectedReference": "Rom 6:6",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/6/6/"
+  },
+  {
+    "index": 4,
+    "sourcePoint": 18,
+    "phrase": "fruit unto holiness",
+    "expectedReference": "Rom 6:22",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/6/22/"
+  },
+  {
+    "index": 5,
+    "sourcePoint": 31,
+    "phrase": "the manifestation of the sons of god",
+    "expectedReference": "Rom 8:19",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/19/"
+  },
+  {
+    "index": 6,
+    "sourcePoint": 49,
+    "phrase": "follow after the things which make for peace",
+    "expectedReference": "Rom 14:19",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/14/19/"
+  },
+  {
+    "index": 7,
+    "sourcePoint": 49,
+    "phrase": "things wherewith one may edify another",
+    "expectedReference": "Rom 14:19",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/14/19/"
+  },
+  {
+    "index": 8,
+    "sourcePoint": 52,
+    "phrase": "peace in believing",
+    "expectedReference": "Rom 15:13",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/15/13/"
+  },
+  {
+    "index": 9,
+    "sourcePoint": 58,
+    "phrase": "spiritual things with spiritual",
+    "expectedReference": "1Co 2:13",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1co/2/13/"
+  },
+  {
+    "index": 10,
+    "sourcePoint": 63,
+    "phrase": "joined unto the lord",
+    "expectedReference": "1Co 6:17",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1co/6/17/"
+  },
+  {
+    "index": 11,
+    "sourcePoint": 68,
+    "phrase": "pray with the spirit",
+    "expectedReference": "1Co 14:15",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1co/14/15/"
+  },
+  {
+    "index": 12,
+    "sourcePoint": 69,
+    "phrase": "sing with the spirit",
+    "expectedReference": "1Co 14:15",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1co/14/15/"
+  },
+  {
+    "index": 13,
+    "sourcePoint": 70,
+    "phrase": "comforteth us in all our tribulation",
+    "expectedReference": "2Co 1:4",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/1/4/"
+  },
+  {
+    "index": 14,
+    "sourcePoint": 71,
+    "phrase": "all the promises of God in him",
+    "expectedReference": "2Co 1:20",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/1/20/"
+  },
+  {
+    "index": 15,
+    "sourcePoint": 77,
+    "phrase": "causeth us to triumph in Christ",
+    "expectedReference": "2Co 2:14",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/2/14/"
+  },
+  {
+    "index": 16,
+    "sourcePoint": 82,
+    "phrase": "the light of the knowledge of the glory of god",
+    "expectedReference": "2Co 4:6",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/4/6/"
+  },
+  {
+    "index": 17,
+    "sourcePoint": 90,
+    "phrase": "cleanse ourselves from all filthiness of the flesh",
+    "expectedReference": "2Co 7:1",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/7/1/"
+  },
+  {
+    "index": 18,
+    "sourcePoint": 101,
+    "phrase": "hearts crying abba father",
+    "expectedReference": "Gal 4:6",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/gal/4/6/"
+  },
+  {
+    "index": 19,
+    "sourcePoint": 102,
+    "phrase": "children of promise",
+    "expectedReference": "Gal 4:28",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/gal/4/28/"
+  },
+  {
+    "index": 20,
+    "sourcePoint": 104,
+    "phrase": "wait for the hope of righteousness",
+    "expectedReference": "Gal 5:5",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/gal/5/5/"
+  },
+  {
+    "index": 21,
+    "sourcePoint": 112,
+    "phrase": "revelation in the knowledge of him",
+    "expectedReference": "Eph 1:17",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/1/17/"
+  },
+  {
+    "index": 22,
+    "sourcePoint": 117,
+    "phrase": "made us sit together in heavenly places in Christ Jesus",
+    "expectedReference": "Eph 2:6",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/2/6/"
+  },
+  {
+    "index": 23,
+    "sourcePoint": 120,
+    "phrase": "holy temple in the lord",
+    "expectedReference": "Eph 2:21",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/2/21/"
+  },
+  {
+    "index": 24,
+    "sourcePoint": 121,
+    "phrase": "his holy apostles",
+    "expectedReference": "Eph 3:5",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/3/5/"
+  },
+  {
+    "index": 25,
+    "sourcePoint": 128,
+    "phrase": "grounded in love",
+    "expectedReference": "Eph 3:17",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/3/17/"
+  },
+  {
+    "index": 26,
+    "sourcePoint": 131,
+    "phrase": "do exceeding abundantly above all that we ask or think",
+    "expectedReference": "Eph 3:20",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/3/20/"
+  },
+  {
+    "index": 27,
+    "sourcePoint": 135,
+    "phrase": "unto the edifying of itself in love",
+    "expectedReference": "Eph 4:16",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/4/16/"
+  },
+  {
+    "index": 28,
+    "sourcePoint": 139,
+    "phrase": "in all goodness",
+    "expectedReference": "Eph 5:9",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/5/9/"
+  },
+  {
+    "index": 29,
+    "sourcePoint": 148,
+    "phrase": "he which hath begun a good work in you",
+    "expectedReference": "Phl 1:6",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/1/6/"
+  },
+  {
+    "index": 30,
+    "sourcePoint": 149,
+    "phrase": "that your love may abound yet more",
+    "expectedReference": "Phl 1:9",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/1/9/"
+  },
+  {
+    "index": 31,
+    "sourcePoint": 150,
+    "phrase": "approve things that are excellent",
+    "expectedReference": "Phl 1:10",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/1/10/"
+  },
+  {
+    "index": 32,
+    "sourcePoint": 151,
+    "phrase": "without offence till the day of christ",
+    "expectedReference": "Phl 1:10",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/1/10/"
+  },
+  {
+    "index": 33,
+    "sourcePoint": 157,
+    "phrase": "among whom ye shine as lights in the world",
+    "expectedReference": "Phl 2:15",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/2/15/"
+  },
+  {
+    "index": 34,
+    "sourcePoint": 161,
+    "phrase": "press toward the mark",
+    "expectedReference": "Phl 3:14",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/3/14/"
+  },
+  {
+    "index": 35,
+    "sourcePoint": 168,
+    "phrase": "be filled with the knowledge of his will",
+    "expectedReference": "Col 1:9",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/1/9/"
+  },
+  {
+    "index": 36,
+    "sourcePoint": 169,
+    "phrase": "walk worthy of the lord",
+    "expectedReference": "Col 1:10",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/1/10/"
+  },
+  {
+    "index": 37,
+    "sourcePoint": 170,
+    "phrase": "strengthened with all might",
+    "expectedReference": "Col 1:11",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/1/11/"
+  },
+  {
+    "index": 38,
+    "sourcePoint": 171,
+    "phrase": "delivered us from the power of darkness",
+    "expectedReference": "Col 1:13",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/1/13/"
+  },
+  {
+    "index": 39,
+    "sourcePoint": 172,
+    "phrase": "translated us into the kingdom of his dear son",
+    "expectedReference": "Col 1:13",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/1/13/"
+  },
+  {
+    "index": 40,
+    "sourcePoint": 175,
+    "phrase": "unreproveable in his sight",
+    "expectedReference": "Col 1:22",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/1/22/"
+  },
+  {
+    "index": 41,
+    "sourcePoint": 186,
+    "phrase": "walk in wisdom",
+    "expectedReference": "Col 4:5",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/4/5/"
+  },
+  {
+    "index": 42,
+    "sourcePoint": 188,
+    "phrase": "your work of faith",
+    "expectedReference": "1Th 1:3",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1th/1/3/"
+  },
+  {
+    "index": 43,
+    "sourcePoint": 197,
+    "phrase": "in every good word",
+    "expectedReference": "2Th 2:17",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2th/2/17/"
+  },
+  {
+    "index": 44,
+    "sourcePoint": 198,
+    "phrase": "if ye stand fast in the Lord",
+    "expectedReference": "1Th 3:8",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1th/3/8/"
+  },
+  {
+    "index": 45,
+    "sourcePoint": 203,
+    "phrase": "abstain from all appearance of evil",
+    "expectedReference": "1Th 5:22",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1th/5/22/"
+  },
+  {
+    "index": 46,
+    "sourcePoint": 204,
+    "phrase": "be preserved blameless",
+    "expectedReference": "1Th 5:23",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1th/5/23/"
+  },
+  {
+    "index": 47,
+    "sourcePoint": 207,
+    "phrase": "he who now letteth will let",
+    "expectedReference": "2Th 2:7",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2th/2/7/"
+  },
+  {
+    "index": 48,
+    "sourcePoint": 208,
+    "phrase": "to the obtaining of the glory of our Lord Jesus Christ",
+    "expectedReference": "2Th 2:14",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2th/2/14/"
+  },
+  {
+    "index": 49,
+    "sourcePoint": 209,
+    "phrase": "good hope through grace",
+    "expectedReference": "2Th 2:16",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2th/2/16/"
+  },
+  {
+    "index": 50,
+    "sourcePoint": 210,
+    "phrase": "direct your hearts into the love of God",
+    "expectedReference": "2Th 3:5",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2th/3/5/"
+  },
+  {
+    "index": 51,
+    "sourcePoint": 211,
+    "phrase": "charity out of a pure heart",
+    "expectedReference": "1Ti 1:5",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1ti/1/5/"
+  },
+  {
+    "index": 52,
+    "sourcePoint": 221,
+    "phrase": "nourished up in the words of faith",
+    "expectedReference": "1Ti 4:6",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1ti/4/6/"
+  },
+  {
+    "index": 53,
+    "sourcePoint": 227,
+    "phrase": "follow after righteousness, godliness",
+    "expectedReference": "1Ti 6:11",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1ti/6/11/"
+  },
+  {
+    "index": 54,
+    "sourcePoint": 228,
+    "phrase": "fight the good fight of faith",
+    "expectedReference": "1Ti 6:12",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1ti/6/12/"
+  },
+  {
+    "index": 55,
+    "sourcePoint": 230,
+    "phrase": "god hath not given us the spirit of fear",
+    "expectedReference": "2Ti 1:7",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/1/7/"
+  },
+  {
+    "index": 56,
+    "sourcePoint": 232,
+    "phrase": "be strong in the grace that is in christ jesus",
+    "expectedReference": "2Ti 2:1",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/2/1/"
+  },
+  {
+    "index": 57,
+    "sourcePoint": 233,
+    "phrase": "to faithful men",
+    "expectedReference": "2Ti 2:2",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/2/2/"
+  },
+  {
+    "index": 58,
+    "sourcePoint": 237,
+    "phrase": "the foundation of God standeth sure",
+    "expectedReference": "2Ti 2:19",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/2/19/"
+  },
+  {
+    "index": 59,
+    "sourcePoint": 238,
+    "phrase": "be gentle unto all men",
+    "expectedReference": "2Ti 2:24",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/2/24/"
+  },
+  {
+    "index": 60,
+    "sourcePoint": 238,
+    "phrase": "in meekness instructing those that oppose themselves",
+    "expectedReference": "2Ti 2:25",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/2/25/"
+  },
+  {
+    "index": 61,
+    "sourcePoint": 242,
+    "phrase": "that the aged men be sober, grave, temperate",
+    "expectedReference": "Tit 2:2",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/tit/2/2/"
+  },
+  {
+    "index": 62,
+    "sourcePoint": 246,
+    "phrase": "the washing of regeneration",
+    "expectedReference": "Tit 3:5",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/tit/3/5/"
+  },
+  {
+    "index": 63,
+    "sourcePoint": 8,
+    "phrase": "the love of God is shed abroad in our hearts",
+    "expectedReference": "Rom 5:5",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/5/5/"
+  },
+  {
+    "index": 64,
+    "sourcePoint": 14,
+    "phrase": "raised up Christ from the dead",
+    "expectedReference": "Rom 8:11",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/11/"
+  },
+  {
+    "index": 65,
+    "sourcePoint": 20,
+    "phrase": "the law of the Spirit of life in Christ Jesus",
+    "expectedReference": "Rom 8:2",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/2/"
+  },
+  {
+    "index": 66,
+    "sourcePoint": 21,
+    "phrase": "the righteousness of the law might be fulfilled in us",
+    "expectedReference": "Rom 8:4",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/4/"
+  },
+  {
+    "index": 67,
+    "sourcePoint": 22,
+    "phrase": "they that are after the Spirit the things of the Spirit",
+    "expectedReference": "Rom 8:5",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/5/"
+  },
+  {
+    "index": 68,
+    "sourcePoint": 28,
+    "phrase": "led by the Spirit of God",
+    "expectedReference": "Rom 8:14",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/14/"
+  },
+  {
+    "index": 69,
+    "sourcePoint": 29,
+    "phrase": "the Spirit of adoption, whereby we cry, Abba, Father",
+    "expectedReference": "Rom 8:15",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/15/"
+  },
+  {
+    "index": 70,
+    "sourcePoint": 30,
+    "phrase": "the Spirit itself beareth witness with our spirit",
+    "expectedReference": "Rom 8:16",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/16/"
+  },
+  {
+    "index": 71,
+    "sourcePoint": 32,
+    "phrase": "the redemption of our body",
+    "expectedReference": "Rom 8:23",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/23/"
+  },
+  {
+    "index": 72,
+    "sourcePoint": 35,
+    "phrase": "whom he justified, them he also glorified",
+    "expectedReference": "Rom 8:30",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/8/30/"
+  },
+  {
+    "index": 73,
+    "sourcePoint": 39,
+    "phrase": "the casting away of them",
+    "expectedReference": "Rom 11:15",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/11/15/"
+  },
+  {
+    "index": 74,
+    "sourcePoint": 44,
+    "phrase": "put ye on the Lord Jesus Christ",
+    "expectedReference": "Rom 13:14",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/rom/13/14/"
+  },
+  {
+    "index": 75,
+    "sourcePoint": 62,
+    "phrase": "shall raise up us also",
+    "expectedReference": "2Co 4:14",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/4/14/"
+  },
+  {
+    "index": 76,
+    "sourcePoint": 66,
+    "phrase": "by one Spirit are we all baptized into one body",
+    "expectedReference": "1Co 12:13",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1co/12/13/"
+  },
+  {
+    "index": 77,
+    "sourcePoint": 73,
+    "phrase": "hath anointed us",
+    "expectedReference": "2Co 1:21",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/1/21/"
+  },
+  {
+    "index": 78,
+    "sourcePoint": 84,
+    "phrase": "the inward man is renewed day by day",
+    "expectedReference": "2Co 4:16",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/4/16/"
+  },
+  {
+    "index": 79,
+    "sourcePoint": 90,
+    "phrase": "perfecting holiness in the fear of God",
+    "expectedReference": "2Co 7:1",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/7/1/"
+  },
+  {
+    "index": 80,
+    "sourcePoint": 92,
+    "phrase": "God is able to make all grace abound toward you",
+    "expectedReference": "2Co 9:8",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2co/9/8/"
+  },
+  {
+    "index": 81,
+    "sourcePoint": 110,
+    "phrase": "who hath blessed us with all spiritual blessings in heavenly places in Christ",
+    "expectedReference": "Eph 1:3",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/1/3/"
+  },
+  {
+    "index": 82,
+    "sourcePoint": 111,
+    "phrase": "sealed with that holy Spirit of promise",
+    "expectedReference": "Eph 1:13",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/1/13/"
+  },
+  {
+    "index": 83,
+    "sourcePoint": 116,
+    "phrase": "the working of his mighty power",
+    "expectedReference": "Eph 1:19",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/1/19/"
+  },
+  {
+    "index": 84,
+    "sourcePoint": 124,
+    "phrase": "the manifold wisdom of God",
+    "expectedReference": "Eph 3:10",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/3/10/"
+  },
+  {
+    "index": 85,
+    "sourcePoint": 125,
+    "phrase": "access with confidence",
+    "expectedReference": "Eph 3:12",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/3/12/"
+  },
+  {
+    "index": 86,
+    "sourcePoint": 129,
+    "phrase": "may be able to comprehend with all saints",
+    "expectedReference": "Eph 3:18",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/3/18/"
+  },
+  {
+    "index": 87,
+    "sourcePoint": 130,
+    "phrase": "filled with all the fulness of God",
+    "expectedReference": "Eph 3:19",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/3/19/"
+  },
+  {
+    "index": 88,
+    "sourcePoint": 133,
+    "phrase": "he gave some apostles",
+    "expectedReference": "Eph 4:11",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/4/11/"
+  },
+  {
+    "index": 89,
+    "sourcePoint": 136,
+    "phrase": "put off concerning the former conversation the old man",
+    "expectedReference": "Eph 4:22",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/4/22/"
+  },
+  {
+    "index": 90,
+    "sourcePoint": 141,
+    "phrase": "giving thanks always for all things unto God",
+    "expectedReference": "Eph 5:20",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/5/20/"
+  },
+  {
+    "index": 91,
+    "sourcePoint": 144,
+    "phrase": "be strong in the lord",
+    "expectedReference": "Eph 6:10",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/6/10/"
+  },
+  {
+    "index": 92,
+    "sourcePoint": 145,
+    "phrase": "having done all, to stand",
+    "expectedReference": "Eph 6:13",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/eph/6/13/"
+  },
+  {
+    "index": 93,
+    "sourcePoint": 153,
+    "phrase": "let your conversation be as it becometh the gospel of Christ",
+    "expectedReference": "Phl 1:27",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/1/27/"
+  },
+  {
+    "index": 94,
+    "sourcePoint": 156,
+    "phrase": "let this mind be in you, which was also in Christ Jesus",
+    "expectedReference": "Phl 2:5",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/2/5/"
+  },
+  {
+    "index": 95,
+    "sourcePoint": 158,
+    "phrase": "holding forth the word of life; that I may rejoice in the day of Christ",
+    "expectedReference": "Phl 2:16",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/2/16/"
+  },
+  {
+    "index": 96,
+    "sourcePoint": 160,
+    "phrase": "the power of his resurrection",
+    "expectedReference": "Phl 3:10",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/3/10/"
+  },
+  {
+    "index": 97,
+    "sourcePoint": 164,
+    "phrase": "shall change our vile body",
+    "expectedReference": "Phl 3:21",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/3/21/"
+  },
+  {
+    "index": 98,
+    "sourcePoint": 165,
+    "phrase": "Rejoice in the Lord alway",
+    "expectedReference": "Phl 4:4",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phl/4/4/"
+  },
+  {
+    "index": 99,
+    "sourcePoint": 167,
+    "phrase": "your love in the Spirit",
+    "expectedReference": "Col 1:8",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/1/8/"
+  },
+  {
+    "index": 100,
+    "sourcePoint": 174,
+    "phrase": "by him all things consist",
+    "expectedReference": "Col 1:17",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/1/17/"
+  },
+  {
+    "index": 101,
+    "sourcePoint": 179,
+    "phrase": "seek those things which are above",
+    "expectedReference": "Col 3:1",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/3/1/"
+  },
+  {
+    "index": 102,
+    "sourcePoint": 184,
+    "phrase": "whatsoever ye do, do it heartily, as to the Lord",
+    "expectedReference": "Col 3:23",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/3/23/"
+  },
+  {
+    "index": 103,
+    "sourcePoint": 184,
+    "phrase": "of the Lord ye shall receive the reward of the inheritance",
+    "expectedReference": "Col 3:24",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/3/24/"
+  },
+  {
+    "index": 104,
+    "sourcePoint": 185,
+    "phrase": "that I may make it manifest, as I ought to speak",
+    "expectedReference": "Col 4:4",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/4/4/"
+  },
+  {
+    "index": 105,
+    "sourcePoint": 187,
+    "phrase": "speech be alway with grace, seasoned with salt",
+    "expectedReference": "Col 4:6",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/col/4/6/"
+  },
+  {
+    "index": 106,
+    "sourcePoint": 189,
+    "phrase": "knowing, brethren beloved, your election of God",
+    "expectedReference": "1Th 1:4",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/1th/1/4/"
+  },
+  {
+    "index": 107,
+    "sourcePoint": 190,
+    "phrase": "immortality to light through the gospel",
+    "expectedReference": "2Ti 1:10",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/1/10/"
+  },
+  {
+    "index": 108,
+    "sourcePoint": 229,
+    "phrase": "stir up the gift of God, which is in thee",
+    "expectedReference": "2Ti 1:6",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/1/6/"
+  },
+  {
+    "index": 109,
+    "sourcePoint": 231,
+    "phrase": "the Holy Ghost which dwelleth in us",
+    "expectedReference": "2Ti 1:14",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/1/14/"
+  },
+  {
+    "index": 110,
+    "sourcePoint": 239,
+    "phrase": "in the last days perilous times shall come",
+    "expectedReference": "2Ti 3:1",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/2ti/3/1/"
+  },
+  {
+    "index": 111,
+    "sourcePoint": 243,
+    "phrase": "in all things shewing thyself a pattern of good works",
+    "expectedReference": "Tit 2:7",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/tit/2/7/"
+  },
+  {
+    "index": 112,
+    "sourcePoint": 244,
+    "phrase": "teaching us that denying ungodliness",
+    "expectedReference": "Tit 2:12",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/tit/2/12/"
+  },
+  {
+    "index": 113,
+    "sourcePoint": 247,
+    "phrase": "that they which have believed in God might be careful to maintain good works",
+    "expectedReference": "Tit 3:8",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/tit/3/8/"
+  },
+  {
+    "index": 114,
+    "sourcePoint": 248,
+    "phrase": "communication of thy faith may become effectual",
+    "expectedReference": "Phm 1:6",
+    "expectedUrl": "https://www.blueletterbible.org/kjv/phm/1/6/"
+  }
+];
+
+test('all 114 controlling DIRECT phrases route to their live-validated unique KJV verse', async ({ extensionWorker }) => {
+  test.setTimeout(120000);
+  const result = await extensionWorker.evaluate(async cases => {
+    const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const destinations = [];
+    const multiVerseCalls = [];
+    const errors = [];
+    openBlbDestination = async (url, activeIfNew, activateExisting) => {
+      destinations.push({ url, activeIfNew, activateExisting });
+    };
+    openBlbMultiVerseRefs = async (...args) => {
+      multiVerseCalls.push(args);
+      return { ok:true };
+    };
+    try {
+      for (const item of cases) {
+        try {
+          await openSelectedPdfBibleRefs(item.phrase, {
+            activeIfNew:true,
+            activateExisting:true
+          });
+        } catch (error) {
+          errors.push({ index:item.index, phrase:item.phrase, error:String(error?.message || error) });
+        }
+      }
+      return { destinations, multiVerseCalls, errors };
+    } finally {
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
+    }
+  }, CONTROLLING_114_DIRECT_CASES);
+
+  expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+  expect(result.multiVerseCalls, 'DIRECT phrases must not be sent to MultiVerse').toEqual([]);
+  expect(result.destinations).toHaveLength(CONTROLLING_114_DIRECT_CASES.length);
+
+  const mismatches = CONTROLLING_114_DIRECT_CASES.flatMap((item, index) => {
+    const actual = result.destinations[index];
+    if (actual?.url === item.expectedUrl &&
+        actual.activeIfNew === true &&
+        actual.activateExisting === true) return [];
+    return [{
+      index:item.index,
+      sourcePoint:item.sourcePoint,
+      phrase:item.phrase,
+      expectedReference:item.expectedReference,
+      expectedUrl:item.expectedUrl,
+      actual
+    }];
+  });
+  expect(mismatches, JSON.stringify(mismatches, null, 2)).toEqual([]);
+});
