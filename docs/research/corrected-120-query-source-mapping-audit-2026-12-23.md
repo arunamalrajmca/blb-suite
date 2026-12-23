@@ -10,11 +10,11 @@
 | Item | Branch | Blob SHA |
 |---|---|---|
 | Approved 250-point source | `research/apply-approved-group-w-source-dispositions` | `6d6a184a12eb9d148f38a697e207a120ad06448f` |
-| Corrected 120-query inventory | `diagnostics/live-blb-criteria-comparison-results` | `e5e66dd82153e58fc3bafe01310fa14f284823f0` |
-| Live-validation input | `tools/local-live-blb-criteria-comparison` | `cba2b71df5e12c07dc1c5509dc2783a9144bfec8` |
+| Corrected 120-query inventory | `diagnostics/live-blb-criteria-comparison-results` | `d789c52e8b6a513d2a398ee67046ae5042244b77` |
+| Live-validation input | `tools/local-live-blb-criteria-comparison` | `415706087f8c9cdcaf78b20cca80372e4cc7dd44` |
 | Live-validation report | This branch | `c4f34972bd5157a948b5642b947870cfaf009164` |
 
-The validation input's recorded source and inventory SHAs match the fetched controlling files. Its 120 phrases and source-point mappings match the inventory in the same order.
+The updated validation input's recorded source and inventory SHAs match the fetched controlling files. Its 119 phrases and source-point mappings match the updated inventory in the same order.
 
 ## Structural checks
 
