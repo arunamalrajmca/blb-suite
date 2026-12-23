@@ -13,7 +13,7 @@ test('generic classifier resolves an exact KJV clause from ordinary article pros
   expect(result.valid).toBe(true);
   expect(result.type).toBe('KJV_REFERENCE_RANGE');
   expect(result.directRef).toMatchObject({
-    book: 'John',
+    book: 'john',
     chapter: 3,
     from: 16,
     to: 16
