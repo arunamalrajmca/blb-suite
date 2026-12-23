@@ -16,7 +16,7 @@
 
 | Point | Existing statement in the reviewed source | Context finding | Proposed editorial disposition |
 |---:|---|---|---|
-| 12 | “He spiritually buries us with Him” (Rom. 6:4). | Romans 6:4 says believers are buried with Christ by baptism into death. It does not identify the Holy Spirit as the baptizing or burying agent. | Replace with: **“Believers are buried with Christ by baptism into death, and are to walk in newness of life.”** Keep it as identification with Christ, not an explicit Spirit action. |
+| 12 | “He spiritually buries us with Him” (Rom. 6:4). | Romans 6:4 says believers are buried with Christ by baptism into death. It does not identify the Holy Spirit as the baptizing or burying agent. | Replace with: **“Believers are buried with Christ by baptism into death, that like as Christ was raised up from the dead by the glory of the Father, even so we also should walk in newness of life” (Rom. 6:4).** Preserve the full burial-and-newness-of-life thought of the verse; do not attribute the action specifically to the Holy Spirit. |
 | 13 | “He spiritually raises us up with Him” (Rom. 6:4, Col. 2:12, Eph. 2:6). | The passages speak of being raised with Christ; Colossians 2:12 refers to the operation of God, and Ephesians 2:6 attributes the raising to God. They do not explicitly identify the Spirit as the agent. | Replace with: **“God has raised believers up together with Christ; this is their position and identification in Him.”** Do not list as an explicit Spirit action. |
 | 33 | “When we pray, does the Spirit make intercession on our behalf to the Father or on behalf of the Father to us? YES.” (Rom. 8:26-27). | Romans 8:26 explicitly says the Spirit makes intercession for us. It does not frame or answer the source's proposed either/or question about the direction of that intercession. The narrower KJV phrase `the Spirit itself maketh intercession` was live-validated to Romans 8:26 as a unique exact-phrase destination. | Replace with: **“The Spirit Himself maketh intercession for us in our infirmities.”** Remove the either/or question and its “YES” answer. |
 | 34 | “Our calling is from the Father, by Jesus Christ, through the Spirit” (Rom. 8:28). | Romans 8:28 speaks of those who love God, who are the called according to His purpose, and of all things working together for good. It does not state the proposed Father–Christ–Spirit sequence. | Replace with a statement limited to Romans 8:28: **“Those who love God are the called according to His purpose, and all things work together for good to them.”** Do not attribute the sequence to this verse. |
@@ -620,7 +620,7 @@ The owner has approved the following five proposed corrections from the unapprov
 
 | Point | Approved proposed wording | Editorial basis |
 |---:|---|---|
-| 12 | Believers are buried with Christ by baptism into death. | Romans 6:4 does not identify the Holy Spirit as the agent performing the burial. |
+| 12 | Believers are buried with Christ by baptism into death, that like as Christ was raised up from the dead by the glory of the Father, even so we also should walk in newness of life (Rom. 6:4). | Preserves the full thought of Romans 6:4 while avoiding an unsupported attribution of the action to the Holy Spirit. |
 | 13 | God has raised believers up together with Christ; this is their position and identification in Him. | The cited passages speak of being raised with Christ but do not explicitly identify the Spirit as agent. |
 | 33 | The Spirit itself maketh intercession for us in our infirmities. | Retains the KJV wording of Romans 8:26 and removes the unsupported either/or question. |
 | 34 | Those who love God are the called according to His purpose, and all things work together for good to them. | Romans 8:28 does not state the proposed Father–Christ–Spirit sequence. |
@@ -633,3 +633,12 @@ The owner has approved the following five proposed corrections from the unapprov
 - The corrected 120-query inventory remains unchanged.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+### R.2 Point 12 — restore the full Romans 6:4 thought
+
+After the owner noted that “walk in newness of life” is explicitly present in Romans 6:4, the point 12 proposal in Sections A and R was amended to preserve the full burial-and-newness-of-life thought:
+
+> Believers are buried with Christ by baptism into death, that like as Christ was raised up from the dead by the glory of the Father, even so we also should walk in newness of life (Rom. 6:4).
+
+This is a research-review wording amendment only. It does not change the approved conclusion that Romans 6:4 does not identify the Holy Spirit as the agent of the burial or the walk. The controlling 250-point source, corrected 120-query inventory, and production code remain untouched.
