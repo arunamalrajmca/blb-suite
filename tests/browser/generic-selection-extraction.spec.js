@@ -59,7 +59,12 @@ test('generic classifier preserves an independent KJV clause alongside an explic
     from: 16,
     to: 16
   });
-  expect(result.kjvPassageQuery).toContain('the just shall live by faith');
+  // The residual scanner emits independently searchable contiguous KJV
+  // fragments as OR terms; the complete selected clause remains in residual
+  // text, and both exact fragments must survive in the Criteria query.
+  expect(result.remainingText).toContain('The just shall live by faith');
+  expect(result.kjvPassageQuery).toContain('live by faith');
+  expect(result.kjvPassageQuery).toContain('the just shall');
   expect(result.remainingText).not.toMatch(/John\s+3\s*:\s*16/i);
 });
 
