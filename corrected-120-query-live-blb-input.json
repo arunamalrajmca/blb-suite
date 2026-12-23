@@ -2,7 +2,7 @@
   "description": "Live BLB validation input for the owner-approved controlling 114-entry KJV phrase inventory. The 21 editorially revised phrases have passed fresh live BLB exact KJV phrase validation; the other retained phrases preserve their earlier baseline validation evidence. This input does not authorize production routing, PR merge, or release.",
   "expectedCount": 114,
   "inventoryPath": "final-126-corrected-120-query-inventory.md",
-  "inventoryBlobSha": "60b44efca06f9d52e73c389eebd50c6510cca424",
+  "inventoryBlobSha": "293752a05c5fe7def7fd4ec9049beba3d95ec471",
   "sourcePath": "docs/research/revised-holy-spirit-250-point-source.md",
   "sourceBranch": "research/apply-approved-group-w-source-dispositions",
   "sourceBlobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
@@ -57,10 +57,10 @@
       "index": 6,
       "lineage": "Original KEEP 25",
       "sourcePoint": 49,
-      "originalPhrase": "",
-      "phrase": "follow after the things",
+      "originalPhrase": "follow after the things",
+      "phrase": "follow after the things which make for peace",
       "reference": "Rom 14:19",
-      "reason": "SUPPORTED"
+      "reason": "OWNER-APPROVED REPLACEMENT — live BLB validated"
     },
     {
       "index": 7,
@@ -241,10 +241,10 @@
       "index": 26,
       "lineage": "Original KEEP 67",
       "sourcePoint": 131,
-      "originalPhrase": "",
-      "phrase": "do exceeding abundantly above",
+      "originalPhrase": "do exceeding abundantly above",
+      "phrase": "do exceeding abundantly above all that we ask or think",
       "reference": "Eph 3:20",
-      "reason": "SUPPORTED"
+      "reason": "OWNER-APPROVED REPLACEMENT — live BLB validated"
     },
     {
       "index": 27,
@@ -307,10 +307,10 @@
       "index": 33,
       "lineage": "Original KEEP 82",
       "sourcePoint": 157,
-      "originalPhrase": "blameless and harmless",
-      "phrase": "in the midst of a crooked",
+      "originalPhrase": "in the midst of a crooked",
+      "phrase": "among whom ye shine as lights in the world",
       "reference": "Phl 2:15",
-      "reason": "REPLACED — contextual no-and anchor"
+      "reason": "OWNER-APPROVED REPLACEMENT — live BLB validated"
     },
     {
       "index": 34,
@@ -473,10 +473,10 @@
       "index": 51,
       "lineage": "Original KEEP 116",
       "sourcePoint": 211,
-      "originalPhrase": "",
-      "phrase": "charity out of a",
+      "originalPhrase": "charity out of a",
+      "phrase": "charity out of a pure heart",
       "reference": "1Ti 1:5",
-      "reason": "SUPPORTED"
+      "reason": "OWNER-APPROVED REPLACEMENT — live BLB validated"
     },
     {
       "index": 52,
