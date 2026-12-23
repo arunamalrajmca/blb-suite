@@ -278,6 +278,8 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
     plain: buildBlbCriteriaSearchUrl('that I may make it manifest, as I ought to speak'),
     alreadyQuoted: buildBlbCriteriaSearchUrl('"that I may make it manifest, as I ought to speak"'),
     boolean: buildBlbCriteriaSearchUrl('faith AND hope OR "two words"'),
+    unaryNot: buildBlbCriteriaSearchUrl('NOT hope'),
+    andNot: buildBlbCriteriaSearchUrl('faith AND NOT hope'),
     quotedBooleanWord: buildBlbCriteriaSearchUrl('"faith AND hope"'),
     apostrophe: buildBlbCriteriaSearchUrl("the LORD'S word"),
     malformed: buildBlbCriteriaSearchUrl('"unclosed phrase'),
@@ -293,6 +295,8 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
   expect(result.boolean).toBe(
     result.source + '?Criteria=%22faith%22+AND+%22hope%22+OR+%22two+words%22'
   );
+  expect(result.unaryNot).toBe(result.source + '?Criteria=NOT+%22hope%22');
+  expect(result.andNot).toBe(result.source + '?Criteria=%22faith%22+AND+NOT+%22hope%22');
   expect(result.quotedBooleanWord).toBe(
     result.source + '?Criteria=%22faith+AND+hope%22'
   );
