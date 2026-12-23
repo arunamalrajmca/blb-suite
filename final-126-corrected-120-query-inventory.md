@@ -82,7 +82,7 @@ This 114-entry inventory replaces the former 119-query controlling inventory. It
 | 61 | 242 | `that the aged men be sober, grave, temperate` | Tit 2:2 | REPLACE |
 | 62 | 246 | `the washing of regeneration` | Tit 3:5 | UNCHANGED |
 | 63 | 8 | `the love of God is shed abroad in our hearts` | Rom 5:5 | UNCHANGED |
-| 64 | 14 | `raised up Christ from the dead` | Rom 8:11; Rom 6:4 | UNCHANGED |
+| 64 | 14 | `raised up Christ from the dead` | Rom 8:11; Rom 6:4; Col 2:12 | UNCHANGED |
 | 65 | 20 | `the law of the Spirit of life in Christ Jesus` | Rom 8:2 | UNCHANGED |
 | 66 | 21 | `the righteousness of the law might be fulfilled in us` | Rom 8:4 | UNCHANGED |
 | 67 | 22 | `they that are after the Spirit the things of the Spirit` | Rom 8:5 | REPLACE |
@@ -151,6 +151,10 @@ This 114-entry inventory replaces the former 119-query controlling inventory. It
 - The Ephesians 1:13 phrase `sealed with that holy Spirit of promise` is mapped to source point 111. The Ephesians 1:3 phrase remains mapped to source point 110.
 - The four removals and all phrase/mapping revisions recorded above are accepted in this separate research-review copy.
 - This accepted copy does not alter the controlling 119-query inventory, approved 250-point source, production code, PR state, or release state.
+
+## Reference-field convention confirmed
+
+The inventory reference field records **all related references cited by the mapped source point**, not only the verse returned by the exact phrase search. For point 14, the inventory therefore lists `Rom 8:11; Rom 6:4; Col 2:12`. The exact phrase `raised up Christ from the dead` still returns only Romans 8:11 in live BLB Criteria Search; Romans 6:4 and Colossians 2:12 are retained as related source-context references.
 
 ## Final consistency corrections applied
 
