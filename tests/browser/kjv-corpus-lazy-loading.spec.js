@@ -518,8 +518,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       openBlbDestination = async (url, activeIfNew, activateExisting) => {
         destinations.push({ url, activeIfNew, activateExisting });
       };
-      const criteriaUrl = query =>
-        `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(String(query).trim()).replace(/%20/g, '+')}`;
+      const criteriaUrl = query => buildBlbCriteriaSearchUrl(query);
       const tabBehavior = { activeIfNew: true, activateExisting: true };
       const cases = [
         { query: 'Eutychus', expected: `${BLB_HOME_URL}kjv/act/20/9/` },
