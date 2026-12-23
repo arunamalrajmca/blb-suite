@@ -1,5 +1,5 @@
 {
-  "description": "Owner-approved 114-entry inventory revision, promoted on 2026-12-23 to the controlling research inventory at final-126-corrected-120-query-inventory.md. All 21 revised phrases passed fresh live BLB exact KJV phrase validation. The approved 250-point source remains unchanged; no production implementation, PR merge, or release is authorized.",
+  "description": "Owner-approved 114-entry inventory revision, promoted on 2026-12-23 to the controlling research inventory at final-126-corrected-120-query-inventory.md. All 21 revised phrases passed fresh live BLB exact KJV phrase validation. The approved 250-point source remains unchanged; no production implementation, PR merge, or release is authorized. Point 14 follows the owner-confirmed all-related-source-references convention.",
   "status": "PROMOTED TO CONTROLLING RESEARCH INVENTORY — 114 ENTRIES",
   "expectedCount": 114,
   "baselineInventoryPath": "final-126-corrected-120-query-inventory.md",
@@ -599,7 +599,7 @@
       "sourcePoint": 14,
       "originalPhrase": "",
       "phrase": "raised up Christ from the dead",
-      "reference": "Rom 8:11; Rom 6:4",
+      "reference": "Rom 8:11; Rom 6:4; Col 2:12",
       "reason": "GOOD ANCHOR — FINAL QUERY"
     },
     {
@@ -1095,6 +1095,14 @@
       "to": "Col 1:8"
     },
     "resultingCount": 114,
-    "resultingDistinctSourcePoints": 110
+    "resultingDistinctSourcePoints": 110,
+    "point14ReferenceConvention": {
+      "decision": "ALL_RELATED_SOURCE_REFERENCES",
+      "sourcePoint": 14,
+      "phrase": "raised up Christ from the dead",
+      "inventoryReference": "Rom 8:11; Rom 6:4; Col 2:12",
+      "exactPhraseSearchResult": "Rom 8:11",
+      "ownerConfirmed": true
+    }
   }
 }
