@@ -83,7 +83,8 @@ async function main() {
     }
     const url = new URL('https://www.blueletterbible.org/search/search.cfm');
     url.searchParams.set('Criteria', '"' + phrase + '"');
-    return { ...item, criteriaUrlVersion: 2, baseline: false, experimental: true, qualityStatus: 'proposed-kjv-replacement', sourceContext: 'Original: ' + item.originalPhrase + ' | Source point: ' + item.sourcePoint + ' | Reference: ' + item.reference + ' | Reason: ' + item.reason, url: url.toString() };
+    url.searchParams.set('t', 'KJV');
+    return { ...item, criteriaUrlVersion: 3, baseline: false, experimental: true, qualityStatus: 'proposed-kjv-replacement', sourceContext: 'Original: ' + item.originalPhrase + ' | Source point: ' + item.sourcePoint + ' | Reference: ' + item.reference + ' | Reason: ' + item.reason, url: url.toString() + '#s=s_primary_0_1' };
   });
   const metadata = { productionTerms: [], experimentalTerms: allRows.map(x => x.phrase), experimentalSet: new Set(allRows.map(x => x.phrase)), allRows };
   let results = Array.from({ length: allRows.length }, () => undefined);
