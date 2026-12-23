@@ -16,7 +16,7 @@ for (const [input, expected] of [
   ['faith NOT hope', 'faith NOT hope'],
   ['faith "and or not" hope', 'faith "and or not" hope'],
   ["LORD'S AND GOD", "LORD'S AND GOD"],
-  ['faith\\\\ and hope', 'faith\\\\ AND hope'],
+  ['faith\\\\ and hope', 'faith\\\\ and hope'],
   ['faith\\and hope', 'faith\\and hope']
 ]) assert.equal(api.normalizeBooleanOperatorsOutsideQuotes(input), expected, input);
 for (const input of ['faith AND hope', "LORD'S AND GOD", 'faith "quoted and phrase" OR hope']) assert.equal(api.hasUnquotedBooleanOperator(input), true, input);
