@@ -64,6 +64,51 @@ const SEARCH_RANGES = [{"keyword":"ot","csr":"1"},{"keyword":"torah","csr":"2"},
 const BLB_HOSTNAME = BLBShared.hostnames.blb;
 const BLB_HOME_URL = BLBShared.urls.blbHome;
 const BLB_SEARCH_URL = BLBShared.urls.blbSearch;
+
+function quoteBlbCriteriaClauses(value) {
+  const source = String(value || '').trim();
+  if (!source) return null;
+  const parts = [];
+  let start = 0;
+  let inDoubleQuotes = false;
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === '"') { inDoubleQuotes = !inDoubleQuotes; continue; }
+    if (inDoubleQuotes) continue;
+    const match = source.slice(i).match(/^(AND|OR)\\b/i);
+    if (!match || (i > 0 && /[\\w]/.test(source[i - 1])) ||
+        (i + match[0].length < source.length && /[\\w]/.test(source[i + match[0].length]))) continue;
+    const left = source.slice(start, i).trim();
+    if (!left) return null;
+    const quotedLeft = quoteOneBlbCriteriaClause(left);
+    if (quotedLeft === null) return null;
+    parts.push(quotedLeft, match[0].toUpperCase());
+    i += match[0].length - 1;
+    start = i + 1;
+  }
+  if (inDoubleQuotes) return null;
+  const finalClause = quoteOneBlbCriteriaClause(source.slice(start).trim());
+  if (finalClause === null) return null;
+  parts.push(finalClause);
+  return parts.join(' ');
+}
+function quoteOneBlbCriteriaClause(clause) {
+  const value = String(clause || '').trim();
+  if (!value) return null;
+  if (value.startsWith('"') || value.endsWith('"')) {
+    return value.startsWith('"') && value.endsWith('"') && value.length >= 2 ? value : null;
+  }
+  const unwrapped = value.startsWith("'") && value.endsWith("'") && value.length >= 2
+    ? value.slice(1, -1).trim() : value;
+  if (!unwrapped || unwrapped.includes('"')) return null;
+  return '"' + unwrapped + '"';
+}
+function buildBlbCriteriaSearchUrl(query) {
+  const quoted = quoteBlbCriteriaClauses(query);
+  if (!quoted) return null;
+  const encoded = encodeURIComponent(quoted).replace(/%20/g, '+')
+    .replace(/[!'()*]/g, character => '%' + character.charCodeAt(0).toString(16).toUpperCase());
+  return BLB_SEARCH_URL + '?Criteria=' + encoded;
+}
 const bookData = BOOKS;
 const DEFAULT_HOMEPAGE_URL = BLB_HOME_URL;
 
@@ -857,7 +902,8 @@ async function openKjvCriteriaQueryDestination(query, tabBehavior = {}) {
     }
   }
 
-  const criteriaUrl = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(String(query || '').trim()).replace(/%20/g, '+')}`;
+  const criteriaUrl = buildBlbCriteriaSearchUrl(query);
+  if (!criteriaUrl) return;
   await openBlbDestination(criteriaUrl, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
 }
 
@@ -1109,7 +1155,8 @@ async function handleBCommand(text, disposition = 'currentTab') {
       if (singleMatch) {
         await openSingleKjvVerse(singleMatch, 'currentTab');
       } else {
-        chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(phrase).replace(/%20/g,"+")}`});
+        const criteriaUrl = buildBlbCriteriaSearchUrl(phrase);
+        if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
       }
       await recordStudySearchTerm(t, expectedStudySessionId);
       return;
@@ -1119,7 +1166,8 @@ async function handleBCommand(text, disposition = 'currentTab') {
   if (low.endsWith(".")) {
     const b=findBestBookMatch(parseInput(low.slice(0,-1)));
     if (b) {
-      chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(b.name).replace(/%20/g,"+")}`});
+      const criteriaUrl = buildBlbCriteriaSearchUrl(b.name);
+      if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
       await recordStudySearchTerm(t, expectedStudySessionId); return;
     }
   }
@@ -1212,16 +1260,16 @@ async function handleBCommand(text, disposition = 'currentTab') {
   // perform the requested safe fallback search instead of sending meaningless
   // text to BLB.
   if (isObviouslyGibberishQuery(t)) {
-    chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=Lord+Jesus+Christ`});
+    const criteriaUrl = buildBlbCriteriaSearchUrl('Lord Jesus Christ');
+    if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
     return;
   }
 
   const f=parseSearchInputForFallback(t);
-  const encoded=f.searchCriteria ? encodeURIComponent(f.searchCriteria).replace(/%20/g,"+") : "";
-  if (!encoded && f.searchBookNumber===null && f.searchCsr===null) { redirectToHomepage(); return; }
-  let url=`${BLB_SEARCH_URL}?Criteria=${encoded}`;
-  if (f.searchCsr!==null) url += `&csr=${f.searchCsr}#s=s_primary_0_1`;
-  else if (f.searchBookNumber!==null) url += `#s=s_primary_${f.searchBookNumber}_1`;
+  const criteriaUrl = f.searchCriteria ? buildBlbCriteriaSearchUrl(f.searchCriteria) : BLB_SEARCH_URL + '?Criteria=';
+  if (!f.searchCriteria && f.searchBookNumber===null && f.searchCsr===null) { redirectToHomepage(); return; }
+  let url = criteriaUrl;
+  if (f.searchCsr!==null) url += `&csr=${f.searchCsr}`;
   chrome.tabs.update({url});
 }
 
@@ -1229,8 +1277,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
 
 function caseSensitiveNativeSearchUrl(query) {
   const q = String(query || '').trim();
-  let url = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(q).replace(/%20/g,"+")}`;
-  return url;
+  return buildBlbCriteriaSearchUrl(q) || BLB_SEARCH_URL + '?Criteria=';
 }
 
 function openCaseSensitiveNativeSearch(query, disposition = 'currentTab') {
@@ -3963,7 +4010,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         if (criteriaSearchText) {
           await openBlbDestination(
-            `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(criteriaSearchText).replace(/%20/g,'+')}`,
+            buildBlbCriteriaSearchUrl(criteriaSearchText),
             !!behavior.activeIfNew,
             !!behavior.activateExisting
           );
@@ -4023,7 +4070,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return true;
         }
         await openBlbDestination(
-          `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(criteriaBook.name).replace(/%20/g,'+')}`,
+          buildBlbCriteriaSearchUrl(criteriaBook.name),
           !!behavior.activeIfNew,
           !!behavior.activateExisting
         );
@@ -6977,7 +7024,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await ensureKjvCorpusWordIndexLoaded();
     const isSingleKjvWord = /^[A-Za-z]+$/.test(bookName) && KJV_CORPUS_WORD_INDEX.has(bookName.toLowerCase());
     if (isSingleKjvWord) {
-      await openBlbDestination(`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(bookName).replace(/%20/g,'+')}`, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
+      await openBlbDestination(buildBlbCriteriaSearchUrl(bookName), !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     } else {
       await openBlbHomeNoDuplicate(!!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     }
@@ -7063,7 +7110,8 @@ async function openBlbPageSelection(selectionText, tabBehavior = {activeIfNew:tr
   }
 
   const query = text.replace(/\s+/g, ' ').trim();
-  const url = BLB_SEARCH_URL + '?Criteria=' + encodeURIComponent(query).replace(/%20/g, '+');
+  const url = buildBlbCriteriaSearchUrl(query);
+  if (!url) return {ok:false, reason:'invalid-criteria-query'};
   const result = await openBlbDestination(url, true, true);
   return {ok:true, criteriaSearch:true, reused:!!result?.reused};
 }
