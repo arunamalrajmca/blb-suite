@@ -2063,6 +2063,93 @@ test('Grace Life mixed-reference paragraph preserves clean residual wording', as
   expect(decodeURIComponent(criteria.url)).not.toMatch(/\+\+\+|\(\s*\)/);
 });
 
+
+test('ampersand-separated same-book references preserve every verse in MultiVerse routing', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const selection = 'Romans 3:10, 3:28 & 5:8';
+    const refs = extractBibleRefsFromSelectedTextUncached(selection).map(ref => ({
+      book: String(ref.book).toLowerCase(),
+      chapter: ref.chapter,
+      from: ref.from,
+      to: ref.to,
+      url: ref.url
+    }));
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalOpen = openBlbDestination;
+    const calls = [];
+    const destinations = [];
+    openBlbMultiVerseRefs = async (...args) => {
+      calls.push(args);
+      return {ok:true};
+    };
+    openBlbDestination = async (...args) => {
+      destinations.push(args);
+      return {ok:true};
+    };
+    try {
+      await openSelectedPdfBibleRefs(selection, {
+        activeIfNew:true,
+        activateExisting:true
+      });
+      return {refs, calls, destinations};
+    } finally {
+      openBlbMultiVerseRefs = originalMultiVerse;
+      openBlbDestination = originalOpen;
+    }
+  });
+
+  expect(result.refs.map(({book, chapter, from, to}) => ({book, chapter, from, to}))).toEqual([
+    {book:'romans', chapter:3, from:10, to:10},
+    {book:'romans', chapter:3, from:28, to:28},
+    {book:'romans', chapter:5, from:8, to:8}
+  ]);
+  expect(result.calls).toHaveLength(1);
+  expect(result.calls[0][0].map(ref => ref.url)).toEqual([
+    expect.stringContaining('/kjv/rom/3/10/'),
+    expect.stringContaining('/kjv/rom/3/28/'),
+    expect.stringContaining('/kjv/rom/5/8/')
+  ]);
+  expect(result.destinations).toEqual([]);
+});
+
+test('standalone connector does not become a verse reference and unrelated prose is rejected', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const inputs = ['and', 'quantum mechanics and gravitational waves', 'xyzabcqwerty'];
+    const decisions = [];
+    const opened = [];
+    const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    openBlbDestination = async (...args) => { opened.push({kind:'verse', args}); };
+    openBlbMultiVerseRefs = async (...args) => { opened.push({kind:'multiverse', args}); };
+    openKjvCriteriaQueryDestination = async (...args) => { opened.push({kind:'criteria', args}); };
+    try {
+      for (const text of inputs) {
+        const decision = await classifySelectionForBlb(text);
+        decisions.push({text, valid:decision.valid, type:decision.type});
+        await openSelectedPdfBibleRefs(text, {
+          activeIfNew:true,
+          activateExisting:true
+        });
+      }
+      return {decisions, opened};
+    } finally {
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
+      openKjvCriteriaQueryDestination = originalCriteria;
+    }
+  });
+
+  // "and" is a KJV vocabulary word, so its ordinary word-search route is
+  // Criteria Search; it must never be promoted to a direct verse or MultiVerse.
+  expect(result.decisions[0]).toMatchObject({text:'and', valid:true, type:'KJV_WORD'});
+  expect(result.decisions[1].valid).toBe(false);
+  expect(result.decisions[2].valid).toBe(false);
+  expect(result.opened.every(item => item.kind === 'criteria')).toBe(true);
+  expect(result.opened).toHaveLength(1);
+  expect(result.opened[0].args[0]).toBe('and');
+});
+
 const CONTROLLING_114_DIRECT_CASES = [
   {
     "index": 1,
