@@ -12,7 +12,7 @@
 - Current 114 phrases reconcile to **93 baseline-evidence phrases + 21 fresh-evidence phrases**.
 - All 114 have traceable result records, HTTP 200, one unique KJV verse link, and one exact contiguous KJV phrase match.
 - All 114 exact-match result references are singular. **No current entry qualifies for MULTIVERSE.**
-- Routing recommendations: **DIRECT 84; CRITERIA 30; MULTIVERSE 0; REVISE 0; EXCLUDE 0.**
+- Routing recommendations: **DIRECT 85; CRITERIA 29; MULTIVERSE 0; REVISE 0; EXCLUDE 0.**
 
 ## 2. Validation reconciliation
 
@@ -109,7 +109,7 @@ The earlier 119-query run had five multi-verse searches. The `created all things
 | 61 | 242 | that the aged men be sober, grave, temperate | Tit 2:2 | Tit 2:2 | Fresh 21 | **DIRECT** |
 | 62 | 246 | the washing of regeneration | Tit 3:5 | Tit 3:5 | Baseline 119 | **DIRECT** |
 | 63 | 8 | the love of God is shed abroad in our hearts | Rom 5:5 | Rom 5:5 | Baseline 119 | **DIRECT** |
-| 64 | 14 | raised up Christ from the dead | Rom 8:11; Rom 6:4 | Rom 8:11 | Baseline 119 | **CRITERIA** |
+| 64 | 14 | raised up Christ from the dead | Rom 8:11; Rom 6:4; Col 2:12 | Rom 8:11 | Baseline 119 | **DIRECT** |
 | 65 | 20 | the law of the Spirit of life in Christ Jesus | Rom 8:2 | Rom 8:2 | Baseline 119 | **DIRECT** |
 | 66 | 21 | the righteousness of the law might be fulfilled in us | Rom 8:4 | Rom 8:4 | Baseline 119 | **DIRECT** |
 | 67 | 22 | they that are after the Spirit the things of the Spirit | Rom 8:5 | Rom 8:5 | Fresh 21 | **DIRECT** |
