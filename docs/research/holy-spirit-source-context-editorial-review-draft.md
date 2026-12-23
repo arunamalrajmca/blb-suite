@@ -10,7 +10,7 @@
 2. Do not describe the Holy Spirit as the grammatical or stated agent where the passage does not identify Him as such.
 3. Keep exact KJV wording as the search phrase; paraphrases belong only in explanatory notes.
 4. A successful BLB Criteria search validates phrase retrieval, not the truth or doctrinal soundness of the source claim.
-5. Do not change the controlling 250-point source or frozen 120-query inventory through this review draft.
+5. Do not change the controlling 250-point source or approved 120-query research baseline through this review draft.
 
 ## A. Sixteen flagged points
 
@@ -60,7 +60,7 @@ The validation fixture associated with PR #1495 enumerates 134 points as a revie
 
 The existing reconciliation also records 15 partial-coverage labels. Those limitations remain important: a phrase can be a valid anchor for one clause while leaving other clauses in the same numbered point uncovered. In particular, points 3, 14, 32, 52, 120, 131, 136, 160, 185, 197, 210, 231, 243, 244, and 250 must retain their partial-coverage qualifications in any final source/query register.
 
-The three possible anchors for points 10, 25, and 51 were manually verified by the user and are already recorded in PR #1490 as verified anchors. They remain outside the frozen 120-query inventory pending explicit adoption; they do not need to be re-searched. Point 25's phrase includes standalone “and”, so it remains historical evidence only under the current query-construction rule.
+The three possible anchors for points 10, 25, and 51 were manually verified by the user and are already recorded in PR #1490 as verified anchors. They remain outside the approved 120-query research baseline pending explicit adoption; they do not need to be re-searched. Point 25's phrase includes standalone “and”, so it remains historical evidence only under the current query-construction rule.
 
 ## E. Evidence and limits
 
@@ -69,7 +69,7 @@ The three possible anchors for points 10, 25, and 51 were manually verified by t
 - Separate point 33 follow-up: actual live BLB Criteria search returned Romans 8:26 as the unique exact-phrase verse.
 - The live search results establish retrieval and phrase/reference matching. They do not independently approve the source's theological conclusions.
 - KJV corpus checks establish exact continuous wording in the cited verse where tested. They do not replace review of the whole passage and context.
-- The 120-query frozen baseline is unchanged.
+- The approved 120-query research baseline is unchanged.
 - No production routing, extension source, package, or release file is changed by this document.
 
 ## F. Required next review
@@ -80,7 +80,7 @@ The three possible anchors for points 10, 25, and 51 were manually verified by t
 4. Any future source-copy edit requires separate explicit authorization; preserve the approved wording and qualifications in Section Q.
 5. Continue to treat the corrected 120-query inventory as the approved research baseline, not as a production specification.
 
-**Review status:** Proposed editorial layer only. The controlling source and frozen inventory remain untouched.
+**Review status:** Proposed editorial layer only. The controlling source and approved research baseline remain untouched.
 
 
 ## G. Supplemental point-by-point source-context register
@@ -384,8 +384,8 @@ This is a separate, later shell-only live validation batch for the 19 numbered s
 
 - This batch establishes that the exact quoted KJV phrase searches retrieve the recorded destination verse(s), and that each phrase occurs in the corresponding captured KJV verse text. It does not establish that the numbered source statement is doctrinally correct, that the Spirit is the grammatical agent, or that the query covers every clause or cross-reference in the source point.
 - The one two-verse result is intentionally multi-destination; do not collapse it to one verse or treat it as a mismatch.
-- These 44 diagnostic phrases are **not automatically members of the frozen 120-query inventory or the separate 126-candidate inventory**. Live retrieval validates phrase-to-reference matching; inventory membership and distinct-intent consolidation remain separate decisions. Do not add, replace, or remove inventory rows on the strength of this batch alone.
-- This batch does not modify the controlling 250-point source, the frozen 120-query inventory, extension code, production routing, packages, or release artifacts.
+- These 44 diagnostic phrases are **not automatically members of the approved 120-query research baseline or the separate 126-candidate inventory**. Live retrieval validates phrase-to-reference matching; inventory membership and distinct-intent consolidation remain separate decisions. Do not add, replace, or remove inventory rows on the strength of this batch alone.
+- This batch does not modify the controlling 250-point source, the approved 120-query research baseline, extension code, production routing, packages, or release artifacts.
 - The JSON/CSV are diagnostic artifacts on branch `tools/local-live-blb-criteria-comparison`; the source evidence is recorded here as a research summary. The raw artifacts remain the detailed record.
 
 **Disposition:** Accept all 44 as live-validated phrase-to-reference anchors, subject to the source-context and partial-coverage qualifications elsewhere in this document. This is not doctrinal approval or authorization to modify the controlling source.
@@ -412,7 +412,7 @@ This is a separate, later shell-only live validation batch for the 19 numbered s
 | 249 | Invalid citation “Phil. 18”. | **Approved disposition:** remove point 249 from the numbered Holy Spirit actions. Philemon 1:18 is optional only as a separate illustration of Paul's offer to charge Onesimus's debt to his own account; it does not establish Spirit agency or the comparison to Christ. |
 | 75 | The destination export points to Ephesians 1:14 although the source cites 2 Corinthians 1:22 and 5:5. | Record as a destination-mapping error; the source claim still needs its own context assessment. |
 | 23, 26, 41, 70, 165 | Direct-page export captures only part of the cited-reference set. | Preserve as partial destination captures; do not count them as complete multi-reference verification. |
-| 10, 25, 51 | Manually verified possible anchors are absent from the 126-candidate inventory. | Preserve separate manual evidence; do not automatically add them to the 126 or frozen 120 inventory. Point 25 is not an active searchable anchor because of standalone “and”. |
+| 10, 25, 51 | Manually verified possible anchors are absent from the 126-candidate inventory. | Preserve separate manual evidence; do not automatically add them to the 126 or approved 120-query research baseline. Point 25 is not an active searchable anchor because of standalone “and”. |
 
 ### L.3 Candidate inventory arithmetic — not final membership approval
 
@@ -432,7 +432,7 @@ The 126-row inventory remains a historical pre-correction candidate count. The e
 
 This research pass has completed the available 44-query evidence reconciliation, the supplemental five-phrase live BLB validation for points 188 and 209 (including the isolated retry that resolved the one incomplete capture), and the 250-point editorial coverage cross-check. The four owner-approved decisions are recorded in Section Q: point 193's narrowed 1 Thessalonians 1:6 proposal; point 249's removal from the numbered Holy Spirit actions; the point 173/174 Colossians clause separation; and acceptance of the corrected 120-query inventory as the research baseline. The 120-row inventory remains distinct from any production specification.
 
-No controlling source text, frozen 120-query inventory, final 126-candidate membership, production routing, extension code, package, or release artifact is modified by this draft. PR #1496 remains a draft research document and is not approved for merge.
+No controlling source text, approved 120-query research baseline, final 126-candidate membership, production routing, extension code, package, or release artifact is modified by this draft. PR #1496 remains a draft research document and is not approved for merge.
 
 
 ## M. Supplemental live BLB validation for points 188 and 209 — 2026-12-23
@@ -464,10 +464,10 @@ This follow-up resolves the incomplete capture for the five clause-level searche
 - Point 188's original wording contains three separate exact KJV fragments. The standalone conjunction “and” is not included in any Criteria query. All three fragments retrieve 1 Thessalonians 1:3; the first two also retrieve additional KJV occurrences in 2 Thessalonians 1:11 and Hebrews 6:10 respectively.
 - Point 209's original wording contains two separate exact KJV fragments. Both retrieve 2 Thessalonians 2:16. They are not combined across standalone “and”.
 - These results validate phrase retrieval and the returned verse references. They do not independently establish the full source claim, doctrinal interpretation, or final-126 inventory membership.
-- The earlier proposed combined “keep” phrases for points 188 and 209 must not be used as quoted Criteria search terms. Retain the clause-level phrases above as validated diagnostic anchors only; do not alter the frozen 120-query inventory or assert that these five phrases are final-126 members.
-- The earlier five-overlap/121 distinct-intent proposal is no longer a valid phrase-query recommendation for points 188 and 209. Three other semantic overlap proposals remain provisional; 123 is only arithmetic for those remaining proposed consolidations, not a verified or approved final inventory count.
+- The earlier proposed combined “keep” phrases for points 188 and 209 must not be used as quoted Criteria search terms. Retain the clause-level phrases above as validated diagnostic anchors only; do not alter the approved 120-query research baseline or assert that these five phrases are final-126 members.
+- The earlier five-overlap/121 distinct-intent proposal is superseded and is not a valid phrase-query recommendation for points 188 and 209. The 123-intent figure was historical arithmetic based on then-proposed consolidations; it is superseded, is not a current or approved inventory count, and does not authorize or recommend further consolidation.
 
-**Disposition:** Accept the five clause-level phrases as live-validated BLB retrieval anchors with the additional references recorded above. The 250-point controlling source, frozen 120-query inventory, final-126 membership, production routing, extension code, packages, and release artifacts remain unchanged.
+**Disposition:** Accept the five clause-level phrases as live-validated BLB retrieval anchors with the additional references recorded above. The 250-point controlling source, approved 120-query research baseline, final-126 membership, production routing, extension code, packages, and release artifacts remain unchanged.
 
 
 ## N. Recovered row-level inventory artifacts — 2026-12-23
@@ -515,7 +515,7 @@ The other two validated phrases, `work of faith` and `good hope through grace`, 
 - **126** — historical pre-correction candidate count; its row table is preserved, but it is not the current corrected query inventory.
 - **136** — experimental candidate workbook; 60 rows have batch-review notes, but its Summary explicitly records zero final-126 membership decisions.
 
-No source text, frozen 120-query production inventory, candidate membership file, production routing, extension code, package, or release was changed by this recovery. The recovered branch was read-only. PR #1496 remains draft and unmerged.
+No source text, approved 120-query research baseline, candidate membership file, production routing, extension code, package, or release was changed by this recovery. The recovered branch was read-only. PR #1496 remains draft and unmerged.
 
 
 ## O. Recovered original exception checkpoint — points 193 and 249
