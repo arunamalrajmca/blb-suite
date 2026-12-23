@@ -21,5 +21,5 @@ for (const [input, expected] of [
 ]) assert.equal(api.normalizeBooleanOperatorsOutsideQuotes(input), expected, input);
 for (const input of ['faith AND hope', "LORD'S AND GOD", 'faith "quoted and phrase" OR hope']) assert.equal(api.hasUnquotedBooleanOperator(input), true, input);
 for (const input of ['faith and hope', 'faith or hope', 'not of works', 'faith "and or not"', 'ORACLE faith', 'android hope', 'candy hope', 'faith\\and hope']) assert.equal(api.hasUnquotedBooleanOperator(input), false, input);
-assert.equal(api.hasUnquotedBooleanOperator('faith\\\\and hope'), true, 'an escaped backslash does not escape the following operator');
+assert.equal(api.hasUnquotedBooleanOperator('faith\\\\and hope'), false, 'a backslash is not a whitespace boundary before an operator');
 console.log('PASS: Omnibox Boolean operator contracts');
