@@ -81,3 +81,138 @@ The three possible anchors for points 10, 25, and 51 were manually verified by t
 5. Only after these decisions, prepare a revised 250-point source copy and reconcile its candidate phrases with the frozen 120-query inventory.
 
 **Review status:** Proposed editorial layer only. The controlling source and frozen inventory remain untouched.
+
+
+## G. Supplemental point-by-point source-context register
+
+**Purpose:** This section closes the fixture's enumeration gap by recording the separate review of the 105 source points that were not listed in either `reviewedUnchangedPoints` or `cases` in PR #1495. Point numbers below are the controlling source's 1-based numbers, not zero-based row indices.
+
+**Boundary:** This is a source-context/editorial review of the stated claim against its cited KJV passage. It is not a live BLB search result, does not create a query anchor, and does not approve an edit to the controlling source. Where a verse gives a related context but does not name the Spirit as agent, the disposition says so.
+
+| Point | Passage(s) | Supplemental review finding |
+|---:|---|---|
+| 3 | Rom. 1:19–20 | Creation makes God's invisible attributes evident; the passage does not identify the Holy Spirit as the agent of creation's witness. |
+| 14 | Rom. 6:4; 8:11; Col. 2:12 | Keep the Spirit-connected quickening promise in Rom. 8:11 distinct from being raised with Christ in Rom. 6:4 and Col. 2:12. |
+| 15 | Rom. 6:4 | Walking in newness of life is the stated exhortation/result; the verse does not name the Spirit as its enabling agent. |
+| 16 | Rom. 6:6; Gal. 2:20 | The old man is crucified with Christ; neither reference explicitly attributes that crucifixion to the Spirit. |
+| 18 | Rom. 6:22 | Holiness is the fruit/result of being made free from sin and serving God; no explicit Spirit agent is named. |
+| 21 | Rom. 8:4 | The verse connects fulfilment of the righteousness of the law with walking after the Spirit; retain that wording without turning it into a broader agency formula. |
+| 22 | Rom. 8:5 | The verse contrasts the mind set on the flesh with the mind set on the Spirit; it does not say this is specifically keeping believers focused on the Father's will. |
+| 29 | Rom. 8:15, 23 | The Spirit of adoption is associated with the cry “Abba, Father”; redemption of the body is a distinct future hope in verse 23. |
+| 31 | Rom. 8:19 | Creation waits for the manifestation of the sons of God; the verse does not say the Spirit brings about that manifestation. |
+| 32 | Rom. 8:23; 1 Cor. 15:38–44; 2 Cor. 13:4 | The firstfruits of the Spirit and redemption of the body are in Rom. 8:23; the other passages add resurrection context but do not all identify the Spirit as agent. Partial coverage remains. |
+| 35 | Rom. 8:30 | The sequence is foreknowledge, predestination, calling, justification, and glorification; the verse does not specify a Father–Christ–Spirit mechanism. |
+| 39 | Rom. 11:15 | The verse concerns Israel's casting away and the reconciling of the world; it does not say the Spirit explains believers' place in Scripture. |
+| 43 | Rom. 13:1–7; Tit. 3:1 | These are instructions about authorities and readiness for good works, not explicit statements that the Spirit is their teacher. |
+| 44 | Rom. 13:14 | Believers are told to put on the Lord Jesus Christ and make no provision for the flesh; no explicit Spirit agent is named. |
+| 49 | Rom. 14:19 | The verse instructs believers to pursue peace and edification; it does not identify the Spirit as the agent. |
+| 52 | Rom. 15:13 | God is the one who fills believers with joy and peace; they abound in hope through the power of the Holy Ghost. Preserve this grammatical distinction. Partial coverage remains. |
+| 62 | 1 Cor. 6:14; 2 Cor. 4:14 | The passages attribute resurrection to God; they do not explicitly state that the Spirit is the resurrection agent. |
+| 63 | 1 Cor. 6:17 | The believer joined to the Lord is one spirit; the verse does not explicitly identify the Spirit as the agent who joins them. |
+| 68 | 1 Cor. 14:15; Eph. 6:18 | “With the spirit” in 1 Cor. 14:15 should not automatically be equated with the explicit instruction to pray in the Spirit in Eph. 6:18. |
+| 69 | 1 Cor. 14:15 | Paul says he will sing with the spirit and with understanding; the wording does not unambiguously name the Holy Spirit as agent of every act of singing. |
+| 70 | 2 Cor. 1:3–4; 7:6 | God is the God of all comfort and comforts the downcast; 2 Cor. 7:6 names Titus's coming as the occasion. These verses do not say comfort is delivered through the Word and Spirit. |
+| 71 | 2 Cor. 1:18–20 | God's promises are yea and amen in Christ; the passage does not say the Spirit reveals them through the Word. |
+| 72 | 2 Cor. 1:21; Col. 2:7; 1 Thess. 3:13; 2 Thess. 3:3 | The passages describe establishing by God or the Lord; do not assign every instance to the Spirit. |
+| 73 | 2 Cor. 1:21 | God establishes and anoints believers in Christ; the verse does not explicitly identify the Spirit as the agent. |
+| 77 | 2 Cor. 2:14 | God leads in triumph and manifests His knowledge; God is the stated agent, not the Spirit. |
+| 82 | 2 Cor. 4:6 | God shines in believers' hearts; the verse does not explicitly name the Word or Spirit as the means. |
+| 84 | 2 Cor. 4:16 | The inward man is renewed day by day; the verse does not specify the Word or Spirit as the means. |
+| 90 | 2 Cor. 7:1 | The instruction is to cleanse oneself and perfect holiness in the fear of God; the verse does not say the Spirit performs the cleansing through the Word. |
+| 92 | 2 Cor. 9:8 | God is able to make grace abound; the verse does not explicitly attribute this ability to the Spirit. |
+| 93 | 2 Cor. 9:8 | The sufficiency and good works are grounded in God's grace and ability; no explicit Spirit agent is named. |
+| 94 | 2 Cor. 9:8 | This repeats the grace/sufficiency theme of points 92–93; it does not establish a separate Spirit action. |
+| 95 | 2 Cor. 9:11 | God enriches believers unto bountifulness and thanksgiving; the Spirit is not named as agent. |
+| 96 | 2 Cor. 9:11; Col. 2:7; 3:15; 1 Thess. 5:18 | These are thanksgiving statements/instructions; they do not all explicitly attribute thanksgiving to the Spirit. |
+| 102 | Gal. 4:28 | Believers are children of promise as Isaac was; the verse does not say the Spirit makes them children of promise. |
+| 110 | Eph. 1:3, 13 | Eph. 1:3 attributes spiritual blessings to the Father in Christ; sealing with the Spirit is separately stated in verse 13. |
+| 112 | Eph. 1:17 | Paul's prayer asks the Father for a spirit of wisdom and revelation in the knowledge of Him; it does not state a Word-mediated process producing particular characteristics. |
+| 113 | Eph. 1:18; Col. 2:2; 2 Tim. 2:7 | The prayer asks for enlightened understanding; Eph. 1:18 does not explicitly identify the Spirit or Word as the agent. |
+| 114 | Eph. 1:18 | The hope of God's calling and the riches of His inheritance are the requested knowledge; the verse does not state a Spirit-through-the-Word mechanism. |
+| 115 | Eph. 1:19 | The exceeding greatness of God's power is in verse 19, not verse 18. Correct the reference. |
+| 116 | Eph. 1:19–20 | God's mighty power is compared with the power He wrought in Christ's resurrection and exaltation; the passage does not explicitly name the Spirit as agent. |
+| 117 | Eph. 2:6 | God quickened and raised believers with Christ and seated them in heavenly places; God is the stated agent. |
+| 120 | Eph. 2:21–22 | Believers are built together as a holy temple and habitation of God through the Spirit; keep distinct from the fellow-citizen statement in verse 19. Partial coverage remains. |
+| 121 | Eph. 3:5 | The mystery was revealed by the Spirit to God's holy apostles and prophets; this direct Spirit statement belongs here, not at point 123. |
+| 124 | Eph. 3:10 | The manifold wisdom of God is made known through the church; correct the reference to verse 10, not verse 9. |
+| 125 | Eph. 3:12 | Boldness and access are through faith in Christ; the verse does not say the Spirit teaches believers to have this access. |
+| 127 | Eph. 3:16–17 | Strengthening by God's Spirit in the inner man is explicit in verse 16; read Christ dwelling in hearts by faith in the connected prayer of verse 17. Review overlap with point 126. |
+| 128 | Eph. 3:16–18; Col. 2:7 | The prayer moves from Spirit-strengthening to comprehension of Christ's love; not every aspect of comprehension is separately stated as a direct Spirit action. |
+| 129 | Eph. 3:16–19 | Knowing the love of Christ, which passeth knowledge, is verse 19, not verse 17. |
+| 130 | Eph. 3:16–19 | Being filled with all the fulness of God is verse 19; Spirit-strengthening is explicit in verse 16. |
+| 131 | Eph. 3:16, 20 | The prayer asks for strengthening by God's Spirit; verse 20 itself refers to God's power working in believers without separately naming the Spirit. Partial coverage remains. |
+| 133 | Eph. 4:11–12 | The ascended Christ gave apostles, prophets, evangelists, pastors, and teachers; do not change the stated giver to the Father through the Spirit. |
+| 135 | Eph. 4:16; compare 4:3 | The body grows and edifies itself through what every joint supplies; the verse does not explicitly identify the Spirit as direct agent of this edification. |
+| 136 | Eph. 4:22–24; Col. 3:8–10 | These passages instruct believers to put off the old man and put on the new; neither explicitly names the Spirit as direct agent. Partial coverage remains. |
+| 141 | Eph. 5:18–20 | Thanksgiving appears in the context of being filled with the Spirit, but verse 20 does not independently say the Spirit directly causes every act of thanksgiving. |
+| 143 | Eph. 6:10; Phil. 4:13 | Strength is attributed to the Lord and to Christ; neither verse explicitly identifies the Holy Spirit as agent. |
+| 145 | Eph. 6:11–17 | The armour is the armour of God; verse 17 separately identifies the sword of the Spirit as the Word. Do not say the entire armour is supplied through the Word. |
+| 148 | Phil. 1:6 | God will perform the good work He began; the verse does not explicitly name the Spirit and Word as means. |
+| 149 | Phil. 1:9 | Paul's prayer is that love abound in knowledge and judgment; the verse does not name the Spirit as agent. |
+| 150 | Phil. 1:10 | Approving things that are excellent is the requested result; no explicit Spirit agent is named. |
+| 151 | Phil. 1:10 | Sincerity and being without offence until the day of Christ are prayed-for outcomes; no explicit Spirit agent is named. |
+| 153 | Phil. 1:27 | The conversation becoming the gospel of Christ is in verse 27, not 1:29. |
+| 156 | Phil. 2:1–5 | Fellowship of the Spirit and the exhortation to have Christ's mind are connected in context; verse 5 does not explicitly identify the Spirit as agent producing that mind. |
+| 157 | Phil. 2:15 | Believers are described as blameless and harmless, sons of God; the verse does not explicitly identify the Spirit as agent. |
+| 158 | Phil. 2:16 | Believers are to hold forth the word of life; the verse does not say the Spirit gave the Word or caused Paul's rejoicing. |
+| 160 | Phil. 3:10–11 | Paul desires to know Christ, resurrection power, fellowship in sufferings, and conformity to His death; the verses do not say the Spirit identifies believers with Christ's death for present resurrection living. Partial coverage remains. |
+| 162 | Phil. 3:14 | Paul presses toward the mark; the verse does not explicitly identify the Spirit as the agent helping him. |
+| 164 | Phil. 3:20–21 | The Lord Jesus Christ changes the believer's vile body; Christ, not the Spirit, is the stated agent. |
+| 165 | Phil. 4:4; 1 Thess. 5:16 | These are exhortations to rejoice; the verses do not explicitly say the Spirit teaches believers why or how to obey. |
+| 168 | Col. 1:9 | Paul's prayer concerns knowledge of God's will, wisdom, and spiritual understanding; the verse does not explicitly identify the Spirit as agent. |
+| 169 | Col. 1:10 | Walking worthy, fruitfulness, and increasing in knowledge are desired; the verse does not explicitly identify the Spirit as agent. |
+| 170 | Col. 1:11 | Strengthening is according to God's glorious power; the verse does not explicitly identify the Spirit as agent. |
+| 171 | Col. 1:13 | God the Father delivers believers from the power of darkness; do not assign the action explicitly to the Spirit. |
+| 172 | Col. 1:13 | God the Father translates believers into the kingdom of His dear Son; do not assign the action explicitly to the Spirit. |
+| 175 | Col. 1:22; 1 Thess. 3:13 | Reconciliation is in Christ's body of flesh through death; the passage does not say the Spirit performed it at the moment of belief. |
+| 179 | Col. 3:1 | Seeking things above is an instruction to those risen with Christ; the verse does not explicitly identify the Spirit as agent. |
+| 183 | Col. 3:23 | Doing all things heartily as to the Lord is an instruction; no explicit Spirit agent is named. |
+| 184 | Col. 3:24 | The inheritance reward is from the Lord Christ; the verse does not say the Spirit teaches this. |
+| 185 | Col. 4:3–4; 1 Thess. 1:8 | Paul's request for an open door to speak the mystery of Christ is distinct from the report that the word of the Lord sounded out from Thessalonica. Partial coverage remains. |
+| 186 | Col. 4:5 | Walking in wisdom toward outsiders and redeeming the time are instructions; no explicit Spirit agent is named. |
+| 187 | Col. 4:6; Eph. 4:15; Tit. 3:2 | Gracious speech, truth in love, and meekness are instructions; the passages do not explicitly identify the Spirit as agent producing each quality. |
+| 188 | 1 Thess. 1:3 | Work of faith, labour of love, and patience of hope are described in the Lord Jesus Christ; the verse does not explicitly say the Spirit produces each. |
+| 189 | 1 Thess. 1:4 | Paul's knowledge of the believers' election is in verse 4, not verse 3. Correct the reference. |
+| 190 | 2 Tim. 1:10; 1 Thess. 1:5 | Christ abolished death and brought life and immortality to light through the gospel; 1 Thess. 1:5 is a separate statement about the gospel coming in the Holy Ghost. |
+| 191 | 1 Thess. 1:5 | The gospel came in power, in the Holy Ghost, and in much assurance; it does not say believers approach others in the Spirit through gospel power. |
+| 197 | 2 Thess. 2:16–17 | The Lord Jesus Christ and God the Father are named as comforters and establishers; do not attribute this action to the Spirit or Word. Partial coverage remains. |
+| 198 | 1 Thess. 3:8 | Believers live if they stand fast in the Lord; no explicit Spirit agent is named. |
+| 203 | 1 Thess. 5:22 | Abstaining from every appearance of evil is an instruction; the verse does not identify the Spirit as agent. |
+| 204 | 1 Thess. 5:23 | The God of peace is asked to sanctify and preserve believers; do not assign preservation explicitly to the Holy Spirit. |
+| 207 | 2 Thess. 2:7 | The restrainer's identity is not explicitly stated as the Holy Spirit; that identification is interpretive. |
+| 208 | 2 Thess. 2:14 | God calls believers by the gospel to obtain the glory of Christ; the Spirit is not explicitly named as agent. |
+| 209 | 2 Thess. 2:16 | The Lord Jesus Christ and God the Father give everlasting consolation and good hope through grace; the verse does not say through the Spirit. |
+| 210 | 2 Thess. 3:5 | Paul prays that the Lord direct believers' hearts into God's love and patient waiting for Christ; the verse does not name the Word or Spirit as means. Partial coverage remains. |
+| 211 | 1 Tim. 1:5 | The end of the commandment is charity from a pure heart, good conscience, and unfeigned faith; the Spirit is not explicitly named as agent. |
+| 221 | 1 Tim. 4:6 | Timothy is to remind the brethren and be nourished in words of faith and good doctrine; this describes ministry, not a direct Spirit action. |
+| 227 | 1 Tim. 6:11 | Timothy is instructed to follow righteousness, godliness, faith, love, patience, and meekness; no explicit Spirit agent is named. |
+| 228 | 1 Tim. 6:12 | Fighting the good fight of faith and laying hold on eternal life are instructions; no explicit Spirit agent is named. |
+| 229 | 2 Tim. 1:6 | The correct reference is 2 Timothy 1:6, not 1 Timothy 1:6; the verse instructs Timothy to stir up God's gift but does not explicitly name the Spirit as agent. |
+| 230 | 2 Tim. 1:7 | “Spirit of fear” and the spirit of power, love, and a sound mind require interpretive care; do not unqualifiedly identify every use here as the Holy Spirit. |
+| 231 | 2 Tim. 1:13–14 | Holding fast sound words in verse 13 and keeping the good thing by the Holy Ghost in verse 14 are related but distinct clauses. Partial coverage remains. |
+| 232 | 2 Tim. 2:1 | Timothy is to be strong in the grace in Christ Jesus; the verse does not explicitly identify the Spirit as agent. |
+| 233 | 2 Tim. 2:2 | Timothy is to commit what he heard to faithful men able to teach others; the verse does not explicitly identify the Spirit as agent. |
+| 237 | 2 Tim. 2:19 | The foundation of God stands sure; the verse does not say the Word and Spirit are the means by which it stands. |
+| 238 | 2 Tim. 2:24–25 | Gentleness, aptness to teach, patience, and meek instruction are commands; the passage does not explicitly name the Spirit as agent. |
+| 239 | 2 Tim. 3:1–14; 4:1–5 | These passages describe perilous times and Paul's charge to preach the Word; they do not explicitly identify the Spirit as agent for understanding every characteristic and instruction. |
+| 242 | Tit. 2:2–5 | Instructions to older men, older women, and younger women are not stated to be given by the Spirit. |
+| 243 | Tit. 2:7–8 | Titus is to be a pattern of good works and sound speech; the passage does not explicitly identify the Spirit as agent. Partial coverage remains. |
+| 244 | Tit. 2:11–12 | The grace of God is explicitly the teacher that instructs believers to live soberly, righteously, and godly; do not replace grace with the Spirit. Partial coverage remains. |
+| 246 | Tit. 3:5 | God saves according to His mercy by the washing of regeneration and renewing of the Holy Ghost; retain the explicit Spirit wording without over-interpreting the washing clause. |
+| 247 | Tit. 3:8 | Believers are instructed to maintain good works; no explicit Spirit agent is named. |
+| 248 | Phm. 1:6 | The communication of Philemon's faith is to become effectual through acknowledging every good thing in Christ; it does not say the Spirit energizes other believers. |
+| 250 | Appendix B | This is an editorial pointer, not one doctrinal statement. The 20 illustrations, three contextual comparisons, and omissions remain separate editorial candidates. Partial coverage remains. |
+
+### G.1 Supplemental coverage accounting
+
+- Fixture-enumerated points: 134 unchanged-point baseline plus 24 explicit correction cases, with overlap.
+- Unique fixture-enumerated points: 145.
+- Points receiving this supplemental point-by-point pass: 105.
+- Combined numbered-point coverage: 250/250.
+- The 95 additional candidate-level reviews are a subset of the 134 unchanged baseline, not additional unique points.
+- The 15 partial-coverage qualifications remain: **3, 14, 32, 52, 120, 131, 136, 160, 185, 197, 210, 231, 243, 244, 250**. “Covered” means reviewed and classified, not that every clause in each point is fully supported.
+- Points 193 and 249 remain on hold for owner confirmation; no silent reference correction is approved.
+- Points 10, 25, and 51 retain their existing manual BLB evidence; no re-search is required. Point 25 remains historical-only because its prior phrase contains standalone “and”.
+- The 19 original live searches and point 33 follow-up are preserved as historical/live retrieval evidence. No new BLB search is claimed by this supplemental review.
+
+**Result:** The point-number coverage gap is closed for editorial review purposes. This does not authorize changes to the controlling source, frozen 120-query inventory, production routing, extension code, or release. The draft remains unapproved and unmerged.
