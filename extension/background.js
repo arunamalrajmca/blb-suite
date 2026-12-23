@@ -5833,6 +5833,19 @@ function removeQuotedTextFromSelection(source) {
   return String(source || '').replace(/[“”"]([^“”"]*)[“”"]/g, ' ');
 }
 
+function normalizeMixedReferenceResidualText(text) {
+  // Reference labels can leave their surrounding conjunction behind:
+  // "Philippians 2:12 and John 3:16 — free gift" becomes
+  // "and — free gift" after the references and cited verse wording are removed.
+  // Strip only boundary connectors and punctuation/symbols; preserve all
+  // conjunctions and special characters inside authored prose.
+  return String(text || '')
+    .replace(/^[\p{P}\p{S}\s]*(?:(?:and|or)\b[\p{P}\p{S}\s]*)+/iu, '')
+    .replace(/[\p{P}\p{S}\s]*(?:(?:and|or)\b[\p{P}\p{S}\s]*)+$/iu, '')
+    .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '')
+    .trim();
+}
+
 function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
   const cacheKey = normalizeSelectedScriptureText(selectionText);
   // When explicit Bible references were already extracted, wording belonging
@@ -6532,6 +6545,9 @@ async function classifySelectionForBlb(selectionText) {
   // KJV wording. Unquoted prose remains eligible for generic corpus-derived
   // term retrieval.
   remainingText = removeQuotedTextFromSelection(remainingText);
+  if (extractedRefs.length) {
+    remainingText = normalizeMixedReferenceResidualText(remainingText);
+  }
 
   const remainingWordCount = (remainingText.match(/\S+/g) || []).length;
 
@@ -6875,14 +6891,12 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       .filter(Boolean);
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
-    // Prefer the complete residual wording when it uniquely identifies a
-    // verse. The short-phrase fallback below deliberately creates overlapping
-    // OR terms (for example "young man" OR "man named" OR "named eutychus"),
-    // which can be ambiguous even when the complete selected phrase is unique.
-    const residualPhrase = normalizeKjvPassageWords(residualText)
-      .join(' ')
-      .replace(/^(?:and|or)\s+/, '')
-      .replace(/\s+(?:and|or)$/, '');
+    residualText = normalizeMixedReferenceResidualText(residualText);
+    // Preserve the established direct-navigation rule: if the complete
+    // residual phrase uniquely identifies one KJV verse, open that verse.
+    // Otherwise use the same complete residual-prose Criteria extractor as
+    // classifySelectionForBlb. This happens only after MultiVerse opens.
+    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
     const uniqueResidualMatch = residualPhrase
       ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
       : null;
@@ -6896,9 +6910,13 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         );
       }
     } else {
-      const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
-      if (fastCriteriaQuery) {
-        await openKjvCriteriaQueryDestination(fastCriteriaQuery, {
+      const criteriaQuery = extractKjvPassageSearchQuery(
+        residualText,
+        excludedVerseTexts,
+        {allowResidualProseTerms:true}
+      );
+      if (criteriaQuery) {
+        await openKjvCriteriaQueryDestination(criteriaQuery, {
           activeIfNew:false,
           activateExisting:false
         });
