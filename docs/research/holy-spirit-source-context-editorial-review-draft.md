@@ -420,11 +420,11 @@ The recorded candidate reconciliation reports 70 KEEP candidates plus 56 unique 
 
 | Source point | Reconciliation |
 |---:|---|
-| 29 | 'we cry abba father' | 'the Spirit of adoption, whereby we cry, Abba, Father' |
-| 84 | 'the inward man' | 'the inward man is renewed day by day' |
+| 29 | Consolidate `we cry abba father` into the more complete phrase `the Spirit of adoption, whereby we cry, Abba, Father`. |
+| 84 | Consolidate `the inward man` into `the inward man is renewed day by day`. |
 | 188 | The earlier combined replacement phrase is not a valid quoted Criteria query because it contains standalone “and”. Use three separate exact KJV anchors: `work of faith`; `labour of love`; `patience of hope in our Lord Jesus Christ`. |
 | 209 | The earlier combined replacement phrase is not a valid quoted Criteria query because it contains standalone “and”. Use two separate exact KJV anchors: `everlasting consolation`; `good hope through grace`. |
-| 243 | 'a pattern of good works' | 'in all things shewing thyself a pattern of good works' |
+| 243 | Consolidate `a pattern of good works` into `in all things shewing thyself a pattern of good works`. |
 
 The 126-row inventory remains a historical retained-candidate count. The earlier 121 figure is superseded as a search-phrase recommendation for points 188 and 209; 123 is only provisional distinct-intent arithmetic after the three remaining overlap proposals. No count is a user-approved production set. The Library's 136-candidate reconciliation workbook contains 136 candidate-register rows, three batch-review tabs with 20 rows each (60 review rows), and a Summary tab that explicitly records **0 final-126 membership decisions**. Its final-membership fields remain undecided and its production status is no-production-change. It therefore cannot reconstruct or edit the 126 rows. The separately referenced final-126 phrase review, candidate-consolidation, and query-to-source-alignment files are not present in the current research branch (the six expected repository paths returned 404) or surfaced as separate Library resources in the targeted searches. No authoritative row-level final-126 mapping is currently available. Do not infer final membership from the 136-row workbook or from the 44-query batch.
 
