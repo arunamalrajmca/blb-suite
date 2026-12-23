@@ -709,3 +709,28 @@ The owner explicitly approved both Group 4 recommendations. These are research-r
 - The corrected 120-query inventory remains unchanged.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## V. Owner-approved Group 5 source-context dispositions — 2026-12-23
+
+The owner explicitly approved all five Group 5 recommendations. These are research-review decisions only; they do not authorize edits to the controlling 250-point source.
+
+| Point | Approved wording or disposition | Context and qualification |
+|---:|---|---|
+| 9 | Replace with: **“We also joy in God through our Lord Jesus Christ, by whom we have now received the atonement” (Rom. 5:11).** | Romans 5:11 attributes this rejoicing to God through the Lord Jesus Christ and does not mention the Holy Spirit in this statement. Classify as a Christ-centred statement, not an explicit Spirit action. |
+| 17 | Remove the Holy Spirit attribution. The freedom-from-sin statement may be retained separately as: **“Believers are made free from sin and become servants to righteousness” (Rom. 6:18).** | Romans 6 describes freedom from sin through identification with Christ and the believer's relationship to sin and grace; the cited verses do not explicitly identify the Spirit as the agent. |
+| 19 | Narrow to: **“If we live in the Spirit, let us also walk in the Spirit” (Gal. 5:25).** | Retain the direct instruction. Remove the broader explanatory claim that the Spirit helps believers become free from sinful behavior; the cited passages do not state that formulation directly. |
+| 23 | Narrow to: **“To be spiritually minded is life and peace” (Rom. 8:6).** Remove the unsupported Spirit-gives-peace formulation and the combined references from this point. | Romans 8:6 states that to be spiritually minded is life and peace. Philippians 4:7, Colossians 3:15, and 2 Thessalonians 3:16 describe God's or the Lord's peace; they do not establish the proposed claim that the Spirit gives peace on the stated condition. |
+| 40 | Separate the three passages: **“Be ye transformed by the renewing of your mind” (Rom. 12:2); “Be renewed in the spirit of your mind” (Eph. 4:23); “God saved us by the washing of regeneration, and renewing of the Holy Ghost” (Tit. 3:5).** Retain Titus 3:5 as the explicit Holy Spirit statement. | Romans 12:2 and Ephesians 4:23 do not explicitly identify the Holy Spirit as the agent of renewal. Titus 3:5 explicitly names the Holy Ghost. Do not combine the three as though each directly attributes renewal to the Spirit. |
+
+### V.1 Change-control boundary
+
+- Group 5 points 9, 17, 19, 23, and 40 have the owner's explicit approval for the research-review dispositions above.
+- Points 9 and 17 are not retained as explicit Holy Spirit actions on the cited evidence.
+- Point 19 is narrowed to the direct instruction in Galatians 5:25.
+- Point 23 is narrowed to Romans 8:6; its other peace references are not evidence for the proposed Spirit-agency formulation.
+- Point 40 is separated by passage; Titus 3:5 remains the explicit Holy Spirit statement.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
