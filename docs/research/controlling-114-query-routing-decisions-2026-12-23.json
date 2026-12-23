@@ -1,10 +1,10 @@
 {
   "description": "Routing-readiness audit decisions for the controlling 114-entry KJV phrase inventory. Research-only; no production authorization.",
-  "inventoryBlobSha": "29b5059cef8763ab842341643530744f66386009",
+  "inventoryBlobSha": "60b44efca06f9d52e73c389eebd50c6510cca424",
   "sourceBlobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
   "baselineResultsBlobSha": "ec8b5593632990a2b65881b0a3b8acb0dac9c51c",
   "freshChangedResultsBlobSha": "b66ef04be91f7eef2aebdd8ae5248a01b3b212a4",
-  "activeValidationInputBlobSha": "82ec1be48d6dac09804c16d43b70faf2616960de",
+  "activeValidationInputBlobSha": "a35260a94f9274d6e299f69baf517f2482505d70",
   "expectedCount": 114,
   "recommendationCounts": {
     "DIRECT": 110,
