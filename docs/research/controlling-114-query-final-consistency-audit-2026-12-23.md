@@ -107,8 +107,8 @@ The exact phrase `raised up Christ from the dead` returns Romans 8:11 only. Roma
 | Baseline 119 raw results | `diagnostics/live-blb-criteria-comparison-results` | `ec8b5593632990a2b65881b0a3b8acb0dac9c51c` |
 | Fresh 21 raw results | `diagnostics/live-blb-criteria-comparison-results` | `b66ef04be91f7eef2aebdd8ae5248a01b3b212a4` |
 | Four replacement validation results | `diagnostics/live-blb-criteria-comparison-results` | `aec2224f80e179bc7e5dd02635871411ed4495a1` |
-| Owner-review decisions JSON | `diagnostics/live-blb-criteria-comparison-results` | `e2a155c231ba19c0c7217da292858eb2f6f1d8c7` |
-| Routing decisions JSON | `diagnostics/live-blb-criteria-comparison-results` | `588d898390a1568f767bc6fbd0acd23cf8c01ece` |
+| Owner-review decisions JSON | `diagnostics/live-blb-criteria-comparison-results` | `d6e519115f5bda0a121defcb81973ab835cf732a` |
+| Routing decisions JSON | `diagnostics/live-blb-criteria-comparison-results` | `a67ed00ec9d7f811c8e12675de842fd9d66e641b` |
 | Active 114-query input | `tools/local-live-blb-criteria-comparison` | `f3d2d56155794eef47e1d14ec3cc8e89e6192cc6` |
 
 ## 8. Limitations and boundaries
@@ -120,4 +120,4 @@ The exact phrase `raised up Christ from the dead` returns Romans 8:11 only. Roma
 - The four owner-approved replacement phrases were applied to the controlling inventory.
 - No production code, PR state, merge, package, or release was changed.
 
-**Conclusion:** The 114-entry inventory, source mappings, archived live-search evidence, owner review, and routing decisions are consistent. Research routing is reconciled at 110 DIRECT and four REVISE, with no remaining CRITERIA entries. The four replacement decisions are complete. No further owner decision is outstanding in this research-inventory scope.
+**Conclusion:** The 114-entry inventory, source mappings, archived live-search evidence, owner review, and routing decisions are consistent. Research routing is reconciled at 114 DIRECT, with zero REVISE, CRITERIA, MULTIVERSE, or EXCLUDE entries. All four validated replacements are applied and classified DIRECT. No further owner decision is outstanding in this research-inventory scope.
