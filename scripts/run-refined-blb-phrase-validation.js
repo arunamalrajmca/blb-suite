@@ -78,7 +78,7 @@ async function main() {
   });
   const allRows = input.phrases.map(item => {
     const phrase = String(item.phrase || '').trim();
-    if (!phrase || phrase.includes('"') || phrase.includes('\\n')) {
+    if (!phrase || phrase.includes('"') || /[\r\n]/.test(phrase)) {
       throw new Error('Invalid exact KJV Criteria phrase for source point ' + item.sourcePoint + '.');
     }
     const url = new URL('https://www.blueletterbible.org/search/search.cfm');
