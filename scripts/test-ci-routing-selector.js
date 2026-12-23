@@ -182,6 +182,15 @@ try {
     entry.files?.includes('tests/browser/multiverse-clipboard-reference-pattern.spec.js')),
   'clipboard browser-spec edits must select the delegated selection-parser matrix batch: ' + matrix.output);
 
+  // Generic selection extraction is delegated to its own References matrix job.
+  matrix = referenceMatrixResult({
+    CHANGED_SPECS: 'tests/browser/generic-selection-extraction.spec.js'
+  });
+  assertValue(matrix, 'reference_matrix_required', true, 'generic selection extraction spec');
+  assert.ok(matrix.entries.some(entry => entry.group === 'generic-selection-extraction' &&
+    entry.file === 'tests/browser/generic-selection-extraction.spec.js'),
+  'generic selection extraction changes must allocate their dedicated References matrix job: ' + matrix.output);
+
   // The generic extension-reference-actions matrix remains excluded when that
   // exact file is already delegated to the direct changed-browser runner.
   matrix = referenceMatrixResult({
@@ -260,6 +269,7 @@ try {
     'tests/browser/study-reference-capture.spec.js',
     'tests/browser/case-sensitive-routing-behavior.spec.js',
     'tests/browser/kjv-corpus-lazy-loading.spec.js',
+    'tests/browser/generic-selection-extraction.spec.js',
     'tests/browser/explicit-reference-phrase-index-guard.spec.js',
     'tests/browser/performance.spec.js',
     'tests/browser/performance-batch.spec.js',
