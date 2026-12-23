@@ -1,0 +1,614 @@
+{
+  "title": "Consolidated Owner Review — 30 Previously Flagged Routing Anchors",
+  "status": "RESEARCH_RECOMMENDATIONS_ONLY",
+  "inventoryBlobSha": "29b5059cef8763ab842341643530744f66386009",
+  "sourceBlobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
+  "recommendationCounts": {
+    "DIRECT": 25,
+    "REVISE": 4,
+    "CRITERIA": 1
+  },
+  "point14DecisionRequired": "Should the inventory reference field contain only the exact phrase result (Rom 8:11), or all related source references (Rom 8:11; Rom 6:4; Col 2:12)?",
+  "entries": [
+    {
+      "index": 1,
+      "sourcePoint": 3,
+      "phrase": "his eternal power",
+      "inventoryReference": "Rom 1:20",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL",
+      "why": "Distinctive exact phrase; the single result is Romans 1:20. Opening the verse supplies the grammatical context.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Rom 1:20"
+      ],
+      "sourcePointText": "Creation bears witness to God's existence, eternal power, and Godhead; Romans 1:19-20 does not identify the Holy Spirit as the agent of that witness (Rom. 1:19-20).",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 5,
+      "sourcePoint": 31,
+      "phrase": "the manifestation of the sons of god",
+      "inventoryReference": "Rom 8:19",
+      "recommendation": "DIRECT",
+      "reason": "QUALIFY",
+      "why": "Distinctive phrase and exact result Romans 8:19. The verse supplies the manifestation context; do not infer Spirit agency.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Rom 8:19"
+      ],
+      "sourcePointText": "Creation waits with earnest expectation for the manifestation of the sons of God. Romans 8:19 does not explicitly say that the Spirit brings about that manifestation (Rom. 8:19).",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 6,
+      "sourcePoint": 49,
+      "phrase": "follow after the things",
+      "inventoryReference": "Rom 14:19",
+      "recommendation": "REVISE",
+      "reason": "SUPPORTED",
+      "why": "The phrase stops before its object and purpose. Proposed replacement: `follow after the things which make for peace` (Rom. 14:19). Fresh live BLB validation is required.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Rom 14:19"
+      ],
+      "sourcePointText": "Let us therefore follow after the things which make for peace, and things wherewith one may edify another (Rom. 14:19). This instruction does not identify the Spirit as the agent helping believers do so.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": "follow after the things which make for peace",
+      "validationStatus": "PROPOSED — FRESH LIVE BLB VALIDATION REQUIRED"
+    },
+    {
+      "index": 16,
+      "sourcePoint": 82,
+      "phrase": "the light of the knowledge of the glory of god",
+      "inventoryReference": "2Co 4:6",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL",
+      "why": "Distinctive phrase with one exact result, 2 Corinthians 4:6. Opening the verse reveals God as the stated agent.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Co 4:6"
+      ],
+      "sourcePointText": "God … hath shined in our hearts, to give the light of the knowledge of the glory of God in the face of Jesus Christ (2 Cor. 4:6). Do not add the Word or the Spirit as the stated agent in this verse.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 17,
+      "sourcePoint": 90,
+      "phrase": "cleanse ourselves from all filthiness of the flesh",
+      "inventoryReference": "2Co 7:1",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL",
+      "why": "An intentional partial clause because the separate `and` connector is excluded. It remains a distinctive exact anchor to 2 Corinthians 7:1; opening the verse restores the full flesh-and-spirit instruction.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Co 7:1"
+      ],
+      "sourcePointText": "Let us cleanse ourselves from all filthiness of the flesh and spirit, perfecting holiness in the fear of God (2 Cor. 7:1). This is a direct instruction, not a Spirit action.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 26,
+      "sourcePoint": 131,
+      "phrase": "do exceeding abundantly above",
+      "inventoryReference": "Eph 3:20",
+      "recommendation": "REVISE",
+      "reason": "SUPPORTED",
+      "why": "The phrase ends at `above` before its object. Proposed replacement: `do exceeding abundantly above all that we ask or think` (Eph. 3:20). Fresh live BLB validation is required.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Eph 3:20"
+      ],
+      "sourcePointText": "God is able to do exceeding abundantly above all that we ask or think, according to the power that worketh in us (Eph. 3:20). Do not separately label the power in verse 20 as the Spirit.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": "do exceeding abundantly above all that we ask or think",
+      "validationStatus": "PROPOSED — FRESH LIVE BLB VALIDATION REQUIRED"
+    },
+    {
+      "index": 33,
+      "sourcePoint": 157,
+      "phrase": "in the midst of a crooked",
+      "inventoryReference": "Phl 2:15",
+      "recommendation": "REVISE",
+      "reason": "REPLACED — contextual no-and anchor",
+      "why": "The phrase ends mid-description. Proposed replacement: `among whom ye shine as lights in the world` (Phil. 2:15), a complete and distinctive clause from the same verse. Fresh live BLB validation is required.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Phl 2:15"
+      ],
+      "sourcePointText": "Be blameless and harmless, the sons of God, without rebuke (Phil. 2:15). This is a direct exhortation/description, not an explicit Spirit action.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": "among whom ye shine as lights in the world",
+      "validationStatus": "PROPOSED — FRESH LIVE BLB VALIDATION REQUIRED"
+    },
+    {
+      "index": 43,
+      "sourcePoint": 197,
+      "phrase": "in every good word",
+      "inventoryReference": "2Th 2:17",
+      "recommendation": "DIRECT",
+      "reason": "REPLACED — contextual no-and anchor",
+      "why": "A deliberate no-`and` fragment, but distinctive and exact to 2 Thessalonians 2:17. Opening the verse restores the coordinated wording.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Th 2:17"
+      ],
+      "sourcePointText": "And stablish you in every good word and work (2 Thess. 2:17). Consolidated with point 196; the passage names Christ and God the Father, not the Spirit, as comforters and establishers.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 48,
+      "sourcePoint": 208,
+      "phrase": "to the obtaining of the glory of our Lord Jesus Christ",
+      "inventoryReference": "2Th 2:14",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL",
+      "why": "Complete, distinctive phrase from 2 Thessalonians 2:14. The verse context makes clear that the gospel call is in view; do not infer Spirit agency.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Th 2:14"
+      ],
+      "sourcePointText": "God calls believers by the gospel to the obtaining of the glory of our Lord Jesus Christ (2 Thess. 2:14). The verse does not identify the Spirit as the agent.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 51,
+      "sourcePoint": 211,
+      "phrase": "charity out of a",
+      "inventoryReference": "1Ti 1:5",
+      "recommendation": "REVISE",
+      "reason": "SUPPORTED",
+      "why": "The phrase ends after the article and is incomplete. Proposed replacement: `charity out of a pure heart` (1 Tim. 1:5). Fresh live BLB validation is required.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "1Ti 1:5"
+      ],
+      "sourcePointText": "The end of the commandment is charity out of a pure heart, and of a good conscience, and of faith unfeigned (1 Tim. 1:5). The verse does not identify the Spirit as the producer of these qualities.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": "charity out of a pure heart",
+      "validationStatus": "PROPOSED — FRESH LIVE BLB VALIDATION REQUIRED"
+    },
+    {
+      "index": 55,
+      "sourcePoint": 230,
+      "phrase": "god hath not given us the spirit of fear",
+      "inventoryReference": "2Ti 1:7",
+      "recommendation": "DIRECT",
+      "reason": "QUALIFY",
+      "why": "Complete clause with one result at 2 Timothy 1:7. The verse exposes the contrast; retain the interpretive caution about `spirit of fear`.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Ti 1:7"
+      ],
+      "sourcePointText": "God hath not given us the spirit of fear; but of power, and of love, and of a sound mind (2 Tim. 1:7). Whether “spirit” is understood as disposition or in relation to the Holy Spirit is an interpretive question; do not identify it unqualifiedly as the Holy Spirit from this verse alone.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 57,
+      "sourcePoint": 233,
+      "phrase": "to faithful men",
+      "inventoryReference": "2Ti 2:2",
+      "recommendation": "DIRECT",
+      "reason": "SUPPORTED",
+      "why": "Although short, the exact phrase uniquely resolves to 2 Timothy 2:2. Opening the verse reveals what is committed and the purpose clause.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Ti 2:2"
+      ],
+      "sourcePointText": "Commit what thou hast heard of me among many witnesses to faithful men, who shall be able to teach others also (2 Tim. 2:2). This instruction does not identify the Spirit as the agent.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 64,
+      "sourcePoint": 14,
+      "phrase": "raised up Christ from the dead",
+      "inventoryReference": "Rom 8:11; Rom 6:4",
+      "recommendation": "CRITERIA",
+      "reason": "GOOD ANCHOR — FINAL QUERY",
+      "why": "The exact phrase uniquely resolves to Romans 8:11, so its phrase-specific target is clear. However, the inventory lists Romans 8:11 and Romans 6:4, while source point 14 also cites Colossians 2:12. Keep CRITERIA until the reference-field convention is clarified. If it records only the phrase result, use `Rom 8:11`.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Rom 8:11"
+      ],
+      "sourcePointText": "God raised Christ from the dead (Rom. 6:4; Col. 2:12). The indwelling Spirit is explicitly connected with God's promise to quicken believers' mortal bodies: “he shall also quicken your mortal bodies by his Spirit that dwelleth in you” (Rom. 8:11).",
+      "referenceMetadataNote": "Inventory lists Rom 8:11 and Rom 6:4; approved source point 14 also cites Col 2:12; exact phrase search resolves only to Rom 8:11.",
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 73,
+      "sourcePoint": 39,
+      "phrase": "the casting away of them",
+      "inventoryReference": "Rom 11:15",
+      "recommendation": "DIRECT",
+      "reason": "GOOD ANCHOR",
+      "why": "The pronoun `them` depends on context, but the phrase uniquely identifies Romans 11:15. Opening the verse restores its antecedent.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Rom 11:15"
+      ],
+      "sourcePointText": "Romans 11:15 describes the casting away of Israel and the reconciling of the world; the verse itself does not state that the Spirit explains our place in Scripture (Rom. 11:15).",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 74,
+      "sourcePoint": 44,
+      "phrase": "put ye on the Lord Jesus Christ",
+      "inventoryReference": "Rom 13:14",
+      "recommendation": "DIRECT",
+      "reason": "CONSOLIDATE DUPLICATE",
+      "why": "Complete imperative phrase with a unique result at Romans 13:14. The verse supplies the adjoining instruction; duplicate lineage is already consolidated in this single entry.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Rom 13:14"
+      ],
+      "sourcePointText": "Put on the Lord Jesus Christ, and make not provision for the flesh, to fulfil the lusts thereof (Rom. 13:14). This direct instruction does not identify the Spirit as its agent.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 77,
+      "sourcePoint": 73,
+      "phrase": "hath anointed us",
+      "inventoryReference": "2Co 1:21",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL / QUALIFY",
+      "why": "The phrase is incomplete without its subject, but uniquely resolves to 2 Corinthians 1:21. Opening the verse identifies God as subject and avoids false Spirit attribution.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Co 1:21"
+      ],
+      "sourcePointText": "God establisheth us with you in Christ, and hath anointed us (2 Cor. 1:21). The grammatical subject is God; the verse does not name the Spirit as the agent.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 78,
+      "sourcePoint": 84,
+      "phrase": "the inward man is renewed day by day",
+      "inventoryReference": "2Co 4:16",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL / QUALIFY",
+      "why": "Complete statement and unique result at 2 Corinthians 4:16. The anchor does not specify a means; no means should be inferred.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Co 4:16"
+      ],
+      "sourcePointText": "The inward man is renewed day by day (2 Cor. 4:16). This verse does not specify the Word or Spirit as the means.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 79,
+      "sourcePoint": 90,
+      "phrase": "perfecting holiness in the fear of God",
+      "inventoryReference": "2Co 7:1",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL / QUALIFY",
+      "why": "Distinctive phrase from the direct instruction in 2 Corinthians 7:1. Opening the verse restores the preceding command; no Spirit agency is implied.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Co 7:1"
+      ],
+      "sourcePointText": "Let us cleanse ourselves from all filthiness of the flesh and spirit, perfecting holiness in the fear of God (2 Cor. 7:1). This is a direct instruction, not a Spirit action.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 80,
+      "sourcePoint": 92,
+      "phrase": "God is able to make all grace abound toward you",
+      "inventoryReference": "2Co 9:8",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL / QUALIFY",
+      "why": "Complete clause with a unique result at 2 Corinthians 9:8. It preserves God as the source; overlapping statements were already consolidated.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Co 9:8"
+      ],
+      "sourcePointText": "God is able to make all grace abound toward you (2 Cor. 9:8). Retain God as the stated source; consolidate the overlapping 2 Corinthians 9:8 statements at points 93–94.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 83,
+      "sourcePoint": 116,
+      "phrase": "the working of his mighty power",
+      "inventoryReference": "Eph 1:19",
+      "recommendation": "DIRECT",
+      "reason": "GOOD ANCHOR — CONTEXT REQUIRED",
+      "why": "Distinctive phrase with a unique result at Ephesians 1:19. Opening the verse preserves the attribution to God's power rather than assigning it to the Spirit.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Eph 1:19"
+      ],
+      "sourcePointText": "The working of God's mighty power when He raised Christ and set Him at His own right hand (Eph. 1:19–20). Do not attribute this directly to the Spirit.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 85,
+      "sourcePoint": 125,
+      "phrase": "access with confidence",
+      "inventoryReference": "Eph 3:12",
+      "recommendation": "DIRECT",
+      "reason": "REPLACED — contextual no-and anchor",
+      "why": "Short but uniquely resolves to Ephesians 3:12. The verse identifies Christ and faith as the basis of access.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Eph 3:12"
+      ],
+      "sourcePointText": "In whom we have boldness and access with confidence by the faith of him (Eph. 3:12). The verse grounds access in Christ and faith; it does not name the Spirit as teacher.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 87,
+      "sourcePoint": 130,
+      "phrase": "filled with all the fulness of God",
+      "inventoryReference": "Eph 3:19",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL / QUALIFY",
+      "why": "Complete phrase from Ephesians 3:19 with one exact result. Opening the verse provides the prayer context.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Eph 3:19"
+      ],
+      "sourcePointText": "Paul prays that believers know the love of Christ, which passeth knowledge, and be filled with all the fulness of God (Eph. 3:19). Correct the reference to verse 19; do not label each result a separate direct action of the Spirit.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 89,
+      "sourcePoint": 136,
+      "phrase": "put off concerning the former conversation the old man",
+      "inventoryReference": "Eph 4:22",
+      "recommendation": "DIRECT",
+      "reason": "CONSOLIDATE DUPLICATE",
+      "why": "Complete imperative fragment with a unique result at Ephesians 4:22. The verse and following verses provide the putting-off/putting-on context.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Eph 4:22"
+      ],
+      "sourcePointText": "Put off concerning the former conversation the old man … and put on the new man (Eph. 4:22–24; compare Col. 3:8–10). These are instructions to believers; the cited clauses do not explicitly name the Spirit as their grammatical agent.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 90,
+      "sourcePoint": 141,
+      "phrase": "giving thanks always for all things unto God",
+      "inventoryReference": "Eph 5:20",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL / QUALIFY",
+      "why": "Complete instruction phrase with one exact result at Ephesians 5:20. The verse supplies the context without claiming the Spirit causes each act.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Eph 5:20"
+      ],
+      "sourcePointText": "Giving thanks always for all things unto God and the Father in the name of our Lord Jesus Christ (Eph. 5:20). Preserve the instruction without claiming the verse says the Spirit directly causes every act of thanksgiving.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 95,
+      "sourcePoint": 158,
+      "phrase": "holding forth the word of life; that I may rejoice in the day of Christ",
+      "inventoryReference": "Phl 2:16",
+      "recommendation": "DIRECT",
+      "reason": "GOOD ANCHOR — CONTEXT REQUIRED",
+      "why": "Contains the relevant clause and Paul's stated consequence, with one exact result at Philippians 2:16. The verse provides context; it does not say the Spirit gave the Word of Life.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Phl 2:16"
+      ],
+      "sourcePointText": "Hold forth the word of life (Phil. 2:16). Paul says this would give him cause to rejoice in the day of Christ; the verse does not state that the Spirit gave the Word of Life or causes the rejoicing.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 96,
+      "sourcePoint": 160,
+      "phrase": "the power of his resurrection",
+      "inventoryReference": "Phl 3:10",
+      "recommendation": "DIRECT",
+      "reason": "REPLACED — contextual no-and anchor",
+      "why": "Distinctive noun phrase uniquely resolves to Philippians 3:10. Opening the verse restores Paul's full stated desire and adjoining clauses.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Phl 3:10"
+      ],
+      "sourcePointText": "Paul's stated desire is to know Christ, the power of His resurrection, the fellowship of His sufferings, and conformity to His death (Phil. 3:10–11). The passage does not state that the Spirit identified believers with Christ's death so they might live resurrection life here and now.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 100,
+      "sourcePoint": 174,
+      "phrase": "by him all things consist",
+      "inventoryReference": "Col 1:17",
+      "recommendation": "DIRECT",
+      "reason": "REVISE SOURCE CLAIM",
+      "why": "Complete clause with a unique result at Colossians 1:17. The preceding context identifies `him` as Christ; it is not a Spirit action.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Col 1:17"
+      ],
+      "sourcePointText": "By him all things consist (Col. 1:17). This is distinct from the creation statement in Colossians 1:16 and does not mention the Spirit.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 104,
+      "sourcePoint": 185,
+      "phrase": "that I may make it manifest, as I ought to speak",
+      "inventoryReference": "Col 4:4",
+      "recommendation": "DIRECT",
+      "reason": "GOOD ANCHOR — READ CONTEXT",
+      "why": "Complete purpose clause uniquely resolves to Colossians 4:4. The preceding verse explains the request concerning the mystery of Christ.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Col 4:4"
+      ],
+      "sourcePointText": "Paul asks for an open door to speak the mystery of Christ and to make it manifest as he ought to speak (Col. 4:3–4). Keep 1 Thessalonians 1:8 as a distinct proclamation statement, not proof of this same action.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 105,
+      "sourcePoint": 187,
+      "phrase": "speech be alway with grace, seasoned with salt",
+      "inventoryReference": "Col 4:6",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL / QUALIFY",
+      "why": "Complete instruction uniquely resolves to Colossians 4:6. Related instructions elsewhere remain distinct.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "Col 4:6"
+      ],
+      "sourcePointText": "Let your speech be alway with grace, seasoned with salt (Col. 4:6); keep the related instructions in Ephesians 4:15 and Titus 3:2 distinct. These passages do not identify the Spirit as the agent producing each quality.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    },
+    {
+      "index": 110,
+      "sourcePoint": 239,
+      "phrase": "in the last days perilous times shall come",
+      "inventoryReference": "2Ti 3:1",
+      "recommendation": "DIRECT",
+      "reason": "PARTIAL / QUALIFY",
+      "why": "Complete opening statement uniquely resolves to 2 Timothy 3:1. Direct opening is safe for this phrase; it must not be treated as representing the entire broader source point.",
+      "evidenceRun": "BASELINE_119_PHRASE_RUN",
+      "httpStatus": 200,
+      "uniqueKjvVerseLinkCount": 1,
+      "exactPhraseVerseCount": 1,
+      "returnedExactMatchReferences": [
+        "2Ti 3:1"
+      ],
+      "sourcePointText": "In the last days perilous times shall come (2 Tim. 3:1–14); Paul charges Timothy to preach the Word and fulfil his ministry (2 Tim. 4:1–5). These passages do not identify the Spirit as the agent helping believers understand every characteristic and instruction.",
+      "referenceMetadataNote": null,
+      "proposedReplacement": null,
+      "validationStatus": null
+    }
+  ]
+}
