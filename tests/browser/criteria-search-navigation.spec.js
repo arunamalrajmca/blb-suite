@@ -281,6 +281,9 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
     quotedBooleanWord: buildBlbCriteriaSearchUrl('"faith AND hope"'),
     apostrophe: buildBlbCriteriaSearchUrl("the LORD'S word"),
     malformed: buildBlbCriteriaSearchUrl('"unclosed phrase'),
+    nestedQuotes: buildBlbCriteriaSearchUrl('"faith" "hope"'),
+    multiClauseInput: extractSingleOuterQuotedPhrase('"faith" OR "hope"'),
+    caseSensitive: caseSensitiveNativeSearchUrl('that I may make it manifest, as I ought to speak'),
     source: BLB_SEARCH_URL
   }));
   expect(result.plain).toBe(
@@ -297,6 +300,9 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
     result.source + '?Criteria=%22the+LORD%27S+word%22'
   );
   expect(result.malformed).toBe(null);
+  expect(result.nestedQuotes).toBe(null);
+  expect(result.multiClauseInput).toBe(null);
+  expect(result.caseSensitive).toBe(result.plain);
   expect(result.plain).not.toContain('&t=KJV');
   expect(result.plain).not.toContain('#s=s_primary_0_1');
 });
