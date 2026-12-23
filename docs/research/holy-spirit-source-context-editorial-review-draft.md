@@ -30,7 +30,7 @@
 | 147 | “He protects our minds like a helmet through the Word He inspired” (Eph. 6:17). | Ephesians 6:17 identifies the helmet as salvation and separately identifies the sword of the Spirit as the Word of God. It does not say that the Spirit protects the mind through the Word by means of the helmet. | Remove the mind-protection explanation as an asserted meaning of the verse. If retaining the armour reference, state simply: **“The helmet is the helmet of salvation.”** The sword-of-the-Spirit wording belongs with point 146. |
 | 152 | “He fills us with the fruits of righteousness, which are by Jesus Christ, unto the glory and praise of God” (Phil. 1:11). | Philippians 1:11 says the fruits of righteousness are by Jesus Christ. It does not identify the Holy Spirit as the agent who fills believers with them. | Replace with: **“The fruits of righteousness are by Jesus Christ, unto the glory and praise of God.”** Do not attribute this statement to the Spirit. |
 | 163 | “He helps us to speak heavenly conversations” (Phil. 3:20). | In Philippians 3:20, the KJV word “conversation” refers to citizenship/commonwealth, not spoken conversation. The verse says our conversation is in heaven. | Replace with: **“Our conversation (citizenship/commonwealth) is in heaven, from whence also we look for the Saviour.”** Remove the claim about speaking heavenly conversations. |
-| 173 | “By him were all things created” (Col. 1:16). | Colossians 1:16 identifies Christ as the one by whom all things were created. It is a Christological statement, not a Holy Spirit action. | Retain as a separate Christological statement; remove it from the list of Spirit actions. |
+| 173 | “By Him were all things created, and by Him all things consist” (Col. 1:16–17). | The revised source point 173 currently combines the creation clause in Colossians 1:16 with the “all things consist” clause from Colossians 1:17. Point 174 repeats the latter clause. This is a genuine source-level duplication, not two distinct claims in the current wording. Both clauses are Christological, not Holy Spirit actions. | Narrow point 173 to creation: **“By Him were all things created” (Col. 1:16).** Keep point 174 for **“By Christ all things consist” (Col. 1:17).** Remove both from the Holy Spirit action list or place them in a separate Christological section. |
 | 196 | “He through the Word comforts our hearts” (2 Thess. 2:17). | The immediate context, 2 Thessalonians 2:16-17, names the Lord Jesus Christ and God the Father as those who loved us, gave everlasting consolation and good hope, comfort our hearts, and establish us. It does not attribute this comfort to the Spirit. Point 197 already records the Father-and-Son statement. | Remove the Spirit attribution and consolidate with point 197 rather than retain a duplicate Spirit claim. |
 
 ## B. Correct placements to preserve
@@ -50,11 +50,19 @@ These four references should remain identifiable in the relevant subject areas:
 |---:|---|---|
 | 25 | “To be spiritually minded is life and peace” (Rom. 8:6). The earlier manually checked phrase `spiritually minded is life and peace` includes the standalone connector “and”. | Preserve the historical manual evidence for Romans 8:6, but keep it out of the current searchable anchor inventory under the no-standalone-“and” rule. Do not mechanically remove “and” and claim the resulting phrase is an exact continuous quotation. |
 | 89 | “He also aides us in our suffering through the Word, which He inspired” (2 Cor. 5:7). | Second Corinthians 5:7 says believers walk by faith, not by sight; it does not support this claim about suffering through the Word. Remove this point from the Spirit-action list or supply a genuinely supporting reference after separate review. |
-| 174 | “By Christ all things consist” (Col. 1:17). | **Correction to the earlier summary:** this is not simply a duplicate of point 173. Colossians 1:16 says all things were created by Christ; verse 17 says by Him all things consist. Retain as a distinct Christological statement, not as a Spirit action. |
+| 174 | “By Christ all things consist” (Col. 1:17). | This repeats the Colossians 1:17 clause currently included in point 173. The two source points become distinct only if point 173 is narrowed to Colossians 1:16 creation and point 174 is retained for Colossians 1:17. |
 | 193 | “He helps us to suffer with joy” (1 Thess. 1:16). | The reference is invalid. First Thessalonians 1:6 is a possible intended reference because it mentions receiving the word with joy of the Holy Ghost, but this is not an approved silent correction. Hold for owner confirmation and context review. |
 | 249 | “He moves us to take on the consequence of others, as Christ did for us” (Phil. 18). | The reference is invalid. Philemon 1:18 may be intended, but the verse concerns Paul's offer to put Onesimus's debt on his account; it does not establish a Holy Spirit action. Hold for owner confirmation. |
 
-## D. Evidence and limits
+## D. Scope coverage and remaining full-source work
+
+The validation fixture associated with PR #1495 enumerates 134 points as a reviewed unchanged-point baseline, with 95 of those receiving additional candidate-level review. The separate 250-point source itself records 120 points revised. These counts overlap and describe different review scopes; they must not be added together or presented as proof that all 250 points have received a fresh, complete contextual audit. The three tranche reports referenced by the fixture were not present at their expected repository paths during this follow-up, so this draft does not independently reproduce their row-by-row findings.
+
+The existing reconciliation also records 15 partial-coverage labels. Those limitations remain important: a phrase can be a valid anchor for one clause while leaving other clauses in the same numbered point uncovered. In particular, points 3, 14, 32, 52, 120, 131, 136, 160, 185, 197, 210, 231, 243, 244, and 250 must retain their partial-coverage qualifications in any final source/query register.
+
+The three possible anchors for points 10, 25, and 51 were manually verified by the user and are already recorded in PR #1490 as verified anchors. They remain outside the frozen 120-query inventory pending explicit adoption; they do not need to be re-searched. Point 25's phrase includes standalone “and”, so it remains historical evidence only under the current query-construction rule.
+
+## E. Evidence and limits
 
 - Original live BLB batch: 19 of 19 Criteria searches successful, with zero failed searches.
 - Original batch classification: 16 unique exact-phrase destinations and 3 ambiguous exact-phrase searches.
@@ -64,7 +72,7 @@ These four references should remain identifiable in the relevant subject areas:
 - The 120-query frozen baseline is unchanged.
 - No production routing, extension source, package, or release file is changed by this document.
 
-## E. Required next review
+## F. Required next review
 
 1. Compare each proposed wording against the full immediate KJV context, especially where the suggested replacement paraphrases more than one verse.
 2. Confirm whether point 126 should be merged into point 127 or retained as a distinct but carefully worded entry.
