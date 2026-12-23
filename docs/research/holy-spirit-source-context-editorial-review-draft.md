@@ -426,7 +426,7 @@ The recorded candidate reconciliation reports 70 KEEP candidates plus 56 unique 
 | 209 | The earlier combined replacement phrase is not a valid quoted Criteria query because it contains standalone “and”. Use two separate exact KJV anchors: `everlasting consolation`; `good hope through grace`. |
 | 243 | Consolidate `a pattern of good works` into `in all things shewing thyself a pattern of good works`. |
 
-The 126-row inventory remains a historical retained-candidate count. The earlier 121 figure is superseded as a search-phrase recommendation for points 188 and 209; 123 is only provisional distinct-intent arithmetic after the three remaining overlap proposals. No count is a user-approved production set. The Library's 136-candidate reconciliation workbook contains 136 candidate-register rows, three batch-review tabs with 20 rows each (60 review rows), and a Summary tab that explicitly records **0 final-126 membership decisions**. Its final-membership fields remain undecided and its production status is no-production-change. It therefore cannot reconstruct or edit the 126 rows. The separately referenced final-126 phrase review, candidate-consolidation, and query-to-source-alignment files are not present in the current research branch (the six expected repository paths returned 404) or surfaced as separate Library resources in the targeted searches. No authoritative row-level final-126 mapping is currently available. Do not infer final membership from the 136-row workbook or from the 44-query batch.
+The 126-row inventory remains a historical pre-correction candidate count. The earlier 121 figure is superseded as a search-phrase recommendation for points 188 and 209; 123 is only provisional arithmetic if the three additional live-validated phrases are later accepted. No count is a user-approved production set. The Library's 136-candidate reconciliation workbook contains 136 candidate-register rows, three batch-review tabs with 20 rows each (60 review rows), and a Summary tab that explicitly records **0 final-126 membership decisions**. Its final-membership fields remain undecided and its production status is no-production-change. It cannot establish final membership. A subsequent repository-branch recovery located the earlier review artifacts on `diagnostics/live-blb-criteria-comparison-results`; see section N below. The recovered files include a corrected 120-query row-level inventory, but it remains a diagnostic candidate inventory, not owner-approved final membership. Do not infer approval from the workbook, historical 126-row table, or 44-query batch.
 
 ### L.4 Completion boundary
 
@@ -468,3 +468,51 @@ This follow-up resolves the incomplete capture for the five clause-level searche
 - The earlier five-overlap/121 distinct-intent proposal is no longer a valid phrase-query recommendation for points 188 and 209. Three other semantic overlap proposals remain provisional; 123 is only arithmetic for those remaining proposed consolidations, not a verified or approved final inventory count.
 
 **Disposition:** Accept the five clause-level phrases as live-validated BLB retrieval anchors with the additional references recorded above. The 250-point controlling source, frozen 120-query inventory, final-126 membership, production routing, extension code, packages, and release artifacts remain unchanged.
+
+
+## N. Recovered row-level inventory artifacts — 2026-12-23
+
+A follow-up search of repository branches recovered the earlier review documents on `diagnostics/live-blb-criteria-comparison-results`. They were absent from the PR #1496 branch, which caused the earlier recovery note to overstate their absence from the repository. The recovered artifacts are:
+
+- [70 KEEP source-context audit](https://github.com/arunamalrajmca/blb-suite/blob/diagnostics/live-blb-criteria-comparison-results/keep-70-source-context-audit.md)
+- [59-phrase validation review](https://github.com/arunamalrajmca/blb-suite/blob/diagnostics/live-blb-criteria-comparison-results/refined-phrase-validation-review.md)
+- [Historical 126-candidate review](https://github.com/arunamalrajmca/blb-suite/blob/diagnostics/live-blb-criteria-comparison-results/final-126-phrase-review.md)
+- [Candidate consolidation review](https://github.com/arunamalrajmca/blb-suite/blob/diagnostics/live-blb-criteria-comparison-results/final-phrase-candidate-consolidation.md)
+- [Query-to-source alignment](https://github.com/arunamalrajmca/blb-suite/blob/diagnostics/live-blb-criteria-comparison-results/final-query-to-revised-source-alignment.md)
+- [Corrected 120-query inventory](https://github.com/arunamalrajmca/blb-suite/blob/diagnostics/live-blb-criteria-comparison-results/final-126-corrected-120-query-inventory.md)
+
+### N.1 Which artifact is current
+
+The historical 126-candidate review and alignment documents preserve the original 126-row table, but their correction notice explicitly supersedes the old 121-intent recommendation. The later corrected inventory records **120 distinct query intents**: 67 KEEP-lineage rows plus 53 refined-replacement rows, after applying the no-standalone-`and` rule and removing three semantic duplicate rows (points 29, 84, and 243). It contains 120 numbered query rows mapped to 115 distinct source-point IDs. A direct check of the 120 query strings found no standalone `and`.
+
+This is the best recovered row-level corrected candidate inventory. Its own status is diagnostic research only; it does not prove owner approval or authorize production implementation. The 136-candidate workbook remains unsuitable for deciding final membership because it records zero such decisions.
+
+### N.2 Check against the controlling 250-point source
+
+The recovered inventory's 115 source-point IDs all exist in the controlling source at commit `403e4845c1ac7f762ed4b37185874c02bedfdaa8`. The relevant later source treatments are represented as follows:
+
+- Points 156, 185, 190, and 250 have corresponding rows in the corrected inventory.
+- Point 174 has the Colossians 1:17 query `by him all things consist`.
+- Points 10, 25, and 51 are absent from the 120-query inventory despite separate manual BLB evidence for possible anchors; that evidence does not itself add them to inventory membership.
+- Point 173 is absent. Its current wording still includes Colossians 1:16–17 and overlaps point 174's Colossians 1:17 clause. The proposed editorial split remains unapproved.
+
+All recovered mappings use existing numbered source points; no missing source-point IDs were found. This is a structural cross-check, not a complete fresh contextual audit of every row against every cited reference. Preserve the documented partial-coverage and source-claim qualifications.
+
+### N.3 Reconcile the five new live anchors for points 188 and 209
+
+The corrected 120-query inventory already contains `work of faith` for point 188 and `good hope through grace` for point 209. The separate five-phrase live BLB follow-up adds three distinct phrases not currently present in that inventory:
+
+- `labour of love` — 1 Thessalonians 1:3 and Hebrews 6:10.
+- `patience of hope in our Lord Jesus Christ` — 1 Thessalonians 1:3.
+- `everlasting consolation` — 2 Thessalonians 2:16.
+
+The other two validated phrases, `work of faith` and `good hope through grace`, are already represented. Therefore, **120 + 3 = 123** is a transparent provisional candidate count if those three diagnostic anchors are later accepted. It is not a final membership decision. The five searches establish phrase retrieval only; they do not establish doctrinal approval or source-list inclusion.
+
+### N.4 Current inventory boundary
+
+- **120** — recovered corrected row-level research inventory.
+- **123** — provisional count if the three additional live-validated phrases above are accepted.
+- **126** — historical pre-correction candidate count; its row table is preserved, but it is not the current corrected query inventory.
+- **136** — experimental candidate workbook; 60 rows have batch-review notes, but its Summary explicitly records zero final-126 membership decisions.
+
+No source text, frozen 120-query production inventory, candidate membership file, production routing, extension code, package, or release was changed by this recovery. The recovered branch was read-only. PR #1496 remains draft and unmerged.
