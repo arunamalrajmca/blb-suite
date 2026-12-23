@@ -12,7 +12,7 @@
 - Current 114 phrases reconcile to **93 baseline-evidence phrases + 21 fresh-evidence phrases**.
 - All 114 have traceable result records, HTTP 200, one unique KJV verse link, and one exact contiguous KJV phrase match.
 - All 114 exact-match result references are singular. **No current entry qualifies for MULTIVERSE.**
-- Routing recommendations: **DIRECT ${direct}; CRITERIA ${criteria}; MULTIVERSE 0; REVISE 0; EXCLUDE 0.**
+- Routing recommendations: **DIRECT 84; CRITERIA 30; MULTIVERSE 0; REVISE 0; EXCLUDE 0.**
 
 ## 2. Validation reconciliation
 
