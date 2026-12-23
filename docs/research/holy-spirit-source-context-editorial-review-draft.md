@@ -545,3 +545,20 @@ Do not convert the likely citation repair into approval of the source claim. Poi
 - Point 193: **strong reference candidate — 1 Thessalonians 1:6; confirmation still required**.
 - Point 249: **likely reference typo — Philemon 1:18; claim remains unsupported as a direct Holy Spirit action by that verse**.
 - No controlling source text, 120-query inventory, final candidate membership, production code, package, or release changed.
+
+
+## P. Row-count and repeated-source-point audit of the corrected 120-query inventory
+
+A row-level parse of the recovered corrected inventory confirms **120 numbered rows, 120 distinct query strings, and 115 distinct source-point IDs**. The five repeated source-point IDs are not accidental duplicate rows; they represent separate clauses or a separately labelled cross-reference within one source point:
+
+| Source point | Inventory rows / phrases | Context and treatment |
+|---:|---|---|
+| 3 | `created all things`; `his eternal power` | Separate creation and eternal-power clauses in Romans 1:19–20. Both are partial anchors; neither establishes the Spirit as agent. |
+| 49 | `follow after the things`; `things wherewith one may edify another` | Two distinct instructions in Romans 14:19. The source says the verse does not identify the Spirit as agent. |
+| 90 | `cleanse ourselves from all filthiness of flesh`; `perfecting holiness in the fear of God` | Two clauses in 2 Corinthians 7:1. Both are marked partial; the verse does not explicitly say the Spirit performs the cleansing through the Word. |
+| 110 | `blessed us with all spiritual blessings in heavenly places in Christ`; `sealed with that holy Spirit of promise` | Ephesians 1:3 is the primary blessing clause. Ephesians 1:13 is separately labelled **CROSS-REFERENCE ONLY** for sealing; do not combine the two as if Eph. 1:3 states the sealing. |
+| 238 | `be gentle unto all men`; `in meekness instructing those that oppose themselves` | Distinct instructions in 2 Timothy 2:24–25. Both remain qualified because the passage does not identify the Spirit as agent. |
+
+The corrected-inventory consolidation note separately identifies the three removed semantic duplicate rows: point 29 (retain the fuller Romans 8:15 Spirit-of-adoption phrase), point 84 (retain the fuller 2 Corinthians 4:16 inward-man renewal phrase), and point 243 (retain the fuller Titus 2:7 pattern-of-good-works phrase). These are distinct from the historical query-pair duplicates #23/#24, #70/#71, and #64/#65 recorded in the earlier 126-candidate consolidation table. Do not re-add removed duplicates or collapse the five multi-row source points above.
+
+This audit reconciles the arithmetic: 120 query rows map to 115 distinct source-point IDs because five source points intentionally have two rows each. It does not approve the inventory for production or change any row's doctrinal qualification.
