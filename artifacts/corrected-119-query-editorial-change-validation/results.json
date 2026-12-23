@@ -8,11 +8,11 @@
   "uniquePhraseCount": 21,
   "attemptedSearches": 21,
   "completedSearches": 21,
-  "successfulSearches": 20,
-  "failedSearches": 1,
+  "successfulSearches": 21,
+  "failedSearches": 0,
   "phraseMatchMetricVersion": 2,
   "phraseMatchMetric": "Normalized contiguous phrase match against extracted KJV verse body text",
-  "updatedAt": "2026-12-23T09:34:36.351Z",
+  "updatedAt": "2026-12-23T09:36:54.016Z",
   "results": [
     {
       "index": 1,
@@ -32,15 +32,22 @@
       "finalUrl": "https://www.blueletterbible.org/search/search.cfm?Criteria=%22our+old+man+is+crucified+with+him%22&t=KJV#s=s_primary_0_1",
       "hostname": "www.blueletterbible.org",
       "title": "KJV Search Results for \"our old man is crucified with him\"",
-      "occurrenceCount": null,
-      "verseCount": null,
-      "uniqueKjvVerseLinkCount": 0,
+      "occurrenceCount": 1,
+      "verseCount": 1,
+      "uniqueKjvVerseLinkCount": 1,
       "phraseMatchMetricVersion": 2,
-      "phraseMatchMetricAvailable": false,
-      "exactPhraseVerseCount": null,
-      "verses": [],
+      "phraseMatchMetricAvailable": true,
+      "exactPhraseVerseCount": 1,
+      "verses": [
+        {
+          "reference": "Rom 6:6",
+          "href": "https://www.blueletterbible.org/kjv/rom/6/6/s_1052006",
+          "snippet": "Rom 6:6",
+          "verseText": "Knowing this, that our old man is crucified with him, that the body of sin might be destroyed, that henceforth we should not serve sin."
+        }
+      ],
       "noResults": false,
-      "bodyExcerpt": "HELP\nQUICKNAV\nADVANCED OPTIONS\nKJV\n\nKJV\n\nCLICK TO CHANGE\n\nRETURN TO TOP\n\nLINK\nSHARE\nCITE THIS\nFOLLOW\n\nPRINT\n\nCOPY\nCOPY OPTIONS\nSTRONG'S\nRED LETTER\nSEARCH\nSTUDY\nDEVOTIONALS\nHELP\nAPPS & TOOLS\nMINISTRIES\nABOUT\nDONATE\n\nLOGIN \n\nSearch Results\nAa\nPrimary\nWild*\nDictionaries\nLexiConc\nFAQs\nSponsors\nPARTNER WITH THE BLB   (DISCLAIMER)\nBLB Searches\nSearch the Bible\n\t\nKJV\n\t\n [?]\nAdvanced Options\n\nOther Searches \n\nPARTNER WITH THE BLB   (DISCLAIMER)\nMulti-Verse Retrieval\nKJV\n\tRetrieveAdv. Options\n\nLet's Connect\n   \nDaily Devotionals\n\nBlue Letter Bible offers several daily devotional readings in order to help you refocus on Christ and the Gospel of His peace and righteousness.\n\nBLB Daily Promises\nDay by Day by Grace\nMorning and Evening\nFaith's Checkbook\nDaily Bible Reading\nDaily Bible Reading Plans\n\nRecognizing the value of consistent reflection upon the Word of God in order to refocus one's mind and heart upon Christ and His Gospel of peace, we provide several reading plans designed to cover the entire Bible in a year.\n\nOne-Year Plans\nCanonical\nBlended\nChronological\nHistorical\nOld Testament and New Testament Together\nTwo-Year Plan\nCanonical Five Day Plan\nOld Testament and New Testament Together\nRecently Popular Pages\nC. H. Spurgeon's Faith's Checkbook for (December 21st)\nAccount Help Tutorial\nG5590 - psychē - Strong's Greek Lexicon (NKJV)\nH1995 - hāmôn - Strong's Hebrew Lexicon (ESV)\nH2003 - hemes - Strong's Hebrew Lexicon (ESV)\nG1247 - diakoneō - Strong's Greek Lexicon (NASB95)\nH1471 - gôy - Strong's Hebrew Lexicon (ESV)\nH3068 - yᵊhōvâ - Strong's Hebrew Lexicon (KJV)\nH7453 - rēaʿ - Strong's Hebrew Lexicon (NASB95)\nDavid Guzik :: Study Guide for Luke 1\nRecently Popular Media\nDeuteronomy 17 (All) (Dr. J. Vernon McGee)\nEzekiel 6-10 (1979-82 Audio) (Chuck Smith)\nDeuteronomy 14 (All) (D",
+      "bodyExcerpt": "HELP\nQUICKNAV\nADVANCED OPTIONS\nKJV\n\nKJV\n\nCLICK TO CHANGE\n\nRETURN TO TOP\n\nLINK\nSHARE\nCITE THIS\nFOLLOW\n\nPRINT\n\nCOPY\nCOPY OPTIONS\nSTRONG'S\nRED LETTER\nSEARCH\nSTUDY\nDEVOTIONALS\nHELP\nAPPS & TOOLS\nMINISTRIES\nABOUT\nDONATE\n\nLOGIN \n\nSearch Results\nAa\nPrimary\n1\nWild*\n34\nDictionaries\n100+\nLexiConc\n100+\nFAQs\n0\nPRIMARY RESULTS\nWORD SEARCH:\t\t\nKJV\n\t\t\nAdvanced Options\n\n\nour old man is crucified with him\noccurs 1 time in 1 verse in the KJV.\n\n\nTOOLS\n\nRom 6:6\n\nKnowing this, that our old man is crucified with him, that the body of sin might be destroyed, that henceforth we should not serve sin.\nSponsors\nPARTNER WITH THE BLB   (DISCLAIMER)\nSearch Results in Other Versions\n\n(Notes)\n\nWEB\n(1)\nSearch Results by Book\n\n(Notes)\n\nRom (1)\nBLB Searches\nSearch the Bible\n\t\nKJV\n\t\n [?]\nAdvanced Options\n\nOther Searches \n\nPARTNER WITH THE BLB   (DISCLAIMER)\nMulti-Verse Retrieval\nKJV\n\tRetrieveAdv. Options\n\nLet's Connect\n   \nDaily Devotionals\n\nBlue Letter Bible offers several daily devotional readings in order to help you refocus on Christ and the Gospel of His peace and righteousness.\n\nBLB Daily Promises\nDay by Day by Grace\nMorning and Evening\nFaith's Checkbook\nDaily Bible Reading\nDaily Bible Reading Plans\n\nRecognizing the value of consistent reflection upon the Word of God in order to refocus one's mind and heart upon Christ and His Gospel of peace, we provide several reading plans designed to cover the entire Bible in a year.\n\nOne-Year Plans\nCanonical\nBlended\nChronological\nHistorical\nOld Testament and New Testament Together\nTwo-Year Plan\nCanonical Five Day Plan\nOld Testament and New Testament Together\nRecently Popular Pages\nC. H. Spurgeon's Faith's Checkbook for (December 21st)\nAccount Help Tutorial\nG5590 - psychē - Strong's Greek Lexicon (NKJV)\nH1995 - hāmôn - Strong's Hebrew Lexicon (ESV)\nH2003 - hemes -",
       "pageErrors": [],
       "navigationError": null
     },
