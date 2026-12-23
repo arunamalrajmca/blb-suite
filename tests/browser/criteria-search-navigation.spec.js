@@ -282,6 +282,7 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
     andNot: buildBlbCriteriaSearchUrl('faith AND NOT hope'),
     quotedBooleanWord: buildBlbCriteriaSearchUrl('"faith AND hope"'),
     apostrophe: buildBlbCriteriaSearchUrl("the LORD'S word"),
+    reservedCharacters: buildBlbCriteriaSearchUrl('grace & truth + love #hope'),
     malformed: buildBlbCriteriaSearchUrl('"unclosed phrase'),
     nestedQuotes: buildBlbCriteriaSearchUrl('"faith" "hope"'),
     multiClauseInput: extractSingleOuterQuotedPhrase('"faith" OR "hope"'),
@@ -302,6 +303,9 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
   );
   expect(result.apostrophe).toBe(
     result.source + '?Criteria=%22the+LORD%27S+word%22'
+  );
+  expect(result.reservedCharacters).toBe(
+    result.source + '?Criteria=%22grace+%26+truth+%2B+love+%23hope%22'
   );
   expect(result.malformed).toBe(null);
   expect(result.nestedQuotes).toBe(null);
