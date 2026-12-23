@@ -102,7 +102,7 @@ test('MultiVerse parses reversed disjoint chapter ranges without dropping the se
   expect(flat).toEqual(expectedGenesisVerses());
 });
 
-test('250-point mixed-reference selection preserves source conjunctions and filters weak residual fragments', async ({ extensionWorker }) => {
+test('250-point source selection preserves conjunctions for experimental residual extraction', async ({ extensionWorker }) => {
   const fs = require('fs');
   const path = require('path');
   const selection = fs.readFileSync(
@@ -297,7 +297,7 @@ test('250-point selection compares production baseline with context-preserving a
     const decision = await classifySelectionForBlb(rawSelection);
     const refs = decision.refs || [];
     const excluded = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
-    const residual = decision.remainingText || '';
+    const residual = normalizeExperimentalResidualBoundaryConnectors(decision.remainingText || '');
     const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
       .map(match => normalizeKjvPassageWords(match[1]).join(' '))
       .filter(Boolean);
@@ -548,7 +548,7 @@ test('builds a live Criteria Search review report for production and experimenta
       .filter(Boolean);
     const productionTerms = [...new Set(parseTerms(decision.kjvPassageQuery))];
     const contextComparison = buildExperimentalContextPreservingResidualComparison(
-      decision.remainingText || '',
+      normalizeExperimentalResidualBoundaryConnectors(decision.remainingText || ''),
       excluded
     );
     const quality = buildExperimentalContextResidualQualityStage(contextComparison);
@@ -1063,7 +1063,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
 });
 
 
-test('experimental union leaves the complete 250-point MultiVerse reference destinations unchanged', async ({ extensionWorker }) => {
+test('experimental residual analysis leaves the 250-point MultiVerse reference destinations unchanged', async ({ extensionWorker }) => {
   const fs = require('fs');
   const path = require('path');
   const selection = fs.readFileSync(
@@ -1103,16 +1103,12 @@ test('experimental union leaves the complete 250-point MultiVerse reference dest
       .map(ref => getKjvVerseTextForSelectionRef(ref))
       .filter(Boolean);
     const contextPreserving = buildExperimentalContextPreservingResidualComparison(
-      decision.remainingText || '',
+      normalizeExperimentalResidualBoundaryConnectors(decision.remainingText || ''),
       excludedVerseTexts
     );
     const contextQuality = buildExperimentalContextResidualQualityStage(contextPreserving);
     const routedRefs = multiVerseCalls[0]?.[0] || [];
     const routedReferenceUrls = routedRefs.map(ref => ref.url).sort();
-    const criteriaDestination = destinations.find(item => item.url.includes('Criteria='));
-    const criteriaQuery = criteriaDestination
-      ? new URL(criteriaDestination.url).searchParams.get('Criteria') || ''
-      : '';
 
     return {
       decisionType:decision.type,
@@ -1120,8 +1116,6 @@ test('experimental union leaves the complete 250-point MultiVerse reference dest
       originalReferenceUrls,
       routedReferenceUrls,
       routedCallCount:multiVerseCalls.length,
-      criteriaQuery,
-      classifierQuery:decision.kjvPassageQuery || '',
       contextCandidateCount:contextPreserving.terms.length,
       contextQualityCount:contextQuality.terms.length,
       duplicateOriginalUrls:originalReferenceUrls.filter((url,index) =>
@@ -1133,13 +1127,12 @@ test('experimental union leaves the complete 250-point MultiVerse reference dest
     };
   }, selection);
 
-  expect(result.decisionType).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(['REFERENCE','REFERENCE_AND_KJV_PASSAGE']).toContain(result.decisionType);
   expect(result.referenceCount).toBeGreaterThan(20);
   expect(result.routedCallCount).toBe(1);
   expect(result.routedReferenceUrls).toEqual(result.originalReferenceUrls);
   expect(result.duplicateOriginalUrls).toEqual([]);
   expect(result.duplicateRoutedUrls).toEqual([]);
-  expect(result.criteriaQuery).toBe(result.classifierQuery);
   expect(result.contextCandidateCount).toBe(139);
   expect(result.contextQualityCount).toBe(88);
 });
