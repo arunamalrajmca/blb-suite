@@ -400,6 +400,7 @@ This is a separate, later shell-only live validation batch for the 19 numbered s
 - The 44 searches cover 19 source points. They supplement the earlier 19-search batch and point 33 follow-up; they are not replacements for either historical batch.
 - Points 10, 25, and 51 retain the user's prior manual BLB evidence: 'baptized into Jesus Christ' → Romans 6:3; 'spiritually minded is life and peace' → Romans 8:6; 'comfort of the scriptures' → Romans 15:4. No repeat searches are required. Point 25's phrase contains standalone “and” and therefore remains historical evidence only under the current query-construction rule.
 - The 250 numbered points have an editorial classification record: 139 unique fixture-enumerated points plus 111 supplemental points. This is point-number coverage, not 250 complete fresh contextual audits or 250 doctrinal approvals.
+- The 111 point IDs in section G were independently checked against the PR #1495 fixture: they are the exact complement of the 139-point fixture union, with no duplicate or missing point numbers. The fixture's 95 additional candidate-level review points are all within the 134-point unchanged baseline and are not additional unique points.
 - The 15 partial candidate-coverage qualifications remain exactly as listed in sections G.1 and J.
 
 ### L.2 Source-level corrections and holds
