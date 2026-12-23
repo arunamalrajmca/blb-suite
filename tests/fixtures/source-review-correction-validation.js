@@ -932,7 +932,7 @@ module.exports = {
     "directSpiritSupportIdentified": [
       {
         "sourcePoint": 33,
-        "qualification": "Spirit makes intercession for us; revise the unsupported direction contrast and use a narrower phrase after live validation."
+        "qualification": "The live-validated narrow phrase \"the Spirit itself maketh intercession\" uniquely identifies Romans 8:26; revise the unsupported direction contrast. The original broad phrase remains historically ambiguous with Romans 8:34."
       },
       {
         "sourcePoint": 126,
