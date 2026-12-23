@@ -10,18 +10,18 @@ function loadBooleanHelpers() {
   return context.globalThis.BLBOmniboxSearchHelpers;
 }
 
-test('case-insensitive standalone Boolean words are uppercased outside quoted text only', () => {
+test('only explicit uppercase standalone Boolean operators are recognized outside quoted text', () => {
   const { normalizeBooleanOperatorsOutsideQuotes: normalize } = loadBooleanHelpers();
   const cases = [
-    ['faith and hope', 'faith AND hope'],
+    ['faith and hope', 'faith and hope'],
     ['faith AND hope', 'faith AND hope'],
-    ['grace Or works', 'grace OR works'],
+    ['grace Or works', 'grace Or works'],
     ['grace NOT works', 'grace NOT works'],
-    ['faith not fear OR hope', 'faith NOT fear OR hope'],
+    ['faith not fear OR hope', 'faith not fear OR hope'],
     ['candy, android, orbit', 'candy, android, orbit'],
     ['faith "and or not" hope', 'faith "and or not" hope'],
     ['"faith AND hope"', '"faith AND hope"'],
-    ['faith "quoted and text" or hope', 'faith "quoted and text" OR hope'],
+    ['faith "quoted and text" or hope', 'faith "quoted and text" or hope'],
     ["faith 'and or not' hope", "faith 'and or not' hope"],
   ];
   for (const [input, expected] of cases) {
@@ -29,19 +29,22 @@ test('case-insensitive standalone Boolean words are uppercased outside quoted te
   }
 });
 
-test('case-insensitive Boolean operators outside quotes bypass local KJV shortcuts', () => {
+test('only explicit uppercase Boolean operators outside quotes bypass local KJV shortcuts', () => {
   const { hasUnquotedBooleanOperator: hasOperator } = loadBooleanHelpers();
   for (const query of [
-    'faith and hope',
+    'faith AND hope',
     'grace NOT works',
-    'faith Or hope',
+    'faith OR hope',
     'AND faith',
     'faith AND "hope or love"',
-    'faith "quoted and phrase" not fear',
+    'faith "quoted and phrase" NOT fear',
   ]) {
     expect(hasOperator(query), query).toBe(true);
   }
   for (const query of [
+    'faith and hope',
+    'faith or hope',
+    'faith not fear',
     'faith "and or not"',
     '"faith AND hope"',
     " 'grace not works' ",
@@ -53,16 +56,20 @@ test('case-insensitive Boolean operators outside quotes bypass local KJV shortcu
   }
 });
 
-test('b cs queries normalize Boolean operators and route expressions to native BLB', () => {
+test('b cs queries preserve natural-language connectors and route explicit uppercase Boolean expressions to native BLB', () => {
   const { normalizeBooleanOperatorsOutsideQuotes: normalize, hasUnquotedBooleanOperator: hasOperator } = loadBooleanHelpers();
   const cases = [
-    ['faith and hope', 'faith AND hope', true],
-    ['grace Or works', 'grace OR works', true],
-    ['faith not fear', 'faith NOT fear', true],
+    ['faith and hope', 'faith and hope', false],
+    ['faith AND hope', 'faith AND hope', true],
+    ['grace Or works', 'grace Or works', false],
+    ['grace OR works', 'grace OR works', true],
+    ['faith not fear', 'faith not fear', false],
+    ['faith NOT fear', 'faith NOT fear', true],
     ['"faith and hope"', '"faith and hope"', false],
     ['faith "and or not" hope', 'faith "and or not" hope', false],
-    ['faith "quoted and phrase" or hope', 'faith "quoted and phrase" OR hope', true],
-    ['candy and android', 'candy AND android', true],
+    ['faith "quoted and phrase" or hope', 'faith "quoted and phrase" or hope', false],
+    ['faith "quoted and phrase" OR hope', 'faith "quoted and phrase" OR hope', true],
+    ['candy and android', 'candy and android', false],
     ['ORACLE', 'ORACLE', false],
   ];
   for (const [query, expected, routesToNative] of cases) {

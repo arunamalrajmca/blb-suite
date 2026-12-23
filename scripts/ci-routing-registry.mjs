@@ -36,6 +36,7 @@ export const featureSpecs = [
       "tests/browser/omnibox-command-routing.spec.js",
       "tests/browser/pdf-selection-regressions.spec.js",
       "tests/browser/kjv-corpus-lazy-loading.spec.js",
+      "tests/browser/generic-selection-extraction.spec.js",
       "tests/browser/explicit-reference-phrase-index-guard.spec.js",
       "tests/browser/audit-defect-regressions.spec.js",
       "tests/browser/service-worker-lifecycle.spec.js",
@@ -249,6 +250,7 @@ export const mappedSpecs = new Set(["tests/browser/conditional-content-script-re
   "tests/browser/blb-parse-popup.spec.js",
   "tests/browser/source-page-collector-behavior.spec.js",
   "tests/browser/source-page-button-redirect-separation.spec.js",
+  "tests/browser/source-review-correction-validation.spec.js",
   "tests/browser/blb-verse-link-navigation.spec.js",
   "tests/browser/criteria-search-navigation.spec.js",
   "tests/browser/performance.spec.js",
@@ -271,6 +273,7 @@ export const mappedSpecs = new Set(["tests/browser/conditional-content-script-re
   "tests/browser/blb-draggable-button.spec.js",
   "tests/browser/case-sensitive-routing-behavior.spec.js",
   "tests/browser/kjv-corpus-lazy-loading.spec.js",
+  "tests/browser/generic-selection-extraction.spec.js",
   "tests/browser/explicit-reference-phrase-index-guard.spec.js",
   "tests/browser/redirect-toggle-isolation.spec.js",
   "tests/browser/multiverse-clipboard-reference-pattern.spec.js",
@@ -286,12 +289,11 @@ export const mappedSpecs = new Set(["tests/browser/conditional-content-script-re
   "tests/browser/pdf-selection-regressions.spec.js",
   "tests/browser/native-prerender-activation.spec.js",
   "tests/browser/native-pdf-context-menu-x11.spec.js",
-  "tests/browser/message-port-forwarding.spec.js",
-  "tests/browser/holy-spirit-full-statement-selection-pilot.spec.js"
+  "tests/browser/message-port-forwarding.spec.js"
 ]);
 export const separatelyManagedSpecs = new Set(["tests/browser/multiverse-tab-reuse.spec.js", "tests/browser/performance.spec.js", "tests/browser/performance-batch.spec.js", "tests/browser/popup-startup-profile.spec.js", "tests/browser/study-history-startup-phase-profile.spec.js", "tests/browser/study-autostop-combined-read-profile.spec.js", "tests/browser/popup-study-history-profile.spec.js", "tests/browser/content-script-startup-profile.spec.js", "tests/browser/content-script-startup-feature-profile.spec.js", "tests/browser/content-script-startup-doubleclick-profile.spec.js",
   "tests/browser/content-script-bundle-path-profile.spec.js",
-  "tests/browser/background-worker-startup-initializers.spec.js", "tests/browser/kjv-corpus-memory.spec.js", "tests/browser/native-prerender-activation.spec.js", "tests/browser/native-pdf-context-menu-x11.spec.js"]);
+  "tests/browser/background-worker-startup-initializers.spec.js", "tests/browser/kjv-corpus-memory.spec.js", "tests/browser/native-prerender-activation.spec.js", "tests/browser/native-pdf-context-menu-x11.spec.js", "tests/browser/source-review-correction-validation.spec.js"]);
 export const studySessionSpecs = new Set(["tests/browser/feature-lifecycle-regressions.spec.js",
   "tests/browser/study-backup-restore.spec.js",
   "tests/browser/study-reference-capture.spec.js",
@@ -384,7 +386,8 @@ export const referenceRequiredSpecs = new Set([
   "tests/browser/bibleref-range-redirect-lifecycle.spec.js",
   "tests/browser/pdf-selection-regressions.spec.js",
   "tests/browser/source-page-button-redirect-separation.spec.js",
-  "tests/browser/master-toggle-four-action-recovery.spec.js"
+  "tests/browser/master-toggle-four-action-recovery.spec.js",
+  "tests/browser/generic-selection-extraction.spec.js"
 ]);
 
 
@@ -414,5 +417,6 @@ export const referenceDelegatedSpecs = new Set([
   "tests/browser/multiverse-disjoint-chapter-post.spec.js",
   "tests/browser/pr-422-feature-regressions.spec.js",
   "tests/browser/site-registration-opt-out-race.spec.js",
-  "tests/browser/source-page-button-redirect-separation.spec.js"
+  "tests/browser/source-page-button-redirect-separation.spec.js",
+  "tests/browser/generic-selection-extraction.spec.js"
 ]);

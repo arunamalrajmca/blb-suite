@@ -169,11 +169,20 @@ jobs:
       - name: Checkout for change classification
         uses: actions/checkout@v7
         with:
-          fetch-depth: "${{ github.event_name == 'push' && '0' || '2' }}"
+          fetch-depth: 0
+      - name: Resolve current target-branch merge base
+        id: pr-base
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF"
+          echo "sha=$(git merge-base FETCH_HEAD HEAD)" >> "$GITHUB_OUTPUT"
       - name: Classify changed files
         id: classify
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ steps.pr-base.outputs.sha || github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
@@ -186,7 +195,7 @@ jobs:
       - name: Select browser specs for this change
         id: browser-select
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ steps.pr-base.outputs.sha || github.event.before }}
           KNOWN_FAILURES_ONLY: ${{ github.event.pull_request.number == 633 }}
         run: node scripts/select-browser-specs.mjs "$BASE_SHA"
       - name: Select reference matrix before allocating runners
@@ -199,7 +208,7 @@ jobs:
       - name: Select changed focused browser specs for test-only edits
         id: focused
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ steps.pr-base.outputs.sha || github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
@@ -639,21 +648,30 @@ jobs:
     needs: change-detection
     if: ${{ github.event_name == 'pull_request' && ((needs.change-detection.outputs.runtime_changed == 'false' && needs.change-detection.outputs.full_browser_suite == 'false' && needs.change-detection.outputs.changed_specs == '' && needs.change-detection.outputs.focused_specs != '')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          fetch-depth: "${{ github.event_name == 'push' && '0' || '2' }}"
+          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Resolve current target-branch merge base
+        id: pr-base
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF"
+          echo "sha=$(git merge-base FETCH_HEAD HEAD)" >> "$GITHUB_OUTPUT"
       - name: Verify split preserves every original test registration
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.pr-base.outputs.sha || github.event.pull_request.base.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -729,20 +747,14 @@ jobs:
               echo "::error::Playwright discovered no tests in the selected focused behavior specs."
               exit 1
             fi
-            npx playwright test --config=playwright.config.js "${specs[@]}" --workers=1 --retries=0 --max-failures=0 --grep 'KJV search-clause wording gate|Pagination requirement follows reported page count|Pagination reconciliation candidate (25|27|30|31|34|35):'
-            if [[ -n "${GITHUB_STEP_SUMMARY:-}" && -s "$GITHUB_STEP_SUMMARY" ]]; then
-              echo "::group::Pagination DOM summary evidence"
-              cat "$GITHUB_STEP_SUMMARY"
-              echo "::endgroup::"
-            fi
+            npx playwright test --config=playwright.config.js "${specs[@]}"
       - name: Upload focused behavior diagnostics
-        if: ${{ always() }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: blb-suite-holy-spirit-supplementary-criteria-diagnostics
+          name: blb-suite-focused-behavior-diagnostics
           path: |
             test-results/selection-action-timing.json
-            test-results/
             playwright-report/
           if-no-files-found: ignore
           retention-days: 14

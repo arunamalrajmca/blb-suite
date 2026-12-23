@@ -182,6 +182,15 @@ try {
     entry.files?.includes('tests/browser/multiverse-clipboard-reference-pattern.spec.js')),
   'clipboard browser-spec edits must select the delegated selection-parser matrix batch: ' + matrix.output);
 
+  // Generic selection extraction is delegated to its own References matrix job.
+  matrix = referenceMatrixResult({
+    CHANGED_SPECS: 'tests/browser/generic-selection-extraction.spec.js'
+  });
+  assertValue(matrix, 'reference_matrix_required', true, 'generic selection extraction spec');
+  assert.ok(matrix.entries.some(entry => entry.group === 'generic-selection-extraction' &&
+    entry.file === 'tests/browser/generic-selection-extraction.spec.js'),
+  'generic selection extraction changes must allocate their dedicated References matrix job: ' + matrix.output);
+
   // The generic extension-reference-actions matrix remains excluded when that
   // exact file is already delegated to the direct changed-browser runner.
   matrix = referenceMatrixResult({
@@ -210,6 +219,7 @@ try {
     'tests/browser/blb-parse-popup.spec.js',
     'tests/browser/source-page-collector-behavior.spec.js',
     'tests/browser/source-page-button-redirect-separation.spec.js',
+    'tests/browser/source-review-correction-validation.spec.js',
     'tests/browser/blb-verse-link-navigation.spec.js',
     'tests/browser/criteria-search-navigation.spec.js',
     'tests/browser/site-feature-defaults.spec.js',
@@ -229,7 +239,6 @@ try {
     'tests/browser/native-prerender-activation.spec.js',
     'tests/browser/native-pdf-context-menu-x11.spec.js',
     'tests/browser/message-port-forwarding.spec.js',
-    'tests/browser/holy-spirit-full-statement-selection-pilot.spec.js',
     'tests/browser/study-session-popup-ui-regression.spec.js',
     'tests/browser/study-auto-stop-ui-state-regression.spec.js',
     'tests/browser/study-session-concurrency.spec.js',
@@ -261,6 +270,7 @@ try {
     'tests/browser/study-reference-capture.spec.js',
     'tests/browser/case-sensitive-routing-behavior.spec.js',
     'tests/browser/kjv-corpus-lazy-loading.spec.js',
+    'tests/browser/generic-selection-extraction.spec.js',
     'tests/browser/explicit-reference-phrase-index-guard.spec.js',
     'tests/browser/performance.spec.js',
     'tests/browser/performance-batch.spec.js',
@@ -563,19 +573,6 @@ try {
   assert.equal(result.values.changed_specs, '', 'browser test-only changes should not select production E2E');
   console.log('PASS: browser-spec-only edits do not trigger feature E2E');
 
-  // The full-statement selection pilot is a test-only diagnostic. Its changed
-  // spec is executed by the dedicated focused-behavior workflow, not by broad E2E groups.
-  resetScenario(base);
-  write('tests/browser/holy-spirit-full-statement-selection-pilot.spec.js', '// pilot test-only edit\n');
-  commit('change full-statement selection pilot only');
-  result = selectorResult(base);
-  assertValue(result, 'full_browser_suite', false, 'full-statement pilot only');
-  assert.equal(result.values.changed_specs, '', 'pilot test-only edits must not select production E2E specs');
-  assert.equal(result.values.changed_browser_specs, '', 'pilot test-only edits are handled by focused-behavior workflow');
-  assertValue(result, 'group_a_required', false, 'full-statement pilot only');
-  assertValue(result, 'reference_required', false, 'full-statement pilot only');
-  console.log('PASS: full-statement pilot edits avoid broad E2E groups');
-
   // Focused behavior spec-only edits are handled by their dedicated workflow, not broad E2E groups.
   resetScenario(base);
   write('tests/browser/case-sensitive-routing-behavior.spec.js', '// focused test edit\n');
@@ -602,6 +599,20 @@ try {
   assertValue(result, 'group_b_required', false, 'source-page focused spec only');
   assertValue(result, 'study_sessions_required', false, 'source-page focused spec only');
   console.log('PASS: source-page regression edits rerun only their focused matrix coverage');
+
+  // The source-context correction suite is handled by the focused changed-spec runner.
+  // Its test-only edit must not trigger production E2E groups or the full reference matrix.
+  resetScenario(base);
+  write('tests/browser/source-review-correction-validation.spec.js', '// source review validation regression test-only edit\\n');
+  commit('change source review validation regression only');
+  result = selectorResult(base);
+  assertValue(result, 'full_browser_suite', false, 'source-review focused spec only');
+  assert.equal(result.values.changed_specs, '', 'source-review test-only edits must not select production specs');
+  assertValue(result, 'reference_required', false, 'source-review focused spec only');
+  assertValue(result, 'group_a_required', false, 'source-review focused spec only');
+  assertValue(result, 'group_b_required', false, 'source-review focused spec only');
+  assertValue(result, 'study_sessions_required', false, 'source-review focused spec only');
+  console.log('PASS: source-review test-only edits avoid broad E2E and reference-matrix suites');
 
   // Mixed production + browser-spec edits must run the edited spec too.
   // Test-only edits stay skipped, but a runtime change must not silently skip

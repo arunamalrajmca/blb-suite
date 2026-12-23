@@ -76,6 +76,34 @@ test.describe('KJV case-sensitive word-set and routing behavior', () => {
     expect(routeIndex).toBeGreaterThan(useIndex);
     expect(/BLB_BACKGROUND_STARTUP_IMPORTS[\s\S]*?["']case-sensitive-routing\.js["']/.test(backgroundSource)).toBe(true);
   });
+
+  test('packaged assignment loader accepts both LF and CRLF generated files', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originalFetch = globalThis.fetch;
+      const loaded = {};
+      try {
+        for (const [label, newline] of [['lf', '\n'], ['crlf', '\r\n']]) {
+          const source = 'const TEST_WORDS = new Set(["god","gods"]);'
+            + newline
+            + 'if (typeof self !== "undefined") self.TEST_WORDS = TEST_WORDS;';
+          globalThis.fetch = async () => new Response(source, { status: 200 });
+          loaded[label] = await fetchPackagedJsonAssignment(
+            'test-generated-words.js',
+            'const TEST_WORDS = new Set(',
+            ');\nif (typeof self'
+          );
+        }
+        return loaded;
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    expect(result).toEqual({
+      lf: ['god', 'gods'],
+      crlf: ['god', 'gods']
+    });
+  });
 });
 
 test('MV3 worker routes a real exact-case KJV word to its single matching verse', async ({ extensionStorage, extensionWorker }) => {
