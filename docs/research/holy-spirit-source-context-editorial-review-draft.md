@@ -612,3 +612,24 @@ These phrases have live retrieval evidence, but their passages do not explicitly
 - The recovered corrected 120-query inventory file remains unchanged; its approval here is a research-baseline decision, not permission to edit its rows or convert it into a production specification.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## R. Owner-approved Group 1 source-correction proposals — 2026-12-23
+
+The owner has approved the following five proposed corrections from the unapproved source-correction review. This approval authorizes recording the decisions in this research review only. It does **not** authorize editing the controlling 250-point source, the corrected 120-query inventory, or production code.
+
+| Point | Approved proposed wording | Editorial basis |
+|---:|---|---|
+| 12 | Believers are buried with Christ by baptism into death. | Romans 6:4 does not identify the Holy Spirit as the agent performing the burial. |
+| 13 | God has raised believers up together with Christ; this is their position and identification in Him. | The cited passages speak of being raised with Christ but do not explicitly identify the Spirit as agent. |
+| 33 | The Spirit itself maketh intercession for us in our infirmities. | Retains the KJV wording of Romans 8:26 and removes the unsupported either/or question. |
+| 34 | Those who love God are the called according to His purpose, and all things work together for good to them. | Romans 8:28 does not state the proposed Father–Christ–Spirit sequence. |
+| 36 | Paul testifies that his conscience bears him witness in the Holy Ghost. | Romans 9:1 describes Paul's conscience bearing witness with him in the Holy Ghost, not a separate testimony to believers about his apostleship. |
+
+### R.1 Change-control boundary
+
+- Group 1 points 12, 13, 33, 34, and 36 are approved as proposed wording for the research review.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
