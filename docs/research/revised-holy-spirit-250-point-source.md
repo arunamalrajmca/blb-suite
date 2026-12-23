@@ -12,7 +12,7 @@
 2. The righteousness of God is revealed in the gospel from faith to faith; as it is written, The just shall live by faith (Rom. 1:17).
 3. Creation bears witness to God's existence, eternal power, and Godhead; Romans 1:19-20 does not identify the Holy Spirit as the agent of that witness (Rom. 1:19-20).
 4. Romans 1:21–32 describes mankind's rejection of God and the resulting judgment, including God's giving them up and giving them over. The passage does not identify the Holy Spirit as the agent of this explanation (Rom. 1:21–32).
-5. God will render to every man according to his deeds; tribulation and anguish come upon every soul of man that doeth evil (Rom. 2:6, 9). These verses do not identify the Holy Spirit as the agent of this judgment.
+5. “God will render to every man according to his deeds” (Rom. 2:6); “tribulation and anguish, upon every soul of man that doeth evil” (Rom. 2:9). These verses do not identify the Holy Spirit as the agent of this judgment.
 6. Let God be true, but every man a liar (Rom. 3:4). Romans 3:4 does not identify the Holy Spirit as the agent affirming this truth.
 7. He is given to us and indwells us (Rom. 5:5, 8:9, 8:11, 1 Cor. 3:16, 6:19, 1 Thess. 4:8).
 8. He sheds the love of God abroad in our hearts (Rom. 5:5).
@@ -71,13 +71,13 @@
 61. “Ye are justified in the name of the Lord Jesus, and by the Spirit of our God” (1 Cor. 6:11). Preserve the verse's wording and do not overstate the precise grammatical scope of its concluding phrase.
 62. God raised up the Lord Jesus and will also raise us by His power; 2 Corinthians 4:14 likewise says God will raise us with Jesus. These verses do not explicitly state that the resurrection is carried out through the Spirit (1 Cor. 6:14, 2 Cor. 4:14).
 63. He that is joined unto the Lord is one spirit. First Corinthians 6:17 states the union but does not explicitly say that the Spirit is the agent who joins the believer to the Lord (1 Cor. 6:17).
-64. “To us there is but one God, the Father, of whom are all things, and we in him; and one Lord Jesus Christ, by whom are all things, and we by him” (1 Cor. 8:6). This verse does not mention the Holy Spirit.
+64. “But to us there is but one God, the Father, of whom are all things, and we in him; and one Lord Jesus Christ, by whom are all things, and we by him” (1 Cor. 8:6). This verse does not mention the Holy Spirit.
 65. Our sin-cursed bodies are to come under subjection to our regenerated souls walking in the Spirit (1 Cor. 9:27).
 66. He baptizes us into the Body of Christ (1 Cor. 12:13).
 67. The depths of love can operate in us through the Spirit (1 Cor. 13:1-7, Col. 3:14).
 68. Paul says that he will pray with the spirit and with understanding also. First Corinthians 14:15 does not by itself establish that the Holy Spirit is the direct agent of every prayer; compare the instruction to pray always in the Spirit in Ephesians 6:18 (1 Cor. 14:15, Eph. 6:18).
 69. Paul says that he will sing with the spirit and with understanding also. First Corinthians 14:15 uses the wording “with the spirit”; do not expand this into a claim that the Holy Spirit is explicitly named as the agent of every act of singing (1 Cor. 14:15).
-70. “The God of all comfort; who comforteth us in all our tribulation” (2 Cor. 1:3–4). Second Corinthians 7:6 separately describes God comforting the downcast through the coming of Titus. These references do not say that the comfort is delivered through the Word and the Spirit.
+70. “The God of all comfort; Who comforteth us in all our tribulation” (2 Cor. 1:3–4). Second Corinthians 7:6 separately describes God comforting the downcast through the coming of Titus. These references do not say that the comfort is delivered through the Word and the Spirit.
 71. God's promises are yea in Christ, and in Him they are Amen unto the glory of God. Second Corinthians 1:18-20 does not explicitly say that the Spirit reveals these promises through the Word (2 Cor. 1:18-20).
 72. God establishes believers in Christ. The cited passages describe His establishing work but do not explicitly identify the Spirit as the agent in each reference (2 Cor. 1:21, Col. 2:7, 1 Thess. 3:13, 2 Thess. 3:3).
 73. God establishes and anoints us in Christ. Second Corinthians 1:21 attributes the establishing and anointing to God but does not explicitly identify the Spirit as the agent in that verse (2 Cor. 1:21).
@@ -125,7 +125,7 @@
 115. Paul prays that believers may know the exceeding greatness of God's power toward those who believe. The wording is in Ephesians 1:19, not 1:18 (Eph. 1:19).
 116. Paul describes the working of God's mighty power toward believers and compares it with the power God wrought in Christ when He raised Him from the dead and set Him at His own right hand. The relevant reference is Ephesians 1:19-20, not 1:18 (Eph. 1:19-20).
 117. God has quickened believers together with Christ and made them sit together in heavenly places in Christ Jesus. Ephesians 2:6 attributes this work to God and does not explicitly identify the Spirit as the agent (Eph. 2:6).
-118. “We are his workmanship, created in Christ Jesus unto good works” (Eph. 2:10). Ephesians 2:10 does not identify the Holy Spirit as the agent.
+118. “For we are his workmanship, created in Christ Jesus unto good works” (Eph. 2:10). Ephesians 2:10 does not identify the Holy Spirit as the agent.
 119. He gives us access to the Father (Eph. 2:18).
 120. God is building believers together as a holy temple and habitation of God through the Spirit (Eph. 2:21-22). The description of believers as fellow-citizens with the saints appears earlier in Ephesians 2:19.
 121. The mystery was revealed by the Spirit unto God's holy apostles and prophets. Ephesians 3:5 identifies the Spirit in this revelation; the wording should not imply that this verse separately specifies every detail of the Word-mediated process (Eph. 3:5).
