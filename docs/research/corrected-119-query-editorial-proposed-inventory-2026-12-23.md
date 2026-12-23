@@ -1,13 +1,13 @@
 # Proposed Editorial Inventory — Corrected 119-Query Set
 
-**Status:** Proposed review copy only; changed phrases still require fresh live BLB validation.
+**Status:** Research-review recommendations accepted; all 21 revised phrases live-validated. This remains a separate research copy, not the controlling inventory.
 
 - Baseline: `final-126-corrected-120-query-inventory.md` (d789c52e8b6a513d2a398ee67046ae5042244b77)
 - Approved source: `docs/research/revised-holy-spirit-250-point-source.md` (6d6a184a12eb9d148f38a697e207a120ad06448f)
 - Baseline queries: 119
 - Proposed retained queries: 115
 - Removed entries: 4
-- Phrase replacements requiring live validation: 21
+- Phrase replacements live-validated: 21/21 (all exact KJV matches at the intended reference)
 - Mapping-only corrections: 1
 - Duplicate proposed phrases: 0
 - Proposed phrases containing standalone connector "and": 0
@@ -139,8 +139,11 @@
 ## Mapping correction
 - Ephesians 1:13 phrase `sealed with that holy Spirit of promise`: source point 110 → 111. The phrase itself is unchanged; it does not need another phrase search.
 
-## Validation boundary
-- Only changed phrases are in the companion changed-only validation input.
-- Unchanged phrases retain their baseline evidence; they are not re-run.
-- This proposed copy does not alter the controlling 119-query inventory, approved 250-point source, production code, PR state, or release state.
-- Do not call a proposed phrase editorially accepted until its fresh live BLB search is checked for exact KJV verse-body matches and the intended reference.
+## Validation and acceptance
+- The 21 revised phrases were checked using fresh live BLB KJV Criteria Search results.
+- Outcome: 21/21 attempted, 21 successful, 0 failed; all 21 exact-phrase metrics were available; all 21 returned exactly one exact KJV verse-body match at the intended reference.
+- No changed phrase returned zero matches or multiple exact-match verses.
+- Unchanged phrases retain their baseline live-validation evidence; they were not re-run.
+- The Ephesians 1:13 phrase `sealed with that holy Spirit of promise` is mapped to source point 111. The Ephesians 1:3 phrase remains mapped to source point 110.
+- The four removals and all phrase/mapping revisions recorded above are accepted in this separate research-review copy.
+- This accepted copy does not alter the controlling 119-query inventory, approved 250-point source, production code, PR state, or release state.
