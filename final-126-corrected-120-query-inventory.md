@@ -1,6 +1,6 @@
 # Controlling KJV Phrase-Query Inventory — 114 Entries
 
-**Status:** CONTROLLING RESEARCH INVENTORY — promoted from the final editorial revision on 2026-12-23 with owner approval.
+**Status:** CONTROLLING RESEARCH INVENTORY — four additional owner-approved replacements applied on 2026-12-23.
 
 This 114-entry inventory replaces the former 119-query controlling inventory. It is the current research/validation inventory; it does not implement production routing or authorize a PR merge or release.
 
@@ -10,11 +10,12 @@ This 114-entry inventory replaces the former 119-query controlling inventory. It
 - Baseline queries: 119
 - Proposed retained queries: 114
 - Removed entries: 4
-- Phrase replacements live-validated: 21/21 (all exact KJV matches at the intended reference)
+- Phrase replacements live-validated: 25/25 (21 prior replacements + 4 owner-approved replacements; all exact KJV matches at the intended reference)
 - Mapping-only corrections: 1
 - Duplicate proposed phrases: 0
 - Final source-point mappings: 110 distinct points
 - Final consistency corrections: 3 (one removal, one point remap, one reference narrowing)
+- Additional owner-approved replacements: 4 (source points 49, 131, 157, 211)
 - Proposed phrases containing standalone connector "and": 0
 
 | # | Source point | Proposed phrase | Reference | Status |
@@ -24,7 +25,7 @@ This 114-entry inventory replaces the former 119-query controlling inventory. It
 | 3 | 16 | `our old man is crucified with him` | Rom 6:6 | REPLACE |
 | 4 | 18 | `fruit unto holiness` | Rom 6:22 | UNCHANGED |
 | 5 | 31 | `the manifestation of the sons of god` | Rom 8:19 | UNCHANGED |
-| 6 | 49 | `follow after the things` | Rom 14:19 | UNCHANGED |
+| 6 | 49 | `follow after the things which make for peace` | Rom 14:19 | OWNER-APPROVED REPLACEMENT |
 | 7 | 49 | `things wherewith one may edify another` | Rom 14:19 | UNCHANGED |
 | 8 | 52 | `peace in believing` | Rom 15:13 | UNCHANGED |
 | 9 | 58 | `spiritual things with spiritual` | 1Co 2:13 | UNCHANGED |
@@ -44,14 +45,14 @@ This 114-entry inventory replaces the former 119-query controlling inventory. It
 | 23 | 120 | `holy temple in the lord` | Eph 2:21 | UNCHANGED |
 | 24 | 121 | `his holy apostles` | Eph 3:5 | UNCHANGED |
 | 25 | 128 | `grounded in love` | Eph 3:17 | UNCHANGED |
-| 26 | 131 | `do exceeding abundantly above` | Eph 3:20 | UNCHANGED |
+| 26 | 131 | `do exceeding abundantly above all that we ask or think` | Eph 3:20 | OWNER-APPROVED REPLACEMENT |
 | 27 | 135 | `unto the edifying of itself in love` | Eph 4:16 | REPLACE |
 | 28 | 139 | `in all goodness` | Eph 5:9 | UNCHANGED |
 | 29 | 148 | `he which hath begun a good work in you` | Phl 1:6 | REPLACE |
 | 30 | 149 | `that your love may abound yet more` | Phl 1:9 | REPLACE |
 | 31 | 150 | `approve things that are excellent` | Phl 1:10 | UNCHANGED |
 | 32 | 151 | `without offence till the day of christ` | Phl 1:10 | UNCHANGED |
-| 33 | 157 | `in the midst of a crooked` | Phl 2:15 | UNCHANGED |
+| 33 | 157 | `among whom ye shine as lights in the world` | Phl 2:15 | OWNER-APPROVED REPLACEMENT |
 | 34 | 161 | `press toward the mark` | Phl 3:14 | UNCHANGED |
 | 35 | 168 | `be filled with the knowledge of his will` | Col 1:9 | UNCHANGED |
 | 36 | 169 | `walk worthy of the lord` | Col 1:10 | UNCHANGED |
@@ -69,7 +70,7 @@ This 114-entry inventory replaces the former 119-query controlling inventory. It
 | 48 | 208 | `to the obtaining of the glory of our Lord Jesus Christ` | 2Th 2:14 | UNCHANGED |
 | 49 | 209 | `good hope through grace` | 2Th 2:16 | UNCHANGED |
 | 50 | 210 | `direct your hearts into the love of God` | 2Th 3:5 | REPLACE |
-| 51 | 211 | `charity out of a` | 1Ti 1:5 | UNCHANGED |
+| 51 | 211 | `charity out of a pure heart` | 1Ti 1:5 | OWNER-APPROVED REPLACEMENT |
 | 52 | 221 | `nourished up in the words of faith` | 1Ti 4:6 | UNCHANGED |
 | 53 | 227 | `follow after righteousness, godliness` | 1Ti 6:11 | REPLACE |
 | 54 | 228 | `fight the good fight of faith` | 1Ti 6:12 | UNCHANGED |
@@ -144,8 +145,8 @@ This 114-entry inventory replaces the former 119-query controlling inventory. It
 - Ephesians 1:13 phrase `sealed with that holy Spirit of promise`: source point 110 → 111. The phrase itself is unchanged; it does not need another phrase search.
 
 ## Validation and acceptance
-- The 21 revised phrases were checked using fresh live BLB KJV Criteria Search results.
-- Outcome: 21/21 attempted, 21 successful, 0 failed; all 21 exact-phrase metrics were available; all 21 returned exactly one exact KJV verse-body match at the intended reference.
+- The 21 earlier revised phrases and four additional owner-approved replacements were checked using fresh live BLB KJV Criteria Search results.
+- Earlier outcome: 21/21 successful. The four later owner-approved replacements were independently validated 4/4 (HTTP 200; one KJV verse; one unique verse link; one exact contiguous phrase match; intended reference). Combined replacement validation: 25/25 successful.
 - No changed phrase returned zero matches or multiple exact-match verses.
 - Unchanged phrases retain their baseline live-validation evidence; they were not re-run.
 - The Ephesians 1:13 phrase `sealed with that holy Spirit of promise` is mapped to source point 111. The Ephesians 1:3 phrase remains mapped to source point 110.
@@ -163,5 +164,7 @@ The inventory reference field records **all related references cited by the mapp
 3. Narrowed `your love in the Spirit` / point 167 references to Colossians 1:8 only, matching the approved source. Romans 15:30 and 1 Peter 1:22 were removed from this row's metadata.
 
 The phrase text of the remaining entries is unchanged. The previously completed 21/21 live validation of changed phrases remains applicable; these final corrections did not add or revise any search phrase.
+
+The four replacements below were accepted by the owner and applied to the controlling inventory: point 49 `follow after the things which make for peace` (Rom 14:19); point 131 `do exceeding abundantly above all that we ask or think` (Eph 3:20); point 157 `among whom ye shine as lights in the world` (Phl 2:15); point 211 `charity out of a pure heart` (1Ti 1:5).
 
 The 114-entry inventory is now the controlling research inventory. The approved 250-point source remains unchanged. This promotion does not authorize production implementation, PR merge, or release.
