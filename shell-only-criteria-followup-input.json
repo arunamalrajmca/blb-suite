@@ -1,267 +1,316 @@
 {
-  "purpose": "Targeted live BLB Criteria follow-up for the 19 numbered points whose prior destination captures contained only the search-page shell. Every query is an exact continuous KJV phrase. Multiple clauses/references remain separate searches. Diagnostic evidence only; no production routing or frozen query inventory changes.",
+  "purpose": "Targeted live BLB Criteria follow-up for the 19 numbered points whose prior destination captures contained only the Search Results shell. Every searchable phrase is an exact continuous KJV fragment. The conjunction 'and' is excluded from search strings and adjacent clauses are split into separate phrases. Multiple clauses/references remain separately attributed. Diagnostic evidence only; no production routing or frozen query inventory changes.",
   "source": "docs/research/revised-holy-spirit-250-point-source.md at 403e4845c1ac7f762ed4b37185874c02bedfdaa8 and holy-spirit-250-destination-audit.xlsx",
   "productionRoutingChanged": false,
-  "expectedCount": 37,
+  "expectedCount": 44,
   "phrases": [
     {
       "sourcePoint": 14,
       "originalPhrase": "Source point 14 — Romans 6:4",
       "phrase": "we are buried with him by baptism into death",
       "reference": "Romans 6:4",
-      "reason": "Romans 6:4 describes burial with Christ by baptism; this is identification with Christ, not an explicit Spirit-baptism statement."
+      "reason": "Exact continuous KJV clause; describes burial with Christ by baptism."
     },
     {
       "sourcePoint": 14,
       "originalPhrase": "Source point 14 — Romans 8:11",
       "phrase": "shall also quicken your mortal bodies by his Spirit that dwelleth in you",
       "reference": "Romans 8:11",
-      "reason": "This is the explicit promise connecting the indwelling Spirit with quickening mortal bodies."
+      "reason": "Exact continuous KJV clause connecting the indwelling Spirit with quickening mortal bodies."
     },
     {
       "sourcePoint": 14,
       "originalPhrase": "Source point 14 — Colossians 2:12",
       "phrase": "risen with him through the faith of the operation of God",
       "reference": "Colossians 2:12",
-      "reason": "This is the KJV clause describing believers raised with Christ through faith in God's operation."
+      "reason": "Exact continuous KJV clause describing believers raised with Christ through faith in God's operation."
     },
     {
       "sourcePoint": 16,
       "originalPhrase": "Source point 16 — Romans 6:6",
       "phrase": "our old man is crucified with him",
       "reference": "Romans 6:6",
-      "reason": "This is the exact Romans clause; it does not identify the Spirit as the agent."
+      "reason": "Exact continuous KJV clause; the verse does not identify the Spirit as agent."
     },
     {
       "sourcePoint": 16,
       "originalPhrase": "Source point 16 — Galatians 2:20",
       "phrase": "I am crucified with Christ",
       "reference": "Galatians 2:20",
-      "reason": "This is Paul's separate identification statement; do not merge it with Romans 6:6."
+      "reason": "Exact continuous KJV clause; keep distinct from Romans 6:6."
     },
     {
       "sourcePoint": 43,
       "originalPhrase": "Source point 43 — Romans 13:1",
       "phrase": "be subject unto the higher powers",
       "reference": "Romans 13:1",
-      "reason": "This anchors the instruction concerning higher powers."
+      "reason": "Exact continuous KJV clause concerning higher powers."
     },
     {
       "sourcePoint": 43,
       "originalPhrase": "Source point 43 — Titus 3:1",
-      "phrase": "to be subject to principalities and powers, to obey magistrates",
+      "phrase": "to be subject to principalities",
       "reference": "Titus 3:1",
-      "reason": "This anchors the distinct instruction in Titus; no Spirit agency is asserted."
+      "reason": "Exact continuous KJV fragment; the next KJV phrase is separated by the conjunction connector."
+    },
+    {
+      "sourcePoint": 43,
+      "originalPhrase": "Source point 43 — Titus 3:1",
+      "phrase": "to obey magistrates",
+      "reference": "Titus 3:1",
+      "reason": "Exact continuous KJV clause; separate from the preceding fragment."
     },
     {
       "sourcePoint": 62,
       "originalPhrase": "Source point 62 — 1 Corinthians 6:14",
-      "phrase": "God hath both raised up the Lord, and will also raise up us by his own power",
+      "phrase": "God hath both raised up the Lord",
       "reference": "1 Corinthians 6:14",
-      "reason": "This is the exact resurrection clause in 1 Corinthians 6:14."
+      "reason": "Exact continuous KJV fragment before the conjunction connector."
+    },
+    {
+      "sourcePoint": 62,
+      "originalPhrase": "Source point 62 — 1 Corinthians 6:14",
+      "phrase": "will also raise up us by his own power",
+      "reference": "1 Corinthians 6:14",
+      "reason": "Exact continuous KJV fragment after the conjunction connector."
     },
     {
       "sourcePoint": 62,
       "originalPhrase": "Source point 62 — 2 Corinthians 4:14",
       "phrase": "he which raised up the Lord Jesus shall raise up us also by Jesus",
       "reference": "2 Corinthians 4:14",
-      "reason": "This is the separate resurrection statement in 2 Corinthians 4:14."
+      "reason": "Exact continuous KJV clause."
     },
     {
       "sourcePoint": 68,
       "originalPhrase": "Source point 68 — 1 Corinthians 14:15",
-      "phrase": "I will pray with the spirit, and I will pray with the understanding also",
+      "phrase": "I will pray with the spirit",
       "reference": "1 Corinthians 14:15",
-      "reason": "Preserve the verse's lowercase 'spirit'; do not assume it independently identifies the Holy Spirit."
+      "reason": "Exact continuous KJV clause; preserve the verse's lowercase 'spirit'."
+    },
+    {
+      "sourcePoint": 68,
+      "originalPhrase": "Source point 68 — 1 Corinthians 14:15",
+      "phrase": "I will pray with the understanding also",
+      "reference": "1 Corinthians 14:15",
+      "reason": "Exact continuous KJV clause; separate from the preceding clause."
     },
     {
       "sourcePoint": 68,
       "originalPhrase": "Source point 68 — Ephesians 6:18",
-      "phrase": "praying always with all prayer and supplication in the Spirit",
+      "phrase": "praying always with all prayer",
       "reference": "Ephesians 6:18",
-      "reason": "This is the distinct explicit instruction to pray in the Spirit."
+      "reason": "Exact continuous KJV fragment before the conjunction connector."
+    },
+    {
+      "sourcePoint": 68,
+      "originalPhrase": "Source point 68 — Ephesians 6:18",
+      "phrase": "supplication in the Spirit",
+      "reference": "Ephesians 6:18",
+      "reason": "Exact continuous KJV fragment after the conjunction connector."
     },
     {
       "sourcePoint": 110,
       "originalPhrase": "Source point 110 — Ephesians 1:3",
       "phrase": "all spiritual blessings in heavenly places in Christ",
       "reference": "Ephesians 1:3",
-      "reason": "This anchors the Father's blessing; the verse does not say the Spirit is its means."
+      "reason": "Exact continuous KJV phrase; anchors the Father's blessing, not a Spirit-as-means claim."
     },
     {
       "sourcePoint": 110,
       "originalPhrase": "Source point 110 — Ephesians 1:13",
       "phrase": "sealed with that holy Spirit of promise",
       "reference": "Ephesians 1:13",
-      "reason": "This separately anchors sealing with the Holy Spirit."
+      "reason": "Exact continuous KJV phrase; separately anchors sealing with the Holy Spirit."
     },
     {
       "sourcePoint": 120,
       "originalPhrase": "Source point 120 — Ephesians 2:21",
       "phrase": "an holy temple in the Lord",
       "reference": "Ephesians 2:21",
-      "reason": "This anchors the holy-temple clause in verse 21."
+      "reason": "Exact continuous KJV phrase for verse 21."
     },
     {
       "sourcePoint": 120,
       "originalPhrase": "Source point 120 — Ephesians 2:22",
       "phrase": "an habitation of God through the Spirit",
       "reference": "Ephesians 2:22",
-      "reason": "This separately anchors the habitation clause in verse 22."
+      "reason": "Exact continuous KJV phrase for verse 22."
     },
     {
       "sourcePoint": 128,
       "originalPhrase": "Source point 128 — Ephesians 3:18",
       "phrase": "may be able to comprehend with all saints",
       "reference": "Ephesians 3:18",
-      "reason": "This anchors Paul's prayer for comprehension; the surrounding prayer context must be retained."
+      "reason": "Exact continuous KJV phrase; retain the surrounding prayer context."
     },
     {
       "sourcePoint": 128,
       "originalPhrase": "Source point 128 — Colossians 2:7",
-      "phrase": "rooted and built up in him",
+      "phrase": "built up in him",
       "reference": "Colossians 2:7",
-      "reason": "This is a separate Colossians instruction and should not be treated as the same phrase as Ephesians 3:18."
+      "reason": "Exact continuous KJV fragment; do not include the preceding conjunction connector."
     },
     {
       "sourcePoint": 131,
       "originalPhrase": "Source point 131 — Ephesians 3:16",
       "phrase": "strengthened with might by his Spirit in the inner man",
       "reference": "Ephesians 3:16",
-      "reason": "This anchors the Spirit-strengthening request that precedes the doxology."
+      "reason": "Exact continuous KJV phrase anchoring the Spirit-strengthening request."
     },
     {
       "sourcePoint": 131,
       "originalPhrase": "Source point 131 — Ephesians 3:20",
       "phrase": "according to the power that worketh in us",
       "reference": "Ephesians 3:20",
-      "reason": "This anchors the power clause in the doxology without assigning its agency specifically to the Spirit."
+      "reason": "Exact continuous KJV phrase; verse 20 itself does not separately name the Spirit as agent."
     },
     {
       "sourcePoint": 135,
       "originalPhrase": "Source point 135 — Ephesians 4:16",
-      "phrase": "from whom the whole body fitly joined together and compacted",
+      "phrase": "from whom the whole body fitly joined together",
       "reference": "Ephesians 4:16",
-      "reason": "This anchors the body's joining and compacting; the verse does not explicitly identify the Spirit as direct agent."
+      "reason": "Exact continuous KJV fragment before the conjunction connector."
+    },
+    {
+      "sourcePoint": 135,
+      "originalPhrase": "Source point 135 — Ephesians 4:16",
+      "phrase": "compacted by that which every joint supplieth",
+      "reference": "Ephesians 4:16",
+      "reason": "Exact continuous KJV fragment after the conjunction connector."
     },
     {
       "sourcePoint": 135,
       "originalPhrase": "Source point 135 — Ephesians 4:3",
       "phrase": "the unity of the Spirit in the bond of peace",
       "reference": "Ephesians 4:3",
-      "reason": "This is a separate unity-of-the-Spirit statement."
+      "reason": "Exact continuous KJV phrase; separate contextual reference."
     },
     {
       "sourcePoint": 136,
       "originalPhrase": "Source point 136 — Ephesians 4:22",
       "phrase": "put off concerning the former conversation the old man",
       "reference": "Ephesians 4:22",
-      "reason": "This anchors the first instruction in Ephesians 4."
+      "reason": "Exact continuous KJV phrase for putting off the old man."
     },
     {
       "sourcePoint": 136,
       "originalPhrase": "Source point 136 — Ephesians 4:24; Colossians 3:10",
       "phrase": "put on the new man",
       "reference": "Ephesians 4:24; Colossians 3:10",
-      "reason": "The same continuous KJV phrase occurs in both references; one search can return both."
+      "reason": "Same exact continuous KJV phrase occurs in both references; one query can return both."
     },
     {
       "sourcePoint": 136,
       "originalPhrase": "Source point 136 — Colossians 3:9",
       "phrase": "put off the old man with his deeds",
       "reference": "Colossians 3:9",
-      "reason": "This anchors the separate Colossians instruction."
+      "reason": "Exact continuous KJV phrase for the Colossians instruction."
     },
     {
       "sourcePoint": 143,
       "originalPhrase": "Source point 143 — Ephesians 6:10",
-      "phrase": "be strong in the Lord, and in the power of his might",
+      "phrase": "in the power of his might",
       "reference": "Ephesians 6:10",
-      "reason": "This anchors the command to be strong in the Lord."
+      "reason": "Exact continuous KJV phrase after removing the conjunction connector; keep alongside the first clause if needed."
     },
     {
       "sourcePoint": 143,
       "originalPhrase": "Source point 143 — Philippians 4:13",
       "phrase": "I can do all things through Christ which strengtheneth me",
       "reference": "Philippians 4:13",
-      "reason": "This anchors Paul's statement about strength through Christ."
+      "reason": "Exact continuous KJV clause."
     },
     {
       "sourcePoint": 156,
       "originalPhrase": "Source point 156 — Philippians 2:5",
       "phrase": "let this mind be in you, which was also in Christ Jesus",
       "reference": "Philippians 2:5",
-      "reason": "This anchors the mind-of-Christ exhortation; the verse does not explicitly name the Spirit as agent."
+      "reason": "Exact continuous KJV phrase; verse 5 does not explicitly name the Spirit as agent."
     },
     {
       "sourcePoint": 175,
       "originalPhrase": "Source point 175 — Colossians 1:22",
       "phrase": "in the body of his flesh through death",
       "reference": "Colossians 1:22",
-      "reason": "This anchors reconciliation through Christ's death."
+      "reason": "Exact continuous KJV phrase anchoring reconciliation through Christ's death."
     },
     {
       "sourcePoint": 175,
       "originalPhrase": "Source point 175 — 1 Thessalonians 3:13",
       "phrase": "stablish your hearts unblameable in holiness",
       "reference": "1 Thessalonians 3:13",
-      "reason": "This is the separate prayer concerning establishment in holiness; retain its own context."
+      "reason": "Exact continuous KJV phrase; preserve this separate context."
     },
     {
       "sourcePoint": 185,
       "originalPhrase": "Source point 185 — Colossians 4:4",
       "phrase": "that I may make it manifest, as I ought to speak",
       "reference": "Colossians 4:4",
-      "reason": "This anchors Paul's request to make the mystery of Christ manifest."
+      "reason": "Exact continuous KJV phrase anchoring Paul's request concerning the mystery of Christ."
     },
     {
       "sourcePoint": 187,
       "originalPhrase": "Source point 187 — Colossians 4:6",
       "phrase": "let your speech be alway with grace, seasoned with salt",
       "reference": "Colossians 4:6",
-      "reason": "This anchors the instruction about gracious speech."
+      "reason": "Exact continuous KJV phrase concerning gracious speech."
     },
     {
       "sourcePoint": 187,
       "originalPhrase": "Source point 187 — Ephesians 4:15",
       "phrase": "speaking the truth in love",
       "reference": "Ephesians 4:15",
-      "reason": "This anchors the separate instruction to speak truth in love."
+      "reason": "Exact continuous KJV phrase; separate instruction."
     },
     {
       "sourcePoint": 187,
       "originalPhrase": "Source point 187 — Titus 3:2",
       "phrase": "shewing all meekness unto all men",
       "reference": "Titus 3:2",
-      "reason": "This anchors the separate instruction concerning meekness."
+      "reason": "Exact continuous KJV phrase; separate instruction."
     },
     {
       "sourcePoint": 190,
       "originalPhrase": "Source point 190 — 2 Timothy 1:10",
-      "phrase": "brought life and immortality to light through the gospel",
+      "phrase": "hath brought life",
       "reference": "2 Timothy 1:10",
-      "reason": "This anchors Christ's work through the gospel; 1 Thessalonians 1:5 is a separate Appendix A statement."
+      "reason": "Exact continuous KJV fragment before the conjunction connector."
+    },
+    {
+      "sourcePoint": 190,
+      "originalPhrase": "Source point 190 — 2 Timothy 1:10",
+      "phrase": "immortality to light through the gospel",
+      "reference": "2 Timothy 1:10",
+      "reason": "Exact continuous KJV fragment after the conjunction connector."
     },
     {
       "sourcePoint": 229,
       "originalPhrase": "Source point 229 — 2 Timothy 1:6",
       "phrase": "stir up the gift of God, which is in thee",
       "reference": "2 Timothy 1:6",
-      "reason": "This corrects the book reference and anchors the instruction to stir up the gift."
+      "reason": "Exact continuous KJV phrase; correct book reference."
     },
     {
       "sourcePoint": 239,
       "originalPhrase": "Source point 239 — 2 Timothy 3:1",
       "phrase": "in the last days perilous times shall come",
       "reference": "2 Timothy 3:1",
-      "reason": "This anchors the description of perilous times."
+      "reason": "Exact continuous KJV phrase describing perilous times."
     },
     {
       "sourcePoint": 239,
       "originalPhrase": "Source point 239 — 2 Timothy 4:2",
       "phrase": "preach the word; be instant in season, out of season",
       "reference": "2 Timothy 4:2",
-      "reason": "This separately anchors Paul's charge to preach the Word."
+      "reason": "Exact continuous KJV charge to preach the Word."
+    },
+    {
+      "sourcePoint": 143,
+      "originalPhrase": "Source point 143 — Ephesians 6:10",
+      "phrase": "be strong in the Lord",
+      "reference": "Ephesians 6:10",
+      "reason": "Exact continuous KJV phrase before the conjunction connector."
     }
   ]
 }
