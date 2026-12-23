@@ -80,6 +80,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/study-session-concurrency.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/case-sensitive-routing-behavior.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kjv-corpus-lazy-loading.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/generic-selection-extraction.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/explicit-reference-phrase-index-guard.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/omnibox-boolean-operators.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/e2e-core-user-actions.spec.js", "import { test } from '@playwright/test';\n");
@@ -133,6 +134,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/right-panel-default-expanded.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/multiverse-contiguous-range-routing.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/multiverse-disjoint-chapter-post.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/source-review-correction-validation.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/multiverse-post-failure-regressions.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/performance.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/popup-startup-profile.spec.js", "import { test } from '@playwright/test';\\n");

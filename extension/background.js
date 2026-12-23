@@ -42,7 +42,7 @@ async function ensureKjvCorpusWordIndexLoaded() {
       if (!response.ok) {
         throw new Error('Unable to fetch packaged KJV vocabulary: HTTP ' + response.status);
       }
-      const source = await response.text();
+      const source = (await response.text()).replace(/\r\n?/g, '\n');
       const match = source.match(/const serializedWords = ("(?:\\.|[^"\\])*");/);
       if (!match) throw new Error('Packaged KJV vocabulary has an unexpected format');
       const words = JSON.parse(match[1]).split('\n');
@@ -64,6 +64,86 @@ const SEARCH_RANGES = [{"keyword":"ot","csr":"1"},{"keyword":"torah","csr":"2"},
 const BLB_HOSTNAME = BLBShared.hostnames.blb;
 const BLB_HOME_URL = BLBShared.urls.blbHome;
 const BLB_SEARCH_URL = BLBShared.urls.blbSearch;
+
+function quoteBlbCriteriaClauses(value) {
+  const source = String(value || '').trim();
+  if (!source) return null;
+  const parts = [];
+  let start = 0;
+  let inDoubleQuotes = false;
+  let escaped = false;
+  for (let i = 0; i < source.length; i++) {
+    if (escaped) { escaped = false; continue; }
+    if (inDoubleQuotes && source[i] === '\\') { escaped = true; continue; }
+    if (source[i] === '"') { inDoubleQuotes = !inDoubleQuotes; continue; }
+    if (inDoubleQuotes) continue;
+    // BLB Boolean keywords are explicit uppercase tokens separated by whitespace.
+    // Lowercase natural-language words (and/or/not) and punctuation-adjacent text
+    // remain part of the literal phrase instead of being reinterpreted as syntax.
+    const match = source.slice(i).match(/^(AND|OR|NOT)(?=\s|$)/);
+    if (!match || (i > 0 && !/\s/.test(source[i - 1]))) continue;
+    const left = source.slice(start, i).trim();
+    const operator = match[0].toUpperCase();
+    if (!left) {
+      // NOT is unary and may begin an expression or follow AND/OR.
+      if (operator !== 'NOT') return null;
+      parts.push('NOT');
+    } else {
+      const quotedLeft = quoteOneBlbCriteriaClause(left);
+      if (quotedLeft === null) return null;
+      parts.push(quotedLeft, operator);
+    }
+    i += match[0].length - 1;
+    start = i + 1;
+  }
+  if (inDoubleQuotes) return null;
+  const finalClause = quoteOneBlbCriteriaClause(source.slice(start).trim());
+  if (finalClause === null) return null;
+  parts.push(finalClause);
+  return parts.join(' ');
+}
+function quoteOneBlbCriteriaClause(clause) {
+  const value = String(clause || '').trim();
+  if (!value) return null;
+  if (value.startsWith('"') || value.endsWith('"')) {
+    if (!value.startsWith('"') || !value.endsWith('"') || value.length < 2) return null;
+    let escaped = false;
+    for (let i = 1; i < value.length - 1; i++) {
+      if (escaped) { escaped = false; continue; }
+      if (value[i] === '\\') { escaped = true; continue; }
+      if (value[i] === '"') return null;
+    }
+    return escaped ? null : value;
+  }
+  const unwrapped = value.startsWith("'") && value.endsWith("'") && value.length >= 2
+    ? value.slice(1, -1).trim() : value;
+  if (!unwrapped || unwrapped.includes('"')) return null;
+  return '"' + unwrapped + '"';
+}
+function extractSingleOuterQuotedPhrase(value) {
+  const source = String(value || '').trim();
+  if (source.length < 2) return null;
+  const quote = source[0];
+  if ((quote !== '"' && quote !== "'") || source[source.length - 1] !== quote) return null;
+  let escaped = false;
+  for (let i = 1; i < source.length - 1; i++) {
+    const character = source[i];
+    if (escaped) { escaped = false; continue; }
+    if (character === '\\') { escaped = true; continue; }
+    const wordApostrophe = quote === "'" && character === "'" && i > 0 &&
+      i + 1 < source.length && /[A-Za-z0-9]/.test(source[i - 1]) &&
+      /[A-Za-z0-9]/.test(source[i + 1]);
+    if (character === quote && !wordApostrophe) return null;
+  }
+  return escaped ? null : source.slice(1, -1).trim();
+}
+function buildBlbCriteriaSearchUrl(query) {
+  const quoted = quoteBlbCriteriaClauses(query);
+  if (!quoted) return null;
+  const encoded = encodeURIComponent(quoted).replace(/%20/g, '+')
+    .replace(/[!'()*]/g, character => '%' + character.charCodeAt(0).toString(16).toUpperCase());
+  return BLB_SEARCH_URL + '?Criteria=' + encoded + '&t=KJV#s=s_primary_0_1';
+}
 const bookData = BOOKS;
 const DEFAULT_HOMEPAGE_URL = BLB_HOME_URL;
 
@@ -813,7 +893,10 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   // phrases joined with OR. Resolve the union, not just the first phrase:
   // direct navigation is safe only when every matching term points to the
   // same single KJV verse.
-  const quotedTerms = [...source.matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
+  const normalizedSource = quoteBlbCriteriaClauses(source);
+  if (!normalizedSource || /(?:^|\s)NOT\s+/i.test(normalizedSource) ||
+      /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
+  const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
   const terms = (quotedTerms.length ? quotedTerms : [source])
     .map(normalizeOmniboxSearchPhrase).filter(Boolean);
   if (!terms.length) return null;
@@ -857,7 +940,8 @@ async function openKjvCriteriaQueryDestination(query, tabBehavior = {}) {
     }
   }
 
-  const criteriaUrl = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(String(query || '').trim()).replace(/%20/g, '+')}`;
+  const criteriaUrl = buildBlbCriteriaSearchUrl(query);
+  if (!criteriaUrl) return;
   await openBlbDestination(criteriaUrl, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
 }
 
@@ -1090,16 +1174,13 @@ async function handleBCommand(text, disposition = 'currentTab') {
   // Quoted text is always a literal search phrase. Do not let any word
   // inside the quotes (for example "is" -> Isaiah) be interpreted as a
   // Bible-book command. This applies to both single and double quotes.
-  const quotedMatch = t.match(/^[\s]*([\"\']).*\1[\s]*$/);
-  if (quotedMatch) {
-    const phrase = t.replace(/^[\s]*([\"\'])|([\"\'])[\s]*$/g, "").trim();
+  const phrase = extractSingleOuterQuotedPhrase(t);
+  if (phrase !== null) {
     if (phrase) {
       // Quoting means literal phrase semantics, but it must not bypass the
       // exact single-result optimization. A quoted phrase with exactly one
       // KJV verse match opens that verse directly; multiple/zero matches keep
       // the established native BLB quoted-search behavior.
-      // Multi-word exact phrase matching scans only the normalized verse
-      // entries. Defer the larger word→verse index unless this is a single word.
       if (/\s/.test(normalizeOmniboxSearchPhrase(phrase))) {
         await ensureKjvVerseEntriesLoaded();
       } else {
@@ -1109,7 +1190,8 @@ async function handleBCommand(text, disposition = 'currentTab') {
       if (singleMatch) {
         await openSingleKjvVerse(singleMatch, 'currentTab');
       } else {
-        chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(phrase).replace(/%20/g,"+")}`});
+        const criteriaUrl = buildBlbCriteriaSearchUrl(phrase);
+        if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
       }
       await recordStudySearchTerm(t, expectedStudySessionId);
       return;
@@ -1119,7 +1201,8 @@ async function handleBCommand(text, disposition = 'currentTab') {
   if (low.endsWith(".")) {
     const b=findBestBookMatch(parseInput(low.slice(0,-1)));
     if (b) {
-      chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(b.name).replace(/%20/g,"+")}`});
+      const criteriaUrl = buildBlbCriteriaSearchUrl(b.name);
+      if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
       await recordStudySearchTerm(t, expectedStudySessionId); return;
     }
   }
@@ -1212,16 +1295,18 @@ async function handleBCommand(text, disposition = 'currentTab') {
   // perform the requested safe fallback search instead of sending meaningless
   // text to BLB.
   if (isObviouslyGibberishQuery(t)) {
-    chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=Lord+Jesus+Christ`});
+    const criteriaUrl = buildBlbCriteriaSearchUrl('Lord Jesus Christ');
+    if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
     return;
   }
 
   const f=parseSearchInputForFallback(t);
-  const encoded=f.searchCriteria ? encodeURIComponent(f.searchCriteria).replace(/%20/g,"+") : "";
-  if (!encoded && f.searchBookNumber===null && f.searchCsr===null) { redirectToHomepage(); return; }
-  let url=`${BLB_SEARCH_URL}?Criteria=${encoded}`;
-  if (f.searchCsr!==null) url += `&csr=${f.searchCsr}#s=s_primary_0_1`;
-  else if (f.searchBookNumber!==null) url += `#s=s_primary_${f.searchBookNumber}_1`;
+  const criteriaUrl = f.searchCriteria ? buildBlbCriteriaSearchUrl(f.searchCriteria) : BLB_SEARCH_URL + '?Criteria=';
+  if (!f.searchCriteria && f.searchBookNumber===null && f.searchCsr===null) { redirectToHomepage(); return; }
+  if (f.searchCriteria && !criteriaUrl) { redirectToHomepage(); return; }
+  let url = criteriaUrl;
+  if (f.searchCsr!==null) url = url.replace('#s=s_primary_0_1', `&csr=${f.searchCsr}#s=s_primary_0_1`);
+  else if (f.searchBookNumber!==null) url = url.replace('#s=s_primary_0_1', `#s=s_primary_${f.searchBookNumber}_1`);
   chrome.tabs.update({url});
 }
 
@@ -1229,12 +1314,12 @@ async function handleBCommand(text, disposition = 'currentTab') {
 
 function caseSensitiveNativeSearchUrl(query) {
   const q = String(query || '').trim();
-  let url = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(q).replace(/%20/g,"+")}`;
-  return url;
+  return buildBlbCriteriaSearchUrl(q);
 }
 
 function openCaseSensitiveNativeSearch(query, disposition = 'currentTab') {
   const url = caseSensitiveNativeSearchUrl(query);
+  if (!url) return false;
   if (disposition === 'newForegroundTab') return openBlbDestination(url, true, true);
   if (disposition === 'newBackgroundTab') return openBlbDestination(url, false, false);
   return chrome.tabs.update({url});
@@ -1251,7 +1336,7 @@ async function fetchPackagedJsonAssignment(filename, assignment, terminator, all
   if (!response.ok) {
     throw new Error('Unable to fetch packaged KJV search data ' + filename + ': HTTP ' + response.status);
   }
-  const source = await response.text();
+  const source = (await response.text()).replace(/\r\n?/g, '\n');
   const start = source.indexOf(assignment);
   // Match the build-time generator: terminator text can legitimately occur
   // inside a quoted phrase in the generated JavaScript payload, so the final
@@ -3962,8 +4047,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return true;
         }
         if (criteriaSearchText) {
+          const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaSearchText);
+          if (!criteriaUrl) {
+            sendResponse({ok:false, reason:'invalid-criteria-query'});
+            return true;
+          }
           await openBlbDestination(
-            `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(criteriaSearchText).replace(/%20/g,'+')}`,
+            criteriaUrl,
             !!behavior.activeIfNew,
             !!behavior.activateExisting
           );
@@ -4022,8 +4112,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ok:false, reason:'invalid-numbered-book-search'});
           return true;
         }
+        const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaBook.name);
+        if (!criteriaUrl) {
+          sendResponse({ok:false, reason:'invalid-criteria-query'});
+          return true;
+        }
         await openBlbDestination(
-          `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(criteriaBook.name).replace(/%20/g,'+')}`,
+          criteriaUrl,
           !!behavior.activeIfNew,
           !!behavior.activateExisting
         );
@@ -5169,7 +5264,7 @@ const KJV_PASSAGE_WEAK_SHORT = new Set([
   'according to his','according to the','and he said','and he came','and they said','and they came',
   'then he said','when he had','that he might','which he had','that the lord','for he was','and there was',
   'there was a','there were many','one of the','some of the','many of the','all of the','part of the',
-  'out of the','into the land','in the land','upon the earth','of the word','spirit the word'
+  'out of the','into the land','in the land','upon the earth','of the word'
 ]);
 
 function findExactKjvPhraseInLoadedCorpus(phraseWords) {
@@ -5262,337 +5357,6 @@ function makeQuotedCriteriaOrQuery(terms) {
     unique.push(clean);
   }
   return unique.map(term => `"${term.replace(/"/g, '')}"`).join(' OR ');
-}
-
-// Experimental quality gate: unlike the two source extractors, this runs
-// only after their candidates have been combined.
-function isExperimentalUnionResidualPhraseQualityCandidate(phrase) {
-  const words = normalizeKjvPassageWords(phrase);
-  if (!words.length) return false;
-  // Reject known weak fragments before corpus matching: a literal KJV occurrence
-  // does not by itself make an incomplete or misleading residual useful.
-  if (KJV_PASSAGE_WEAK_SHORT.has(words.join(' '))) return false;
-  // Short legacy terms must pass the same KJV phrase-index gate as the
-  // enhanced scanner; otherwise the union would reintroduce noisy pairs.
-  if (words.length === 2) return isKjvScannerCandidate(words.join(' '), 2);
-  if (words.length === 3) {
-    const meaningful = words.filter(word =>
-      !KJV_PASSAGE_STOPWORDS.has(word) &&
-      !KJV_PASSAGE_GENERIC_WORDS.has(word)
-    );
-    if (meaningful.length < 2 && words.join(' ') !== 'not in vain') return false;
-    return residualPhraseExistsInCorpus(words) === true;
-  }
-  // Four-or-more-word enhanced candidates have already passed the full KJV
-  // passage scanner. Keep them intact rather than splitting them into pairs.
-  return words.length >= 4;
-}
-
-// Experimental only: keep residual extraction on each side of a standalone
-// "and" independent. A candidate must never be assembled from words on both
-// sides of that conjunction. Production extraction remains unchanged.
-function splitExperimentalResidualSelectionAtAnd(selectionText) {
-  return String(selectionText || '')
-    .split(/\band\b/gi)
-    .map(segment => segment.trim())
-    .filter(Boolean);
-}
-
-// Experimental only: compare the legacy adjacent-pair residual scanner with
-// the newer full KJV passage scanner, then union their terms. Both scanners
-// run independently inside each conjunction-delimited segment.
-function buildExperimentalUnionResidualProseCriteriaQuery(selectionText, excludedVerseTexts = []) {
-  const segments = splitExperimentalResidualSelectionAtAnd(selectionText);
-  const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
-    .map(match => normalizeKjvPassageWords(match[1]).join(' '))
-    .filter(Boolean);
-  // Keep the unsplit baseline so the experiment can measure legitimate
-  // conjunction phrases lost by segmentation instead of hiding that cost.
-  const unsplitLegacyQuery = extractResidualProseShortCriteriaQuery(selectionText, excludedVerseTexts);
-  const unsplitEnhancedQuery = extractKjvPassageSearchQuery(
-    selectionText,
-    excludedVerseTexts,
-    {allowResidualProseTerms:true}
-  );
-  const unsplitTerms = [...new Set([...parseTerms(unsplitLegacyQuery), ...parseTerms(unsplitEnhancedQuery)])]
-    .filter(term => isExperimentalUnionResidualPhraseQualityCandidate(term));
-  const legacyTerms = [];
-  const enhancedTerms = [];
-  for (const segment of segments) {
-    const legacyQuery = extractResidualProseShortCriteriaQuery(segment, excludedVerseTexts);
-    const enhancedQuery = extractKjvPassageSearchQuery(
-      segment,
-      excludedVerseTexts,
-      {allowResidualProseTerms:true}
-    );
-    legacyTerms.push(...parseTerms(legacyQuery));
-    enhancedTerms.push(...parseTerms(enhancedQuery));
-  }
-  const legacyQuery = makeQuotedCriteriaOrQuery([...new Set(legacyTerms)]) || null;
-  const enhancedQuery = makeQuotedCriteriaOrQuery([...new Set(enhancedTerms)]) || null;
-  const terms = [];
-  const seen = new Set();
-  for (const term of [...legacyTerms, ...enhancedTerms]) {
-    if (seen.has(term)) continue;
-    // Apply the stricter quality rule only after union. The two source
-    // extractors remain unchanged and independently callable.
-    if (!isExperimentalUnionResidualPhraseQualityCandidate(term)) continue;
-    seen.add(term);
-    terms.push(term);
-  }
-  return {
-    segments,
-    unsplitLegacyQuery,
-    unsplitEnhancedQuery,
-    unsplitTerms,
-    // Preserve the prior diagnostic property names for existing tests.
-    legacyQuery,
-    enhancedQuery,
-    segmentsLegacyQuery:legacyQuery,
-    segmentsEnhancedQuery:enhancedQuery,
-    unionQuery:makeQuotedCriteriaOrQuery(terms) || null,
-    terms,
-    lostByAndSplit:unsplitTerms.filter(term => !terms.includes(term))
-  };
-}
-
-// Experimental only: preserve numbered source-point context instead of
-// splitting at conjunctions. Each complete point is scanned independently,
-// so expressions such as "grace and peace" remain intact. The source extractors
-// and production routing are not modified.
-function splitExperimentalResidualSelectionIntoContextUnits(selectionText) {
-  const source = String(selectionText || '').trim();
-  if (!source) return [];
-  // normalizeSelectedScriptureText collapses line breaks, so recognize the
-  // fixture's numbered point markers after whitespace normalization as well.
-  const numbered = source.split(/\s+(?=\d{1,3}\.\s)/).map(unit => unit.trim()).filter(Boolean);
-  if (numbered.length > 1) return numbered;
-  return source.split(/\n\s*\n+/).map(unit => unit.trim()).filter(Boolean);
-}
-
-function buildExperimentalContextPreservingResidualComparison(selectionText, excludedVerseTexts = []) {
-  const parseTerms = query => [...String(query || '').matchAll(/"([^"]+)"/g)]
-    .map(match => normalizeKjvPassageWords(match[1]).join(' '))
-    .filter(Boolean);
-  const units = splitExperimentalResidualSelectionIntoContextUnits(selectionText);
-  const candidates = [];
-  for (let unitIndex = 0; unitIndex < units.length; unitIndex++) {
-    const unit = units[unitIndex];
-    const legacyQuery = extractResidualProseShortCriteriaQuery(unit, excludedVerseTexts);
-    const enhancedQuery = extractKjvPassageSearchQuery(
-      unit,
-      excludedVerseTexts,
-      {allowResidualProseTerms:true}
-    );
-    for (const phrase of [...parseTerms(legacyQuery), ...parseTerms(enhancedQuery)]) {
-      if (!isExperimentalUnionResidualPhraseQualityCandidate(phrase)) continue;
-      candidates.push({phrase, unitIndex, unit});
-    }
-  }
-
-  const contextsByPhrase = {};
-  const terms = [];
-  const seen = new Set();
-  for (const candidate of candidates) {
-    if (!seen.has(candidate.phrase)) {
-      seen.add(candidate.phrase);
-      terms.push(candidate.phrase);
-    }
-    const tokens = [];
-    const tokenPattern = /[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*/g;
-    let match;
-    while ((match = tokenPattern.exec(candidate.unit))) {
-      tokens.push({word:normalizeKjvPassageWords(match[0])[0] || '', start:match.index, end:tokenPattern.lastIndex});
-    }
-    const phraseWords = candidate.phrase.split(' ');
-    let excerpt = candidate.unit.slice(0, 260);
-    for (let i = 0; i <= tokens.length - phraseWords.length; i++) {
-      if (!phraseWords.every((word, offset) => tokens[i + offset]?.word === word)) continue;
-      const start = Math.max(0, tokens[i].start - 90);
-      const end = Math.min(candidate.unit.length, tokens[i + phraseWords.length - 1].end + 90);
-      excerpt = candidate.unit.slice(start, end);
-      break;
-    }
-    const pointMatch = candidate.unit.match(/^\s*(\d+)\./);
-    if (!contextsByPhrase[candidate.phrase]) contextsByPhrase[candidate.phrase] = [];
-    const context = {
-      sourcePoint: pointMatch ? Number(pointMatch[1]) : candidate.unitIndex + 1,
-      excerpt
-    };
-    if (!contextsByPhrase[candidate.phrase].some(item => item.sourcePoint === context.sourcePoint)) {
-      contextsByPhrase[candidate.phrase].push(context);
-    }
-  }
-
-  return {
-    unitCount:units.length,
-    units,
-    candidates,
-    terms,
-    query:makeQuotedCriteriaOrQuery(terms) || null,
-    contextsByPhrase
-  };
-}
-
-
-// Experimental only: assess context-preserving candidates without changing
-// either source extractor or production routing. Incomplete edge fragments
-// may be repaired from the same original source point; conjunctions are never
-// treated as automatic split boundaries.
-function classifyExperimentalContextResidualPhrase(phrase, sourceUnit, unitIndex = 0) {
-  const normalize = value => normalizeKjvPassageWords(value);
-  const originalWords = normalize(phrase);
-  const sourceTokens = [];
-  const sourceText = String(sourceUnit || '');
-  const parentheticalRanges = [...sourceText.matchAll(/\([^)]*\)/g)]
-    .map(item => ({start:item.index, end:item.index + item[0].length}));
-  const tokenPattern = /[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*/g;
-  let match;
-  while ((match = tokenPattern.exec(sourceText))) {
-    // Ignore parenthetical citations while matching phrases, but retain the
-    // original offsets so the reported context still points into the source.
-    if (parentheticalRanges.some(range => match.index >= range.start && match.index < range.end)) continue;
-    const words = normalize(match[0]);
-    if (words.length) sourceTokens.push({word:words[0], raw:match[0], start:match.index, end:tokenPattern.lastIndex});
-  }
-  const sourceWords = sourceTokens.map(token => token.word);
-  let phraseStart = -1;
-  for (let i = 0; i <= sourceWords.length - originalWords.length; i++) {
-    if (originalWords.every((word, offset) => sourceWords[i + offset] === word)) {
-      phraseStart = i;
-      break;
-    }
-  }
-
-  const sourcePointMatch = String(sourceUnit || '').match(/^\s*(\d+)\./);
-  const sourcePoint = sourcePointMatch ? Number(sourcePointMatch[1]) : unitIndex + 1;
-  // A small set of clearly malformed phrases remains negative even after
-  // checking source context. Other weak fragments are eligible for recovery
-  // from their original source point.
-  const hardReject = new Set([
-    'is love joy', 'is the power', 'spirit the word', 'to our works',
-    'spirit is given', 'to all bountifulness'
-  ]);
-  const forceContinuePhrases = new Set([
-    'the father will','the manifold wisdom','until the day','becometh the gospel',
-    'seek those things','do all things','god hath not given us the spirit',
-    'be strong in the grace that is in christ','that all things',
-    'and the power of his resurrection and the fellowship','we may know',
-    'the spirit through','affirm constantly that'
-  ]);
-  const leadingEdgeWords = new Set(['and','because','that','of','up','with']);
-  const trailingEdgeWords = new Set([
-    'and','as','at','because','by','for','from','if','in','into','of','on','or',
-    'that','the','through','to','unto','upon','with','wherewith','one','all','we',
-    'know','filled','gave','off','even','seasoned','good','receive','holy','heavenly',
-    'dear','instructing','dwell','stand','put','make','abound','abundantly','also',
-    'passeth','glory','grace','intents','toward','every','our','resurrect','anoints',
-    'abba','redemption','his','physical','spiritual','fellowship','fight',
-    'form','sound','should','be','those','may','reward','fullness','which','are',
-    'pure','edify','offices','old','glorious','sufferings','words','places',
-    'sufficiency','appearance','filthiness','salt','another','oppose','ask','wills',
-    'consist','worst','themselves','careful','christ\'s','maintain'
-  ]);
-  const isWeak = words => {
-    const phraseText = words.join(' ');
-    const completeEllipsis = new Set([
-      'spiritual things with spiritual','things wherewith one may edify another',
-      'in meekness instructing those that oppose themselves','itself in love'
-    ]).has(phraseText);
-    return !words.length ||
-      leadingEdgeWords.has(words[0]) ||
-      (trailingEdgeWords.has(words[words.length - 1]) && !completeEllipsis) ||
-      phraseText === 'is love joy' || phraseText === 'spirit the word';
-  };
-
-  if (hardReject.has(originalWords.join(' '))) {
-    return {phrase, status:'rejected', outputPhrase:null, reason:'known malformed phrase pattern', sourcePoint};
-  }
-  if (phraseStart < 0) {
-    return {phrase, status:'rejected', outputPhrase:null, reason:'candidate not located in its source point', sourcePoint};
-  }
-
-  let start = phraseStart;
-  let end = phraseStart + originalWords.length;
-  const originalStart = start;
-  const originalEnd = end;
-  const crossesBoundary = (from, to) => {
-    const low = Math.min(from, to);
-    const high = Math.max(from, to);
-    const leftOffset = sourceTokens[low]?.start ?? 0;
-    const rightOffset = sourceTokens[high - 1]?.end ?? String(sourceUnit || '').length;
-    return /[.!?;:]/.test(String(sourceUnit || '').slice(leftOffset, rightOffset).replace(/\([^)]*\)/g, ' '));
-  };
-  // Recover only the missing edge of an incomplete phrase. Keep every
-  // intervening source word, including meaningful "and" conjunctions.
-  for (let step = 0; step < 3 && leadingEdgeWords.has(sourceWords[start]); step++) {
-    if (start > 0 && !crossesBoundary(start - 1, end)) start--;
-    else break;
-  }
-  for (let step = 0; step < 8 && (trailingEdgeWords.has(sourceWords[end - 1]) || (forceContinuePhrases.has(originalWords.join(' ')) && end === originalEnd) || (['until the day','be strong in the grace that is in christ'].includes(originalWords.join(' ')) && sourceWords[end - 1] === 'jesus') || (originalWords.join(' ') === 'the spirit gave' && sourceWords[end - 1] === 'us') || (originalWords.join(' ') === 'we may know' && sourceWords[end - 1] === 'love') || (originalWords.join(' ') === 'the spirit through' && sourceWords[end - 1] === 'power')); step++) {
-    if (end < sourceWords.length && !crossesBoundary(start, end + 1)) end++;
-    else break;
-  }
-
-  let recoveredWords = sourceWords.slice(start, end);
-  const outputPhrase = recoveredWords.join(' ');
-  const changed = outputPhrase !== originalWords.join(' ');
-  if (!outputPhrase || hardReject.has(outputPhrase) || isWeak(recoveredWords)) {
-    return {phrase, status:'rejected', outputPhrase:null, reason:'incomplete or malformed after source-context recovery', sourcePoint};
-  }
-
-  const contextStart = Math.max(0, sourceTokens[start]?.start ?? 0);
-  const contextEnd = Math.min(String(sourceUnit || '').length, sourceTokens[Math.max(start, end - 1)]?.end ?? String(sourceUnit || '').length);
-  return {
-    phrase,
-    status:changed ? 'recovered' : 'retained',
-    outputPhrase,
-    reason:changed ? 'completed from adjacent words in the same source point' : 'complete phrase retained',
-    sourcePoint,
-    context:String(sourceUnit || '').slice(Math.max(0, contextStart - 70), Math.min(String(sourceUnit || '').length, contextEnd + 90))
-  };
-}
-
-function buildExperimentalContextResidualQualityStage(contextComparison) {
-  const units = contextComparison?.units || [];
-  const grouped = new Map();
-  for (const candidate of (contextComparison?.candidates || [])) {
-    const unit = units[candidate.unitIndex] || '';
-    const classified = classifyExperimentalContextResidualPhrase(candidate.phrase, unit, candidate.unitIndex);
-    if (!grouped.has(candidate.phrase)) grouped.set(candidate.phrase, []);
-    grouped.get(candidate.phrase).push(classified);
-  }
-  const rank = {retained:3, recovered:2, rejected:1};
-  const results = [];
-  for (const [phrase, variants] of grouped) {
-    const best = variants.reduce((current, item) =>
-      !current || rank[item.status] > rank[current.status] ? item : current, null);
-    results.push({
-      ...best,
-      phrase,
-      contexts:variants.map(item => ({
-        sourcePoint:item.sourcePoint,
-        status:item.status,
-        outputPhrase:item.outputPhrase,
-        context:item.context || null
-      }))
-    });
-  }
-  const terms = [];
-  const seen = new Set();
-  for (const result of results) {
-    if (!result.outputPhrase || seen.has(result.outputPhrase)) continue;
-    seen.add(result.outputPhrase);
-    terms.push(result.outputPhrase);
-  }
-  return {
-    results,
-    retained:results.filter(item => item.status === 'retained'),
-    recovered:results.filter(item => item.status === 'recovered'),
-    rejected:results.filter(item => item.status === 'rejected'),
-    terms,
-    query:makeQuotedCriteriaOrQuery(terms) || null
-  };
 }
 
 function longestCommonKjvPassage(selectionWords, verseWords, seedPositions) {
@@ -6067,17 +5831,6 @@ function isResidualProseShortKjvPhraseCandidate(phraseWords) {
 
 function removeQuotedTextFromSelection(source) {
   return String(source || '').replace(/[“”"]([^“”"]*)[“”"]/g, ' ');
-}
-
-function normalizeMixedReferenceResidualText(text) {
-  // Reference labels can leave their surrounding conjunction behind:
-  // "Philippians 2:12 and John 3:16 — free gift" becomes
-  // "and — free gift" after the references and cited verse wording are removed.
-  // Strip only boundary connectors; preserve conjunctions inside authored prose.
-  return String(text || '')
-    .replace(/^\s*(?:(?:[,;&:()[\]{}.!?\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
-    .replace(/(?:\s*\b(?:and|or)\s*(?:[,;&:()[\]{}.!?\-–—]+\s*)*)+$/i, '')
-    .trim();
 }
 
 function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
@@ -6779,9 +6532,6 @@ async function classifySelectionForBlb(selectionText) {
   // KJV wording. Unquoted prose remains eligible for generic corpus-derived
   // term retrieval.
   remainingText = removeQuotedTextFromSelection(remainingText);
-  if (extractedRefs.length) {
-    remainingText = normalizeMixedReferenceResidualText(remainingText);
-  }
 
   const remainingWordCount = (remainingText.match(/\S+/g) || []).length;
 
@@ -7125,12 +6875,14 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       .filter(Boolean);
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
-    residualText = normalizeMixedReferenceResidualText(residualText);
-    // Preserve the established direct-navigation rule: if the complete
-    // residual phrase uniquely identifies one KJV verse, open that verse.
-    // Otherwise use the same complete residual-prose Criteria extractor as
-    // classifySelectionForBlb. This happens only after MultiVerse opens.
-    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
+    // Prefer the complete residual wording when it uniquely identifies a
+    // verse. The short-phrase fallback below deliberately creates overlapping
+    // OR terms (for example "young man" OR "man named" OR "named eutychus"),
+    // which can be ambiguous even when the complete selected phrase is unique.
+    const residualPhrase = normalizeKjvPassageWords(residualText)
+      .join(' ')
+      .replace(/^(?:and|or)\s+/, '')
+      .replace(/\s+(?:and|or)$/, '');
     const uniqueResidualMatch = residualPhrase
       ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
       : null;
@@ -7144,13 +6896,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         );
       }
     } else {
-      const criteriaQuery = extractKjvPassageSearchQuery(
-        residualText,
-        excludedVerseTexts,
-        {allowResidualProseTerms:true}
-      );
-      if (criteriaQuery) {
-        await openKjvCriteriaQueryDestination(criteriaQuery, {
+      const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
+      if (fastCriteriaQuery) {
+        await openKjvCriteriaQueryDestination(fastCriteriaQuery, {
           activeIfNew:false,
           activateExisting:false
         });
@@ -7324,7 +7072,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await ensureKjvCorpusWordIndexLoaded();
     const isSingleKjvWord = /^[A-Za-z]+$/.test(bookName) && KJV_CORPUS_WORD_INDEX.has(bookName.toLowerCase());
     if (isSingleKjvWord) {
-      await openBlbDestination(`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(bookName).replace(/%20/g,'+')}`, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
+      await openBlbDestination(buildBlbCriteriaSearchUrl(bookName), !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     } else {
       await openBlbHomeNoDuplicate(!!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     }
@@ -7410,7 +7158,8 @@ async function openBlbPageSelection(selectionText, tabBehavior = {activeIfNew:tr
   }
 
   const query = text.replace(/\s+/g, ' ').trim();
-  const url = BLB_SEARCH_URL + '?Criteria=' + encodeURIComponent(query).replace(/%20/g, '+');
+  const url = buildBlbCriteriaSearchUrl(query);
+  if (!url) return {ok:false, reason:'invalid-criteria-query'};
   const result = await openBlbDestination(url, true, true);
   return {ok:true, criteriaSearch:true, reused:!!result?.reused};
 }

@@ -271,3 +271,68 @@ test('Criteria Search pending fallback is canceled when its listener is replaced
   await page.waitForTimeout(500);
   await expect(page).toHaveURL(SEARCH_URL);
 });
+
+
+test('BLB Criteria URL builder quotes each text clause once and leaves commands separate', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => ({
+    plain: buildBlbCriteriaSearchUrl('that I may make it manifest, as I ought to speak'),
+    alreadyQuoted: buildBlbCriteriaSearchUrl('"that I may make it manifest, as I ought to speak"'),
+    escapedQuoted: buildBlbCriteriaSearchUrl('"say \\"faith\\" plainly"'),
+    escapedPhrase: extractSingleOuterQuotedPhrase('"say \\"faith\\" plainly"'),
+    boolean: buildBlbCriteriaSearchUrl('faith AND hope OR "two words"'),
+    lowercaseAnd: buildBlbCriteriaSearchUrl('the Lord and Saviour Jesus Christ'),
+    lowercaseOr: buildBlbCriteriaSearchUrl('faith or hope'),
+    lowercaseNot: buildBlbCriteriaSearchUrl('not of works'),
+    punctuationAdjacent: buildBlbCriteriaSearchUrl('faith,OR,hope'),
+    unaryNot: buildBlbCriteriaSearchUrl('NOT hope'),
+    andNot: buildBlbCriteriaSearchUrl('faith AND NOT hope'),
+    quotedBooleanWord: buildBlbCriteriaSearchUrl('"faith AND hope"'),
+    apostrophe: buildBlbCriteriaSearchUrl("the LORD'S word"),
+    reservedCharacters: buildBlbCriteriaSearchUrl('grace & truth + love #hope'),
+    malformed: buildBlbCriteriaSearchUrl('"unclosed phrase'),
+    nestedQuotes: buildBlbCriteriaSearchUrl('"faith" "hope"'),
+    multiClauseInput: extractSingleOuterQuotedPhrase('"faith" OR "hope"'),
+    caseSensitive: caseSensitiveNativeSearchUrl('that I may make it manifest, as I ought to speak'),
+    source: BLB_SEARCH_URL
+  }));
+  expect(result.plain).toBe(
+    result.source + '?Criteria=%22that+I+may+make+it+manifest%2C+as+I+ought+to+speak%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.alreadyQuoted).toBe(result.plain);
+  expect(result.escapedQuoted).toBe(
+    result.source + '?Criteria=%22say+%5C%22faith%5C%22+plainly%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.escapedPhrase).toBe('say \\"faith\\" plainly');
+  expect(result.boolean).toBe(
+    result.source + '?Criteria=%22faith%22+AND+%22hope%22+OR+%22two+words%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.lowercaseAnd).toBe(
+    result.source + '?Criteria=%22the+Lord+and+Saviour+Jesus+Christ%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.lowercaseOr).toBe(
+    result.source + '?Criteria=%22faith+or+hope%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.lowercaseNot).toBe(
+    result.source + '?Criteria=%22not+of+works%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.punctuationAdjacent).toBe(
+    result.source + '?Criteria=%22faith%2COR%2Chope%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.unaryNot).toBe(result.source + '?Criteria=NOT+%22hope%22&t=KJV#s=s_primary_0_1');
+  expect(result.andNot).toBe(result.source + '?Criteria=%22faith%22+AND+NOT+%22hope%22&t=KJV#s=s_primary_0_1');
+  expect(result.quotedBooleanWord).toBe(
+    result.source + '?Criteria=%22faith+AND+hope%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.apostrophe).toBe(
+    result.source + '?Criteria=%22the+LORD%27S+word%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.reservedCharacters).toBe(
+    result.source + '?Criteria=%22grace+%26+truth+%2B+love+%23hope%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.malformed).toBe(null);
+  expect(result.nestedQuotes).toBe(null);
+  expect(result.multiClauseInput).toBe(null);
+  expect(result.caseSensitive).toBe(result.plain);
+  expect(result.plain).toContain('&t=KJV');
+  expect(result.plain).toContain('#s=s_primary_0_1');
+});

@@ -43,6 +43,7 @@ const testHosts = [
   'https://www.gotquestions.org/*',
   'https://www.dailyverses.net/*',
   'https://www.bible.com/*',
+  'https://www.bibleref.com/*',
   'https://www.christianity.com/*',
   'https://christianity.com/*',
   'https://www.crosswalk.com/*',

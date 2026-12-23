@@ -293,7 +293,7 @@ test('BLB page selection reuses a Criteria search tab and prioritizes references
         const url = new URL(tab.url || tab.pendingUrl || '');
         return url.hostname.replace(/^www\./i, '').toLowerCase() === BLB_HOSTNAME
           && url.pathname === '/search/search.cfm'
-          && url.searchParams.get('Criteria') === query;
+          && url.searchParams.get('Criteria') === '"' + query + '"';
       } catch (_) {
         return false;
       }

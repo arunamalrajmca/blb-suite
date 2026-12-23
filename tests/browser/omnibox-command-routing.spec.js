@@ -54,7 +54,7 @@ test.describe('remaining omnibox command routing', () => {
 
     expect(result.omniboxCalls).toEqual(['popup']);
     expect(result.directCalls).toEqual([
-      ['navigate', 'https://www.blueletterbible.org/search/search.cfm?Criteria=study']
+      ['navigate', 'https://www.blueletterbible.org/search/search.cfm?Criteria=%22study%22&t=KJV#s=s_primary_0_1']
     ]);
   });
 
@@ -177,4 +177,81 @@ test.describe('remaining omnibox command routing', () => {
       ['b', 'John 3:16', 'newBackgroundTab']
     ]);
   });
+
+  test('b command preserves lowercase natural-language connectors and recognizes uppercase Boolean operators', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originals = {
+        isSuiteEnabled,
+        tabsUpdate:chrome.tabs.update,
+        ensureKjvVerseEntriesLoaded,
+        ensureKjvVerseCorpusLoaded,
+        ensureKjvWordVerseIndexLoaded,
+        findSingleKjvPhraseMatch,
+        findSingleKjvWordIntersectionMatch,
+        recordStudyEntry,
+        recordStudySearchTerm
+      };
+      const navigations = [];
+      try {
+        isSuiteEnabled = async () => true;
+        chrome.tabs.update = async details => { navigations.push(details.url); return {}; };
+        ensureKjvVerseEntriesLoaded = async () => {};
+        ensureKjvVerseCorpusLoaded = async () => {};
+        ensureKjvWordVerseIndexLoaded = async () => {};
+        findSingleKjvPhraseMatch = () => null;
+        findSingleKjvWordIntersectionMatch = () => null;
+        recordStudyEntry = async () => {};
+        recordStudySearchTerm = async () => {};
+
+        const helperResults = {
+          lowercaseOr: BLBOmniboxSearchHelpers.normalizeBooleanOperatorsOutsideQuotes('faith or hope'),
+          lowercaseAnd: BLBOmniboxSearchHelpers.normalizeBooleanOperatorsOutsideQuotes('faith and hope'),
+          lowercaseNot: BLBOmniboxSearchHelpers.normalizeBooleanOperatorsOutsideQuotes('not of works'),
+          lowercaseDetected: BLBOmniboxSearchHelpers.hasUnquotedBooleanOperator('faith or hope'),
+          uppercaseDetected: BLBOmniboxSearchHelpers.hasUnquotedBooleanOperator('faith OR hope'),
+          punctuationDetected: BLBOmniboxSearchHelpers.hasUnquotedBooleanOperator('faith,OR,hope')
+        };
+
+        for (const input of [
+          'faith or hope',
+          'faith and hope',
+          'not of works',
+          'faith OR hope',
+          'faith AND hope',
+          'faith NOT hope'
+        ]) {
+          await handleBCommand(input, 'currentTab');
+        }
+        return {helperResults, navigations};
+      } finally {
+        isSuiteEnabled = originals.isSuiteEnabled;
+        chrome.tabs.update = originals.tabsUpdate;
+        ensureKjvVerseEntriesLoaded = originals.ensureKjvVerseEntriesLoaded;
+        ensureKjvVerseCorpusLoaded = originals.ensureKjvVerseCorpusLoaded;
+        ensureKjvWordVerseIndexLoaded = originals.ensureKjvWordVerseIndexLoaded;
+        findSingleKjvPhraseMatch = originals.findSingleKjvPhraseMatch;
+        findSingleKjvWordIntersectionMatch = originals.findSingleKjvWordIntersectionMatch;
+        recordStudyEntry = originals.recordStudyEntry;
+        recordStudySearchTerm = originals.recordStudySearchTerm;
+      }
+    });
+
+    expect(result.helperResults).toEqual({
+      lowercaseOr: 'faith or hope',
+      lowercaseAnd: 'faith and hope',
+      lowercaseNot: 'not of works',
+      lowercaseDetected: false,
+      uppercaseDetected: true,
+      punctuationDetected: false
+    });
+    expect(result.navigations).toEqual([
+      'https://www.blueletterbible.org/search/search.cfm?Criteria=%22faith+or+hope%22&t=KJV#s=s_primary_0_1',
+      'https://www.blueletterbible.org/search/search.cfm?Criteria=%22faith+and+hope%22&t=KJV#s=s_primary_0_1',
+      'https://www.blueletterbible.org/search/search.cfm?Criteria=%22not+of+works%22&t=KJV#s=s_primary_0_1',
+      'https://www.blueletterbible.org/search/search.cfm?Criteria=%22faith%22+OR+%22hope%22&t=KJV#s=s_primary_0_1',
+      'https://www.blueletterbible.org/search/search.cfm?Criteria=%22faith%22+AND+%22hope%22&t=KJV#s=s_primary_0_1',
+      'https://www.blueletterbible.org/search/search.cfm?Criteria=%22faith%22+NOT+%22hope%22&t=KJV#s=s_primary_0_1'
+    ]);
+  });
+
 });

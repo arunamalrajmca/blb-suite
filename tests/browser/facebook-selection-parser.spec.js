@@ -404,7 +404,7 @@ test('Facebook Double-Click keeps KJV word Timothy as a word search after a numb
         .map(tab => tab.url || tab.pendingUrl || '')
     );
     return tabs.find(url => url.includes('/search/search.cfm?Criteria='));
-  }).toContain('Criteria=Timothy');
+  }).toContain('Criteria=%22Timothy%22');
 
   const tabs = await extensionWorker.evaluate(async () =>
     (await chrome.tabs.query({ url: 'https://www.blueletterbible.org/*' }))
@@ -492,7 +492,7 @@ test('Facebook floating Show on BLB keeps KJV word Timothy selectable after a nu
         .map(tab => tab.url || tab.pendingUrl || '')
     );
     return tabs.find(url => url.includes('/search/search.cfm?Criteria='));
-  }).toContain('Criteria=Timothy');
+  }).toContain('Criteria=%22Timothy%22');
 });
 
 
