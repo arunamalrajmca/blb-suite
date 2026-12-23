@@ -10,6 +10,7 @@
 | Affected by `and` rule | 18 | 9 original KEEP phrases + 9 refined replacement phrases |
 | Corrected set before semantic consolidation | 123 | Replace all 9 KEEP phrases with contextually selected no-`and` anchors; add 6 distinct replacement queries; reuse the existing `work of faith` query; merge the two point-209 entries into one `good hope through grace` query; exclude the overly broad point-191 candidate |
 | Remaining semantic duplicate rows removed | 3 | Points 29, 84 and 243 |
+| Removed after approved source-mapping review | 1 | Former row 7 / point 43 (`the higher powers`); point 43 is removed from the numbered Holy Spirit action list |
 | **Corrected distinct query intents** | **119** | 66 KEEP-lineage rows + 53 refined-replacement rows |
 
 The earlier five-pair consolidation is superseded. The point-188 triad is now excluded because it contains `and`; the existing KEEP phrase `work of faith` remains. The point-209 entries resolve to one query, `good hope through grace`. Only three cross-row semantic duplicate pairs remain.
