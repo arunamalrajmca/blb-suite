@@ -8,11 +8,11 @@
   "uniquePhraseCount": 4,
   "attemptedSearches": 4,
   "completedSearches": 4,
-  "successfulSearches": 3,
-  "failedSearches": 1,
+  "successfulSearches": 4,
+  "failedSearches": 0,
   "phraseMatchMetricVersion": 2,
   "phraseMatchMetric": "Normalized contiguous phrase match against extracted KJV verse body text",
-  "updatedAt": "2026-12-23T10:23:29.396Z",
+  "updatedAt": "2026-12-23T10:25:23.050Z",
   "results": [
     {
       "index": 1,
@@ -32,15 +32,22 @@
       "finalUrl": "https://www.blueletterbible.org/search/search.cfm?Criteria=%22follow+after+the+things+which+make+for+peace%22&t=KJV#s=s_primary_0_1",
       "hostname": "www.blueletterbible.org",
       "title": "KJV Search Results for \"follow after the things which make for peace\"",
-      "occurrenceCount": null,
-      "verseCount": null,
-      "uniqueKjvVerseLinkCount": 0,
+      "occurrenceCount": 1,
+      "verseCount": 1,
+      "uniqueKjvVerseLinkCount": 1,
       "phraseMatchMetricVersion": 2,
-      "phraseMatchMetricAvailable": false,
-      "exactPhraseVerseCount": null,
-      "verses": [],
+      "phraseMatchMetricAvailable": true,
+      "exactPhraseVerseCount": 1,
+      "verses": [
+        {
+          "reference": "Rom 14:19",
+          "href": "https://www.blueletterbible.org/kjv/rom/14/19/s_1060019",
+          "snippet": "Rom 14:19",
+          "verseText": "Let us therefore follow after the things which make for peace, and things wherewith one may edify another."
+        }
+      ],
       "noResults": false,
-      "bodyExcerpt": "HELP\nQUICKNAV\nADVANCED OPTIONS\nKJV\n\nKJV\n\nCLICK TO CHANGE\n\nRETURN TO TOP\n\nLINK\nSHARE\nCITE THIS\nFOLLOW\n\nPRINT\n\nCOPY\nCOPY OPTIONS\nSTRONG'S\nRED LETTER\nSEARCH\nSTUDY\nDEVOTIONALS\nHELP\nAPPS & TOOLS\nMINISTRIES\nABOUT\nDONATE\n\nLOGIN \n\nSearch Results\nAa\nPrimary\nWild*\nDictionaries\nLexiConc\nFAQs\nSponsors\nPARTNER WITH THE BLB   (DISCLAIMER)\nBLB Searches\nSearch the Bible\n\t\nKJV\n\t\n [?]\nAdvanced Options\n\nOther Searches \n\nPARTNER WITH THE BLB   (DISCLAIMER)\nMulti-Verse Retrieval\nKJV\n\tRetrieveAdv. Options\n\nLet's Connect\n   \nDaily Devotionals\n\nBlue Letter Bible offers several daily devotional readings in order to help you refocus on Christ and the Gospel of His peace and righteousness.\n\nBLB Daily Promises\nDay by Day by Grace\nMorning and Evening\nFaith's Checkbook\nDaily Bible Reading\nDaily Bible Reading Plans\n\nRecognizing the value of consistent reflection upon the Word of God in order to refocus one's mind and heart upon Christ and His Gospel of peace, we provide several reading plans designed to cover the entire Bible in a year.\n\nOne-Year Plans\nCanonical\nBlended\nChronological\nHistorical\nOld Testament and New Testament Together\nTwo-Year Plan\nCanonical Five Day Plan\nOld Testament and New Testament Together\nRecently Popular Pages\nBLB Daily Promises\nSpurgeon's Morning and Evening\nHoekstra's Day by Day by Grace\nC. H. Spurgeon's Faith's Checkbook for (December 22nd)\nSpurgeon's Morning and Evening\nG4982 - sōzō - Strong's Greek Lexicon (KJV)\nG2440 - himation - Strong's Greek Lexicon (KJV)\nH5545 - sālaḥ - Strong's Hebrew Lexicon (KJV)\nH589 - 'ănî - Strong's Hebrew Lexicon (KJV)\nH3971 - mᵊ'ûm - Strong's Hebrew Lexicon (KJV)\nRecently Popular Media\nGenesis 1:2 (Dr. J. Vernon McGee)\nDeuteronomy 20 (All) (Dr. J. Vernon McGee)\nPhilippians 1:21-30 (Dr. J. Vernon McGee)\nRomans 13-14 (1982-85 Audio) (Chuck Smi",
+      "bodyExcerpt": "HELP\nQUICKNAV\nADVANCED OPTIONS\nKJV\n\nKJV\n\nCLICK TO CHANGE\n\nRETURN TO TOP\n\nLINK\nSHARE\nCITE THIS\nFOLLOW\n\nPRINT\n\nCOPY\nCOPY OPTIONS\nSTRONG'S\nRED LETTER\nSEARCH\nSTUDY\nDEVOTIONALS\nHELP\nAPPS & TOOLS\nMINISTRIES\nABOUT\nDONATE\n\nLOGIN \n\nSearch Results\nAa\nPrimary\n1\nWild*\n16\nDictionaries\n70\nLexiConc\n100+\nFAQs\n0\nPRIMARY RESULTS\nWORD SEARCH:\t\t\nKJV\n\t\t\nAdvanced Options\n\n\nfollow after the things which make for peace\noccurs 1 time in 1 verse in the KJV.\n\n\nTOOLS\n\nRom 14:19\n\nLet us therefore follow after the things which make for peace, and things wherewith one may edify another.\nSponsors\nPARTNER WITH THE BLB   (DISCLAIMER)\nSearch Results in Other Versions\n\n(Notes)\n\nWEB\n(1)\nSearch Results by Book\n\n(Notes)\n\nRom (1)\nBLB Searches\nSearch the Bible\n\t\nKJV\n\t\n [?]\nAdvanced Options\n\nOther Searches \n\nPARTNER WITH THE BLB   (DISCLAIMER)\nMulti-Verse Retrieval\nKJV\n\tRetrieveAdv. Options\n\nLet's Connect\n   \nDaily Devotionals\n\nBlue Letter Bible offers several daily devotional readings in order to help you refocus on Christ and the Gospel of His peace and righteousness.\n\nBLB Daily Promises\nDay by Day by Grace\nMorning and Evening\nFaith's Checkbook\nDaily Bible Reading\nDaily Bible Reading Plans\n\nRecognizing the value of consistent reflection upon the Word of God in order to refocus one's mind and heart upon Christ and His Gospel of peace, we provide several reading plans designed to cover the entire Bible in a year.\n\nOne-Year Plans\nCanonical\nBlended\nChronological\nHistorical\nOld Testament and New Testament Together\nTwo-Year Plan\nCanonical Five Day Plan\nOld Testament and New Testament Together\nRecently Popular Pages\nBLB Daily Promises\nSpurgeon's Morning and Evening\nHoekstra's Day by Day by Grace\nC. H. Spurgeon's Faith's Checkbook for (December 22nd)\nSpurgeon's Morning and Evening\nG4982 - sōzō - Strong's Greek Lexico",
       "pageErrors": [],
       "navigationError": null
     },
