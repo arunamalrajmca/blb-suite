@@ -286,3 +286,28 @@ Examples checked directly against the source:
 - **151** is the prayer for sincerity and being without offence (Philippians 1:10); **152** is the fruits of righteousness by Jesus Christ (Philippians 1:11); **153** is the conversation becoming the gospel of Christ (Philippians 1:27); **154** concerns not being terrified by adversaries (Philippians 1:28); **155** is fellowship of the Spirit (Philippians 2:1); **156** is the connected mind-of-Christ exhortation (Philippians 2:1–5).
 
 This is a numbering correction only. It does not change any source wording, disposition, query inventory, or production behavior. Use the exact source number in the controlling file for every future reference.
+
+
+## J. Fifteen partial candidate-coverage qualifications
+
+These are query-to-source coverage limits from the earlier candidate reconciliation. They are not fifteen additional source points and do not imply that the underlying KJV passage is false. They mean the existing candidate phrase does not cover every clause in its numbered source point.
+
+| Point | Existing anchor limitation |
+|---:|---|
+| 3 | The anchors “created all things” and “his eternal power” do not independently search the Godhead clause in Romans 1:19–20. |
+| 14 | The resurrection-related anchor returned Romans 8:11 and Romans 6:4, but did not establish Colossians 2:12 as a destination. Keep the references distinct. |
+| 32 | “The redemption of our body” covers the body-redemption clause, not all firstfruits/resurrection-life wording. |
+| 52 | “Joy and peace” does not cover the separate clause about abounding in hope through the power of the Holy Ghost. |
+| 120 | “Holy temple in the Lord” anchors Ephesians 2:21, not the separate habitation wording in verse 22. |
+| 131 | “Do exceeding abundantly above” does not independently cover “according to the power that worketh in us.” |
+| 136 | The old-man query covers putting off, not putting on the new man in Ephesians 4:24. |
+| 160 | The Philippians 3:10 query covers knowing Christ and resurrection power, not the full context of verses 10–11. |
+| 185 | Colossians 4:4 is separate from the 1 Thessalonians 1:8 proclamation statement. |
+| 197 | “Good word and work” anchors 2 Thessalonians 2:17, not the comfort clause in verse 16. |
+| 210 | “Hearts into the love of God” does not cover the separate patient-waiting-for-Christ clause in 2 Thessalonians 3:5. |
+| 231 | The 2 Timothy 1:14 query anchors the Holy Ghost's keeping role; 2 Timothy 1:13's instruction to hold fast sound words is separate. |
+| 243 | The Titus 2:7 query does not cover every detail in verses 7–8; consolidate the shorter same-intent candidate as previously recommended. |
+| 244 | Titus 2:12 anchors grace's teaching; Titus 2:11's appearing clause is separate. |
+| 250 | Hebrews 4:12 validates only the discerner illustration, not the other Word metaphors in Appendix B. |
+
+These fifteen limitations remain visible in the final register. Do not silently expand a phrase, combine unrelated clauses, or treat a one-verse anchor as proof of every cross-reference in its source point.
