@@ -1,6 +1,6 @@
 {
-  "description": "Proposed editorial review copy derived from the corrected 119-query live-validated inventory. This is not the controlling inventory. Search phrases changed by editorial review are separately listed in changed-only validation input.",
-  "status": "PROPOSED — NOT YET LIVE-VALIDATED",
+  "description": "Accepted research-review copy derived from the corrected 119-query live-validated inventory. It is not the controlling inventory and does not authorize production implementation. All 21 revised phrases have passed fresh live BLB exact KJV phrase validation.",
+  "status": "RESEARCH-REVIEW ACCEPTED — LIVE-VALIDATED; NOT THE CONTROLLING INVENTORY",
   "expectedCount": 115,
   "baselineInventoryPath": "final-126-corrected-120-query-inventory.md",
   "baselineInventoryBranch": "diagnostics/live-blb-criteria-comparison-results",
@@ -1068,5 +1068,19 @@
       "reason": "EDITORIAL REVISION — phrase precision",
       "editorialDisposition": "REPLACE"
     }
-  ]
+  ],
+  "validation": {
+    "reportPath": "docs/research/corrected-119-query-editorial-changed-phrase-live-validation-report-2026-12-23.md",
+    "resultsPath": "artifacts/corrected-119-query-editorial-change-validation/results.json",
+    "resultsBlobSha": "b66ef04be91f7eef2aebdd8ae5248a01b3b212a4",
+    "attempted": 21,
+    "completed": 21,
+    "successful": 21,
+    "failed": 0,
+    "exactPhraseMetricsAvailable": 21,
+    "exactPhraseMatches": 21,
+    "unavailableMetrics": 0,
+    "zeroMatches": 0,
+    "multipleVerseMatches": 0
+  }
 }
