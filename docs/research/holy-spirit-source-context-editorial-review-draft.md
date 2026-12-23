@@ -72,13 +72,9 @@ The three possible anchors for points 10, 25, and 51 were manually verified by t
 - The approved 120-query research baseline is unchanged.
 - No production routing, extension source, package, or release file is changed by this document.
 
-## F. Required next review
+## F. Historical review checklist — superseded by the consolidated dispositions
 
-1. Compare each proposed wording against the full immediate KJV context, especially where the suggested replacement paraphrases more than one verse.
-2. Confirm whether point 126 should be merged into point 127 or retained as a distinct but carefully worded entry.
-3. The four decisions in Section Q are complete at the research-documentation level; do not reopen points 193, 249, or 173/174 as unresolved owner decisions.
-4. Any future source-copy edit requires separate explicit authorization; preserve the approved wording and qualifications in Section Q.
-5. Continue to treat the corrected 120-query inventory as the approved research baseline, not as a production specification.
+The follow-up review items listed here were resolved in the later point-by-point reconciliation and are now recorded together in Section W as one consolidated, owner-approved research-review group. In particular, point 126 is consolidated with point 127. The change-control limits remain in force: the controlling source and corrected 120-query inventory are not changed by this review, and no production, merge, or release action is authorized.
 
 **Review status:** Proposed editorial layer only. The controlling source and approved research baseline remain untouched.
 
@@ -736,136 +732,39 @@ The owner explicitly approved all five Group 5 recommendations. These are resear
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
 
 
-## W. Owner-approved Group 6 source-context dispositions — 2026-12-23
+## W. Owner-approved consolidated final group — all remaining review points — 2026-12-23
 
-The owner explicitly approved all five Group 6 recommendations. These are research-review decisions only; they do not authorize edits to the controlling 250-point source.
+This is one consolidated group, not a sequence of batches. It combines the previously recorded Group 6–10 recommendations and the final points 65–250 review into one owner-approved research-review record under the owner's standing advance approval. All outstanding review points are presented together below. Related points are grouped in a row only where their shared context warrants it; each point remains accounted for.
 
-| Point | Approved wording or disposition | Context and qualification |
+**Coverage:** points 14, 16, 18, and 43–250. Earlier owner-approved decisions in Sections Q–V remain in force and are not reopened here. This is research-review approval only. It does not authorize changes to the controlling 250-point source or corrected 120-query inventory.
+
+| Point(s) | Approved wording or disposition | Context and qualification |
 |---:|---|---|
 | 14 | Separate the statements: **“God raised Christ from the dead” (Rom. 6:4; Col. 2:12).** Retain the explicit Spirit statement: **“He shall also quicken your mortal bodies by His Spirit that dwelleth in you” (Rom. 8:11).** | Romans 6:4 and Colossians 2:12 describe Christ's resurrection and believers' identification with Him. Romans 8:11 explicitly connects the indwelling Spirit with God's promise to quicken believers' mortal bodies. Do not attribute Christ's resurrection in the other references directly to the Spirit. |
 | 16 | Remove the Spirit-agency attribution. Retain separately: **“Our old man is crucified with Christ” (Rom. 6:6).** | Romans 6:6 and Galatians 2:20 describe crucifixion with Christ; neither passage explicitly identifies the Holy Spirit as the agent. |
 | 18 | Remove the Spirit-agency attribution. Retain separately: **“Being made free from sin, and become servants to God, ye have your fruit unto holiness” (Rom. 6:22).** | Romans 6:22 states the fruit unto holiness as the result of being made free from sin and becoming servants to God; it does not explicitly identify the Spirit as the agent producing that fruit. |
 | 43 | Remove from the numbered Holy Spirit action list. The instructions may be retained separately as Christian conduct without assigning the action to the Spirit. | Romans 13:1–7 and Titus 3:1 give instructions concerning submission to authorities and readiness for good works; neither passage explicitly identifies the Spirit as the agent teaching or enabling these instructions. |
 | 44 | Remove the Spirit-agency attribution. Retain the direct instruction: **“Put ye on the Lord Jesus Christ, and make not provision for the flesh, to fulfil the lusts thereof” (Rom. 13:14).** | Romans 13:14 directly instructs believers to put on the Lord Jesus Christ and make no provision for the flesh; it does not explicitly identify the Spirit as the agent. |
-
-### W.1 Change-control boundary
-
-- Group 6 points 14, 16, 18, 43, and 44 have the owner's explicit approval for the research-review dispositions above.
-- Point 14 preserves Romans 8:11 as the explicit Spirit-quickening statement and separates it from Christ's resurrection and believers' identification with Him.
-- Points 16 and 18 retain their biblical statements without unsupported Spirit-agency attribution.
-- Points 43 and 44 are retained, if useful, as Christian instructions rather than numbered Holy Spirit actions.
-- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
-- The corrected 120-query inventory remains unchanged.
-- No production code, routing behavior, package, or release artifact is changed.
-- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
-
-
-## X. Owner-approved Group 7 source-context dispositions — 2026-12-23
-
-Under the owner's standing advance approval for recommendations in this source-context reconciliation workflow, the following Group 7 dispositions are accepted and recorded. This is research-review approval only; it does not authorize edits to the controlling 250-point source.
-
-| Point | Approved wording or disposition | Context and qualification |
-|---:|---|---|
 | 45 | Remove from the numbered Holy Spirit action list. If retained separately, describe the instruction to receive the brother who is weak in the faith without attributing that action to the Spirit. | Romans 14:1–12 addresses receiving and not judging a brother; it does not explicitly identify the Holy Spirit as the agent helping believers minister to weaker brethren. |
 | 46 | Replace “He gives us righteousness” with the direct contextual statement: **“The kingdom of God is not meat and drink; but righteousness, and peace, and joy in the Holy Ghost” (Rom. 14:17).** Do not state that the Spirit gives righteousness. | Romans 14:17 describes the character of the kingdom of God and places righteousness, peace, and joy “in the Holy Ghost”; it does not grammatically say that the Spirit gives these three things. |
 | 47 | Replace “He gives us peace” with the Romans 14:17 wording: **“The kingdom of God is … righteousness, and peace, and joy in the Holy Ghost” (Rom. 14:17).** Keep Romans 15:13 distinct: **“The God of hope fill you with all joy and peace in believing,”** with the stated purpose that believers may abound in hope through the power of the Holy Ghost. | Romans 14:17 locates peace in the Holy Ghost in its description of the kingdom. Romans 15:13 names the God of hope as the one who fills believers with joy and peace; the Spirit's power is expressly connected with abounding in hope. Do not collapse these grammatical relationships into “the Spirit gives us peace.” |
 | 48 | Replace “He gives us joy” with the Romans 14:17 wording: **“The kingdom of God is … righteousness, and peace, and joy in the Holy Ghost” (Rom. 14:17).** Keep Romans 15:13 distinct as the God of hope filling believers with joy and peace in believing. | Romans 14:17 describes joy in the Holy Ghost; Romans 15:13 identifies the God of hope as the one who fills believers with joy and peace. Neither verse should be paraphrased as an unqualified claim that the Spirit gives joy. |
 | 49 | Remove from the numbered Holy Spirit action list. If retained separately, state the direct instruction: **“Let us therefore follow after the things which make for peace, and things wherewith one may edify another” (Rom. 14:19).** | Romans 14:19 instructs believers to pursue peace and mutual edification; it does not explicitly identify the Spirit as the agent helping them do so. |
-
-### X.1 Change-control boundary
-
-- Group 7 points 45, 46, 47, 48, and 49 are accepted under the owner's standing advance approval for research-review recommendations.
-- Point 45 and point 49 are not retained as explicit Holy Spirit actions; their Christian instructions may be stated separately without Spirit-agency attribution.
-- Points 46–48 are narrowed to preserve the wording and grammatical relationships of Romans 14:17 and 15:13. “In the Holy Ghost” is not rewritten as “the Spirit gives.”
-- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
-- The corrected 120-query inventory remains unchanged.
-- No production code, routing behavior, package, or release artifact is changed.
-- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
-
-
-## Y. Owner-approved Group 8 source-context dispositions — 2026-12-23
-
-Under the owner's standing advance approval for recommendations in this source-context reconciliation workflow, the following Group 8 dispositions are accepted and recorded. This is research-review approval only; it does not authorize edits to the controlling 250-point source.
-
-| Point | Approved wording or disposition | Context and qualification |
-|---:|---|---|
 | 50 | Remove from the numbered Holy Spirit action list and consolidate its Scripture-learning thought with point 51. Do not state that Romans 15:4 identifies the Holy Spirit as the agent who inspired the Scriptures. | Romans 15:4 says that the things written aforetime were written for our learning, through patience and comfort of the scriptures. The verse does not identify the Holy Spirit as the agent of inspiration. |
 | 51 | Retain as the separate, non-Spirit-agency statement: **“The things written aforetime were written for our learning, that we through patience and comfort of the scriptures might have hope” (Rom. 15:4).** | This is the direct teaching of Romans 15:4. It may be combined editorially with point 50's general Scripture-learning subject, but it is not an explicit Holy Spirit action. |
 | 52 | Retain with the grammatical distinction: **“Now the God of hope fill you with all joy and peace in believing, that ye may abound in hope, through the power of the Holy Ghost” (Rom. 15:13).** | Romans 15:13 names the God of hope as the one who fills believers with joy and peace; the power of the Holy Ghost is expressly connected with their abounding in hope. Do not rewrite this as an unqualified claim that the Spirit is the one who fills believers with joy and peace. |
 | 53 | Narrow to: **“Believers are sanctified by the Holy Ghost” (Rom. 15:16; 1 Cor. 6:11); compare **“through sanctification of the Spirit”** (2 Thess. 2:13).** | These passages explicitly connect sanctification with the Holy Ghost or Spirit. Remove the additional phrase “for God's good use,” which is an explanatory gloss rather than the direct wording of the cited clauses. |
 | 54 | Remove the claim that the Spirit persuades believers. If retained separately, state: **Paul beseeches the brethren, for the Lord Jesus Christ's sake and for the love of the Spirit, to strive together with him in their prayers to God** (Rom. 15:30). | Romans 15:30 records Paul's appeal and gives “the love of the Spirit” as part of the appeal's basis; it does not say that the Spirit persuades the believers. |
-
-### Y.1 Change-control boundary
-
-- Group 8 points 50–54 are accepted under the owner's standing advance approval for recommendations in this source-context reconciliation workflow.
-- Point 50 is removed as a separate Spirit-action claim and its Scripture-learning subject is consolidated with point 51.
-- Point 51 remains a statement about the purpose of Scripture, not an explicit Spirit action.
-- Point 52 preserves the distinct grammatical roles in Romans 15:13: God fills believers with joy and peace; they abound in hope through the power of the Holy Ghost.
-- Point 53 retains explicit Spirit-related sanctification while removing the unsupported “for God's good use” gloss.
-- Point 54 no longer attributes persuasion to the Spirit; Romans 15:30 is retained only as Paul's appeal grounded in the love of the Spirit.
-- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
-- The corrected 120-query inventory remains unchanged.
-- No production code, routing behavior, package, or release artifact is changed.
-- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
-
-
-## Z. Owner-approved Group 9 source-context dispositions — 2026-12-23
-
-Under the owner's standing advance approval for recommendations in this source-context reconciliation workflow, the following Group 9 dispositions are accepted and recorded. This is research-review approval only; it does not authorize edits to the controlling 250-point source.
-
-| Point | Approved wording or disposition | Context and qualification |
-|---:|---|---|
 | 55 | Remove the claim that the Spirit “convicts through the simplicity of speech.” If retained separately, state: **Paul's speech and preaching were in demonstration of the Spirit and of power, not with enticing words of man's wisdom** (1 Cor. 2:4). | First Corinthians 2:4 describes Paul's preaching in demonstration of the Spirit and power. It does not say that the Spirit convicts through simplicity of speech. |
 | 56 | Retain the explicit revelation claim, narrowed to: **“God hath revealed them unto us by his Spirit”** (1 Cor. 2:10); compare the purpose that believers might know the things freely given to them of God (1 Cor. 2:12). | First Corinthians 2:9–12 says the Spirit searches the deep things of God, reveals what God has prepared, and is received so that believers might know the things freely given by God. Avoid the broader wording “only the Spirit is capable of revealing” as a separate claim beyond the passage's wording. |
 | 57 | Retain the teaching claim from 1 Corinthians 2:13: **“which the Holy Ghost teacheth.”** Remove 1 Corinthians 12:13 from this teaching point and treat it separately as the Spirit's baptism of believers into one body. | First Corinthians 2:13 explicitly says the Holy Ghost teaches; 1 Corinthians 12:13 concerns baptism by one Spirit into one body, not teaching. The two references should not be combined as proof of one action. |
 | 58 | Narrow to the direct clause: **“comparing spiritual things with spiritual”** (1 Cor. 2:13), keeping it in the context of the preceding statement that the Holy Ghost teaches. | The clause occurs in 1 Corinthians 2:13. Retain the KJV wording and avoid adding a separate mechanism or explanatory claim not stated in the verse. |
 | 59 | Replace “He helps us to discern the spiritual things of God” with the passage's wording: **“they are spiritually discerned”** (1 Cor. 2:14). | First Corinthians 2:14 says the things of the Spirit of God are spiritually discerned and that the natural man receiveth them not. The verse describes the manner of discernment; it does not grammatically state that the Spirit “helps us” to discern them. Read this with the contrast and context in 1 Corinthians 2:10–16. |
-
-### Z.1 Change-control boundary
-
-- Group 9 points 55–59 are accepted under the owner's standing advance approval for recommendations in this source-context reconciliation workflow.
-- Point 55 is narrowed to Paul's preaching in demonstration of the Spirit and power; the unsupported “convicts through simplicity” claim is removed.
-- Point 56 retains the explicit revelation by the Spirit and the stated purpose of knowing what God has freely given.
-- Point 57 retains the Holy Ghost's teaching in 1 Corinthians 2:13 and separates the baptismal statement in 1 Corinthians 12:13.
-- Point 58 preserves the KJV clause in its teaching context.
-- Point 59 is restated as “they are spiritually discerned,” without assigning the verse an additional grammatical claim that the Spirit helps believers discern.
-- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
-- The corrected 120-query inventory remains unchanged.
-- No production code, routing behavior, package, or release artifact is changed.
-- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
-
-
-## AA. Owner-approved Group 10 source-context dispositions — 2026-12-23
-
-Under the owner's standing advance approval for recommendations in this source-context reconciliation workflow, the following Group 10 dispositions are accepted and recorded. This is research-review approval only; it does not authorize edits to the controlling 250-point source.
-
-| Point | Approved wording or disposition | Context and qualification |
-|---:|---|---|
 | 60 | Retain with the direct wording: **“ye are washed, but ye are sanctified, but ye are justified in the name of the Lord Jesus, and by the Spirit of our God”** (1 Cor. 6:11). | First Corinthians 6:11 explicitly connects the Spirit of God with the believers' washing, sanctification, and justification. Preserve the verse's full coordinated wording rather than isolating “spiritually cleanses” as though it were the verse's only statement. |
 | 61 | Retain the justification statement with its full wording and relationship: **“ye are justified in the name of the Lord Jesus, and by the Spirit of our God”** (1 Cor. 6:11). | The verse explicitly names justification and associates it with the name of the Lord Jesus and the Spirit of our God. Do not omit either relationship or imply that the Spirit alone is named as the agent. |
 | 62 | Retain the existing corrected wording: **God raised up the Lord Jesus and will also raise believers by His power** (1 Cor. 6:14); **“he which raised up the Lord Jesus shall raise up us also by Jesus”** (2 Cor. 4:14). Do not attribute these statements directly to the Spirit. | The cited verses name God and His power, and in 2 Corinthians 4:14 say God will raise believers by Jesus. Neither verse explicitly identifies the Spirit as the agent of this resurrection. |
 | 63 | Retain the direct statement: **“he that is joined unto the Lord is one spirit”** (1 Cor. 6:17), but do not describe the Spirit as the grammatical agent who joins the believer to the Lord. | First Corinthians 6:17 states the believer's union with the Lord as “one spirit”; it does not explicitly identify the Spirit as the agent performing the joining. |
 | 64 | Remove the Spirit attribution. Retain the distinct statement: **“one God, the Father, of whom are all things, and we in him; and one Lord Jesus Christ, by whom are all things, and we by him”** (1 Cor. 8:6). | First Corinthians 8:6 names the Father as the one “of whom are all things” and the Lord Jesus Christ as the one “by whom are all things.” The verse does not mention the Holy Spirit or say that all things are “through the Spirit.” |
-
-### AA.1 Change-control boundary
-
-- Group 10 points 60–64 are accepted under the owner's standing advance approval for recommendations in this source-context reconciliation workflow.
-- Points 60 and 61 retain the explicit Spirit-related wording of 1 Corinthians 6:11, preserving the full relationships stated in the verse.
-- Point 62 remains a statement about God's raising work and is not attributed to the Spirit on the cited evidence.
-- Point 63 remains a statement of union with the Lord, not an explicit action by which the Spirit joins the believer.
-- Point 64 is corrected to preserve the Father/Christ wording of 1 Corinthians 8:6 without adding the Spirit.
-- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
-- The corrected 120-query inventory remains unchanged.
-- No production code, routing behavior, package, or release artifact is changed.
-- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
-
-
-## AB. Owner-approved Final Group source-context dispositions — points 65–250 — 2026-12-23
-
-This is the single consolidated final review group for every remaining numbered source point, 65–250 inclusive. The owner's standing advance approval applies to the research-review recommendations below. Each point is accounted for individually; ranges are grouped only where the same contextual disposition applies. This is research-review approval only and does not authorize editing the controlling source or the corrected 120-query inventory.
-
-| Point(s) | Approved wording or disposition | Context and qualification |
-|---:|---|---|
 | 65 | Remove as a Holy Spirit action. | 1 Corinthians 9:27 concerns Paul's discipline of his body; it does not say the Spirit subdues a sin-cursed body to a regenerated soul. |
 | 66 | Retain: **“by one Spirit are we all baptized into one body”** (1 Cor. 12:13). | The verse explicitly identifies the Spirit in the baptism into one body. Preserve the verse's wording and do not add a separate claim about the timing or mechanics beyond the text. |
 | 67 | Remove the claim that the Spirit operates the depths of love in us through the Spirit. | First Corinthians 13:1–7 describes the necessity and character of charity; Colossians 3:14 calls charity the bond of perfectness. Neither passage states the proposed Spirit-agency formulation. |
@@ -1008,17 +907,17 @@ This is the single consolidated final review group for every remaining numbered 
 | 249 | Remove from the numbered Holy Spirit actions, as previously approved. Philemon 1:18 may be retained only as a separate illustration of Paul's offer to charge Onesimus's debt to his own account, not as an action of the Spirit or a direct comparison that establishes Christ's work. | Philemon 1:18 concerns Paul's offer regarding Onesimus's debt; it does not state that the Spirit moves believers to take on others' consequences. |
 | 250 | Do not retain as a numbered Holy Spirit action. Keep the former combined illustration material classified separately in Appendix B, as an editorial review aid only; it does not authorize expansion of the final 126-query set. | This point is an editorial grouping rather than a discrete biblical action. Preserve the previously approved boundary around the inventory and the separate treatment of the illustrations. |
 
-### AB.1 Consolidation and change-control boundary
+### W.1 Final consolidated disposition and change-control boundary
 
-- This single final group covers every remaining source point from 65 through 250 inclusive (186 points); no further five-point groups are planned.
-- Points 80–81, 92–95, 112–114, 115–116, 128–130, 143–144, 149–151, 156–158, 161–162, 165–166, 168–170, 173–174, 177–178, 181–182, 183–184, 186–187, 188–190, 192–194, 196–197, 198–203, 205–206, 212–217, 218–219, 220–226, 227–228, 232–233, 234–239, and 242–243 are consolidated only where their common subject or shared context warrants it; the individual point numbers remain explicitly accounted for above.
-- Explicit Spirit statements are retained where the cited wording supports them, including points 66, 74, 78–80, 88, 97, 101, 104–109, 111, 119–121, 127, 132, 137, 139–140, 146, 155, 159, 167, 191, 193, 195, 218, 230 (qualified), 231, and 246.
-- Claims that assign Spirit agency where the cited verses name God, Christ, Paul, grace, the Word, or the believer as the subject are corrected, separated, or removed as specified above.
-- Previously approved dispositions remain controlling where repeated here, including points 75, 89, 98, 126–127, 147, 152, 163, 193, 196–197, and 249.
-- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
-- The corrected 120-query inventory remains unchanged. No phrase is added, removed, or reinstated in that inventory by this review.
+- All remaining review recommendations formerly distributed across Groups 6–10 and the points 65–250 review are accepted and recorded together as this single consolidated group.
+- The five points formerly shown as Group 6 (14, 16, 18, 43, and 44) are included in this same table; no further point-by-point approval batches are planned.
+- The subsequent point dispositions preserve explicit Spirit statements where the cited KJV wording supports them and remove, narrow, or separate claims where the cited passage names another agent or does not state the proposed Spirit action.
+- Consolidations of multiple numbered points do not erase their individual point coverage; the point labels in the table preserve that accounting.
+- Previously owner-approved decisions in Sections Q–V remain controlling and are not changed by this consolidation.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` is not changed by this research-review consolidation.
+- The corrected 120-query inventory is not changed. No query is added, removed, or reinstated.
 - No production code, routing behavior, package, or release artifact is changed.
-- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+- PR #1496 remains open, draft, and unmerged. No merge or release is authorized.
 
 
 ## Final audit corrections applied to the controlling source — 2026-12-23
