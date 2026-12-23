@@ -1,7 +1,7 @@
 {
   "title": "Consolidated Owner Review — 30 Previously Flagged Routing Anchors",
-  "status": "RESEARCH_RECOMMENDATIONS_ONLY",
-  "inventoryBlobSha": "60b44efca06f9d52e73c389eebd50c6510cca424",
+  "status": "OWNER REVIEW COMPLETE — four validated replacements accepted and applied",
+  "inventoryBlobSha": "293752a05c5fe7def7fd4ec9049beba3d95ec471",
   "sourceBlobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
   "recommendationCounts": {
     "DIRECT": 26,
@@ -74,7 +74,9 @@
       "validationVerseUrl": "https://www.blueletterbible.org/kjv/rom/14/19/s_1060019",
       "validationHttpStatus": 200,
       "validationUniqueKjvVerseLinkCount": 1,
-      "validationExactPhraseVerseCount": 1
+      "validationExactPhraseVerseCount": 1,
+      "ownerDecision": "ACCEPTED_AND_APPLIED",
+      "currentInventoryPhrase": "follow after the things which make for peace"
     },
     {
       "index": 16,
@@ -140,7 +142,9 @@
       "validationVerseUrl": "https://www.blueletterbible.org/kjv/eph/3/20/s_1100020",
       "validationHttpStatus": 200,
       "validationUniqueKjvVerseLinkCount": 1,
-      "validationExactPhraseVerseCount": 1
+      "validationExactPhraseVerseCount": 1,
+      "ownerDecision": "ACCEPTED_AND_APPLIED",
+      "currentInventoryPhrase": "do exceeding abundantly above all that we ask or think"
     },
     {
       "index": 33,
@@ -166,7 +170,9 @@
       "validationVerseUrl": "https://www.blueletterbible.org/kjv/phl/2/15/s_1105015",
       "validationHttpStatus": 200,
       "validationUniqueKjvVerseLinkCount": 1,
-      "validationExactPhraseVerseCount": 1
+      "validationExactPhraseVerseCount": 1,
+      "ownerDecision": "ACCEPTED_AND_APPLIED",
+      "currentInventoryPhrase": "among whom ye shine as lights in the world"
     },
     {
       "index": 43,
@@ -232,7 +238,9 @@
       "validationVerseUrl": "https://www.blueletterbible.org/kjv/1ti/1/5/s_1120005",
       "validationHttpStatus": 200,
       "validationUniqueKjvVerseLinkCount": 1,
-      "validationExactPhraseVerseCount": 1
+      "validationExactPhraseVerseCount": 1,
+      "ownerDecision": "ACCEPTED_AND_APPLIED",
+      "currentInventoryPhrase": "charity out of a pure heart"
     },
     {
       "index": 55,
@@ -647,5 +655,40 @@
     "checkpointBlobSha": "2aa41643406a41351a1b2de0674ad6fd96827ffd",
     "productionRoutingChanged": false
   },
-  "point14OwnerDecision": "All related source references are retained in the inventory reference field: Rom 8:11; Rom 6:4; Col 2:12. The exact phrase search result remains Rom 8:11."
+  "point14OwnerDecision": "All related source references are retained in the inventory reference field: Rom 8:11; Rom 6:4; Col 2:12. The exact phrase search result remains Rom 8:11.",
+  "replacementDecision": {
+    "decision": "ACCEPTED_AND_APPLIED",
+    "date": "2026-12-23",
+    "count": 4,
+    "items": [
+      {
+        "sourcePoint": 49,
+        "from": "follow after the things",
+        "to": "follow after the things which make for peace",
+        "reference": "Rom 14:19",
+        "validationPassed": true
+      },
+      {
+        "sourcePoint": 131,
+        "from": "do exceeding abundantly above",
+        "to": "do exceeding abundantly above all that we ask or think",
+        "reference": "Eph 3:20",
+        "validationPassed": true
+      },
+      {
+        "sourcePoint": 157,
+        "from": "in the midst of a crooked",
+        "to": "among whom ye shine as lights in the world",
+        "reference": "Phl 2:15",
+        "validationPassed": true
+      },
+      {
+        "sourcePoint": 211,
+        "from": "charity out of a",
+        "to": "charity out of a pure heart",
+        "reference": "1Ti 1:5",
+        "validationPassed": true
+      }
+    ]
+  }
 }
