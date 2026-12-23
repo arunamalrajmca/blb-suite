@@ -74,9 +74,9 @@ function quoteBlbCriteriaClauses(value) {
   for (let i = 0; i < source.length; i++) {
     if (source[i] === '"') { inDoubleQuotes = !inDoubleQuotes; continue; }
     if (inDoubleQuotes) continue;
-    const match = source.slice(i).match(/^(AND|OR|NOT)\\b/i);
-    if (!match || (i > 0 && /[\\w]/.test(source[i - 1])) ||
-        (i + match[0].length < source.length && /[\\w]/.test(source[i + match[0].length]))) continue;
+    const match = source.slice(i).match(/^(AND|OR|NOT)\b/i);
+    if (!match || (i > 0 && /[\w]/.test(source[i - 1])) ||
+        (i + match[0].length < source.length && /[\w]/.test(source[i + match[0].length]))) continue;
     const left = source.slice(start, i).trim();
     if (!left) return null;
     const quotedLeft = quoteOneBlbCriteriaClause(left);
@@ -761,13 +761,13 @@ function parseSearchInputForFallback(text) {
   const lower = text.toLowerCase();
   let criteria = text, bookNumber = null, csr = null, matches = [];
   SEARCH_RANGES.forEach(r => {
-    const re = new RegExp("\\b" + r.keyword + "\\b","g");
+    const re = new RegExp("\b" + r.keyword + "\b","g");
     let m; while ((m=re.exec(lower))) matches.push({type:"range",value:r.csr,start:m.index,end:m.index+m[0].length});
   });
   bookData.forEach(b => {
     [...new Set([b.name,b.urlKey,b.bookNumber,...(b.aliases||[])])].forEach(id => {
       const safe = id.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-      const re = new RegExp("\\b"+safe+"\\b","g");
+      const re = new RegExp("\b"+safe+"\b","g");
       let m; while ((m=re.exec(lower))) matches.push({type:"book",value:b.bookNumber,start:m.index,end:m.index+m[0].length});
     });
   });
@@ -859,7 +859,7 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   // direct navigation is safe only when every matching term points to the
   // same single KJV verse.
   const normalizedSource = quoteBlbCriteriaClauses(source);
-  if (!normalizedSource) return null;
+  if (!normalizedSource || /"\\s+(?:AND|NOT)\\s+"/i.test(normalizedSource)) return null;
   const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
   const terms = (quotedTerms.length ? quotedTerms : [source])
     .map(normalizeOmniboxSearchPhrase).filter(Boolean);
