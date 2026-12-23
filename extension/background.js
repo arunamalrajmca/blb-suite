@@ -5837,10 +5837,12 @@ function normalizeMixedReferenceResidualText(text) {
   // Reference labels can leave their surrounding conjunction behind:
   // "Philippians 2:12 and John 3:16 — free gift" becomes
   // "and — free gift" after the references and cited verse wording are removed.
-  // Strip only boundary connectors; preserve conjunctions inside authored prose.
+  // Strip only boundary connectors and punctuation/symbols; preserve all
+  // conjunctions and special characters inside authored prose.
   return String(text || '')
-    .replace(/^\s*(?:(?:[,;&:()[\]{}.!?\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
-    .replace(/(?:\s*\b(?:and|or)\s*(?:[,;&:()[\]{}.!?\-–—]+\s*)*)+$/i, '')
+    .replace(/^[\p{P}\p{S}\s]*(?:(?:and|or)\b[\p{P}\p{S}\s]*)+/iu, '')
+    .replace(/[\p{P}\p{S}\s]*(?:(?:and|or)\b[\p{P}\p{S}\s]*)+$/iu, '')
+    .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '')
     .trim();
 }
 
