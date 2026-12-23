@@ -1055,3 +1055,15 @@ The corrected inventory was compared with the updated 250-point source without c
 Both proposed replacements were checked against the repository KJV corpus and match the cited verse as exact continuous phrases. Neither contains standalone `and`.
 
 **Disposition:** Record these two as proposed inventory phrase corrections only. The corrected 120-query inventory file has not been edited; its row count, source-point membership, and approved research-baseline status remain unchanged pending the owner's approval of these exact phrase substitutions. No final-126 membership decision is made.
+
+
+## Owner-approved 120-query inventory phrase corrections applied — 2026-12-23
+
+The owner approved both proposed phrase substitutions. They have been applied to the corrected inventory file on the diagnostics branch and verified:
+
+- Row 19 / point 90: `cleanse ourselves from all filthiness of the flesh` (2 Cor. 7:1).
+- Row 52 / point 208: `to the obtaining of the glory of our Lord Jesus Christ` (2 Thess. 2:14).
+
+The corrected inventory remains exactly 120 rows and 120 distinct query phrases mapped to 115 source-point IDs. All row numbers 1–120 are present, no query contains standalone `and`, and the three deferred phrases remain excluded. No final-126 membership expansion was made.
+
+The inventory file is maintained in the diagnostics branch / PR #1486; it is not added to PR #1496. The source-context review and updated 250-point source remain in PR #1496. Both PRs remain draft and unmerged.
