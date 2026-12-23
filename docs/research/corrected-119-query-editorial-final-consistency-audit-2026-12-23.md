@@ -58,7 +58,7 @@ Apply only these three narrow dispositions to a new proposed revision:
 2. Remap row 103 from point 183 to point 184.
 3. Keep row 100 / point 167, but narrow its reference field to Colossians 1:8.
 
-Expected result: **114 entries**, with the same 112 distinct source points unless the removal causes that count to decrease (point 250 was represented only by the removed row, so the expected distinct-point count becomes 111). The phrase count and point count should be recomputed after the changes rather than assumed.
+Expected result: **114 entries**, with the same 112 distinct source points unless the removal causes that count to decrease (point 250 was represented only by the removed row, so the expected distinct-point count becomes 110). The phrase count and point count should be recomputed after the changes rather than assumed.
 
 ## What this audit does not do
 
