@@ -161,6 +161,18 @@ test('mixed references with trailing prose preserve the complete free gift Crite
   expect(actualQuery).toContain('free gift');
 });
 
+test('mixed-reference residual cleanup excludes boundary special characters but preserves internal prose', async ({ extensionWorker }) => {
+  const selection = 'Philippians 2:12 and John 3:16 — @#$% free gift +++';
+  const result = await captureMixedReferenceDestinations(extensionWorker, selection);
+  expect(result.multiVerseCalls).toHaveLength(1);
+  const criteria = result.destinations.find(item => item.url.includes('Criteria='));
+  expect(criteria).toBeTruthy();
+  const actualQuery = mixedReferenceCriteriaQueryFromUrl(criteria.url);
+  expect(actualQuery).toContain('free gift');
+  expect(actualQuery).not.toMatch(/[@#$%+]/);
+  expect(actualQuery).not.toMatch(/\b(?:and|or)\b/i);
+});
+ 
 test('ambiguous mixed-reference residual wording retains the classifier Criteria query', async ({ extensionWorker }) => {
   const selection = 'Romans 3:23, John 3:16, and the Lord Jesus Christ';
   const result = await captureMixedReferenceDestinations(extensionWorker, selection);
