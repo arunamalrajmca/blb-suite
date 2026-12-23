@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-23  
 **Status:** implementation proposal and test-only review diff; focused CI passed 114/114 routing cases; not merged and not released.  
-**Baseline:** `main` at `55bcc438f9a33dfed5270742f30862051fdb9d56`.  
+**Baseline:** `main` at `c096ae07c484e6755684dba05997b6df1bf7680e`.  
 **Controlling inventory:** 114 entries; Markdown blob `293752a05c5fe7def7fd4ec9049beba3d95ec471`.  
 **Routing decisions:** `controlling-114-query-routing-decisions-2026-12-23.json`, blob `a67ed00ec9d7f811c8e12675de842fd9d66e641b`.  
 **Approved source:** 250-point source blob `6d6a184a12eb9d148f38a697e207a120ad06448f`.
