@@ -42,6 +42,17 @@ test('workflow and checkpoint-only edits skip package and runtime regression wor
   }
 });
 
+test('test-only fixtures do not trigger production browser or package regression groups', () => {
+  for (const path of [
+    'tests/fixtures/source-review-correction-validation.js',
+    'tests/fixtures/source-review-correction-validation.json'
+  ]) {
+    assert.equal(isNonRuntimePath(path), true, path);
+    assert.equal(requiresPackageValidation(path), false, path);
+    assert.equal(requiresPackageRegression(path), false, path);
+  }
+});
+
 test('runtime and regression-suite inputs still require package validation and package regressions', () => {
   for (const path of [
     'extension/background.js',
