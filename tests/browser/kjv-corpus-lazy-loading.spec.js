@@ -538,7 +538,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         },
         {
           query: '"Eutychus" OR "phrase not found in the KJV corpus"',
-          expected: `${BLB_HOME_URL}kjv/act/20/9/`
+          expected: criteriaUrl('"Eutychus" OR "phrase not found in the KJV corpus"')
         }
       ];
       try {
