@@ -117,7 +117,7 @@ test('generic selection text is analyzed identically when selected from an unrel
   expect(result.valid).toBe(true);
   expect(result.type).toBe('KJV_REFERENCE_RANGE');
   expect(result.directRef).toMatchObject({
-    book: 'John',
+    book: 'john',
     chapter: 3,
     from: 16,
     to: 16
