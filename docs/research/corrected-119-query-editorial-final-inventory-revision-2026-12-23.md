@@ -1,6 +1,6 @@
 # Final Editorial Inventory Revision — Corrected 119-Query Set
 
-**Status:** Final consistency corrections applied; all 21 revised phrases live-validated. This remains a separate research copy, not the controlling inventory.
+**Status:** PROMOTED — this verified 114-entry revision was approved and promoted to the controlling research inventory on 2026-12-23. The controlling path is `final-126-corrected-120-query-inventory.md`.
 
 - Baseline: `final-126-corrected-120-query-inventory.md` (d789c52e8b6a513d2a398ee67046ae5042244b77)
 - Approved source: `docs/research/revised-holy-spirit-250-point-source.md` (6d6a184a12eb9d148f38a697e207a120ad06448f)
@@ -157,4 +157,4 @@
 
 The phrase text of the remaining entries is unchanged. The previously completed 21/21 live validation of changed phrases remains applicable; these final corrections did not add or revise any search phrase.
 
-This revision remains separate from the controlling inventory and approved source. It does not authorize production implementation, PR merge, or release.
+This revision was promoted to the controlling research inventory at `final-126-corrected-120-query-inventory.md`. The approved 250-point source remains unchanged. Promotion does not authorize production implementation, PR merge, or release.
