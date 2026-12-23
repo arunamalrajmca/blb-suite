@@ -562,3 +562,53 @@ A row-level parse of the recovered corrected inventory confirms **120 numbered r
 The corrected-inventory consolidation note separately identifies the three removed semantic duplicate rows: point 29 (retain the fuller Romans 8:15 Spirit-of-adoption phrase), point 84 (retain the fuller 2 Corinthians 4:16 inward-man renewal phrase), and point 243 (retain the fuller Titus 2:7 pattern-of-good-works phrase). These are distinct from the historical query-pair duplicates #23/#24, #70/#71, and #64/#65 recorded in the earlier 126-candidate consolidation table. Do not re-add removed duplicates or collapse the five multi-row source points above.
 
 This audit reconciles the arithmetic: 120 query rows map to 115 distinct source-point IDs because five source points intentionally have two rows each. It does not approve the inventory for production or change any row's doctrinal qualification.
+
+
+## Q. Owner-approved editorial decisions — 2026-12-23
+
+The owner has approved the following four editorial decisions. This section records the approved research disposition and proposed wording only. It does **not** edit the controlling 250-point source or the recovered corrected 120-query inventory.
+
+### Q.1 Point 193 — correct the citation and narrow the wording
+
+**Approved proposed replacement:**
+
+> Believers received the word in much affliction, with joy of the Holy Ghost (1 Thess. 1:6).
+
+The invalid citation 1 Thessalonians 1:16 is corrected in the proposal to 1 Thessalonians 1:6. The replacement follows the verse's actual wording and avoids the broader agency formulation “He helps us to suffer with joy.” The captured KJV text explicitly connects the believers' reception of the word in much affliction with joy of the Holy Ghost.
+
+### Q.2 Point 249 — remove from the numbered Holy Spirit claims
+
+**Approved disposition:** Remove point 249 from the numbered list of Holy Spirit actions. Do not retain the original claim with a qualification as though Philemon 1:18 established Spirit agency.
+
+The likely intended reference is Philemon 1:18. Preserve it, if useful, only as a separate contextual illustration: Paul offers to charge Onesimus's debt to his own account. The verse does not state that the Holy Spirit moves believers to take on the consequences of others, nor does it independently establish the comparison to Christ. The illustration must not be counted as a direct Holy Spirit action or as a query anchor for that claim.
+
+### Q.3 Points 173 and 174 — separate the two Colossians clauses
+
+**Approved proposed wording:**
+
+- **173.** All things were created by Jesus Christ and for Him (Col. 1:16).
+- **174.** By Christ all things consist (Col. 1:17).
+
+Point 173 is narrowed to the creation statement in Colossians 1:16; point 174 retains the distinct consistency statement in Colossians 1:17. This removes the duplicated Colossians 1:17 clause from point 173. Both are Christological statements and must not be presented as explicit actions performed by the Holy Spirit. Their eventual placement should reflect that qualification.
+
+### Q.4 Corrected 120-query inventory — approve as the research baseline; defer the three additional anchors
+
+**Approved status:** Accept the corrected 120-query inventory as the approved research baseline for reconciliation. This approval does not make it a frozen production specification or authorize production implementation.
+
+The audited inventory contains 120 distinct query rows mapped to 115 source-point IDs. Preserve the five legitimate repeated source-point IDs (3, 49, 90, 110, and 238) as separate clause/cross-reference rows, and preserve the three semantic duplicate removals (points 29, 84, and 243).
+
+**Do not add the three later validated phrases at this stage:**
+
+- `labour of love` — point 188.
+- `patience of hope in our Lord Jesus Christ` — point 188.
+- `everlasting consolation` — point 209.
+
+These phrases have live retrieval evidence, but their passages do not explicitly identify the Holy Spirit as the agent producing the stated qualities or benefits. The inventory already contains `work of faith` for point 188 and `good hope through grace` for point 209. Keep the three additional phrases as separately validated, deferred diagnostic anchors; do not include them in the approved 120-row baseline or describe 123 as the approved count.
+
+### Q.5 Change-control boundary
+
+- These four decisions are approved for the research documentation and proposed source-correction layer.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The recovered corrected 120-query inventory file remains unchanged; its approval here is a research-baseline decision, not permission to edit its rows or convert it into a production specification.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
