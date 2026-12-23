@@ -1094,6 +1094,8 @@ The two owner-approved KJV corrections remain:
 - Row 19 / point 90: `cleanse ourselves from all filthiness of the flesh` (2 Cor. 7:1).
 - Row 52 / point 208: `to the obtaining of the glory of our Lord Jesus Christ` (2 Thess. 2:14).
 
+The two corrected strings were checked against the repository KJV corpus as exact continuous wording. **A fresh live BLB Criteria Search was not completed for these two corrected strings in this cross-check.** The inventory retains its prior BLB evidence records; those records should not be represented as a new live run of the corrected strings.
+
 The three deferred phrases remain excluded. No final-126 membership decision or production specification is created by this cross-check.
 
 ### Artifact and PR boundaries
