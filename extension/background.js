@@ -1294,6 +1294,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
   if (f.searchCriteria && !criteriaUrl) { redirectToHomepage(); return; }
   let url = criteriaUrl;
   if (f.searchCsr!==null) url += `&csr=${f.searchCsr}`;
+  else if (f.searchBookNumber!==null) url += `#s=s_primary_${f.searchBookNumber}_1`;
   chrome.tabs.update({url});
 }
 
