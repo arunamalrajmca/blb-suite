@@ -1,0 +1,239 @@
+const { test, expect } = require('./fixtures');
+
+// These fixtures intentionally use ordinary article-style prose and no
+// Holy-Spirit source-point IDs or curated inventory phrases. They exercise
+// the shared corpus-driven classifier as a general selected-text service.
+
+test('generic classifier resolves an exact KJV clause from ordinary article prose', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb('For God so loved the world');
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('KJV_REFERENCE_RANGE');
+  expect(result.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
+
+test('generic classifier recognizes explicit references embedded in unrelated prose', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    const selection = [
+      'An article may discuss several passages without following a curated topic list.',
+      'The writer refers to John 3:16 and Romans 1:17.',
+      'The surrounding explanation is ordinary editorial prose.'
+    ].join(' ');
+    return extractBibleRefsFromSelectedTextUncached(selection).map(ref => ({
+      book: ref.book,
+      chapter: ref.chapter,
+      from: ref.from,
+      to: ref.to
+    }));
+  });
+
+  expect(result).toEqual([
+    { book: 'john', chapter: 3, from: 16, to: 16 },
+    { book: 'romans', chapter: 1, from: 17, to: 17 }
+  ]);
+});
+
+test('generic classifier preserves an independent KJV clause alongside an explicit citation', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    return classifySelectionForBlb(
+      'The article cites John 3:16. The just shall live by faith.'
+    );
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(result.refs).toHaveLength(1);
+  expect(result.refs[0]).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+  // The residual scanner emits independently searchable contiguous KJV
+  // fragments as OR terms; the complete selected clause remains in residual
+  // text, and both exact fragments must survive in the Criteria query.
+  expect(result.remainingText).toContain('The just shall live by faith');
+  expect(result.kjvPassageQuery).toContain('live by faith');
+  expect(result.kjvPassageQuery).toContain('the just shall');
+  expect(result.remainingText).not.toMatch(/John\s+3\s*:\s*16/i);
+});
+
+test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    return classifySelectionForBlb(
+      'This article compares several historical publishing methods and explains how modern readers organize research notes.'
+    );
+  });
+
+  expect(result.valid).toBe(false);
+  expect(['INVALID', 'NON_KJV_SINGLE_WORD']).toContain(result.type);
+});
+
+test('generic selection text is analyzed identically when selected from an unrelated webpage origin', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.innerHTML = [
+      '<h2>Notes from an unrelated article</h2>',
+      '<p>Readers may encounter this statement in any ordinary webpage:</p>',
+      '<p id="generic-kjv-selection">For God so loved the world</p>'
+    ].join('');
+    document.body.append(article);
+    const target = document.getElementById('generic-kjv-selection');
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+
+  const result = await extensionWorker.evaluate(async text => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb(text);
+  }, selectedText);
+
+  expect(selectedText).toBe('For God so loved the world');
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('KJV_REFERENCE_RANGE');
+  expect(result.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
+
+test('generic normalization preserves meaningful boundaries in multiline and Unicode selections', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    const input = 'Article note:\n\u00A0For God so loved the world\u2014John 3:16';
+    const normalized = normalizeSelectedScriptureText(input);
+    const refs = extractBibleRefsFromSelectedTextUncached(normalized).map(ref => ({
+      book: ref.book,
+      chapter: ref.chapter,
+      from: ref.from,
+      to: ref.to
+    }));
+    return { normalized, refs };
+  });
+
+  expect(result.normalized).toBe('Article note: For God so loved the world—John 3:16');
+  expect(result.refs).toEqual([
+    { book: 'john', chapter: 3, from: 16, to: 16 }
+  ]);
+});
+
+test('generic selection from an unrelated webpage routes through the shared action to its unique verse', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'For God so loved the world';
+    document.body.append(paragraph);
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+  expect(selectedText).toBe('For God so loved the world');
+
+  const outcome = await extensionWorker.evaluate(async ({ text, sourceUrl }) => {
+    const sourceTab = (await chrome.tabs.query({ url: sourceUrl }))[0];
+    if (!sourceTab?.id) throw new Error('The unrelated source webpage tab was not found');
+    const result = await openSharedSelectionAction({
+      tabId: sourceTab.id,
+      tabUrl: sourceUrl,
+      text,
+      contextualReferenceResolved: true,
+      behavior: { activeIfNew: true, activateExisting: true }
+    });
+    const tabs = await chrome.tabs.query({});
+    return {
+      result,
+      destinations: tabs
+        .filter(tab => String(tab.url || tab.pendingUrl || '').includes('/kjv/jhn/3/16/'))
+        .map(tab => ({ active: !!tab.active, url: tab.url || tab.pendingUrl || '' }))
+    };
+  }, { text: selectedText, sourceUrl: page.url() });
+
+  expect(outcome.result.ok).toBe(true);
+  expect(outcome.destinations.length).toBeGreaterThan(0);
+  expect(outcome.destinations.some(tab => tab.active)).toBe(true);
+});
+
+test('generic KJV clause from an unrelated webpage opens Criteria Search when its verse match is ambiguous', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'The just shall live by faith';
+    document.body.append(paragraph);
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+
+  const outcome = await extensionWorker.evaluate(async ({ text, sourceUrl }) => {
+    const sourceTab = (await chrome.tabs.query({ url: sourceUrl }))[0];
+    if (!sourceTab?.id) throw new Error('The unrelated source webpage tab was not found');
+    const searchBase = BLB_SEARCH_URL;
+    const result = await openSharedSelectionAction({
+      tabId: sourceTab.id,
+      tabUrl: sourceUrl,
+      text,
+      contextualReferenceResolved: true,
+      behavior: { activeIfNew: true, activateExisting: true }
+    });
+    const tabs = await chrome.tabs.query({});
+    return {
+      result,
+      searchBase,
+      searches: tabs
+        .filter(tab => String(tab.url || tab.pendingUrl || '').startsWith(searchBase))
+        .map(tab => ({ active: !!tab.active, url: tab.url || tab.pendingUrl || '' }))
+    };
+  }, { text: selectedText, sourceUrl: page.url() });
+
+  expect(outcome.result.ok).toBe(true);
+  expect(outcome.searches.length).toBeGreaterThan(0);
+  expect(outcome.searches.some(tab => new URL(tab.url).searchParams.has('Criteria'))).toBe(true);
+});

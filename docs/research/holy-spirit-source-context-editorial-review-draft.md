@@ -1016,3 +1016,64 @@ After the final source/inventory cross-check, the owner manually opened the offi
 **Validation method:** User manually opened the official BLB KJV Criteria Search links and reported that each opens its respective verse. This is direct user-reported manual live validation, not an automated Playwright run or a result captured by the local batch runner.
 
 These two corrected phrases therefore have fresh live BLB confirmation in addition to the repository KJV-corpus exact-phrase check. This evidence applies only to these two phrases; it does not constitute a fresh live validation of all 120 inventory queries. The corrected 120-query inventory remains on the separate diagnostics branch and is not added to this PR. No inventory membership, source wording, production code, routing, package, or release artifact is changed by this evidence update. PR #1496 remains draft and unmerged.
+
+
+## Fresh KJV-corpus recheck of the 15 partial-coverage points — 2026-12-23
+
+**Purpose:** Recheck the cited KJV passage context for each of the 15 points already marked as partial candidate coverage. This is a targeted fresh textual/context check, not a new live BLB search and not a claim that every clause in the full 250-point source has now undergone a fresh independent audit.
+
+**Method:** Read the exact original-case verse text and adjacent context from the repository's complete KJV corpus, `extension/kjv-corpus-original-case.js` (31,102 verses; blob `3e3ef498173de5ded023d0bf2382a70683a438f4`). Checked the current source wording at each point against the full cited clause(s), surrounding verses, grammatical subject/agent, and the existing partial-anchor limitation. The current source snapshot checked was blob `6d6a184a12eb9d148f38a697e207a120ad06448f`.
+
+| Point | Fresh KJV context check | Result |
+|---:|---|---|
+| 3 | Romans 1:19–20 says what may be known of God is manifest and that His invisible things, including eternal power and Godhead, are understood through the things made. The passage does not name the Holy Spirit as the agent of creation's witness. | Current source wording is accurate. Existing anchors remain partial because neither independently covers every clause in the passage. |
+| 14 | Romans 6:4 attributes Christ's resurrection to the glory of the Father; Colossians 2:12 says believers are risen with Christ through the faith of the operation of God; Romans 8:11 separately connects the indwelling Spirit with God's quickening of believers' mortal bodies. | Current source correctly separates the statements and agents. The exact phrase anchor does not make Romans 6:4 and Colossians 2:12 additional exact-phrase results. |
+| 32 | Romans 8:23 connects the firstfruits of the Spirit with waiting for adoption and the redemption of the body. First Corinthians 15:38–44 describes the resurrection body; 2 Corinthians 13:4 speaks of Christ living by the power of God and believers living with Him by that power. | Current qualification is accurate: the latter passages add resurrection context but do not all identify the Spirit as agent. |
+| 52 | Romans 15:13 names the God of hope as the one who fills believers with joy and peace in believing; the purpose is that they abound in hope through the power of the Holy Ghost. | Current source preserves the grammatical distinction. A phrase anchored to joy/peace alone remains partial for the hope clause. |
+| 120 | Ephesians 2:21 describes the building growing into a holy temple in the Lord; verse 22 separately says believers are built together for an habitation of God through the Spirit. | Current source accurately retains the explicit Spirit statement. An anchor limited to verse 21 does not cover the distinct habitation clause in verse 22. |
+| 131 | Ephesians 3:16 explicitly says believers are strengthened with might by God's Spirit in the inner man. Verses 17–19 continue Paul's prayer; verse 20 says God is able to do exceeding abundantly above all that we ask or think according to the power working in us, without separately naming the Spirit in that verse. | Current source correctly avoids assigning verse 20's wording independently to the Spirit. The fuller phrase still does not cover the separate power clause. |
+| 136 | Ephesians 4:22–24 gives the putting-off of the old man, renewal in the spirit of the mind, and putting-on of the new man. Colossians 3:8–10 similarly contrasts putting off the old man with putting on the new. | Current source accurately treats these as instructions and does not assign the actions grammatically to the Spirit. An old-man anchor alone does not cover the new-man clause. |
+| 160 | Philippians 3:10–11 records Paul's desire to know Christ, the power of His resurrection, fellowship in His sufferings, and conformity to His death, followed by his statement about attaining the resurrection. | Current source accurately rejects the additional claim that these verses say the Spirit identifies believers with Christ's death for present resurrection living. |
+| 185 | Colossians 4:3–4 concerns Paul's request for an open door to speak the mystery of Christ and make it manifest as he ought to speak. First Thessalonians 1:8 separately describes the word of the Lord sounding out from the Thessalonian believers. | Current source correctly keeps the proclamation references distinct. A Colossians 4:4 anchor does not cover the separate 1 Thessalonians statement. |
+| 197 | Second Thessalonians 2:16–17 names the Lord Jesus Christ and God the Father as those who loved believers and gave everlasting consolation and good hope through grace, followed by the request that they comfort believers' hearts and establish them in every good word and work. | Current source correctly does not attribute this comfort/establishing passage to the Spirit. The anchor to the latter clause does not cover the preceding consolation/good-hope clause. |
+| 210 | Second Thessalonians 3:3 says the Lord is faithful and will establish believers and keep them from evil; verse 5 asks that the Lord direct their hearts into God's love and the patient waiting for Christ. | Current source correctly names the Lord and does not invent the Word or Spirit as the means. The love-of-God phrase alone does not cover the patient-waiting clause. |
+| 231 | Second Timothy 1:13 instructs Timothy to hold fast the form of sound words heard from Paul; verse 14 separately says to keep the committed good thing by the Holy Ghost dwelling in us. | Current source correctly separates the two clauses and their distinct treatment. The Spirit-related anchor does not cover the instruction in verse 13. |
+| 243 | Titus 2:7–8 instructs Titus to show a pattern of good works, uncorruptness, gravity, sincerity, and sound speech that cannot be condemned. | Current source accurately treats these as instructions without naming the Spirit as their agent. The pattern-of-good-works anchor does not cover every qualification in verses 7–8. |
+| 244 | Titus 2:11–12 says the grace of God that brings salvation has appeared and teaches believers to deny ungodliness and worldly lusts and to live soberly, righteously, and godly. | Current source correctly identifies grace, not the Spirit, as the stated teacher. The shorter anchor does not cover the full teaching clause or the separate appearing statement. |
+| 250 | Hebrews 4:10–13 concerns entering God's rest, the warning against unbelief, and the Word of God as quick, powerful, and a discerner of the thoughts and intents of the heart. | Current disposition is correct: this is a Word-of-God illustration, not a numbered Holy Spirit action. Its Appendix B treatment must not be counted as a new source point or query. |
+
+### Recheck outcome
+
+- **15/15** partial-coverage points were rechecked against the cited KJV text and immediate context.
+- **0** new source-wording corrections are indicated by this targeted recheck.
+- **15/15** existing partial-coverage qualifications remain necessary; none should be silently upgraded to full source-point coverage merely because its phrase has a unique BLB destination.
+- Point 120 retains an explicit Spirit statement in Ephesians 2:22; point 14 retains the distinct Spirit-connected quickening statement in Romans 8:11; point 52 retains the Spirit's power in Romans 15:13; point 244 correctly identifies grace as the teacher.
+- This recheck used the repository KJV corpus. It did not run live BLB searches, did not independently assess every point outside this 15-point subset, and does not establish doctrinal approval beyond the textual/context findings stated here.
+- No controlling source wording, corrected inventory, production code, routing, package, or release artifact was changed. No PR was merged or closed.
+
+
+## Full 250-point citation-reference integrity check — 2026-12-23
+
+A separate programmatic integrity pass checked the current numbered source points against the repository's normalized KJV verse corpus, `extension/kjv-corpus-verses.js` (blob `df0076109ae900cebc847d5457ba0ce0496d382a`).
+
+- Numbered source points found: **250/250**, IDs 1–250, no missing IDs.
+- Citation spans parsed from those points: **319**.
+- Individual KJV verse keys checked, expanding same-chapter ranges: **473**.
+- Invalid/missing KJV verse references in the current source citations: **0**.
+- Two non-citation numeral strings in point 153 (`from 1:29` / `to 1:27`) are correction metadata, not active references.
+- Point 193's current citation is 1 Thessalonians 1:6. Its sentence also records the former invalid reference 1:16 as historical correction text; that historical string was not counted as an active citation.
+
+**Interpretation:** This verifies that the numbered source's parsed references resolve to existing KJV verse keys. It does not establish that every claim is contextually or doctrinally correct, that every cross-reference fully supports its point, or that every point has received a fresh independent contextual audit. The targeted 15-point contextual recheck above and the earlier 250-point editorial classification remain distinct evidence layers.
+
+No source wording, inventory, production code, routing, package, or release artifact was changed by this check. No PR was merged or closed.
+
+
+## Current controlling inventory clarification — 2026-12-23
+
+Some earlier sections of this review retain historical references to a “corrected 120-query inventory” and the pre-final 126-candidate work. Those descriptions record the state at the time of those sections and must not be read as the current inventory count.
+
+The current controlling research inventory is the **114-entry** file at `final-126-corrected-120-query-inventory.md` on branch `diagnostics/live-blb-criteria-comparison-results`, blob `293752a05c5fe7def7fd4ec9049beba3d95ec471`. Although the historical filename still contains “120”, the file itself is titled “Controlling KJV Phrase-Query Inventory — 114 Entries” and replaces the former 119-query inventory. It contains 114 distinct phrases mapped to 110 source points; all 114 have archived live BLB evidence. The four owner-approved replacements for source points 49, 131, 157, and 211 are applied.
+
+The controlling audit is `docs/research/controlling-114-query-final-consistency-audit-2026-12-23.md` on the same diagnostics branch (blob `e2eec23f8e024a77318f9c9c2b2dbe64feed39fd`). Use those current artifacts for inventory count, membership, phrase text, and routing reconciliation. The historical 120-query and 126-candidate sections in this review are not current membership lists.
+
+This clarification changes no inventory entry, source wording, production code, routing, package, or release artifact.

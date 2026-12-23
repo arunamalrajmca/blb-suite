@@ -42,7 +42,7 @@ async function ensureKjvCorpusWordIndexLoaded() {
       if (!response.ok) {
         throw new Error('Unable to fetch packaged KJV vocabulary: HTTP ' + response.status);
       }
-      const source = await response.text();
+      const source = (await response.text()).replace(/\r\n?/g, '\n');
       const match = source.match(/const serializedWords = ("(?:\\.|[^"\\])*");/);
       if (!match) throw new Error('Packaged KJV vocabulary has an unexpected format');
       const words = JSON.parse(match[1]).split('\n');
@@ -64,6 +64,86 @@ const SEARCH_RANGES = [{"keyword":"ot","csr":"1"},{"keyword":"torah","csr":"2"},
 const BLB_HOSTNAME = BLBShared.hostnames.blb;
 const BLB_HOME_URL = BLBShared.urls.blbHome;
 const BLB_SEARCH_URL = BLBShared.urls.blbSearch;
+
+function quoteBlbCriteriaClauses(value) {
+  const source = String(value || '').trim();
+  if (!source) return null;
+  const parts = [];
+  let start = 0;
+  let inDoubleQuotes = false;
+  let escaped = false;
+  for (let i = 0; i < source.length; i++) {
+    if (escaped) { escaped = false; continue; }
+    if (inDoubleQuotes && source[i] === '\\') { escaped = true; continue; }
+    if (source[i] === '"') { inDoubleQuotes = !inDoubleQuotes; continue; }
+    if (inDoubleQuotes) continue;
+    // BLB Boolean keywords are explicit uppercase tokens separated by whitespace.
+    // Lowercase natural-language words (and/or/not) and punctuation-adjacent text
+    // remain part of the literal phrase instead of being reinterpreted as syntax.
+    const match = source.slice(i).match(/^(AND|OR|NOT)(?=\s|$)/);
+    if (!match || (i > 0 && !/\s/.test(source[i - 1]))) continue;
+    const left = source.slice(start, i).trim();
+    const operator = match[0].toUpperCase();
+    if (!left) {
+      // NOT is unary and may begin an expression or follow AND/OR.
+      if (operator !== 'NOT') return null;
+      parts.push('NOT');
+    } else {
+      const quotedLeft = quoteOneBlbCriteriaClause(left);
+      if (quotedLeft === null) return null;
+      parts.push(quotedLeft, operator);
+    }
+    i += match[0].length - 1;
+    start = i + 1;
+  }
+  if (inDoubleQuotes) return null;
+  const finalClause = quoteOneBlbCriteriaClause(source.slice(start).trim());
+  if (finalClause === null) return null;
+  parts.push(finalClause);
+  return parts.join(' ');
+}
+function quoteOneBlbCriteriaClause(clause) {
+  const value = String(clause || '').trim();
+  if (!value) return null;
+  if (value.startsWith('"') || value.endsWith('"')) {
+    if (!value.startsWith('"') || !value.endsWith('"') || value.length < 2) return null;
+    let escaped = false;
+    for (let i = 1; i < value.length - 1; i++) {
+      if (escaped) { escaped = false; continue; }
+      if (value[i] === '\\') { escaped = true; continue; }
+      if (value[i] === '"') return null;
+    }
+    return escaped ? null : value;
+  }
+  const unwrapped = value.startsWith("'") && value.endsWith("'") && value.length >= 2
+    ? value.slice(1, -1).trim() : value;
+  if (!unwrapped || unwrapped.includes('"')) return null;
+  return '"' + unwrapped + '"';
+}
+function extractSingleOuterQuotedPhrase(value) {
+  const source = String(value || '').trim();
+  if (source.length < 2) return null;
+  const quote = source[0];
+  if ((quote !== '"' && quote !== "'") || source[source.length - 1] !== quote) return null;
+  let escaped = false;
+  for (let i = 1; i < source.length - 1; i++) {
+    const character = source[i];
+    if (escaped) { escaped = false; continue; }
+    if (character === '\\') { escaped = true; continue; }
+    const wordApostrophe = quote === "'" && character === "'" && i > 0 &&
+      i + 1 < source.length && /[A-Za-z0-9]/.test(source[i - 1]) &&
+      /[A-Za-z0-9]/.test(source[i + 1]);
+    if (character === quote && !wordApostrophe) return null;
+  }
+  return escaped ? null : source.slice(1, -1).trim();
+}
+function buildBlbCriteriaSearchUrl(query) {
+  const quoted = quoteBlbCriteriaClauses(query);
+  if (!quoted) return null;
+  const encoded = encodeURIComponent(quoted).replace(/%20/g, '+')
+    .replace(/[!'()*]/g, character => '%' + character.charCodeAt(0).toString(16).toUpperCase());
+  return BLB_SEARCH_URL + '?Criteria=' + encoded + '&t=KJV#s=s_primary_0_1';
+}
 const bookData = BOOKS;
 const DEFAULT_HOMEPAGE_URL = BLB_HOME_URL;
 
@@ -813,7 +893,10 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   // phrases joined with OR. Resolve the union, not just the first phrase:
   // direct navigation is safe only when every matching term points to the
   // same single KJV verse.
-  const quotedTerms = [...source.matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
+  const normalizedSource = quoteBlbCriteriaClauses(source);
+  if (!normalizedSource || /(?:^|\s)NOT\s+/i.test(normalizedSource) ||
+      /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
+  const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
   const terms = (quotedTerms.length ? quotedTerms : [source])
     .map(normalizeOmniboxSearchPhrase).filter(Boolean);
   if (!terms.length) return null;
@@ -857,7 +940,8 @@ async function openKjvCriteriaQueryDestination(query, tabBehavior = {}) {
     }
   }
 
-  const criteriaUrl = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(String(query || '').trim()).replace(/%20/g, '+')}`;
+  const criteriaUrl = buildBlbCriteriaSearchUrl(query);
+  if (!criteriaUrl) return;
   await openBlbDestination(criteriaUrl, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
 }
 
@@ -1090,16 +1174,13 @@ async function handleBCommand(text, disposition = 'currentTab') {
   // Quoted text is always a literal search phrase. Do not let any word
   // inside the quotes (for example "is" -> Isaiah) be interpreted as a
   // Bible-book command. This applies to both single and double quotes.
-  const quotedMatch = t.match(/^[\s]*([\"\']).*\1[\s]*$/);
-  if (quotedMatch) {
-    const phrase = t.replace(/^[\s]*([\"\'])|([\"\'])[\s]*$/g, "").trim();
+  const phrase = extractSingleOuterQuotedPhrase(t);
+  if (phrase !== null) {
     if (phrase) {
       // Quoting means literal phrase semantics, but it must not bypass the
       // exact single-result optimization. A quoted phrase with exactly one
       // KJV verse match opens that verse directly; multiple/zero matches keep
       // the established native BLB quoted-search behavior.
-      // Multi-word exact phrase matching scans only the normalized verse
-      // entries. Defer the larger word→verse index unless this is a single word.
       if (/\s/.test(normalizeOmniboxSearchPhrase(phrase))) {
         await ensureKjvVerseEntriesLoaded();
       } else {
@@ -1109,7 +1190,8 @@ async function handleBCommand(text, disposition = 'currentTab') {
       if (singleMatch) {
         await openSingleKjvVerse(singleMatch, 'currentTab');
       } else {
-        chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(phrase).replace(/%20/g,"+")}`});
+        const criteriaUrl = buildBlbCriteriaSearchUrl(phrase);
+        if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
       }
       await recordStudySearchTerm(t, expectedStudySessionId);
       return;
@@ -1119,7 +1201,8 @@ async function handleBCommand(text, disposition = 'currentTab') {
   if (low.endsWith(".")) {
     const b=findBestBookMatch(parseInput(low.slice(0,-1)));
     if (b) {
-      chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(b.name).replace(/%20/g,"+")}`});
+      const criteriaUrl = buildBlbCriteriaSearchUrl(b.name);
+      if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
       await recordStudySearchTerm(t, expectedStudySessionId); return;
     }
   }
@@ -1212,16 +1295,18 @@ async function handleBCommand(text, disposition = 'currentTab') {
   // perform the requested safe fallback search instead of sending meaningless
   // text to BLB.
   if (isObviouslyGibberishQuery(t)) {
-    chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=Lord+Jesus+Christ`});
+    const criteriaUrl = buildBlbCriteriaSearchUrl('Lord Jesus Christ');
+    if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
     return;
   }
 
   const f=parseSearchInputForFallback(t);
-  const encoded=f.searchCriteria ? encodeURIComponent(f.searchCriteria).replace(/%20/g,"+") : "";
-  if (!encoded && f.searchBookNumber===null && f.searchCsr===null) { redirectToHomepage(); return; }
-  let url=`${BLB_SEARCH_URL}?Criteria=${encoded}`;
-  if (f.searchCsr!==null) url += `&csr=${f.searchCsr}#s=s_primary_0_1`;
-  else if (f.searchBookNumber!==null) url += `#s=s_primary_${f.searchBookNumber}_1`;
+  const criteriaUrl = f.searchCriteria ? buildBlbCriteriaSearchUrl(f.searchCriteria) : BLB_SEARCH_URL + '?Criteria=';
+  if (!f.searchCriteria && f.searchBookNumber===null && f.searchCsr===null) { redirectToHomepage(); return; }
+  if (f.searchCriteria && !criteriaUrl) { redirectToHomepage(); return; }
+  let url = criteriaUrl;
+  if (f.searchCsr!==null) url = url.replace('#s=s_primary_0_1', `&csr=${f.searchCsr}#s=s_primary_0_1`);
+  else if (f.searchBookNumber!==null) url = url.replace('#s=s_primary_0_1', `#s=s_primary_${f.searchBookNumber}_1`);
   chrome.tabs.update({url});
 }
 
@@ -1229,12 +1314,12 @@ async function handleBCommand(text, disposition = 'currentTab') {
 
 function caseSensitiveNativeSearchUrl(query) {
   const q = String(query || '').trim();
-  let url = `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(q).replace(/%20/g,"+")}`;
-  return url;
+  return buildBlbCriteriaSearchUrl(q);
 }
 
 function openCaseSensitiveNativeSearch(query, disposition = 'currentTab') {
   const url = caseSensitiveNativeSearchUrl(query);
+  if (!url) return false;
   if (disposition === 'newForegroundTab') return openBlbDestination(url, true, true);
   if (disposition === 'newBackgroundTab') return openBlbDestination(url, false, false);
   return chrome.tabs.update({url});
@@ -1251,7 +1336,7 @@ async function fetchPackagedJsonAssignment(filename, assignment, terminator, all
   if (!response.ok) {
     throw new Error('Unable to fetch packaged KJV search data ' + filename + ': HTTP ' + response.status);
   }
-  const source = await response.text();
+  const source = (await response.text()).replace(/\r\n?/g, '\n');
   const start = source.indexOf(assignment);
   // Match the build-time generator: terminator text can legitimately occur
   // inside a quoted phrase in the generated JavaScript payload, so the final
@@ -3962,8 +4047,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return true;
         }
         if (criteriaSearchText) {
+          const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaSearchText);
+          if (!criteriaUrl) {
+            sendResponse({ok:false, reason:'invalid-criteria-query'});
+            return true;
+          }
           await openBlbDestination(
-            `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(criteriaSearchText).replace(/%20/g,'+')}`,
+            criteriaUrl,
             !!behavior.activeIfNew,
             !!behavior.activateExisting
           );
@@ -4022,8 +4112,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ok:false, reason:'invalid-numbered-book-search'});
           return true;
         }
+        const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaBook.name);
+        if (!criteriaUrl) {
+          sendResponse({ok:false, reason:'invalid-criteria-query'});
+          return true;
+        }
         await openBlbDestination(
-          `${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(criteriaBook.name).replace(/%20/g,'+')}`,
+          criteriaUrl,
           !!behavior.activeIfNew,
           !!behavior.activateExisting
         );
@@ -6977,7 +7072,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await ensureKjvCorpusWordIndexLoaded();
     const isSingleKjvWord = /^[A-Za-z]+$/.test(bookName) && KJV_CORPUS_WORD_INDEX.has(bookName.toLowerCase());
     if (isSingleKjvWord) {
-      await openBlbDestination(`${BLB_SEARCH_URL}?Criteria=${encodeURIComponent(bookName).replace(/%20/g,'+')}`, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
+      await openBlbDestination(buildBlbCriteriaSearchUrl(bookName), !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     } else {
       await openBlbHomeNoDuplicate(!!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
     }
@@ -7063,7 +7158,8 @@ async function openBlbPageSelection(selectionText, tabBehavior = {activeIfNew:tr
   }
 
   const query = text.replace(/\s+/g, ' ').trim();
-  const url = BLB_SEARCH_URL + '?Criteria=' + encodeURIComponent(query).replace(/%20/g, '+');
+  const url = buildBlbCriteriaSearchUrl(query);
+  if (!url) return {ok:false, reason:'invalid-criteria-query'};
   const result = await openBlbDestination(url, true, true);
   return {ok:true, criteriaSearch:true, reused:!!result?.reused};
 }
