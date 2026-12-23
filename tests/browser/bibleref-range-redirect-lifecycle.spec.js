@@ -379,6 +379,15 @@ test('ScriptTagger fallback does not override a newer click in the same document
   }));
   await page.goto('https://example.com/stale-scripttagger-click', {waitUntil:'domcontentloaded'});
   const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  // Wait for the dynamically registered ScriptTagger handler before stubbing
+  // runtime messaging, so the click cannot race ahead of handler installation.
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [{result}] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => Boolean(globalThis.__blbSuiteScriptTaggerRedirectLoaded)
+    });
+    return result;
+  }, tabId)).toBe(true);
   await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
     globalThis.__rejectDelayedRedirect = null;
     Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {
