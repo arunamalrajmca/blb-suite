@@ -33,3 +33,4 @@ test('MultiVerse redirects overlapping same-chapter ranges after deduplication',
   expect(result.count).toBe(5);
   expect(result.url).toBe('https://www.blueletterbible.org/kjv/jhn/3/16-20/');
 });
+
