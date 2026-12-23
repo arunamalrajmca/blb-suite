@@ -81,10 +81,16 @@ function quoteBlbCriteriaClauses(value) {
     if (!match || (i > 0 && /[\w]/.test(source[i - 1])) ||
         (i + match[0].length < source.length && /[\w]/.test(source[i + match[0].length]))) continue;
     const left = source.slice(start, i).trim();
-    if (!left) return null;
-    const quotedLeft = quoteOneBlbCriteriaClause(left);
-    if (quotedLeft === null) return null;
-    parts.push(quotedLeft, match[0].toUpperCase());
+    const operator = match[0].toUpperCase();
+    if (!left) {
+      // NOT is unary and may begin an expression or follow AND/OR.
+      if (operator !== 'NOT') return null;
+      parts.push('NOT');
+    } else {
+      const quotedLeft = quoteOneBlbCriteriaClause(left);
+      if (quotedLeft === null) return null;
+      parts.push(quotedLeft, operator);
+    }
     i += match[0].length - 1;
     start = i + 1;
   }
