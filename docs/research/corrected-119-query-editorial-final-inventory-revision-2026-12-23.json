@@ -1,6 +1,6 @@
 {
-  "description": "Accepted research-review copy derived from the corrected 119-query live-validated inventory. It is not the controlling inventory and does not authorize production implementation. All 21 revised phrases have passed fresh live BLB exact KJV phrase validation. Final consistency audit corrections applied to this separate research copy only: removed the point-250 entry excluded by the approved source; remapped the Colossians 3:23 phrase from point 183 to point 184; narrowed point 167 reference metadata to Colossians 1:8. No search phrase wording changed, so the completed 21/21 changed-phrase live validation remains applicable.",
-  "status": "FINAL CONSISTENCY CORRECTIONS APPLIED — SEPARATE RESEARCH COPY; NOT THE CONTROLLING INVENTORY",
+  "description": "Owner-approved 114-entry inventory revision, promoted on 2026-12-23 to the controlling research inventory at final-126-corrected-120-query-inventory.md. All 21 revised phrases passed fresh live BLB exact KJV phrase validation. The approved 250-point source remains unchanged; no production implementation, PR merge, or release is authorized.",
+  "status": "PROMOTED TO CONTROLLING RESEARCH INVENTORY — 114 ENTRIES",
   "expectedCount": 114,
   "baselineInventoryPath": "final-126-corrected-120-query-inventory.md",
   "baselineInventoryBranch": "diagnostics/live-blb-criteria-comparison-results",
